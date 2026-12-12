@@ -1,12 +1,22 @@
 # 毕设后端接力说明
 
-## 最新接力点 · 2026-12-12 独立题集已完成首测
+## 最新接力点 · 2026-12-12 复合问答
+
+后端已支持按子问检索、归属直接证据、逐项说明缺口。固定新题 26 道。18 道库内可完整回答的复合题，旧 RAG 和 SAG 各通过 0 道，新 RAG 通过 16 道，新 SAG 通过 15 道。4 道混合题的新接口均能同时保留已有结论并指出缺口。完整结果见[逐题对照](../benchmarks/results/compound-v2/report.md)，复现方式见[评测说明](../benchmarks/README.md)。
+
+本轮采用 Python 显式编排。Neo4j 负责 SAG 的实体、关系和段落查询。两路均在 C10、C15 上因口语表达缺少要点，SAG 另在 C18 的编号子句中缺少术语释义。继续优化时可用这三题开发，另冻结新题验收。真实 Jev 选路仍待有密钥后单独测试。
+
+## 上一轮 · 独立检索题集
 
 先读 [30 题检索评测与方法](../benchmarks/README.md) 和 [逐题证据与耗时](../benchmarks/results/2026-12-12/report.md)。题单已在验收前冻结，RAG 完整覆盖 10/24 道可答题，SAG 为 11/24；边界题两路均为 6/6。TypeSafe 密钥仍缺，真实 Jev 路由正确率尚无样本。本地自动路由符合预先标注的 15/20 道单一路径偏好题。
 
-接下来有密钥时，用同一公开题集执行 `python benchmarks/run.py --jev --output benchmarks/results/my-jev-run`。后端优先检查多子问只返回一个知识点的问题，另留新题验证改进。以下是建仓时的初始交接说明。
+有密钥时，可执行 `python benchmarks/run.py --jev --output benchmarks/results/my-jev-run` 复用首轮题集评估 Jev。以下保留建仓时的初始交接说明。
 
 ## 可直接复制到新聊天
+
+> 从 GitHub 仓库 LinqiuZz/medical-knowledge-qa-thesis 的 main 继续做毕设后端。看 docs/HANDOFF.md 和 benchmarks/results/compound-v2/report.md，复现 C10、C15 的口语子问和 C18 的编号子问。验收时另冻结新题，固定语料、引用预算和生成器，比较 RAG 与 SAG 的完整回答率、漏答误报和耗时，并逐项核对来源。有真实密钥再评估 Jev 的路由效果。
+
+## 初始交接记录
 
 > 接手我的毕业设计《基于本地知识图谱与检索增强的医疗常识问答系统设计与实现》。仓库是 https://github.com/LinqiuZz/medical-knowledge-qa-thesis ，从 main 的最新提交继续。本机如已有这个仓库，先检查工作区和远端。先读 README.md 和 docs/HANDOFF.md，再运行测试。本轮先做后端，保留现有 API 和来源引用格式。
 >
