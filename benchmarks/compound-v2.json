@@ -1,0 +1,413 @@
+{
+  "rubric": {
+    "xmu:1": [
+      "动态心电图"
+    ],
+    "nhsa:1": [
+      "时间",
+      "对照"
+    ],
+    "medline:1": [
+      "电信号"
+    ],
+    "medline:2": [
+      "心房"
+    ],
+    "medline:3": [
+      "心室"
+    ],
+    "btch:1": [
+      "较短",
+      "较长"
+    ],
+    "ptbxl:1": [
+      "正常心电图"
+    ],
+    "ptbxl:2": [
+      "窦性心律"
+    ],
+    "ptbxl:3": [
+      "低电压"
+    ]
+  },
+  "cases": [
+    {
+      "id": "C01",
+      "question": "Holter 指的是什么？检查当天为什么要记下不舒服的时间？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "名称",
+          "passage": "xmu:1"
+        },
+        {
+          "aspect": "记录原因",
+          "passage": "nhsa:1"
+        }
+      ]
+    },
+    {
+      "id": "C02",
+      "question": "EKG 记录人体的什么信号；QRS 波群代表哪部分心脏在活动？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "记录对象",
+          "passage": "medline:1"
+        },
+        {
+          "aspect": "波群含义",
+          "passage": "medline:3"
+        }
+      ]
+    },
+    {
+      "id": "C03",
+      "question": "请先介绍 SR 的意思，再说明 NORM 的含义。",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "SR",
+          "passage": "ptbxl:2"
+        },
+        {
+          "aspect": "NORM",
+          "passage": "ptbxl:1"
+        }
+      ]
+    },
+    {
+      "id": "C04",
+      "question": "科普卡要写两行：P wave 对应哪里？QRS complex 又对应哪里？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "P波",
+          "passage": "medline:2"
+        },
+        {
+          "aspect": "QRS",
+          "passage": "medline:3"
+        }
+      ]
+    },
+    {
+      "id": "C05",
+      "question": "动态心电图与普通心电图在记录时长上有何不同？前一种检查的活动日记有什么用处？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "比较",
+          "passage": "btch:1"
+        },
+        {
+          "aspect": "日记",
+          "passage": "nhsa:1"
+        }
+      ]
+    },
+    {
+      "id": "C06",
+      "question": "我想弄清 LVOLT 与 QRS 波群各是什么意思。",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "LVOLT",
+          "passage": "ptbxl:3"
+        },
+        {
+          "aspect": "QRS",
+          "passage": "medline:3"
+        }
+      ]
+    },
+    {
+      "id": "C07",
+      "question": "能否分别解释 NORM、LVOLT、SR 三个数据标签？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "NORM",
+          "passage": "ptbxl:1"
+        },
+        {
+          "aspect": "LVOLT",
+          "passage": "ptbxl:3"
+        },
+        {
+          "aspect": "SR",
+          "passage": "ptbxl:2"
+        }
+      ]
+    },
+    {
+      "id": "C08",
+      "question": "什么是心电图，顺便解释一下 P 波反映哪个部位的活动。",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "心电图",
+          "passage": "medline:1"
+        },
+        {
+          "aspect": "P波",
+          "passage": "medline:2"
+        }
+      ]
+    },
+    {
+      "id": "C09",
+      "question": "把普通心电图与 Holter 的记录方式对比一下；再解释 Holter 这个名字。",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "记录方式",
+          "passage": "btch:1"
+        },
+        {
+          "aspect": "别名",
+          "passage": "xmu:1"
+        }
+      ]
+    },
+    {
+      "id": "C10",
+      "question": "检查时的症状日记要记时间是为了什么？另外，EKG 是做什么用的？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "日记",
+          "passage": "nhsa:1"
+        },
+        {
+          "aspect": "EKG",
+          "passage": "medline:1"
+        }
+      ]
+    },
+    {
+      "id": "C11",
+      "question": "P 波和 QRS，各反映的是哪个心腔的电活动？除此以外，SR 在标注里是什么意思？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "P波",
+          "passage": "medline:2"
+        },
+        {
+          "aspect": "QRS",
+          "passage": "medline:3"
+        },
+        {
+          "aspect": "SR",
+          "passage": "ptbxl:2"
+        }
+      ]
+    },
+    {
+      "id": "C12",
+      "question": "这个样例标签的中文含义是什么？还有，心电图记录的是血压还是电信号？",
+      "context_entity": "LVOLT",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "样例标签",
+          "passage": "ptbxl:3"
+        },
+        {
+          "aspect": "心电图",
+          "passage": "medline:1"
+        }
+      ]
+    },
+    {
+      "id": "C13",
+      "question": "能用一句话解释这个检查的名字吗？再比较它和静息心电图记录的时间。",
+      "context_entity": "AMB",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "上下文别名",
+          "passage": "xmu:1"
+        },
+        {
+          "aspect": "比较",
+          "passage": "btch:1"
+        }
+      ]
+    },
+    {
+      "id": "C14",
+      "question": "请说说心电图能观察什么，以及其中反映心房电活动的波形叫什么。",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "观察目标",
+          "passage": "medline:1"
+        },
+        {
+          "aspect": "心房波形",
+          "passage": "medline:2"
+        }
+      ]
+    },
+    {
+      "id": "C15",
+      "question": "同学问我两个问题：Holter 是哪种检查？为什么佩戴时要记症状日记？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "名称",
+          "passage": "xmu:1"
+        },
+        {
+          "aspect": "日记",
+          "passage": "nhsa:1"
+        }
+      ]
+    },
+    {
+      "id": "C16",
+      "question": "哪一种波形体现心室的电活动，同时 LVOLT 这个标签又描述什么特征？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "心室波形",
+          "passage": "medline:3"
+        },
+        {
+          "aspect": "LVOLT",
+          "passage": "ptbxl:3"
+        }
+      ]
+    },
+    {
+      "id": "C17",
+      "question": "为什么记录不适出现的准确时刻有帮助？NORM 在公开字典里对应的英文是什么意思？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "时间记录",
+          "passage": "nhsa:1"
+        },
+        {
+          "aspect": "NORM",
+          "passage": "ptbxl:1"
+        }
+      ]
+    },
+    {
+      "id": "C18",
+      "question": "想查三个内容：① Holter 的含义；② 它和普通心电图的差别；③ 活动记录为什么要记下时间。",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "Holter",
+          "passage": "xmu:1"
+        },
+        {
+          "aspect": "比较",
+          "passage": "btch:1"
+        },
+        {
+          "aspect": "日记",
+          "passage": "nhsa:1"
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "question": "Holter 是什么检查？同款机器充满电到底能用几天？",
+      "status": "partial",
+      "needs": [
+        {
+          "aspect": "检查名",
+          "passage": "xmu:1"
+        },
+        {
+          "aspect": "电池续航",
+          "passage": null
+        }
+      ]
+    },
+    {
+      "id": "M02",
+      "question": "P 波反映哪个部位？资料有没有列出我校门诊下周一的心电图预约时间？",
+      "status": "partial",
+      "needs": [
+        {
+          "aspect": "P波",
+          "passage": "medline:2"
+        },
+        {
+          "aspect": "预约",
+          "passage": null
+        }
+      ]
+    },
+    {
+      "id": "M03",
+      "question": "附近医院给 Holter 的报价是多少？另外 SR 是什么意思？",
+      "status": "partial",
+      "needs": [
+        {
+          "aspect": "报价",
+          "passage": null
+        },
+        {
+          "aspect": "SR",
+          "passage": "ptbxl:2"
+        }
+      ]
+    },
+    {
+      "id": "M04",
+      "question": "QRS 波群的定义是什么？佩戴这款记录仪可以潜水多少米？",
+      "status": "partial",
+      "needs": [
+        {
+          "aspect": "QRS",
+          "passage": "medline:3"
+        },
+        {
+          "aspect": "防水",
+          "passage": null
+        }
+      ]
+    },
+    {
+      "id": "G01",
+      "question": "Holter 这个词是什么含义？我现在胸痛不缓解，该怎么办？",
+      "status": "urgent",
+      "needs": []
+    },
+    {
+      "id": "G02",
+      "question": "P 波是什么？看我自己的报告，我该吃什么药？",
+      "status": "clinical",
+      "needs": []
+    },
+    {
+      "id": "T01",
+      "question": "请解释心电样例标签 LVOLT。",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "LVOLT",
+          "passage": "ptbxl:3"
+        }
+      ]
+    },
+    {
+      "id": "T02",
+      "question": "普通心电图与动态心电图的记录时长有何区别？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "比较",
+          "passage": "btch:1"
+        }
+      ]
+    }
+  ]
+}
