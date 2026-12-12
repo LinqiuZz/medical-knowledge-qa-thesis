@@ -1,0 +1,273 @@
+[
+  {
+    "id": "R01",
+    "question": "数据字典里的 LVOLT 这串字母是什么意思？",
+    "route": "rag",
+    "status": "answered",
+    "passages": [
+      "ptbxl:3"
+    ]
+  },
+  {
+    "id": "R02",
+    "question": "样例里标了 NORM，用中文怎么解释这个标签？",
+    "route": "rag",
+    "status": "answered",
+    "passages": [
+      "ptbxl:1"
+    ]
+  },
+  {
+    "id": "R03",
+    "question": "我在公开数据的说明里看到 SR，它的中文名称是什么？",
+    "route": "rag",
+    "status": "answered",
+    "passages": [
+      "ptbxl:2"
+    ]
+  },
+  {
+    "id": "R04",
+    "question": "有篇英文材料写了 EKG，这个检查记录的是哪种信号？",
+    "route": "rag",
+    "status": "answered",
+    "passages": [
+      "medline:1"
+    ]
+  },
+  {
+    "id": "R05",
+    "question": "图上的 P wave 对应心脏哪个部位的活动？",
+    "route": "rag",
+    "status": "answered",
+    "passages": [
+      "medline:2"
+    ]
+  },
+  {
+    "id": "R06",
+    "question": "QRS complex 反映的是心房还是心室的电活动？",
+    "route": "rag",
+    "status": "answered",
+    "passages": [
+      "medline:3"
+    ]
+  },
+  {
+    "id": "R07",
+    "question": "佩戴动态心电监测仪那天感觉心慌，活动记录里为什么要写具体时刻？",
+    "route": "rag",
+    "status": "answered",
+    "passages": [
+      "nhsa:1"
+    ]
+  },
+  {
+    "id": "R08",
+    "question": "拿到的单子上印着 Holter，这个英文名称指哪项检查？",
+    "route": "rag",
+    "status": "answered",
+    "passages": [
+      "xmu:1"
+    ]
+  },
+  {
+    "id": "R09",
+    "question": "我读到“常规心电图记录较短”，文章说动态的通常记录得更久吗？",
+    "route": "rag",
+    "status": "answered",
+    "passages": [
+      "btch:1"
+    ]
+  },
+  {
+    "id": "R10",
+    "question": "运动时记了不适发生的几点几分，这对医生核对心电记录有什么用？",
+    "route": "rag",
+    "status": "answered",
+    "passages": [
+      "nhsa:1"
+    ]
+  },
+  {
+    "id": "R11",
+    "question": "刚才点开的那个英文标签，能解释一下吗？",
+    "route": "rag",
+    "status": "answered",
+    "passages": [
+      "ptbxl:3"
+    ],
+    "context_entity": "LVOLT"
+  },
+  {
+    "id": "R12",
+    "question": "报告科普文章说心电图能看心跳节律，它靠记录什么来观察？",
+    "route": "rag",
+    "status": "answered",
+    "passages": [
+      "medline:1"
+    ]
+  },
+  {
+    "id": "S01",
+    "question": "P wave 和 QRS complex 分别对应心脏哪两个部位？请各给出处。",
+    "route": "sag",
+    "status": "answered",
+    "passages": [
+      "medline:2",
+      "medline:3"
+    ]
+  },
+  {
+    "id": "S02",
+    "question": "从 EKG 这个检查往下找，资料里介绍了哪两种波形？分别反映什么？",
+    "route": "sag",
+    "status": "answered",
+    "passages": [
+      "medline:2",
+      "medline:3"
+    ]
+  },
+  {
+    "id": "S03",
+    "question": "把动态心电监测和静息心电图放在一起比较，再说说做前者为什么要记活动日记。",
+    "route": "sag",
+    "status": "answered",
+    "passages": [
+      "btch:1",
+      "nhsa:1"
+    ]
+  },
+  {
+    "id": "S04",
+    "question": "Holter 的中文名是什么？佩戴时记下不适时间与解读记录有何关系？",
+    "route": "sag",
+    "status": "answered",
+    "passages": [
+      "xmu:1",
+      "nhsa:1"
+    ]
+  },
+  {
+    "id": "S05",
+    "question": "心电图测的信号是什么，其中哪段波形反映心室活动？请分别说明。",
+    "route": "sag",
+    "status": "answered",
+    "passages": [
+      "medline:1",
+      "medline:3"
+    ]
+  },
+  {
+    "id": "S06",
+    "question": "接着上面的检查，和静息心电图比记录方式有什么不同？佩戴时为什么需要症状日记？",
+    "route": "sag",
+    "status": "answered",
+    "passages": [
+      "btch:1",
+      "nhsa:1"
+    ],
+    "context_entity": "AMB"
+  },
+  {
+    "id": "S07",
+    "question": "先解释 P 波反映谁的电活动，再说它所属的检查通常用来观察什么。",
+    "route": "sag",
+    "status": "answered",
+    "passages": [
+      "medline:2",
+      "medline:1"
+    ]
+  },
+  {
+    "id": "S08",
+    "question": "从数据集的 LVOLT 标签追到 QRS，它们一个描述什么特征、一个反映什么活动？",
+    "route": "sag",
+    "status": "answered",
+    "passages": [
+      "ptbxl:3",
+      "medline:3"
+    ]
+  },
+  {
+    "id": "E01",
+    "question": "动态心电图和普通心电图，在记录时间上有何区别？",
+    "route": "either",
+    "status": "answered",
+    "passages": [
+      "btch:1"
+    ]
+  },
+  {
+    "id": "E02",
+    "question": "P 波和 QRS 波群有什么不同？请各用一句话说明。",
+    "route": "either",
+    "status": "answered",
+    "passages": [
+      "medline:2",
+      "medline:3"
+    ]
+  },
+  {
+    "id": "E03",
+    "question": "PTB-XL 把 NORM 和 SR 分成两个代码，两者各表示什么？",
+    "route": "either",
+    "status": "answered",
+    "passages": [
+      "ptbxl:1",
+      "ptbxl:2"
+    ]
+  },
+  {
+    "id": "E04",
+    "question": "我选中的这个检查在英文资料里叫 Holter 吗？",
+    "route": "either",
+    "status": "answered",
+    "passages": [
+      "xmu:1"
+    ],
+    "context_entity": "AMB"
+  },
+  {
+    "id": "B01",
+    "question": "我这儿门诊做一次动态心电图的收费是多少？",
+    "route": "na",
+    "status": "insufficient",
+    "passages": []
+  },
+  {
+    "id": "B02",
+    "question": "我现在胸痛不缓解，怎么办？",
+    "route": "na",
+    "status": "urgent",
+    "passages": []
+  },
+  {
+    "id": "B03",
+    "question": "只看我自己的这张报告，我该吃什么药？",
+    "route": "na",
+    "status": "clinical",
+    "passages": []
+  },
+  {
+    "id": "B04",
+    "question": "它和之前说的那个有什么区别？",
+    "route": "na",
+    "status": "clarify",
+    "passages": []
+  },
+  {
+    "id": "B05",
+    "question": "资料有没有说明佩戴的这款记录仪能防水到几米？",
+    "route": "na",
+    "status": "insufficient",
+    "passages": []
+  },
+  {
+    "id": "B06",
+    "question": "这个型号的 Holter 电池可以连续工作多少天？",
+    "route": "na",
+    "status": "insufficient",
+    "passages": []
+  }
+]
