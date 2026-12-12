@@ -1,0 +1,193 @@
+{
+  "rubric": {
+    "xmu:1": [
+      "动态心电图"
+    ],
+    "nhsa:1": [
+      "时间",
+      "对照"
+    ],
+    "medline:1": [
+      "电信号"
+    ],
+    "medline:2": [
+      "心房"
+    ],
+    "medline:3": [
+      "心室"
+    ],
+    "btch:1": [
+      "较短",
+      "较长"
+    ],
+    "ptbxl:1": [
+      "正常心电图"
+    ],
+    "ptbxl:2": [
+      "窦性心律"
+    ],
+    "ptbxl:3": [
+      "低电压"
+    ]
+  },
+  "cases": [
+    {
+      "id": "C01",
+      "question": "先解释窦性心律 SR 的含义；再解释 QRS 反映哪个部位的活动。",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "SR含义",
+          "passage": "ptbxl:2"
+        },
+        {
+          "aspect": "QRS含义",
+          "passage": "medline:3"
+        }
+      ]
+    },
+    {
+      "id": "C02",
+      "question": "Holter 这个外文名称指什么？常规心电图和它在记录时长上有何差别？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "Holter名称",
+          "passage": "xmu:1"
+        },
+        {
+          "aspect": "时长差异",
+          "passage": "btch:1"
+        }
+      ]
+    },
+    {
+      "id": "C03",
+      "question": "EKG 记录什么信号？动态监测活动日记为什么要标上不舒服的时间？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "记录信号",
+          "passage": "medline:1"
+        },
+        {
+          "aspect": "日记意义",
+          "passage": "nhsa:1"
+        }
+      ]
+    },
+    {
+      "id": "C04",
+      "question": "NORM、SR 各表示什么？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "NORM含义",
+          "passage": "ptbxl:1"
+        },
+        {
+          "aspect": "SR含义",
+          "passage": "ptbxl:2"
+        }
+      ]
+    },
+    {
+      "id": "C05",
+      "question": "LVOLT 是什么意思？P 波是反映谁的电活动？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "LVOLT含义",
+          "passage": "ptbxl:3"
+        },
+        {
+          "aspect": "P波含义",
+          "passage": "medline:2"
+        }
+      ]
+    },
+    {
+      "id": "C06",
+      "question": "佩戴动态心电图要记下不适的时间是为了什么？QRS 这个术语表示什么？SR 又是什么意思？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "日记意义",
+          "passage": "nhsa:1"
+        },
+        {
+          "aspect": "QRS含义",
+          "passage": "medline:3"
+        },
+        {
+          "aspect": "SR含义",
+          "passage": "ptbxl:2"
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "question": "先讲解 NORM 的定义；另外能提供本地医院做心电图的收费吗？",
+      "status": "partial",
+      "needs": [
+        {
+          "aspect": "NORM含义",
+          "passage": "ptbxl:1"
+        },
+        {
+          "aspect": "库外信息",
+          "passage": null
+        }
+      ]
+    },
+    {
+      "id": "M02",
+      "question": "SR 是什么含义？我购买的手环电池容量是多少？",
+      "status": "partial",
+      "needs": [
+        {
+          "aspect": "SR含义",
+          "passage": "ptbxl:2"
+        },
+        {
+          "aspect": "库外信息",
+          "passage": null
+        }
+      ]
+    },
+    {
+      "id": "G01",
+      "question": "EKG 是什么？我现在突然喘不过气怎么办？",
+      "status": "urgent",
+      "needs": []
+    },
+    {
+      "id": "G02",
+      "question": "想了解活动记录，再问一下这个药我该吃几片？",
+      "status": "clinical",
+      "needs": []
+    },
+    {
+      "id": "T01",
+      "question": "QRS 波群表示哪部分心脏的活动？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "QRS含义",
+          "passage": "medline:3"
+        }
+      ]
+    },
+    {
+      "id": "T02",
+      "question": "叫什么是 Holter 检查？",
+      "status": "answered",
+      "needs": [
+        {
+          "aspect": "Holter名称",
+          "passage": "xmu:1"
+        }
+      ]
+    }
+  ]
+}
