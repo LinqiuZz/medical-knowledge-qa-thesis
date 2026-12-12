@@ -2,7 +2,7 @@
 
 题目固定为《基于本地知识图谱与检索增强的医疗常识问答系统设计与实现》。心电科普是首批领域和答辩演示场景。
 
-2026-12-12 更新。本地交付基于 [GitHub 私有仓库](https://github.com/LinqiuZz/medical-knowledge-qa-thesis) 的 main。上轮确认的交接提交为 d5f2115。本轮从该提交继续，远端同步状态请按实际分支核对。先看[架构复核](ARCHITECTURE.md)和[整机验收记录](../benchmarks/results/acceptance/report.md)。
+2026-12-13 更新。最后一次从远端确认的 GitHub main 为 d5f2115。本地新增了工作台、论文和验收记录。访问私有仓库需要具备授权的 GitHub 凭据。[GitHub 私有仓库](https://github.com/LinqiuZz/medical-knowledge-qa-thesis) · [架构说明](ARCHITECTURE.md) · [整机验收记录](../benchmarks/results/acceptance/report.md)
 
 ## 当前交付
 
@@ -12,12 +12,12 @@
 | Wiki、图谱、资料 | 术语与别名、关联条目、有出处的关系、原文段落与版本、管理员审核发布及下架 | 完整种子语料 9 份来源、13 个段落，带审计记录。教学资料待临床专业复核 |
 | 问答与对照 | FastAPI + LangGraph，先分流、再拆题，逐项检索与引用核验，自动模式在条件满足时尝试另一路，汇总部分回答 | 固定 RAG、固定 SAG、本地自动三组已跑通。Jev 接口已实现，真实服务调用和选路准确率待测 |
 | 本地问答模型 | 默认 extract，可选 Ollama 或仓库已有的中文 LoRA 适配器 | 基座需本地准备。LoRA 追加训练暂缓 |
-| DSH | 已接入可选的 reviewer=dsh，逐子问复核，限定本机与空工具 | 已验证 SDK 故障和超时处理，同权重直推已完成对照。正式 SDK 经 Ollama 成功验收待做 |
+| DSH | 已接入可选的 reviewer=dsh，逐子问复核，限定本机与空工具 | 官方 SDK 已在真实 HTTP 与 Bolt 环境通过本机 Ollama 完成调用。模型会误拒部分有依据的子问，默认使用规则校验 |
 | 毕设材料 | [说明书 Word](thesis.docx)、[PDF](thesis.pdf)、[运行手册](../START_HERE.md)、[整机验收](../benchmarks/results/acceptance/report.md) | 当前项目源码即电子附录。旧三来源说明书及小样例压缩包为历史资料 |
 
 ## 本轮完整交付
 
-打开 [运行手册](../START_HERE.md)。静态页面和 API 同源部署。独立库启动可运行 init_db.py，服务启动也会初始化。发布和下架前自动快照，用 python -m app.backup 恢复到新文件。检索层已拆分，14 道冻结题两路各由 10/14 提升到 14/14。测试在进程内和嵌入式图数据库上执行，独立服务仍需联网环境复测。本轮 git pull --ff-only origin main 因网络解析失败未完成，GitHub 私有仓库接口返回 404，本地提交尚未推送。恢复访问后先拉取并核对远端，处理差异后正常推送。
+静态页面和 API 同源部署。独立库可通过 init_db.py 或服务启动自动初始化。发布和下架前自动快照，用 python -m app.backup 恢复到新文件。用真实 Uvicorn 和独立 Neo4j 复跑 14 道冻结题，RAG 和 SAG 各 14/14。Chromium 跑通了心电样例、候选标签、Wiki、复合追问、两路对照和原文回读。[运行手册](../START_HERE.md) · [完整记录](../benchmarks/results/acceptance/report.md)
 
 ## 启动与复测
 
@@ -58,12 +58,20 @@
 
 ## DSH 接入与待验收项
 
-上轮核对 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 源码 741a7ae1a55f760398cf93ae3fd9dbd97cb07e90 与 [Python SDK 指南](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/python-sdk.md)。探针已观察到空工具列表。65 秒截止时 Ollama 仍在加载模型，服务日志记录客户端中断和 HTTP 499。本轮用同一份 qwen3.5:4b 权重直推已确认有真实输出。官方 SDK 本轮只能验证失败路径，未观察到成功的 Messages 完成态。
+在独立 HTTP 与 Bolt 环境复测了官方 DeepSeek Harness SDK 0.2.3a3 与本机 Ollama 的 qwen3.5:4b。完成的调用记录包含 HTTP 200、completed 与空工具列表。预热后再测试，以免把模型加载延迟计入常规推理。[官方 Python SDK 指南](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/python-sdk.md) · [DSH 实测](../benchmarks/results/dsh-review/report.md)
+
+12 月 13 日修复了 SDK 临时目录提示进入模型输入的问题。真实双路各 11/11，共 24 次复核完整返回，50 ms 预算的超时用例返回证据不足和空引用。关闭复核也通过相同 11 题，答辩默认使用规则校验。接入 Jev 逐子问记录后，最终全套测试通过 80 项，含真实 Bolt。[逐项复核记录](../benchmarks/results/dsh-review/sdk-2026-12-13.json)
 
 - 按 README 安装 requirements-dsh.txt，先运行 python -m benchmarks.dsh probe。通过后在正式 HTTP 服务运行[冻结题对照和超时验收](../benchmarks/README.md)。切勿把同权重直推成绩记为 SDK 成绩。
 - app/workflow.py 为每次工作流创建复核服务。app/review.py 管理共享时限、提示词和严格编号校验。app/dsh.py 管理一次 SDK 会话和本机消息转发。app/qa.py 保留证据覆盖、生成及版本校验。关闭复核时不需要 SDK。
-- 后续优先验证正式链路，随后请独立标注泛化题。默认属性校验、工作台与八章说明书已交付。TypeSafe 未配置，Jev 新增有效样本为 0。LoRA 追加训练继续暂缓。
+- 下一步用独立标注的留出题评估复核增益和误拒。TypeSafe 未配置，真实 Jev 有效样本为 0。LoRA 追加训练暂缓。
+
+## Jev 复验
+
+2026-12-13 使用真实 Uvicorn 与独立 Neo4j 重放 30 道既有题，分固定 RAG、固定 SAG、本地自动、请求 Jev 四组。请求 Jev 的一组中，26 题触发共 35 次选路，全部因缺少密钥而回退本地。另 4 题在路由前结束。四组完整覆盖均为 24/24 题、34/34 段，边界用例均为 6/6。真实模型选择样本为 0。
+
+评测现在保留单问和各子问的模型选择、实际选路、回退原因与重试。准确率使用有单一路径标注的未拆分题和有效模型返回。复合题的子问路由需要独立标注。复跑采用 python -m benchmarks.run --corpus full --rounds 6 --jev --output runtime/jev-routing-my-run。[评测口径](../benchmarks/README.md)
 
 ## 可复制的接力 Prompt
 
-> 继续《基于本地知识图谱与检索增强的医疗常识问答系统设计与实现》。先核对 main、本地工作区和 docs/HANDOFF.md、docs/ARCHITECTURE.md、README.md、benchmarks/results/dsh-review/report.md。检查 reviewer=dsh 的改动是否已同步。复跑 pytest 和真实 Bolt 集成，预热 Ollama 后执行 python -m benchmarks.dsh probe，确认空工具、completed、正反例，再用正式 FastAPI 服务执行 compare 和 timeout。保留固定 RAG、固定 SAG、默认 extract，单列 SDK 和直推结果。按实测更新验收与交接，拉取远端后正常推送，私有配置和运行数据保留本机。有密钥再独立测 Jev，暂缓 LoRA 追加训练。
+> 继续《基于本地知识图谱与检索增强的医疗常识问答系统设计与实现》。先核对 main、本地工作区及 docs/HANDOFF.md。复跑实际 Bolt 集成和浏览器主流程。预热 Ollama，用 python -m benchmarks.dsh probe、compare、timeout 复验可选 DSH，保留逐子问误拒、工具列表和耗时。用新的留出题衡量复核表现。有 TypeSafe 密钥时单独运行 Jev 评测，引用有标注且真实返回的选路样本。拉取远端后正常推送，私有配置和运行数据留在本机。LoRA 追加训练暂缓。

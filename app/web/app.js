@@ -62,7 +62,7 @@ async function askPage(ctx){
  <select id="context" aria-label="上下文术语">${opts([['','无指定术语'],...catalog.map(c=>[c.id,c.name])])}</select></div><button class="primary" id="go">提问　↑</button></div>
  <details id="options"><summary>问答设置</summary><div class="row"><label>生成 <select id="generator"><option value="extract">资料摘要</option><option value="ollama">Ollama</option><option value="lora">LoRA</option></select></label>
  <label>复核 <select id="reviewer"><option value="none">规则校验</option><option value="dsh">规则 + DSH（实验）</option></select></label><label>引用上限 <input id="limit" type="number" min="1" max="12" value="4"></label></div>
- <p class="muted">默认使用本地检索。DSH 需要独立模型服务，尚待完整联调。仅输入公开教学问题。</p></details></form>
+ <p class="muted">DSH 需启动本机 Ollama 并预热模型。仅输入公开教学问题。</p></details></form>
  <div id="answer" class="stack" aria-live="polite"></div></section>
  <aside class="stack"><a class="panel ecgcard" href="#ecg/ptbxl-00009"><small>PTB-XL　/　00009</small><h2>从一段心电波形开始</h2><div id="mini"></div><div class="spread"><span>12 导联　100 Hz</span><b>查看样例 →</b></div></a>
  <section class="panel"><h3>试试这些问题</h3>${prompts.map((s,i)=>`<button class="example" data-ask="${i}">${esc(s)}</button>`).join('')}</section>

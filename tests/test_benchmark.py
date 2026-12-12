@@ -16,8 +16,9 @@ CASE = {
 
 
 class Client:
-    def __init__(self, decision):
+    def __init__(self, decision, subanswers=None):
         self.decision = decision
+        self.subanswers = subanswers
 
     def post(self, path, json):
         data = {
@@ -33,6 +34,8 @@ class Client:
                 "elapsed_ms": 2,
             },
         }
+        if self.subanswers is not None:
+            data["subanswers"] = self.subanswers
         return SimpleNamespace(raise_for_status=lambda: None, json=lambda: data)
 
 
@@ -64,6 +67,68 @@ def test_routing_and_evidence_denominators(decision, expected_model, correct):
         expected_model,
         correct,
     )
+
+
+def test_compound_jev_records_each_route_but_has_no_subquestion_gold():
+    adopted = {
+        "provider": "jev",
+        "mode": "sag",
+        "model_choice": "sag",
+        "reason": "choice",
+    }
+    fallback = {
+        "provider": "local",
+        "mode": "sag",
+        "model_choice": "rag",
+        "reason": "jev_low_confidence_or_no_anchor",
+    }
+    attempts = [
+        {"mode": "sag", "status": "insufficient"},
+        {"mode": "rag", "status": "answered"},
+    ]
+    client = Client(
+        {"provider": "mixed", "reason": "per_subquestion"},
+        [
+            {
+                "id": 1,
+                "question": "第一问",
+                "trace": {"selected": "rag", "decision": adopted, "attempts": attempts},
+            },
+            {
+                "id": 2,
+                "question": "第二问",
+                "trace": {"selected": "sag", "decision": fallback},
+            },
+            {
+                "id": 3,
+                "question": "第三问",
+                "trace": {"selected": None, "decision": {"provider": "none"}},
+            },
+        ],
+    )
+    ids = {"r.1": "s:1", "r.2": "s:2"}
+    record = run_one(client, CASE, "jev", ids, 1)
+    units = record["routing_units"]
+    assert [u["decision"] for u in units] == [adopted, fallback, {"provider": "none"}]
+    assert [u["selected"] for u in units] == ["rag", "sag", None]
+    assert units[0]["attempts"] == attempts
+    score = summarize([CASE], [record])["jev"]
+    assert score["model_choices_scored"] == 0
+    assert score["unit_routing"] == {
+        "routed": 2,
+        "before_routing": 1,
+        "model_choices_returned": 2,
+        "model_choices_adopted": 1,
+        "provider_counts": {"jev": 1, "local": 1, "none": 1},
+        "reasons": {
+            "choice": 1,
+            "before_routing": 1,
+            "jev_low_confidence_or_no_anchor": 1,
+        },
+    }
+
+    with pytest.raises(ValueError, match="Manual route changed"):
+        run_one(client, CASE, "sag", ids, 1)
 
 
 def test_frozen_benchmark_shape():

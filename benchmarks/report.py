@@ -17,11 +17,39 @@ def build_report(cases, manifest, observations, timings, corpus):
         "| 路径 | 完整命中（可答题） | 必需段落命中 | 边界处理 | HTTP P50 / P95（ms） |",
         "|---|---:|---:|---:|---:|",
     ]
-    for arm, title in [("rag", "固定 RAG"), ("sag", "固定 SAG"), ("local", "本地自动")]:
+    arms = [("rag", "固定 RAG"), ("sag", "固定 SAG"), ("local", "本地自动")]
+    if "jev" in manifest["metrics"]:
+        arms.append(("jev", "请求 Jev 选路"))
+    for arm, title in arms:
         row = manifest["metrics"][arm]
         latency = row["on_answerable"]["http_ms"]
         lines.append(
             f"| {title} | {row['complete']}/{row['answerable']} | {row['covered']}/{row['required']} | {row['boundary_correct']}/{row['boundary_total']} | {latency['p50']:.2f} / {latency['p95']:.2f} |"
+        )
+    jev = manifest["metrics"].get("jev", {})
+    if "unit_routing" in jev:
+        units = jev["unit_routing"]
+        scored = jev["model_choices_scored"]
+        match = (
+            f"未拆分且有路由标注的题目中，模型选择匹配 {jev['model_choice_correct']}/{scored}。"
+            if scored
+            else "本轮没有可用于计算模型选路匹配率的样本。"
+        )
+        lines.extend(
+            [
+                "",
+                "## Jev 逐次选路",
+                "",
+                (
+                    f"本组有 {units['routed']} 次需要选路，另有 {units['before_routing']} 个单问或子问在选路前结束。"
+                    f"实际收到 {units['model_choices_returned']} 次有效模型选择，采用 {units['model_choices_adopted']} 次。"
+                ),
+                (
+                    match
+                    + "复合题各子问计入选路次数，单独标注子问偏好后才能评价其匹配率。"
+                    "逐次模型选择、置信度、实际路径与回退原因见 [原始结果](outcomes.jsonl) 的 routing_units。"
+                ),
+            ]
         )
     lines += [
         "",
@@ -52,7 +80,11 @@ def build_report(cases, manifest, observations, timings, corpus):
             parts.append(
                 f"{ids(r['claim_evidence'])} / {median(durations[arm + '/' + key]):.2f}"
             )
-        parts.append((results["local", key]["selected"] or "前置分流").upper())
+        local = results["local", key]
+        units = local.get("routing_units") or [local]
+        parts.append(
+            " / ".join((unit["selected"] or "前置分流").upper() for unit in units)
+        )
         lines.append("| " + " | ".join(parts) + " |")
     lines += ["", "## 证据编号", ""]
     for a in corpus:

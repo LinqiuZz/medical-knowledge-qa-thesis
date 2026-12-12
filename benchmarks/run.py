@@ -76,7 +76,22 @@ def run_one(client, case, arm, ids, cycle):
     body = r.json()
     ms = (perf_counter() - start) * 1000
     trace = body["trace"]
-    if arm in ("rag", "sag") and trace["selected"] not in (arm, None):
+    routing_units = []
+    for part in body.get("subanswers") or [body]:
+        step = part["trace"]
+        routing_units.append(
+            {
+                "subquestion_id": part.get("id"),
+                "question": part.get("question", case["question"]),
+                "decision": step["decision"],
+                "selected": step["selected"],
+                "fallback": step.get("fallback"),
+                "attempts": step.get("attempts", []),
+            }
+        )
+    if arm in ("rag", "sag") and any(
+        unit["selected"] not in (arm, None) for unit in routing_units
+    ):
         raise ValueError("Manual route changed during benchmark")
     direct = {ids[pid] for claim in body["claims"] for pid in claim["citations"]}
     all_citations = {ids[c["id"]] for c in body["citations"]}
@@ -93,6 +108,7 @@ def run_one(client, case, arm, ids, cycle):
         "status": body["status"],
         "selected": trace["selected"],
         "decision": trace["decision"],
+        "routing_units": routing_units,
         "generator": trace["generator"],
         "fallback": trace.get("fallback"),
         "claim_evidence": sorted(direct),
@@ -138,6 +154,7 @@ def summarize(cases, records):
                     "all_evidence",
                     "complete",
                     "decision",
+                    "routing_units",
                     "answer",
                 ):
                     if r[k] != sample[r["case"]][k]:
@@ -152,13 +169,23 @@ def summarize(cases, records):
         covered = sum(len(a & b) for a, b in pairs)
         labelled = [r for k, r in sample.items() if by_id[k]["route"] in ("rag", "sag")]
 
-        def model_choice(r):
-            decision = r["decision"]
-            return decision.get("model_choice") or (
+        def model_choice(decision):
+            choice = decision.get("model_choice") or (
                 decision.get("mode") if decision["provider"] == "jev" else None
             )
+            return choice if choice in ("rag", "sag") else None
 
-        actual = [r for r in labelled if model_choice(r)]
+        decisions = [
+            unit["decision"] for r in sample.values() for unit in r["routing_units"]
+        ]
+        # The frozen suite labels whole questions. Split units have no individual gold.
+        actual = []
+        for r in labelled:
+            units = r["routing_units"]
+            if len(units) == 1 and units[0]["subquestion_id"] is None:
+                choice = model_choice(units[0]["decision"])
+                if choice is not None:
+                    actual.append((choice, by_id[r["case"]]["route"]))
         elapsed = [r for r in rows if by_id[r["case"]]["passages"]]
         result[arm] = {
             "complete": sum(r["complete"] for r in pos),
@@ -174,9 +201,27 @@ def summarize(cases, records):
             ),
             "preferred_route_total": len(labelled),
             "model_choices_scored": len(actual),
-            "model_choice_correct": sum(
-                model_choice(r) == by_id[r["case"]]["route"] for r in actual
-            ),
+            "model_choice_correct": sum(choice == gold for choice, gold in actual),
+            "unit_routing": {
+                "routed": sum(d["provider"] != "none" for d in decisions),
+                "before_routing": sum(d["provider"] == "none" for d in decisions),
+                "model_choices_returned": sum(
+                    model_choice(d) is not None for d in decisions
+                ),
+                "model_choices_adopted": sum(
+                    d["provider"] == "jev" and model_choice(d) is not None
+                    for d in decisions
+                ),
+                "provider_counts": dict(Counter(d["provider"] for d in decisions)),
+                "reasons": dict(
+                    Counter(
+                        "before_routing"
+                        if d["provider"] == "none"
+                        else d.get("reason", "unspecified")
+                        for d in decisions
+                    )
+                ),
+            },
             "provider_counts": dict(
                 Counter(r["decision"]["provider"] for r in sample.values())
             ),

@@ -1,4 +1,4 @@
-"""Optional one-turn evidence filter. Only local passage numbers cross the model boundary."""
+"""Optional one-turn evidence filter over a fixed local model endpoint."""
 
 import json
 import secrets
@@ -63,13 +63,19 @@ class Relay(BaseHTTPRequestHandler):
             self.send_error(422)
             return
         info["tools"] = []
-        # Exclude vendor-specific extensions, auth, tool descriptors and session metadata.
+        # The SDK can append its temporary working directory to the user message.
+        # Forward the original application prompt without runtime context.
         payload = {
             k: body[k]
-            for k in ("model", "system", "messages", "stream", "max_tokens")
+            for k in ("model", "stream", "max_tokens")
             if k in body
         }
-        payload.update(temperature=0, thinking={"type": "disabled"})
+        payload.update(
+            system=SYSTEM,
+            messages=[{"role": "user", "content": server.prompt}],
+            temperature=0,
+            thinking={"type": "disabled"},
+        )
         try:
             with httpx.stream(
                 "POST",
@@ -114,6 +120,7 @@ def invoke(text, deadline, info):
         work = root / "work"
         work.mkdir()
         relay.deadline, relay.info, relay.used = deadline, {}, False
+        relay.prompt = text
         relay.key = secrets.token_hex(24)
         relay.timeout = 0.05
         stop = threading.Event()

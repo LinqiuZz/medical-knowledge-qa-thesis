@@ -205,7 +205,16 @@ def test_messages_relay(monkeypatch, tools, status):
     payload = json.dumps(
         {
             "model": dsh.MODEL,
-            "messages": [{"role": "user", "content": "probe"}],
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": "probe"},
+                        {"type": "text", "text": "temporary working directory"},
+                    ],
+                }
+            ],
+            "system": "runtime context",
             "tools": tools,
             "stream": True,
             "metadata": {"private": True},
@@ -232,7 +241,7 @@ def test_messages_relay(monkeypatch, tools, status):
 
     wire = Wire()
     server = SimpleNamespace(
-        info={}, deadline=dsh.monotonic() + 2, used=False, key="mock"
+        info={}, deadline=dsh.monotonic() + 2, used=False, key="mock", prompt="probe"
     )
     dsh.Relay(wire, ("127.0.0.1", 1), server)
     assert wire.response.startswith(f"HTTP/1.0 {status}".encode())
@@ -241,6 +250,8 @@ def test_messages_relay(monkeypatch, tools, status):
     else:
         assert len(sent) == 1 and b"data: response" in wire.response
         assert "metadata" not in sent[0]["json"] and "tools" not in sent[0]["json"]
+        assert sent[0]["json"]["system"] == dsh.SYSTEM
+        assert sent[0]["json"]["messages"] == [{"role": "user", "content": "probe"}]
         assert server.info == {"tools": [], "http_status": 200}
 
 

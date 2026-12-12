@@ -65,7 +65,7 @@ flowchart LR
 
 两个问答端点都支持 reviewer，默认 none。设为 dsh 时由 DeepSeek Harness SDK 调用本机 Ollama 的 qwen3.5:4b，仅选取当前子问的候选编号。generator 仍默认 extract。服务故障、超时或编号不合规时，该子问返回 insufficient，不放行未经复核的答案。仅资料不足允许自动换路一次。拒答原因见单问或各子问的 trace.review，重试过程见 trace.attempts。
 
-**状态**　已接入后端。当前环境未取得 SDK 经 Ollama 的成功完成态，答辩前先运行下面的正反例探针。正式验收与同权重直推实验分开记录。[架构说明](docs/ARCHITECTURE.md) · [实测与限制](benchmarks/results/dsh-review/report.md)
+**状态**　已在本机 Uvicorn 和独立 Neo4j 环境中通过官方 SDK 调用 Ollama。模型可能误拒有依据的子问。换机器演示时先跑下面的正反例探针。[架构说明](docs/ARCHITECTURE.md) · [实测与限制](benchmarks/results/dsh-review/report.md)
 
 ~~~powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dsh.txt
