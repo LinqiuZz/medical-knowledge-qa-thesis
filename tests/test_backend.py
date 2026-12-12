@@ -3,11 +3,12 @@ import uuid
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
+
 from app import auth, store
 from app.decision import route
 from app.main import app
 from app.models import Question
-from fastapi.testclient import TestClient
 
 
 @pytest.fixture
@@ -70,6 +71,69 @@ def test_retrieval(client, question, status, source):
 
 def test_blank(client):
     assert ask(client, "   ").status_code == 422
+
+
+@pytest.mark.parametrize("mode", ["rag", "sag"])
+def test_two_questions_require_two_direct_sources(client, mode):
+    if mode == "sag" and not os.getenv("ECG_TEST_BOLT"):
+        pytest.skip("requires Neo4j")
+    question = "心电图测的信号是什么，其中哪段波形反映心室活动？请分别说明。"
+    body = ask(client, question, mode=mode).json()
+    assert body["status"] == "answered"
+    first, second = body["subanswers"]
+    assert "电信号" in first["answer"] and "心室" in second["answer"]
+    assert first["citation_ids"] != second["citation_ids"]
+    for part in (first, second):
+        assert part["trace"]["selected"] == mode
+        assert part["claims"][0]["subquestion_id"] == part["id"]
+        assert client.get("/api/evidence/" + part["citation_ids"][0]).status_code == 200
+
+
+def test_shared_budget_and_missing_evidence(client):
+    for question, limit in [
+        ("分别解释 P 波和 QRS 波群各是什么。", 1),
+        ("先解释 Holter，再说本地收费是多少。", 4),
+    ]:
+        result = ask(client, question, mode="rag", limit=limit).json()
+        assert result["status"] == "partial"
+        assert [p["status"] for p in result["subanswers"]] == [
+            "answered",
+            "insufficient",
+        ]
+        assert not result["subanswers"][1]["citation_ids"]
+        assert len(result["claims"]) == 1
+
+
+def test_comparison_and_clinical_priority(client):
+    comparison = ask(
+        client, "普通心电图和 Holter 在记录时长上有什么区别？", mode="rag"
+    ).json()
+    assert comparison["status"] == "answered" and "subanswers" not in comparison
+    guarded = ask(client, "Holter 怎么收费？我该吃什么药？", mode="sag").json()
+    assert guarded["status"] == "clinical" and not guarded["claims"]
+
+
+def test_withdrawal_between_subanswers(client, admin, monkeypatch):
+    from app import qa
+
+    retrieve = qa._answer_one
+    first_revision = []
+
+    def retrieve_then_withdraw(*args, **kwargs):
+        item = retrieve(*args, **kwargs)
+        if not first_revision:
+            first_revision.append(item["citations"][0]["revision"])
+            response = client.post(
+                "/api/revisions/" + first_revision[0] + "/withdraw", headers=admin
+            )
+            assert response.status_code == 200
+        return item
+
+    monkeypatch.setattr(qa, "_answer_one", retrieve_then_withdraw)
+    body = ask(client, "Holter 什么意思？SR 什么意思？", mode="rag").json()
+    assert body["status"] == "partial"
+    assert not body["subanswers"][0]["citation_ids"]
+    assert all(c["revision"] != first_revision[0] for c in body["citations"])
 
 
 def test_wiki_and_sample(client):
