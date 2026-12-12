@@ -117,6 +117,7 @@ def run(before_url, after_url, out):
                     "/api/qa",
                     json={
                         "question": case["question"],
+                        "context_entity": case.get("context_entity"),
                         "mode": mode,
                         "generator": "extract",
                         "limit": 4,

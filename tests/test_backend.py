@@ -113,6 +113,18 @@ def test_comparison_and_clinical_priority(client):
     assert guarded["status"] == "clinical" and not guarded["claims"]
 
 
+def test_missing_label_context_is_not_filled_from_another_part(client):
+    q = "这个英文标签的含义是什么？QRS 波群是什么意思？"
+    for context, expected in [(None, "clarify"), ("SR", "answered")]:
+        body = ask(client, q, mode="rag", context_entity=context).json()
+        first, second = body["subanswers"]
+        assert first["status"] == expected and second["status"] == "answered"
+        if context is None:
+            assert not first["claims"] and body["status"] == "partial"
+        else:
+            assert "窦性心律" in first["answer"] and body["status"] == "answered"
+
+
 def test_withdrawal_between_subanswers(client, admin, monkeypatch):
     from app import qa
 

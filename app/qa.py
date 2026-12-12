@@ -9,7 +9,7 @@ import httpx
 from fastapi import HTTPException
 
 from . import store
-from .compound import context_for, split_question
+from .compound import REFERENCE, context_for, split_question
 from .decision import boundary, detect_intent, route
 from .focus import focus, requested_detail
 from .graph import GraphUnavailable
@@ -221,7 +221,7 @@ def _answer_one(q, graph, *, compound=False):
             }
             if len(anchors) == 1:
                 ids = list(anchors)
-        if not ids and re.search("它|这个检查|那个标签", q.question):
+        if not ids and (REFERENCE.search(q.question) or "那个标签" in q.question):
             return done("clarify", "你指的是哪一项检查或哪个术语？")
         decision = route(q, ids, intent)
         mode = decision["mode"]
