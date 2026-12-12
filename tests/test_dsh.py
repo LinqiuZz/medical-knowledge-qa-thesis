@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from app import dsh, store
+from app import dsh, review, store
 from app.main import app
 from benchmarks.dsh import cases
 
@@ -49,7 +49,7 @@ def ask(client, question, mode="rag", **kwargs):
 )
 def test_closed_schema(raw):
     with pytest.raises((TypeError, ValueError)):
-        dsh.parse(raw, 1)
+        review.parse(raw, 1)
 
 
 def test_tools_and_model():
@@ -245,8 +245,8 @@ def test_messages_relay(monkeypatch, tools, status):
 
 
 def test_same_subquestion_subset_only():
-    assert dsh.parse('{"accepted":[2]}', 2) == [2]
-    assert dsh.parse('{"accepted":[]}', 2) == []
+    assert review.parse('{"accepted":[2]}', 2) == [2]
+    assert review.parse('{"accepted":[]}', 2) == []
 
 
 def test_reviewer_preserves_first_answer_if_second_times_out(client, monkeypatch):
@@ -260,3 +260,43 @@ def test_reviewer_preserves_first_answer_if_second_times_out(client, monkeypatch
     assert out["status"] == "partial" and len(out["claims"]) == 1
     assert out["subanswers"][1]["trace"]["review"]["decision"] == "timeout"
     assert not out["subanswers"][1]["citation_ids"]
+
+
+def test_one_deadline_across_parts_and_new_budget_next_request(client, monkeypatch):
+    now = [100.0]
+    deadlines = []
+
+    def model(text, deadline, trace):
+        deadlines.append(deadline)
+        now[0] += 6
+        return '{"accepted":[1]}'
+
+    monkeypatch.setattr(review, "monotonic", lambda: now[0])
+    monkeypatch.setattr(dsh, "invoke", model)
+    result = ask(client, "SR 表示什么？Holter 是什么检查？QRS 是什么意思？")
+    assert [p["trace"]["review"]["decision"] for p in result["subanswers"]] == [
+        "accept",
+        "timeout",
+        "timeout",
+    ]
+    assert result["status"] == "partial" and deadlines == [110, 110]
+    assert ask(client, "SR 表示什么？")["status"] == "answered"
+    assert deadlines == [110, 110, 122]
+
+
+def test_compare_review_contract(client, monkeypatch):
+    with store.database() as db:
+        rows = [{"id": pid, "paths": []} for pid in store.cards(store.published(db))]
+    monkeypatch.setattr(app.state.graph, "retrieve", lambda *_: rows)
+    monkeypatch.setattr(dsh, "invoke", lambda *_: '{"accepted":[1]}')
+    result = (
+        client.post(
+            "/api/qa/compare", json={"reviewer": "dsh", "question": "SR 表示什么？"}
+        )
+        .raise_for_status()
+        .json()
+    )
+    for mode in ("rag", "sag"):
+        trace = result[mode]["trace"]
+        assert trace["selected"] == mode and trace["generator"] == "extract"
+        assert trace["review"]["accepted"] == result[mode]["claims"][0]["citations"]

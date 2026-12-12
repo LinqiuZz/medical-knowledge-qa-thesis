@@ -15,11 +15,13 @@ from .compound import context_for, split_question
 from .decision import boundary
 from .graph import GraphUnavailable, KnowledgeGraph
 from .models import Question
+from .review import EvidenceReview, for_request
 
 
 @dataclass
 class Services:
     graph: KnowledgeGraph
+    reviewer: EvidenceReview | None
 
 
 class State(TypedDict, total=False):
@@ -126,7 +128,10 @@ def prepare(s: State):
 def retrieve(s: State, runtime: Runtime[Services]):
     return {
         "result": qa._answer_one(
-            s["current"], runtime.context.graph, compound=len(s["units"]) > 1
+            s["current"],
+            runtime.context.graph,
+            reviewer=runtime.context.reviewer,
+            compound=len(s["units"]) > 1,
         )
     }
 
@@ -151,7 +156,10 @@ def retry(s: State, runtime: Runtime[Services]):
     second = s["current"].model_copy(update={"mode": other, "decision": "local"})
     try:
         candidate = qa._answer_one(
-            second, runtime.context.graph, compound=len(s["units"]) > 1
+            second,
+            runtime.context.graph,
+            reviewer=runtime.context.reviewer,
+            compound=len(s["units"]) > 1,
         )
     except HTTPException as exc:
         if other != "sag" or not isinstance(exc.__cause__, GraphUnavailable):
@@ -252,7 +260,7 @@ def answer(q, graph):
     with tracing_context(enabled=False):
         state = WORKFLOW.invoke(
             {"question": q, "start": start},
-            context=Services(graph),
+            context=Services(graph, for_request(q.reviewer)),
             config={"recursion_limit": 48},
         )
     result = state["response"]

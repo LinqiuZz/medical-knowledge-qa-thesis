@@ -9,7 +9,7 @@ from time import perf_counter
 
 import httpx
 
-from app import dsh
+from app import dsh, review
 
 from .run import ROOT, load, snapshot
 
@@ -44,7 +44,7 @@ def probe():
         ("Holter 是什么检查？", "accept"),
         ("Holter 电池容量是多少？", "reject"),
     ]:
-        _, trace = dsh.review(question, None, [card])
+        _, trace = review.for_request("dsh").select(question, None, [card])
         print(json.dumps(trace), flush=True)
         if (
             trace["decision"] != expected

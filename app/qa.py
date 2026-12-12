@@ -151,7 +151,7 @@ def local_generate(question, cards):
         return cards, [], "extract_ollama_unavailable_or_invalid"
 
 
-def _answer_one(q, graph, *, compound=False):
+def _answer_one(q, graph, *, reviewer, compound=False):
     start = perf_counter()
     trace = {
         "requested": q.mode,
@@ -349,11 +349,9 @@ def _answer_one(q, graph, *, compound=False):
             )
         ]
     picked = ranked[: q.limit]
-    if picked and q.reviewer == "dsh":
-        from .dsh import review
-
+    if picked and reviewer is not None:
         context = catalogue[q.context_entity]["name"] if q.context_entity else None
-        picked, trace["review"] = review(q.question, context, picked)
+        picked, trace["review"] = reviewer.select(q.question, context, picked)
         if not picked and trace["review"]["decision"] != "reject":
             return done("insufficient", "本次证据复核未完成，请稍后重试。")
     if intent == "related" and re.search("哪[两二2]种波形", question):
