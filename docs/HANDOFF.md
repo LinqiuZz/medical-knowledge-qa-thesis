@@ -2,7 +2,7 @@
 
 题目固定为《基于本地知识图谱与检索增强的医疗常识问答系统设计与实现》。心电科普是首批领域和答辩演示场景。
 
-交接日期为 2026-12-12。以 GitHub 私有仓库 LinqiuZz/medical-knowledge-qa-thesis 的 main 为准，已验收的后端代码基线是 4a95a20e9b6699e4e29e1eb4feae95a2c4365156。当前工作区在 Windows 的 C:\Users\30703\Documents\Codex\2026-12-11\new-chat\outputs\ecg-qa-backend。用有访问权限的 GitHub 账号打开仓库。[GitHub 仓库](https://github.com/LinqiuZz/medical-knowledge-qa-thesis)
+2026-12-12 更新。以 [GitHub 私有仓库](https://github.com/LinqiuZz/medical-knowledge-qa-thesis) 的 main 为准。上轮确认的交接提交为 d5f2115。本轮从该提交继续，远端同步状态请按实际分支核对。先看[架构复核](ARCHITECTURE.md)和[本轮验收记录](../benchmarks/results/dsh-review/report.md)。
 
 ## 当前交付
 
@@ -12,7 +12,7 @@
 | Wiki、图谱、资料 | 术语与别名、关联条目、有出处的关系、原文段落与版本、管理员审核发布及下架 | 完整种子语料 9 份来源、13 个段落，带审计记录。教学资料待临床专业复核 |
 | 问答与对照 | FastAPI + LangGraph，先分流、再拆题，逐项检索与引用核验，自动模式在条件满足时尝试另一路，汇总部分回答 | 固定 RAG、固定 SAG、本地自动三组已跑通。Jev 接口已实现，真实服务调用和选路准确率待测 |
 | 本地问答模型 | 默认 extract，可选 Ollama 或仓库已有的中文 LoRA 适配器 | 基座需本地准备。LoRA 追加训练暂缓 |
-| DSH | 官方 DeepSeek Harness Python SDK 的独立探针 | 已安装 SDK 与原生运行时，已观察到 Ollama Messages 请求中工具列表为空。问答 API 集成、完成态及正反样例验收待做 |
+| DSH | 已接入可选的 reviewer=dsh，逐子问复核，限定本机与空工具 | 已验证 SDK 故障和超时处理，同权重直推已完成对照。正式 SDK 经 Ollama 成功验收待做 |
 | 毕设材料 | 说明书 Word 初稿、电子附录、模型评估、检索逐题证据与耗时 | Word 与电子附录是历史快照，答辩材料须按当前实现更新。完整前端尚待开发 |
 
 ## 启动与复测
@@ -35,7 +35,8 @@
 
 ## 验收证据和口径
 
-- 当前代码在本次交接重新跑得 47 项通过、1 项 Neo4j 集成用例跳过。此前启用真实 Neo4j 时 48 项通过，并以 HTTP 串测了波形、候选标签、Wiki、两路复合问答及原文回读。交接检查时本机 API 和 Bolt 两个端口均未监听，开演示前按上节启动。
+- 本轮基础测试由 47 通过、1 跳过变为 73 通过、1 跳过。回环 TCP 受限，跳过的是 Bolt 集成。另用真实嵌入式 Neo4j Community 5.26.12 运行现有 Cypher，复测两路同题与出处回读，30 题三路回归通过。上轮真实 Bolt 环境的 48 项通过保留为历史记录。
+
 - 最早的复合题实验中，18 道可完整回答题由两路各 0/18 提升到 RAG 16/18、SAG 15/18。在五来源条件下，LangGraph 后续版本的同一批回归题两路均达到 18/18。在另一组预先固定的 12 道题上，新旧两版的两路均通过，完整题各 6/6，混合题各 2/2，分流各 2/2，单问各 2/2。[最初配对结果](../benchmarks/results/compound-v2/report.md) · [LangGraph 复合回归](../benchmarks/results/langgraph/compound-v2/report.md) · [12 道题配对](../benchmarks/results/langgraph/workflow-v3/report.md)
 - 完整语料的既有 30 道工程题中，固定 RAG、固定 SAG、本地自动三组覆盖 24/24 道可答题的全部标注段落，边界题均为 6/6。回环 HTTP P50 / P95 依次为 6.09 / 11.68 ms、8.46 / 17.20 ms、8.07 / 15.51 ms。三组都用 extract。这批题参与过开发，成绩用于工程回归。[逐题证据与耗时](../benchmarks/results/langgraph/full-corpus/report.md)
 - 首轮受限语料上，本地决策匹配 15/20 道预标单路偏好题。实际 Jev 返回有效选择的样本为 0。有 TYPESAFE_API_KEY 时，在服务进程加载密钥，再跑 python -m benchmarks.run --jev --output benchmarks/results/my-jev-run。分别报告有效选择覆盖率、路由匹配率、实际使用路径、完整证据与时延，计入回退原因。[首轮逐题记录](../benchmarks/results/2026-12-12/report.md)
@@ -51,18 +52,14 @@
 
 资料入口见 [SAG 官方仓库](https://github.com/Zleap-AI/SAG)、[SAG2 论文](https://arxiv.org/abs/2610.22588)、[SAG2 官方评测仓库](https://github.com/Zleap-AI/SAG-Benchmark)和 [RAGFlow 官方仓库](https://github.com/infiniflow/ragflow)。
 
-## DSH 续做说明
+## DSH 接入与待验收项
 
-上游为 deepseek-ai/deepseek-harness。本机核对上游源码提交 741a7ae1a55f760398cf93ae3fd9dbd97cb07e90。使用 deepseek-harness-sdk==0.2.3a3，它安装同版本原生运行时。Windows 的 Python SDK 已能启动本地 DSH 进程，通过 Anthropic 兼容的 /v1/messages 向本机 Ollama 发送 qwen3.5:4b 请求。该探针的转发器在发现工具列表非空时会拒绝请求，已观察到工具列表为空。最新一轮请求在 65 秒截止前未收到模型响应。探针关闭运行时后，SDK 报 TransportClosedError。交给下一位先核对 Ollama 的 Messages 流式响应和模型冷启动耗时，再确认真实完成态。
+上轮核对 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 源码 741a7ae1a55f760398cf93ae3fd9dbd97cb07e90 与 [Python SDK 指南](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/python-sdk.md)。探针已观察到空工具列表。65 秒截止时 Ollama 仍在加载模型，服务日志记录客户端中断和 HTTP 499。本轮用同一份 qwen3.5:4b 权重直推已确认有真实输出。官方 SDK 本轮只能验证失败路径，未观察到成功的 Messages 完成态。
 
-同一 Codex 工作区的临时文件在 work/backend/probe_dsh_medical.py、work/backend/dsh-medical-probe.yml 和 work/backend/dsh-probe.log。SDK 探针设置 profile 为 sdk-minimal，使用每次独立的临时 DSH home 与工作目录。配置禁用了 persistent-bash、persistent-pwsh、tool-fs、mcp-resources、session-title 和 llm-retry。换机器时先按官方 Python SDK 安装同版本，用 curl 或 httpx 确认 Ollama 本机地址可响应，再复现上述配置。探针采用本地占位符 API key，实际业务请求限定在回环地址。[官方 DSH 仓库](https://github.com/deepseek-ai/deepseek-harness) · [Python SDK 指南](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/python-sdk.md)
-
-建议把 DSH 作为可选的逐子问证据复核。LangGraph 继续承担编排。先排除分流请求，再由既有路径检索，将当前子问和已发布候选段落交给 DSH，只接收结构化的证据编号。接入点为 app/models.py 的 Question、app/qa.py 的 _answer_one 和 app/workflow.py 的 retry/answer。候选证据不足时保留该子问缺口，auto 可沿现有逻辑尝试另一路一次。输出发布前仍核对当前证据版本。在 trace 记录实际 SDK、模型、复核决定及耗时。
-
-DSH 接入验收应在真实后端进程完成，覆盖有证据答对、术语相关但原文无法支持、复合题部分可答、诊疗与紧急分流、手动路径固定、超时及模型输出不合规。先用独立探针确认真实模型返回与完成原因，再绑定 API；同时确认 Tools 为空，进程、临时会话和超时均能清理。对同一批冻结新题记录 DSH 开关前后完整回答率、无证据时的误答率与耗时。Jev 的另行验收使用各路径相同的 DSH 设置。
+- 按 README 安装 requirements-dsh.txt，先运行 python -m benchmarks.dsh probe。通过后在正式 HTTP 服务运行[冻结题对照和超时验收](../benchmarks/README.md)。切勿把同权重直推成绩记为 SDK 成绩。
+- app/workflow.py 为每次工作流创建复核服务。app/review.py 管理共享时限、提示词和严格编号校验。app/dsh.py 管理一次 SDK 会话和本机消息转发。app/qa.py 保留证据覆盖、生成及版本校验。关闭复核时不需要 SDK。
+- 后续优先验证正式链路，再处理默认检索将属性问题误判为定义题的情况。重新冻结独立题集评估修改。答辩前端和 Word 说明书待更新。TypeSafe 未配置，Jev 新增有效样本为 0。LoRA 追加训练继续暂缓。
 
 ## 可复制的接力 Prompt
 
-> 继续我的毕设《基于本地知识图谱与检索增强的医疗常识问答系统设计与实现》。GitHub 私有仓库为 LinqiuZz/medical-knowledge-qa-thesis，从 main 最新提交开始。先读 docs/HANDOFF.md 和 README.md，核对工作区，用 Python 3.12 跑 pytest，并检查 /health、/api/samples、/api/ecg/model、/api/qa/compare。用现有 FastAPI + LangGraph、SQLite FTS5/BM25 和 Neo4j 路径，保留逐子问状态与出处格式。
->
-> 优先完成官方 DeepSeek Harness 嵌入，先用 SDK 0.2.3a3 和本机 Ollama 复现 Messages 输出及无工具，再在 LangGraph 的每个可答子问接入可选证据复核。验收要有真实 API 的支持样例、证据缺口、部分回答和超时证据，固定 RAG/SAG 和默认 extract 都要回归。先冻结新题再评估。对照 E 盘 MVP 的子问证据归属、官方 SAG/SAG2 和 RAGFlow 的不同实现，论文如实描述。优先完成后端和答辩闭环。LoRA 额外训练暂缓。无 TypeSafe 密钥时记录 Jev 有效样本为 0，有密钥时单独测真实选择及回退。做好后更新 README、实际验收记录和本交接，先拉取远端再正常推送，私有配置和运行数据留本机。
+> 继续《基于本地知识图谱与检索增强的医疗常识问答系统设计与实现》。先核对 main、本地工作区和 docs/HANDOFF.md、docs/ARCHITECTURE.md、README.md、benchmarks/results/dsh-review/report.md。检查 reviewer=dsh 的改动是否已同步。复跑 pytest 和真实 Bolt 集成，预热 Ollama 后执行 python -m benchmarks.dsh probe，确认空工具、completed、正反例，再用正式 FastAPI 服务执行 compare 和 timeout。保留固定 RAG、固定 SAG、默认 extract，单列 SDK 和直推结果。按实测更新验收与交接，拉取远端后正常推送，私有配置和运行数据保留本机。有密钥再独立测 Jev，暂缓 LoRA 追加训练。

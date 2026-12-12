@@ -58,6 +58,25 @@ flowchart LR
 
 本地生成结果通过引用编号与来源摘要核对后进入回答。模型输出缺项或不符合核对规则时，trace.generator 会标明回退。真实 Jev 路由的正确率仍待有密钥时测量。[TypeSafe Choice 接口](https://docs.typesafe.ai/primitives/choice)
 
+## 可选的逐子问证据复核
+
+两个问答端点都支持 reviewer，默认 none。设为 dsh 时由 DeepSeek Harness SDK 调用本机 Ollama 的 qwen3.5:4b，仅选取当前子问的候选编号。generator 仍默认 extract。服务故障、超时或编号不合规时，该子问返回 insufficient，不放行未经复核的答案。仅资料不足允许自动换路一次。拒答原因见单问或各子问的 trace.review，重试过程见 trace.attempts。
+
+**状态**　已接入后端。当前环境未取得 SDK 经 Ollama 的成功完成态，答辩前先运行下面的正反例探针。正式验收与同权重直推实验分开记录。[架构说明](docs/ARCHITECTURE.md) · [实测与限制](benchmarks/results/dsh-review/report.md)
+
+~~~powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dsh.txt
+.\.venv\Scripts\python.exe -m benchmarks.dsh probe
+~~~
+
+探针先向本机 11434 的 /api/chat 发空消息预热，加载最多等待 300 秒，再检查两次 SDK 调用是否 completed、工具为空、支持与拒绝判断均符合预期。SDK 0.2.3a3 使用独立临时目录，reviewer 与生成器的模型配置相互独立。ECG_DSH_TIMEOUT 默认为 180 秒，范围 0.01 至 600 秒，从首次复核开始由同一条工作流的全部子问和重试共享。清理 SDK 进程可能产生额外耗时。
+
+~~~json
+{"question":"在标注中 SR 表示什么？请介绍 Holter 设备的存储容量。","mode":"rag","reviewer":"dsh","generator":"extract"}
+~~~
+
+启动真实 Neo4j 与 API 后，按[评测说明](benchmarks/README.md)运行正式对照。
+
 ## 知识库、审核与发布
 
 ~~~powershell
@@ -89,4 +108,3 @@ flowchart LR
 ~~~
 
 在测试进程设置 ECG_TEST_BOLT、NEO4J_USER 和 NEO4J_PASSWORD 可执行真实图数据库测试。测试使用临时 SQLite 和独立图命名空间。复现既有五来源配对实验时，使用空的独立数据库并设置 ECG_SEED_PROFILE=core。[检索评分与逐题结果](benchmarks/README.md) · [接力文档](docs/HANDOFF.md)
-

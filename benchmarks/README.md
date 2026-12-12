@@ -1,5 +1,13 @@
 # 心电科普检索与路由评测
 
+## 逐子问证据复核
+
+使用[冻结的 11 题](dsh_cases.json)和[评分记录](results/dsh-review/report.md)。先按仓库 README 配好本机 Ollama、可选 SDK 和真实 Neo4j。准备独立 ECG_DB 和 ECG_GRAPH_SCOPE，使用完整九来源。以下命令在仓库根目录、同一 Python 环境中运行。
+
+1. 执行 python -m benchmarks.dsh probe，通过预热、空工具检查及正反例后再继续。
+2. 启动 API。在第二个终端执行 python -m benchmarks.dsh compare > runtime/dsh-compare.json。默认端口 8791，可用 --port 覆盖。检查退出码。程序在各组间核对语料、版本、逐项引用和生成器，分开报告固定 RAG、固定 SAG 各自的默认组及 DSH 组。输出包含每题的直接出处、耗时、SDK 状态和分数。复核失败、工具状态不明、未覆盖或复核组未达到预期时返回非零退出码。
+3. 另启隔离测试服务，将服务进程的 ECG_DSH_TIMEOUT 设为 0.05，端口设为 8792。执行 python -m benchmarks.dsh timeout --port 8792。应返回 insufficient、timeout 且无直接引文。不要将超时实验混入正常组。
+
 ## LangGraph 版本验收
 
 基线 e3a6f17 已支持分项回答。新后端 cde03b1 引入 LangGraph，并修订术语识别、指代和依赖已引关系的追问。配对评测使用相同五来源、同一批已发布版本、真实 Neo4j、相同直接引用上限与抽取式生成器。每题依次请求四组，轮换起始组。已用于定位缺陷的复合题集计为回归，18 道可完整回答题的 RAG 从 16/18 至 18/18，SAG 从 15/18 至 18/18。[复合题逐题结果](results/langgraph/compound-v2/report.md)
