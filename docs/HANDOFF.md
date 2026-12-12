@@ -1,6 +1,14 @@
 # 毕设后端接力说明
 
-## 最新接力点 · 2026-12-12 复合问答
+## 最新接力点 · 2026-12-12 框架后端
+
+FastAPI 的问答和同题对照入口已接入 LangGraph。默认生成器 extract 在本地运行，配合 SQLite FTS5/BM25 和可选的 Neo4j。后端包含分项检索、一次自动换路、回答与关系出处复核、Wiki 别名、资料审核退回、版本发布和撤回。9 份教学资料共 13 个段落。三个公开波形和两个已训练的 ONNX 模型随仓库提供。默认启动只需安装根目录依赖。中文 LoRA 是可选实验，基座单独在本地准备，按需再训。
+
+本机正式服务已用 HTTP 串测三条公开波形、按同一波形提交分析、由模型候选跳 Wiki、双路复合追问及直接引文回读。在启用真实 Neo4j 的环境通过 48 项工程测试，无 Neo4j 时通过 47 项、跳过 1 项。对 Git 归档和干净基础环境也已验证默认心电分类、抽取式问答及手动 SAG 缺服务时的 503。
+
+优先看 [README](../README.md)、[复合题回归](../benchmarks/results/langgraph/compound-v2/report.md)、[新增题集](../benchmarks/results/langgraph/workflow-v3/report.md) 和[完整语料回归](../benchmarks/results/langgraph/full-corpus/report.md)。心电指标与训练复现见[模型说明](../training/README.md)。本轮没有 TypeSafe 密钥，真实 Jev 路由效果待独立验收。
+
+## 上一版 · 复合问答
 
 后端已支持按子问检索、归属直接证据、逐项说明缺口。固定新题 26 道。18 道库内可完整回答的复合题，旧 RAG 和 SAG 各通过 0 道，新 RAG 通过 16 道，新 SAG 通过 15 道。4 道混合题的新接口均能同时保留已有结论并指出缺口。完整结果见[逐题对照](../benchmarks/results/compound-v2/report.md)，复现方式见[评测说明](../benchmarks/README.md)。
 
@@ -14,7 +22,7 @@
 
 ## 可直接复制到新聊天
 
-> 从 GitHub 仓库 LinqiuZz/medical-knowledge-qa-thesis 的 main 继续做毕设后端。看 docs/HANDOFF.md 和 benchmarks/results/compound-v2/report.md，复现 C10、C15 的口语子问和 C18 的编号子问。验收时另冻结新题，固定语料、引用预算和生成器，比较 RAG 与 SAG 的完整回答率、漏答误报和耗时，并逐项核对来源。有真实密钥再评估 Jev 的路由效果。
+> 接手《基于本地知识图谱与检索增强的医疗常识问答系统设计与实现》。以 GitHub 仓库 LinqiuZz/medical-knowledge-qa-thesis 的 main 为准。先读 README.md 和 docs/HANDOFF.md，并用默认 extract 模式验 /health、/api/samples、/api/ecg/model 和 /api/qa/compare。前端可先串联“选择波形 → 查看候选标签 → 打开 Wiki → 复合追问 → 核对原文”。LoRA 可以后续在本地继续训练，默认演示无需语言模型。有真实 TypeSafe 密钥时再测 Jev。论文把工程回归、冻结题集结果和患者级留出测试分别报告。
 
 ## 初始交接记录
 

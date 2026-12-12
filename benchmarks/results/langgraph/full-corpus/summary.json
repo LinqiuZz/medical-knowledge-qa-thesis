@@ -1,0 +1,161 @@
+{
+  "candidate_budget": 16,
+  "corpus_sha256": "1414927a7f986b95c87b464dd81b4094a9a86ee518291da317533ffb007d491c",
+  "finished_utc": "2026-12-12T04:07:32.076015+00:00",
+  "generator": "extract",
+  "gold_sha256": "b148675c72b708db05a0d3808db0c8554daa90dbd9ec4a4349598d2c00a0f399",
+  "health": {
+    "neo4j": "ready",
+    "published_sources": 9,
+    "rag": "ready",
+    "status": "ok",
+    "workflow": "langgraph"
+  },
+  "limit": 4,
+  "metrics": {
+    "local": {
+      "answerable": 24,
+      "boundary_correct": 6,
+      "boundary_total": 6,
+      "complete": 24,
+      "covered": 34,
+      "decision_reasons": {
+        "before_routing": 4,
+        "intent_and_entities": 17,
+        "per_subquestion": 9
+      },
+      "direct_returned": 34,
+      "extra_direct": 0,
+      "model_choice_correct": 0,
+      "model_choices_scored": 0,
+      "on_answerable": {
+        "http_ms": {
+          "n": 144,
+          "p50": 8.073,
+          "p95": 15.512
+        },
+        "retrieval_ms": {
+          "n": 144,
+          "p50": 0.356,
+          "p95": 4.905
+        },
+        "server_ms": {
+          "n": 144,
+          "p50": 7.265,
+          "p95": 14.56
+        }
+      },
+      "preferred_route_matches": 11,
+      "preferred_route_total": 20,
+      "provider_counts": {
+        "local": 26,
+        "none": 4
+      },
+      "required": 34
+    },
+    "rag": {
+      "answerable": 24,
+      "boundary_correct": 6,
+      "boundary_total": 6,
+      "complete": 24,
+      "covered": 34,
+      "decision_reasons": {
+        "before_routing": 4,
+        "explicit_mode": 17,
+        "per_subquestion": 9
+      },
+      "direct_returned": 34,
+      "extra_direct": 0,
+      "model_choice_correct": 0,
+      "model_choices_scored": 0,
+      "on_answerable": {
+        "http_ms": {
+          "n": 144,
+          "p50": 6.09,
+          "p95": 11.677
+        },
+        "retrieval_ms": {
+          "n": 144,
+          "p50": 0.255,
+          "p95": 0.422
+        },
+        "server_ms": {
+          "n": 144,
+          "p50": 5.18,
+          "p95": 10.85
+        }
+      },
+      "preferred_route_matches": 12,
+      "preferred_route_total": 20,
+      "provider_counts": {
+        "manual": 26,
+        "none": 4
+      },
+      "required": 34
+    },
+    "sag": {
+      "answerable": 24,
+      "boundary_correct": 6,
+      "boundary_total": 6,
+      "complete": 24,
+      "covered": 34,
+      "decision_reasons": {
+        "before_routing": 4,
+        "explicit_mode": 17,
+        "per_subquestion": 9
+      },
+      "direct_returned": 34,
+      "extra_direct": 0,
+      "model_choice_correct": 0,
+      "model_choices_scored": 0,
+      "on_answerable": {
+        "http_ms": {
+          "n": 144,
+          "p50": 8.46,
+          "p95": 17.205
+        },
+        "retrieval_ms": {
+          "n": 144,
+          "p50": 2.917,
+          "p95": 5.692
+        },
+        "server_ms": {
+          "n": 144,
+          "p50": 7.67,
+          "p95": 15.96
+        }
+      },
+      "preferred_route_matches": 8,
+      "preferred_route_total": 20,
+      "provider_counts": {
+        "manual": 26,
+        "none": 4
+      },
+      "required": 34
+    }
+  },
+  "revision_passages": {
+    "0145367855c244448abee5f39eed6c59.1": "borders:1",
+    "0c4f9de83e0841ffb7c3dbcb62c59e4f.1": "ishne_hrs:1",
+    "10f719724f2e4626afbbf9826fa077df.1": "medline:1",
+    "10f719724f2e4626afbbf9826fa077df.2": "medline:2",
+    "10f719724f2e4626afbbf9826fa077df.3": "medline:3",
+    "3a302647c7c248f6b4eaa5820ee49558.1": "medline_rhythm:1",
+    "3f6c92e943e047138d1d409cca4e5132.1": "btch:1",
+    "52515f0d880d4d188ff8073eebb42ca2.1": "xmu:1",
+    "655756daa37d4bf29e24602900f9fcf0.1": "ptbxl:1",
+    "655756daa37d4bf29e24602900f9fcf0.2": "ptbxl:2",
+    "655756daa37d4bf29e24602900f9fcf0.3": "ptbxl:3",
+    "b538594c12084005b6e80c8c3feb25d0.1": "nhsa:1",
+    "cc2a0603fd1544869c5004f7f53510c0.1": "liberty:1"
+  },
+  "rounds": 6,
+  "seed": 30703,
+  "timing_columns": [
+    "result",
+    "cycle",
+    "retrieval_ms",
+    "server_ms",
+    "http_ms"
+  ]
+}
