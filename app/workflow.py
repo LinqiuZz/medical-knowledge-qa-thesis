@@ -49,7 +49,7 @@ def screen(s: State):
 def plan(s: State):
     q = s["question"]
     with store.database() as db:
-        catalogue = store.catalogue(store.published(db))
+        catalogue = store.snapshot(db)[1]
     if q.context_entity and q.context_entity not in catalogue:
         raise HTTPException(422, "上下文实体不存在或已下架")
     units = split_question(q.question, catalogue)

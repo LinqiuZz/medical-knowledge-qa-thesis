@@ -8,3 +8,5 @@ runtime/
 *.sqlite3*
 models/
 
+config.local.ps1
+*.log

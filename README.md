@@ -1,6 +1,8 @@
 # 基于本地知识图谱与检索增强的医疗常识问答系统设计与实现
 
-本仓库提供毕设的 FastAPI 后端。LangGraph 编排单问、复合问答与检索重试。SQLite 保存资料版本并用 FTS5/BM25 做段落检索，Neo4j 提供带出处的图谱检索。首期内容为心电科普，支持从公开波形或自行导入的 12 导联数据开始，查看模型候选标签、进入 Wiki，再追问并打开来源段落。
+[运行与答辩手册](START_HERE.md) · [Word 说明书](docs/thesis.docx) · [PDF 说明书](docs/thesis.pdf) · [整机验收](benchmarks/results/acceptance/report.md)
+
+本仓库提供“心知”浏览器工作台及 FastAPI 服务。LangGraph 编排单问、复合问答与检索重试。SQLite 保存资料版本并用 FTS5/BM25 做段落检索，Neo4j 提供带出处的图谱检索。首期内容为心电科普，支持从公开波形或自行导入的 12 导联数据开始，查看模型候选标签、进入 Wiki，再追问并打开来源段落。
 
 ## 本机启动
 
@@ -12,7 +14,7 @@ py -3.12 -m venv .venv
 .\start.ps1
 ~~~
 
-打开[本机 Swagger](http://127.0.0.1:8791/docs) 或[服务状态](http://127.0.0.1:8791/health)。Swagger 静态资源随包安装。默认监听回环地址。资料库位于 runtime/knowledge.sqlite3，可用 ECG_DB 指定路径。首次启动发布 9 份教学种子资料，共 13 个段落。以后启动会保留修订和下架状态。
+双击 run.bat 也可安装和启动。打开[心知主页](http://127.0.0.1:8791/) 使用知识问答、术语图谱、心电样例和资料维护。另有[本机 Swagger](http://127.0.0.1:8791/docs) 或[服务状态](http://127.0.0.1:8791/health)。Swagger 静态资源随包安装。默认监听回环地址。资料库位于 runtime/knowledge.sqlite3，可用 ECG_DB 指定路径。首次启动发布 9 份教学种子资料，共 13 个段落。以后启动会保留修订和下架状态。
 
 SAG 使用真实 Neo4j。先启动 Neo4j，再在启动 API 的 PowerShell 中设置以下变量。初始化需要创建项目约束和节点的权限。ECG_GRAPH_SCOPE 可为不同资料库指定独立命名空间。集成验证使用 Neo4j Community 5.26.12。
 
@@ -54,6 +56,7 @@ flowchart LR
 | mode | rag、sag、auto。auto 默认做本地检索决策 |
 | decision | local 或 jev。auto + jev 且配置 TYPESAFE_API_KEY 时，向 TypeSafe 发送当前子问文本、实体数量、本地意图。JEV_MODEL 可指定版本。缺少密钥或云端结果不可用时回退，见 trace.decision |
 | generator | extract 使用可追溯摘要。ollama 调用本机模型，OLLAMA_MODEL 默认 qwen3.5:4b。lora 使用随仓库提供的中文 LoRA 适配器和本地 Qwen 基座 |
+| candidate_limit | 每次检索 1 至 48 个候选，默认 16。排序与证据核对后再分配引用名额 |
 | limit | 每题 1 至 12 个直接引用名额，默认 4。复合题共享名额，返回的图路径旁证另列 |
 
 本地生成结果通过引用编号与来源摘要核对后进入回答。模型输出缺项或不符合核对规则时，trace.generator 会标明回退。真实 Jev 路由的正确率仍待有密钥时测量。[TypeSafe Choice 接口](https://docs.typesafe.ai/primitives/choice)

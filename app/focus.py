@@ -29,8 +29,11 @@ def requested_detail(text):
     match = re.search(
         r"的([\u4e00-\u9fff]{2,10}?)(?:是什么|是多少|有多少|是几|为多少)", text
     )
+    if not match and re.search(r"介绍|解释|了解|说明|讲讲|查询", text):
+        match = re.search(r"的([\u4e00-\u9fff]{2,12})[？?。！!]*$", text)
     if match and not re.search(
-        r"名称|名字|意思|含义|定义|英文|中文|简称|全称|代码|标签|信号|用途", match[1]
+        r"什么|哪|如何|区别|差别|不同|时长|活动|波形|日记|名称|名字|意思|含义|定义|英文|中文|简称|全称|代码|标签|信号|用途",
+        match[1],
     ):
         return match[1]
     return None

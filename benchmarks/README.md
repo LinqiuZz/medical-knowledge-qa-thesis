@@ -1,5 +1,9 @@
 # 心电科普检索与路由评测
 
+## 工作台验收
+
+启动九来源原始库，在根目录运行 python -m benchmarks.acceptance。图服务就绪时加 --sag。单独运行 python -m benchmarks.scale 测试临时合成语料。[14 题逐题结果、浏览器与性能记录](results/acceptance/report.md)。下文历史实验以各自的语料和版本为准。
+
 ## 逐子问证据复核
 
 使用[冻结的 11 题](dsh_cases.json)和[评分记录](results/dsh-review/report.md)。先按仓库 README 配好本机 Ollama、可选 SDK 和真实 Neo4j。准备独立 ECG_DB 和 ECG_GRAPH_SCOPE，使用完整九来源。以下命令在仓库根目录、同一 Python 环境中运行。

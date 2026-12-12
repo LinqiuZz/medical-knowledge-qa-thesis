@@ -3,15 +3,16 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import RedirectResponse
+from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.staticfiles import StaticFiles
 from swagger_ui_bundle import swagger_ui_path
 
-from . import auth, ecg, store
+from . import auth, backup, ecg, store
 from .graph import GraphUnavailable, KnowledgeGraph
 from .models import Article, Draft, Login, Question, Review
-from .qa import norm, public_card
+from .qa import public_card
+from .retrieval import norm
 from .workflow import answer
 
 
@@ -44,9 +45,13 @@ app.mount(
 )
 
 
+WEB = store.ROOT / "app" / "web"
+app.mount("/ui", StaticFiles(directory=WEB), name="reader")
+
+
 @app.get("/", include_in_schema=False)
 def index():
-    return RedirectResponse("/docs")
+    return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/docs", include_in_schema=False)
@@ -260,6 +265,17 @@ def queue(
         ]
 
 
+@app.get("/api/admin/sources", tags=["维护"])
+def sources(actor: str = Depends(auth.admin)):
+    with store.database() as db:
+        return [
+            dict(r)
+            for r in db.execute(
+                "SELECT source,id,version,state FROM revision WHERE state='published' ORDER BY source"
+            )
+        ]
+
+
 @app.post("/api/revisions/{rid}/review", tags=["维护"])
 def review(rid: str, body: Review, actor: str = Depends(auth.admin)):
     with store.database(True) as db:
@@ -315,6 +331,8 @@ def publish(rid: str, request: Request, actor: str = Depends(auth.admin)):
     # Until its commit, all readers continue to see the preceding published snapshot.
     with store.database(True) as db:
         row = store.info(db, rid)
+        if row["state"] == "draft":
+            backup.snapshot()
         store.publish(db, rid, actor)
         if request.app.state.graph.driver:
             request.app.state.graph.sync(
@@ -326,6 +344,8 @@ def publish(rid: str, request: Request, actor: str = Depends(auth.admin)):
 @app.post("/api/revisions/{rid}/withdraw", tags=["维护"])
 def withdraw(rid: str, actor: str = Depends(auth.admin)):
     with store.database(True) as db:
+        if store.info(db, rid)["state"] == "published":
+            backup.snapshot()
         store.retire(db, rid, actor)
     return {"revision": rid, "state": "withdrawn"}
 

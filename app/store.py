@@ -5,6 +5,7 @@ import sqlite3
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
+from threading import Lock
 
 from fastapi import HTTPException
 
@@ -253,3 +254,33 @@ def lexical(con, question, limit):
             (match, limit),
         )
     ]
+
+
+def active_ids(con):
+    return {
+        r[0] for r in con.execute("SELECT id FROM revision WHERE state='published'")
+    }
+
+
+_snapshot_lock = Lock()
+_last_snapshot = None
+
+
+def snapshot(con):
+    """Read-only query projection. Revision payloads are immutable after publication."""
+    global _last_snapshot
+    key = (
+        path(),
+        tuple(
+            con.execute(
+                "SELECT id,state FROM revision WHERE state!='draft' ORDER BY id"
+            )
+        ),
+    )
+    with _snapshot_lock:
+        if not _last_snapshot or _last_snapshot[0] != key:
+            articles = published(con)
+            names = catalogue(articles)
+            value = (articles, names, cards(articles), {**retired_names(con), **names})
+            _last_snapshot = (key, value)
+        return _last_snapshot[1]

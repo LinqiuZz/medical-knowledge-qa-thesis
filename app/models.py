@@ -92,6 +92,7 @@ class Question(Model):
     generator: Literal["extract", "ollama", "lora"] = "extract"
     reviewer: Literal["none", "dsh"] = "none"
     context_entity: Key | None = None
+    candidate_limit: int = Field(default=16, ge=1, le=48)
     limit: int = Field(default=4, ge=1, le=12)
 
 

@@ -458,3 +458,69 @@ def test_jev_timeout(monkeypatch):
             transport,
         )
     assert result["provider"] == "local" and result["reason"] == "jev_unavailable"
+
+
+def test_reader_and_permissions(client, admin):
+    assert "心知" in client.get("/").text
+    for asset in ("app.js", "style.css"):
+        assert client.get("/ui/" + asset).status_code == 200
+    assert client.get("/docs").status_code == 200
+    assert client.get("/api/admin/sources").status_code == 401
+    assert len(client.get("/api/admin/sources", headers=admin).json()) == 9
+
+
+def test_withdraw_backup_recovery(client, admin, tmp_path, monkeypatch):
+    from app import backup
+
+    card = ask(client, "Holter 是什么检查？", mode="rag").json()["citations"][0]
+    rid = card["revision"]
+    url = "/api/evidence/" + card["id"]
+    assert client.post(f"/api/revisions/{rid}/withdraw", headers=admin).is_success
+    assert not client.get(url).is_success
+    (saved,) = (tmp_path / "backups").glob("*.sqlite3")
+    dest = tmp_path / "recovered.sqlite3"
+    backup.restore(saved, dest)
+    with pytest.raises(FileExistsError):
+        backup.restore(saved, dest)
+    monkeypatch.setenv("ECG_DB", str(dest))
+    assert client.get("/api/admin/sources", headers=admin).status_code == 401
+    assert client.get(url).json()["revision"] == rid
+    result = ask(client, "Holter 是什么检查？", mode="rag").json()
+    assert result["citations"][0]["id"] == card["id"]
+    with store.database() as db:
+        assert db.execute("SELECT count(*) FROM lex").fetchone()[0] == 13
+        assert (
+            db.execute("SELECT action FROM audit ORDER BY id DESC").fetchone()[0]
+            == "restore"
+        )
+
+
+def test_snapshot_failure_blocks_withdrawal(client, admin, monkeypatch):
+    from app import backup
+
+    card = ask(client, "Holter 是什么检查？", mode="rag").json()["citations"][0]
+
+    def fail():
+        raise OSError("disk full")
+
+    monkeypatch.setattr(backup, "snapshot", fail)
+    with pytest.raises(OSError):
+        client.post("/api/revisions/" + card["revision"] + "/withdraw", headers=admin)
+    assert client.get("/api/evidence/" + card["id"]).is_success
+
+
+def test_reader_cases(client):
+    from benchmarks.acceptance import evaluate
+
+    result = evaluate(client)["rag"]
+    assert all(row["ok"] for row in result["cases"])
+    assert result["summary"]["unsupported"] == 0
+
+
+def test_candidate_budget(client):
+    q = "Holter 是什么检查？"
+    for invalid in (0, 49):
+        assert ask(client, q, candidate_limit=invalid).status_code == 422
+    result = ask(client, q, mode="rag", candidate_limit=16, limit=1).json()
+    assert len(result["citations"]) == 1
+    assert result["trace"]["candidates"]["retrieved"] > 1
