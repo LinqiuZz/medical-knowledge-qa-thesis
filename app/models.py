@@ -39,6 +39,7 @@ class Relation(Model):
 
 
 class Passage(Model):
+    misconception: Text | None = None
     section: Short
     excerpt: Text
     summary: Text
@@ -77,13 +78,18 @@ class Draft(Model):
     article: Article
 
 
+class Review(Model):
+    decision: Literal["approved", "rejected"]
+    note: Text
+
+
 class Question(Model):
     question: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
     ]
     mode: Mode = "auto"
     decision: Literal["local", "jev"] = "local"
-    generator: Literal["extract", "ollama"] = "extract"
+    generator: Literal["extract", "ollama", "lora"] = "extract"
     context_entity: Key | None = None
     limit: int = Field(default=4, ge=1, le=12)
 

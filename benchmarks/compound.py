@@ -83,8 +83,8 @@ def evaluate(case, body, ids, rubric):
     }
 
 
-def run(before_url, after_url, out):
-    suite = load(HERE / "compound-v2.json")
+def run(before_url, after_url, out, suite_path=HERE / "compound-v2.json"):
+    suite = load(suite_path)
     cases = suite["cases"]
     corpus = load(ROOT / "data/knowledge.json")
     urls = {"before": before_url, "after": after_url}
@@ -199,8 +199,8 @@ def run(before_url, after_url, out):
         ]
         bound = (
             f"{sum(r['ok'] and r['all_bound'] for r in cases_c)}/{len(cases_c)}"
-            if v == "after"
-            else "旧接口无子问字段"
+            if any(r["subanswers"] for r in cases_c)
+            else "接口无子问字段"
         )
         false_complete = sum(
             r["status"] == "answered" and not r["ok"] for r in cases_c + mixed
@@ -234,7 +234,7 @@ def run(before_url, after_url, out):
             )
             + " |"
         )
-    files = {"suite": HERE / "compound-v2.json", "corpus": ROOT / "data/knowledge.json"}
+    files = {"suite": suite_path, "corpus": ROOT / "data/knowledge.json"}
     summary["sha256"] = {
         k: hashlib.sha256(p.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
         for k, p in files.items()
@@ -251,5 +251,6 @@ if __name__ == "__main__":
     parser.add_argument("--before", required=True)
     parser.add_argument("--after", required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--suite", type=Path, default=HERE / "compound-v2.json")
     args = parser.parse_args()
-    run(args.before, args.after, args.out)
+    run(args.before, args.after, args.out, args.suite)

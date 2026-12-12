@@ -15,7 +15,7 @@ from app.models import Question
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("ECG_DB", str(tmp_path / "test.sqlite3"))
     monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
-    monkeypatch.delenv("ECG_MODEL_DIR", raising=False)
+    monkeypatch.setenv("ECG_MODEL_DIR", "")
     # Integration database is opt-in. Never write tests to an existing project namespace.
     if os.getenv("ECG_TEST_BOLT"):
         monkeypatch.setenv("NEO4J_URI", os.environ["ECG_TEST_BOLT"])
@@ -71,6 +71,118 @@ def test_retrieval(client, question, status, source):
 
 def test_blank(client):
     assert ask(client, "   ").status_code == 422
+
+
+def test_different_predicates_and_source_backed_followup(client):
+    paired = ask(
+        client,
+        "从 LVOLT 说到 QRS，它们一个描述什么特征、一个反映什么活动？",
+        mode="rag",
+    ).json()
+    assert paired["status"] == "answered"
+    first, second = paired["subanswers"]
+    assert "低电压" in first["answer"] and "心室" in second["answer"]
+    follow = ask(
+        client, "P 波反映什么？再说它所属的检查通常用来观察什么。", mode="rag"
+    ).json()
+    first, second = follow["subanswers"]
+    assert follow["status"] == "answered" and "电信号" in second["answer"]
+    assert second["trace"]["context_sources"] == first["citation_ids"]
+
+
+def test_unknown_relationship_asks_for_clarification(client):
+    body = ask(
+        client, "Holter 是什么？再说它所属的检查通常用来观察什么。", mode="rag"
+    ).json()
+    assert body["status"] == "partial"
+    assert (
+        body["subanswers"][1]["status"] == "clarify"
+        and not body["subanswers"][1]["claims"]
+    )
+
+
+def test_local_workflow_and_published_wiki(client):
+    assert client.get("/health").json()["workflow"] == "langgraph"
+    qt = client.get("/api/wiki/QT interval").json()
+    assert qt["id"] == "QT" and qt["misconceptions"]
+    assert (
+        client.get("/api/evidence/" + qt["misconceptions"][0]["citation"]).status_code
+        == 200
+    )
+    body = ask(client, "① Holter 是哪种检查？EKG 是做什么用的？", mode="rag").json()
+    assert body["trace"]["workflow"] == "langgraph" and body["status"] == "answered"
+    assert [p["trace"]["selected"] for p in body["subanswers"]] == ["rag", "rag"]
+
+
+def test_auto_retry_only_for_retrieved_gap(client, monkeypatch):
+    from app import qa
+
+    called = []
+
+    def fake(q, graph, **kwargs):
+        called.append(q.mode)
+        item = qa._gap("insufficient", "缺少证据")
+        mode = "rag" if q.mode == "auto" else q.mode
+        item["trace"].update(
+            selected=mode, decision={"provider": "local", "mode": "rag"}
+        )
+        return item
+
+    monkeypatch.setattr(qa, "_answer_one", fake)
+    body = ask(client, "Holter 是什么检查？").json()
+    assert called == ["auto", "sag"]
+    assert [x["mode"] for x in body["trace"]["attempts"]] == ["rag", "sag"]
+    called.clear()
+    assert ask(client, "我现在胸痛不缓解怎么办？").json()["status"] == "urgent"
+    assert called == []
+
+
+def test_review_and_reject(client, admin):
+    card = client.get("/api/wiki/QT").json()["citations"][0]
+    published = client.get("/api/revisions/" + card["revision"], headers=admin).json()
+    payload = {"article": published["article"], "base_revision": published["id"]}
+    for decision in ["rejected", "approved"]:
+        rid = client.post("/api/revisions", json=payload, headers=admin).json()[
+            "revision"
+        ]
+        assert any(
+            r["id"] == rid and r["review"] == "pending"
+            for r in client.get("/api/revisions", headers=admin).json()
+        )
+        note = {"decision": decision, "note": "核对原文定位"}
+        assert client.post(f"/api/revisions/{rid}/review", json=note).status_code == 401
+        result = client.post(
+            f"/api/revisions/{rid}/review", headers=admin, json=note
+        ).json()
+        assert result["actor"] == "editor" and result["decision"] == decision
+        assert client.get("/api/evidence/" + rid + ".1").status_code == 404
+        expected = 409 if decision == "rejected" else 200
+        assert (
+            client.post(f"/api/revisions/{rid}/publish", headers=admin).status_code
+            == expected
+        )
+
+
+def test_real_bundled_classifier_to_wiki(client, monkeypatch):
+    monkeypatch.delenv("ECG_MODEL_DIR", raising=False)
+    data = client.get("/api/samples/ptbxl-00001").json()
+    result = data["inference"]
+    assert result["model_version"] == "ptbxl103-100hz-cnn-v1" and result["candidates"]
+    assert client.post("/api/ecg/analyze", json=data["wave"]).json() == result
+    for c in result["candidates"]:
+        assert (
+            c["score"] >= c["threshold"]
+            and client.get("/api/wiki/" + c["entity"]).status_code == 200
+        )
+    assert client.get("/api/ecg/model").json()["evaluation"]["record_counts"] == [
+        17418,
+        2183,
+        2198,
+    ]
+    for item in client.get("/api/samples").json():
+        sample = client.get("/api/samples/" + item["id"]).json()
+        assert sample["inference"]["model_version"] == result["model_version"]
+        assert sample["dataset_annotations"] and sample["fold"] == item["fold"]
 
 
 @pytest.mark.parametrize("mode", ["rag", "sag"])

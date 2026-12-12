@@ -9,7 +9,7 @@ import httpx
 from fastapi import HTTPException
 
 from . import store
-from .compound import REFERENCE, context_for, split_question
+from .compound import REFERENCE
 from .decision import boundary, detect_intent, route
 from .focus import focus, requested_detail
 from .graph import GraphUnavailable
@@ -20,7 +20,7 @@ def norm(text):
 
 
 def resolve(text, entities):
-    question = norm(text)
+    question = unicodedata.normalize("NFKC", re.sub(r"[①-⑳]", " ", text)).casefold()
     names = {}
     for ident, entry in entities.items():
         for alias in entry["aliases"]:
@@ -28,7 +28,8 @@ def resolve(text, entities):
     occupied = set()
     found = []
     for name, ids in sorted(names.items(), key=lambda pair: -len(pair[0])):
-        for match in re.finditer(re.escape(name), question):
+        pattern = r"\s*".join(re.escape(c) for c in name)
+        for match in re.finditer(pattern, question):
             if name.isascii() and (
                 (
                     match.start()
@@ -201,13 +202,20 @@ def _answer_one(q, graph, *, compound=False):
             intent = "definition"
         # Link a reverse lookup via a distinctive published term, e.g. 心室.
         if not ids and dimension:
+            lookup_text = norm(q.question)
+            if (
+                dimension == "procedure"
+                and "心电" in lookup_text
+                and re.search("不适|症状|心慌", lookup_text)
+            ):
+                lookup_text += "症状记录"
             terms_in_question = [
                 (
                     c["entities"][0],
                     {
                         norm(t)
                         for t in c["terms"]
-                        if len(norm(t)) >= 2 and norm(t) in norm(q.question)
+                        if len(norm(t)) >= 2 and norm(t) in lookup_text
                     },
                 )
                 for c in evidence.values()
@@ -341,6 +349,14 @@ def _answer_one(q, graph, *, compound=False):
             )
         ]
     picked = ranked[: q.limit]
+    if intent == "related" and re.search("哪[两二2]种波形", question):
+        waveform_ids = {
+            c["entities"][0]
+            for c in picked
+            if catalogue[c["entities"][0]]["kind"] == "波形"
+        }
+        if len(waveform_ids) < 2:
+            picked = []
     if (
         intent == "comparison"
         and picked
@@ -351,18 +367,24 @@ def _answer_one(q, graph, *, compound=False):
         return done("insufficient", "当前已发布资料未覆盖足以回答这个问题的证据。")
     trace["generator"] = "extract"
     generated_claims = []
+    if q.generator == "lora":
+        from .lora import grounded
+
+        picked, trace["generator"] = grounded(q.question, picked)
     if q.generator == "ollama":
         inputs = picked
         picked, generated_claims, trace["generator"] = local_generate(
             q.question, inputs
         )
-        if compound and (
-            not generated_claims
-            or any(
-                claim["text"] != evidence[claim["citations"][0]]["summary"]
-                for claim in generated_claims
+        if (compound and not generated_claims) or (
+            generated_claims
+            and (
+                any(
+                    claim["text"] != evidence[claim["citations"][0]]["summary"]
+                    for claim in generated_claims
+                )
+                or {c["id"] for c in picked} != {c["id"] for c in inputs}
             )
-            or {c["id"] for c in picked} != {c["id"] for c in inputs}
         ):
             picked, generated_claims = inputs, []
             trace["generator"] = "extract_verified_summary"
@@ -436,63 +458,7 @@ def _gap(status, message):
     }
 
 
-def answer(q, graph):
-    start = perf_counter()
-    guard = boundary(q.question)
-    if guard and guard[0] in {"urgent", "clinical"}:
-        return _answer_one(q, graph)
-    with store.database() as db:
-        catalogue = store.catalogue(store.published(db))
-    if q.context_entity and q.context_entity not in catalogue:
-        raise HTTPException(422, "上下文实体不存在或已下架")
-    units = split_question(q.question, catalogue)
-    if len(units) == 1:
-        return _answer_one(q, graph)
-    if len(units) > 8:
-        result = _gap("clarify", "一次最多可核对八个子问，请分两次提问。")
-        result["trace"].update(
-            requested=q.mode, elapsed_ms=round((perf_counter() - start) * 1000, 2)
-        )
-        return result
-
-    previous = []
-    parts = []
-    for text in units:
-        explicit, context, ambiguous = context_for(
-            text, previous, q.context_entity, catalogue
-        )
-        if not parts and not explicit:
-            context = q.context_entity
-        if ambiguous:
-            item = _gap("clarify", "请补充这个子问所指的具体术语。")
-        else:
-            # Reserve one direct slot for each remaining part where the limit allows it.
-            used = {
-                pid
-                for p in parts
-                for claim in p["claims"]
-                for pid in claim["citations"]
-            }
-            remaining_parts = len(units) - len(parts) - 1
-            part_limit = max(1, q.limit - len(used) - remaining_parts)
-            request = q.model_copy(
-                update={
-                    "question": text,
-                    "context_entity": context,
-                    "limit": part_limit,
-                }
-            )
-            item = _answer_one(request, graph, compound=True)
-        previous = list(
-            dict.fromkeys(
-                explicit or ([context] if context else item["trace"]["entities"])
-            )
-        )
-        sub_id = len(parts) + 1
-        for claim in item["claims"]:
-            claim["subquestion_id"] = sub_id
-        parts.append({"id": sub_id, "question": text, **item})
-
+def assemble(q, parts, start):
     # A later retrieval can outlive an earlier revision. Check once more at assembly.
     with store.database() as db:
         published = set(store.published(db))
@@ -507,6 +473,9 @@ def answer(q, graph):
             if (
                 not direct
                 or not direct <= local_cards.keys()
+                or any(
+                    pid not in cards for pid in item["trace"].get("context_sources", [])
+                )
                 or any(c["revision"] not in published for c in local_cards.values())
             ):
                 issue = "来源已更新或缺少可核对的直接出处，请重新查询。"
@@ -516,6 +485,7 @@ def answer(q, graph):
                 item.update(status="insufficient", answer=issue, claims=[])
                 item["trace"]["paths"] = []
                 item["trace"].pop("evidence_links", None)
+                item["trace"].pop("context_sources", None)
                 direct.clear()
             else:
                 allowed.update(direct)

@@ -199,6 +199,12 @@ def main():
     parser.add_argument("--url", default="http://127.0.0.1:8791")
     parser.add_argument("--rounds", type=int, default=6)
     parser.add_argument(
+        "--corpus",
+        choices=["core", "full"],
+        default="full",
+        help="Choose the matching published seed profile",
+    )
+    parser.add_argument(
         "--jev",
         action="store_true",
         help="Also submit the 30 public questions once with decision=jev; may call TypeSafe",
@@ -209,6 +215,8 @@ def main():
         parser.error("rounds must be positive")
     cases = load(HERE / "questions-v1.json")
     corpus = load(ROOT / "data" / "knowledge.json")
+    if opts.corpus == "full":
+        corpus += load(ROOT / "data" / "wiki-extra.json")
     with httpx.Client(base_url=opts.url, timeout=40, trust_env=False) as client:
         health = get(client, "/health")
         if health.get("neo4j") != "ready":
@@ -286,7 +294,8 @@ def main():
         "".join(json.dumps(t) + "\n" for t in timings), encoding="utf-8"
     )
     (opts.output / "report.md").write_text(
-        build_report(cases, manifest, results.values(), timings), encoding="utf-8"
+        build_report(cases, manifest, results.values(), timings, corpus),
+        encoding="utf-8",
     )
     print(dump(summary))
 

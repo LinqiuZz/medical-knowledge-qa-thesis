@@ -16,7 +16,7 @@ QUESTION_WORD = re.compile(
 )
 DISTRIBUTE = re.compile(r"分别|各自|各(?=是|指|代表|有|对应|反映|表示)")
 REFERENCE = re.compile(
-    r"它|该(?:项|检查|标签)|这(?:个|项|种)(?:样例|英文|模型|心电)?(?:检查|标签|术语)|前者|后者"
+    r"它|该(?:项|检查|标签)|(?:上面|刚才|上述)的?(?:检查|标签|术语)|这(?:个|项|种)(?:样例|英文|模型|心电)?(?:检查|标签|术语)|前者|后者"
 )
 
 
@@ -44,6 +44,16 @@ def mentions(text, catalogue):
 
 def distribute(text, catalogue):
     spans = mentions(text, catalogue)
+    # Two named subjects may be followed by two different predicates.
+    paired = re.search(
+        r"[，,]\s*(?:它们|二者|两者)?(?:一个|前者)(.+?)[、，,](?:另一个|一个|后者)(.+)$",
+        text,
+    )
+    if paired and len(spans) == 2 and spans[1][1] <= paired.start():
+        return [
+            text[a:b] + " " + predicate
+            for (a, b, _), predicate in zip(spans, paired.groups(), strict=True)
+        ]
     if len(spans) < 2 or not DISTRIBUTE.search(text):
         return [text]
     if not all(JOIN.fullmatch(text[a[1] : b[0]]) for a, b in pairwise(spans)):

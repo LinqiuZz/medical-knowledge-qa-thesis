@@ -1,12 +1,10 @@
 """Render the per-question comparison from the saved, independently auditable results."""
 
-import json
 from collections import defaultdict
-from pathlib import Path
 from statistics import median
 
 
-def build_report(cases, manifest, observations, timings):
+def build_report(cases, manifest, observations, timings, corpus):
     results = {(r["arm"], r["case"]): r for r in observations}
     durations = defaultdict(list)
     for key, _, _, _, http in timings:
@@ -57,11 +55,6 @@ def build_report(cases, manifest, observations, timings):
         parts.append((results["local", key]["selected"] or "前置分流").upper())
         lines.append("| " + " | ".join(parts) + " |")
     lines += ["", "## 证据编号", ""]
-    corpus = json.loads(
-        (Path(__file__).resolve().parent.parent / "data/knowledge.json").read_text(
-            encoding="utf-8"
-        )
-    )
     for a in corpus:
         for n, p in enumerate(a["passages"], 1):
             lines.append(

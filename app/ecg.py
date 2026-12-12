@@ -28,9 +28,18 @@ class Wave(Model):
         return self
 
 
-def sample():
-    raw = (ROOT / "data" / "00001_lr.dat").read_bytes()
-    head = (ROOT / "data" / "00001_lr.hea").read_text().splitlines()
+@lru_cache(maxsize=1)
+def samples():
+    return {
+        s["id"]: s
+        for s in json.loads((ROOT / "data/samples.json").read_text(encoding="utf8"))
+    }
+
+
+def sample(sample_id="ptbxl-00001"):
+    record = samples()[sample_id]["record"]
+    raw = (ROOT / "data" / (record + ".dat")).read_bytes()
+    head = (ROOT / "data" / (record + ".hea")).read_text().splitlines()
     if len(raw) != 24000 or [row.split()[-1] for row in head[1:13]] != LEADS:
         raise RuntimeError("公开样例格式不匹配")
     frames = list(struct.iter_unpack("<12h", raw))
@@ -43,11 +52,16 @@ def sample():
     return wave
 
 
-def metadata():
+def metadata(sample_id="ptbxl-00001"):
+    info = samples()[sample_id]
     return {
-        "id": "ptbxl-00001",
+        "id": sample_id,
         "dataset": "PTB-XL 1.0.3",
-        "record": "00001_lr",
+        "record": info["record"],
+        "fold": info["fold"],
+        "waveform_source": "https://physionet.org/files/ptb-xl/1.0.3/"
+        + info["relative_path"]
+        + ".dat",
         "sampling_hz": 100,
         "samples_per_lead": 1000,
         "lead_order": LEADS,
@@ -55,6 +69,41 @@ def metadata():
         "license": "CC BY 4.0",
         "source": "https://physionet.org/content/ptb-xl/1.0.3/",
     }
+
+
+def model_directory():
+    return os.getenv("ECG_MODEL_DIR", str(ROOT / "artifacts" / "ecg"))
+
+
+def model_card():
+    directory = model_directory()
+    if not directory:
+        return {"status": "model_unavailable", "model_version": None}
+    try:
+        _, config = load_model(directory)
+        result = {
+            "status": "ready",
+            "model_version": config["version"],
+            "labels": config["labels"],
+            "purpose": "公开心电波形教学演示",
+            "input": {
+                "leads": LEADS,
+                "sampling_hz": 100,
+                "samples_per_lead": 1000,
+                "unit": "mV",
+            },
+        }
+        if Path(directory).resolve() in {
+            (ROOT / "artifacts/ecg").resolve(),
+            (ROOT / "artifacts/ecg-resnet").resolve(),
+        }:
+            result["evaluation"] = json.loads(
+                (Path(directory) / "evaluation.json").read_text(encoding="utf8")
+            )
+            result["dataset_url"] = metadata()["source"]
+        return result
+    except Exception as exc:
+        raise HTTPException(503, "本地模型资料不可用") from exc
 
 
 @lru_cache(maxsize=1)
@@ -76,7 +125,7 @@ def load_model(directory):
 
 
 def infer(wave):
-    directory = os.getenv("ECG_MODEL_DIR")
+    directory = model_directory()
     if not directory:
         return {"status": "model_unavailable", "model_version": None, "candidates": []}
     try:

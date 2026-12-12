@@ -10,8 +10,9 @@ from swagger_ui_bundle import swagger_ui_path
 
 from . import auth, ecg, store
 from .graph import GraphUnavailable, KnowledgeGraph
-from .models import Article, Draft, Login, Question
-from .qa import answer, norm, public_card
+from .models import Article, Draft, Login, Question, Review
+from .qa import norm, public_card
+from .workflow import answer
 
 
 @asynccontextmanager
@@ -82,6 +83,7 @@ def health(request: Request):
         "rag": "ready",
         "neo4j": status,
         "published_sources": len(snapshot),
+        "workflow": "langgraph",
     }
 
 
@@ -124,12 +126,32 @@ def wiki_index(q: str = Query(default="", max_length=160)):
 def wiki(entity: str):
     with store.database() as db:
         articles = store.published(db)
-    entry = store.catalogue(articles).get(entity)
+        review_states = store.review_states(db)
+    catalogue = store.catalogue(articles)
+    entry = catalogue.get(entity)
+    if not entry:
+        matches = [
+            e
+            for e in catalogue.values()
+            if norm(entity) in {norm(a) for a in e["aliases"]}
+        ]
+        if len(matches) > 1:
+            raise HTTPException(
+                409,
+                {"message": "别名对应多个条目", "entities": [e["id"] for e in matches]},
+            )
+        entry = matches[0] if matches else None
     if not entry:
         raise HTTPException(404, "没有已发布的条目")
+    entity = entry["id"]
     evidence = [c for c in store.cards(articles).values() if entity in c["entities"]]
     return {
         **entry,
+        "misconceptions": [
+            {"text": c["misconception"], "citation": c["id"]}
+            for c in evidence
+            if c.get("misconception") and c["entities"][0] == entity
+        ],
         "definitions": [
             {"text": c["summary"], "citation": c["id"]}
             for c in evidence
@@ -141,7 +163,14 @@ def wiki(entity: str):
         ],
         "related": sorted({i for c in evidence for i in c["entities"] if i != entity}),
         "relations": [
-            {**r, "citation": c["id"]} for c in evidence for r in c["relations"]
+            {
+                **r,
+                "citation": c["id"],
+                "revision": c["revision"],
+                "review_status": review_states[c["revision"]],
+            }
+            for c in evidence
+            for r in c["relations"]
         ],
         "citations": [public_card(c) for c in evidence],
         "versions": sorted({c["revision"] for c in evidence}),
@@ -152,15 +181,17 @@ def wiki(entity: str):
 def evidence(pid: str):
     with store.database() as db:
         c = store.cards(store.published(db)).get(pid)
+        review_states = store.review_states(db)
     if not c:
         raise HTTPException(404, "段落不存在或已下架")
-    return public_card(c)
+    return {**public_card(c), "review_status": review_states[c["revision"]]}
 
 
 @app.get("/api/graph/{entity}", tags=["Wiki 与图谱"])
 def graph_view(entity: str, request: Request):
     with store.database() as db:
         articles = store.published(db)
+        review_states = store.review_states(db)
     catalog = store.catalogue(articles)
     if entity not in catalog:
         raise HTTPException(404, "实体不存在或已下架")
@@ -175,7 +206,14 @@ def graph_view(entity: str, request: Request):
     )
     return {
         "nodes": [catalog[i] for i in nodes],
-        "edges": list(paths.values()),
+        "edges": [
+            {
+                **p,
+                "revision": p["support"].split(".")[0],
+                "review_status": review_states[p["support"].split(".")[0]],
+            }
+            for p in paths.values()
+        ],
         "passages": [r["id"] for r in rows],
     }
 
@@ -204,10 +242,57 @@ def draft(body: Draft, actor: str = Depends(auth.admin)):
     return {"revision": rid, "state": "draft"}
 
 
+@app.get("/api/revisions", tags=["维护"])
+def queue(
+    actor: str = Depends(auth.admin),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+):
+    with store.database() as db:
+        return [
+            dict(row)
+            for row in db.execute(
+                "SELECT r.id,r.source,r.version,r.created,coalesce(v.decision,'pending') AS review "
+                "FROM revision r LEFT JOIN review v ON v.revision=r.id WHERE r.state='draft' "
+                "ORDER BY r.created DESC,r.id LIMIT ? OFFSET ?",
+                (limit, offset),
+            )
+        ]
+
+
+@app.post("/api/revisions/{rid}/review", tags=["维护"])
+def review(rid: str, body: Review, actor: str = Depends(auth.admin)):
+    with store.database(True) as db:
+        row = store.info(db, rid)
+        if row["state"] != "draft" or store.active(db, row["source"]) != row["base"]:
+            raise HTTPException(409, "仅当前来源的有效草稿可审核")
+        existing = db.execute(
+            "SELECT * FROM review WHERE revision=?", (rid,)
+        ).fetchone()
+        if existing:
+            if (existing["decision"], existing["note"], existing["actor"]) != (
+                body.decision,
+                body.note,
+                actor,
+            ):
+                raise HTTPException(409, "已审核，请提交新的修订草稿")
+            return dict(existing)
+        db.execute(
+            "INSERT INTO review(revision,decision,note,actor) VALUES(?,?,?,?)",
+            (rid, body.decision, body.note, actor),
+        )
+        store.log(db, actor, body.decision, rid)
+        return dict(
+            db.execute("SELECT * FROM review WHERE revision=?", (rid,)).fetchone()
+        )
+
+
 @app.get("/api/revisions/{rid}", tags=["维护"])
 def revision(rid: str, actor: str = Depends(auth.admin)):
     with store.database() as db:
         row = dict(store.info(db, rid))
+        record = db.execute("SELECT * FROM review WHERE revision=?", (rid,)).fetchone()
+        row["review"] = dict(record) if record else None
     row["article"] = Article.model_validate_json(row["article"]).model_dump(mode="json")
     return row
 
@@ -266,24 +351,40 @@ def audit(limit: int = Query(50, ge=1, le=200), actor: str = Depends(auth.admin)
 
 @app.get("/api/samples", tags=["心电样例"])
 def samples():
-    return [ecg.metadata()]
+    return [ecg.metadata(i) for i in ecg.samples()]
+
+
+@app.get("/api/ecg/model", tags=["心电样例"])
+def model_card():
+    return ecg.model_card()
+
+
+def predict(wave):
+    result = ecg.infer(wave)
+    if result["candidates"]:
+        with store.database() as db:
+            entities = store.catalogue(store.published(db))
+        for candidate in result["candidates"]:
+            label = candidate["entity"]
+            candidate["wiki_url"] = f"/api/wiki/{label}" if label in entities else None
+    return result
 
 
 @app.get("/api/samples/{sample_id}", tags=["心电样例"])
 def sample(sample_id: str):
-    if sample_id != "ptbxl-00001":
+    if sample_id not in ecg.samples():
         raise HTTPException(404, "样例不存在")
-    wave = ecg.sample()
+    wave = ecg.sample(sample_id)
     return {
-        **ecg.metadata(),
+        **ecg.metadata(sample_id),
         "wave": wave,
-        "dataset_annotations": {"NORM": 100.0, "LVOLT": 0.0, "SR": 0.0},
+        "dataset_annotations": ecg.samples()[sample_id]["annotations"],
         "annotation_source": "PTB-XL ptbxl_database.csv / scp_codes",
-        "inference": ecg.infer(wave),
+        "inference": predict(wave),
     }
 
 
 @app.post("/api/ecg/analyze", tags=["心电样例"])
 def analyze(wave: ecg.Wave):
     """输入按导联排列的 12 × 1000 点、100 Hz、mV 波形。"""
-    return ecg.infer(wave)
+    return predict(wave)

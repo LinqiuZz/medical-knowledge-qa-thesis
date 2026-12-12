@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS revision(
  state TEXT NOT NULL CHECK(state IN ('draft','published','superseded','withdrawn')),
  created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(source,version));
 CREATE UNIQUE INDEX IF NOT EXISTS active_source ON revision(source) WHERE state='published';
+CREATE TABLE IF NOT EXISTS review(
+ revision TEXT PRIMARY KEY REFERENCES revision(id), decision TEXT NOT NULL CHECK(decision IN ('approved','rejected')),
+ actor TEXT NOT NULL, note TEXT NOT NULL, at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS passage(
  id TEXT PRIMARY KEY, revision TEXT NOT NULL REFERENCES revision(id), payload TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS by_revision ON passage(revision);
@@ -110,6 +113,16 @@ def publish(con, rid, actor):
         return
     if row["state"] != "draft" or active(con, row["source"]) != row["base"]:
         raise HTTPException(409, "草稿已过期或不可发布")
+    reviewed = con.execute(
+        "SELECT decision FROM review WHERE revision=?", (rid,)
+    ).fetchone()
+    if reviewed and reviewed["decision"] == "rejected":
+        raise HTTPException(409, "该草稿审核未通过，请提交修订草稿")
+    if not reviewed:
+        con.execute(
+            "INSERT INTO review(revision,decision,actor,note) VALUES(?,'approved',?,?)",
+            (rid, actor, "教学种子导入" if actor == "demo-seed" else "审核并发布"),
+        )
     article = Article.model_validate_json(row["article"])
     other = catalogue(
         {k: a for k, a in published(con).items() if a.source != row["source"]}
@@ -152,9 +165,15 @@ def init():
     finally:
         con.close()
     with database(True) as db:
-        for item in json.loads(
-            (ROOT / "data" / "knowledge.json").read_text(encoding="utf-8")
-        ):
+        files = ["knowledge.json"]
+        if os.getenv("ECG_SEED_PROFILE", "full") != "core":
+            files.append("wiki-extra.json")
+        items = [
+            item
+            for file in files
+            for item in json.loads((ROOT / "data" / file).read_text(encoding="utf-8"))
+        ]
+        for item in items:
             a = Article.model_validate(item)
             if not db.execute(
                 "SELECT 1 FROM revision WHERE source=?", (a.source,)
@@ -169,6 +188,16 @@ def published(con):
             "SELECT id,article FROM revision WHERE state='published' ORDER BY source"
         )
     }
+
+
+def review_states(con):
+    rows = con.execute(
+        "SELECT r.id,CASE WHEN v.actor='demo-seed' OR (v.actor IS NULL AND EXISTS "
+        "(SELECT 1 FROM audit a WHERE a.target=r.id AND a.actor='demo-seed' AND a.action='publish')) THEN 'teaching_seed' "
+        "WHEN v.decision='approved' THEN 'approved' ELSE 'prior_publication' END AS decision "
+        "FROM revision r LEFT JOIN review v ON v.revision=r.id WHERE r.state='published'"
+    )
+    return {r["id"]: r["decision"] for r in rows}
 
 
 def catalogue(articles):

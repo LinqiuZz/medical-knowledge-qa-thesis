@@ -1,0 +1,48 @@
+[
+  {
+    "id": "ptbxl-00001",
+    "record": "00001_lr",
+    "fold": 3,
+    "annotations": {
+      "NORM": 100.0,
+      "LVOLT": 0.0,
+      "SR": 0.0
+    },
+    "relative_path": "records100/00000/00001_lr",
+    "sha256": {
+      "00001_lr.hea": "051aa38ee3f530df1f2dd35ec097439a54befceef18c60d4157da2a5628aefbb",
+      "00001_lr.dat": "308012fb657e1eea29a86902a8576e2e173594bd16f11ec1f45c7445cec97572"
+    }
+  },
+  {
+    "id": "ptbxl-00009",
+    "record": "00009_lr",
+    "fold": 10,
+    "annotations": {
+      "NORM": 100.0,
+      "SR": 0.0
+    },
+    "relative_path": "records100/00000/00009_lr",
+    "sha256": {
+      "00009_lr.hea": "469fb2b770a525fda47dca4a5f0215bded63738a2733e03deb5c5743f9874cdc",
+      "00009_lr.dat": "025d88dbe60416c6658a514a5f7250f718c99da4c8acc2b989ed81c8cee865e8"
+    }
+  },
+  {
+    "id": "ptbxl-06251",
+    "record": "06251_lr",
+    "fold": 10,
+    "annotations": {
+      "IPLMI": 100.0,
+      "LAFB": 100.0,
+      "ABQRS": 0.0,
+      "LVOLT": 0.0,
+      "STACH": 0.0
+    },
+    "relative_path": "records100/06000/06251_lr",
+    "sha256": {
+      "06251_lr.hea": "1e6d560764fbccbc006edf5a96c354638c2e6ce2982759131552f111800a9e8a",
+      "06251_lr.dat": "b6be9c30cce8208b679e1dbafed9fd7db78689062ecfa5e79a62d17d0a1ebc51"
+    }
+  }
+]
