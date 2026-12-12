@@ -137,6 +137,7 @@ def next_retrieval(s: State):
         s["question"].mode == "auto"
         and s["result"]["status"] == "insufficient"
         and trace["selected"] in {"rag", "sag"}
+        and trace.get("review", {}).get("decision") in {None, "reject", "accept"}
         and not trace.get("fallback")
     ):
         return "retry"
@@ -157,6 +158,13 @@ def retry(s: State, runtime: Runtime[Services]):
             raise
         candidate = None
     chosen = candidate if candidate and candidate["status"] == "answered" else original
+
+    def attempt(mode, item):
+        step = {"mode": mode, "status": item["status"] if item else "unavailable"}
+        if item and "review" in item["trace"]:
+            step["review"] = item["trace"]["review"]
+        return step
+
     durations = [
         x["trace"]["retrieval_ms"]
         for x in (original, candidate)
@@ -165,13 +173,7 @@ def retry(s: State, runtime: Runtime[Services]):
     chosen["trace"].update(
         requested="auto",
         decision=original["trace"]["decision"],
-        attempts=[
-            {"mode": first, "status": original["status"]},
-            {
-                "mode": other,
-                "status": candidate["status"] if candidate else "unavailable",
-            },
-        ],
+        attempts=[attempt(first, original), attempt(other, candidate)],
         retrieval_ms=round(sum(durations), 3) if durations else None,
     )
     return {"result": chosen}

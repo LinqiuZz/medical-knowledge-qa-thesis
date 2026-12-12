@@ -349,6 +349,13 @@ def _answer_one(q, graph, *, compound=False):
             )
         ]
     picked = ranked[: q.limit]
+    if picked and q.reviewer == "dsh":
+        from .dsh import review
+
+        context = catalogue[q.context_entity]["name"] if q.context_entity else None
+        picked, trace["review"] = review(q.question, context, picked)
+        if not picked and trace["review"]["decision"] != "reject":
+            return done("insufficient", "本次证据复核未完成，请稍后重试。")
     if intent == "related" and re.search("哪[两二2]种波形", question):
         waveform_ids = {
             c["entities"][0]

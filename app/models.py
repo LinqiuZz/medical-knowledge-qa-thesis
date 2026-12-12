@@ -90,6 +90,7 @@ class Question(Model):
     mode: Mode = "auto"
     decision: Literal["local", "jev"] = "local"
     generator: Literal["extract", "ollama", "lora"] = "extract"
+    reviewer: Literal["none", "dsh"] = "none"
     context_entity: Key | None = None
     limit: int = Field(default=4, ge=1, le=12)
 
