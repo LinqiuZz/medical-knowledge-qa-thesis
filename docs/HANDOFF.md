@@ -1,5 +1,11 @@
 # 毕设后端接力说明
 
+## 最新接力点 · 2026-12-12 独立题集已完成首测
+
+先读 [30 题检索评测与方法](../benchmarks/README.md) 和 [逐题证据与耗时](../benchmarks/results/2026-12-12/report.md)。题单已在验收前冻结，RAG 完整覆盖 10/24 道可答题，SAG 为 11/24；边界题两路均为 6/6。TypeSafe 密钥仍缺，真实 Jev 路由正确率尚无样本。本地自动路由符合预先标注的 15/20 道单一路径偏好题。
+
+接下来有密钥时，用同一公开题集执行 `python benchmarks/run.py --jev --output benchmarks/results/my-jev-run`。后端优先检查多子问只返回一个知识点的问题，另留新题验证改进。以下是建仓时的初始交接说明。
+
 ## 可直接复制到新聊天
 
 > 接手我的毕业设计《基于本地知识图谱与检索增强的医疗常识问答系统设计与实现》。仓库是 https://github.com/LinqiuZz/medical-knowledge-qa-thesis ，从 main 的最新提交继续。本机如已有这个仓库，先检查工作区和远端。先读 README.md 和 docs/HANDOFF.md，再运行测试。本轮先做后端，保留现有 API 和来源引用格式。

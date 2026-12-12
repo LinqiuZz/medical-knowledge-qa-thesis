@@ -154,6 +154,7 @@ def answer(q, graph):
         "selected": None,
         "decision": {"provider": "none"},
         "generator": "none",
+        "retrieval_ms": None,
         "entities": [],
         "paths": [],
     }
@@ -197,6 +198,7 @@ def answer(q, graph):
         search_text = q.question
         if q.context_entity:
             search_text += " " + " ".join(catalogue[q.context_entity]["aliases"])
+        retrieval_start = perf_counter()
         lexical = store.lexical(db, search_text, budget)
         ranking = {pid: i for i, pid in enumerate(lexical)}
         graphrows = []
@@ -211,6 +213,7 @@ def answer(q, graph):
         candidates = [r["id"] for r in graphrows] if mode == "sag" else lexical
         paths = {r["id"]: r["paths"] for r in graphrows}
         candidates = [evidence[pid] for pid in candidates if pid in evidence]
+        trace["retrieval_ms"] = round((perf_counter() - retrieval_start) * 1000, 3)
     wanted = set(ids)
     question = norm(q.question)
 

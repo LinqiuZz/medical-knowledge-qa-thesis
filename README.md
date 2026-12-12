@@ -92,6 +92,8 @@ $env:TYPESAFE_API_KEY = Read-Host -MaskInput 'TypeSafe API key'
 
 ## 验证
 
+[独立题集、评分口径与实测结果](benchmarks/README.md)。可逐题查看 RAG、SAG 返回的段落和耗时，以及本地自动路由的实际选择。
+
 ~~~powershell
 .\.venv\Scripts\python.exe -m pip install pytest
 .\.venv\Scripts\python.exe -m pytest -q

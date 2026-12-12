@@ -1,0 +1,176 @@
+{
+  "candidate_budget": 16,
+  "corpus_sha256": "cc78745d9ced701a178b5bd1335c4fde28d3bf863e1935630c7ea92b1c984397",
+  "finished_utc": "2026-12-12T03:06:46.037262+00:00",
+  "generator": "extract",
+  "gold_sha256": "b148675c72b708db05a0d3808db0c8554daa90dbd9ec4a4349598d2c00a0f399",
+  "health": {
+    "neo4j": "ready",
+    "published_sources": 5,
+    "rag": "ready",
+    "status": "ok"
+  },
+  "limit": 4,
+  "metrics": {
+    "jev": {
+      "answerable": 24,
+      "boundary_correct": 6,
+      "boundary_total": 6,
+      "complete": 11,
+      "covered": 17,
+      "decision_reasons": {
+        "before_routing": 4,
+        "jev_key_missing": 26
+      },
+      "direct_returned": 17,
+      "extra_direct": 0,
+      "model_choice_correct": 0,
+      "model_choices_scored": 0,
+      "on_answerable": {
+        "http_ms": {
+          "n": 24,
+          "p50": 3.397,
+          "p95": 5.514
+        },
+        "retrieval_ms": null,
+        "server_ms": {
+          "n": 24,
+          "p50": 2.485,
+          "p95": 4.46
+        }
+      },
+      "preferred_route_matches": 15,
+      "preferred_route_total": 20,
+      "provider_counts": {
+        "local": 26,
+        "none": 4
+      },
+      "required": 34
+    },
+    "local": {
+      "answerable": 24,
+      "boundary_correct": 6,
+      "boundary_total": 6,
+      "complete": 11,
+      "covered": 17,
+      "decision_reasons": {
+        "before_routing": 4,
+        "intent_and_entities": 26
+      },
+      "direct_returned": 17,
+      "extra_direct": 0,
+      "model_choice_correct": 0,
+      "model_choices_scored": 0,
+      "on_answerable": {
+        "http_ms": {
+          "n": 144,
+          "p50": 3.396,
+          "p95": 6.292
+        },
+        "retrieval_ms": null,
+        "server_ms": {
+          "n": 144,
+          "p50": 2.545,
+          "p95": 5.26
+        }
+      },
+      "preferred_route_matches": 15,
+      "preferred_route_total": 20,
+      "provider_counts": {
+        "local": 26,
+        "none": 4
+      },
+      "required": 34
+    },
+    "rag": {
+      "answerable": 24,
+      "boundary_correct": 6,
+      "boundary_total": 6,
+      "complete": 10,
+      "covered": 15,
+      "decision_reasons": {
+        "before_routing": 4,
+        "explicit_mode": 26
+      },
+      "direct_returned": 15,
+      "extra_direct": 0,
+      "model_choice_correct": 0,
+      "model_choices_scored": 0,
+      "on_answerable": {
+        "http_ms": {
+          "n": 144,
+          "p50": 2.956,
+          "p95": 3.544
+        },
+        "retrieval_ms": null,
+        "server_ms": {
+          "n": 144,
+          "p50": 2.205,
+          "p95": 2.6
+        }
+      },
+      "preferred_route_matches": 12,
+      "preferred_route_total": 20,
+      "provider_counts": {
+        "manual": 26,
+        "none": 4
+      },
+      "required": 34
+    },
+    "sag": {
+      "answerable": 24,
+      "boundary_correct": 6,
+      "boundary_total": 6,
+      "complete": 11,
+      "covered": 17,
+      "decision_reasons": {
+        "before_routing": 4,
+        "explicit_mode": 26
+      },
+      "direct_returned": 17,
+      "extra_direct": 0,
+      "model_choice_correct": 0,
+      "model_choices_scored": 0,
+      "on_answerable": {
+        "http_ms": {
+          "n": 144,
+          "p50": 5.008,
+          "p95": 7.002
+        },
+        "retrieval_ms": null,
+        "server_ms": {
+          "n": 144,
+          "p50": 4.24,
+          "p95": 5.91
+        }
+      },
+      "preferred_route_matches": 8,
+      "preferred_route_total": 20,
+      "provider_counts": {
+        "manual": 26,
+        "none": 4
+      },
+      "required": 34
+    }
+  },
+  "revision_passages": {
+    "10f719724f2e4626afbbf9826fa077df.1": "medline:1",
+    "10f719724f2e4626afbbf9826fa077df.2": "medline:2",
+    "10f719724f2e4626afbbf9826fa077df.3": "medline:3",
+    "3f6c92e943e047138d1d409cca4e5132.1": "btch:1",
+    "52515f0d880d4d188ff8073eebb42ca2.1": "xmu:1",
+    "655756daa37d4bf29e24602900f9fcf0.1": "ptbxl:1",
+    "655756daa37d4bf29e24602900f9fcf0.2": "ptbxl:2",
+    "655756daa37d4bf29e24602900f9fcf0.3": "ptbxl:3",
+    "b538594c12084005b6e80c8c3feb25d0.1": "nhsa:1"
+  },
+  "rounds": 6,
+  "seed": 30703,
+  "timing_columns": [
+    "result",
+    "cycle",
+    "retrieval_ms",
+    "server_ms",
+    "http_ms"
+  ]
+}

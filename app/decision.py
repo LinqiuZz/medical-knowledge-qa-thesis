@@ -101,10 +101,13 @@ def route(q, anchors, intent, client=None):
                 **base,
                 "reason": "jev_low_confidence_or_no_anchor",
                 "confidence": confidence,
+                "model_choice": choice,
+                "model": body.get("model"),
             }
         return {
             "mode": choice,
             "provider": "jev",
+            "model_choice": choice,
             "confidence": confidence,
             "model": body.get("model"),
             "reason": "choice",
