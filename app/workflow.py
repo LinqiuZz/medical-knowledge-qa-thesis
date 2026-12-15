@@ -1,6 +1,8 @@
 """Request-scoped LangGraph orchestration for both FastAPI QA endpoints."""
 
+import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from time import perf_counter
 from typing import TypedDict
@@ -11,11 +13,18 @@ from langgraph.runtime import Runtime
 from langsmith import tracing_context
 
 from . import qa, store
-from .compound import context_for, split_question
+from .compound import REFERENCE, context_for, split_question
 from .decision import boundary
 from .graph import GraphUnavailable, KnowledgeGraph
 from .models import Question
 from .review import EvidenceReview, for_request
+
+PARALLEL_ENV = "ECG_PARALLEL_SUBQUESTIONS"
+DEPENDENT_TEXT = re.compile(r"佩戴|检查时|检查当天|做这|该记录")
+
+
+def parallel_enabled():
+    return os.getenv(PARALLEL_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 @dataclass
@@ -60,20 +69,16 @@ def plan(s: State):
     return {"units": units, "catalogue": catalogue, "previous": [], "parts": []}
 
 
-def prepare(s: State):
-    q = s["question"]
-    if len(s["units"]) == 1:
+def _prepare_unit(q, units, catalogue, index, previous, parts):
+    if len(units) == 1:
         return {"current": q, "explicit": [], "result": {}}
-    index = len(s["parts"])
-    text = s["units"][index]
-    explicit, context, ambiguous = context_for(
-        text, s["previous"], q.context_entity, s["catalogue"]
-    )
+    text = units[index]
+    explicit, context, ambiguous = context_for(text, previous, q.context_entity, catalogue)
     if not index and not explicit:
         context = q.context_entity
     sources = []
     if index and ("所属的检查" in text or re.match(r"^分别(?:反映|代表)", text)):
-        prior = s["parts"][-1]
+        prior = parts[-1]
         direct = {pid for c in prior["claims"] for pid in c["citations"]}
         with store.database() as db:
             evidence = store.cards(store.published(db))
@@ -87,15 +92,15 @@ def prepare(s: State):
             relations = [
                 (r, pid)
                 for r, pid in relations
-                if r["object"] in s["previous"]
-                and s["catalogue"].get(r["subject"], {}).get("kind") == "检查"
+                if r["object"] in previous
+                and catalogue.get(r["subject"], {}).get("kind") == "检查"
             ]
         else:
             relations = [
                 (r, pid)
                 for r, pid in relations
-                if r["subject"] in s["previous"]
-                and s["catalogue"].get(r["object"], {}).get("kind") == "波形"
+                if r["subject"] in previous
+                and catalogue.get(r["object"], {}).get("kind") == "波形"
             ]
             if relations:
                 text = "这些波形" + text
@@ -104,10 +109,8 @@ def prepare(s: State):
         if not ambiguous:
             context = parents.pop()
             sources = sorted({pid for _, pid in relations})
-    used = {
-        pid for p in s["parts"] for claim in p["claims"] for pid in claim["citations"]
-    }
-    reserved = len(s["units"]) - index - 1
+    used = {pid for p in parts for claim in p["claims"] for pid in claim["citations"]}
+    reserved = len(units) - index - 1
     current = q.model_copy(
         update={
             "question": text,
@@ -125,6 +128,17 @@ def prepare(s: State):
     }
 
 
+def prepare(s: State):
+    return _prepare_unit(
+        s["question"],
+        s["units"],
+        s["catalogue"],
+        len(s["parts"]),
+        s["previous"],
+        s["parts"],
+    )
+
+
 def retrieve(s: State, runtime: Runtime[Services]):
     return {
         "result": qa._answer_one(
@@ -136,30 +150,31 @@ def retrieve(s: State, runtime: Runtime[Services]):
     }
 
 
-def next_retrieval(s: State):
-    trace = s["result"]["trace"]
-    if (
-        s["question"].mode == "auto"
-        and s["result"]["status"] == "insufficient"
+def _needs_retry(question, result):
+    trace = result["trace"]
+    return (
+        question.mode == "auto"
+        and result["status"] == "insufficient"
         and trace["selected"] in {"rag", "sag"}
         and trace.get("review", {}).get("decision") in {None, "reject", "accept"}
         and not trace.get("fallback")
-    ):
-        return "retry"
-    return "collect"
+    )
 
 
-def retry(s: State, runtime: Runtime[Services]):
-    original = s["result"]
+def next_retrieval(s: State):
+    return "retry" if _needs_retry(s["question"], s["result"]) else "collect"
+
+
+def _retry_result(current, original, compound, graph, reviewer):
     first = original["trace"]["selected"]
     other = "sag" if first == "rag" else "rag"
-    second = s["current"].model_copy(update={"mode": other, "decision": "local"})
+    second = current.model_copy(update={"mode": other, "decision": "local"})
     try:
         candidate = qa._answer_one(
             second,
-            runtime.context.graph,
-            reviewer=runtime.context.reviewer,
-            compound=len(s["units"]) > 1,
+            graph,
+            reviewer=reviewer,
+            compound=compound,
         )
     except HTTPException as exc:
         if other != "sag" or not isinstance(exc.__cause__, GraphUnavailable):
@@ -184,7 +199,19 @@ def retry(s: State, runtime: Runtime[Services]):
         attempts=[attempt(first, original), attempt(other, candidate)],
         retrieval_ms=round(sum(durations), 3) if durations else None,
     )
-    return {"result": chosen}
+    return chosen
+
+
+def retry(s: State, runtime: Runtime[Services]):
+    return {
+        "result": _retry_result(
+            s["current"],
+            s["result"],
+            len(s["units"]) > 1,
+            runtime.context.graph,
+            runtime.context.reviewer,
+        )
+    }
 
 
 def collect(s: State):
@@ -217,6 +244,92 @@ def after_part(s: State):
     return "assemble" if len(s["parts"]) == len(s["units"]) else "prepare"
 
 
+def stage_units(units, catalogue):
+    """Group consecutive independent units; dependent units always run alone."""
+    stages, current = [], []
+    for index, text in enumerate(units):
+        explicit, _, _ = context_for(text, [], None, catalogue)
+        dependent = bool(
+            "所属的检查" in text
+            or re.match(r"^分别(?:反映|代表)", text)
+            or REFERENCE.search(text)
+            or (not explicit and DEPENDENT_TEXT.search(text))
+        )
+        if dependent:
+            if current:
+                stages.append(current)
+                current = []
+            stages.append([index])
+        else:
+            current.append(index)
+    if current:
+        stages.append(current)
+    return stages
+
+
+def _run_unit(current, graph, reviewer):
+    result = qa._answer_one(current, graph, reviewer=reviewer, compound=True)
+    if _needs_retry(current, result):
+        result = _retry_result(current, result, True, graph, reviewer)
+    return result
+
+
+def batch(s: State, runtime: Runtime[Services]):
+    """Run independent subquestions concurrently in order-preserving stages."""
+    q = s["question"]
+    units = s["units"]
+    catalogue = s["catalogue"]
+    stages = stage_units(units, catalogue)
+    graph = runtime.context.graph
+    reviewer = runtime.context.reviewer
+    parts, previous = [], []
+    for stage in stages:
+        used = {pid for p in parts for claim in p["claims"] for pid in claim["citations"]}
+        reserved = len(units) - (stage[-1] + 1)
+        available = max(q.limit - len(used) - reserved, 1)
+        base, extra = divmod(available, len(stage))
+        slots, jobs = [], {}
+        for position, index in enumerate(stage):
+            item = _prepare_unit(q, units, catalogue, index, previous, parts)
+            limit = max(1, base + (1 if position < extra else 0))
+            if item["result"]:
+                slots.append((item, item["result"]))
+            else:
+                current = item["current"].model_copy(
+                    update={"limit": min(item["current"].limit, limit)}
+                )
+                jobs[len(slots)] = (item, current)
+                slots.append(None)
+        if len(jobs) == 1:
+            slot, (item, current) = next(iter(jobs.items()))
+            slots[slot] = (item, _run_unit(current, graph, reviewer))
+        elif jobs:
+            with ThreadPoolExecutor(max_workers=min(len(jobs), 4)) as pool:
+                futures = {
+                    slot: pool.submit(_run_unit, current, graph, reviewer)
+                    for slot, (item, current) in jobs.items()
+                }
+                for slot, future in futures.items():
+                    slots[slot] = (jobs[slot][0], future.result())
+        for item, result in slots:
+            sub_id = len(parts) + 1
+            if item.get("context_sources"):
+                result["trace"]["context_sources"] = item["context_sources"]
+            for claim in result["claims"]:
+                claim["subquestion_id"] = sub_id
+            current = item["current"]
+            derived = item["explicit"] or (
+                [current.context_entity]
+                if current.context_entity
+                else result["trace"]["entities"]
+            )
+            previous = list(dict.fromkeys(derived))
+            parts.append({"id": sub_id, "question": units[sub_id - 1], **result})
+    response = qa.assemble(q, parts, s["start"])
+    response["trace"]["parallel_stages"] = [[i + 1 for i in stage] for stage in stages]
+    return {"response": response}
+
+
 def finish(s: State):
     return {"response": qa.assemble(s["question"], s["parts"], s["start"])}
 
@@ -231,6 +344,7 @@ def build():
         ("retry", retry),
         ("collect", collect),
         ("assemble", finish),
+        ("batch", batch),
     ]:
         graph.add_node(name, node)
     graph.add_edge(START, "screen")
@@ -238,7 +352,15 @@ def build():
         "screen", lambda s: END if "response" in s else "plan", [END, "plan"]
     )
     graph.add_conditional_edges(
-        "plan", lambda s: END if "response" in s else "prepare", [END, "prepare"]
+        "plan",
+        lambda s: END
+        if "response" in s
+        else "batch"
+        if parallel_enabled()
+        and len(s["units"]) > 1
+        and s["question"].reviewer == "none"
+        else "prepare",
+        [END, "prepare", "batch"],
     )
     graph.add_conditional_edges(
         "prepare",
@@ -249,6 +371,7 @@ def build():
     graph.add_edge("retry", "collect")
     graph.add_conditional_edges("collect", after_part, [END, "prepare", "assemble"])
     graph.add_edge("assemble", END)
+    graph.add_edge("batch", END)
     return graph.compile(name="medical_knowledge_qa")
 
 

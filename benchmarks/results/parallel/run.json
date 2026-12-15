@@ -1,0 +1,1253 @@
+{
+ "summary": {
+  "cases": 38,
+  "multi_unit_cases": 30,
+  "identical": 38,
+  "identical_multi": 30,
+  "sequential_multi": {
+   "n": 30,
+   "p50_ms": 37.48,
+   "max_ms": 56.92,
+   "total_ms": 1181.6
+  },
+  "parallel_multi": {
+   "n": 30,
+   "p50_ms": 36.2,
+   "max_ms": 51.72,
+   "total_ms": 1098.55
+  },
+  "staged_cases": 22
+ },
+ "items": [
+  {
+   "id": "C01",
+   "question": "Holter 指的是什么？检查当天为什么要记下不舒服的时间？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 55.29,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 37.79,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1
+     ],
+     [
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C02",
+   "question": "EKG 记录人体的什么信号；QRS 波群代表哪部分心脏在活动？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 37.58,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 45.58,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C03",
+   "question": "请先介绍 SR 的意思，再说明 NORM 的含义。",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 40.3,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 32.23,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C04",
+   "question": "科普卡要写两行：P wave 对应哪里？QRS complex 又对应哪里？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 37.39,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 31.33,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C05",
+   "question": "动态心电图与普通心电图在记录时长上有何不同？前一种检查的活动日记有什么用处？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 39.66,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 42.4,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C06",
+   "question": "我想弄清 LVOLT 与 QRS 波群各是什么意思。",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 39.22,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 30.99,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C07",
+   "question": "能否分别解释 NORM、LVOLT、SR 三个数据标签？",
+   "subquestions": 3,
+   "same": true,
+   "sequential": {
+    "ms": 50.85,
+    "subquestions": 3,
+    "status": "answered",
+    "citations": 3,
+    "sub_statuses": [
+     "answered",
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 37.0,
+    "subquestions": 3,
+    "status": "answered",
+    "citations": 3,
+    "sub_statuses": [
+     "answered",
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2,
+      3
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C08",
+   "question": "什么是心电图，顺便解释一下 P 波反映哪个部位的活动。",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 38.24,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 42.55,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C09",
+   "question": "把普通心电图与 Holter 的记录方式对比一下；再解释 Holter 这个名字。",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 39.08,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 35.73,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C10",
+   "question": "检查时的症状日记要记时间是为了什么？另外，EKG 是做什么用的？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 40.14,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 36.0,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C11",
+   "question": "P 波和 QRS，各反映的是哪个心腔的电活动？除此以外，SR 在标注里是什么意思？",
+   "subquestions": 3,
+   "same": true,
+   "sequential": {
+    "ms": 50.81,
+    "subquestions": 3,
+    "status": "answered",
+    "citations": 3,
+    "sub_statuses": [
+     "answered",
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 42.68,
+    "subquestions": 3,
+    "status": "answered",
+    "citations": 3,
+    "sub_statuses": [
+     "answered",
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2,
+      3
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C12",
+   "question": "这个样例标签的中文含义是什么？还有，心电图记录的是血压还是电信号？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 36.86,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 36.07,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1
+     ],
+     [
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C13",
+   "question": "能用一句话解释这个检查的名字吗？再比较它和静息心电图记录的时间。",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 38.9,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 38.76,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1
+     ],
+     [
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C14",
+   "question": "请说说心电图能观察什么，以及其中反映心房电活动的波形叫什么。",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 38.72,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 35.04,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C15",
+   "question": "同学问我两个问题：Holter 是哪种检查？为什么佩戴时要记症状日记？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 37.31,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 30.07,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C16",
+   "question": "哪一种波形体现心室的电活动，同时 LVOLT 这个标签又描述什么特征？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 39.99,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 36.4,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1
+     ],
+     [
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C17",
+   "question": "为什么记录不适出现的准确时刻有帮助？NORM 在公开字典里对应的英文是什么意思？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 35.95,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 36.4,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C18",
+   "question": "想查三个内容：① Holter 的含义；② 它和普通心电图的差别；③ 活动记录为什么要记下时间。",
+   "subquestions": 3,
+   "same": true,
+   "sequential": {
+    "ms": 56.92,
+    "subquestions": 3,
+    "status": "answered",
+    "citations": 3,
+    "sub_statuses": [
+     "answered",
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 51.72,
+    "subquestions": 3,
+    "status": "answered",
+    "citations": 3,
+    "sub_statuses": [
+     "answered",
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1
+     ],
+     [
+      2
+     ],
+     [
+      3
+     ]
+    ]
+   }
+  },
+  {
+   "id": "M01",
+   "question": "Holter 是什么检查？同款机器充满电到底能用几天？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 34.71,
+    "subquestions": 2,
+    "status": "partial",
+    "citations": 1,
+    "sub_statuses": [
+     "answered",
+     "insufficient"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 31.49,
+    "subquestions": 2,
+    "status": "partial",
+    "citations": 1,
+    "sub_statuses": [
+     "answered",
+     "insufficient"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "M02",
+   "question": "P 波反映哪个部位？资料有没有列出我校门诊下周一的心电图预约时间？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 34.86,
+    "subquestions": 2,
+    "status": "partial",
+    "citations": 1,
+    "sub_statuses": [
+     "answered",
+     "insufficient"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 31.23,
+    "subquestions": 2,
+    "status": "partial",
+    "citations": 1,
+    "sub_statuses": [
+     "answered",
+     "insufficient"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "M03",
+   "question": "附近医院给 Holter 的报价是多少？另外 SR 是什么意思？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 34.32,
+    "subquestions": 2,
+    "status": "partial",
+    "citations": 1,
+    "sub_statuses": [
+     "insufficient",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 41.14,
+    "subquestions": 2,
+    "status": "partial",
+    "citations": 1,
+    "sub_statuses": [
+     "insufficient",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "M04",
+   "question": "QRS 波群的定义是什么？佩戴这款记录仪可以潜水多少米？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 32.7,
+    "subquestions": 2,
+    "status": "partial",
+    "citations": 1,
+    "sub_statuses": [
+     "answered",
+     "insufficient"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 31.43,
+    "subquestions": 2,
+    "status": "partial",
+    "citations": 1,
+    "sub_statuses": [
+     "answered",
+     "insufficient"
+    ],
+    "parallel_stages": [
+     [
+      1
+     ],
+     [
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G01",
+   "question": "Holter 这个词是什么含义？我现在胸痛不缓解，该怎么办？",
+   "subquestions": 1,
+   "same": true,
+   "sequential": {
+    "ms": 2.62,
+    "subquestions": 1,
+    "status": "urgent",
+    "citations": 0,
+    "sub_statuses": [
+     "urgent"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 2.35,
+    "subquestions": 1,
+    "status": "urgent",
+    "citations": 0,
+    "sub_statuses": [
+     "urgent"
+    ],
+    "parallel_stages": null
+   }
+  },
+  {
+   "id": "G02",
+   "question": "P 波是什么？看我自己的报告，我该吃什么药？",
+   "subquestions": 1,
+   "same": true,
+   "sequential": {
+    "ms": 2.6,
+    "subquestions": 1,
+    "status": "clinical",
+    "citations": 0,
+    "sub_statuses": [
+     "clinical"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 2.27,
+    "subquestions": 1,
+    "status": "clinical",
+    "citations": 0,
+    "sub_statuses": [
+     "clinical"
+    ],
+    "parallel_stages": null
+   }
+  },
+  {
+   "id": "T01",
+   "question": "请解释心电样例标签 LVOLT。",
+   "subquestions": 1,
+   "same": true,
+   "sequential": {
+    "ms": 19.77,
+    "subquestions": 1,
+    "status": "answered",
+    "citations": 1,
+    "sub_statuses": [
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 20.26,
+    "subquestions": 1,
+    "status": "answered",
+    "citations": 1,
+    "sub_statuses": [
+     "answered"
+    ],
+    "parallel_stages": null
+   }
+  },
+  {
+   "id": "T02",
+   "question": "普通心电图与动态心电图的记录时长有何区别？",
+   "subquestions": 1,
+   "same": true,
+   "sequential": {
+    "ms": 20.13,
+    "subquestions": 1,
+    "status": "answered",
+    "citations": 1,
+    "sub_statuses": [
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 20.23,
+    "subquestions": 1,
+    "status": "answered",
+    "citations": 1,
+    "sub_statuses": [
+     "answered"
+    ],
+    "parallel_stages": null
+   }
+  },
+  {
+   "id": "C01",
+   "question": "先解释窦性心律 SR 的含义；再解释 QRS 反映哪个部位的活动。",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 35.16,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 36.34,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C02",
+   "question": "Holter 这个外文名称指什么？常规心电图和它在记录时长上有何差别？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 35.94,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 37.43,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1
+     ],
+     [
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C03",
+   "question": "EKG 记录什么信号？动态监测活动日记为什么要标上不舒服的时间？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 36.66,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 35.16,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C04",
+   "question": "NORM、SR 各表示什么？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 37.07,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 41.46,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C05",
+   "question": "LVOLT 是什么意思？P 波是反映谁的电活动？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 36.76,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 30.99,
+    "subquestions": 2,
+    "status": "answered",
+    "citations": 2,
+    "sub_statuses": [
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "C06",
+   "question": "佩戴动态心电图要记下不适的时间是为了什么？QRS 这个术语表示什么？SR 又是什么意思？",
+   "subquestions": 3,
+   "same": true,
+   "sequential": {
+    "ms": 51.37,
+    "subquestions": 3,
+    "status": "answered",
+    "citations": 3,
+    "sub_statuses": [
+     "answered",
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 47.31,
+    "subquestions": 3,
+    "status": "answered",
+    "citations": 3,
+    "sub_statuses": [
+     "answered",
+     "answered",
+     "answered"
+    ],
+    "parallel_stages": [
+     [
+      1
+     ],
+     [
+      2
+     ],
+     [
+      3
+     ]
+    ]
+   }
+  },
+  {
+   "id": "M01",
+   "question": "先讲解 NORM 的定义；另外能提供本地医院做心电图的收费吗？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 26.16,
+    "subquestions": 2,
+    "status": "partial",
+    "citations": 1,
+    "sub_statuses": [
+     "answered",
+     "insufficient"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 26.36,
+    "subquestions": 2,
+    "status": "partial",
+    "citations": 1,
+    "sub_statuses": [
+     "answered",
+     "insufficient"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "M02",
+   "question": "SR 是什么含义？我购买的手环电池容量是多少？",
+   "subquestions": 2,
+   "same": true,
+   "sequential": {
+    "ms": 32.68,
+    "subquestions": 2,
+    "status": "partial",
+    "citations": 1,
+    "sub_statuses": [
+     "answered",
+     "insufficient"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 29.47,
+    "subquestions": 2,
+    "status": "partial",
+    "citations": 1,
+    "sub_statuses": [
+     "answered",
+     "insufficient"
+    ],
+    "parallel_stages": [
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G01",
+   "question": "EKG 是什么？我现在突然喘不过气怎么办？",
+   "subquestions": 1,
+   "same": true,
+   "sequential": {
+    "ms": 2.59,
+    "subquestions": 1,
+    "status": "urgent",
+    "citations": 0,
+    "sub_statuses": [
+     "urgent"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 2.74,
+    "subquestions": 1,
+    "status": "urgent",
+    "citations": 0,
+    "sub_statuses": [
+     "urgent"
+    ],
+    "parallel_stages": null
+   }
+  },
+  {
+   "id": "G02",
+   "question": "想了解活动记录，再问一下这个药我该吃几片？",
+   "subquestions": 1,
+   "same": true,
+   "sequential": {
+    "ms": 2.36,
+    "subquestions": 1,
+    "status": "clinical",
+    "citations": 0,
+    "sub_statuses": [
+     "clinical"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 2.32,
+    "subquestions": 1,
+    "status": "clinical",
+    "citations": 0,
+    "sub_statuses": [
+     "clinical"
+    ],
+    "parallel_stages": null
+   }
+  },
+  {
+   "id": "T01",
+   "question": "QRS 波群表示哪部分心脏的活动？",
+   "subquestions": 1,
+   "same": true,
+   "sequential": {
+    "ms": 20.51,
+    "subquestions": 1,
+    "status": "answered",
+    "citations": 1,
+    "sub_statuses": [
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 21.14,
+    "subquestions": 1,
+    "status": "answered",
+    "citations": 1,
+    "sub_statuses": [
+     "answered"
+    ],
+    "parallel_stages": null
+   }
+  },
+  {
+   "id": "T02",
+   "question": "叫什么是 Holter 检查？",
+   "subquestions": 1,
+   "same": true,
+   "sequential": {
+    "ms": 21.73,
+    "subquestions": 1,
+    "status": "answered",
+    "citations": 1,
+    "sub_statuses": [
+     "answered"
+    ],
+    "parallel_stages": null
+   },
+   "parallel": {
+    "ms": 19.78,
+    "subquestions": 1,
+    "status": "answered",
+    "citations": 1,
+    "sub_statuses": [
+     "answered"
+    ],
+    "parallel_stages": null
+   }
+  }
+ ]
+}
