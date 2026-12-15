@@ -1,0 +1,21 @@
+[
+  {"id": "UA1", "category": "unseen_attribute", "question": "Holter 记录仪的防水等级是多少？", "expect": {"status": "insufficient", "sources": []}},
+  {"id": "UA2", "category": "unseen_attribute", "question": "QT 间期的正常参考范围是多少毫秒？", "expect": {"status": "insufficient", "sources": []}},
+  {"id": "UA3", "category": "unseen_attribute", "question": "窦房结的平均直径是多少毫米？", "expect": {"status": "insufficient", "sources": []}},
+  {"id": "UA4", "category": "unseen_attribute", "question": "QT 间期正常上限是多少？", "expect": {"status": "insufficient", "sources": []}, "note": "无“的”字的属性问法"},
+  {"id": "UA5", "category": "unseen_attribute", "question": "心电图的英文缩写是什么？", "expect": {"status": "insufficient", "sources": []}, "note": "名称属性不能由定义段落替代"},
+  {"id": "UA6", "category": "unseen_attribute", "question": "Holter 记录仪防水等级是多少？", "expect": {"status": "insufficient", "sources": []}},
+  {"id": "UA7", "category": "unseen_attribute", "question": "QRS 波群的正常时限是多少毫秒？", "expect": {"status": "insufficient", "sources": []}},
+  {"id": "UA8", "category": "unseen_attribute", "question": "正常成人的心率范围是多少？", "expect": {"status": "insufficient", "sources": []}},
+  {"id": "MC1", "category": "multi_candidate", "question": "十二导联和导联有什么区别？", "expect": {"status": "clarify", "sources": []}, "note": "两个名称指向同一实体"},
+  {"id": "MC2", "category": "multi_candidate", "question": "动态心电图和动态心电监测有什么区别？", "expect": {"status": "clarify", "sources": []}},
+  {"id": "MC3", "category": "multi_candidate", "question": "窦性心律和 SR 有什么区别？", "expect": {"status": "clarify", "sources": []}},
+  {"id": "MC4", "category": "multi_candidate", "question": "P 波和 QRS 波群有什么区别？", "expect": {"status": "answered", "sources": ["medline.2", "medline.3"]}, "note": "无共同比较段时只允许引用各自定义"},
+  {"id": "MC5", "category": "multi_candidate", "question": "动态心电图和窦房结有什么区别？", "expect": {"status": "answered", "sources": ["xmu.1", "medline_rhythm.1"]}, "note": "跨类型实体只返回两份独立定义，不推断差异"},
+  {"id": "MC6", "category": "multi_candidate", "question": "LVOLT 和 QRS 低电压标签是一回事吗？", "expect": {"status": "answered", "sources": ["ptbxl.3"]}},
+  {"id": "MR1", "category": "missing_relation", "question": "窦性心律包含哪些波形？", "expect": {"status": "insufficient", "sources": []}, "note": "SR 无出边“包含波形”关系"},
+  {"id": "MR2", "category": "missing_relation", "question": "NORM 包含哪些波形？", "expect": {"status": "insufficient", "sources": []}},
+  {"id": "MR3", "category": "missing_relation", "question": "心电伪差和哪些检查相关？", "expect": {"status": "insufficient", "sources": []}, "note": "关系方向为伪差出现于动态心电图，不能反向推断包含关系"},
+  {"id": "MR4", "category": "missing_relation", "question": "心电图包含哪些波形？", "expect": {"status": "answered", "sources": ["medline.2", "medline.3"]}},
+  {"id": "MR5", "category": "missing_relation", "question": "QT 间期和哪些波形相关？", "expect": {"status": "answered", "sources": ["liberty.1"]}}
+]

@@ -56,6 +56,10 @@ python -m benchmarks.compound --before http://127.0.0.1:18794 --after http://127
 
 在同一 Windows 主机上对 SQLite FTS5、Neo4j Community 5.26.12 和 FastAPI 回环接口串行发起请求。三种本地策略各预热一次，再跑 6 轮。每题的三种策略遍历全部 6 种执行顺序，各轮题序按固定种子打乱。每一策略有 24 × 6 = 144 个可答题 HTTP 耗时样本；边界题单列，不混入延迟分位。HTTP 时间包含请求、后端处理、接收和 JSON 解析。服务器内部时间另在 server_ms。旧版服务未单独计时数据库候选检索阶段，retrieval_ms 为空；本次提交增加了该字段，更新后的服务可以单独采集。不据此估算生成模型、云端 Jev 或真实用户并发时延。
 
+## 鲁棒性盲测集
+
+`benchmarks/robustness.json` 收录 19 道边界问法，分 `unseen_attribute`（资料未提供的属性）、`multi_candidate`（同实体多名称或跨类型比较）和 `missing_relation`（图谱缺边或反向关系）三类，只检查系统在证据不足时是否拒绝猜测。运行 `python -m benchmarks.robustness --output benchmarks/results/robustness/run.json`，脚本在进程内 TestClient 与临时 SQLite 上以默认 RAG 路径逐题比对预期状态和出处。结果、两处未见属性修复说明见[鲁棒性盲测集报告](results/robustness/report.md)。
+
 ## 复现
 
 在仓库根目录启动已连接 Neo4j 的后端，用未修改的内置语料运行：

@@ -36,4 +36,16 @@ def requested_detail(text):
         match[1],
     ):
         return match[1]
+    # “X 正常上限是多少” drops 的 and still asks for a missing attribute.
+    match = re.search(
+        r"(正常(?:上限|下限|范围|参考范围|参考值|值)|参考范围|参考值|上限|下限|正常值|阈值)"
+        r"(?:是|为)?(?:多少|几|什么)",
+        text,
+    )
+    if match:
+        return match[1]
+    # “X 的英文缩写是什么” is an attribute of the name, not the definition itself.
+    match = re.search(r"(英文缩写|英文简称|英文全称)(?:是|为)?(?:什么|啥|哪个)", text)
+    if match:
+        return match[1]
     return None
