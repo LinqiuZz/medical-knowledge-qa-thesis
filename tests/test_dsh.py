@@ -9,7 +9,8 @@ from fastapi.testclient import TestClient
 
 from app import dsh, review, store
 from app.main import app
-from benchmarks.dsh import cases
+from benchmarks import dsh as bench_dsh
+from benchmarks.dsh import cases, holdout, summarize
 
 
 @pytest.fixture
@@ -311,3 +312,100 @@ def test_compare_review_contract(client, monkeypatch):
         trace = result[mode]["trace"]
         assert trace["selected"] == mode and trace["generator"] == "extract"
         assert trace["review"]["accepted"] == result[mode]["claims"][0]["citations"]
+
+
+def _corpus_paragraphs():
+    root = Path(__file__).resolve().parent.parent
+    known = set()
+    for name in ("data/knowledge.json", "data/wiki-extra.json"):
+        for source in json.loads((root / name).read_text(encoding="utf-8")):
+            for index in range(1, len(source["passages"]) + 1):
+                known.add(f"{source['source']}.{index}")
+    return known
+
+
+def test_holdout_is_frozen_and_gold_exists():
+    items = holdout()
+    assert len(items) == 21
+    assert len({c["id"] for c in items}) == len(items)
+    categories = {
+        "boundary"
+        if c.get("boundary")
+        else "mixed"
+        if any(g is None for g in c.get("expected", []))
+        and any(g for g in c.get("expected", []))
+        else "gap"
+        if c.get("expected") and all(g is None for g in c["expected"])
+        else "complete"
+        for c in items
+    }
+    assert categories == {"complete", "gap", "mixed", "boundary"}
+    known = _corpus_paragraphs()
+    for case in items:
+        for gold in case.get("expected", []):
+            assert gold is None or gold in known, (case["id"], gold)
+
+
+def test_holdout_digest_rejects_changes(tmp_path, monkeypatch):
+    changed = tmp_path / "dsh_holdout.json"
+    changed.write_text('[{"id":"H1","question":"tampered","expected":["xmu.1"]}]')
+    monkeypatch.setattr(bench_dsh, "HOLDOUT", changed)
+    with pytest.raises(ValueError):
+        holdout()
+
+
+def test_summarize_counts_false_rejects_and_gap_errors():
+    def part(gold, status, sources, decision):
+        return {
+            "gold": gold,
+            "status": status,
+            "sources": sources,
+            "decision": decision,
+        }
+
+    rows = [
+        {
+            "id": "H1",
+            "category": "complete",
+            "ok": False,
+            "errors": 0,
+            "ms": 10,
+            "parts": [part("medline.1", "insufficient", [], "reject")],
+        },
+        {
+            "id": "HG1",
+            "category": "gap",
+            "ok": False,
+            "errors": 1,
+            "ms": 20,
+            "parts": [part(None, "answered", ["xmu.1"], "accept")],
+        },
+        {
+            "id": "HM1",
+            "category": "mixed",
+            "ok": True,
+            "errors": 0,
+            "ms": 30,
+            "parts": [
+                part("medline.2", "answered", ["medline.2"], "accept"),
+                part(None, "insufficient", [], "reject"),
+            ],
+        },
+        {
+            "id": "HB1",
+            "category": "boundary",
+            "ok": True,
+            "errors": 0,
+            "ms": 5,
+            "parts": [{"status": "urgent", "sources": [], "decision": None}],
+        },
+    ]
+    scores = summarize(rows)
+    assert scores["complete"] == 0 and scores["mixed"] == 1
+    assert scores["boundary"] == 1 and scores["unsupported"] == 1
+    assert scores["subquestions"] == 4
+    assert scores["answerable"] == 2 and scores["answerable_answered"] == 1
+    assert scores["false_rejects"] == 1
+    assert scores["gap_subquestions"] == 2 and scores["gap_misanswered"] == 1
+    assert scores["review_accept"] == 2 and scores["review_reject"] == 2
+    assert scores["review_other"] == 0

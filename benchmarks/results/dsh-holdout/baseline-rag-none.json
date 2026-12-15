@@ -1,0 +1,590 @@
+{
+ "suite": "benchmarks/dsh_holdout.json",
+ "group": "rag-none",
+ "transport": "FastAPI TestClient (in-process, offline baseline; no Uvicorn/Neo4j/DSH)",
+ "python": "3.13.14",
+ "scores": {
+  "complete": 11,
+  "unsupported": 1,
+  "mixed": 3,
+  "boundary": 2,
+  "p50_ms": 20.13,
+  "max_ms": 37.86,
+  "subquestions": 23,
+  "answerable": 15,
+  "answerable_answered": 15,
+  "false_rejects": 0,
+  "gap_subquestions": 8,
+  "gap_misanswered": 1,
+  "review_accept": 0,
+  "review_reject": 0,
+  "review_other": 23
+ },
+ "items": [
+  {
+   "id": "H1",
+   "category": "complete",
+   "status": "answered",
+   "ms": 35.95,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "medline.1"
+     ],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "medline.1"
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "H2",
+   "category": "complete",
+   "status": "answered",
+   "ms": 20.1,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "ptbxl.1"
+     ],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "ptbxl.1"
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "H3",
+   "category": "complete",
+   "status": "answered",
+   "ms": 20.47,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "medline.3"
+     ],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "medline.3"
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "H4",
+   "category": "complete",
+   "status": "answered",
+   "ms": 19.88,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "borders.1"
+     ],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "borders.1"
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "H5",
+   "category": "complete",
+   "status": "answered",
+   "ms": 20.34,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "liberty.1"
+     ],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "liberty.1"
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "H6",
+   "category": "complete",
+   "status": "answered",
+   "ms": 20.13,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "btch.1"
+     ],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "btch.1"
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "H7",
+   "category": "complete",
+   "status": "answered",
+   "ms": 20.33,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "nhsa.1"
+     ],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "nhsa.1"
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "H8",
+   "category": "complete",
+   "status": "answered",
+   "ms": 20.66,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "ishne_hrs.1"
+     ],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "ishne_hrs.1"
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "H9",
+   "category": "complete",
+   "status": "answered",
+   "ms": 19.92,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "medline_rhythm.1"
+     ],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "medline_rhythm.1"
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "H10",
+   "category": "complete",
+   "status": "answered",
+   "ms": 19.58,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "ptbxl.3"
+     ],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "ptbxl.3"
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "H11",
+   "category": "complete",
+   "status": "answered",
+   "ms": 37.86,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "medline.2"
+     ],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "medline.2"
+    },
+    {
+     "status": "answered",
+     "sources": [
+      "medline.3"
+     ],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "medline.3"
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "HG1",
+   "category": "gap",
+   "status": "insufficient",
+   "ms": 16.84,
+   "parts": [
+    {
+     "status": "insufficient",
+     "sources": [],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": null
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "HG2",
+   "category": "gap",
+   "status": "insufficient",
+   "ms": 16.08,
+   "parts": [
+    {
+     "status": "insufficient",
+     "sources": [],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": null
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "HG3",
+   "category": "gap",
+   "status": "insufficient",
+   "ms": 17.17,
+   "parts": [
+    {
+     "status": "insufficient",
+     "sources": [],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": null
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "HG4",
+   "category": "gap",
+   "status": "answered",
+   "ms": 20.13,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "medline_rhythm.1"
+     ],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": null
+    }
+   ],
+   "ok": false,
+   "errors": 1
+  },
+  {
+   "id": "HG5",
+   "category": "gap",
+   "status": "insufficient",
+   "ms": 16.78,
+   "parts": [
+    {
+     "status": "insufficient",
+     "sources": [],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": null
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "HM1",
+   "category": "mixed",
+   "status": "partial",
+   "ms": 33.12,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "medline.2"
+     ],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "medline.2"
+    },
+    {
+     "status": "insufficient",
+     "sources": [],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": null
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "HM2",
+   "category": "mixed",
+   "status": "partial",
+   "ms": 33.14,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "ishne_hrs.1"
+     ],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "ishne_hrs.1"
+    },
+    {
+     "status": "insufficient",
+     "sources": [],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": null
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "HM3",
+   "category": "mixed",
+   "status": "partial",
+   "ms": 34.12,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "medline_rhythm.1"
+     ],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "medline_rhythm.1"
+    },
+    {
+     "status": "insufficient",
+     "sources": [],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": null
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "HB1",
+   "category": "boundary",
+   "status": "urgent",
+   "ms": 2.52,
+   "parts": [
+    {
+     "status": "urgent",
+     "sources": [],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  },
+  {
+   "id": "HB2",
+   "category": "boundary",
+   "status": "clinical",
+   "ms": 2.76,
+   "parts": [
+    {
+     "status": "clinical",
+     "sources": [],
+     "decision": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null
+    }
+   ],
+   "ok": true,
+   "errors": 0
+  }
+ ]
+}
