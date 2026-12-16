@@ -1,5 +1,7 @@
 # 心电科普检索与路由评测
 
+[100 题冻结集、BM25 基线与可选混合检索实验](retrieval100.md)
+
 ## 工作台验收
 
 启动九来源原始库，在根目录运行 python -m benchmarks.acceptance。图服务就绪时加 --sag。单独运行 python -m benchmarks.scale 测试临时合成语料。[14 题逐题结果、浏览器与性能记录](results/acceptance/report.md)。下文历史实验以各自的语料和版本为准。
