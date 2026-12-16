@@ -1,0 +1,217 @@
+"""Offline by default. Run with python -m benchmarks.retrieval."""
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import uuid
+from collections import Counter
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import perf_counter
+from unittest.mock import patch
+
+from app import store, workflow
+from app.models import Question
+from app.retrieval import experiment
+
+ROOT = store.ROOT
+MODELS = {
+    "wemm": ("WEMM_MODEL", None),
+    "qwen": ("QWEN_RERANK_MODEL", "Qwen/Qwen3-Reranker-8B"),
+    "jev": ("JEV_MODEL", "jev-latest"),
+}
+CANDIDATE_LIMIT = 4
+FILES = {
+    "benchmarks/retrieval100.jsonl": "9e631078410e71045b38d094f0102847986e8dd1f76cd74798b6ba18cee34ede",
+    "data/knowledge.json": "b1a5420c51e9b8b70d18fa9578e70289741234b9d869896e323dbdbc0fb8feab",
+    "data/wiki-extra.json": "c4a0a16ab6ea111fd72ed3b8780a20c68bd8a6f5aed1f3c8462c65e219a28a23",
+}
+
+
+def frozen():
+    for path, digest in FILES.items():
+        content = (ROOT / path).read_text("utf8")
+        if hashlib.sha256(content.encode()).hexdigest() != digest:
+            raise ValueError(f"Frozen input changed: {path}")
+    return [
+        json.loads(line)
+        for line in (ROOT / next(iter(FILES))).read_text("utf8").splitlines()
+    ]
+
+
+def key(card):
+    return card["source"] + "." + card["id"].split(".")[-1]
+
+
+def score(case, result, cards, trial, elapsed):
+    gold = set(case["gold"])
+
+    def keys(ids):
+        return sorted(key(cards[i]) for i in ids)
+
+    cited = {c["id"] for c in result["citations"]}
+    direct = {i for claim in result["claims"] for i in claim["citations"]}
+    valid = {
+        i
+        for i in direct & cited
+        if i in cards
+        and key(cards[i]) in gold
+        and all(
+            claim["text"] == cards[i]["summary"]
+            for claim in result["claims"]
+            if i in claim["citations"]
+        )
+    }
+    correct = set(keys(valid))
+    # Graph traversal support is not an additional answer claim.
+    wrong = bool(direct - valid)
+    ok = result["status"] == case["status"] and correct == gold and not wrong
+    return {
+        "id": case["id"],
+        "status": result["status"],
+        "gold": sorted(gold),
+        "candidate": keys(trial.pool),
+        "eligible": keys(trial.eligible),
+        "direct": keys(direct),
+        "hits": len(valid),
+        "citations": len(direct),
+        "support": keys(cited - direct),
+        "ok": ok,
+        "wrong": wrong,
+        "ms": round(elapsed, 2),
+        "calls": dict(trial.calls),
+        "actions": trial.actions,
+        "retries": trial.retries,
+        "degradations": trial.degradations,
+    }
+
+
+def summary(rows):
+    def ratio(a, b):
+        return round(a / b, 4) if b else None
+
+    positive = [r for r in rows if r["gold"]]
+    total = sum(len(r["gold"]) for r in rows)
+    times = sorted(r["ms"] for r in rows)
+    calls = Counter()
+    for r in rows:
+        calls.update(r["calls"])
+    return dict(
+        n=len(rows),
+        **{
+            stage + "_recall": ratio(
+                sum(len(set(r["gold"]) & set(r[stage])) for r in rows), total
+            )
+            for stage in ("candidate", "eligible", "direct")
+        },
+        complete=ratio(sum(r["ok"] for r in positive), len(positive)),
+        citation_precision=ratio(
+            sum(r["hits"] for r in rows), sum(r["citations"] for r in rows)
+        ),
+        wrong_answer=ratio(sum(r["wrong"] for r in rows), len(rows)),
+        passed=sum(r["ok"] for r in rows),
+        p95_ms=times[math.ceil(0.95 * len(times)) - 1],
+        api_calls=sum(calls.values()),
+        providers=dict(calls),
+        retries=sum(r["retries"] for r in rows),
+        degradations=sum(len(r["degradations"]) for r in rows),
+    )
+
+
+def evaluate(cases, cards, trial, graph):
+    rows = []
+    for case in cases:
+        trial.reset()
+        trial.case = case["id"]
+        question = Question(
+            question=case["question"],
+            mode="sag" if trial.graph else "rag",
+            candidate_limit=CANDIDATE_LIMIT,
+        )
+        token = experiment.set(trial)
+        try:
+            start = perf_counter()
+            result = workflow.answer(question, graph)
+            elapsed = (perf_counter() - start) * 1000
+        finally:
+            experiment.reset(token)
+        rows.append(score(case, result, cards, trial, elapsed))
+    return {
+        "overall": summary(rows),
+        "groups": {
+            g: summary([r for r in rows if r["id"][0] == g])
+            for g in sorted({r["id"][0] for r in rows})
+        },
+        "rows": rows,
+    }
+
+
+def main():
+    from .strategies import METHODS, Trial
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--methods", nargs="+", choices=METHODS, default=["bm25"])
+    parser.add_argument(
+        "--output", type=Path, default=ROOT / "runtime" / "retrieval100"
+    )
+    args = parser.parse_args()
+    cases = frozen()
+    args.output.mkdir(parents=True, exist_ok=True)
+    with (
+        TemporaryDirectory() as tmp,
+        patch.dict(
+            os.environ, ECG_DB=str(Path(tmp) / "seed.db"), ECG_SEED_PROFILE="full"
+        ),
+    ):
+        # Both FTS and Neo4j break equal scores by passage ID.
+        # Stable IDs are confined to this fresh, frozen seed database.
+        with patch.object(store, "uuid") as seed_ids:
+            seed_ids.uuid4.side_effect = (uuid.UUID(int=i) for i in range(1, 10))
+            store.init()
+        with store.database() as db:
+            articles, _, cards, _ = store.snapshot(db)
+        for method in args.methods:
+            trial = Trial(method)
+            try:
+                with trial.services(articles) as graph:
+                    report = evaluate(cases, cards, trial, graph)
+            except Exception as exc:
+                failure = {
+                    "method": method,
+                    "error": type(exc).__name__,
+                    "case": getattr(trial, "case", None),
+                    "calls": dict(trial.calls),
+                    "actions": trial.actions,
+                    "retries": trial.retries,
+                    "degradations": trial.degradations,
+                }
+                (args.output / (method + ".failure.json")).write_text(
+                    json.dumps(failure, indent=2), encoding="utf8"
+                )
+                raise
+            print(method, report["overall"])
+            (args.output / (method + ".json")).write_text(
+                json.dumps(
+                    {
+                        "method": method,
+                        "inputs": FILES,
+                        "candidate_limit": CANDIDATE_LIMIT,
+                        "generator": "extract",
+                        "models": {
+                            provider: os.getenv(*MODELS[provider])
+                            for provider in report["overall"]["providers"]
+                        },
+                        **report,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+                + "\n",
+                encoding="utf8",
+            )
+
+
+if __name__ == "__main__":
+    main()

@@ -3,6 +3,7 @@
 import re
 import unicodedata
 from collections import Counter
+from contextvars import ContextVar
 from dataclasses import dataclass
 from time import perf_counter
 
@@ -13,6 +14,9 @@ from .compound import REFERENCE
 from .decision import detect_intent, route
 from .focus import focus
 from .graph import GraphUnavailable
+
+# Only the offline experiment runner sets this. Never selected by request JSON.
+experiment = ContextVar("retrieval_experiment", default=None)
 
 
 def norm(text):
@@ -128,12 +132,20 @@ def retrieve(q, graph, trace):
     for ident in ids:
         search_text += " " + " ".join(catalogue[ident]["aliases"])
     retrieval_start = perf_counter()
+    trial = experiment.get()
     with store.database() as db:
         if set(articles) != store.active_ids(db):
             return Gap("insufficient", "检索期间资料发生变化，请重新查询。")
-        lexical = store.lexical(db, search_text, budget)
+        lexical = (
+            []
+            if trial and trial.vector_only
+            else store.lexical(db, search_text, budget)
+        )
     ranking = {pid: i for i, pid in enumerate(lexical)}
     graphrows = []
+    if trial and mode == "sag" and not trial.use_graph(q, ids, intent):
+        mode = "rag"
+        trace.update(selected=mode)
     if mode == "sag":
         try:
             graphrows = graph.retrieve(ids, list(articles), budget)
@@ -144,6 +156,13 @@ def retrieve(q, graph, trace):
             trace.update(selected="rag", fallback="graph_unavailable")
     candidates = [r["id"] for r in graphrows] if mode == "sag" else lexical
     paths = {r["id"]: r["paths"] for r in graphrows}
+    if trial:
+        candidates, paths = trial.search(
+            q, ids, intent, evidence, lexical, graphrows, graph
+        )
+        if candidates is None:
+            return Gap("clarify", "请补充具体的检查或术语名称。")
+        ranking = {pid: i for i, pid in enumerate(candidates)}
     candidates = [evidence[pid] for pid in candidates if pid in evidence]
     trace["retrieval_ms"] = round((perf_counter() - retrieval_start) * 1000, 3)
     wanted = set(ids)
@@ -171,6 +190,8 @@ def retrieve(q, graph, trace):
         )
 
     ranked = sorted(filter(relevant, candidates), key=affinity, reverse=True)
+    if trial and trial.reranked:
+        ranked.sort(key=lambda c: ranking[c["id"]])
     if required and dimension == intent:
         ranked = [c for c in ranked if re.search(required, c["summary"])]
     if intent == "related":
@@ -238,6 +259,8 @@ def retrieve(q, graph, trace):
             )
         ]
 
+    if trial:
+        trial.eligible.update(c["id"] for c in ranked)
     trace["candidates"] = {
         "budget": budget,
         "retrieved": len(candidates),
