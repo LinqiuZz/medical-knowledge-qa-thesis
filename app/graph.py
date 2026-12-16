@@ -53,71 +53,126 @@ class KnowledgeGraph:
 
     def sync(self, articles):
         self.prepare()
-        for rid, article in articles.items():
 
-            def put(tx, rid=rid, article=article):
-                # A whole immutable revision becomes visible atomically in Neo4j.
-                if tx.run(
-                    "MATCH (n:ECGRevision:ECGEdu {key:$key}) RETURN n.key",
-                    key=self.scope + "/" + rid,
-                ).single():
-                    return
-                entities = [
-                    {"id": e.id, "name": e.name, "kind": e.kind}
-                    for e in article.entities
-                ]
-                tx.run(
-                    """UNWIND $entities AS e
-                    MERGE (n:ECGEdu {key:$ns+'/entity/'+e.id}) SET n:ECGConcept,n.id=e.id,n.name=e.name,n.kind=e.kind""",
-                    entities=entities,
-                    ns=self.scope,
-                ).consume()
-                for n, p in enumerate(article.passages, 1):
-                    pid = f"{rid}.{n}"
-                    tx.run(
-                        """MERGE (p:ECGEdu {key:$ns+'/passage/'+$pid})
-                        SET p:ECGPassage,p.id=$pid,p.rev=$rid
-                        WITH p UNWIND $ids AS id MATCH (e:ECGEdu {key:$ns+'/entity/'+id})
-                        MERGE (p)-[:MENTIONS]->(e)""",
-                        ns=self.scope,
-                        pid=pid,
-                        rid=rid,
-                        ids=p.entities,
-                    ).consume()
-                    for idx, rel in enumerate(p.relations):
-                        tx.run(
-                            """MATCH (s:ECGEdu {key:$ns+'/entity/'+$subject}),
-                            (t:ECGEdu {key:$ns+'/entity/'+$object}),
-                            (p:ECGEdu {key:$ns+'/passage/'+$pid})
-                            MERGE (f:ECGEdu {key:$ns+'/fact/'+$pid+'/'+$idx})
-                            SET f:ECGFact,f.predicate=$predicate,f.rev=$rid
-                            MERGE (s)-[:SUBJECT_OF]->(f) MERGE (f)-[:OBJECT]->(t)
-                            MERGE (f)-[:SUPPORTED_BY]->(p)""",
-                            ns=self.scope,
-                            pid=pid,
-                            rid=rid,
-                            idx=str(idx),
+        rows = list(articles.items())
+        for start in range(0, len(rows), 100):
+            batch = dict(rows[start : start + 100])
+            self.run(lambda tx, batch=batch: self._sync_batch(tx, batch), True)
+
+    def _sync_batch(self, tx, batch):
+        # One transactional batch. Mark revisions ready only after writing all supports.
+        known = {
+            row["id"]
+            for row in tx.run(
+                """UNWIND $ids AS rid MATCH (n:ECGEdu:ECGRevision {key:$ns+'/'+rid})
+            RETURN n.id AS id""",
+                ns=self.scope,
+                ids=list(batch),
+            )
+        }
+        fresh = {rid: a for rid, a in batch.items() if rid not in known}
+        if not fresh:
+            return
+        entities = {}
+        passages = []
+        facts = []
+        for rid, article in fresh.items():
+            for e in article.entities:
+                entities[e.id] = {"id": e.id, "name": e.name, "kind": e.kind}
+            for n, p in enumerate(article.passages, 1):
+                pid = f"{rid}.{n}"
+                passages.append(
+                    {
+                        "id": pid,
+                        "rev": rid,
+                        "sort": f"{article.source}:{n:04d}",
+                        "ids": p.entities,
+                    }
+                )
+                for idx, rel in enumerate(p.relations):
+                    facts.append(
+                        {
+                            "key": f"{pid}/{idx}",
+                            "pid": pid,
+                            "rev": rid,
                             **rel.model_dump(),
-                        ).consume()
-                tx.run(
-                    "MERGE (r:ECGEdu {key:$key}) SET r:ECGRevision,r.scope=$ns,r.id=$rid",
-                    key=self.scope + "/" + rid,
-                    ns=self.scope,
-                    rid=rid,
-                ).consume()
+                        }
+                    )
+        tx.run(
+            """UNWIND $entities AS e
+           MERGE (n:ECGEdu {key:$ns+'/entity/'+e.id})
+           SET n:ECGConcept,n.id=e.id,n.name=e.name,n.kind=e.kind""",
+            entities=list(entities.values()),
+            ns=self.scope,
+        ).consume()
+        tx.run(
+            """UNWIND $passages AS row
+           MERGE (p:ECGEdu {key:$ns+'/passage/'+row.id})
+           SET p:ECGPassage,p.id=row.id,p.rev=row.rev,p.sort=row.sort,p.primary=row.ids[0]
+           WITH p,row UNWIND row.ids AS id MATCH (e:ECGEdu {key:$ns+'/entity/'+id})
+           MERGE (p)-[:MENTIONS]->(e)""",
+            passages=passages,
+            ns=self.scope,
+        ).consume()
+        count = tx.run(
+            """UNWIND $facts AS row
+           MATCH (s:ECGEdu {key:$ns+'/entity/'+row.subject}),
+                 (t:ECGEdu {key:$ns+'/entity/'+row.object}),
+                 (p:ECGEdu {key:$ns+'/passage/'+row.pid})
+           MERGE (f:ECGEdu {key:$ns+'/fact/'+row.key})
+           SET f:ECGFact,f.predicate=row.predicate,f.rev=row.rev
+           MERGE (s)-[:SUBJECT_OF]->(f) MERGE (f)-[:OBJECT]->(t)
+           MERGE (f)-[:SUPPORTED_BY]->(p)
+           RETURN count(f) AS n""",
+            facts=facts,
+            ns=self.scope,
+        ).single()["n"]
+        if count != len(facts):
+            raise GraphUnavailable("图谱缺少支撑段落或实体")
+        tx.run(
+            """UNWIND $ids AS rid
+             MERGE (r:ECGEdu {key:$ns+'/'+rid})
+             SET r:ECGRevision,r.scope=$ns,r.id=rid""",
+            ns=self.scope,
+            ids=list(fresh),
+        ).consume()
 
-            self.run(put, True)
+    def _require_revisions(self, tx, revisions):
+        synced = tx.run(
+            """MATCH (r:ECGRevision {scope:$ns}) WHERE r.id IN $revs
+                        RETURN count(r) AS n""",
+            ns=self.scope,
+            revs=revisions,
+        ).single()["n"]
+        if synced != len(revisions):
+            raise GraphUnavailable("图谱尚未同步当前资料版本")
+
+    def neighborhood(self, anchors, revisions, limit):
+        """One frontier of incident facts, never inferred co-occurrences."""
+
+        def read(tx):
+            self._require_revisions(tx, revisions)
+            return tx.run(
+                """UNWIND $ids AS id
+                MATCH (start:ECGEdu {key:$ns+'/entity/'+id})-[:SUBJECT_OF|OBJECT]-(f:ECGFact)
+                WHERE f.rev IN $revs
+                WITH DISTINCT f
+                MATCH (s:ECGConcept)-[:SUBJECT_OF]->(f)-[:OBJECT]->(t:ECGConcept),
+                      (f)-[:SUPPORTED_BY]->(p:ECGPassage)
+                WHERE p.rev = f.rev
+                RETURN DISTINCT s.id AS src, f.predicate AS predicate, t.id AS dst, p.id AS support
+                ORDER BY src, predicate, dst, support LIMIT $cap""",
+                ids=anchors,
+                ns=self.scope,
+                revs=revisions,
+                cap=limit,
+            ).data()
+
+        return self.run(read)
 
     def retrieve(self, anchors, revisions, limit):
         def read(tx):
-            synced = tx.run(
-                """MATCH (r:ECGRevision {scope:$ns}) WHERE r.id IN $revs
-                            RETURN count(r) AS n""",
-                ns=self.scope,
-                revs=revisions,
-            ).single()["n"]
-            if synced != len(revisions):
-                raise GraphUnavailable("图谱尚未同步当前资料版本")
+            self._require_revisions(tx, revisions)
             return tx.run(
                 """UNWIND $ids AS id
                 MATCH (start:ECGEdu {key:$ns+'/entity/'+id})
@@ -134,8 +189,8 @@ class KnowledgeGraph:
                         support:support.id} AS via
                 }
                 RETURN p.id AS id,min(hops) AS hops,count(DISTINCT start) AS coverage,
-                    collect(DISTINCT via) AS paths
-                ORDER BY coverage DESC,hops,id LIMIT $cap""",
+                    collect(DISTINCT via) AS paths, max(CASE WHEN p.primary IN $ids THEN 1 ELSE 0 END) AS primaryMatch, min(p.sort) AS sortKey
+                ORDER BY coverage DESC,hops,primaryMatch DESC,sortKey,id LIMIT $cap""",
                 ns=self.scope,
                 ids=anchors,
                 revs=revisions,

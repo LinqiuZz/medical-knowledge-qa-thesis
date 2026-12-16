@@ -1,66 +1,16 @@
-"""Short-lived SQLite snapshots, route selection and ranked, versioned evidence."""
+"""Select and order directly supported evidence from bounded candidates."""
 
 import re
-import unicodedata
-from collections import Counter
 from contextvars import ContextVar
 from dataclasses import dataclass
-from time import perf_counter
 
-from fastapi import HTTPException
-
-from . import store
-from .compound import REFERENCE
-from .decision import detect_intent, route
-from .focus import focus
-from .graph import GraphUnavailable
+from . import chain, store
+from .planning import Gap, parse
+from .recall import collect
+from .terms import norm
 
 # Only the offline experiment runner sets this. Never selected by request JSON.
 experiment = ContextVar("retrieval_experiment", default=None)
-
-
-def norm(text):
-    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text).casefold())
-
-
-def resolve(text, entities):
-    question = unicodedata.normalize("NFKC", re.sub(r"[①-⑳]", " ", text)).casefold()
-    names = {}
-    for ident, entry in entities.items():
-        for alias in entry["aliases"]:
-            names.setdefault(norm(alias), set()).add(ident)
-    occupied = set()
-    found = []
-    for name, ids in sorted(names.items(), key=lambda pair: -len(pair[0])):
-        pattern = r"\s*".join(re.escape(c) for c in name)
-        for match in re.finditer(pattern, question):
-            if name.isascii() and (
-                (
-                    match.start()
-                    and question[match.start() - 1].isascii()
-                    and question[match.start() - 1].isalnum()
-                )
-                or (
-                    match.end() < len(question)
-                    and question[match.end()].isascii()
-                    and question[match.end()].isalnum()
-                )
-            ):
-                continue
-            positions = set(range(*match.span()))
-            if positions & occupied:
-                continue
-            if len(ids) > 1:
-                return [], True
-            found.extend(sorted(ids))
-            occupied.update(positions)
-    return list(dict.fromkeys(found)), False
-
-
-@dataclass
-class Gap:
-    status: str
-    reason: str
 
 
 @dataclass
@@ -72,101 +22,63 @@ class Retrieval:
     paths: dict
     ranked: list[dict]
     scores: dict
+    proof: tuple[str, ...] = ()
 
 
-def retrieve(q, graph, trace):
+def retrieve(q, recall, trace):
     with store.database() as db:
         articles, catalogue, evidence, vocabulary = store.snapshot(db)
-    ids, ambiguous = resolve(q.question, vocabulary)
-    if ambiguous:
-        return Gap("clarify", "这个名称对应多个实体，请补充具体的检查或术语名称。")
-    if any(i not in catalogue for i in ids):
-        return Gap("insufficient", "当前缺少这个具体术语的已发布资料。")
-    if q.context_entity:
-        if q.context_entity not in catalogue:
-            raise HTTPException(422, "上下文实体不存在或已下架")
-        if q.context_entity not in ids:
-            ids.append(q.context_entity)
-    intent = detect_intent(q.question)
-    dimension, required = focus(q.question)
-    if intent not in {"related", "comparison"} and dimension:
-        intent = dimension
-    if intent == "context" and re.search(
-        r"叫|名称|中文名|含意|指哪|指的|怎么理解|代表|表示|描述什么", q.question
-    ):
-        intent = "definition"
-    # Link a reverse lookup via a distinctive published term, e.g. 心室.
-    if not ids and dimension:
-        lookup_text = norm(q.question)
-        if (
-            dimension == "procedure"
-            and "心电" in lookup_text
-            and re.search("不适|症状|心慌", lookup_text)
-        ):
-            lookup_text += "症状记录"
-        terms_in_question = [
-            (
-                c["entities"][0],
-                {
-                    norm(t)
-                    for t in c["terms"]
-                    if len(norm(t)) >= 2 and norm(t) in lookup_text
-                },
-            )
-            for c in evidence.values()
-            if c["kind"] == dimension and re.search(required, c["summary"])
-        ]
-        frequency = Counter(t for _, terms in terms_in_question for t in terms)
-        anchors = {
-            i for i, terms in terms_in_question if any(frequency[t] == 1 for t in terms)
-        }
-        if len(anchors) == 1:
-            ids = list(anchors)
-    if not ids and (REFERENCE.search(q.question) or "那个标签" in q.question):
-        return Gap("clarify", "你指的是哪一项检查或哪个术语？")
-    decision = route(q, ids, intent)
-    mode = decision["mode"]
-    trace.update(selected=mode, decision=decision, entities=ids)
-    budget = q.candidate_limit
-    search_text = q.question
-    for ident in ids:
-        search_text += " " + " ".join(catalogue[ident]["aliases"])
-    retrieval_start = perf_counter()
+    query = parse(q, catalogue, evidence, vocabulary)
+    if isinstance(query, Gap):
+        return query
     trial = experiment.get()
-    with store.database() as db:
-        if set(articles) != store.active_ids(db):
-            return Gap("insufficient", "检索期间资料发生变化，请重新查询。")
-        lexical = (
-            []
-            if trial and trial.vector_only
-            else store.lexical(db, search_text, budget)
-        )
-    ranking = {pid: i for i, pid in enumerate(lexical)}
-    graphrows = []
-    if trial and mode == "sag" and not trial.use_graph(q, ids, intent):
-        mode = "rag"
-        trace.update(selected=mode)
-    if mode == "sag":
-        try:
-            graphrows = graph.retrieve(ids, list(articles), budget)
-        except GraphUnavailable as error:
-            if q.mode == "sag":
-                raise HTTPException(503, str(error)) from error
-            mode = "rag"
-            trace.update(selected="rag", fallback="graph_unavailable")
-    candidates = [r["id"] for r in graphrows] if mode == "sag" else lexical
-    paths = {r["id"]: r["paths"] for r in graphrows}
-    if trial:
-        candidates, paths = trial.search(
-            q, ids, intent, evidence, lexical, graphrows, graph
-        )
-        if candidates is None:
-            return Gap("clarify", "请补充具体的检查或术语名称。")
-        ranking = {pid: i for i, pid in enumerate(candidates)}
-    candidates = [evidence[pid] for pid in candidates if pid in evidence]
-    trace["retrieval_ms"] = round((perf_counter() - retrieval_start) * 1000, 3)
+    pool = collect(q, recall, query, articles, catalogue, evidence, trace, trial=trial)
+    if isinstance(pool, Gap):
+        return pool
+    ids, intent, plan = query.ids, query.intent, query.path
+    dimension, required, aspect = query.dimension, query.required, query.aspect
+    candidates, ranking, paths = pool.cards, pool.ranking, pool.paths
+    budget = q.candidate_limit
     wanted = set(ids)
     question = norm(q.question)
+
+    if plan:
+        expansion = trace.get("expansion", {})
+        if expansion.get("ambiguous_step"):
+            options = expansion.get("branch_choices", [])
+            if options:
+                names = "、".join(catalogue[i]["name"] for i in options[:5])
+                return Gap(
+                    "clarify",
+                    f"第{expansion['ambiguous_step']}步有多条可继续的路径，请指定要沿哪个分支查询（{names}）。",
+                )
+            return Gap(
+                "clarify", "这一步关系有多个可能的目标，请补充要查询的具体术语。"
+            )
+        proof, edges, missing = chain.follow(plan, ids[0], candidates)
+        trace["candidates"] = {
+            "budget": budget,
+            "retrieved": len(candidates),
+            "eligible": len(proof),
+        }
+        trace["chain"] = {
+            "steps": len(plan.steps),
+            "proven": len(edges),
+            "complete": missing is None,
+        }
+        if missing:
+            return Gap(
+                "insufficient", "缺少中间关系或目标术语的直接出处，无法完整回答。"
+            )
+        if len(proof) > q.limit:
+            return Gap("insufficient", "完整解释需要更多直接引用，请调高引用上限。")
+        # A trace edge is retained only if its own cited passage is in the proof.
+        links = {c["id"]: [p for p in edges if p["support"] == c["id"]] for c in proof}
+        if trial:
+            trial.eligible.update(links)
+        return Retrieval(
+            intent, ids, catalogue, evidence, links, proof, {}, tuple(links)
+        )
 
     def matches_terms(c):
         return any(norm(t) in question for t in c["terms"] if norm(t))
@@ -192,15 +104,58 @@ def retrieve(q, graph, trace):
     ranked = sorted(filter(relevant, candidates), key=affinity, reverse=True)
     if trial and trial.reranked:
         ranked.sort(key=lambda c: ranking[c["id"]])
+    if (
+        len(ids) == 1
+        and re.search(r"在哪里|位于|在哪个|什么位置|位置是", question)
+        and not aspect
+    ):
+        intent = "location"
+        ranked = [
+            c
+            for c in ranked
+            if c["entities"][0] in wanted
+            and re.search("位于|交界|上方|下方", c["summary"])
+        ]
+    if (
+        len(ids) == 1
+        and re.search(
+            r"干什么的|做什么的|有什么作用|作用是什么|什么功能|负责什么|有何作用|起源于哪|来自哪|哪一面|哪个平面|哪些导联|向上还是向下|哪里开始|到哪里结束|怎么校正",
+            question,
+        )
+        and not aspect
+    ):
+        intent = "definition"
+        required = r"用于|来自|经过|起源|电信号|传递|传导|调节|接收|泵向|作用|额面|水平面|偏转|开始|起点|终点|校正|估计|显示|测量|监测|输送|评估"
+        if re.search(r"作用|功能|负责|干什么的|做什么的", question):
+            required += r"|泵血|送往|输往|运送|负责|承担"
+        dimension = intent
     if required and dimension == intent:
         ranked = [c for c in ranked if re.search(required, c["summary"])]
-    if intent == "related":
+    if aspect:
+        ranked = [c for c in ranked if re.search(aspect, c["summary"])]
+        # A different route cannot recover an attribute absent from the publication.
+        if not ranked and not any(
+            re.search(aspect, c["summary"]) for c in evidence.values()
+        ):
+            trace["gap"] = "unsupported_aspect"
+    if intent == "process":
+        ranked = [
+            c
+            for c in ranked
+            if c["entities"][0] in wanted
+            and catalogue[c["entities"][0]]["kind"] in {"波形", "测量指标"}
+        ][:1]
+    elif intent == "location":
+        ranked.sort(key=lambda c: c["kind"] != "definition")
+        ranked = ranked[:1]
+    elif intent == "related":
         # Use outgoing, cited relationships; for a waveform question constrain the neighbor type.
         ranked = [
             c
             for c in ranked
             if any(
                 r["subject"] in wanted
+                and ("波形" not in question or c["entities"][0] == r["object"])
                 and ("波形" not in question or catalogue[r["object"]]["kind"] == "波形")
                 for r in c["relations"]
             )
@@ -212,6 +167,12 @@ def retrieve(q, graph, trace):
                 for p in paths.get(c["id"], [])
             )
         ]
+        if re.search(r"哪[两二2]种波形", question):
+            # Use the pair described together by one primary source.
+            grouped = {}
+            for c in ranked:
+                grouped.setdefault(c["source"], []).append(c)
+            ranked = next((g[:2] for g in grouped.values() if len(g) >= 2), ranked[:2])
     elif intent == "comparison":
         if len(ids) < 2 and dimension != "comparison":
             return Gap("clarify", "想比较哪两个概念？请给出两个名称。")
@@ -222,7 +183,11 @@ def retrieve(q, graph, trace):
         ]
         if shared:
             ranked = shared
-        elif dimension == "comparison":
+        elif (
+            dimension == "comparison"
+            or aspect
+            or all(catalogue[i]["kind"] == "检查" for i in ids)
+        ):
             ranked = []
         else:
             # Only compare independently supported definitions; never infer a missing difference.
@@ -235,11 +200,35 @@ def retrieve(q, graph, trace):
             if len(ranked) != len(ids):
                 ranked = []
     elif intent == "definition":
-        ranked = [
+        definitions = [
             c
             for c in ranked
             if c["kind"] == "definition" and (not ids or c["entities"][0] in wanted)
         ]
+        # A bare term lookup may use a description that opens with this term.
+        # Never relax a request for a specific property or a different concept.
+        if not definitions and len(ids) == 1 and not aspect and not dimension:
+            entry = catalogue[ids[0]]
+            if any(
+                question.rstrip("。?！!")
+                in {
+                    norm(alias) + "是什么意思",
+                    norm(alias) + "是什么",
+                    "什么是" + norm(alias),
+                }
+                for alias in entry["aliases"]
+            ):
+                definitions = [
+                    c
+                    for c in ranked
+                    if c["kind"] == "comparison"
+                    and norm(c["summary"]).startswith(norm(entry["name"]))
+                ]
+        # Keep specialized HPO parent-chain resolution unchanged, but prefer a
+        # native-language definition for the same term in a Chinese lookup.
+        if len(ids) == 1 and re.search(r"[\u3400-\u9fff]", question):
+            definitions.sort(key=lambda c: c["source"].startswith("hpo_"))
+        ranked = definitions
     elif intent == "procedure":
         ranked = [
             c

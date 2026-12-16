@@ -1,0 +1,427 @@
+{
+  "caveat": "local-only post-fix check; decision=local, mode=hybrid, rerank=false",
+  "complete": 24,
+  "total": 24,
+  "rows": [
+    {
+      "id": "J01",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "zh_cycle:2",
+        "nhlbi_chambers:2",
+        "nhlbi_chambers:1"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J02",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "hpo_0011702:1",
+        "aha_arr:1",
+        "nhlbi_beat:1"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J03",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "med_eps:1",
+        "hpo_0011675:1",
+        "hpo_0030956:1"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J04",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "zh_septal:2",
+        "nhlbi_chambers:2",
+        "nhlbi_chambers:1"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J05",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "zh_ps:1",
+        "zh_valves:3",
+        "zh_heart:1"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J06",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "hpo_0001684:1",
+        "zh_asd:1",
+        "zh_chambers:1"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J07",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "hpo_0004751:1",
+        "aha_fast:3",
+        "nhlbi_chambers:2"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J08",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "hpo_0004754:1",
+        "aha_af:1",
+        "aha_arr:1"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J09",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "hpo_0005172:1",
+        "zh_block:1",
+        "zh_bundle:1"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J10",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "hpo_0011648:1",
+        "zh_pda:1",
+        "med_as:2"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J11",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "hpo_0011706:1",
+        "zh_avb:1",
+        "medline:1"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J12",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "zh_ts:1",
+        "zh_valves:1",
+        "zh_chambers:1"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J13",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "nhs_ecg:2",
+        "med_elect:1",
+        "medline:1",
+        "nhlbi_beat:1"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J14",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "med_exercise:1",
+        "zh_ecg:1",
+        "zh_gas:2",
+        "zh_heart:2"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J15",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "zh_gas:2",
+        "zh_heart:2",
+        "zh_cad:1",
+        "med_cad:2"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J16",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "zh_asd:1",
+        "zh_chambers:1",
+        "nhlbi_chambers:1",
+        "nhlbi_chambers:2"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J17",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "zh_mvp:1",
+        "zh_valves:2",
+        "zh_heart:2",
+        "med_as:2"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J18",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "hpo_0002563:1",
+        "zh_pericard:1",
+        "zh_sac:1",
+        "zh_gas:2"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J19",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "hpo_0004757:1",
+        "aha_af:1",
+        "aha_arr:1",
+        "nhlbi_beat:1"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J20",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "hpo_0004764:1",
+        "zh_mvp:1",
+        "zh_valves:2",
+        "zh_chambers:2"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J21",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "hpo_0004974:1",
+        "zh_coa:1",
+        "zh_cad:1",
+        "med_cad:2"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J22",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "zh_pr:1",
+        "zh_valves:3",
+        "zh_heart:1",
+        "zh_defects:2"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J23",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "hpo_0011622:1",
+        "zh_septal:2",
+        "nhlbi_chambers:2",
+        "nhlbi_chambers:1"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    },
+    {
+      "id": "J24",
+      "complete": true,
+      "status": "answered",
+      "chain_complete": true,
+      "actual": [
+        "hpo_0011707:1",
+        "hpo_0011706:1",
+        "zh_avb:1",
+        "medline:1"
+      ],
+      "missing": [],
+      "calls": {
+        "jev_route": 0,
+        "jev_rerank": 0,
+        "qwen": 0
+      }
+    }
+  ]
+}

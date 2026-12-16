@@ -2,11 +2,13 @@
 
 import argparse
 import json
+import os
 import sqlite3
 import uuid
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from . import store
 
@@ -42,20 +44,33 @@ def snapshot():
 
 
 def restore(source, dest):
-    path = copy_database(source, dest)
-    with closing(sqlite3.connect(path)) as db, db:
-        db.execute("DELETE FROM lex")
-        for pid, payload in db.execute(
-            "SELECT p.id,p.payload FROM passage p JOIN revision r ON p.revision=r.id WHERE r.state='published'"
-        ):
-            p = json.loads(payload)
-            text = " ".join([p["summary"], p["section"], p["excerpt"], *p["terms"]])
-            db.execute(
-                "INSERT INTO lex(pid,content) VALUES (?,?)",
-                (pid, " ".join(store.tokens(text))),
-            )
-        store.log(db, "local-cli", "restore", path.name)
-    return path
+    target = Path(dest).absolute()
+    if target.exists() or target.is_symlink():
+        raise FileExistsError(f"恢复目标已存在：{target}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=target.parent, prefix=".restore-") as work:
+        staged = copy_database(source, Path(work) / target.name)
+        with closing(sqlite3.connect(staged)) as db, db:
+            db.execute("DELETE FROM lex")
+            for pid, payload in db.execute(
+                "SELECT p.id,p.payload FROM passage p JOIN revision r ON p.revision=r.id WHERE r.state='published'"
+            ):
+                p = json.loads(payload)
+                text = " ".join([p["summary"], p["section"], p["excerpt"], *p["terms"]])
+                db.execute(
+                    "INSERT INTO lex(pid,content) VALUES (?,?)",
+                    (pid, " ".join(store.tokens(text))),
+                )
+            store.log(db, "local-cli", "restore", target.name)
+            if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise ValueError("恢复完整性检查失败")
+        # Windows rename refuses an existing target. On POSIX, a hard link
+        # provides the same atomic no-clobber behavior.
+        if os.name == "nt":
+            staged.rename(target)
+        else:
+            target.hardlink_to(staged)
+    return target
 
 
 if __name__ == "__main__":

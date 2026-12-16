@@ -6,13 +6,14 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import HTTPException
-from pydantic import Field, FiniteFloat, model_validator
+from pydantic import Field, FiniteFloat, Strict, model_validator
 
 from .models import Model
 from .store import ROOT
 
 LEADS = ["I", "II", "III", "AVR", "AVL", "AVF", "V1", "V2", "V3", "V4", "V5", "V6"]
-Trace = Annotated[list[FiniteFloat], Field(min_length=1000, max_length=1000)]
+Sample = Annotated[FiniteFloat, Strict(), Field(ge=-3.4e38, le=3.4e38)]
+Trace = Annotated[list[Sample], Field(min_length=1000, max_length=1000)]
 
 
 class Wave(Model):

@@ -13,13 +13,22 @@
           "Holter",
           "动态心电监测"
         ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": [
+          "ECG",
+          "EKG"
+        ]
       }
     ],
     "passages": [
       {
         "section": "检查项目第 2 项",
-        "excerpt": "24小时动态心电图（24 HOURS HOLTER）",
-        "summary": "Holter 是动态心电图检查的常用名称。",
+        "excerpt": "24小时动态心电图（24 HOURS HOLTER）：能长时程连续、动态记录心电图",
+        "summary": "Holter 是动态心电图检查的常用名称，可长时间连续记录心电活动。",
         "kind": "definition",
         "terms": [
           "Holter",
@@ -27,15 +36,22 @@
           "动态心电图"
         ],
         "entities": [
-          "AMB"
+          "AMB",
+          "ECG"
         ],
-        "relations": []
+        "relations": [
+          {
+            "subject": "AMB",
+            "predicate": "连续记录",
+            "object": "ECG"
+          }
+        ]
       }
     ]
   },
   {
     "source": "btch",
-    "title": "24小时动态心电图科普",
+    "title": "科普丨心慌、胸闷、胸痛？24小时“心电侦探”帮你揪出心脏问题？",
     "publisher": "北京清华长庚医院",
     "url": "https://www.btch.edu.cn/xxdt/jkxj_xxdt/ae44733ada82484e8aa33c4706938619.htm",
     "entities": [
@@ -61,7 +77,7 @@
     "passages": [
       {
         "section": "动态心电图和常规心电图有什么区别？",
-        "excerpt": "记录时间仅10秒左右",
+        "excerpt": "常规心电图好比照相机，记录时间仅10秒左右",
         "summary": "常规心电图记录较短时间的心电活动，动态心电图则能在日常活动中连续记录较长时间。",
         "kind": "comparison",
         "terms": [
@@ -114,7 +130,7 @@
     "passages": [
       {
         "section": "二、怎么做24小时动态心电图？",
-        "excerpt": "马上记录下具体时间",
+        "excerpt": "一定要马上记录下具体时间，这对医生判断当时心电图是否异常非常重要。",
         "summary": "佩戴动态心电图时，记下发生不适的具体时间，有助于医生对照同一时刻的心电记录。",
         "kind": "procedure",
         "terms": [
@@ -169,6 +185,33 @@
           "QRS",
           "QRS complex"
         ]
+      },
+      {
+        "id": "HR",
+        "name": "心率",
+        "kind": "测量指标",
+        "aliases": [
+          "heart rate",
+          "HR"
+        ]
+      },
+      {
+        "id": "ATRIA",
+        "name": "心房",
+        "kind": "心脏结构",
+        "aliases": [
+          "atria",
+          "atrium"
+        ]
+      },
+      {
+        "id": "VENT",
+        "name": "心室",
+        "kind": "心脏结构",
+        "aliases": [
+          "ventricles",
+          "ventricle"
+        ]
       }
     ],
     "passages": [
@@ -185,13 +228,20 @@
           "EKG"
         ],
         "entities": [
-          "ECG"
+          "ECG",
+          "HR"
         ],
-        "relations": []
+        "relations": [
+          {
+            "subject": "ECG",
+            "predicate": "可观察",
+            "object": "HR"
+          }
+        ]
       },
       {
         "section": "What is an electrocardiogram (EKG) test? · P wave",
-        "excerpt": "The P wave.",
+        "excerpt": "it shows how well the upper chambers of your heart work.",
         "summary": "P 波是心电图波形的一部分，反映心房的电活动。",
         "kind": "definition",
         "terms": [
@@ -202,19 +252,25 @@
         ],
         "entities": [
           "PW",
-          "ECG"
+          "ECG",
+          "ATRIA"
         ],
         "relations": [
           {
             "subject": "ECG",
             "predicate": "包含波形",
             "object": "PW"
+          },
+          {
+            "subject": "PW",
+            "predicate": "反映电活动的部位",
+            "object": "ATRIA"
           }
         ]
       },
       {
         "section": "What is an electrocardiogram (EKG) test? · QRS complex",
-        "excerpt": "The QRS complex.",
+        "excerpt": "it shows how well the lower chambers of your heart work.",
         "summary": "QRS 波群是心电图波形的一部分，反映心室的电活动。",
         "kind": "definition",
         "terms": [
@@ -225,13 +281,19 @@
         ],
         "entities": [
           "QRS",
-          "ECG"
+          "ECG",
+          "VENT"
         ],
         "relations": [
           {
             "subject": "ECG",
             "predicate": "包含波形",
             "object": "QRS"
+          },
+          {
+            "subject": "QRS",
+            "predicate": "反映电活动的部位",
+            "object": "VENT"
           }
         ]
       }
@@ -266,12 +328,30 @@
         "aliases": [
           "LVOLT"
         ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": [
+          "ECG",
+          "EKG"
+        ]
+      },
+      {
+        "id": "QRS",
+        "name": "QRS波群",
+        "kind": "波形",
+        "aliases": [
+          "QRS",
+          "QRS complex"
+        ]
       }
     ],
     "passages": [
       {
         "section": "scp_statements.csv · NORM",
-        "excerpt": "normal ECG",
+        "excerpt": "NORM,normal ECG",
         "summary": "在 PTB-XL 标注字典中，NORM 表示正常心电图这一标签。",
         "kind": "definition",
         "terms": [
@@ -280,13 +360,20 @@
           "标签"
         ],
         "entities": [
-          "NORM"
+          "NORM",
+          "ECG"
         ],
-        "relations": []
+        "relations": [
+          {
+            "subject": "NORM",
+            "predicate": "标注对象",
+            "object": "ECG"
+          }
+        ]
       },
       {
         "section": "scp_statements.csv · SR",
-        "excerpt": "sinus rhythm",
+        "excerpt": "SR,sinus rhythm",
         "summary": "在 PTB-XL 标注字典中，SR 表示窦性心律。",
         "kind": "definition",
         "terms": [
@@ -301,7 +388,7 @@
       },
       {
         "section": "scp_statements.csv · LVOLT",
-        "excerpt": "low QRS voltages in the frontal and horizontal leads",
+        "excerpt": "LVOLT,low QRS voltages in the frontal and horizontal leads",
         "summary": "在 PTB-XL 标注字典中，LVOLT 表示额面与水平面导联的 QRS 低电压。",
         "kind": "definition",
         "terms": [
@@ -310,9 +397,16 @@
           "标签"
         ],
         "entities": [
-          "LVOLT"
+          "LVOLT",
+          "QRS"
         ],
-        "relations": []
+        "relations": [
+          {
+            "subject": "LVOLT",
+            "predicate": "描述低电压的波群",
+            "object": "QRS"
+          }
+        ]
       }
     ]
   }

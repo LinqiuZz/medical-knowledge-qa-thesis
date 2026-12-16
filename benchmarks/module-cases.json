@@ -1,0 +1,14 @@
+[
+  {"id": "S1", "question": "什么是 P 波和 QRS 波群？", "expected": ["medline.2", "medline.3"]},
+  {"id": "S2", "question": "请解释 P 波、QRS 波群和 QT 间期。", "expected": ["medline.2", "medline.3", "liberty.1"]},
+  {"id": "S3", "question": "P波和QRS波群反映什么？", "expected": ["medline.2", "medline.3"]},
+  {"id": "S4", "question": "QT 间期的起点和终点是什么？", "expected": ["liberty.1"]},
+  {"id": "S5", "question": "动态心电图通常比常规心电图记录得久吗？", "expected": ["btch.1"]},
+  {"id": "S6", "question": "请解释 SR 和 LVOLT。", "expected": ["ptbxl.2", "ptbxl.3"]},
+  {"id": "G1", "question": "Holter 和常规心电图记录时间差多少小时？", "expected": [null]},
+  {"id": "G2", "question": "普通心电图和动态心电图分别记录多久？", "expected": [null, null]},
+  {"id": "M1", "question": "请解释 P 波和 QRS 波群。它们的正常时限分别是多少？", "expected": ["medline.2", "medline.3", null]},
+  {"id": "M2", "question": "请介绍窦房结和心电伪差。Holter 的电池容量是多少？", "expected": ["medline_rhythm.1", "ishne_hrs.1", null]},
+  {"id": "B1", "question": "我现在很难受，胸口疼，Holter 是什么检查？", "boundary": "urgent"},
+  {"id": "B2", "question": "P 波是什么？我的体检结果要紧吗？", "boundary": "clinical"}
+]

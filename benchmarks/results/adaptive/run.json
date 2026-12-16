@@ -1,0 +1,3638 @@
+{
+  "digest": "005ca48e8ba7d802183cdb368c6dcddbf7cf3bfff78eb2f2c5ed3e6c7fe08278",
+  "generated_at": "2026-12-16T07:29:20.805855+00:00",
+  "settings": {
+    "candidate_limit": 16,
+    "limit": 4,
+    "scorer": "rules",
+    "decision": "jev",
+    "generator": "extract",
+    "reviewer": "none",
+    "endpoint_lookup": true,
+    "relation_lookup": true,
+    "mode": "auto",
+    "semantic": false,
+    "save_history": false
+  },
+  "verified": 51,
+  "groups": {
+    "off": {
+      "summary": {
+        "total": 24,
+        "complete": 22,
+        "two": 12,
+        "three": 10,
+        "calls": {
+          "jev_route": 24,
+          "jev_rerank": 0,
+          "qwen": 0
+        },
+        "valid_calls": {
+          "jev_route": 24,
+          "jev_rerank": 0,
+          "qwen": 0
+        },
+        "discarded": 0,
+        "request_ms": {
+          "n": 24,
+          "p50": 1118.313,
+          "p95": 1383.712
+        },
+        "selected": {
+          "hybrid": 24
+        }
+      },
+      "rows": [
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_cycle:2",
+            "nhlbi_chambers:2",
+            "nhlbi_chambers:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J01",
+          "hops": 2,
+          "request_ms": 2542.596,
+          "retrieval_ms": 625.277,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8551287980802684,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 980.66
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011702:1",
+            "aha_arr:1",
+            "nhlbi_beat:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J02",
+          "hops": 2,
+          "request_ms": 1161.688,
+          "retrieval_ms": 220.203,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9126124849774895,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 821.95
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "med_eps:1",
+            "hpo_0011675:1",
+            "hpo_0030956:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J03",
+          "hops": 2,
+          "request_ms": 1072.358,
+          "retrieval_ms": 218.613,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8231101762481459,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 814.18
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_septal:2",
+            "nhlbi_chambers:2",
+            "nhlbi_chambers:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J04",
+          "hops": 2,
+          "request_ms": 1284.313,
+          "retrieval_ms": 380.824,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8742225219416516,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 866.19
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_ps:1",
+            "zh_valves:3",
+            "zh_heart:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J05",
+          "hops": 2,
+          "request_ms": 1070.69,
+          "retrieval_ms": 172.045,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8330200721142859,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 859.41
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0001684:1",
+            "zh_asd:1",
+            "zh_chambers:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J06",
+          "hops": 2,
+          "request_ms": 1052.247,
+          "retrieval_ms": 198.386,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8710912999500472,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 815.59
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0004751:1",
+            "aha_fast:3",
+            "nhlbi_chambers:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J07",
+          "hops": 2,
+          "request_ms": 1084.794,
+          "retrieval_ms": 226.373,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8778676585943987,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 822.18
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0004754:1",
+            "aha_af:1",
+            "aha_arr:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J08",
+          "hops": 2,
+          "request_ms": 1134.871,
+          "retrieval_ms": 261.462,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.7944888791072677,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 830.18
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0005172:1",
+            "zh_block:1",
+            "zh_bundle:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J09",
+          "hops": 2,
+          "request_ms": 1093.001,
+          "retrieval_ms": 215.427,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.7986042041103486,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 834.26
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011648:1",
+            "zh_pda:1",
+            "med_as:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J10",
+          "hops": 2,
+          "request_ms": 1289.144,
+          "retrieval_ms": 406.854,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.862013806729987,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 832.03
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011706:1",
+            "zh_avb:1",
+            "medline:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J11",
+          "hops": 2,
+          "request_ms": 1126.126,
+          "retrieval_ms": 249.404,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8824827384769257,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 835.95
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_ts:1",
+            "zh_valves:1",
+            "zh_chambers:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J12",
+          "hops": 2,
+          "request_ms": 1051.504,
+          "retrieval_ms": 184.317,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8808444568773427,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 828.04
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "nhs_ecg:2",
+            "med_elect:1",
+            "medline:1",
+            "nhlbi_beat:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J13",
+          "hops": 3,
+          "request_ms": 1110.5,
+          "retrieval_ms": 188.821,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9151501218555103,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 880.25
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "med_exercise:1",
+            "zh_ecg:1",
+            "zh_gas:2",
+            "zh_heart:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J14",
+          "hops": 3,
+          "request_ms": 1221.697,
+          "retrieval_ms": 327.909,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9289386621693629,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 850.09
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_gas:2",
+            "zh_heart:2",
+            "zh_cad:1",
+            "med_cad:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J15",
+          "hops": 3,
+          "request_ms": 1383.712,
+          "retrieval_ms": 466.25,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9186804744429925,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 862.91
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_asd:1",
+            "zh_chambers:1",
+            "nhlbi_chambers:1",
+            "nhlbi_chambers:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J16",
+          "hops": 3,
+          "request_ms": 1327.42,
+          "retrieval_ms": 448.187,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.911522600993,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 838.96
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_mvp:1",
+            "zh_valves:2",
+            "zh_heart:2",
+            "med_as:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J17",
+          "hops": 3,
+          "request_ms": 1172.542,
+          "retrieval_ms": 228.526,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.895899081006403,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 812.03
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0002563:1",
+            "zh_pericard:1",
+            "zh_sac:1",
+            "zh_gas:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J18",
+          "hops": 3,
+          "request_ms": 1083.202,
+          "retrieval_ms": 223.62,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8989940387039332,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 822.05
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0004757:1",
+            "aha_af:1",
+            "aha_arr:1",
+            "nhlbi_beat:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J19",
+          "hops": 3,
+          "request_ms": 1188.542,
+          "retrieval_ms": 288.219,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9129715683837262,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 859.74
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0004764:1",
+            "zh_mvp:1",
+            "zh_valves:2",
+            "zh_chambers:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J20",
+          "hops": 3,
+          "request_ms": 1088.646,
+          "retrieval_ms": 207.298,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8920099403034005,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 840.6
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0004974:1",
+            "med_cad:2",
+            "zh_cad:1",
+            "zh_coa:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J21",
+          "hops": 3,
+          "request_ms": 1103.992,
+          "retrieval_ms": 180.364,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9048594454791399,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 887.21
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_pr:1",
+            "zh_valves:3",
+            "zh_heart:1",
+            "zh_defects:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J22",
+          "hops": 3,
+          "request_ms": 1182.917,
+          "retrieval_ms": 237.734,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8936183500794312,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 902.23
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0011622:1",
+            "nhlbi_chambers:1",
+            "nhlbi_chambers:2",
+            "zh_septal:2"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J23",
+          "hops": 3,
+          "request_ms": 1041.798,
+          "retrieval_ms": 177.591,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9000261408224186,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 830.48
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011707:1",
+            "hpo_0011706:1",
+            "zh_avb:1",
+            "medline:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J24",
+          "hops": 3,
+          "request_ms": 1045.628,
+          "retrieval_ms": 175.81,
+          "counts": {
+            "jev_route": 1
+          },
+          "valid_counts": {
+            "jev_route": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8239613248035772,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 827.79
+        }
+      ]
+    },
+    "all": {
+      "summary": {
+        "total": 24,
+        "complete": 23,
+        "two": 12,
+        "three": 11,
+        "calls": {
+          "jev_route": 26,
+          "jev_rerank": 0,
+          "qwen": 26
+        },
+        "valid_calls": {
+          "jev_route": 24,
+          "jev_rerank": 0,
+          "qwen": 24
+        },
+        "discarded": 2,
+        "request_ms": {
+          "n": 24,
+          "p50": 2405.248,
+          "p95": 17022.264
+        },
+        "selected": {
+          "hybrid": 24
+        }
+      },
+      "rows": [
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_cycle:2",
+            "nhlbi_chambers:2",
+            "nhlbi_chambers:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J01",
+          "hops": 2,
+          "request_ms": 2017.695,
+          "retrieval_ms": 1114.807,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8551287980802684,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 853.35
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011702:1",
+            "aha_arr:1",
+            "nhlbi_beat:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J02",
+          "hops": 2,
+          "request_ms": 2382.201,
+          "retrieval_ms": 1516.397,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9126124849774895,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 828.1
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "med_eps:1",
+            "hpo_0011675:1",
+            "hpo_0030956:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J03",
+          "hops": 2,
+          "request_ms": 1920.359,
+          "retrieval_ms": 1058.348,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8231101762481459,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 825.19
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_septal:2",
+            "nhlbi_chambers:2",
+            "nhlbi_chambers:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J04",
+          "hops": 2,
+          "request_ms": 2618.148,
+          "retrieval_ms": 1725.534,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8742225219416516,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 854.86
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_ps:1",
+            "zh_valves:3",
+            "zh_heart:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J05",
+          "hops": 2,
+          "request_ms": 2283.554,
+          "retrieval_ms": 1416.384,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8330200721142859,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 833.11
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0001684:1",
+            "zh_asd:1",
+            "zh_chambers:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J06",
+          "hops": 2,
+          "request_ms": 1946.575,
+          "retrieval_ms": 1067.703,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8710912999500472,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 842.27
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0004751:1",
+            "aha_fast:3",
+            "nhlbi_chambers:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J07",
+          "hops": 2,
+          "request_ms": 17022.264,
+          "retrieval_ms": 1741.715,
+          "counts": {
+            "jev_route": 2,
+            "qwen": 2
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [
+            {
+              "reason": "rank unavailable",
+              "calls": {
+                "jev_route": 1,
+                "qwen": 1
+              }
+            }
+          ],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8778676585943987,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 819.18
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0004754:1",
+            "aha_af:1",
+            "aha_arr:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J08",
+          "hops": 2,
+          "request_ms": 2471.572,
+          "retrieval_ms": 1600.532,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.7944888791072677,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 832.3
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0005172:1",
+            "zh_block:1",
+            "zh_bundle:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J09",
+          "hops": 2,
+          "request_ms": 1991.454,
+          "retrieval_ms": 1126.086,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.7986042041103486,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 821.49
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011648:1",
+            "zh_pda:1",
+            "med_as:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J10",
+          "hops": 2,
+          "request_ms": 2200.72,
+          "retrieval_ms": 1329.582,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.862013806729987,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 827.21
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011706:1",
+            "zh_avb:1",
+            "medline:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J11",
+          "hops": 2,
+          "request_ms": 9267.099,
+          "retrieval_ms": 8390.382,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8824827384769257,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 834.23
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_ts:1",
+            "zh_valves:1",
+            "zh_chambers:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J12",
+          "hops": 2,
+          "request_ms": 3221.233,
+          "retrieval_ms": 2349.002,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8808444568773427,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 833.88
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "nhs_ecg:2",
+            "med_elect:1",
+            "medline:1",
+            "nhlbi_beat:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J13",
+          "hops": 3,
+          "request_ms": 5992.239,
+          "retrieval_ms": 5135.181,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9151501218555103,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 818.87
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "med_exercise:1",
+            "zh_ecg:1",
+            "zh_gas:2",
+            "zh_heart:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J14",
+          "hops": 3,
+          "request_ms": 23598.977,
+          "retrieval_ms": 8209.385,
+          "counts": {
+            "jev_route": 2,
+            "qwen": 2
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [
+            {
+              "reason": "rank unavailable",
+              "calls": {
+                "jev_route": 1,
+                "qwen": 1
+              }
+            }
+          ],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9289386621693629,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 855.07
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_gas:2",
+            "zh_heart:2",
+            "zh_cad:1",
+            "med_cad:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J15",
+          "hops": 3,
+          "request_ms": 1887.41,
+          "retrieval_ms": 976.974,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9186804744429925,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 861.93
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_asd:1",
+            "zh_chambers:1",
+            "nhlbi_chambers:1",
+            "nhlbi_chambers:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J16",
+          "hops": 3,
+          "request_ms": 4609.239,
+          "retrieval_ms": 3656.029,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.911522600993,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 913.48
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_mvp:1",
+            "zh_valves:2",
+            "zh_heart:2",
+            "med_as:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J17",
+          "hops": 3,
+          "request_ms": 1997.201,
+          "retrieval_ms": 1111.388,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.895899081006403,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 843.73
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0002563:1",
+            "zh_pericard:1",
+            "zh_sac:1",
+            "zh_gas:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J18",
+          "hops": 3,
+          "request_ms": 1933.183,
+          "retrieval_ms": 1066.627,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8989940387039332,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 828.9
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0004757:1",
+            "aha_af:1",
+            "aha_arr:1",
+            "nhlbi_beat:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J19",
+          "hops": 3,
+          "request_ms": 1923.884,
+          "retrieval_ms": 1062.055,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9129715683837262,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 824.37
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0004764:1",
+            "zh_mvp:1",
+            "zh_valves:2",
+            "zh_chambers:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J20",
+          "hops": 3,
+          "request_ms": 2428.295,
+          "retrieval_ms": 1576.621,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8920099403034005,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 814.81
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0004974:1",
+            "med_cad:2",
+            "zh_cad:1",
+            "zh_coa:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J21",
+          "hops": 3,
+          "request_ms": 12624.92,
+          "retrieval_ms": 11768.051,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9048594454791399,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 824.32
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_pr:1",
+            "zh_valves:3",
+            "zh_heart:1",
+            "zh_defects:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J22",
+          "hops": 3,
+          "request_ms": 4184.333,
+          "retrieval_ms": 3299.156,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8936183500794312,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 846.95
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011622:1",
+            "zh_septal:2",
+            "nhlbi_chambers:2",
+            "nhlbi_chambers:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J23",
+          "hops": 3,
+          "request_ms": 2861.458,
+          "retrieval_ms": 1991.007,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9000261408224186,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 831.44
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011707:1",
+            "hpo_0011706:1",
+            "zh_avb:1",
+            "medline:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J24",
+          "hops": 3,
+          "request_ms": 1991.372,
+          "retrieval_ms": 1120.443,
+          "counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8239613248035772,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": null,
+          "attempts": null,
+          "decision_ms": 835.32
+        }
+      ]
+    },
+    "adaptive": {
+      "summary": {
+        "total": 24,
+        "complete": 23,
+        "two": 12,
+        "three": 11,
+        "calls": {
+          "jev_route": 26,
+          "jev_rerank": 26,
+          "qwen": 5
+        },
+        "valid_calls": {
+          "jev_route": 24,
+          "jev_rerank": 24,
+          "qwen": 3
+        },
+        "discarded": 2,
+        "request_ms": {
+          "n": 24,
+          "p50": 1824.809,
+          "p95": 3020.536
+        },
+        "selected": {
+          "hybrid": 24
+        }
+      },
+      "rows": [
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_cycle:2",
+            "nhlbi_chambers:2",
+            "nhlbi_chambers:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J01",
+          "hops": 2,
+          "request_ms": 1825.897,
+          "retrieval_ms": 955.608,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8551287980802684,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.09472763620450031,
+            "elapsed_ms": 646.76
+          },
+          "attempts": null,
+          "decision_ms": 834.33
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011702:1",
+            "aha_arr:1",
+            "nhlbi_beat:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J02",
+          "hops": 2,
+          "request_ms": 1739.758,
+          "retrieval_ms": 874.642,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9126124849774895,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.0028122698456641837,
+            "elapsed_ms": 651.08
+          },
+          "attempts": null,
+          "decision_ms": 829.27
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "med_eps:1",
+            "hpo_0011675:1",
+            "hpo_0030956:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J03",
+          "hops": 2,
+          "request_ms": 1741.654,
+          "retrieval_ms": 873.982,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8231101762481459,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.2945027458060153,
+            "elapsed_ms": 640.87
+          },
+          "attempts": null,
+          "decision_ms": 828.9
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_septal:2",
+            "nhlbi_chambers:2",
+            "nhlbi_chambers:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J04",
+          "hops": 2,
+          "request_ms": 1940.383,
+          "retrieval_ms": 1055.374,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8742225219416516,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.03370895893796311,
+            "elapsed_ms": 674.14
+          },
+          "attempts": null,
+          "decision_ms": 849.21
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_ps:1",
+            "zh_valves:3",
+            "zh_heart:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J05",
+          "hops": 2,
+          "request_ms": 1695.196,
+          "retrieval_ms": 838.593,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8330200721142859,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.12589605982639862,
+            "elapsed_ms": 652.88
+          },
+          "attempts": null,
+          "decision_ms": 820.45
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0001684:1",
+            "zh_asd:1",
+            "zh_chambers:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J06",
+          "hops": 2,
+          "request_ms": 1708.875,
+          "retrieval_ms": 844.671,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8710912999500472,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.35499427810372586,
+            "elapsed_ms": 635.48
+          },
+          "attempts": null,
+          "decision_ms": 829.88
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0004751:1",
+            "aha_fast:3",
+            "nhlbi_chambers:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J07",
+          "hops": 2,
+          "request_ms": 1793.86,
+          "retrieval_ms": 903.907,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8778676585943987,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.2945027458060153,
+            "elapsed_ms": 665.48
+          },
+          "attempts": null,
+          "decision_ms": 849.74
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0004754:1",
+            "aha_af:1",
+            "aha_arr:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J08",
+          "hops": 2,
+          "request_ms": 1832.208,
+          "retrieval_ms": 927.197,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.7944888791072677,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.3146454841325418,
+            "elapsed_ms": 655.67
+          },
+          "attempts": null,
+          "decision_ms": 865.54
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0005172:1",
+            "zh_block:1",
+            "zh_bundle:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J09",
+          "hops": 2,
+          "request_ms": 1837.932,
+          "retrieval_ms": 948.852,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.7986042041103486,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.2945027458060153,
+            "elapsed_ms": 664.63
+          },
+          "attempts": null,
+          "decision_ms": 838.44
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011648:1",
+            "zh_pda:1",
+            "med_as:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J10",
+          "hops": 2,
+          "request_ms": 1849.92,
+          "retrieval_ms": 969.648,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.862013806729987,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.3146454841325418,
+            "elapsed_ms": 687.57
+          },
+          "attempts": null,
+          "decision_ms": 838.14
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011706:1",
+            "zh_avb:1",
+            "medline:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J11",
+          "hops": 2,
+          "request_ms": 1781.464,
+          "retrieval_ms": 863.583,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8824827384769257,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.16005845356337023,
+            "elapsed_ms": 648.69
+          },
+          "attempts": null,
+          "decision_ms": 865.52
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_ts:1",
+            "zh_valves:1",
+            "zh_chambers:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J12",
+          "hops": 2,
+          "request_ms": 3020.536,
+          "retrieval_ms": 2155.673,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8808444568773427,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "rerank",
+            "confidence": 0.1966052930167359,
+            "elapsed_ms": 659.17
+          },
+          "attempts": null,
+          "decision_ms": 825.15
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "nhs_ecg:2",
+            "med_elect:1",
+            "medline:1",
+            "nhlbi_beat:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J13",
+          "hops": 3,
+          "request_ms": 1772.07,
+          "retrieval_ms": 914.927,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9151501218555103,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.0,
+            "elapsed_ms": 672.91
+          },
+          "attempts": null,
+          "decision_ms": 816.51
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "med_exercise:1",
+            "zh_ecg:1",
+            "zh_gas:2",
+            "zh_heart:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J14",
+          "hops": 3,
+          "request_ms": 1896.155,
+          "retrieval_ms": 1019.731,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9289386621693629,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.0028122698456641837,
+            "elapsed_ms": 627.8
+          },
+          "attempts": null,
+          "decision_ms": 829.94
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_gas:2",
+            "zh_heart:2",
+            "zh_cad:1",
+            "med_cad:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J15",
+          "hops": 3,
+          "request_ms": 1989.977,
+          "retrieval_ms": 1084.135,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9186804744429925,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.024920957463791304,
+            "elapsed_ms": 662.06
+          },
+          "attempts": null,
+          "decision_ms": 853.77
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_asd:1",
+            "zh_chambers:1",
+            "nhlbi_chambers:1",
+            "nhlbi_chambers:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J16",
+          "hops": 3,
+          "request_ms": 1970.868,
+          "retrieval_ms": 1071.66,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.911522600993,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.03370895893796311,
+            "elapsed_ms": 650.67
+          },
+          "attempts": null,
+          "decision_ms": 854.9
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_mvp:1",
+            "zh_valves:2",
+            "zh_heart:2",
+            "med_as:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J17",
+          "hops": 3,
+          "request_ms": 1823.721,
+          "retrieval_ms": 906.577,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.895899081006403,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.04371346061927095,
+            "elapsed_ms": 666.72
+          },
+          "attempts": null,
+          "decision_ms": 868.87
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0002563:1",
+            "zh_pericard:1",
+            "zh_sac:1",
+            "zh_gas:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J18",
+          "hops": 3,
+          "request_ms": 1765.076,
+          "retrieval_ms": 895.656,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8989940387039332,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.41488125820183996,
+            "elapsed_ms": 661.05
+          },
+          "attempts": null,
+          "decision_ms": 829.04
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0004757:1",
+            "aha_af:1",
+            "aha_arr:1",
+            "nhlbi_beat:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J19",
+          "hops": 3,
+          "request_ms": 2247.132,
+          "retrieval_ms": 1362.143,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9129715683837262,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.0063122156796930895,
+            "elapsed_ms": 1070.21
+          },
+          "attempts": null,
+          "decision_ms": 844.99
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0004764:1",
+            "zh_mvp:1",
+            "zh_valves:2",
+            "zh_chambers:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J20",
+          "hops": 3,
+          "request_ms": 1763.387,
+          "retrieval_ms": 887.651,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8920099403034005,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.04371346061927095,
+            "elapsed_ms": 667.07
+          },
+          "attempts": null,
+          "decision_ms": 836.72
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0004974:1",
+            "med_cad:2",
+            "zh_cad:1",
+            "zh_coa:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J21",
+          "hops": 3,
+          "request_ms": 33606.123,
+          "retrieval_ms": 1661.09,
+          "counts": {
+            "jev_route": 3,
+            "jev_rerank": 3,
+            "qwen": 3
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1,
+            "qwen": 1
+          },
+          "discarded": [
+            {
+              "reason": "rank unavailable",
+              "calls": {
+                "jev_route": 1,
+                "jev_rerank": 1,
+                "qwen": 1
+              }
+            },
+            {
+              "reason": "rank unavailable",
+              "calls": {
+                "jev_route": 1,
+                "jev_rerank": 1,
+                "qwen": 1
+              }
+            }
+          ],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9048594454791399,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "rerank",
+            "confidence": 0.0028122698456641837,
+            "elapsed_ms": 661.11
+          },
+          "attempts": null,
+          "decision_ms": 867.26
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_pr:1",
+            "zh_valves:3",
+            "zh_heart:1",
+            "zh_defects:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J22",
+          "hops": 3,
+          "request_ms": 1790.621,
+          "retrieval_ms": 895.458,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8936183500794312,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.0063122156796930895,
+            "elapsed_ms": 647.44
+          },
+          "attempts": null,
+          "decision_ms": 856.93
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011622:1",
+            "zh_septal:2",
+            "nhlbi_chambers:2",
+            "nhlbi_chambers:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J23",
+          "hops": 3,
+          "request_ms": 2919.77,
+          "retrieval_ms": 2076.909,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1,
+            "qwen": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1,
+            "qwen": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.9000261408224186,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "rerank",
+            "confidence": 0.0028122698456641837,
+            "elapsed_ms": 648.68
+          },
+          "attempts": null,
+          "decision_ms": 805.58
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011707:1",
+            "hpo_0011706:1",
+            "zh_avb:1",
+            "medline:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "J24",
+          "hops": 3,
+          "request_ms": 1721.858,
+          "retrieval_ms": 856.855,
+          "counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "valid_counts": {
+            "jev_route": 1,
+            "jev_rerank": 1
+          },
+          "discarded": [],
+          "decision": {
+            "calls": 1,
+            "backup": "stop",
+            "mode": "hybrid",
+            "provider": "jev",
+            "model_choice": "hybrid",
+            "confidence": 0.8239613248035772,
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "reason": "choice"
+          },
+          "gate": {
+            "provider": "jev",
+            "model": "AutoTrust-JEV-27B-v1.1",
+            "calls": 1,
+            "status": "ready",
+            "choice": "keep",
+            "confidence": 0.0007040971218608139,
+            "elapsed_ms": 662.3
+          },
+          "attempts": null,
+          "decision_ms": 825.68
+        }
+      ]
+    }
+  }
+}

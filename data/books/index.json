@@ -1,0 +1,799 @@
+{
+  "books": {
+    "openrnas": {
+      "name": "进阶护理技能",
+      "url": "https://www.ncbi.nlm.nih.gov/books/NBK594492/",
+      "archive": "https://ftp.ncbi.nlm.nih.gov/pub/litarch/f8/62/openrnas_NBK594492.tar.gz",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "chapters": {
+        "ch1therapy": {
+          "number": 1,
+          "name": "开始静脉治疗",
+          "title": "Chapter 1 Initiate IV Therapy",
+          "sha256": "d813a6c79fa8a0c234478bc7e46006335f64b6a50da0228962ab7432e6be9754",
+          "count": 126
+        },
+        "ch2medications": {
+          "number": 2,
+          "name": "静脉推注给药",
+          "title": "Chapter 2 Administer IV Push Medications",
+          "sha256": "c80e6758953be416a44706778d00d8e16c727974c3afff43b624b2708d34af49",
+          "count": 68
+        },
+        "ch3bloodproducts": {
+          "number": 3,
+          "name": "输注血液制品",
+          "title": "Chapter 3 Administer Blood Products",
+          "sha256": "970d1f4161e33d8cb4a91a4920cc420d4c46bd9a67c71e15c8d99575d2e89c3c",
+          "count": 46
+        },
+        "ch4centrallines": {
+          "number": 4,
+          "name": "管理中心静脉导管",
+          "title": "Chapter 4 Manage Central Lines",
+          "sha256": "5953c1b870da534aa4206083d6fb35f9301c8aaa15f95f9b74377d9d0b1636fa",
+          "count": 62
+        },
+        "ch5nasogastric": {
+          "number": 5,
+          "name": "置入鼻胃管和喂养管",
+          "title": "Chapter 5 Insert Nasogastric and Feeding Tubes",
+          "sha256": "bdb947480dbe385ac286ea68407ea233af9d356b554e1f9a4208593679b23bb1",
+          "count": 101
+        },
+        "ch6chesttube": {
+          "number": 6,
+          "name": "管理胸腔引流系统",
+          "title": "Chapter 6 Manage Chest Tube Drainage Systems",
+          "sha256": "15ecdc4190d658fa3739e58e08a9279f375b6b9bf336ec6f60cac61a2a84b756",
+          "count": 89
+        },
+        "ch7basicecg": {
+          "number": 7,
+          "name": "基础心电图判读",
+          "title": "Chapter 7 Interpret Basic ECG",
+          "sha256": "60e6043dabc581103a3b5cc0cee392e8a5cd4b3297a0053cd915a909edc54497",
+          "count": 122
+        }
+      },
+      "title": "Nursing Advanced Skills",
+      "year": "2023",
+      "edition": "1st",
+      "publisher": "Chippewa Valley Technical College",
+      "author": "Open Resources for Nursing (Open RN)",
+      "editors": [
+        "Kimberly Ernstmeyer",
+        "Elizabeth Christman"
+      ],
+      "count": 614
+    },
+    "openrnns2e": {
+      "name": "护理技能",
+      "url": "https://www.ncbi.nlm.nih.gov/books/NBK596735/",
+      "archive": "https://ftp.ncbi.nlm.nih.gov/pub/litarch/14/eb/openrnns2e_NBK596735.tar.gz",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "chapters": {
+        "ch1survey": {
+          "number": 1,
+          "name": "一般状况评估",
+          "title": "Chapter 1 General Survey",
+          "sha256": "63309b2fad7f9cd99568a5a9f3710d1a93cef20a1e505dc28778f4ff111db3bb",
+          "count": 124
+        },
+        "ch2history": {
+          "number": 2,
+          "name": "健康史",
+          "title": "Chapter 2 Health History",
+          "sha256": "3bb2af39ec30eb99c055b36dc4e7dbe52f5a324a479ba0e5c00827e114f34e40",
+          "count": 76
+        },
+        "ch3bloodpressure": {
+          "number": 3,
+          "name": "血压",
+          "title": "Chapter 3 Blood Pressure",
+          "sha256": "2cf550fc2ba7bf07d03c3299b0fe19013e92c90feca9f4c2f9d45e186cf3e5fd",
+          "count": 18
+        },
+        "ch4aseptic": {
+          "number": 4,
+          "name": "无菌技术",
+          "title": "Chapter 4 Aseptic Technique",
+          "sha256": "642ce3df3cb0c1e7be31088b2dd1d27091379fb063570856751ce050193b360b",
+          "count": 120
+        },
+        "ch5math": {
+          "number": 5,
+          "name": "护理计算",
+          "title": "Chapter 5 Math Calculations",
+          "sha256": "9d09d2f19544d06336f781b08aee25cba6492c8eeebbc7afea29bc4b21eb54e8",
+          "count": 175
+        },
+        "ch6neuroassess": {
+          "number": 6,
+          "name": "神经系统评估",
+          "title": "Chapter 6 Neurological Assessment",
+          "sha256": "f38ce441dfbb3880ed5254c5676e97a6c08864f9401a54cb510f1eb7291805f8",
+          "count": 150
+        },
+        "ch7headandneck": {
+          "number": 7,
+          "name": "头颈部评估",
+          "title": "Chapter 7 Head and Neck Assessment",
+          "sha256": "e177372d05148d0add3b1840de0abd41b128d857a411b94359188828f2315344",
+          "count": 96
+        },
+        "ch8eyeandear": {
+          "number": 8,
+          "name": "眼耳评估",
+          "title": "Chapter 8 Eye and Ear Assessment",
+          "sha256": "b52318d63ee1e0547c6014976f194ebda46110861aa1a6100a68bb0a45a6fcb7",
+          "count": 51
+        },
+        "ch9cardio": {
+          "number": 9,
+          "name": "心血管评估",
+          "title": "Chapter 9 Cardiovascular Assessment",
+          "sha256": "f4b7deedecfa44a338f1551d9c019073f42f75878358dbb4869376a414928fa6",
+          "count": 42
+        },
+        "ch10respiratory": {
+          "number": 10,
+          "name": "呼吸评估",
+          "title": "Chapter 10 Respiratory Assessment",
+          "sha256": "bc2cdef7ad4a93f76362b83045be14348adf65af498475f162a6403ed1d178d6",
+          "count": 44
+        },
+        "ch11oxytherapy": {
+          "number": 11,
+          "name": "氧疗",
+          "title": "Chapter 11 Oxygen Therapy",
+          "sha256": "dd64df521f906f34285829734ce839bd9f938be29d7794fb1babcc6cb81257f6",
+          "count": 70
+        },
+        "ch12abdominal": {
+          "number": 12,
+          "name": "腹部评估",
+          "title": "Chapter 12 Abdominal Assessment",
+          "sha256": "f0f2c0154bbb9e4f1f9f63de6f84acf8d225a88d705c9ee9897455b01bdd1e11",
+          "count": 38
+        },
+        "ch13msassess": {
+          "number": 13,
+          "name": "肌肉骨骼评估",
+          "title": "Chapter 13 Musculoskeletal Assessment",
+          "sha256": "59ff19816b6274bb4ee606be8c9729c26325c8c1d39be609a32734998fb160c5",
+          "count": 88
+        },
+        "ch14integumentary": {
+          "number": 14,
+          "name": "皮肤评估",
+          "title": "Chapter 14 Integumentary Assessment",
+          "sha256": "38668fc642f9c12b47fc393838fa226b3e216450608c0de2c28c6681aedbb49c",
+          "count": 55
+        },
+        "ch15adminentmed": {
+          "number": 15,
+          "name": "肠内给药",
+          "title": "Chapter 15 Administration of Enteral Medications",
+          "sha256": "38675e75a50935de7ce5216e93355cbfb0de259bad9f27d4a42432e478c100ac",
+          "count": 102
+        },
+        "ch16adminmeds": {
+          "number": 16,
+          "name": "其他途径给药",
+          "title": "Chapter 16 Administration of Medications Via Other Routes",
+          "sha256": "7a5d8f0057192e424f5e832191d96a7bbc111d97996a8e09ad77baa939e9b424",
+          "count": 24
+        },
+        "ch17entrltubemgmt": {
+          "number": 17,
+          "name": "肠内管路管理",
+          "title": "Chapter 17 Enteral Tube Management",
+          "sha256": "c5584067096aad76f6faf082eb8dc0ab0ebd2d545050b48d28fde18faf7e7009",
+          "count": 66
+        },
+        "ch18adminprntlmeds": {
+          "number": 18,
+          "name": "注射给药",
+          "title": "Chapter 18 Administration of Parenteral Medications",
+          "sha256": "44c531689c9131ea86d6917351a38d5baa71005106dcb8c29efdcefba12b72f8",
+          "count": 95
+        },
+        "ch19specimencollect": {
+          "number": 19,
+          "name": "标本采集",
+          "title": "Chapter 19 Specimen Collection",
+          "sha256": "de77260d7b1fd8efa3b9c5eafc3b5d0a461ba75afffa77f9238874a739df6e71",
+          "count": 41
+        },
+        "ch20woundcare": {
+          "number": 20,
+          "name": "伤口护理",
+          "title": "Chapter 20 Wound Care",
+          "sha256": "f2b8c8c94c0cfac199d6ef7ae9df030fa5824f40962dc62cf9cb6a0cbb91f83f",
+          "count": 99
+        },
+        "ch21elimination": {
+          "number": 21,
+          "name": "排泄护理",
+          "title": "Chapter 21 Facilitation of Elimination",
+          "sha256": "b24cc22c0718b943ba634cfc4fb461a4cb9539876399ee86ad2467858981b3f7",
+          "count": 77
+        },
+        "ch22tracheostomy": {
+          "number": 22,
+          "name": "气管切开护理与吸痰",
+          "title": "Chapter 22 Tracheostomy Care & Suctioning",
+          "sha256": "7cd8159eb093b407f09c66539576ddb3842ee58549f02f5d68d3115cecc1f8ee",
+          "count": 23
+        },
+        "ch23ivtherapymgmt": {
+          "number": 23,
+          "name": "静脉治疗管理",
+          "title": "Chapter 23 IV Therapy Management",
+          "sha256": "8ee5492cdb70a80208fd1ae469d2d62be4a2f19b2404402e0a60026388a764bf",
+          "count": 48
+        }
+      },
+      "title": "Nursing Skills",
+      "year": "2023",
+      "edition": "2nd",
+      "publisher": "Chippewa Valley Technical College",
+      "author": "Open Resources for Nursing (Open RN)",
+      "editors": [
+        "Kimberly Ernstmeyer",
+        "Elizabeth Christman"
+      ],
+      "count": 1722
+    },
+    "openrnmt2e": {
+      "name": "医学术语",
+      "url": "https://www.ncbi.nlm.nih.gov/books/NBK607454/",
+      "archive": "https://ftp.ncbi.nlm.nih.gov/pub/litarch/88/05/openrnmt2e_NBK607454.tar.gz",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "chapters": {
+        "ch1concepts": {
+          "number": 1,
+          "name": "基础概念：识别构词成分",
+          "title": "Chapter 1 Foundational Concepts - Identifying Word Parts",
+          "sha256": "c48faaa0edc0ee0756ac61c87b1105d47bf179b9b362f6906c01b76db40cfa07",
+          "count": 46
+        },
+        "ch2language": {
+          "number": 2,
+          "name": "与全身相关的医学术语",
+          "title": "Chapter 2 Medical Language Related to the Whole Body",
+          "sha256": "e369c68755cadfc55805af6ca625d0e64dc42c5a78b57654bcfb73483bdbeee9",
+          "count": 66
+        },
+        "ch3integumentary": {
+          "number": 3,
+          "name": "皮肤系统术语",
+          "title": "Chapter 3 Integumentary System Terminology",
+          "sha256": "faf570d2ad4e0fd7e4511ec1a3e53682edc1f3cc3e76d6162603542612a30800",
+          "count": 128
+        },
+        "ch4respiratory": {
+          "number": 4,
+          "name": "呼吸系统术语",
+          "title": "Chapter 4 Respiratory System Terminology",
+          "sha256": "ee2a489adf259415012812ae45a9ea2e3db4ca571d4a7848c762f433d2bf70b9",
+          "count": 126
+        },
+        "ch5urinary": {
+          "number": 5,
+          "name": "泌尿系统术语",
+          "title": "Chapter 5 Urinary System Terminology",
+          "sha256": "bbc6b0fadb04a0aa10becc67b602535619bdb432db89071f52f7b41ff3c317a8",
+          "count": 106
+        },
+        "ch6male": {
+          "number": 6,
+          "name": "男性生殖系统术语",
+          "title": "Chapter 6 Male Reproductive System Terminology",
+          "sha256": "02c7bc8cae23f92cbc028ab97761d64b669221a1932e23bbd22ebc432b6ceda1",
+          "count": 112
+        },
+        "ch7female": {
+          "number": 7,
+          "name": "女性生殖系统术语",
+          "title": "Chapter 7 Female Reproductive System Terminology",
+          "sha256": "8b652686cfabd1d0c8ce771fa966a6297e3925647399ad2e8a2b0d37a472f221",
+          "count": 162
+        },
+        "ch8obstetrics": {
+          "number": 8,
+          "name": "产科学术语",
+          "title": "Chapter 8 Obstetrics Terminology",
+          "sha256": "cb380b9bb08648fb7d75ff2e7f09dc9129ef771c028210e56c34c49dbd417c21",
+          "count": 90
+        },
+        "ch9cardio": {
+          "number": 9,
+          "name": "心血管系统术语",
+          "title": "Chapter 9 Cardiovascular System Terminology",
+          "sha256": "76fd5b468b3fa5ea889684b14982116a997a38c6acc4db6b6dc7ba93bad29101",
+          "count": 98
+        },
+        "ch10blood": {
+          "number": 10,
+          "name": "血液术语",
+          "title": "Chapter 10 Blood Terminology",
+          "sha256": "72228be3d647293501d0008f5ba7d313fd39d0948ae4c6855d85b0e7cd95cad1",
+          "count": 163
+        },
+        "ch11lymphatic": {
+          "number": 11,
+          "name": "淋巴与免疫系统术语",
+          "title": "Chapter 11 Lymphatic & Immune Systems Terminology",
+          "sha256": "6c31056e0c08055e0cedfe3fa6576ddfe723059b1a02e054006f88d7e19a16d0",
+          "count": 89
+        },
+        "ch12digestive": {
+          "number": 12,
+          "name": "消化系统术语",
+          "title": "Chapter 12 Digestive System Terminology",
+          "sha256": "598833f24b6d2904d17c397976358768252cc47d3e83d172aa5fa9d0eefe4b66",
+          "count": 108
+        },
+        "ch13skeletal": {
+          "number": 13,
+          "name": "骨骼系统术语",
+          "title": "Chapter 13 Skeletal System Terminology",
+          "sha256": "8dba92836e7051d193ff0b0db8ff194a377635953349fba1003383c671ce6dc8",
+          "count": 131
+        },
+        "ch14muscular": {
+          "number": 14,
+          "name": "肌肉系统术语",
+          "title": "Chapter 14 Muscular System Terminology",
+          "sha256": "c74bb2c40e765971fd9ff06dde91c031e99f57f337fe39fc3ba17874d241b21c",
+          "count": 105
+        },
+        "ch15sensory": {
+          "number": 15,
+          "name": "感觉系统术语",
+          "title": "Chapter 15 Sensory System Terminology",
+          "sha256": "55149579456fc17a5b8f0140a87eaa15a15694b8f802c8950b76bb8e944eb111",
+          "count": 53
+        },
+        "ch16nervous": {
+          "number": 16,
+          "name": "神经系统术语",
+          "title": "Chapter 16 Nervous System Terminology",
+          "sha256": "b31a249f79803bb2e53119a9a1bfee43b1762bc170188b00b404241e557851a6",
+          "count": 93
+        },
+        "ch17endocrine": {
+          "number": 17,
+          "name": "内分泌系统术语",
+          "title": "Chapter 17 Endocrine System Terminology",
+          "sha256": "af48160000847d1bcf63d5e23824d4c4ff993dd81292f2bb778260a37f828728",
+          "count": 71
+        }
+      },
+      "title": "Medical Terminology",
+      "year": "2024",
+      "edition": "2nd",
+      "publisher": "Chippewa Valley Technical College",
+      "author": "Open Resources for Nursing (Open RN)",
+      "editors": [
+        "Kimberly Ernstmeyer",
+        "Elizabeth Christman"
+      ],
+      "count": 1747
+    },
+    "openrnha": {
+      "name": "健康问题与疾病护理",
+      "url": "https://www.ncbi.nlm.nih.gov/books/NBK613078/",
+      "archive": "https://ftp.ncbi.nlm.nih.gov/pub/litarch/b9/2a/openrnha_NBK613078.tar.gz",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "chapters": {
+        "ch1leadership": {
+          "number": 1,
+          "name": "领导力原则",
+          "title": "Chapter 1 Leadership Principles",
+          "sha256": "0b192b88da312bc330889fa09e262057cbf5f80b2b4313ffb5f7a6b58c97e129",
+          "count": 226
+        },
+        "ch2perioperative": {
+          "number": 2,
+          "name": "围手术期护理",
+          "title": "Chapter 2 Perioperative Care",
+          "sha256": "f3884dd71fc1ea05406faf4a476542283daeaffb7cca609279d50768f2e22f4b",
+          "count": 190
+        },
+        "ch3hematological": {
+          "number": 3,
+          "name": "血液系统改变",
+          "title": "Chapter 3 Hematological Alterations",
+          "sha256": "330a1f300d65a42bc3e33b6f8f55d0caeb7c9c1298329929221e20bd1a092c63",
+          "count": 355
+        },
+        "ch4malignancy": {
+          "number": 4,
+          "name": "恶性肿瘤与自身免疫改变",
+          "title": "Chapter 4 Malignancy and Autoimmune Alterations",
+          "sha256": "54fc42d9f2a2ac1489cb49a46d86f891217302f5eda026ca52da1980c4988f46",
+          "count": 210
+        },
+        "ch5cardio": {
+          "number": 5,
+          "name": "心血管系统疾病",
+          "title": "Chapter 5 Cardiovascular Alterations",
+          "sha256": "76c07586706b5deaecd0d5939872cc1ca7d2201436c259b6f0454765c3e63ca7",
+          "count": 436
+        },
+        "ch6respiratory": {
+          "number": 6,
+          "name": "呼吸系统改变",
+          "title": "Chapter 6 Respiratory Alterations",
+          "sha256": "277dd738cf8b6c07d8c7b6bbd472b725b309ecf1821a2baa976a36582b4ad715",
+          "count": 486
+        },
+        "ch7endocrine": {
+          "number": 7,
+          "name": "内分泌系统改变",
+          "title": "Chapter 7 Endocrine Alterations",
+          "sha256": "5aae848c1bab0cf71a3fb27bda1b23cd60d63ff371a863fa1e03c3abbeb11593",
+          "count": 305
+        },
+        "ch8renal": {
+          "number": 8,
+          "name": "肾脏与泌尿系统改变",
+          "title": "Chapter 8 Renal and Urinary System Alterations",
+          "sha256": "74abb337cec76e9f4576acf2746336ef5e55fb9ae1662283958e16826105079f",
+          "count": 410
+        },
+        "ch9nsa": {
+          "number": 9,
+          "name": "神经系统改变",
+          "title": "Chapter 9 Nervous System Alterations",
+          "sha256": "78f0e9e8f8ac036d57f584dfcba5e4b213907cda8da048f46913c27098c98050",
+          "count": 445
+        },
+        "ch10msa": {
+          "number": 10,
+          "name": "肌肉骨骼系统改变",
+          "title": "Chapter 10 Musculoskeletal System Alterations",
+          "sha256": "1140a10a7404179d6ef088c94dfa249a73cbdd5c49ce29284520869358f25bc7",
+          "count": 393
+        },
+        "ch11gsa": {
+          "number": 11,
+          "name": "胃肠系统改变",
+          "title": "Chapter 11 Gastrointestinal System Alterations",
+          "sha256": "494df2dda0c9a19e9aa9af633fd61857a187d69b293f1a08862ef554ef31f55d",
+          "count": 563
+        },
+        "ch12transition": {
+          "number": 12,
+          "name": "向实践过渡",
+          "title": "Chapter 12 Transition to Practice",
+          "sha256": "e00d10339d31a0f6a25e07cbb6b1f2242ef804324796ba8322a9ef5914cb38f5",
+          "count": 85
+        }
+      },
+      "title": "Health Alterations",
+      "year": "2024",
+      "edition": "1st",
+      "publisher": "Chippewa Valley Technical College",
+      "author": "Open Resources for Nursing (Open RN)",
+      "editors": [
+        "Kimberly Ernstmeyer",
+        "Elizabeth Christman"
+      ],
+      "count": 4104
+    },
+    "openrnnf2e": {
+      "name": "基础护理",
+      "url": "https://www.ncbi.nlm.nih.gov/books/NBK610815/",
+      "archive": "https://ftp.ncbi.nlm.nih.gov/pub/litarch/89/91/openrnnf2e_NBK610815.tar.gz",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "chapters": {
+        "pti": {
+          "number": 1,
+          "name": "执业范围",
+          "title": "SCOPE OF PRACTICE",
+          "sha256": "bc8939caade07afd1c58f7c8e06e4aaf58b926496d93c6b908a2e28d0222edde",
+          "count": 80
+        },
+        "ptii": {
+          "number": 2,
+          "name": "沟通",
+          "title": "COMMUNICATION",
+          "sha256": "c5ee2b06af0f0d74e8d8094f97d0b67e1639eaa2e1395dc00185b237e5c31e72",
+          "count": 60
+        },
+        "ptiii": {
+          "number": 3,
+          "name": "多元化患者",
+          "title": "DIVERSE PATIENTS",
+          "sha256": "c6e5955ec8ab38f606317c8b2146e3e3fd59fa4f67c1c3d4ab1a15c23f9afafc",
+          "count": 61
+        },
+        "ptiv": {
+          "number": 4,
+          "name": "护理程序",
+          "title": "NURSING PROCESS",
+          "sha256": "282e90ea36ceef820bd60c669d3913b13131423dda9eb088985ad67d7cc68784",
+          "count": 144
+        },
+        "ptv": {
+          "number": 5,
+          "name": "安全",
+          "title": "SAFETY",
+          "sha256": "c7210d84ca1a9418bbb74a1634b0457e07831564a99817f022d7902bafe4511c",
+          "count": 79
+        },
+        "ptvi": {
+          "number": 6,
+          "name": "认知障碍",
+          "title": "COGNITIVE IMPAIRMENTS",
+          "sha256": "1885332d3f49b4d87d9d61e5e475479821467ffeddc3703ac696985d64c42e07",
+          "count": 85
+        },
+        "ptvii": {
+          "number": 7,
+          "name": "感觉障碍",
+          "title": "SENSORY IMPAIRMENTS",
+          "sha256": "418589efbfea78d2d52d5f73d31696690a4466388d9f696d9758144b80b69d87",
+          "count": 36
+        },
+        "ptviii": {
+          "number": 8,
+          "name": "氧合",
+          "title": "OXYGENATION",
+          "sha256": "71e2e110da32eab7b47bf46de187dfc37b901d4685f5a2dce70f9a04cefaff98",
+          "count": 49
+        },
+        "ptix": {
+          "number": 9,
+          "name": "感染",
+          "title": "INFECTION",
+          "sha256": "43154205dd87e4d48bf076021eb5a20968eeca9a6d99ba2c3e2de8e1248e359b",
+          "count": 151
+        },
+        "ptx": {
+          "number": 10,
+          "name": "皮肤系统",
+          "title": "INTEGUMENTARY",
+          "sha256": "1ef9be01f4688146e228d9fd38c5fd7c1825435ff0b4800bec34757ee1fad586",
+          "count": 73
+        },
+        "ptxi": {
+          "number": 11,
+          "name": "舒适",
+          "title": "COMFORT",
+          "sha256": "96284a4cf5d7d9f3ae8d8bf0f05b248c8435b49295d6e34077a09f33fc5cec68",
+          "count": 87
+        },
+        "ptxii": {
+          "number": 12,
+          "name": "睡眠与休息",
+          "title": "SLEEP AND REST",
+          "sha256": "7f8c8b66dc7103251046bccbf8816bce228815a038dc0242535dbb577d86ba44",
+          "count": 51
+        },
+        "ptxiii": {
+          "number": 13,
+          "name": "活动能力",
+          "title": "MOBILITY",
+          "sha256": "ad4fe050413b035164eb12cf8662423ef3ae87c39eaa903473c6e3c2f37a645c",
+          "count": 69
+        },
+        "ptxiv": {
+          "number": 14,
+          "name": "营养",
+          "title": "NUTRITION",
+          "sha256": "8a2676fa6276f17970f735b76288b95acc33822af52f0f428bbe283e7366bfe5",
+          "count": 108
+        },
+        "ptxv": {
+          "number": 15,
+          "name": "液体与电解质",
+          "title": "FLUIDS AND ELECTROLYTES",
+          "sha256": "5ad8db82180fc0fa8bf2de051303bf207945550b3e810220a9a8bf412f81a2dd",
+          "count": 128
+        },
+        "ptxvi": {
+          "number": 16,
+          "name": "排泄",
+          "title": "ELIMINATION",
+          "sha256": "a6fc91f6be1025eedb7c80045443ff7235fdffdc6b19e4ab70dfae49a2162126",
+          "count": 83
+        },
+        "ptxvii": {
+          "number": 17,
+          "name": "哀伤与丧失",
+          "title": "GRIEF AND LOSS",
+          "sha256": "a99d6fd71dec98fdeb2090051e438de2c3800602583d52b29020853c3c0a841c",
+          "count": 154
+        },
+        "ptxviii": {
+          "number": 18,
+          "name": "灵性",
+          "title": "SPIRITUALITY",
+          "sha256": "3b315faac1e1f75932372a3fdc72f99794cabc73bfe290a2ff8b62afaf68ee05",
+          "count": 108
+        },
+        "ptxix": {
+          "number": 19,
+          "name": "老年人照护",
+          "title": "CARE OF THE OLDER ADULT",
+          "sha256": "dfff7e74167821a35fc0893fac0f371b494ab19c7654cd8af8bf0dc1ad8a1ab7",
+          "count": 27
+        }
+      },
+      "title": "Nursing Fundamentals",
+      "year": "2024",
+      "edition": "2nd",
+      "publisher": "Chippewa Valley Technical College",
+      "author": "Open Resources for Nursing (Open RN)",
+      "editors": [
+        "Kimberly Ernstmeyer",
+        "Elizabeth Christman"
+      ],
+      "count": 1633
+    },
+    "openrnnhp": {
+      "name": "健康促进护理",
+      "url": "https://www.ncbi.nlm.nih.gov/books/NBK615319/",
+      "archive": "https://ftp.ncbi.nlm.nih.gov/pub/litarch/45/dd/openrnnhp_NBK615319.tar.gz",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "chapters": {
+        "ch1": {
+          "number": 1,
+          "name": "教学与学习",
+          "title": "TEACHING & LEARNING",
+          "sha256": "38217a23fc9b569d62b4337768cb1befe9414b2e9714e2c6cdb2d2de44cdb70f",
+          "count": 78
+        },
+        "ch2": {
+          "number": 2,
+          "name": "健康生活方式",
+          "title": "HEALTHY LIFESTYLE",
+          "sha256": "6bd4924f6b665af3bfd2b39ba1e32fb98f4322ad51d5e79804525e63fa27a20f",
+          "count": 121
+        },
+        "ch3": {
+          "number": 3,
+          "name": "健康饮食",
+          "title": "HEALTHY DIETS",
+          "sha256": "42ff38d4e6d04298d02c8f49c8a1393392b8d17f7364bf336654d3ab2ad200cf",
+          "count": 128
+        },
+        "ch4": {
+          "number": 4,
+          "name": "家庭动力学",
+          "title": "FAMILY DYNAMICS",
+          "sha256": "547f2e24def4f7a0e6ae9c140615325e7f35ed630dc9332734f85ca823f03ae1",
+          "count": 95
+        },
+        "ch5": {
+          "number": 5,
+          "name": "心理健康概念",
+          "title": "MENTAL HEALTH CONCEPTS",
+          "sha256": "7870ad3c1c4c53f0d3383d70a637b15c3a8c6eb22303745e0ec3efc204e34dba",
+          "count": 105
+        },
+        "ch6": {
+          "number": 6,
+          "name": "适应不良的应对行为",
+          "title": "MALADAPTIVE COPING BEHAVIORS",
+          "sha256": "fb9bb161edf4d1adb5cb4545293d4b107426449097a2befc72e2d3d81adb75ac",
+          "count": 110
+        },
+        "ch7": {
+          "number": 7,
+          "name": "心理健康问题",
+          "title": "MENTAL HEALTH CONDITIONS",
+          "sha256": "240911c5a6999c220bcbf3eb280a933a6641dbb91beb69c466766432caabcac1",
+          "count": 281
+        },
+        "ch8": {
+          "number": 8,
+          "name": "生殖概念",
+          "title": "REPRODUCTIVE CONCEPTS",
+          "sha256": "e579ba627113ff9cd70e6625d36d598ec835ee10e2acf811e723ddfecbf4cefe",
+          "count": 274
+        },
+        "ch9": {
+          "number": 9,
+          "name": "产前护理",
+          "title": "ANTEPARTUM CARE",
+          "sha256": "2ff355e49363db14d1a2db56821bdc2678106451844f6b56da48de5ab5b6e20f",
+          "count": 302
+        },
+        "ch10": {
+          "number": 10,
+          "name": "产程与分娩护理",
+          "title": "LABOR & DELIVERY CARE",
+          "sha256": "f84e15320addc66c4e47deff9e9af76c1b58295804cc9dbdf793e14ba5f2a993",
+          "count": 349
+        },
+        "ch11": {
+          "number": 11,
+          "name": "产后护理",
+          "title": "POSTPARTUM CARE",
+          "sha256": "7bbaf9946dd1f006a23ff5e0d41bd9c7761ae37f861816a73b62b4afd1d39670",
+          "count": 164
+        },
+        "ch12": {
+          "number": 12,
+          "name": "健康新生儿护理",
+          "title": "HEALTHY NEWBORN CARE",
+          "sha256": "63e6f1dfce529998b0788f5e75054f9e41a4b2cc113e598da6b5b8d6854d2bb6",
+          "count": 200
+        },
+        "ch13": {
+          "number": 13,
+          "name": "婴儿期至青春期护理",
+          "title": "NURSING CARE FOR INFANCY THROUGH ADOLESCENCE",
+          "sha256": "c2ed4441d12b27be8ac55db8796e5d68a3fbf588d2461727e4a0ed91f46443e9",
+          "count": 183
+        },
+        "ch14": {
+          "number": 14,
+          "name": "制定患病儿童护理计划",
+          "title": "PLANNING CARE FOR THE ILL CHILD",
+          "sha256": "a6b7af542016fdb4ebff52d9fa1136073ad5bd03f7bb3fef661322f72d2b978b",
+          "count": 62
+        },
+        "ch15": {
+          "number": 15,
+          "name": "儿童呼吸系统疾病",
+          "title": "CHILDHOOD RESPIRATORY DISORDERS",
+          "sha256": "4a68ec7aee0cfdcc624f96aa49eb048dd36dc343765f056afd21fd0b855d0dca",
+          "count": 305
+        },
+        "ch16": {
+          "number": 16,
+          "name": "其他儿童疾病",
+          "title": "OTHER CHILDHOOD DISORDERS",
+          "sha256": "992c4edfc522a2056d02ba55b746f9c4d33d1e42765dd6eea4c5ba2d45a62729",
+          "count": 572
+        },
+        "ch17": {
+          "number": 17,
+          "name": "先天性心脏病",
+          "title": "CONGENITAL HEART DEFECTS",
+          "sha256": "5b3b00c4e221e7ed12231d06b69ae3874680757ae526154b2909c8b52419dd3d",
+          "count": 79
+        },
+        "ch18": {
+          "number": 18,
+          "name": "生殖系统改变",
+          "title": "REPRODUCTIVE SYSTEM ALTERATIONS",
+          "sha256": "3b83323d4717e1003e004dffde5d748e61f39a3866ccf5b2768334acac73e363",
+          "count": 127
+        },
+        "ch19": {
+          "number": 19,
+          "name": "高危围产期患者护理",
+          "title": "HIGH-RISK PERINATAL CLIENT CARE",
+          "sha256": "05e6176959357225f98328dd10f9f24f8c1118f691a231b485d0339970d32d92",
+          "count": 140
+        },
+        "ch20": {
+          "number": 20,
+          "name": "高危新生儿护理",
+          "title": "HIGH-RISK NEWBORN CARE",
+          "sha256": "186423c26875de4a647b3ba9542ce20b2ce53bfc6376400850c74eb0fe369d77",
+          "count": 80
+        }
+      },
+      "title": "Nursing Health Promotion",
+      "year": "2025",
+      "edition": "1st",
+      "publisher": "Chippewa Valley Technical College",
+      "author": "Open Resources for Nursing (Open RN)",
+      "editors": [
+        "Kimberly Ernstmeyer",
+        "Elizabeth Christman"
+      ],
+      "count": 3755
+    }
+  },
+  "body_sha256": "4476f4ca851a9bb495efb3379a2fd5081087c34081e4e75bfcd2548719e183d2"
+}

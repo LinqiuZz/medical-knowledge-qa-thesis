@@ -1,0 +1,378 @@
+import sqlite3
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import auth, store
+from app.main import app
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("ECG_SEED_PROFILE", "core")
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "qa.sqlite3"))
+    monkeypatch.setenv("ECG_ATTACHMENT_DIR", str(tmp_path / "files"))
+    for name in ["NEO4J_URI", "TYPESAFE_API_KEY", "JEV_API_KEY", "WEMM_API_KEY"]:
+        monkeypatch.delenv(name, raising=False)
+    with TestClient(app) as c:
+        yield c
+
+
+def account(client, name, admin=False):
+    password = uuid.uuid4().hex
+    if admin:
+        auth.set_admin(name, password)
+    r = client.post(
+        "/api/auth/" + ("login" if admin else "register"),
+        json={"username": name, "password": password},
+    )
+    assert r.status_code == (200 if admin else 201)
+    return {"Authorization": "Bearer " + r.json()["access_token"]}
+
+
+def test_permissions_and_ownership(client):
+    alice = account(client, "alice")
+    bob = account(client, "bob")
+    admin = account(client, "editor", True)
+    assert client.get("/api/history").status_code == 401
+    for path in [
+        "/api/admin/audit",
+        "/api/revisions",
+        "/api/admin/sources",
+        "/api/sources/xmu/history",
+    ]:
+        assert client.get(path, headers=alice).status_code == 403
+    assert client.post("/api/admin/graph/sync", headers=bob).status_code == 403
+    assert client.get("/api/admin/audit", headers=admin).status_code == 200
+    assert (
+        client.patch(
+            "/api/auth/me", headers=bob, json={"nickname": "王同学", "role": "admin"}
+        ).status_code
+        == 422
+    )
+    assert (
+        client.patch("/api/auth/me", headers=bob, json={"nickname": "王同学"}).json()[
+            "nickname"
+        ]
+        == "王同学"
+    )
+    for who in [alice, None, admin]:
+        assert (
+            client.post(
+                "/api/qa", headers=who, json={"question": "P波是什么？", "mode": "rag"}
+            ).status_code
+            == 200
+        )
+    assert (
+        client.post(
+            "/api/qa",
+            headers=alice,
+            json={"question": "QT间期是什么", "save_history": False},
+        ).status_code
+        == 200
+    )
+    entries = client.get("/api/history?q=P波", headers=alice).json()
+    assert entries["total"] == 1
+    key = "/api/history/" + str(entries["items"][0]["id"])
+    result = client.get(key, headers=alice).json()["responses"][0]["parts"][0]
+    assert result["answer"] and result["sources"]
+    assert client.get(key, headers=bob).status_code == 404
+    assert client.delete(key, headers=bob).status_code == 404
+    assert client.get(key, headers=admin).status_code == 403
+    assert client.delete("/api/history", headers=bob).json()["deleted"] == 0
+    assert client.get("/api/history", headers=alice).json()["total"] == 1
+    assert client.delete(key, headers=alice).json()["deleted"] == 1
+    assert client.get(key, headers=alice).status_code == 404
+    with pytest.raises(ValueError):
+        auth.set_admin("alice", uuid.uuid4().hex)
+
+
+def test_password_and_registration(client):
+    body = {"username": "小明", "password": uuid.uuid4().hex}
+    bad = client.post("/api/auth/register", json={**body, "role": "admin"})
+    assert bad.status_code == 422 and body["password"] not in bad.text
+    assert (
+        client.post(
+            "/api/auth/register", json={**body, "password": "short"}
+        ).status_code
+        == 422
+    )
+    first = client.post("/api/auth/register", json=body).json()
+    assert first["account"]["role"] == "user"
+    assert client.post("/api/auth/register", json=body).status_code == 409
+    second = client.post("/api/auth/login", json=body).json()
+    headers = [
+        {"Authorization": "Bearer " + x["access_token"]} for x in (first, second)
+    ]
+    change = {"current_password": body["password"], "new_password": uuid.uuid4().hex}
+    assert (
+        client.post("/api/auth/password", headers=headers[0], json=change).status_code
+        == 200
+    )
+    for h in headers:
+        assert client.get("/api/history", headers=h).status_code == 401
+        assert (
+            client.post("/api/qa", headers=h, json={"question": "P波"}).status_code
+            == 401
+        )
+    assert client.post("/api/auth/login", json=body).status_code == 401
+    body["password"] = change["new_password"]
+    assert client.post("/api/auth/login", json=body).status_code == 200
+
+
+def test_attachments_are_scoped_and_not_archived(client):
+    alice = account(client, "alice")
+    bob = account(client, "bob")
+    meta = client.post(
+        "/api/attachments",
+        headers=alice,
+        files={"file": ("readme.txt", b"private-note-8072", "text/plain")},
+    ).json()
+    path = "/api/attachments/" + meta["id"]
+    body = {"question": "P波是什么？", "attachments": [meta["id"]]}
+    for h in (None, bob):
+        assert client.get(path, headers=h).status_code == 404
+        assert client.get(path + "/file", headers=h).status_code == 404
+        assert client.delete(path, headers=h).status_code == 404
+        assert client.post("/api/qa", headers=h, json=body).status_code == 404
+    assert client.post("/api/qa", headers=alice, json=body).status_code == 200
+    row = client.get("/api/history", headers=alice).json()["items"][0]
+    raw = client.get("/api/history/" + str(row["id"]), headers=alice).text
+    assert "private-note-8072" not in raw and meta["id"] not in raw
+
+
+def test_upgrade_old_admin(tmp_path, monkeypatch):
+    db = tmp_path / "old.sqlite3"
+    monkeypatch.setenv("ECG_DB", str(db))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "core")
+    with sqlite3.connect(db) as old:
+        old.execute(
+            "CREATE TABLE account(name TEXT PRIMARY KEY, salt BLOB NOT NULL,digest BLOB NOT NULL)"
+        )
+        old.execute("INSERT INTO account VALUES('legacy',?,?)", (b"111", b"222"))
+    store.init()
+    with store.database(True) as con:
+        con.execute(
+            "INSERT INTO account(name,salt,digest) VALUES('later',?,?)",
+            (b"333", b"444"),
+        )
+    store.init()
+    with store.database() as con:
+        assert dict(con.execute("SELECT name,role FROM account")) == {
+            "later": "user",
+            "legacy": "admin",
+        }
+
+
+def test_web_session_and_pagination(client):
+    login = client.post(
+        "/api/auth/register?web=true",
+        json={"username": "webtest", "password": uuid.uuid4().hex},
+        headers={"X-HeartQA": "guest"},
+    )
+    assert login.status_code == 201
+    assert "access_token" not in login.json()
+    assert "httponly" in login.headers["set-cookie"].lower()
+    cookie = {"X-HeartQA": login.json()["marker"]}
+    assert (
+        client.get("/api/auth/me", headers={"X-HeartQA": "restore"}).json()["account"][
+            "role"
+        ]
+        == "user"
+    )
+    assert client.get("/api/history").status_code == 401
+    assert client.get("/api/history", headers={"X-HeartQA": "stale"}).status_code == 401
+    for question in ("P波是什么？", "心电图是什么？", "QT间期是什么？"):
+        result = client.post(
+            "/api/qa", headers=cookie, json={"question": question, "mode": "rag"}
+        )
+        assert result.status_code == 200
+    page = client.get("/api/history?limit=1&offset=1", headers=cookie)
+    assert page.headers["cache-control"] == "no-store"
+    assert (
+        page.json()["total"] == 3
+        and page.json()["items"][0]["question"] == "心电图是什么？"
+    )
+    assert client.post("/api/auth/logout", headers=cookie).status_code == 200
+    assert client.get("/api/history", headers=cookie).status_code == 401
+
+
+def ask(client, who, text, parent=None, **kw):
+    return client.post(
+        "/api/qa",
+        headers=who,
+        json={"question": text, "mode": "rag", "reply_to": parent, **kw},
+    )
+
+
+def test_followup_private_branch_and_delete(client):
+    who = account(client, "alice")
+    first = ask(client, who, "P波是什么？").json()["conversation"]
+    pid = first["id"]
+    assert [i["id"] for i in first["topics"]] == ["PW"]
+    for actor, status in [
+        (None, 401),
+        (account(client, "bob"), 404),
+        (account(client, "editor", True), 403),
+    ]:
+        assert ask(client, actor, "它反映什么？", pid).status_code == status
+    assert ask(client, who, "它反映什么？", pid, context_entity="QT").status_code == 409
+    assert ask(client, who, "它反映什么？", True).status_code == 422
+    temp = ask(client, who, "它反映什么？", pid, save_history=False).json()
+    assert temp["status"] == "answered" and "conversation" not in temp
+    follow = ask(client, who, "反映什么？", pid).json()
+    assert follow["status"] == "answered" and follow["claims"][0]["citations"]
+    child = follow["conversation"]["id"]
+
+    def detail(i):
+        return client.get(f"/api/history/{i}", headers=who).json()
+
+    assert [i["id"] for i in detail(pid)["children"]] == [child]
+    assert detail(child)["parent"]["id"] == pid
+    assert detail(child)["context_entity"] == "PW"
+    assert client.delete(f"/api/history/{pid}", headers=who).status_code == 200
+    assert (
+        detail(child)["parent_id"] is None and detail(child)["context_entity"] == "PW"
+    )
+    assert ask(client, who, "它反映什么？", pid).status_code == 404
+
+
+def test_followup_ambiguity_and_order(client):
+    who = account(client, "reader")
+    first = ask(client, who, "P波是什么？QRS波群是什么？").json()["conversation"]
+    pid = first["id"]
+    assert {i["id"] for i in first["topics"]} == {"PW", "QRS"}
+    gap = ask(client, who, "它反映什么？", pid).json()
+    assert gap["status"] == "clarify" and gap["conversation"]["needs_choice"]
+    compare = client.post(
+        "/api/qa/compare?expanded=true",
+        headers=who,
+        json={"question": "它代表什么？", "reply_to": pid},
+    ).json()
+    assert compare["hybrid"]["status"] == "clarify"
+    assert client.get("/api/history", headers=who).json()["total"] == 1
+    for text, kw, key in [
+        ("前者反映什么？", {}, "PW"),
+        ("后者反映什么？", {}, "QRS"),
+        ("它反映什么？", {"context_entity": "QRS"}, "QRS"),
+    ]:
+        response = ask(client, who, text, pid, **kw).json()
+        assert response["status"] == "answered" and response["trace"]["entities"] == [
+            key
+        ]
+        assert response["conversation"]["parent_id"] == pid
+    for text in ["QT间期是什么？", "QT间期是什么？它反映什么？", "我该吃什么药？"]:
+        result = ask(client, who, text, pid).json()
+        assert (
+            result["conversation"]["parent_id"] is None
+            and result["conversation"]["context_entity"] is None
+        )
+        if "药" in text:
+            assert result["status"] == "clinical"
+
+
+def test_followup_requires_live_evidence(client):
+    who = account(client, "learner")
+    saved = ask(client, who, "P波是什么？").json()
+    pid = saved["conversation"]["id"]
+    with store.database(True) as db:
+        db.execute(
+            "UPDATE revision SET state='withdrawn' WHERE id=?",
+            (saved["citations"][0]["revision"],),
+        )
+    turn = client.get(f"/api/history/{pid}", headers=who).json()
+    assert turn["topics"] == []
+    assert turn["responses"][0]["parts"][0]["sources"][0]["state"] == "unavailable"
+    assert ask(client, who, "它反映什么？", pid).status_code == 409
+
+
+def test_partial_and_pre_migration_history(client):
+    import json
+
+    who = account(client, "learner")
+    turn = ask(client, who, "P波是什么？T波是什么？").json()["conversation"]
+    # Core fixtures intentionally lack the second term. Never silently pick the first.
+    assert [t["id"] for t in turn["topics"]] == ["PW"]
+    assert ask(client, who, "它反映什么？", turn["id"]).json()["status"] == "clarify"
+    pid = ask(client, who, "P波是什么？").json()["conversation"]["id"]
+    with store.database(True) as db:
+        raw = json.loads(
+            db.execute(
+                "SELECT responses FROM qa_history WHERE id=?", (pid,)
+            ).fetchone()[0]
+        )
+        del raw[0]["parts"][0]["entities"]
+        db.execute(
+            "UPDATE qa_history SET responses=? WHERE id=?", (json.dumps(raw), pid)
+        )
+        db.execute("DROP INDEX history_children")
+        db.execute("ALTER TABLE qa_history DROP COLUMN parent_id")
+        db.execute("ALTER TABLE qa_history DROP COLUMN context_entity")
+    store.init()
+    store.init()
+    assert (
+        ask(client, who, "它反映什么？", pid).json()["conversation"]["context_entity"]
+        == "PW"
+    )
+
+
+def test_followup_parent_removed_during_retrieval(client, monkeypatch):
+    from app import main
+
+    who = account(client, "learner")
+    parent = ask(client, who, "P波是什么？").json()["conversation"]["id"]
+    original = main.answer
+
+    def remove(*args, **kwargs):
+        response = original(*args, **kwargs)
+        with store.database(True) as db:
+            db.execute("DELETE FROM qa_history WHERE id=?", (parent,))
+        return response
+
+    monkeypatch.setattr(main, "answer", remove)
+    assert ask(client, who, "它反映什么？", parent).status_code == 404
+    assert client.get("/api/history", headers=who).json()["total"] == 0
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("后者反映什么？前者反映什么？", ["QRS", "PW"]),
+        ("前者反映什么？后者反映什么？", ["PW", "QRS"]),
+    ],
+)
+def test_compound_ordinals_across_turns(client, question, expected):
+    actor = account(client, "reader")
+    parent = ask(client, actor, "P波是什么？QRS波群是什么？").json()["conversation"][
+        "id"
+    ]
+    result = ask(client, actor, question, parent).json()
+    assert result["status"] == "answered"
+    assert result["conversation"]["parent_id"] == parent
+    assert result["conversation"]["context_entity"] is None
+    for part, key in zip(result["subanswers"], expected, strict=True):
+        assert part["trace"]["entities"] == [key]
+        assert part["claims"][0]["citations"]
+    assert (
+        ask(client, actor, question, parent, _prior_pair=["QT", "TW"]).status_code
+        == 422
+    )
+    assert (
+        ask(client, actor, "P波是什么，它反映什么？", parent).json()["conversation"][
+            "parent_id"
+        ]
+        is None
+    )
+
+
+def test_english_alias_phrase_preserves_order_and_escapes_fts():
+    with sqlite3.connect(":memory:") as db:
+        db.execute("CREATE VIRTUAL TABLE lex USING fts5(pid UNINDEXED,content)")
+        db.executemany(
+            "INSERT INTO lex VALUES(?,?)",
+            [("a", "mitral valve"), ("b", "valve area"), ("c", "mitral other valve")],
+        )
+        assert store.lexical(db, "问", 16, ['mitral "valve"']) == ["a"]
+        assert store.lexical(db, "问", 16, ["valve mitral"]) == []
+        assert len(store.lexical(db, "mitral valve", 16)) == 3

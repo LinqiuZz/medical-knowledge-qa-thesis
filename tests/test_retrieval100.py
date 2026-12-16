@@ -6,10 +6,11 @@ from unittest.mock import Mock
 import httpx
 import pytest
 
-from app import store
+from app import workflow
 from app.models import Question
+from app.recall import Recall
 from app.retrieval import experiment
-from benchmarks.retrieval import ROOT, evaluate, frozen, key
+from benchmarks.retrieval import ROOT, evaluate, frozen, frozen_database, key
 from benchmarks.strategies import METHODS, Trial, fuse, normalize, ordered
 
 
@@ -40,12 +41,10 @@ def test_frozen():
 
 
 @pytest.fixture
-def cards(tmp_path, monkeypatch):
-    monkeypatch.setenv("ECG_DB", str(tmp_path / "db"))
-    monkeypatch.setenv("ECG_SEED_PROFILE", "full")
-    store.init()
-    with store.database() as db:
-        return store.cards(store.published(db))
+def cards():
+    with frozen_database() as (articles, evidence):
+        assert len(articles) == 9 and len(evidence) == 13
+        yield evidence
 
 
 def test_bm25(cards):
@@ -59,6 +58,30 @@ def test_bm25(cards):
         > 0
     )
     assert report["overall"]["n"] == 100
+
+
+def test_bm25_matches_uninstrumented_workflow(cards, monkeypatch):
+    # Even on a machine with a generator key, the offline arm must stay extractive.
+    monkeypatch.setenv("LINGSHU_API_KEY", "dummy")
+    cases = frozen()
+    rows = evaluate(cases, cards, Trial("bm25"), None)["rows"]
+    for case, row in zip(cases, rows, strict=True):
+        question = Question(
+            question=case["question"],
+            mode="rag",
+            decision="local",
+            generator="extract",
+            semantic=False,
+            rerank=False,
+            candidate_limit=4,
+            save_history=False,
+        )
+        result = workflow.answer(question, Recall(None))
+        ids = {p for claim in result["claims"] for p in claim["citations"]}
+        assert (row["status"], row["direct"]) == (
+            result["status"],
+            sorted(key(cards[p]) for p in ids),
+        ), case["id"]
 
 
 def test_fusion_and_validation():
