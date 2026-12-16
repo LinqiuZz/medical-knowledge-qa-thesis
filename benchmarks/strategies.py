@@ -10,6 +10,7 @@ import httpx
 
 from app.decision import route
 from app.graph import KnowledgeGraph
+from app.jev import validated_choices
 
 METHODS = ["bm25", "wemm", "hybrid", "graph", "post", "adaptive", "pre"]
 MOARK = "https://api.moark.com/v1"
@@ -258,13 +259,15 @@ class Trial:
                 },
             },
         )
-        item = response["answers"]["action"]
-        if item["type"] != "choice" or item["choice"] not in criteria:
-            raise ValueError("Invalid evidence action")
-        if not 0.7 <= float(item["confidence"]) <= 1:
-            self.degradations.append("low_confidence")
+        try:
+            selected = validated_choices(response, {"action": {"criteria": criteria}})
+        except (ValueError, KeyError, TypeError):
+            self.degradations.append("jev_unavailable")
             return "clarify"
-        return item["choice"]
+        if selected is None:
+            self.degradations.append("jev_low_confidence")
+            return "clarify"
+        return selected["action"]
 
     def search(self, q, ids, intent, evidence, lexical, rows, graph):
         self.reranked = False

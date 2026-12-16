@@ -100,6 +100,14 @@ def run_one(trial, case, cards, graph):
     return row
 
 
+def finish(record):
+    # The saved rows include earlier runs, including any paid fallback calls.
+    record["metrics"] = summary(record["rows"])
+    record["status"] = (
+        "degraded" if any(row["degradations"] for row in record["rows"]) else "complete"
+    )
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--groups", nargs="+", choices=METHODS, default=["A"])
@@ -141,6 +149,8 @@ def main():
             record = report["groups"].setdefault(group, {"rows": [], "errors": []})
             done = {r["id"] for r in record["rows"]}
             if all(c["id"] in done for c in cases):
+                finish(record)
+                checkpoint()
                 continue
             missing = []
             if trial.semantic and not os.getenv("TYPESAFE_API_KEY"):
@@ -166,7 +176,7 @@ def main():
                             record["status"] = "degraded"
                             break
                     else:
-                        record["status"] = "complete"
+                        finish(record)
             except (
                 httpx.HTTPError,
                 RuntimeError,

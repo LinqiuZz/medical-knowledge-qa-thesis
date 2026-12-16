@@ -21,6 +21,15 @@ DEICTIC = re.compile(
     r"那个|这个(?:缩写|波群)|该波群|起点所在波群|起始波群|这一心律|该心律|这种现象|这种检查|对应的(?:动态)?检查|所属的检查|动态检查"
 )
 REF = re.compile(f"(?:{REFERENCE.pattern})|(?:{DEICTIC.pattern})|(?:{POINTER.pattern})")
+TERM_SUFFIX = re.compile(r"这(?:个|一)(?:缩写|术语)\s*[。？！?!]*$")
+
+
+def excluded_entities(plan):
+    """Only an explicit positive mention can override an exclusion, never history."""
+    mentions = plan.get("mentions", [])
+    return {m["entity_id"] for m in mentions if m["role"] == "excluded"} - {
+        m["entity_id"] for m in mentions if m["role"] in {"target", "comparison"}
+    }
 
 
 def normalize(text, catalogue):
@@ -115,8 +124,10 @@ def scope(text, catalogue):
                     for a in c["aliases"]
                 )
             ]
+    term_suffix = bool(TERM_SUFFIX.search(query))
     return {
         "query": query,
+        "named_term": term_suffix and len(targets) == 1,
         "mentions": roles,
         "targets": targets,
         "intent": intent,
@@ -125,9 +136,8 @@ def scope(text, catalogue):
         "candidates": near,
         "ambiguous": bool(near)
         or not query
-        or bool(
-            re.search(r"这两个.{0,6}那个|哪个是那个|这(?:个|一)(?:缩写|术语)$", query)
-        ),
+        or bool(re.search(r"这两个.{0,6}那个|哪个是那个", query))
+        or (term_suffix and len(targets) != 1),
     }
 
 
@@ -140,7 +150,11 @@ def follow(plan, parts, catalogue, evidence):
         r"佩戴|检查时|检查当天|做这|该记录|分别(?:反映|代表)", text
     )
     comparison = plan["intent"] == "comparison" and len(explicit) < 2
-    if not parts or not (REF.search(text) or implicit or comparison):
+    if (
+        plan.get("named_term")
+        or not parts
+        or not (REF.search(text) or implicit or comparison)
+    ):
         return
     prior = parts[-1]
     if prior["status"] != "answered":
@@ -215,6 +229,7 @@ def follow(plan, parts, catalogue, evidence):
                     )
                     prior = old
                 break
+    candidates -= excluded_entities(plan)
     if len(candidates) != 1:
         plan["ambiguous"] = True
         return

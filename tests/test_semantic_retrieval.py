@@ -98,6 +98,77 @@ def test_final_exclusion(ask):
     assert [m["role"] for m in result["trace"]["roles"]] == ["target", "excluded"]
 
 
+@pytest.mark.parametrize(
+    "question,entity",
+    [
+        ("不问P波，它是什么", None),
+        ("不问P波，只问QRS是什么", "QRS"),
+        ("它是什么", "PW"),
+        ("不问P波，解释一下SR这个缩写", "SR"),
+    ],
+)
+def test_exclusion_takes_priority_over_stale_context(ask, question, entity):
+    result = ask(
+        question, context_entity="PW", semantic=False, rerank=False, generator="extract"
+    )
+    if entity is None:
+        assert result["status"] == "clarify"
+        assert not result["claims"] and not result["citations"]
+    else:
+        assert result["status"] == "answered"
+        assert result["trace"]["entities"] == [entity]
+        expected = {"QRS": "medline.3", "SR": "ptbxl.2", "PW": "medline.2"}
+        assert [
+            c["source"] + "." + c["id"].split(".")[-1] for c in result["citations"]
+        ] == [expected[entity]]
+
+
+@pytest.mark.parametrize(
+    "question,entity",
+    [
+        ("解释一下SR这个缩写", "SR"),
+        ("解释一下NORM这个缩写", "NORM"),
+        ("解释一下QRS这个术语", "QRS"),
+        ("我想了解QT间期这个术语", "QT"),
+        ("解释一下这个缩写", None),
+        ("解释一下这个术语", None),
+        ("SR和NORM中这个缩写", None),
+    ],
+)
+def test_named_term_or_unresolved_reference(ask, question, entity):
+    result = ask(question)
+    if entity:
+        assert result["status"] == "answered"
+        assert result["trace"]["entities"] == [entity]
+    else:
+        assert result["status"] == "clarify" and not result["claims"]
+
+
+def test_named_abbreviation_does_not_depend_on_previous_unit(ask):
+    result = ask("导联怎么理解？还想问NORM这个缩写")
+    assert result["status"] == "answered"
+    first, second = result["subanswers"]
+    assert [first["trace"]["entities"], second["trace"]["entities"]] == [
+        ["LEAD"],
+        ["NORM"],
+    ]
+    assert not second["trace"].get("depends_on")
+    assert not second["trace"].get("context_sources")
+    source = {
+        c["id"]: c["source"] + "." + c["id"].split(".")[-1] for c in result["citations"]
+    }
+    assert [[source[p] for p in u["citation_ids"]] for u in (first, second)] == [
+        ["borders.1"],
+        ["ptbxl.1"],
+    ]
+
+
+def test_excluding_duration_does_not_block_the_diary_question(ask):
+    result = ask("不问Holter时长，日记为什么要写不适的时间点？")
+    assert result["status"] == "answered"
+    assert [c["source"] for c in result["citations"]] == ["nhsa"]
+
+
 def test_close_spelling_is_not_a_replacement(ask):
     result = ask("心电伪擦是什么？")
     assert result["status"] == "clarify" and not result["citations"]

@@ -4,6 +4,7 @@ import pytest
 from app import jev, store, workflow
 from app.models import Question
 from app.recall import Recall
+from benchmarks.retrieval import frozen_database
 
 
 @pytest.fixture
@@ -78,11 +79,15 @@ def test_invalid_choice_falls_back(setup, choice):
 
 
 def test_model_cannot_supply_missing_attribute(setup):
-    mock, _ = setup
+    mock, calls = setup
     mock()
     result = workflow.answer(
-        Question(question="窦房结的重量是多少？", mode="rag"), Recall(None)
+        Question(
+            question="窦房结的重量是多少？", mode="auto", decision="jev", semantic=False
+        ),
+        Recall(None),
     )
+    assert len(calls) == 1 and "intent0" in calls[0]
     assert result["status"] == "insufficient" and not result["claims"]
 
 
@@ -93,3 +98,17 @@ def test_ambiguous_model_selection(setup):
         workflow.answer(Question(question="SR是什么意思"), Recall(None))["status"]
         == "clarify"
     )
+
+
+def test_named_second_term_does_not_prompt_for_an_antecedent(setup):
+    mock, calls = setup
+    mock()
+    # The core profile does not include the lead definition from borders.
+    with frozen_database():
+        result = workflow.answer(
+            Question(question="导联怎么理解？还想问NORM这个缩写", semantic=False),
+            Recall(None),
+        )
+    assert len(calls) == 1 and "ref1" not in calls[0]
+    assert result["status"] == "answered"
+    assert result["subanswers"][1]["trace"]["entities"] == ["NORM"]

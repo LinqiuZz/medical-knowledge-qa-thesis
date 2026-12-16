@@ -27,6 +27,25 @@ def choice(prompt, options):
     return {"type": "choice", "instructions": prompt, "criteria": options}
 
 
+def validated_choices(data, questions):
+    """Validate a whole closed-choice batch before applying any selection."""
+    answers = data["answers"]
+    if not isinstance(answers, dict) or answers.keys() != questions.keys():
+        raise ValueError("unexpected answer keys")
+    selected = {}
+    for name, spec in questions.items():
+        item = answers[name]
+        if item["type"] != "choice" or item["choice"] not in spec["criteria"]:
+            raise ValueError("invalid choice")
+        confidence = item["confidence"]
+        if type(confidence) not in (int, float) or not 0 <= confidence <= 1:
+            raise ValueError("invalid confidence")
+        if confidence < 0.70:
+            return None
+        selected[name] = item["choice"]
+    return selected
+
+
 def propose(q, units, catalogue, trial=None):
     plans = [scope(unit, catalogue) for unit in units]
     if q.decision != "jev":
@@ -61,7 +80,7 @@ def propose(q, units, catalogue, trial=None):
             questions[f"role{i}_{j}"] = choice(
                 f"Role of occurrence {j} in unit {i}, respecting negation.", ROLES
             )
-        if i and REF.search(units[i]):
+        if i and not p["named_term"] and REF.search(units[i]):
             questions[f"ref{i}"] = choice(
                 f"Antecedent for unit {i}",
                 {"clarify": "ambiguous", **{f"unit{k}": f"unit {k}" for k in range(i)}},
@@ -93,20 +112,9 @@ def propose(q, units, catalogue, trial=None):
             )
             response.raise_for_status()
             data = response.json()
-        answers = data["answers"]
-        if set(answers) != set(questions):
-            raise ValueError
-        selected = {}
-        for name, spec in questions.items():
-            a = answers[name]
-            if a["type"] != "choice" or a["choice"] not in spec["criteria"]:
-                raise ValueError
-            if (
-                type(a["confidence"]) not in (float, int)
-                or not 0.70 <= a["confidence"] <= 1
-            ):
-                return fallback("jev_low_confidence")
-            selected[name] = a["choice"]
+        selected = validated_choices(data, questions)
+        if selected is None:
+            return fallback("jev_low_confidence")
     except (ValueError, KeyError, TypeError, httpx.HTTPError):
         return fallback("jev_unavailable")
     for i, p in enumerate(plans):

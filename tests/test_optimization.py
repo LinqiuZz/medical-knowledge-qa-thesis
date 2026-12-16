@@ -38,3 +38,23 @@ def test_swapped_direct_references_are_detected():
     assert metrics["wrong_citation"]["count"] == 2
     assert metrics["strict_whole"]["count"] == 0
     assert not row["path_ok"]
+
+
+def test_correct_direct_references_do_not_hide_broken_chain():
+    labels = read(BASE / "retrieval100.units.json")
+    direct = [
+        {
+            "status": "answered",
+            "targets": g["targets"],
+            "direct": g["gold"],
+            "eligible": g["gold"],
+        }
+        for g in labels["H13"]
+    ]
+    row = {"id": "H13", "units": direct, "ok": True}
+    broken = units([row], labels)
+    assert row["units_ok"] and not row["path_ok"]
+    assert broken["strict_whole"]["count"] == broken["path_complete"]["count"] == 0
+    direct[1].update(depends_on=1, context=direct[0]["direct"])
+    intact = units([row], labels)
+    assert intact["strict_whole"]["count"] == intact["path_complete"]["count"] == 1

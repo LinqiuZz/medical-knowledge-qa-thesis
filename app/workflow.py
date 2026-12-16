@@ -171,6 +171,18 @@ def prepare(s: State, runtime: Runtime[Services]):
         if context and q.reply_to:
             ambiguous = False
     role_plan = {**s["plans"][index], "planner": s["planner"]}
+    excluded = entity_roles.excluded_entities(role_plan)
+    explicit = [entity for entity in explicit if entity not in excluded]
+    if not index and len(s["units"]) == 1 and not q.reply_to:
+        context = q.context_entity
+        ambiguous = False
+    if role_plan["named_term"]:
+        # An appositive such as "NORM这个缩写" names its own subject.
+        context = None
+        ambiguous = False
+    elif context in excluded:
+        context = None
+        ambiguous = not role_plan["targets"]
     with store.database() as db:
         evidence = store.snapshot(db)[2]
     if index and not prior_ordinal:
@@ -181,9 +193,6 @@ def prepare(s: State, runtime: Runtime[Services]):
             ambiguous = False
     elif context and not role_plan["targets"]:
         role_plan.update(reference=context, targets=[context])
-    if not index and len(s["units"]) == 1 and not q.reply_to:
-        context = q.context_entity
-        ambiguous = False
     entity_roles.inferred_target(role_plan, evidence)
     sources = role_plan.get("context_sources", [])
     ambiguous = ambiguous or role_plan["ambiguous"]

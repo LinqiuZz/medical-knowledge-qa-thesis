@@ -105,7 +105,9 @@ def parse(q, catalogue, evidence, vocabulary):
         and not re.search(r"区别|比较", q.question)
     ):
         ids.remove("LEAD")
-    if q.context_entity:
+    if q.context_entity and q.context_entity not in entity_roles.excluded_entities(
+        roles
+    ):
         if q.context_entity not in catalogue:
             raise HTTPException(422, "上下文实体不存在或已下架")
         if q.context_entity not in ids and not (

@@ -44,11 +44,15 @@ def inputs():
     return original, independent
 
 
-seed=frozen_database
+seed = frozen_database
 
 
 def ratio(num, den):
     return {"count": num, "total": den, "rate": round(num / den, 4) if den else None}
+
+
+def strict_pass(row):
+    return row["ok"] and row.get("units_ok", True) and row.get("path_ok", True)
 
 
 def units(rows, labels):
@@ -96,9 +100,7 @@ def units(rows, labels):
         "wrong_citation": ratio(wrong, total),
         "path_complete": ratio(linked, paths),
         "false_clarify": ratio(false_clarify, answered),
-        "strict_whole": ratio(
-            sum(r["ok"] and r.get("units_ok", True) for r in rows), len(rows)
-        ),
+        "strict_whole": ratio(sum(map(strict_pass, rows)), len(rows)),
     }
 
 
@@ -201,7 +203,7 @@ def main():
             if name == "optimized" and args.diagnosis:
                 compare(out, args.diagnosis, baseline, report)
             for r in report["rows"]:
-                if r["ok"] and r.get("units_ok", True) and r.get("path_ok", True):
+                if strict_pass(r):
                     continue
                 reasons = [
                     k

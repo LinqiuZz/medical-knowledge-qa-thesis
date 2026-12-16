@@ -4,7 +4,7 @@ import re
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-from . import chain, store
+from . import chain, entity_roles, store
 from .planning import Gap, parse
 from .recall import collect
 from .terms import norm
@@ -115,9 +115,9 @@ def retrieve(q, recall, trace):
             intent == "related" and paths.get(c["id"])
         )
 
-    excluded = {
-        m["entity_id"] for m in q._plan.get("mentions", []) if m["role"] == "excluded"
-    } - wanted
+    # A new attribute can independently resolve to the same subject (e.g. a
+    # Holter diary after excluding duration). Stale context is filtered before parse.
+    excluded = entity_roles.excluded_entities(q._plan) - wanted
     ranked = sorted(
         (c for c in candidates if relevant(c) and c["entities"][0] not in excluded),
         key=affinity,
