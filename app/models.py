@@ -1,3 +1,4 @@
+import os
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -5,6 +6,7 @@ from pydantic import (
     ConfigDict,
     Field,
     HttpUrl,
+    PrivateAttr,
     StringConstraints,
     model_validator,
 )
@@ -84,11 +86,14 @@ class Review(Model):
 
 
 class Question(Model):
+    _plan: dict = PrivateAttr(default_factory=dict)
     question: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
     ]
     mode: Mode = "auto"
-    decision: Literal["local", "jev"] = "local"
+    decision: Literal["local", "jev"] = Field(
+        default_factory=lambda: "jev" if os.getenv("ECG_ONLINE") == "1" else "local"
+    )
     generator: Literal["extract", "ollama", "lora"] = "extract"
     reviewer: Literal["none", "dsh"] = "none"
     context_entity: Key | None = None

@@ -94,7 +94,7 @@ def health(request: Request):
 
 @app.post("/api/qa", tags=["问答"])
 def qa(q: Question, request: Request):
-    """mode 为 rag、sag 或 auto。auto + decision=jev 在配置密钥后会向 TypeSafe 发送该问题。"""
+    """decision=jev（ECG_ONLINE=1 时默认）会在配置密钥后向 TypeSafe 发送问题和候选实体。指定 local 可关闭。"""
     return answer(q, request.app.state.graph)
 
 

@@ -1,0 +1,129 @@
+import pytest
+
+from app import store, workflow
+from app.models import Question
+
+
+@pytest.fixture
+def ask(tmp_path, monkeypatch):
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "seed.db"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "full")
+    store.init()
+
+    def run(question, **options):
+        return workflow.answer(
+            Question(question=question, mode="rag", candidate_limit=4, **options), None
+        )
+
+    return run
+
+
+@pytest.mark.parametrize(
+    "question,expected",
+    [
+        ("先不讲QT间期，只解释QRS的含义", ["medline.3"]),
+        ("SR和NORM里只解释NORM", ["ptbxl.1"]),
+        ("说到窦房结时提的SR标签什么意思？", ["ptbxl.2"]),
+        ("不问QRS定义，LVOLT这个标注指什么？", ["ptbxl.3"]),
+        ("不是问日记，Holter本身的中文名是什么？", ["xmu.1"]),
+        ("NORM、SR以及LVOLT分别怎么翻译？", ["ptbxl.1", "ptbxl.2", "ptbxl.3"]),
+        ("SR的意思是什么，窦房结又是啥？", ["ptbxl.2", "medline_rhythm.1"]),
+        ("12导联得贴几个电极呀", ["borders.1"]),
+        ("E K G到底看啥的", ["medline.1"]),
+        ("心电伪叉怎么来的", ["ishne_hrs.1"]),
+        ("霍尔特检查是啥呀", ["xmu.1"]),
+        (
+            "QT间期从哪个波群开始？这个波群反映哪里的电活动？",
+            ["liberty.1", "medline.3"],
+        ),
+        (
+            "普通和动态心电图哪个记录更久？做后者时为什么记录不适时间？",
+            ["btch.1", "nhsa.1"],
+        ),
+        (
+            "静息和动态心电图在记录时间上有什么区别？后者还有什么英文名？",
+            ["btch.1", "xmu.1"],
+        ),
+        (
+            "SR是哪个心律的缩写？这一心律的自然起搏点是什么？",
+            ["ptbxl.2", "medline_rhythm.1"],
+        ),
+    ],
+)
+def test_direct_per_unit(ask, question, expected):
+    result = ask(question)
+    assert result["status"] == "answered"
+    lookup = {
+        c["id"]: c["source"] + "." + c["id"].split(".")[-1] for c in result["citations"]
+    }
+    units = result.get("subanswers", [result])
+    assert [
+        [lookup[p] for claim in u["claims"] for p in claim["citations"]] for u in units
+    ] == [[e] for e in expected]
+
+
+@pytest.mark.parametrize(
+    "question,status",
+    [
+        ("这两个里面那个是什么意思？", "clarify"),
+        ("它指什么？", "clarify"),
+        ("P波和QRS中哪个是那个？", "clarify"),
+        ("QT间期的正常值是多少？", "insufficient"),
+        ("十二导联的单个电极重量是多少？", "insufficient"),
+        ("不问SR，只问NORM的标注人数是多少？", "insufficient"),
+        ("不问导联，我现在胸痛怎么办？", "urgent"),
+        ("只解释QRS，我该吃什么药？", "clinical"),
+    ],
+)
+def test_scope_boundaries(ask, question, status):
+    result = ask(question)
+    assert result["status"] == status and not result["claims"]
+
+
+def test_failed_antecedent(ask):
+    result = ask("QT的价格是多少？这个波群反映什么？")
+    assert not result["claims"]
+
+
+def test_final_exclusion(ask):
+    result = ask("请解释SR，不问NORM")
+    assert result["trace"]["entities"] == ["SR"] and result["status"] == "answered"
+    assert [m["role"] for m in result["trace"]["roles"]] == ["target", "excluded"]
+
+
+def test_close_spelling_is_not_a_replacement(ask):
+    result = ask("心电伪擦是什么？")
+    assert result["status"] == "clarify" and not result["citations"]
+    assert "ARTIFACT" in result["trace"]["candidate_entities"]
+
+
+def test_unknown_label_is_not_a_definition(ask):
+    assert not ask("XYZZ标签的含义是什么")["claims"]
+
+
+def test_unknown_parallel_member(ask):
+    r = ask("SR和XYZZ分别是什么意思？")
+    assert r["status"] == "partial"
+    assert [u["status"] for u in r["subanswers"]] == ["answered", "insufficient"]
+
+
+def test_comparison_not_distributed(ask):
+    result = ask("请比较Holter和普通心电图的区别")
+    assert "subanswers" not in result and result["status"] == "answered"
+
+
+def test_parallel_definitions_use_catalogue():
+    from app.compound import split_question
+
+    catalogue = {"A": {"aliases": ["心房颤动"]}, "B": {"aliases": ["心房扑动"]}}
+    assert split_question("心房颤动和心房扑动分别是什么", catalogue) == [
+        "心房颤动是什么",
+        "心房扑动是什么",
+    ]
+
+
+def test_parallel_predicate_with_which(ask):
+    r = ask("P 波和 QRS，各反映的是哪个心腔的电活动？")
+    assert [u["trace"]["entities"] for u in r["subanswers"]] == [["PW"], ["QRS"]]
+    assert r["status"] == "answered"
+    assert ask("P波和QRS哪个是什么意思？")["status"] == "clarify"

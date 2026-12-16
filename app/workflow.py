@@ -1,6 +1,5 @@
 """Request-scoped LangGraph orchestration for both FastAPI QA endpoints."""
 
-import re
 from dataclasses import dataclass
 from time import perf_counter
 from typing import TypedDict
@@ -10,11 +9,12 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langsmith import tracing_context
 
-from . import qa, store
-from .compound import context_for, split_question
+from . import jev, planning, qa, store
+from .compound import split_question
 from .decision import boundary
 from .graph import GraphUnavailable, KnowledgeGraph
 from .models import Question
+from .retrieval import experiment
 from .review import EvidenceReview, for_request
 
 
@@ -25,14 +25,14 @@ class Services:
 
 
 class State(TypedDict, total=False):
+    plans: list[dict]
+    planner: dict
     question: Question
     start: float
     catalogue: dict
     units: list[str]
-    previous: list[str]
     parts: list[dict]
     current: Question
-    explicit: list[str]
     context_sources: list[str]
     result: dict
     response: dict
@@ -52,58 +52,40 @@ def plan(s: State):
         catalogue = store.snapshot(db)[1]
     if q.context_entity and q.context_entity not in catalogue:
         raise HTTPException(422, "上下文实体不存在或已下架")
-    units = split_question(q.question, catalogue)
+    normalized = planning.normalize(q.question, catalogue)
+    units = split_question(normalized, catalogue)
     if len(units) > 8:
         return {
             "response": qa._gap("clarify", "一次最多可核对八个子问，请分两次提问。")
         }
-    return {"units": units, "catalogue": catalogue, "previous": [], "parts": []}
+    plans, planner = jev.propose(q, units, catalogue, experiment.get())
+    return {
+        "units": units,
+        "plans": plans,
+        "planner": planner,
+        "catalogue": catalogue,
+        "parts": [],
+    }
 
 
 def prepare(s: State):
     q = s["question"]
-    if len(s["units"]) == 1:
-        return {"current": q, "explicit": [], "result": {}}
     index = len(s["parts"])
     text = s["units"][index]
-    explicit, context, ambiguous = context_for(
-        text, s["previous"], q.context_entity, s["catalogue"]
-    )
-    if not index and not explicit:
-        context = q.context_entity
-    sources = []
-    if index and ("所属的检查" in text or re.match(r"^分别(?:反映|代表)", text)):
-        prior = s["parts"][-1]
-        direct = {pid for c in prior["claims"] for pid in c["citations"]}
-        with store.database() as db:
-            evidence = store.cards(store.published(db))
-        relations = [
-            (r, pid)
-            for pid in direct
-            if pid in evidence
-            for r in evidence[pid]["relations"]
-        ]
-        if "所属的检查" in text:
-            relations = [
-                (r, pid)
-                for r, pid in relations
-                if r["object"] in s["previous"]
-                and s["catalogue"].get(r["subject"], {}).get("kind") == "检查"
-            ]
-        else:
-            relations = [
-                (r, pid)
-                for r, pid in relations
-                if r["subject"] in s["previous"]
-                and s["catalogue"].get(r["object"], {}).get("kind") == "波形"
-            ]
-            if relations:
-                text = "这些波形" + text
-        parents = {r["subject"] for r, _ in relations}
-        ambiguous = len(parents) != 1
-        if not ambiguous:
-            context = parents.pop()
-            sources = sorted({pid for _, pid in relations})
+    plan = {**s["plans"][index], "planner": s["planner"]}
+    with store.database() as db:
+        evidence = store.snapshot(db)[2]
+    history = s["parts"][: plan.get("antecedent", index) + 1]
+    planning.follow(plan, history, s["catalogue"], evidence)
+    if not index and q.context_entity:
+        plan["reference"] = q.context_entity
+        if not plan["targets"]:
+            plan["targets"] = [q.context_entity]
+        elif plan["intent"] == "comparison" and q.context_entity not in plan["targets"]:
+            plan["targets"].insert(0, q.context_entity)
+    planning.inferred_target(plan, evidence)
+    context = plan.get("reference")
+    sources = plan.get("context_sources", [])
     used = {
         pid for p in s["parts"] for claim in p["claims"] for pid in claim["citations"]
     }
@@ -115,14 +97,13 @@ def prepare(s: State):
             "limit": max(1, q.limit - len(used) - reserved),
         }
     )
-    return {
-        "explicit": explicit,
-        "context_sources": sources,
-        "current": current,
-        "result": qa._gap("clarify", "请补充这个子问所指的具体术语。")
-        if ambiguous
-        else {},
-    }
+    current._plan = plan
+    result = {}
+    if plan.get("missing_context"):
+        result = qa._gap("insufficient", "上一问没有足够的已发布依据支持这次追问。")
+    elif plan["ambiguous"]:
+        result = qa._gap("clarify", "请补充这个子问所指的具体术语。")
+    return {"context_sources": sources, "current": current, "result": result}
 
 
 def retrieve(s: State, runtime: Runtime[Services]):
@@ -189,6 +170,13 @@ def retry(s: State, runtime: Runtime[Services]):
 
 def collect(s: State):
     item = s["result"]
+    plan = s["current"]._plan
+    item["trace"]["roles"] = plan["mentions"]
+    item["trace"]["planner"] = plan["planner"]
+    item["trace"]["target_entities"] = plan["targets"] or item["trace"]["entities"]
+    item["trace"]["candidate_entities"] = plan["candidates"]
+    if plan.get("depends_on"):
+        item["trace"].update(depends_on=plan["depends_on"], reference=plan["reference"])
     if len(s["units"]) == 1:
         return {"response": item}
     sub_id = len(s["parts"]) + 1
@@ -196,14 +184,7 @@ def collect(s: State):
         item["trace"]["context_sources"] = s["context_sources"]
     for claim in item["claims"]:
         claim["subquestion_id"] = sub_id
-    current = s["current"]
-    previous = s["explicit"] or (
-        [current.context_entity]
-        if current.context_entity
-        else item["trace"]["entities"]
-    )
     return {
-        "previous": list(dict.fromkeys(previous)),
         "parts": [
             *s["parts"],
             {"id": sub_id, "question": s["units"][sub_id - 1], **item},

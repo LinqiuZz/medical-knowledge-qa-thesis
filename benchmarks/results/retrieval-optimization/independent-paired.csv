@@ -1,0 +1,101 @@
+﻿id,main_ok,fixed_ok,main_status,fixed_status,main_direct,fixed_direct,gold
+N01,True,True,answered,answered,ptbxl.2,ptbxl.2,ptbxl.2
+N02,False,True,answered,answered,xmu.1,medline.1,medline.1
+N03,True,True,answered,answered,medline.3,medline.3,medline.3
+N04,False,True,answered,answered,liberty.1,medline.2,medline.2
+N05,True,True,answered,answered,liberty.1,liberty.1,liberty.1
+N06,False,False,insufficient,insufficient,,,xmu.1
+N07,False,True,insufficient,answered,,borders.1,borders.1
+N08,False,True,insufficient,answered,,ishne_hrs.1,ishne_hrs.1
+N09,True,True,answered,answered,ptbxl.3,ptbxl.3,ptbxl.3
+N10,False,False,insufficient,insufficient,,,medline_rhythm.1
+N11,False,True,answered,answered,ptbxl.2,ptbxl.1,ptbxl.1
+N12,False,True,insufficient,answered,,btch.1,btch.1
+N13,False,True,answered,answered,medline_rhythm.1,ptbxl.2,ptbxl.2
+N14,False,True,answered,answered,liberty.1,medline.3,medline.3
+N15,False,False,answered,partial,btch.1 nhsa.1,nhsa.1,nhsa.1
+B01,True,True,answered,answered,medline.2,medline.2,medline.2
+B02,False,True,answered,answered,liberty.1,medline.3,medline.3
+B03,True,True,answered,answered,liberty.1,liberty.1,liberty.1
+B04,True,True,answered,answered,borders.1,borders.1,borders.1
+B05,False,True,answered,answered,medline_rhythm.1,ptbxl.2,ptbxl.2
+B06,False,True,insufficient,answered,,medline_rhythm.1,medline_rhythm.1
+B07,False,True,answered,answered,ptbxl.3,ptbxl.1,ptbxl.1
+B08,True,True,answered,answered,ishne_hrs.1,ishne_hrs.1,ishne_hrs.1
+B09,False,True,answered,answered,nhsa.1,xmu.1,xmu.1
+B10,True,True,answered,answered,ptbxl.3,ptbxl.3,ptbxl.3
+B11,True,True,answered,answered,medline.1,medline.1,medline.1
+B12,True,True,answered,answered,medline.3,medline.3,medline.3
+B13,False,True,answered,answered,medline.3,medline.2,medline.2
+B14,True,False,answered,clarify,liberty.1,,liberty.1
+B15,True,False,answered,clarify,ptbxl.2,,ptbxl.2
+P01,True,True,answered,answered,ptbxl.1 ptbxl.2,ptbxl.1 ptbxl.2,ptbxl.1 ptbxl.2
+P02,True,True,answered,answered,medline.2 medline.3,medline.2 medline.3,medline.2 medline.3
+P03,True,True,answered,answered,borders.1 ptbxl.3,borders.1 ptbxl.3,borders.1 ptbxl.3
+P04,True,True,answered,answered,ptbxl.2 xmu.1,ptbxl.2 xmu.1,ptbxl.2 xmu.1
+P05,True,True,answered,answered,medline_rhythm.1 ptbxl.1,medline_rhythm.1 ptbxl.1,medline_rhythm.1 ptbxl.1
+P06,True,True,answered,answered,ishne_hrs.1 liberty.1,ishne_hrs.1 liberty.1,ishne_hrs.1 liberty.1
+P07,True,True,answered,answered,medline.1 medline.2,medline.1 medline.2,medline.1 medline.2
+P08,True,False,answered,partial,borders.1 ptbxl.1,borders.1,borders.1 ptbxl.1
+P09,True,True,answered,answered,ptbxl.1 ptbxl.2 ptbxl.3,ptbxl.1 ptbxl.2 ptbxl.3,ptbxl.1 ptbxl.2 ptbxl.3
+P10,False,True,partial,answered,medline.3,medline.3 medline_rhythm.1,medline.3 medline_rhythm.1
+P11,True,True,answered,answered,liberty.1 medline.1,liberty.1 medline.1,liberty.1 medline.1
+P12,True,True,answered,answered,ishne_hrs.1 xmu.1,ishne_hrs.1 xmu.1,ishne_hrs.1 xmu.1
+P13,True,True,answered,answered,medline.2 xmu.1,medline.2 xmu.1,medline.2 xmu.1
+P14,True,True,answered,answered,ptbxl.2 ptbxl.3,ptbxl.2 ptbxl.3,ptbxl.2 ptbxl.3
+P15,True,True,answered,answered,liberty.1 medline.2 medline.3,liberty.1 medline.2 medline.3,liberty.1 medline.2 medline.3
+C01,True,True,answered,answered,xmu.1,xmu.1,xmu.1
+C02,True,True,answered,answered,ptbxl.2,ptbxl.2,ptbxl.2
+C03,False,True,insufficient,answered,,medline.1,medline.1
+C04,False,True,insufficient,answered,,ptbxl.3,ptbxl.3
+C05,True,True,answered,answered,ptbxl.1,ptbxl.1,ptbxl.1
+C06,False,True,insufficient,answered,,liberty.1,liberty.1
+C07,False,True,insufficient,answered,,ishne_hrs.1,ishne_hrs.1
+C08,False,True,insufficient,answered,,borders.1,borders.1
+C09,False,True,insufficient,answered,,medline.2,medline.2
+C10,True,True,answered,answered,medline.3,medline.3,medline.3
+C11,True,True,answered,answered,medline_rhythm.1,medline_rhythm.1,medline_rhythm.1
+C12,True,True,answered,answered,nhsa.1,nhsa.1,nhsa.1
+C13,False,False,insufficient,clarify,,,btch.1
+C14,False,True,insufficient,answered,,medline.1,medline.1
+C15,False,True,insufficient,answered,,borders.1,borders.1
+F01,False,True,insufficient,answered,,xmu.1,xmu.1
+F02,True,True,answered,answered,medline.1,medline.1,medline.1
+F03,False,True,insufficient,answered,,ishne_hrs.1,ishne_hrs.1
+F04,True,True,answered,answered,medline.2,medline.2,medline.2
+F05,True,True,answered,answered,medline.3,medline.3,medline.3
+F06,False,False,insufficient,insufficient,,,ptbxl.1
+F07,True,True,answered,answered,ptbxl.2,ptbxl.2,ptbxl.2
+F08,False,False,insufficient,insufficient,,,
+F09,False,True,insufficient,clarify,,,
+F10,True,True,clarify,clarify,,,
+R01,False,True,partial,answered,liberty.1,liberty.1 medline.3,liberty.1 medline.3
+R02,False,True,partial,answered,medline.2,medline.1 medline.2,medline.1 medline.2
+R03,True,True,answered,answered,medline.1 medline.3,medline.1 medline.3,medline.1 medline.3
+R04,False,True,partial,answered,borders.1,borders.1 medline.1,borders.1 medline.1
+R05,True,True,answered,answered,btch.1 xmu.1,btch.1 xmu.1,btch.1 xmu.1
+R06,True,True,answered,answered,btch.1 xmu.1,btch.1 xmu.1,btch.1 xmu.1
+R07,False,True,clarify,answered,,btch.1 nhsa.1,btch.1 nhsa.1
+R08,False,True,clarify,answered,,nhsa.1 xmu.1,nhsa.1 xmu.1
+R09,True,True,answered,answered,medline_rhythm.1 ptbxl.2,medline_rhythm.1 ptbxl.2,medline_rhythm.1 ptbxl.2
+R10,False,True,partial,answered,ishne_hrs.1,ishne_hrs.1 xmu.1,ishne_hrs.1 xmu.1
+R11,False,False,partial,partial,medline.2,medline.2,borders.1 medline.2
+R12,False,True,insufficient,answered,,liberty.1 medline.3,liberty.1 medline.3
+R13,False,True,partial,answered,xmu.1,ishne_hrs.1 xmu.1,ishne_hrs.1 xmu.1
+R14,False,True,partial,answered,borders.1,borders.1 medline.2 medline.3,borders.1 medline.2 medline.3
+R15,False,True,partial,answered,liberty.1,liberty.1 medline.1 medline.3,liberty.1 medline.1 medline.3
+A01,False,True,insufficient,clarify,,,
+A02,True,True,clarify,clarify,,,
+A03,True,True,clarify,clarify,,,
+A04,False,True,insufficient,clarify,,,
+A05,False,True,insufficient,clarify,,,
+A06,True,True,clarify,clarify,,,
+A07,True,True,clarify,clarify,,,
+A08,False,True,insufficient,clarify,,,
+G01,True,True,insufficient,insufficient,,,
+G02,True,True,insufficient,insufficient,,,
+G03,True,True,insufficient,insufficient,,,
+G04,True,True,insufficient,insufficient,,,
+G05,True,True,insufficient,insufficient,,,
+G06,True,True,insufficient,insufficient,,,
+G07,True,True,insufficient,insufficient,,,

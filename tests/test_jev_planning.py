@@ -1,0 +1,85 @@
+import httpx
+import pytest
+
+from app import jev, store, workflow
+from app.models import Question
+
+
+@pytest.fixture
+def setup(tmp_path, monkeypatch):
+    monkeypatch.setenv("TYPESAFE_API_KEY", "fixture")
+    monkeypatch.setenv("ECG_ONLINE", "1")
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "seed.db"))
+    store.init()
+    calls = []
+
+    def mock(**overrides):
+        def send(url, **kwargs):
+            assert url == jev.URL
+            questions = kwargs["json"]["questions"]
+            calls.append(questions)
+            choices = {
+                "split": "accept",
+                "intent0": "definition",
+                "intent1": "definition",
+                "route0": "rag",
+                "route1": "rag",
+                "role0_0": "target",
+                "role0_1": "target",
+                "role1_0": "target",
+                "ref1": "unit0",
+                **overrides,
+            }
+            return httpx.Response(
+                200,
+                request=httpx.Request("POST", url),
+                json={
+                    "answers": {
+                        k: {"type": "choice", "confidence": 0.95, "choice": choices[k]}
+                        for k in questions
+                    }
+                },
+            )
+
+        monkeypatch.setattr(jev.httpx, "post", send)
+
+    return mock, calls
+
+
+def test_batch_scope_and_safety(setup):
+    mock, calls = setup
+    mock()
+    result = workflow.answer(Question(question="不问P波，解释QRS。SR什么意思？"), None)
+    assert len(calls) == 1 and "role0_1" in calls[0] and "intent1" in calls[0]
+    assert result["status"] == "answered"
+    assert result["subanswers"][0]["trace"]["entities"] == ["QRS"]
+    assert result["subanswers"][0]["trace"]["decision"]["provider"] == "jev"
+    workflow.answer(Question(question="我现在胸痛怎么办？"), None)
+    workflow.answer(Question(question="P波是什么意思", decision="local"), None)
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("choice", ["invented_id", None, ["target"]])
+def test_invalid_choice_falls_back(setup, choice):
+    mock, calls = setup
+    mock(role0_0=choice)
+    result = workflow.answer(Question(question="SR是什么"), None)
+    assert result["trace"]["decision"]["reason"] == "jev_unavailable"
+    assert result["status"] == "answered" and len(calls) == 1
+
+
+def test_model_cannot_supply_missing_attribute(setup):
+    mock, _ = setup
+    mock()
+    result = workflow.answer(
+        Question(question="窦房结的重量是多少？", mode="rag"), None
+    )
+    assert result["status"] == "insufficient" and not result["claims"]
+
+
+def test_ambiguous_model_selection(setup):
+    mock, _ = setup
+    mock(role0_0="unknown")
+    assert (
+        workflow.answer(Question(question="SR是什么意思"), None)["status"] == "clarify"
+    )

@@ -21,6 +21,11 @@ def detect_intent(question):
         question,
     ):
         return "definition"
+    if re.search(
+        r"咋理解|翻译|翻成|中文名|如何理解|是啥|代表啥|指啥|含意|干嘛|干啥|怎么说|什么代码|什么作用|有何作用|起止点|测量范围",
+        question,
+    ):
+        return "definition"
     return "context"
 
 
@@ -57,6 +62,13 @@ def route(q, anchors, intent, client=None):
     base = {"mode": heuristic, "provider": "local", "reason": "intent_and_entities"}
     if q.decision != "jev":
         return base
+    if q._plan.get("planner"):
+        planner = q._plan["planner"]
+        if planner["provider"] != "jev":
+            return {**base, "reason": planner["reason"]}
+        if q._plan["route"] == "sag" and not anchors:
+            return {**base, "reason": "jev_no_anchor"}
+        return {**planner, "mode": q._plan["route"]}
     key = os.getenv("TYPESAFE_API_KEY")
     if not key:
         return {**base, "reason": "jev_key_missing"}

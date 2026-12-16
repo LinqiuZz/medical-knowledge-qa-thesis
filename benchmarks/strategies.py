@@ -12,6 +12,46 @@ from app.decision import route
 from app.graph import KnowledgeGraph
 
 METHODS = ["bm25", "wemm", "hybrid", "graph", "post", "adaptive", "pre"]
+MOARK = "https://api.moark.com/v1"
+ENDPOINTS = {
+    "wemm": ("WEMM", "embeddings"),
+    "qwen": ("QWEN_RERANK", "rerank"),
+    "lingshu": ("LINGSHU", "chat/completions"),
+}
+
+
+def endpoint(provider):
+    prefix, path = ENDPOINTS[provider]
+    url = os.getenv(prefix + "_URL")
+    if url:
+        return url, os.getenv(prefix + "_KEY")
+    base = os.getenv("MOARK_BASE_URL", MOARK).rstrip("/")
+    if base != MOARK:
+        raise ValueError("Use per-provider credentials for a custom gateway")
+    if not os.getenv("MOARK_API_KEY"):
+        raise RuntimeError(f"Configure MOARK_API_KEY or {prefix}_URL")
+    return f"{base}/{path}", os.environ["MOARK_API_KEY"]
+
+
+def auth_headers(url, key):
+    headers = {"Authorization": "Bearer " + key} if key else {}
+    if url.startswith(MOARK + "/"):
+        headers["X-Failover-Enabled"] = "true"
+    return headers
+
+
+def model_name(provider):
+    if provider == "jev":
+        return os.getenv("JEV_MODEL", "jev-latest")
+    prefix, _ = ENDPOINTS[provider]
+    defaults = {
+        "wemm": "WeMM-Embedding-9B",
+        "qwen": "Qwen/Qwen3-Reranker-8B"
+        if os.getenv("QWEN_RERANK_URL")
+        else "Qwen3-Reranker-8B",
+        "lingshu": "Lingshu-32B",
+    }
+    return os.getenv(prefix + "_MODEL", defaults[provider])
 
 
 def fuse(*lists):
@@ -43,6 +83,7 @@ class Trial:
         if method not in METHODS:
             raise ValueError(method)
         self.method = method
+        self.expand_only = False
         self.graph = method in {"graph", "post", "pre", "adaptive"}
         self.vector_only = method == "wemm"
         self.vectors = None
@@ -52,6 +93,8 @@ class Trial:
         self.pool = set()
         self.eligible = set()
         self.calls = Counter()
+        self.usage = Counter()
+        self.failures = 0
         self.actions = []
         self.retries = 0
         self.degradations = []
@@ -61,9 +104,11 @@ class Trial:
     def services(self, articles):
         required = []
         if self.method != "bm25":
-            required += ["WEMM_URL", "WEMM_MODEL"]
-        if self.method in {"pre", "post", "adaptive"}:
-            required += ["QWEN_RERANK_URL"]
+            endpoint("wemm")
+            if os.getenv("WEMM_URL"):
+                required += ["WEMM_MODEL"]
+        if self.method in {"pre", "post", "adaptive"} and not self.expand_only:
+            endpoint("qwen")
         if self.graph:
             required += ["NEO4J_URI", "ECG_BENCH_GRAPH_WRITE"]
         if self.method == "adaptive":
@@ -96,18 +141,25 @@ class Trial:
                     graph.close()
 
     def post(self, provider, url, key, payload):
-        headers = {"Authorization": "Bearer " + key} if key else {}
+        headers = auth_headers(url, key)
         for attempt in range(2):
             self.calls[provider] += 1
             try:
                 response = self.client.post(url, json=payload, headers=headers)
                 response.raise_for_status()
-                return response.json()
+                body = response.json()
+                usage = body.get("usage") or {}
+                if usage:
+                    self.usage[provider] += usage.get("total_tokens") or sum(
+                        usage.get(k, 0) or 0 for k in ("input_tokens", "output_tokens")
+                    )
+                return body
             except (
                 httpx.TimeoutException,
                 httpx.ConnectError,
                 httpx.HTTPStatusError,
             ) as exc:
+                self.failures += 1
                 if attempt or (
                     isinstance(exc, httpx.HTTPStatusError)
                     and exc.response.status_code not in {429, 502, 503, 504}
@@ -119,9 +171,8 @@ class Trial:
     def embed(self, texts):
         data = self.post(
             "wemm",
-            os.environ["WEMM_URL"],
-            os.getenv("WEMM_KEY"),
-            {"model": os.environ["WEMM_MODEL"], "input": texts},
+            *endpoint("wemm"),
+            {"model": model_name("wemm"), "input": texts},
         )["data"]
         ordered(data, len(texts))
         return [
@@ -149,10 +200,9 @@ class Trial:
             return pool
         response = self.post(
             "qwen",
-            os.environ["QWEN_RERANK_URL"],
-            os.getenv("QWEN_RERANK_KEY"),
+            *endpoint("qwen"),
             {
-                "model": os.getenv("QWEN_RERANK_MODEL", "Qwen/Qwen3-Reranker-8B"),
+                "model": model_name("qwen"),
                 "query": q.question,
                 "documents": [cards[i]["summary"] for i in pool],
                 "top_n": len(pool),
@@ -166,6 +216,8 @@ class Trial:
     def use_graph(self, q, ids, intent):
         if self.method != "adaptive":
             return True
+        if q._plan.get("route"):
+            return q._plan["route"] == "sag"
         self.calls["jev"] += 1
         decision = route(
             q.model_copy(update={"mode": "auto", "decision": "jev"}),
@@ -219,6 +271,12 @@ class Trial:
         dense = [] if self.method == "bm25" else self.dense(q, evidence)
         paths = {r["id"]: r["paths"] for r in rows if r["id"] in evidence}
         pool = fuse(lexical, dense, paths)
+        self.channels = {
+            "bm25": lexical,
+            "vector": dense,
+            "graph": list(paths),
+            "fusion": pool.copy(),
+        }
         self.pool.update(pool)
         if self.method not in {"pre", "post", "adaptive"}:
             return pool, paths
@@ -285,6 +343,6 @@ class Trial:
                 return None, {}
             if action == "answer":
                 return pool, paths
-        if self.method != "pre":
+        if self.method != "pre" and not self.expand_only:
             pool = self.rerank(q, pool, evidence)
         return pool, paths

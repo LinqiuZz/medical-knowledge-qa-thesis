@@ -151,7 +151,7 @@ def _answer_one(q, graph, *, reviewer, compound=False):
         picked, trace["review"] = reviewer.select(q.question, context, picked)
         if not picked and trace["review"]["decision"] != "reject":
             return done("insufficient", "本次证据复核未完成，请稍后重试。")
-    detail = requested_detail(q.question)
+    detail = requested_detail(q._plan.get("query", q.question))
     if detail:
         picked = [
             c
@@ -161,10 +161,14 @@ def _answer_one(q, graph, *, reviewer, compound=False):
         if not picked:
             trace["gap"] = "attribute"
             return done("insufficient", "已发布资料缺少该属性的直接依据。")
+    if intent in {"definition", "context"} and len(wanted) > 1:
+        trace["gap"] = "ambiguous_targets"
+        return done("clarify", "请说明需要查询的目标，或分别提问。")
     single = intent == "definition" or (
         intent == "comparison" and picked and picked[0]["kind"] == "comparison"
     )
     picked = picked[: 1 if single else q.limit]
+    trace["selected_ids"] = [c["id"] for c in picked]
     if intent == "related" and re.search("哪[两二2]种波形", question):
         waveform_ids = {
             c["entities"][0]

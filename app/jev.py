@@ -1,0 +1,135 @@
+"""One System One call per question. Responses select from a closed vocabulary."""
+
+import os
+
+import httpx
+
+from .planning import REF, scope
+
+URL = "https://api.typesafe.ai/v1/systemone"
+INTENTS = {
+    "definition": "meaning, translation, function or attribute",
+    "comparison": "compare concepts",
+    "related": "related entities",
+    "procedure": "instructions",
+    "context": "other",
+}
+ROLES = {
+    "target": "requested subject",
+    "context": "background",
+    "excluded": "explicitly excluded",
+    "comparison": "comparison subject",
+    "unknown": "ambiguous",
+}
+
+
+def choice(prompt, options):
+    return {"type": "choice", "instructions": prompt, "criteria": options}
+
+
+def propose(q, units, catalogue, trial=None):
+    plans = [scope(unit, catalogue) for unit in units]
+    if q.decision != "jev":
+        return plans, {"provider": "local", "reason": "offline"}
+    key = os.getenv("TYPESAFE_API_KEY")
+
+    def fallback(reason):
+        if trial:
+            trial.degradations.append(reason)
+        return plans, {"provider": "local", "reason": reason}
+
+    if not key:
+        return fallback("jev_key_missing")
+    if sum(len(p["mentions"]) for p in plans) > 24:
+        return fallback("jev_budget")
+    questions = {
+        "split": choice(
+            "Check the proposed independent or dependent units.",
+            {"accept": "correct decomposition", "clarify": "ambiguous or incomplete"},
+        )
+    }
+    for i, p in enumerate(plans):
+        questions[f"intent{i}"] = choice(f"Intent of unit {i}", INTENTS)
+        questions[f"route{i}"] = choice(
+            f"Preferred retrieval for unit {i}",
+            {"rag": "direct evidence", "sag": "related concepts or comparison"},
+        )
+        for j, _ in enumerate(p["mentions"]):
+            questions[f"role{i}_{j}"] = choice(
+                f"Role of occurrence {j} in unit {i}, respecting negation.", ROLES
+            )
+        if i and REF.search(units[i]):
+            questions[f"ref{i}"] = choice(
+                f"Antecedent for unit {i}",
+                {"clarify": "ambiguous", **{f"unit{k}": f"unit {k}" for k in range(i)}},
+            )
+    payload = {
+        "model": os.getenv("JEV_MODEL", "jev-latest"),
+        "state": {
+            "question": q.question,
+            "context": q.context_entity,
+            "units": [
+                {
+                    "text": text,
+                    "mentions": [
+                        {k: m[k] for k in ("start", "end", "entity_id")}
+                        for m in p["mentions"]
+                    ],
+                }
+                for text, p in zip(units, plans, strict=True)
+            ],
+        },
+        "questions": questions,
+    }
+    try:
+        if trial:
+            data = trial.post("jev", URL, key, payload)
+        else:
+            response = httpx.post(
+                URL, json=payload, headers={"Authorization": "Bearer " + key}, timeout=6
+            )
+            response.raise_for_status()
+            data = response.json()
+        answers = data["answers"]
+        if set(answers) != set(questions):
+            raise ValueError
+        selected = {}
+        for name, spec in questions.items():
+            a = answers[name]
+            if a["type"] != "choice" or a["choice"] not in spec["criteria"]:
+                raise ValueError
+            if (
+                type(a["confidence"]) not in (float, int)
+                or not 0.70 <= a["confidence"] <= 1
+            ):
+                return fallback("jev_low_confidence")
+            selected[name] = a["choice"]
+    except (ValueError, KeyError, TypeError, httpx.HTTPError):
+        return fallback("jev_unavailable")
+    for i, p in enumerate(plans):
+        p["route"] = selected[f"route{i}"]
+        reference = selected.get(f"ref{i}")
+        if reference == "clarify" or selected["split"] == "clarify":
+            p["ambiguous"] = True
+        elif reference:
+            p["antecedent"] = int(reference[4:])
+        if not p["dimension"]:
+            p["intent"] = selected[f"intent{i}"]
+        for j, m in enumerate(p["mentions"]):
+            role = selected[f"role{i}_{j}"]
+            if m["role"] == "excluded":
+                continue
+            if role == "unknown":
+                p["ambiguous"] = True
+            m["role"] = role
+        ids = list(
+            dict.fromkeys(
+                m["entity_id"]
+                for m in p["mentions"]
+                if m["role"] in {"target", "comparison"}
+            )
+        )
+        if p["targets"] and not ids:
+            p["ambiguous"] = True
+        p["targets"] = ids
+    return plans, {"provider": "jev", "reason": "choice", "model": payload["model"]}

@@ -12,7 +12,7 @@ FORMAT_ONLY = re.compile(
     r"(?:请|要|希望|麻烦)?(?:各自|分别|逐条|逐项|各)?(?:用一句话)?(?:给出?|附上?|注明|标明|说明|回答|作答|解释)(?:各自的?|对应的?|原文|资料|参考|文献|相关)?(?:出处|来源|引用|依据|链接|一下)?$"
 )
 QUESTION_WORD = re.compile(
-    r"什么|为何|为什么|哪|多久|吗|如何|怎么|含义|意思|请解释|请说明"
+    r"什么|为何|为什么|哪|多久|吗|如何|怎么|含义|意思|请解释|请说明|是啥|指啥"
 )
 DISTRIBUTE = re.compile(r"分别|各自|各(?=是|指|代表|有|对应|反映|表示)")
 REFERENCE = re.compile(
@@ -54,11 +54,26 @@ def distribute(text, catalogue):
             text[a:b] + " " + predicate
             for (a, b, _), predicate in zip(spans, paired.groups(), strict=True)
         ]
-    if len(spans) < 2 or not DISTRIBUTE.search(text):
+    # Preserve unknown list members so coverage checks cannot drop a subquestion.
+    parallel = re.fullmatch(
+        r"(.+?)(?:分别|各自)(是什么|是什么意思|怎么翻译|指什么|代表什么)", text
+    )
+    if parallel and not re.search(r"比较|区别|排除|不问|只", text):
+        subjects = JOIN.split(parallel[1])
+        if len(subjects) > 1 and all(subjects):
+            return [subject + parallel[2] for subject in subjects]
+    if len(spans) < 2 or not (
+        DISTRIBUTE.search(text)
+        or re.search(r"是什么|是啥|什么意思|解释|含义|翻译|介绍", text)
+    ):
         return [text]
     if not all(JOIN.fullmatch(text[a[1] : b[0]]) for a, b in pairwise(spans)):
         return [text]
-    if re.search(r"比较|区别|不同|异同|差别|对比", text):
+    if re.search(
+        r"比较|区别|不同|异同|差别|对比|排除|不问|只|前者|后者|都懂|不用", text
+    ):
+        return [text]
+    if "哪个" in text and not DISTRIBUTE.search(text):
         return [text]
     before, after = text[: spans[0][0]], text[spans[-1][1] :]
     return [DISTRIBUTE.sub("", before + text[a:b] + after) for a, b, _ in spans]

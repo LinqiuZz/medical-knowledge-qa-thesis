@@ -10,10 +10,9 @@ from time import perf_counter
 from fastapi import HTTPException
 
 from . import store
-from .compound import REFERENCE
-from .decision import detect_intent, route
-from .focus import focus
+from .decision import route
 from .graph import GraphUnavailable
+from .planning import REF, scope
 
 # Only the offline experiment runner sets this. Never selected by request JSON.
 experiment = ContextVar("retrieval_experiment", default=None)
@@ -77,30 +76,31 @@ class Retrieval:
 def retrieve(q, graph, trace):
     with store.database() as db:
         articles, catalogue, evidence, vocabulary = store.snapshot(db)
-    ids, ambiguous = resolve(q.question, vocabulary)
+    plan = q._plan or scope(q.question, catalogue)
+    text = plan["query"]
+    explicit, ambiguous = resolve(text, vocabulary)
     if ambiguous:
         return Gap("clarify", "这个名称对应多个实体，请补充具体的检查或术语名称。")
-    if any(i not in catalogue for i in ids):
+    if any(i not in catalogue for i in explicit + plan["targets"]):
         return Gap("insufficient", "当前缺少这个具体术语的已发布资料。")
-    if q.context_entity:
-        if q.context_entity not in catalogue:
-            raise HTTPException(422, "上下文实体不存在或已下架")
-        if q.context_entity not in ids:
-            ids.append(q.context_entity)
-    intent = detect_intent(q.question)
-    dimension, required = focus(q.question)
-    if intent not in {"related", "comparison"} and dimension:
-        intent = dimension
+    ids = plan["targets"][:]
+    if not ids and not plan["mentions"]:
+        ids = explicit
+    intent = plan["intent"]
+    dimension, required = plan["dimension"], plan["required"]
+    trace.update(intent=intent, entities=ids)
+    if not ids and REF.search(text):
+        return Gap("clarify", "请补充所指的具体检查或术语。")
     if intent == "context" and re.search(
-        r"叫|名称|中文名|含意|指哪|指的|怎么理解|代表|表示|描述什么", q.question
+        r"叫|名称|中文名|含意|指哪|指的|怎么理解|代表|表示|描述什么", text
     ):
         intent = "definition"
     # Link a reverse lookup via a distinctive published term, e.g. 心室.
     if not ids and dimension:
-        lookup_text = norm(q.question)
+        lookup_text = norm(text)
         if (
             dimension == "procedure"
-            and "心电" in lookup_text
+            and re.search("心电|检查", lookup_text)
             and re.search("不适|症状|心慌", lookup_text)
         ):
             lookup_text += "症状记录"
@@ -122,13 +122,12 @@ def retrieve(q, graph, trace):
         }
         if len(anchors) == 1:
             ids = list(anchors)
-    if not ids and (REFERENCE.search(q.question) or "那个标签" in q.question):
-        return Gap("clarify", "你指的是哪一项检查或哪个术语？")
+    trace["intent"] = intent
     decision = route(q, ids, intent)
     mode = decision["mode"]
     trace.update(selected=mode, decision=decision, entities=ids)
     budget = q.candidate_limit
-    search_text = q.question
+    search_text = text
     for ident in ids:
         search_text += " " + " ".join(catalogue[ident]["aliases"])
     retrieval_start = perf_counter()
@@ -160,16 +159,26 @@ def retrieve(q, graph, trace):
         candidates, paths = trial.search(
             q, ids, intent, evidence, lexical, graphrows, graph
         )
+        trace["retrieved_by"] = trial.channels
+        trace["reranked"] = trial.reranked
         if candidates is None:
+            trace["evidence_filter"] = {
+                pid: "PLANNER_CLARIFY" for pid in trial.channels["fusion"]
+            }
             return Gap("clarify", "请补充具体的检查或术语名称。")
         ranking = {pid: i for i, pid in enumerate(candidates)}
     candidates = [evidence[pid] for pid in candidates if pid in evidence]
     trace["retrieval_ms"] = round((perf_counter() - retrieval_start) * 1000, 3)
     wanted = set(ids)
-    question = norm(q.question)
+    question = norm(text)
 
     def matches_terms(c):
-        return any(norm(t) in question for t in c["terms"] if norm(t))
+        generic = {"含义", "名称", "标签", "区别", "比较", "用途", "时间点"}
+        return any(
+            norm(t) in question
+            for t in c["terms"]
+            if norm(t) and (wanted or norm(t) not in generic)
+        )
 
     def affinity(c):
         anchors = wanted.intersection(c["entities"])
@@ -189,11 +198,29 @@ def retrieve(q, graph, trace):
             intent == "related" and paths.get(c["id"])
         )
 
-    ranked = sorted(filter(relevant, candidates), key=affinity, reverse=True)
+    excluded = {
+        m["entity_id"] for m in plan["mentions"] if m["role"] == "excluded"
+    } - wanted
+    ranked = sorted(
+        (c for c in candidates if relevant(c) and c["entities"][0] not in excluded),
+        key=affinity,
+        reverse=True,
+    )
+    if plan.get("linked"):
+        ranked = [
+            c
+            for c in ranked
+            if any(
+                {r["subject"], r["object"]} == {plan["reference"], c["entities"][0]}
+                for r in c["relations"]
+            )
+        ]
+    relevant_ids = {c["id"] for c in ranked}
     if trial and trial.reranked:
         ranked.sort(key=lambda c: ranking[c["id"]])
     if required and dimension == intent:
         ranked = [c for c in ranked if re.search(required, c["summary"])]
+    attribute_ids = {c["id"] for c in ranked}
     if intent == "related":
         # Use outgoing, cited relationships; for a waveform question constrain the neighbor type.
         ranked = [
@@ -214,6 +241,10 @@ def retrieve(q, graph, trace):
         ]
     elif intent == "comparison":
         if len(ids) < 2 and dimension != "comparison":
+            if trial:
+                trace["evidence_filter"] = {
+                    c["id"]: "MISSING_COMPARISON" for c in candidates
+                }
             return Gap("clarify", "想比较哪两个概念？请给出两个名称。")
         shared = [
             c
@@ -260,6 +291,25 @@ def retrieve(q, graph, trace):
         ]
 
     if trial:
+        eligible_ids = {c["id"] for c in ranked}
+        trace["evidence_filter"] = {
+            c["id"]: (
+                "eligible"
+                if c["id"] in eligible_ids
+                else "EXCLUDED"
+                if c["entities"][0] in excluded
+                else "ENTITY_OR_RELATION"
+                if c["id"] not in relevant_ids
+                else "ATTRIBUTE_MISMATCH"
+                if c["id"] not in attribute_ids
+                else "NON_ALIAS_TERM"
+                if intent == "context"
+                else "PRIMARY_ENTITY"
+                if intent == "definition" and c["kind"] == "definition"
+                else "INTENT_OR_COVERAGE"
+            )
+            for c in candidates
+        }
         trial.eligible.update(c["id"] for c in ranked)
     trace["candidates"] = {
         "budget": budget,
