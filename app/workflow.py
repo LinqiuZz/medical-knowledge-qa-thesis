@@ -1,7 +1,6 @@
 """Request-scoped LangGraph orchestration for both FastAPI QA endpoints."""
 
 import os
-import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from time import perf_counter
@@ -13,18 +12,17 @@ from langgraph.runtime import Runtime
 from langsmith import tracing_context
 
 from . import qa, store
-from .compound import REFERENCE, context_for, split_question
+from .compound import RELATION, context_for, needs_previous, split_question
 from .decision import boundary
 from .graph import GraphUnavailable, KnowledgeGraph
 from .models import Question
 from .review import EvidenceReview, for_request
 
 PARALLEL_ENV = "ECG_PARALLEL_SUBQUESTIONS"
-DEPENDENT_TEXT = re.compile(r"佩戴|检查时|检查当天|做这|该记录")
 
 
 def parallel_enabled():
-    return os.getenv(PARALLEL_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
+    return os.getenv(PARALLEL_ENV, "").strip() == "1"
 
 
 @dataclass
@@ -77,7 +75,7 @@ def _prepare_unit(q, units, catalogue, index, previous, parts):
     if not index and not explicit:
         context = q.context_entity
     sources = []
-    if index and ("所属的检查" in text or re.match(r"^分别(?:反映|代表)", text)):
+    if index and RELATION.search(text):
         prior = parts[-1]
         direct = {pid for c in prior["claims"] for pid in c["citations"]}
         with store.database() as db:
@@ -214,27 +212,39 @@ def retry(s: State, runtime: Runtime[Services]):
     }
 
 
+def _merge_part(parts, units, current, explicit, result, context_sources=None):
+    sub_id = len(parts) + 1
+    if context_sources:
+        result["trace"]["context_sources"] = context_sources
+    for claim in result["claims"]:
+        claim["subquestion_id"] = sub_id
+    previous = explicit or (
+        [current.context_entity]
+        if current.context_entity
+        else result["trace"]["entities"]
+    )
+    return list(dict.fromkeys(previous)), {
+        "id": sub_id,
+        "question": units[sub_id - 1],
+        **result,
+    }
+
+
 def collect(s: State):
     item = s["result"]
     if len(s["units"]) == 1:
         return {"response": item}
-    sub_id = len(s["parts"]) + 1
-    if s.get("context_sources"):
-        item["trace"]["context_sources"] = s["context_sources"]
-    for claim in item["claims"]:
-        claim["subquestion_id"] = sub_id
-    current = s["current"]
-    previous = s["explicit"] or (
-        [current.context_entity]
-        if current.context_entity
-        else item["trace"]["entities"]
+    previous, part = _merge_part(
+        s["parts"],
+        s["units"],
+        s["current"],
+        s["explicit"],
+        item,
+        s.get("context_sources"),
     )
     return {
-        "previous": list(dict.fromkeys(previous)),
-        "parts": [
-            *s["parts"],
-            {"id": sub_id, "question": s["units"][sub_id - 1], **item},
-        ],
+        "previous": previous,
+        "parts": [*s["parts"], part],
     }
 
 
@@ -248,14 +258,7 @@ def stage_units(units, catalogue):
     """Group consecutive independent units; dependent units always run alone."""
     stages, current = [], []
     for index, text in enumerate(units):
-        explicit, _, _ = context_for(text, [], None, catalogue)
-        dependent = bool(
-            "所属的检查" in text
-            or re.match(r"^分别(?:反映|代表)", text)
-            or REFERENCE.search(text)
-            or (not explicit and DEPENDENT_TEXT.search(text))
-        )
-        if dependent:
+        if needs_previous(text, catalogue):
             if current:
                 stages.append(current)
                 current = []
@@ -287,18 +290,21 @@ def batch(s: State, runtime: Runtime[Services]):
         used = {pid for p in parts for claim in p["claims"] for pid in claim["citations"]}
         reserved = len(units) - (stage[-1] + 1)
         available = max(q.limit - len(used) - reserved, 1)
-        base, extra = divmod(available, len(stage))
-        slots, jobs = [], {}
+        # Probe with the serial first-unit allowance, then settle each later
+        # unit's limit from the budget actually left by its predecessors.
+        initial_limit = max(1, available - (len(stage) - 1))
+        slots, jobs, initial_limits = [], {}, {}
         for position, index in enumerate(stage):
             item = _prepare_unit(q, units, catalogue, index, previous, parts)
-            limit = max(1, base + (1 if position < extra else 0))
             if item["result"]:
                 slots.append((item, item["result"]))
             else:
                 current = item["current"].model_copy(
-                    update={"limit": min(item["current"].limit, limit)}
+                    update={"limit": min(item["current"].limit, initial_limit)}
                 )
-                jobs[len(slots)] = (item, current)
+                slot = len(slots)
+                jobs[slot] = (item, current)
+                initial_limits[slot] = current.limit
                 slots.append(None)
         if len(jobs) == 1:
             slot, (item, current) = next(iter(jobs.items()))
@@ -311,20 +317,30 @@ def batch(s: State, runtime: Runtime[Services]):
                 }
                 for slot, future in futures.items():
                     slots[slot] = (jobs[slot][0], future.result())
-        for item, result in slots:
-            sub_id = len(parts) + 1
-            if item.get("context_sources"):
-                result["trace"]["context_sources"] = item["context_sources"]
-            for claim in result["claims"]:
-                claim["subquestion_id"] = sub_id
-            current = item["current"]
-            derived = item["explicit"] or (
-                [current.context_entity]
-                if current.context_entity
-                else result["trace"]["entities"]
+        remaining = available
+        for position, (item, result) in enumerate(slots):
+            if position in initial_limits:
+                allowed = min(
+                    item["current"].limit,
+                    max(1, remaining - (len(stage) - position - 1)),
+                )
+                if initial_limits[position] != allowed:
+                    current = item["current"].model_copy(update={"limit": allowed})
+                    result = _run_unit(current, graph, reviewer)
+                    slots[position] = (item, result)
+            remaining -= len(
+                {pid for claim in result["claims"] for pid in claim["citations"]}
             )
-            previous = list(dict.fromkeys(derived))
-            parts.append({"id": sub_id, "question": units[sub_id - 1], **result})
+        for item, result in slots:
+            previous, part = _merge_part(
+                parts,
+                units,
+                item["current"],
+                item["explicit"],
+                result,
+                item.get("context_sources"),
+            )
+            parts.append(part)
     response = qa.assemble(q, parts, s["start"])
     response["trace"]["parallel_stages"] = [[i + 1 for i in stage] for stage in stages]
     return {"response": response}

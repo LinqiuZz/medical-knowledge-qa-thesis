@@ -15,8 +15,14 @@ QUESTION_WORD = re.compile(
     r"什么|为何|为什么|哪|多久|吗|如何|怎么|含义|意思|请解释|请说明"
 )
 DISTRIBUTE = re.compile(r"分别|各自|各(?=是|指|代表|有|对应|反映|表示)")
+FORMER = re.compile(r"前者|前一种|前一项|前一个")
+LATTER = re.compile(r"后者|后一种|后一项|后一个")
+RELATION = re.compile(r"所属的检查|^分别(?:反映|代表)")
+ELLIPSIS = re.compile(r"佩戴|检查时|检查当天|做这|该记录")
 REFERENCE = re.compile(
-    r"它|该(?:项|检查|标签)|(?:上面|刚才|上述)的?(?:检查|标签|术语)|这(?:个|项|种)(?:样例|英文|模型|心电)?(?:检查|标签|术语)|前者|后者"
+    r"它|该(?:项|检查|标签)|(?:上面|刚才|上述)的?(?:检查|标签|术语)|"
+    r"这(?:个|项|种)(?:样例|英文|模型|心电)?(?:检查|标签|术语)|"
+    r"前者|后者|前一种|后一种|前一项|后一项|前一个|后一个"
 )
 
 
@@ -85,9 +91,10 @@ def split_question(text, catalogue):
 
 def context_for(text, previous, initial, catalogue):
     explicit = [ident for _, _, ident in mentions(text, catalogue)]
-    if "前者" in text or "后者" in text:
+    former = FORMER.search(text)
+    if former or LATTER.search(text):
         if len(previous) == 2:
-            return explicit, previous[0 if "前者" in text else 1], False
+            return explicit, previous[0 if former else 1], False
         return explicit, None, True
     if REFERENCE.search(text):
         if len(previous) == 1:
@@ -99,7 +106,17 @@ def context_for(text, previous, initial, catalogue):
     if (
         not explicit
         and len(previous) == 1
-        and re.search(r"佩戴|检查时|检查当天|做这|该记录", text)
+        and ELLIPSIS.search(text)
     ):
         return explicit, previous[0], False
     return explicit, None, False
+
+
+def needs_previous(text, catalogue):
+    """Whether a subquestion depends on an earlier answer or subject."""
+    explicit, _, _ = context_for(text, [], None, catalogue)
+    return bool(
+        RELATION.search(text)
+        or REFERENCE.search(text)
+        or (not explicit and ELLIPSIS.search(text))
+    )

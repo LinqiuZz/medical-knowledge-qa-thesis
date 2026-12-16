@@ -58,7 +58,7 @@ python -m benchmarks.compound --before http://127.0.0.1:18794 --after http://127
 
 ## 子问并行实验
 
-默认编排逐个处理子问。设置环境变量 `ECG_PARALLEL_SUBQUESTIONS=1` 后，`app/workflow.py` 会把彼此独立、无指代的连续子问放到同一阶段并发检索，有依赖的子问仍单独成阶段按顺序执行；引用预算按阶段均分并由汇总阶段复核，`reviewer=dsh` 时禁用并行。运行 `python -m benchmarks.parallel --output benchmarks/results/parallel/run.json` 可在进程内对照串行与并行的输出和耗时，本轮 38 道既有复合题输出完全一致，详见[子问并行实验](results/parallel/report.md)。
+默认编排逐个处理子问。设置环境变量 `ECG_PARALLEL_SUBQUESTIONS=1`（只接受值 `1`）后，`app/workflow.py` 会把彼此独立、无指代的连续子问放到同一阶段并发检索，有依赖的子问仍单独成阶段按顺序执行；共享预算先按串行首问的限额并发探测，再按前序实际用量调整、必要时重跑，并由汇总阶段复核，`reviewer=dsh` 时禁用并行。运行 `python -m benchmarks.parallel --output benchmarks/results/parallel/run.json --rounds 3` 会先做串行/并行预热，再按固定种子打乱题序并轮换串并行顺序；本轮 38 道既有复合题输出一致，21 道实际分阶段，并行耗时未优于串行，详见[子问并行实验](results/parallel/report.md)。
 
 ## 复现
 
