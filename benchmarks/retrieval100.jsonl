@@ -1,0 +1,100 @@
+{"id":"C01","question":"霍尔特检查是啥呀","status":"answered","gold":["xmu.1"]}
+{"id":"C02","question":"大夫写了个holter，中文咋叫","status":"answered","gold":["xmu.1"]}
+{"id":"C03","question":"动态心电监测还有啥英文名","status":"answered","gold":["xmu.1"]}
+{"id":"C04","question":"E K G到底看啥的","status":"answered","gold":["medline.1"]}
+{"id":"C05","question":"心电图能看心跳节律嘛","status":"answered","gold":["medline.1"]}
+{"id":"C06","question":"心电途是记录什么的呀","status":"answered","gold":["medline.1"]}
+{"id":"C07","question":"p wave在说心脏哪一块","status":"answered","gold":["medline.2"]}
+{"id":"C08","question":"P波反应的是哪儿的电活动","status":"answered","gold":["medline.2"]}
+{"id":"C09","question":"qrs complex说的是啥","status":"answered","gold":["medline.3"]}
+{"id":"C10","question":"Q R S波群管看哪个部位","status":"answered","gold":["medline.3"]}
+{"id":"C11","question":"norm这几个字母咋理解","status":"answered","gold":["ptbxl.1"]}
+{"id":"C12","question":"报告小写的sr是啥意思呀","status":"answered","gold":["ptbxl.2"]}
+{"id":"C13","question":"lvolt翻成中文咋说","status":"answered","gold":["ptbxl.3"]}
+{"id":"C14","question":"12导联得贴几个电极呀","status":"answered","gold":["borders.1"]}
+{"id":"C15","question":"ECG lead这个词咋理解","status":"answered","gold":["borders.1"]}
+{"id":"C16","question":"QT interval从哪儿算到哪儿","status":"answered","gold":["liberty.1"]}
+{"id":"C17","question":"artifact在心电记录里指啥呀","status":"answered","gold":["ishne_hrs.1"]}
+{"id":"C18","question":"心电伪叉怎么来的","status":"answered","gold":["ishne_hrs.1"]}
+{"id":"C19","question":"SA node中文叫啥，干啥用的","status":"answered","gold":["medline_rhythm.1"]}
+{"id":"C20","question":"戴动态心电图时为啥要记几时不舒服","status":"answered","gold":["nhsa.1"]}
+{"id":"H01","question":"QT间期从哪个波群开始？这个波群反映哪里的电活动？","status":"answered","gold":["liberty.1","medline.3"]}
+{"id":"H02","question":"哪个波群反映心室电活动？从它起算的间期到哪结束？","status":"answered","gold":["medline.3","liberty.1"]}
+{"id":"H03","question":"十二导联指什么？它所属的检查能观察什么？","status":"answered","gold":["borders.1","medline.1"]}
+{"id":"H04","question":"导联是什么？它所属的检查里哪个波反映心房活动？","status":"answered","gold":["borders.1","medline.2"]}
+{"id":"H05","question":"ECG lead是什么？它所属的检查中哪个波群对应心室？","status":"answered","gold":["borders.1","medline.3"]}
+{"id":"H06","question":"SR是哪个心律的缩写？这一心律的自然起搏点是什么？","status":"answered","gold":["ptbxl.2","medline_rhythm.1"]}
+{"id":"H07","question":"窦房结是什么？由它起搏的窦性心律在字典里用什么代码？","status":"answered","gold":["medline_rhythm.1","ptbxl.2"]}
+{"id":"H08","question":"Holter的中文名叫什么？佩戴它时为什么记症状出现的时刻？","status":"answered","gold":["xmu.1","nhsa.1"]}
+{"id":"H09","question":"动态心电监测英文叫什么？它和静息心电图哪个记录更长？","status":"answered","gold":["xmu.1","btch.1"]}
+{"id":"H10","question":"Holter是什么检查？这种检查中运动引起的干扰叫什么？","status":"answered","gold":["xmu.1","ishne_hrs.1"]}
+{"id":"H11","question":"伪差是什么？可能出现这种现象的动态检查英文叫什么？","status":"answered","gold":["ishne_hrs.1","xmu.1"]}
+{"id":"H12","question":"电极接触干扰形成的伪差是什么？做可能出现它的动态心电监测时症状日记要记什么？","status":"answered","gold":["ishne_hrs.1","nhsa.1"]}
+{"id":"H13","question":"普通和动态心电图哪个记录更久？做后者时为什么记录不适时间？","status":"answered","gold":["btch.1","nhsa.1"]}
+{"id":"H14","question":"静息和动态心电图在记录时间上有什么区别？后者还有什么英文名？","status":"answered","gold":["btch.1","xmu.1"]}
+{"id":"H15","question":"哪项检查要记下不适时间？它与常规心电图在时长上有何差别？","status":"answered","gold":["nhsa.1","btch.1"]}
+{"id":"H16","question":"症状日记要记什么时间？对应的动态检查也叫什么？","status":"answered","gold":["nhsa.1","xmu.1"]}
+{"id":"H17","question":"常规和动态心电图哪个记录更长？后者可能遇到的体动干扰指什么？","status":"answered","gold":["btch.1","ishne_hrs.1"]}
+{"id":"H18","question":"QT的测量范围是什么？起点所在波群反映什么？该波群所属的检查记录什么信号？","status":"answered","gold":["liberty.1","medline.3","medline.1"]}
+{"id":"H19","question":"十二导联是几个观察角度？所属的检查中哪两种波形分别反映心房与心室？","status":"answered","gold":["borders.1","medline.2","medline.3"]}
+{"id":"H20","question":"QRS波群属于什么检查？这项检查的十二导联用几个电极？","status":"answered","gold":["medline.3","borders.1"]}
+{"id":"H21","question":"P波属于哪项检查？这项检查中导联指什么？","status":"answered","gold":["medline.2","borders.1"]}
+{"id":"H22","question":"ECG记录什么信号？图上QT从哪到哪？起始波群对应哪部分电活动？","status":"answered","gold":["medline.1","liberty.1","medline.3"]}
+{"id":"H23","question":"Holter指什么？它跟普通心电图记录时间有啥区别？佩戴它为什么写症状日记？","status":"answered","gold":["xmu.1","btch.1","nhsa.1"]}
+{"id":"H24","question":"什么是心电伪差？可能出现伪差的动态检查比普通检查记录更久吗？动态检查的英文名是什么？","status":"answered","gold":["ishne_hrs.1","btch.1","xmu.1"]}
+{"id":"H25","question":"Holter叫什么？佩戴时日记记什么？该检查中的伪差是什么？","status":"answered","gold":["xmu.1","nhsa.1","ishne_hrs.1"]}
+{"id":"D01","question":"排除QRS波群，P波反映什么？","status":"answered","gold":["medline.2"]}
+{"id":"D02","question":"不是问P波，我想知道QRS波群对应哪里","status":"answered","gold":["medline.3"]}
+{"id":"D03","question":"QRS波群和T波都提到时，QT间期的终点在哪？","status":"answered","gold":["liberty.1"]}
+{"id":"D04","question":"先不讲QT间期，只解释QRS的含义","status":"answered","gold":["medline.3"]}
+{"id":"D05","question":"不问QRS定义，LVOLT这个标注指什么？","status":"answered","gold":["ptbxl.3"]}
+{"id":"D06","question":"LVOLT里提到的QRS波群反映哪个部位？","status":"answered","gold":["medline.3"]}
+{"id":"D07","question":"NORM旁边另有SR，后一个代码是什么意思？","status":"answered","gold":["ptbxl.2"]}
+{"id":"D08","question":"SR和NORM里只解释NORM","status":"answered","gold":["ptbxl.1"]}
+{"id":"D09","question":"SR、NORM都懂，只想了解LVOLT","status":"answered","gold":["ptbxl.3"]}
+{"id":"D10","question":"窦性心律这个词我懂，窦房结有什么作用？","status":"answered","gold":["medline_rhythm.1"]}
+{"id":"D11","question":"说到窦房结时提的SR标签什么意思？","status":"answered","gold":["ptbxl.2"]}
+{"id":"D12","question":"看心电图时说的导联是什么角度？","status":"answered","gold":["borders.1"]}
+{"id":"D13","question":"不用说导联数量，只讲心电图记录的信号","status":"answered","gold":["medline.1"]}
+{"id":"D14","question":"动态心电图的伪差和电极接触有何关联？","status":"answered","gold":["ishne_hrs.1"]}
+{"id":"D15","question":"不是问日记，Holter本身的中文名是什么？","status":"answered","gold":["xmu.1"]}
+{"id":"D16","question":"不问Holter时长，日记为什么要写不适的时间点？","status":"answered","gold":["nhsa.1"]}
+{"id":"D17","question":"不讲症状日记，只比较常规与动态心电图的记录时长","status":"answered","gold":["btch.1"]}
+{"id":"D18","question":"不是电极干扰，问十二导联的电极数量","status":"answered","gold":["borders.1"]}
+{"id":"D19","question":"P波跟QT同时出现，只说QT的起点","status":"answered","gold":["liberty.1"]}
+{"id":"D20","question":"不要解释心率，想了解运动造成的心电伪差","status":"answered","gold":["ishne_hrs.1"]}
+{"id":"M01","question":"NORM、SR以及LVOLT分别怎么翻译？","status":"answered","gold":["ptbxl.1","ptbxl.2","ptbxl.3"]}
+{"id":"M02","question":"P波和QRS波群各对应心脏哪里？","status":"answered","gold":["medline.2","medline.3"]}
+{"id":"M03","question":"EKG记录什么？十二导联里导联是什么意思？","status":"answered","gold":["medline.1","borders.1"]}
+{"id":"M04","question":"请介绍QT间期，再解释Holter这个名字","status":"answered","gold":["liberty.1","xmu.1"]}
+{"id":"M05","question":"SR的意思是什么，窦房结又是啥？","status":"answered","gold":["ptbxl.2","medline_rhythm.1"]}
+{"id":"M06","question":"LVOLT的含义是什么？症状日记为什么要记时间点？","status":"answered","gold":["ptbxl.3","nhsa.1"]}
+{"id":"M07","question":"伪差怎么形成的？十二导联用多少电极？","status":"answered","gold":["ishne_hrs.1","borders.1"]}
+{"id":"M08","question":"心电图能观察什么？P波反映什么？QRS波群又反映什么？","status":"answered","gold":["medline.1","medline.2","medline.3"]}
+{"id":"M09","question":"NORM是啥标签？QT的测量范围如何确定？","status":"answered","gold":["ptbxl.1","liberty.1"]}
+{"id":"M10","question":"Holter的含义是什么？与普通心电图的记录时长差别在哪？","status":"answered","gold":["xmu.1","btch.1"]}
+{"id":"M11","question":"自然起搏点是啥？ECG lead又是什么？","status":"answered","gold":["medline_rhythm.1","borders.1"]}
+{"id":"M12","question":"SR和心电伪差各是什么意思呀？","status":"answered","gold":["ptbxl.2","ishne_hrs.1"]}
+{"id":"M13","question":"P wave是什么意思？正常心电图标签的英文代码是什么？","status":"answered","gold":["medline.2","ptbxl.1"]}
+{"id":"M14","question":"QRS和QT，一个反映什么、另一个起止点在哪？","status":"answered","gold":["medline.3","liberty.1"]}
+{"id":"M15","question":"EKG有何用途？Holter是什么？伪差指的是什么现象？","status":"answered","gold":["medline.1","xmu.1","ishne_hrs.1"]}
+{"id":"A01","question":"它对应的是心房还是心室？","status":"clarify","gold":[]}
+{"id":"A02","question":"那个标签的英文全称呢？","status":"clarify","gold":[]}
+{"id":"A03","question":"这项检查跟另一种差别在哪？","status":"clarify","gold":[]}
+{"id":"A04","question":"前者用几个电极啊？","status":"clarify","gold":[]}
+{"id":"A05","question":"后者在字典里代表什么？","status":"clarify","gold":[]}
+{"id":"A06","question":"上述术语的中文怎么讲？","status":"clarify","gold":[]}
+{"id":"A07","question":"这个标签和另一个哪个好理解？","status":"clarify","gold":[]}
+{"id":"A08","question":"该检查是记录什么信号的？","status":"clarify","gold":[]}
+{"id":"A09","question":"心电图跟那个比较有何异同？","status":"clarify","gold":[]}
+{"id":"A10","question":"刚才的检查要不要记日记？","status":"clarify","gold":[]}
+{"id":"N01","question":"Holter的蓝牙版本是什么？","status":"insufficient","gold":[]}
+{"id":"N02","question":"动态心电图仪一次能存多少兆数据？","status":"insufficient","gold":[]}
+{"id":"N03","question":"心电图机的出厂编号在哪里？","status":"insufficient","gold":[]}
+{"id":"N04","question":"SR在训练集中的占比是多少？","status":"insufficient","gold":[]}
+{"id":"N05","question":"QT间期的年龄分层参考表是什么？","status":"insufficient","gold":[]}
+{"id":"N06","question":"十二导联的电缆长度是多少厘米？","status":"insufficient","gold":[]}
+{"id":"N07","question":"伪差自动检测算法的召回率是多少？","status":"insufficient","gold":[]}
+{"id":"N08","question":"窦房结的重量是多少克？","status":"insufficient","gold":[]}
+{"id":"N09","question":"LVOLT标签的标注者人数是多少？","status":"insufficient","gold":[]}
+{"id":"N10","question":"P波的平均振幅是多少毫伏？","status":"insufficient","gold":[]}
