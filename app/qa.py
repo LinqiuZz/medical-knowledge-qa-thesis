@@ -136,6 +136,8 @@ def _answer_one(q, graph, *, reviewer, compound=False):
         return done(*guard)
     result = retrieve(q, graph, trace)
     if isinstance(result, Gap):
+        if reviewer is not None:
+            trace["review_skipped"] = "no_candidates"
         return done(result.status, result.reason)
     ids, intent = result.ids, result.intent
     catalogue, evidence, paths = result.catalogue, result.evidence, result.paths
@@ -143,6 +145,8 @@ def _answer_one(q, graph, *, reviewer, compound=False):
     wanted = set(ids)
     question = norm(q.question)
     picked = result.ranked
+    if reviewer is not None and not picked:
+        trace["review_skipped"] = "no_candidates"
     if picked and reviewer is not None:
         with store.database() as db:
             if not {c["revision"] for c in picked} <= store.active_ids(db):

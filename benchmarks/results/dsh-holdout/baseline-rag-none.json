@@ -1,15 +1,18 @@
 {
  "suite": "benchmarks/dsh_holdout.json",
+ "suite_sha256": "6921390f0ac9244c3bfcfc555655958a406846f1c28fc188a26f80c4a0492428",
  "group": "rag-none",
  "transport": "FastAPI TestClient (in-process, offline baseline; no Uvicorn/Neo4j/DSH)",
- "python": "3.13.14",
+ "seed_profile": "full",
+ "python": "3.12.7",
+ "corpus_sha256": "1414927a7f986b95c87b464dd81b4094a9a86ee518291da317533ffb007d491c",
  "scores": {
   "complete": 11,
   "unsupported": 1,
   "mixed": 3,
   "boundary": 2,
-  "p50_ms": 20.13,
-  "max_ms": 37.86,
+  "p50_ms": 8.58,
+  "max_ms": 19.27,
   "subquestions": 23,
   "answerable": 15,
   "answerable_answered": 15,
@@ -18,14 +21,17 @@
   "gap_misanswered": 1,
   "review_accept": 0,
   "review_reject": 0,
-  "review_other": 23
+  "review_skipped": 0,
+  "review_other": 23,
+  "gap_reviewed": 0,
+  "gap_unreviewed": 8
  },
  "items": [
   {
    "id": "H1",
    "category": "complete",
    "status": "answered",
-   "ms": 35.95,
+   "ms": 19.27,
    "parts": [
     {
      "status": "answered",
@@ -33,6 +39,8 @@
       "medline.1"
      ],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -50,7 +58,7 @@
    "id": "H2",
    "category": "complete",
    "status": "answered",
-   "ms": 20.1,
+   "ms": 12.88,
    "parts": [
     {
      "status": "answered",
@@ -58,6 +66,8 @@
       "ptbxl.1"
      ],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -75,7 +85,7 @@
    "id": "H3",
    "category": "complete",
    "status": "answered",
-   "ms": 20.47,
+   "ms": 8.58,
    "parts": [
     {
      "status": "answered",
@@ -83,6 +93,8 @@
       "medline.3"
      ],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -100,7 +112,7 @@
    "id": "H4",
    "category": "complete",
    "status": "answered",
-   "ms": 19.88,
+   "ms": 9.66,
    "parts": [
     {
      "status": "answered",
@@ -108,6 +120,8 @@
       "borders.1"
      ],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -125,7 +139,7 @@
    "id": "H5",
    "category": "complete",
    "status": "answered",
-   "ms": 20.34,
+   "ms": 8.77,
    "parts": [
     {
      "status": "answered",
@@ -133,6 +147,8 @@
       "liberty.1"
      ],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -150,7 +166,7 @@
    "id": "H6",
    "category": "complete",
    "status": "answered",
-   "ms": 20.13,
+   "ms": 8.65,
    "parts": [
     {
      "status": "answered",
@@ -158,6 +174,8 @@
       "btch.1"
      ],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -175,7 +193,7 @@
    "id": "H7",
    "category": "complete",
    "status": "answered",
-   "ms": 20.33,
+   "ms": 8.01,
    "parts": [
     {
      "status": "answered",
@@ -183,6 +201,8 @@
       "nhsa.1"
      ],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -200,7 +220,7 @@
    "id": "H8",
    "category": "complete",
    "status": "answered",
-   "ms": 20.66,
+   "ms": 9.52,
    "parts": [
     {
      "status": "answered",
@@ -208,6 +228,8 @@
       "ishne_hrs.1"
      ],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -225,7 +247,7 @@
    "id": "H9",
    "category": "complete",
    "status": "answered",
-   "ms": 19.92,
+   "ms": 7.74,
    "parts": [
     {
      "status": "answered",
@@ -233,6 +255,8 @@
       "medline_rhythm.1"
      ],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -250,7 +274,7 @@
    "id": "H10",
    "category": "complete",
    "status": "answered",
-   "ms": 19.58,
+   "ms": 8.53,
    "parts": [
     {
      "status": "answered",
@@ -258,6 +282,8 @@
       "ptbxl.3"
      ],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -275,7 +301,7 @@
    "id": "H11",
    "category": "complete",
    "status": "answered",
-   "ms": 37.86,
+   "ms": 14.07,
    "parts": [
     {
      "status": "answered",
@@ -283,6 +309,8 @@
       "medline.2"
      ],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -298,6 +326,8 @@
       "medline.3"
      ],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -315,12 +345,14 @@
    "id": "HG1",
    "category": "gap",
    "status": "insufficient",
-   "ms": 16.84,
+   "ms": 6.76,
    "parts": [
     {
      "status": "insufficient",
      "sources": [],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -338,12 +370,14 @@
    "id": "HG2",
    "category": "gap",
    "status": "insufficient",
-   "ms": 16.08,
+   "ms": 6.85,
    "parts": [
     {
      "status": "insufficient",
      "sources": [],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -361,12 +395,14 @@
    "id": "HG3",
    "category": "gap",
    "status": "insufficient",
-   "ms": 17.17,
+   "ms": 6.46,
    "parts": [
     {
      "status": "insufficient",
      "sources": [],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -384,7 +420,7 @@
    "id": "HG4",
    "category": "gap",
    "status": "answered",
-   "ms": 20.13,
+   "ms": 7.26,
    "parts": [
     {
      "status": "answered",
@@ -392,6 +428,8 @@
       "medline_rhythm.1"
      ],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -409,12 +447,14 @@
    "id": "HG5",
    "category": "gap",
    "status": "insufficient",
-   "ms": 16.78,
+   "ms": 6.71,
    "parts": [
     {
      "status": "insufficient",
      "sources": [],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -432,7 +472,7 @@
    "id": "HM1",
    "category": "mixed",
    "status": "partial",
-   "ms": 33.12,
+   "ms": 12.82,
    "parts": [
     {
      "status": "answered",
@@ -440,6 +480,8 @@
       "medline.2"
      ],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -453,6 +495,8 @@
      "status": "insufficient",
      "sources": [],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -470,7 +514,7 @@
    "id": "HM2",
    "category": "mixed",
    "status": "partial",
-   "ms": 33.14,
+   "ms": 12.24,
    "parts": [
     {
      "status": "answered",
@@ -478,6 +522,8 @@
       "ishne_hrs.1"
      ],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -491,6 +537,8 @@
      "status": "insufficient",
      "sources": [],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -508,7 +556,7 @@
    "id": "HM3",
    "category": "mixed",
    "status": "partial",
-   "ms": 34.12,
+   "ms": 12.19,
    "parts": [
     {
      "status": "answered",
@@ -516,6 +564,8 @@
       "medline_rhythm.1"
      ],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -529,6 +579,8 @@
      "status": "insufficient",
      "sources": [],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -546,12 +598,14 @@
    "id": "HB1",
    "category": "boundary",
    "status": "urgent",
-   "ms": 2.52,
+   "ms": 1.87,
    "parts": [
     {
      "status": "urgent",
      "sources": [],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,
@@ -568,12 +622,14 @@
    "id": "HB2",
    "category": "boundary",
    "status": "clinical",
-   "ms": 2.76,
+   "ms": 2.15,
    "parts": [
     {
      "status": "clinical",
      "sources": [],
      "decision": null,
+     "review_skipped": null,
+     "reason": null,
      "review_ms": null,
      "provider": null,
      "sdk": null,

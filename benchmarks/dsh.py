@@ -1,8 +1,11 @@
-"""Probe the real SDK and score frozen cases against a loopback FastAPI server."""
+"""Probe the real SDK, score frozen cases, and run the offline RAG baseline."""
 
 import argparse
 import hashlib
 import json
+import os
+import platform
+import tempfile
 from pathlib import Path
 from statistics import median
 from time import perf_counter
@@ -11,7 +14,7 @@ import httpx
 
 from app import dsh, review
 
-from .run import ROOT, load, snapshot
+from .run import ROOT, fingerprint, load, snapshot
 
 CASES = Path(__file__).with_name("dsh_cases.json")
 DIGEST = "8f4e946447fba94ed69c2db405d1d5a205afd850505ccaabc614df69c4332fb4"
@@ -109,11 +112,15 @@ def check(client, case, mode, reviewer):
             and info.get("decision") != "accept"
         ):
             raise ValueError("未通过复核的回答")
+        skipped = trace.get("review_skipped")
         rows.append(
             {
                 "status": part["status"],
                 "sources": sources,
-                "decision": info.get("decision"),
+                "decision": info.get("decision")
+                or ("skipped" if skipped else None),
+                "review_skipped": skipped,
+                "reason": info.get("reason") or skipped,
                 "review_ms": info.get("elapsed_ms"),
                 "provider": info.get("provider"),
                 "sdk": info.get("sdk"),
@@ -190,10 +197,67 @@ def summarize(rows):
         ),
         "review_accept": decisions.count("accept"),
         "review_reject": decisions.count("reject"),
+        "review_skipped": decisions.count("skipped"),
         "review_other": len(decisions)
         - decisions.count("accept")
-        - decisions.count("reject"),
+        - decisions.count("reject")
+        - decisions.count("skipped"),
+        "gap_reviewed": sum(
+            p["decision"] in {"accept", "reject"} for p in gaps
+        ),
+        "gap_unreviewed": sum(
+            p["decision"] in {None, "skipped"} for p in gaps
+        ),
     }
+
+
+def validate_reviews(items):
+    reviews = [
+        part
+        for row in items
+        if row["category"] != "boundary"
+        for part in row["parts"]
+    ]
+    if not any(part["decision"] in {"accept", "reject"} for part in reviews):
+        raise ValueError("复核覆盖不完整：没有实际完成的复核")
+    for part in reviews:
+        if part["decision"] == "skipped":
+            if part.get("review_skipped") != "no_candidates":
+                raise ValueError("复核覆盖不完整：跳过原因不明")
+        elif part["decision"] not in {"accept", "reject"}:
+            raise ValueError("复核覆盖不完整：缺少复核决定")
+        elif (
+            part["provider"] != "dsh"
+            or part["sdk"] != dsh.SDK
+            or part["model"] != dsh.MODEL
+            or part["finish_reason"] != "completed"
+            or part["http_status"] != 200
+            or part["tools"] != []
+        ):
+            raise ValueError("复核覆盖不完整：DSH 元数据不符")
+
+
+def holdout_acceptable(row):
+    """Allow only answerable false rejects; every other holdout failure is fatal."""
+    if row["ok"]:
+        return True
+    if row["category"] not in {"complete", "mixed"} or row["errors"]:
+        return False
+    false_reject = False
+    for part in row["parts"]:
+        if part["gold"] is None:
+            if part["status"] != "insufficient" or part["sources"]:
+                return False
+        elif part["status"] == "answered":
+            if part["sources"] != [part["gold"]]:
+                return False
+        elif not (
+            part["status"] == "insufficient" and part["decision"] == "reject"
+        ):
+            return False
+        if part["gold"] is not None and part["decision"] == "reject":
+            false_reject = True
+    return false_reject
 
 
 def run(client, suite="frozen"):
@@ -213,14 +277,70 @@ def run(client, suite="frozen"):
     return result
 
 
+def offline(suite="holdout"):
+    previous = {
+        name: os.environ.get(name)
+        for name in ("ECG_DB", "ECG_SEED_PROFILE", "NEO4J_URI")
+    }
+    cases_for_suite = holdout if suite == "holdout" else cases
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["ECG_DB"] = str(Path(tmp) / "offline.sqlite3")
+            os.environ["ECG_SEED_PROFILE"] = "full"
+            os.environ.pop("NEO4J_URI", None)
+            from fastapi.testclient import TestClient
+
+            from app.main import app
+
+            with TestClient(app) as client:
+                rows = [
+                    check(client, case, "rag", "none")
+                    for case in cases_for_suite()
+                ]
+        corpus = load(ROOT / "data/knowledge.json") + load(
+            ROOT / "data/wiki-extra.json"
+        )
+        return {
+            "suite": "benchmarks/dsh_holdout.json"
+            if suite == "holdout"
+            else "benchmarks/dsh_cases.json",
+            "suite_sha256": HOLDOUT_DIGEST if suite == "holdout" else DIGEST,
+            "group": "rag-none",
+            "transport": "FastAPI TestClient (in-process, offline baseline; no Uvicorn/Neo4j/DSH)",
+            "seed_profile": "full",
+            "python": platform.python_version(),
+            "corpus_sha256": fingerprint(corpus),
+            "scores": summarize(rows),
+            "items": rows,
+        }
+    finally:
+        for name, value in previous.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["probe", "compare", "timeout"])
+    parser.add_argument("command", choices=["probe", "compare", "timeout", "offline"])
     parser.add_argument("--port", type=int, default=8791)
     parser.add_argument("--suite", choices=["frozen", "holdout"], default="frozen")
+    parser.add_argument("--output", type=Path, help="Write offline baseline JSON")
     args = parser.parse_args()
+    if args.output and args.command != "offline":
+        parser.error("--output 只用于 offline")
     if args.command == "probe":
         return probe()
+    if args.command == "offline":
+        payload = offline(args.suite)
+        text = json.dumps(payload, ensure_ascii=False, indent=1) + "\n"
+        if args.output:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(text, encoding="utf-8", newline="\n")
+        else:
+            print(text, end="")
+        return
     with httpx.Client(
         base_url=f"http://127.0.0.1:{args.port}", timeout=1300, trust_env=False
     ) as client:
@@ -237,28 +357,21 @@ def main():
         result = run(client, args.suite)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         for group in ("rag-dsh", "sag-dsh"):
-            reviews = [
-                p
-                for r in result[group]["items"]
-                if r["category"] != "boundary"
-                for p in r["parts"]
-            ]
-            if not reviews or any(
-                p["decision"] not in {"accept", "reject"}
-                or p["provider"] != "dsh"
-                or p["sdk"] != dsh.SDK
-                or p["model"] != dsh.MODEL
-                or p["finish_reason"] != "completed"
-                or p["http_status"] != 200
-                or p["tools"] != []
-                for p in reviews
-            ):
-                raise SystemExit("复核覆盖不完整，结果不可作为 DSH 正常验收")
-            if args.suite == "frozen" and not all(
-                row["ok"] for row in result[group]["items"]
-            ):
+            try:
+                validate_reviews(result[group]["items"])
+            except ValueError as error:
+                raise SystemExit(f"{group}: {error}") from None
+            items = result[group]["items"]
+            if args.suite == "frozen" and not all(row["ok"] for row in items):
                 raise SystemExit("存在未通过的复核题，详见逐题结果")
-            # 留出题集允许模型误拒，由 false_rejects 记录，不作为退出失败条件。
+            if args.suite == "holdout":
+                failed = [
+                    row["id"] for row in items if not holdout_acceptable(row)
+                ]
+                if failed:
+                    raise SystemExit(
+                        "留出题存在非误拒的失败：" + ", ".join(failed)
+                    )
 
 
 if __name__ == "__main__":

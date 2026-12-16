@@ -1,3 +1,4 @@
+import copy
 import json
 import sys
 import threading
@@ -10,7 +11,13 @@ from fastapi.testclient import TestClient
 from app import dsh, review, store
 from app.main import app
 from benchmarks import dsh as bench_dsh
-from benchmarks.dsh import cases, holdout, summarize
+from benchmarks.dsh import (
+    cases,
+    holdout,
+    holdout_acceptable,
+    summarize,
+    validate_reviews,
+)
 
 
 @pytest.fixture
@@ -73,6 +80,18 @@ def test_default_and_screening(client, monkeypatch):
         client.post("/api/qa", json={"question": "q", "reviewer": "other"}).status_code
         == 422
     )
+
+
+def test_no_candidate_gap_records_review_skip(client, monkeypatch):
+    monkeypatch.setattr(dsh, "invoke", lambda *_: pytest.fail("unexpected review"))
+    question = next(c["question"] for c in holdout() if c["id"] == "HG1")
+    out = ask(client, question)
+    assert out["status"] == "insufficient" and not out["citations"] and not out["claims"]
+    assert "review" not in out["trace"]
+    assert out["trace"]["review_skipped"] == "no_candidates"
+    clarify = ask(client, "这个检查指什么？")
+    assert clarify["status"] == "clarify"
+    assert clarify["trace"]["review_skipped"] == "no_candidates"
 
 
 def test_subquestion_scope_and_readback(client, monkeypatch):
@@ -354,6 +373,135 @@ def test_holdout_digest_rejects_changes(tmp_path, monkeypatch):
         holdout()
 
 
+def test_holdout_review_coverage_skips_no_candidate_gaps(client, monkeypatch):
+    def model(text, deadline, trace):
+        trace.update(
+            sdk=dsh.SDK,
+            finish_reason="completed",
+            tools=[],
+            http_status=200,
+        )
+        return '{"accepted":[1]}'
+
+    monkeypatch.setattr(dsh, "invoke", model)
+    rows = [bench_dsh.check(client, case, "rag", "dsh") for case in holdout()]
+    validate_reviews(rows)
+    skipped = {
+        row["id"]
+        for row in rows
+        if any(part["decision"] == "skipped" for part in row["parts"])
+    }
+    assert skipped == {"HG1", "HG2", "HG5", "HM1", "HM2", "HM3"}
+    assert all(
+        part["review_skipped"] == "no_candidates"
+        for row in rows
+        for part in row["parts"]
+        if part["decision"] == "skipped"
+    )
+    scores = summarize(rows)
+    assert scores["review_skipped"] == 6
+    assert scores["gap_reviewed"] == 2 and scores["gap_unreviewed"] == 6
+    bad = copy.deepcopy(rows)
+    for row in bad:
+        for part in row["parts"]:
+            if part["decision"] == "skipped":
+                part.pop("review_skipped")
+    with pytest.raises(ValueError):
+        validate_reviews(bad)
+
+
+def test_holdout_accepts_only_false_reject_failures():
+    def row(category, parts, errors=0):
+        return {
+            "id": "t",
+            "category": category,
+            "ok": False,
+            "errors": errors,
+            "parts": parts,
+        }
+
+    reject = {
+        "gold": "medline.1",
+        "status": "insufficient",
+        "sources": [],
+        "decision": "reject",
+    }
+    wrong = {
+        "gold": "medline.1",
+        "status": "answered",
+        "sources": ["xmu.1"],
+        "decision": "accept",
+    }
+    skipped = {
+        "gold": "medline.1",
+        "status": "insufficient",
+        "sources": [],
+        "decision": "skipped",
+    }
+    gap_error = {
+        "gold": None,
+        "status": "answered",
+        "sources": ["xmu.1"],
+        "decision": "accept",
+    }
+    assert holdout_acceptable(row("complete", [reject]))
+    assert not holdout_acceptable(
+        row(
+            "complete",
+            [
+                {
+                    "gold": "medline.1",
+                    "status": "answered",
+                    "sources": ["medline.1"],
+                    "decision": "accept",
+                }
+            ],
+        )
+    )
+    assert not holdout_acceptable(row("complete", [wrong]))
+    assert not holdout_acceptable(row("complete", [skipped]))
+    assert not holdout_acceptable(row("gap", [gap_error], errors=1))
+    assert not holdout_acceptable(row("boundary", [{"status": "urgent"}]))
+    assert holdout_acceptable(
+        row(
+            "mixed",
+            [
+                reject,
+                {
+                    "gold": None,
+                    "status": "insufficient",
+                    "sources": [],
+                    "decision": "reject",
+                },
+            ],
+        )
+    )
+
+
+def test_offline_baseline_is_reproducible(tmp_path, monkeypatch):
+    output = tmp_path / "baseline.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "benchmarks.dsh",
+            "offline",
+            "--suite",
+            "holdout",
+            "--output",
+            str(output),
+        ],
+    )
+    bench_dsh.main()
+    data = json.loads(output.read_text(encoding="utf-8"))
+    assert data["suite_sha256"] == bench_dsh.HOLDOUT_DIGEST
+    assert len(data["corpus_sha256"]) == 64
+    assert data["group"] == "rag-none" and data["seed_profile"] == "full"
+    assert data["scores"]["complete"] == 11
+    assert data["scores"]["review_skipped"] == 0
+    assert data["scores"]["gap_reviewed"] == 0
+
+
 def test_summarize_counts_false_rejects_and_gap_errors():
     def part(gold, status, sources, decision):
         return {
@@ -381,6 +529,14 @@ def test_summarize_counts_false_rejects_and_gap_errors():
             "parts": [part(None, "answered", ["xmu.1"], "accept")],
         },
         {
+            "id": "HG2",
+            "category": "gap",
+            "ok": True,
+            "errors": 0,
+            "ms": 15,
+            "parts": [part(None, "insufficient", [], "skipped")],
+        },
+        {
             "id": "HM1",
             "category": "mixed",
             "ok": True,
@@ -403,9 +559,10 @@ def test_summarize_counts_false_rejects_and_gap_errors():
     scores = summarize(rows)
     assert scores["complete"] == 0 and scores["mixed"] == 1
     assert scores["boundary"] == 1 and scores["unsupported"] == 1
-    assert scores["subquestions"] == 4
+    assert scores["subquestions"] == 5
     assert scores["answerable"] == 2 and scores["answerable_answered"] == 1
     assert scores["false_rejects"] == 1
-    assert scores["gap_subquestions"] == 2 and scores["gap_misanswered"] == 1
+    assert scores["gap_subquestions"] == 3 and scores["gap_misanswered"] == 1
     assert scores["review_accept"] == 2 and scores["review_reject"] == 2
-    assert scores["review_other"] == 0
+    assert scores["review_skipped"] == 1 and scores["review_other"] == 0
+    assert scores["gap_reviewed"] == 2 and scores["gap_unreviewed"] == 1
