@@ -2,7 +2,7 @@
 
 题目固定为《基于本地知识图谱与检索增强的医疗常识问答系统设计与实现》。心电科普是首批领域和答辩演示场景。
 
-2026-12-15 更新。GitHub main 为 12d0043，仓库已转为公开，克隆与只读浏览无需授权凭据。工作台、论文与验收记录已随仓库提供。[GitHub 公开仓库](https://github.com/LinqiuZz/medical-knowledge-qa-thesis) · [架构说明](ARCHITECTURE.md) · [整机验收记录](../benchmarks/results/acceptance/report.md)
+2026-12-15 更新。编写时 GitHub main 为 12d0043，仓库已转为公开，克隆与只读浏览无需授权凭据。工作台、论文与验收记录已随仓库提供。[GitHub 公开仓库](https://github.com/LinqiuZz/medical-knowledge-qa-thesis) · [架构说明](ARCHITECTURE.md) · [整机验收记录](../benchmarks/results/acceptance/report.md)
 
 ## 当前交付
 

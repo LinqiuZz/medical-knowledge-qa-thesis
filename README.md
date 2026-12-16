@@ -4,7 +4,7 @@
 
 [运行与答辩手册](START_HERE.md) · [Word 说明书](docs/thesis.docx) · [PDF 说明书](docs/thesis.pdf) · [整机验收](benchmarks/results/acceptance/report.md) · [技术交接](docs/HANDOFF.md)
 
-> 本仓库为公开的毕业设计仓库。仓库中不含任何 API Key、数据库密码或运行凭据；需要联网或登录的可选项均从本机环境变量读取，示例见 [config.example.ps1](config.example.ps1)。运行数据库、备份、个人波形与本地大模型基座均被 `.gitignore` 排除，不会提交。
+> 本仓库为公开的毕业设计仓库。仓库中不含任何 API Key、数据库密码或运行凭据；需要联网或登录的可选项均从本机环境变量读取，示例见 [config.example.ps1](config.example.ps1)。运行数据库、备份与本地大模型基座由 `.gitignore` 排除，不会提交；个人波形只在内存中分析，不落盘、不上传。
 
 本仓库提供“心知”浏览器工作台及 FastAPI 服务。LangGraph 编排单问、复合问答与检索重试。SQLite 保存资料版本并用 FTS5/BM25 做段落检索，Neo4j 提供带出处的图谱检索。首期内容为心电科普，支持从公开波形或自行导入的 12 导联数据开始，查看模型候选标签、进入 Wiki，再追问并打开来源段落。
 
