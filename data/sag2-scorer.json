@@ -1,0 +1,48 @@
+{
+  "version": "sag2-lr-v1",
+  "features": [
+    "bias",
+    "query_coverage",
+    "summary_coverage",
+    "primary_anchor",
+    "mentions_anchor",
+    "definition",
+    "context",
+    "requested_predicate",
+    "anchor_edge",
+    "reachable_edge",
+    "intermediate_primary",
+    "terminal_primary",
+    "matches_attribute",
+    "terminal_attribute",
+    "definition_at_terminal",
+    "mentions_frontier"
+  ],
+  "weights": [
+    -6.43700005,
+    0.26666328,
+    0.26724155,
+    1.54780095,
+    1.49221802,
+    0.2138556,
+    -0.09857077,
+    1.79859657,
+    1.62537226,
+    4.26330142,
+    2.26538323,
+    2.40310784,
+    0.7066371,
+    3.87413112,
+    1.94591853,
+    1.81522909
+  ],
+  "training": {
+    "sources": 30,
+    "passages": 51,
+    "questions": 38,
+    "pairs": 1938,
+    "positive": 90,
+    "cases_digest": "1796e459b14cbf3f5f3cd96e2710312a36404d090ce8434ac890e5c8960108a8",
+    "corpus_digest": "527689674c3349d82d213ee52121766802d09227425bb34005d863ecd3738c71"
+  }
+}

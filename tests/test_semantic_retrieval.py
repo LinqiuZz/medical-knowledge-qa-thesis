@@ -1,21 +1,28 @@
 import pytest
 
-from app import store, workflow
+from app import workflow
 from app.models import Question
+from app.recall import Recall
+from benchmarks.retrieval import frozen_database
 
 
 @pytest.fixture
-def ask(tmp_path, monkeypatch):
-    monkeypatch.setenv("ECG_DB", str(tmp_path / "seed.db"))
-    monkeypatch.setenv("ECG_SEED_PROFILE", "full")
-    store.init()
+def ask():
 
     def run(question, **options):
         return workflow.answer(
-            Question(question=question, mode="rag", candidate_limit=4, **options), None
+            Question(
+                question=question,
+                mode="rag",
+                decision="local",
+                candidate_limit=4,
+                **options,
+            ),
+            Recall(None),
         )
 
-    return run
+    with frozen_database():
+        yield run
 
 
 @pytest.mark.parametrize(
@@ -99,6 +106,20 @@ def test_close_spelling_is_not_a_replacement(ask):
 
 def test_unknown_label_is_not_a_definition(ask):
     assert not ask("XYZZ标签的含义是什么")["claims"]
+
+
+def test_comparison_preserves_parent_evidence(ask):
+    result = ask("静息和动态心电图在记录时间上有什么区别？后者还有什么英文名？")
+    first, second = result["subanswers"]
+    assert second["trace"]["depends_on"] == 1
+    assert second["trace"]["context_sources"] == first["citation_ids"]
+    assert second["trace"]["entities"] == ["AMB"]
+
+
+def test_linked_exam_requires_supported_predicate(ask):
+    result = ask("导联是什么？它所属的检查记录什么信号？")
+    assert result["status"] == "answered"
+    assert result["subanswers"][1]["trace"]["entities"] == ["ECG"]
 
 
 def test_unknown_parallel_member(ask):

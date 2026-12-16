@@ -5,14 +5,17 @@ from time import perf_counter
 
 import httpx
 
-from . import store
+from . import store, textbooks
 from .decision import boundary
 from .focus import requested_detail
-from .retrieval import Gap, norm, resolve, retrieve
+from .planning import Gap
+from .recall import Recall
+from .retrieval import retrieve
+from .terms import norm, resolve
 
 
 def public_card(c):
-    return {
+    result = {
         k: c[k]
         for k in (
             "id",
@@ -26,6 +29,8 @@ def public_card(c):
             "summary",
         )
     }
+    result.update(textbooks.locator(c))
+    return result
 
 
 def local_generate(question, cards):
@@ -109,7 +114,7 @@ def local_generate(question, cards):
         return cards, [], "extract_ollama_unavailable_or_invalid"
 
 
-def _answer_one(q, graph, *, reviewer, compound=False):
+def _answer_one(q, recall: Recall, *, reviewer, compound=False):
     start = perf_counter()
     trace = {
         "requested": q.mode,
@@ -134,7 +139,7 @@ def _answer_one(q, graph, *, reviewer, compound=False):
     guard = boundary(q.question)
     if guard:
         return done(*guard)
-    result = retrieve(q, graph, trace)
+    result = retrieve(q, recall, trace)
     if isinstance(result, Gap):
         return done(result.status, result.reason)
     ids, intent = result.ids, result.intent
@@ -143,6 +148,9 @@ def _answer_one(q, graph, *, reviewer, compound=False):
     wanted = set(ids)
     question = norm(q.question)
     picked = result.ranked
+    if intent == "definition" and len(wanted) > 1:
+        trace["gap"]="ambiguous_targets"
+        return done("clarify", "请说明要查询哪些术语的定义，或分别写出每项要了解的内容。")
     if picked and reviewer is not None:
         with store.database() as db:
             if not {c["revision"] for c in picked} <= store.active_ids(db):
@@ -151,7 +159,16 @@ def _answer_one(q, graph, *, reviewer, compound=False):
         picked, trace["review"] = reviewer.select(q.question, context, picked)
         if not picked and trace["review"]["decision"] != "reject":
             return done("insufficient", "本次证据复核未完成，请稍后重试。")
-    detail = requested_detail(q._plan.get("query", q.question))
+    detail = None if result.proof else requested_detail(q._plan.get("query",q.question))
+    # In “提到的 X 是什么” X itself may be an alias. Only exempt an
+    # exact match for the single resolved definition, never a partial name.
+    if (
+        detail
+        and intent == "definition"
+        and len(ids) == 1
+        and norm(detail) in {norm(alias) for alias in catalogue[ids[0]]["aliases"]}
+    ):
+        detail = None
     if detail:
         picked = [
             c
@@ -159,16 +176,14 @@ def _answer_one(q, graph, *, reviewer, compound=False):
             if any(norm(detail) in norm(t) for t in [c["summary"], *c["terms"]])
         ]
         if not picked:
-            trace["gap"] = "attribute"
+            trace.setdefault("gap", "attribute")
             return done("insufficient", "已发布资料缺少该属性的直接依据。")
-    if intent in {"definition", "context"} and len(wanted) > 1:
-        trace["gap"] = "ambiguous_targets"
-        return done("clarify", "请说明需要查询的目标，或分别提问。")
     single = intent == "definition" or (
         intent == "comparison" and picked and picked[0]["kind"] == "comparison"
     )
     picked = picked[: 1 if single else q.limit]
-    trace["selected_ids"] = [c["id"] for c in picked]
+    if "evidence_filter" in trace:
+        trace["selected_ids"]=[c["id"] for c in picked]
     if intent == "related" and re.search("哪[两二2]种波形", question):
         waveform_ids = {
             c["entities"][0]
@@ -187,11 +202,15 @@ def _answer_one(q, graph, *, reviewer, compound=False):
         return done("insufficient", "当前已发布资料未覆盖足以回答这个问题的证据。")
     trace["generator"] = "extract"
     generated_claims = []
-    if q.generator == "lora":
+    # A chain must keep every bridge in order. Generative paraphrasing is
+    # intentionally disabled for this mode, even when a generator is requested.
+    if result.proof and q.generator in {"lora","ollama"}:
+        trace["generator_reason"] = "ordered_source_chain"
+    if q.generator == "lora" and not result.proof:
         from .lora import grounded
 
         picked, trace["generator"] = grounded(q.question, picked)
-    if q.generator == "ollama":
+    if q.generator == "ollama" and not result.proof:
         inputs = picked
         picked, generated_claims, trace["generator"] = local_generate(
             q.question, inputs
@@ -220,12 +239,18 @@ def _answer_one(q, graph, *, reviewer, compound=False):
         and not wanted <= set().union(*(set(c["entities"]) for c in picked))
     ):
         return done("insufficient", "所选段落不足以支持完整回答。")
+    if result.proof and tuple(c["id"] for c in picked) != result.proof:
+        return done("insufficient", "复核后证据链不完整，请单独查询。")
     # A model call may outlive a source revision. Recheck evidence and traversal support.
     support_paths = [
         p
         for c in picked
         for p in paths.get(c["id"], [])
-        if p["from"] in wanted or p["to"] in wanted
+        if result.proof
+        or (
+            (p["from"] in wanted or p["to"] in wanted)
+            and (p["support"] == c["id"] or not wanted.intersection(c["entities"]))
+        )
     ]
     support_ids = list(dict.fromkeys(p["support"] for p in support_paths))
     with store.database() as db:
@@ -233,13 +258,14 @@ def _answer_one(q, graph, *, reviewer, compound=False):
     if any(c["revision"] not in available for c in picked) or any(
         pid.split(".")[0] not in available for pid in support_ids
     ):
+        trace.pop("expansion", None)
         return done("insufficient", "生成期间来源已更新，请重新查询。")
     trace["paths"] = list(
         {
             (p["from"], p["predicate"], p["to"], p["support"]): p for p in support_paths
         }.values()
     )
-    if mode == "sag":
+    if mode in {"sag", "fusion", "hybrid"}:
         trace["evidence_links"] = [
             {"entity": i, "passage": c["id"]}
             for c in picked
@@ -278,6 +304,13 @@ def _gap(status, message):
     }
 
 
+def call_totals(items):
+    return {
+        key: sum(item["trace"].get("retrieval_api_calls", {}).get(key, 0) for item in items if item)
+        for key in ("jev_route", "jev_rerank", "qwen")
+    }
+
+
 def assemble(q, parts, start):
     # A later retrieval can outlive an earlier revision. Check once more at assembly.
     with store.database() as db:
@@ -306,6 +339,7 @@ def assemble(q, parts, start):
                 item["trace"]["paths"] = []
                 item["trace"].pop("evidence_links", None)
                 item["trace"].pop("context_sources", None)
+                item["trace"].pop("expansion", None)
                 direct.clear()
             else:
                 allowed.update(direct)
@@ -342,6 +376,7 @@ def assemble(q, parts, start):
         "trace": {
             "requested": q.mode,
             "selected": common((t["selected"] for t in traces), None),
+            "retrieval_api_calls": call_totals(parts),
             "decision": {
                 "provider": common((t["decision"]["provider"] for t in traces), "none"),
                 "reason": "per_subquestion",

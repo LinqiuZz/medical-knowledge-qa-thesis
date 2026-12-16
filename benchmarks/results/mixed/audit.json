@@ -1,0 +1,20 @@
+{
+  "pages": 56,
+  "distinct_blocks": 78,
+  "summaries": 85,
+  "relations": 104,
+  "distinct_edges": 104,
+  "predicates": 63,
+  "verified_html": true,
+  "page_hash_changes": [],
+  "hashes": {
+    "zh-cardiology": "c0c310e29a38214bc1301ca13d032bafbd6fb762cb30c25a7f7a97b08b9cf1bd",
+    "zh-sources": "5107903b6ae55ceaf9a05a8d22860ceb1414a38b690bf3610f79cd518606468b"
+  },
+  "inventory": {
+    "sources": 2067,
+    "entities": 2371,
+    "passages": 2140,
+    "relations": 2407
+  }
+}

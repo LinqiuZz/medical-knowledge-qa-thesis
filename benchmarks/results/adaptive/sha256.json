@@ -1,0 +1,23 @@
+{
+  "app/main.py": "d2e608bcda4a6025cb75e94e86f907cdb1dfa77d11e7d7a9a345d58aaf42b54e",
+  "app/planning.py": "bea6684f5cdd894d53425d7e7ef73937ecccc0410361fd12bb0e439a6d8de9cc",
+  "app/workflow.py": "3b0aa57716be5f01a21c4f7cbcd1377b6ad4c5503af663c4b68555ae04fae2c3",
+  "app/recall.py": "c1dc6ce47bb4a25b8711583f1beb00f1f7f260064e2e502d739582abf7d3da94",
+  "app/observability.py": "a489a931e405041a8326de0dd6153dabdd1009a7c0c044b5ff2e03ff80f71c06",
+  "app/decision.py": "6c75040057ce49e4753ff3899cf8441c660141a02c80263337bcf3bb0eca057c",
+  "app/models.py": "96a17d907d00b9c3890722f0fdc701aba70a045c43c84b18ebccfd592ab93a60",
+  "app/qa.py": "b0187f4faac9500fabc9076c04f5ab06e620d1a54e7006f9d05db1849afa08a8",
+  "app/sag2.py": "c098b69ea78f48fe8994c4a9509c65899103460587aab441d7b1efee53ad85e6",
+  "app/rerank.py": "06bc7f7f79f8f84329e2a88c4d86f03f7fb438a60729568886a2bc06b3bca704",
+  "frontend/src/Ask.vue": "97190fe421480c58ce5058f77bf53be2858e309ee11cd6e9fd13fceab278338a",
+  "frontend/src/trace.js": "5463dbf51b1614977a66d1d3db6e691f9a4332f7c57b9e45856ad6a46efacc98",
+  "app/web/app.js": "7d4516aa0fcfceecd07c6be4a7645208582e227f548c3dfb6bdbd9c4158c6c1d",
+  "benchmarks/adaptive_eval.py": "ab6ab41a3cca118b8e897843ec3bfaee3fe03391f175a7320d17ae3ea554d492",
+  "benchmarks/adaptive-20261216.json": "005ca48e8ba7d802183cdb368c6dcddbf7cf3bfff78eb2f2c5ed3e6c7fe08278",
+  "tests/test_adaptive.py": "e27d57e8fe520814e6f09965a34284782e22e1511fc6e2b42deef4cacd228607",
+  "tests/test_cloud.py": "5655289395ede1853c6c58e317033f615719a9208962de7cec08e50fb16414a8",
+  "benchmarks/results/adaptive/run.json": "69d838c28efa05ad334a2ae670f8e18af6fe1765fb72c1e15b0082efa0bb4ddd",
+  "benchmarks/results/adaptive/diagnostic.json": "f58ca1370e215183d607e2c64151e526c189fdc01b3e0e3a287b93de7e2d637c",
+  "benchmarks/results/adaptive/paired.csv": "f9c2448e8f5eaf2614f7094d15f32feb69f045e167092012c9870738c025f7e3",
+  "benchmarks/results/adaptive/preview.png": "090e0d879f7f805cafdf9dccc0936d6bc4728e7f587620a0a51d163eb3f5f0b4"
+}

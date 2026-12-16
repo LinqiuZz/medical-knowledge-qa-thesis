@@ -4,7 +4,7 @@ import os
 
 import httpx
 
-from .planning import REF, scope
+from .entity_roles import REF, scope
 
 URL = "https://api.typesafe.ai/v1/systemone"
 INTENTS = {
@@ -31,12 +31,15 @@ def propose(q, units, catalogue, trial=None):
     plans = [scope(unit, catalogue) for unit in units]
     if q.decision != "jev":
         return plans, {"provider": "local", "reason": "offline"}
+    # Preserve the workbench's Moark primary/backup route and fixed-mode privacy.
+    if not trial and (os.getenv("JEV_API_KEY", "").strip() or q.mode != "auto"):
+        return plans, {"provider": "local", "reason": "workbench_route"}
     key = os.getenv("TYPESAFE_API_KEY")
 
     def fallback(reason):
         if trial:
             trial.degradations.append(reason)
-        return plans, {"provider": "local", "reason": reason}
+        return plans, {"provider": "local", "reason": reason, "batched": True}
 
     if not key:
         return fallback("jev_key_missing")
@@ -132,4 +135,9 @@ def propose(q, units, catalogue, trial=None):
         if p["targets"] and not ids:
             p["ambiguous"] = True
         p["targets"] = ids
-    return plans, {"provider": "jev", "reason": "choice", "model": payload["model"]}
+    return plans, {
+        "provider": "jev",
+        "reason": "choice",
+        "model": payload["model"],
+        "batched": True,
+    }

@@ -1,3 +1,4 @@
+import base64
 import os
 import uuid
 
@@ -13,8 +14,13 @@ from app.models import Question
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
+    # Reproduce the original 53-source corpus for the frozen regression fixtures.
+    monkeypatch.setenv("ECG_SEED_PROFILE", "full")
     monkeypatch.setenv("ECG_DB", str(tmp_path / "test.sqlite3"))
+    monkeypatch.setenv("ECG_ATTACHMENT_DIR", str(tmp_path / "attachments"))
     monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
+    monkeypatch.delenv("JEV_API_KEY", raising=False)
+    monkeypatch.delenv("WEMM_API_KEY", raising=False)
     monkeypatch.setenv("ECG_MODEL_DIR", "")
     # Integration database is opt-in. Never write tests to an existing project namespace.
     if os.getenv("ECG_TEST_BOLT"):
@@ -411,6 +417,7 @@ def test_decision_missing_key(client):
     ],
 )
 def test_jev_contract(monkeypatch, choice, confidence, reason):
+    monkeypatch.delenv("JEV_API_KEY", raising=False)
     monkeypatch.setenv("TYPESAFE_API_KEY", "fixture-token")
 
     def respond(req):
@@ -444,7 +451,49 @@ def test_jev_contract(monkeypatch, choice, confidence, reason):
     assert result["reason"] == reason
 
 
+def test_jev_moark_contract(monkeypatch):
+    monkeypatch.setenv("JEV_API_KEY", "fixture-token")
+    monkeypatch.setenv("JEV_API_URL", "https://api.moark.com/v1/systemone")
+    monkeypatch.setenv("JEV_MODEL", "AutoTrust-JEV-27B-v1.1")
+    monkeypatch.setenv("TYPESAFE_API_KEY", "legacy-token")
+
+    def respond(req):
+        import json
+
+        payload = json.loads(req.content)
+        assert req.url.host == "api.moark.com" and req.url.path == "/v1/systemone"
+        assert req.headers["Authorization"] == "Bearer fixture-token"
+        assert payload["model"] == "AutoTrust-JEV-27B-v1.1"
+        assert payload["questions"]["route"]["type"] == "choice"
+        return httpx.Response(
+            200,
+            json={
+                "model": "AutoTrust-JEV-27B-v1.1",
+                "answers": {
+                    "route": {
+                        "type": "choice",
+                        "choice": "sag",
+                        "confidence": 0.94,
+                    }
+                },
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as transport:
+        result = route(
+            Question(question="比较两种检查", decision="jev"),
+            ["AMB", "REST"],
+            "comparison",
+            transport,
+        )
+    assert result["provider"] == "jev"
+    assert result["mode"] == "sag"
+    assert result["model"] == "AutoTrust-JEV-27B-v1.1"
+    assert result["confidence"] == 0.94
+
+
 def test_jev_timeout(monkeypatch):
+    monkeypatch.delenv("JEV_API_KEY", raising=False)
     monkeypatch.setenv("TYPESAFE_API_KEY", "fixture-token")
 
     def timeout(req):
@@ -466,7 +515,7 @@ def test_reader_and_permissions(client, admin):
         assert client.get("/ui/" + asset).status_code == 200
     assert client.get("/docs").status_code == 200
     assert client.get("/api/admin/sources").status_code == 401
-    assert len(client.get("/api/admin/sources", headers=admin).json()) == 9
+    assert len(client.get("/api/admin/sources", headers=admin).json()) == 53
 
 
 def test_withdraw_backup_recovery(client, admin, tmp_path, monkeypatch):
@@ -488,7 +537,7 @@ def test_withdraw_backup_recovery(client, admin, tmp_path, monkeypatch):
     result = ask(client, "Holter 是什么检查？", mode="rag").json()
     assert result["citations"][0]["id"] == card["id"]
     with store.database() as db:
-        assert db.execute("SELECT count(*) FROM lex").fetchone()[0] == 13
+        assert db.execute("SELECT count(*) FROM lex").fetchone()[0] == 97
         assert (
             db.execute("SELECT action FROM audit ORDER BY id DESC").fetchone()[0]
             == "restore"
@@ -524,3 +573,176 @@ def test_candidate_budget(client):
     result = ask(client, q, mode="rag", candidate_limit=16, limit=1).json()
     assert len(result["citations"]) == 1
     assert result["trace"]["candidates"]["retrieved"] > 1
+
+
+PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk"
+    "+A8AAQUBAScY42YAAAAASUVORK5CYII="
+)
+
+
+def test_text_attachment_is_used_as_reference(client):
+    upload = client.post(
+        "/api/attachments",
+        files={"file": ("记录.txt", "ZLZQ 实验记录：甲组在室温下完成测量。".encode(), "text/plain")},
+    )
+    assert upload.status_code == 200
+    meta = upload.json()
+    assert meta["kind"] == "document"
+    assert meta["has_text"] is True
+    assert meta["chunks"] >= 1
+    assert client.get(meta["url"]).content == "ZLZQ 实验记录：甲组在室温下完成测量。".encode()
+    assert client.get(f"/api/attachments/{meta['id']}").json()["name"] == "记录.txt"
+
+    result = ask(
+        client, "ZLZQ 实验记录是什么？", mode="rag", attachments=[meta["id"]]
+    ).json()
+    trace = result["trace"]["attachments"]
+    assert trace["provided"] == 1
+    assert trace["references"] == len(result["references"]) >= 1
+    assert trace["ranking"] == "local-text"
+    reference = next(item for item in result["references"] if item["kind"] == "text")
+    assert reference["attachment_id"] == meta["id"]
+    assert "ZLZQ" in reference["text"]
+    assert reference["match"] in {"keyword", "preview"}
+
+
+def test_image_attachment_is_returned_as_reference(client):
+    upload = client.post(
+        "/api/attachments",
+        files={"file": ("心电截图.png", PNG, "image/png")},
+    )
+    assert upload.status_code == 200
+    meta = upload.json()
+    assert meta["kind"] == "image"
+    assert meta["has_text"] is False
+    assert client.get(meta["url"]).content == PNG
+
+    result = ask(client, "这张截图是什么？", mode="rag", attachments=[meta["id"]]).json()
+    assert any(
+        item["kind"] == "image" and item["url"] == meta["url"]
+        for item in result["references"]
+    )
+
+
+def test_attachment_semantic_ranking_with_wemm(client, monkeypatch):
+    from app import embeddings
+
+    monkeypatch.setenv("WEMM_API_KEY", "fixture-token")
+    monkeypatch.setenv("WEMM_EMBEDDING_MODEL", "WeMM-test")
+    monkeypatch.setenv("WEMM_DIMENSIONS", "2")
+
+    def vectors(texts):
+        return [
+            [1.0, 0.0] if ("甲" in text or "测试" in text) else [0.0, 1.0]
+            for text in texts
+        ]
+
+    monkeypatch.setattr(embeddings, "embed_texts", vectors)
+    first = client.post(
+        "/api/attachments",
+        files={"file": ("乙.txt", "乙组记录。".encode(), "text/plain")},
+    ).json()
+    second = client.post(
+        "/api/attachments",
+        files={"file": ("甲.txt", "甲组记录。".encode(), "text/plain")},
+    ).json()
+    assert first["embedded"] is True and second["embedded"] is True
+
+    result = ask(
+        client,
+        "测试问题。",
+        mode="rag",
+        attachments=[first["id"], second["id"]],
+    ).json()
+    trace = result["trace"]["attachments"]
+    assert trace["ranking"] == "wemm-embedding"
+    assert trace["embedding"] == {
+        "provider": "wemm",
+        "model": "WeMM-test",
+        "dimensions": 2,
+    }
+    references = [item for item in result["references"] if item["kind"] == "text"]
+    assert references[0]["attachment_id"] == second["id"]
+    assert references[0]["match"] == "embedding"
+
+
+def test_image_attachment_embedding_marks_semantic_ranking(client, monkeypatch):
+    from app import embeddings
+
+    monkeypatch.setenv("WEMM_API_KEY", "fixture-token")
+    monkeypatch.setattr(
+        embeddings, "embed_texts", lambda texts: [[1.0, 0.0] for _ in texts]
+    )
+    monkeypatch.setattr(embeddings, "embed_image", lambda raw: [0.0, 1.0])
+    meta = client.post(
+        "/api/attachments",
+        files={"file": ("心电截图.png", PNG, "image/png")},
+    ).json()
+    assert meta["embedded"] is True
+    result = ask(
+        client, "测试问题。", mode="rag", attachments=[meta["id"]]
+    ).json()
+    assert result["trace"]["attachments"]["ranking"] == "wemm-embedding"
+    assert any(item["url"] == meta["url"] for item in result["references"])
+
+
+def test_attachment_embedding_failure_falls_back_locally(client, monkeypatch):
+    from app import embeddings
+
+    monkeypatch.setenv("WEMM_API_KEY", "fixture-token")
+    monkeypatch.setattr(
+        embeddings, "embed_texts", lambda texts: [[1.0, 0.0] for _ in texts]
+    )
+    meta = client.post(
+        "/api/attachments",
+        files={"file": ("记录.txt", "ZLZQ 实验记录。".encode(), "text/plain")},
+    ).json()
+
+    def fail(texts):
+        raise embeddings.EmbeddingError("provider down")
+
+    monkeypatch.setattr(embeddings, "embed_texts", fail)
+    result = ask(
+        client,
+        "ZLZQ 实验记录是什么？",
+        mode="rag",
+        attachments=[meta["id"]],
+    ).json()
+    trace = result["trace"]["attachments"]
+    assert trace["ranking"] == "local-text"
+    assert trace["embedding"]["error"] == "EmbeddingError"
+    assert any(
+        item["attachment_id"] == meta["id"] and item["match"] == "keyword"
+        for item in result["references"]
+    )
+
+
+def test_attachment_validation(client, monkeypatch):
+    from app import attachments
+
+    assert attachments.MAX_BYTES == 50 * 1024 * 1024
+    monkeypatch.setattr(attachments, "MAX_BYTES", 16)
+    response = client.post(
+        "/api/attachments",
+        files={"file": ("too-large.txt", b"x" * 17, "text/plain")},
+    )
+    assert response.status_code == 413
+    assert client.post(
+        "/api/attachments",
+        files={"file": ("script.exe", b"MZ", "application/octet-stream")},
+    ).status_code == 415
+    assert client.post(
+        "/api/attachments", files={"file": ("empty.txt", b"", "text/plain")}
+    ).status_code == 422
+    assert ask(client, "ZLZQ 是什么？", attachments=["0" * 32]).status_code == 404
+    assert ask(client, "ZLZQ 是什么？", attachments=["0" * 32] * 6).status_code == 422
+
+
+def test_attachment_delete(client):
+    meta = client.post(
+        "/api/attachments",
+        files={"file": ("note.md", b"ZLZQ note", "text/markdown")},
+    ).json()
+    assert client.delete(f"/api/attachments/{meta['id']}").is_success
+    assert client.get(f"/api/attachments/{meta['id']}").status_code == 404

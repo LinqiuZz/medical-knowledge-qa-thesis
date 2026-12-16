@@ -29,7 +29,7 @@
       {
         "kind": "definition",
         "section": "The ECG Leads",
-        "excerpt": "these provide 12 different views of the heart.",
+        "excerpt": "Although there are only 10 physical leads, these provide 12 different views of the heart.",
         "summary": "导联是观察心脏电活动的角度。常规十二导联心电图用十个电极得到十二个观察角度。",
         "terms": [
           "导联",
@@ -75,6 +75,14 @@
           "QRS",
           "QRS complex"
         ]
+      },
+      {
+        "id": "TW",
+        "name": "T波",
+        "kind": "波形",
+        "aliases": [
+          "T wave"
+        ]
       }
     ],
     "passages": [
@@ -92,13 +100,19 @@
         ],
         "entities": [
           "QT",
-          "QRS"
+          "QRS",
+          "TW"
         ],
         "relations": [
           {
             "subject": "QT",
             "predicate": "起点位于",
             "object": "QRS"
+          },
+          {
+            "subject": "QT",
+            "predicate": "终点位于",
+            "object": "TW"
           }
         ],
         "misconception": "定位 QT 终点时应找到 T 波结束的位置。"
@@ -129,12 +143,21 @@
           "Holter",
           "动态心电监测"
         ]
+      },
+      {
+        "id": "ARR",
+        "name": "心律失常",
+        "kind": "心律术语",
+        "aliases": [
+          "心律不齐",
+          "arrhythmia"
+        ]
       }
     ],
     "passages": [
       {
         "kind": "definition",
-        "section": "3.2.6 Pitfalls in the interpretation of arrhythmias detected by AECG and MCT",
+        "section": "3.2.6 · Pitfalls in the interpretation of arrhythmias detected by AECG and MCT, PDF p. 8",
         "excerpt": "These can generate deflections that can simulate a variety of arrhythmias",
         "summary": "心电伪差是记录中受运动、电极接触等干扰产生的波形变化，有时外观类似心律失常。",
         "terms": [
@@ -145,13 +168,19 @@
         ],
         "entities": [
           "ARTIFACT",
-          "AMB"
+          "AMB",
+          "ARR"
         ],
         "relations": [
           {
             "subject": "ARTIFACT",
             "predicate": "可出现于",
             "object": "AMB"
+          },
+          {
+            "subject": "ARTIFACT",
+            "predicate": "可能酷似",
+            "object": "ARR"
           }
         ],
         "misconception": "记录出现异常形状时还应考虑体动和电极接触对波形的影响。"
@@ -172,21 +201,13 @@
           "窦性起搏点",
           "SA node"
         ]
-      },
-      {
-        "id": "SR",
-        "name": "窦性心律",
-        "kind": "模型标签",
-        "aliases": [
-          "SR"
-        ]
       }
     ],
     "passages": [
       {
         "kind": "definition",
         "section": "Causes · electrical system",
-        "excerpt": "This is your heart's natural pacemaker.",
+        "excerpt": "sinoatrial node (also called the sinus node or SA node). This is your heart's natural pacemaker.",
         "summary": "窦房结是心脏的自然起搏点。正常情况下，引发心脏收缩的电脉冲从这里发出。",
         "terms": [
           "窦房结",
@@ -194,16 +215,9 @@
           "电脉冲"
         ],
         "entities": [
-          "SA_NODE",
-          "SR"
+          "SA_NODE"
         ],
-        "relations": [
-          {
-            "subject": "SA_NODE",
-            "predicate": "是窦性心律的起搏点",
-            "object": "SR"
-          }
-        ]
+        "relations": []
       }
     ]
   }

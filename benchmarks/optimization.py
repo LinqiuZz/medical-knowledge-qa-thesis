@@ -4,16 +4,9 @@ import argparse
 import csv
 import hashlib
 import json
-import os
-import uuid
-from contextlib import contextmanager
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from unittest.mock import patch
 
-from app import store
-
-from .retrieval import ROOT, evaluate, frozen
+from .retrieval import ROOT, evaluate, frozen, frozen_database
 from .strategies import Trial
 
 BASE = ROOT / "benchmarks"
@@ -51,20 +44,7 @@ def inputs():
     return original, independent
 
 
-@contextmanager
-def seed():
-    with (
-        TemporaryDirectory() as tmp,
-        patch.dict(
-            os.environ, ECG_DB=str(Path(tmp) / "frozen.db"), ECG_SEED_PROFILE="full"
-        ),
-    ):
-        with patch.object(store, "uuid") as ids:
-            ids.uuid4.side_effect = (uuid.UUID(int=i) for i in range(1, 10))
-            store.init()
-        with store.database() as db:
-            articles, _, cards, _ = store.snapshot(db)
-        yield articles, cards
+seed=frozen_database
 
 
 def ratio(num, den):

@@ -9,36 +9,116 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langsmith import tracing_context
 
-from . import jev, planning, qa, store
-from .compound import split_question
+from . import attachments, entity_roles, jev, observability, qa, store
+from .compound import context_for, split_question
 from .decision import boundary
-from .graph import GraphUnavailable, KnowledgeGraph
+from .graph import GraphUnavailable
 from .models import Question
+from .recall import Recall
 from .retrieval import experiment
 from .review import EvidenceReview, for_request
 
 
 @dataclass
 class Services:
-    graph: KnowledgeGraph
+    recall: Recall
     reviewer: EvidenceReview | None
+    observer: object | None = None
 
 
 class State(TypedDict, total=False):
-    plans: list[dict]
-    planner: dict
     question: Question
     start: float
     catalogue: dict
     units: list[str]
+    ambiguous_units: list[int]
+    plans: list[dict]
+    planner: dict
+    previous: list[str]
     parts: list[dict]
     current: Question
+    explicit: list[str]
     context_sources: list[str]
     result: dict
     response: dict
+    nodes: list[dict]
 
 
-def screen(s: State):
+NODE_LABELS = {
+    "screen": "安全边界",
+    "plan": "问题拆解",
+    "prepare": "子问准备",
+    "retrieve": "检索与生成",
+    "retry": "换路重试",
+    "collect": "结果收集",
+    "assemble": "答案汇总",
+}
+
+
+def _node_outcome(update):
+    fields = {}
+    target = update.get("response") or update.get("result")
+    if isinstance(target, dict):
+        if "status" in target:
+            fields["status"] = target["status"]
+        trace = target.get("trace") or {}
+        if trace.get("selected"):
+            fields["selected"] = trace["selected"]
+        if trace.get("generator"):
+            fields["generator"] = trace["generator"]
+        if rank := trace.get("rerank"):
+            fields["rerank_status"] = rank["status"]
+            fields["rerank_ms"] = rank.get("elapsed_ms")
+        if gate := trace.get("rerank_decision"):
+            fields["rerank_choice"] = gate.get("choice", gate["status"])
+            fields["rerank_decision_ms"] = gate.get("elapsed_ms")
+    if isinstance(update.get("parts"), list):
+        fields["parts"] = len(update["parts"])
+    if isinstance(update.get("units"), list):
+        fields["units"] = len(update["units"])
+    return fields
+
+
+def _traced(name, function):
+    """Record one LangGraph node as a real child span and keep its safe timing."""
+
+    def run(s: State, runtime: Runtime[Services]):
+        index = len(s.get("nodes", [])) + 1
+        start = perf_counter()
+        step = {
+            "name": name,
+            "label": NODE_LABELS[name],
+            "index": index,
+            "started_ms": round((start - s["start"]) * 1000, 2),
+            "status": "ok",
+        }
+        metadata = {"label": step["label"], "index": index}
+        with observability.node(
+            runtime.context.observer, f"node.{name}", metadata
+        ) as span:
+            try:
+                update = function(s, runtime)
+            except BaseException:
+                step.update(
+                    status="error",
+                    elapsed_ms=round((perf_counter() - start) * 1000, 2),
+                )
+                observability.node_metadata(span, step)
+                raise
+            step.update(
+                elapsed_ms=round((perf_counter() - start) * 1000, 2),
+                **_node_outcome(update),
+            )
+            observability.node_metadata(span, step)
+            nodes = [*s.get("nodes", []), step]
+            if isinstance(update, dict):
+                update["nodes"] = nodes
+            return update
+
+    return run
+
+
+def screen(s: State, runtime: Runtime[Services]):
     q = s["question"]
     guard = boundary(q.question)
     if guard and guard[0] in {"urgent", "clinical"}:
@@ -46,14 +126,15 @@ def screen(s: State):
     return {}
 
 
-def plan(s: State):
+def plan(s: State, runtime: Runtime[Services]):
     q = s["question"]
     with store.database() as db:
         catalogue = store.snapshot(db)[1]
     if q.context_entity and q.context_entity not in catalogue:
         raise HTTPException(422, "上下文实体不存在或已下架")
-    normalized = planning.normalize(q.question, catalogue)
-    units = split_question(normalized, catalogue)
+    ambiguous_units = []
+    normalized = entity_roles.normalize(q.question, catalogue)
+    units = split_question(normalized, catalogue, ambiguous=ambiguous_units)
     if len(units) > 8:
         return {
             "response": qa._gap("clarify", "一次最多可核对八个子问，请分两次提问。")
@@ -63,32 +144,55 @@ def plan(s: State):
         "units": units,
         "plans": plans,
         "planner": planner,
+        "ambiguous_units": ambiguous_units,
         "catalogue": catalogue,
+        "previous": [],
         "parts": [],
     }
 
 
-def prepare(s: State):
+def prepare(s: State, runtime: Runtime[Services]):
     q = s["question"]
     index = len(s["parts"])
     text = s["units"][index]
-    plan = {**s["plans"][index], "planner": s["planner"]}
+    explicit, context, ambiguous = context_for(
+        text, s["previous"], q.context_entity, s["catalogue"]
+    )
+    prior_ordinal = (
+        q._prior_pair
+        and ("前者" in text) != ("后者" in text)
+        and len(s["previous"]) != 2
+    )
+    if prior_ordinal:
+        context = q._prior_pair[0 if "前者" in text else 1]
+        ambiguous = False
+    elif not index and not explicit:
+        context = q.context_entity
+        if context and q.reply_to:
+            ambiguous = False
+    role_plan = {**s["plans"][index], "planner": s["planner"]}
     with store.database() as db:
         evidence = store.snapshot(db)[2]
-    history = s["parts"][: plan.get("antecedent", index) + 1]
-    planning.follow(plan, history, s["catalogue"], evidence)
-    if not index and q.context_entity:
-        plan["reference"] = q.context_entity
-        if not plan["targets"]:
-            plan["targets"] = [q.context_entity]
-        elif plan["intent"] == "comparison" and q.context_entity not in plan["targets"]:
-            plan["targets"].insert(0, q.context_entity)
-    planning.inferred_target(plan, evidence)
-    context = plan.get("reference")
-    sources = plan.get("context_sources", [])
+    if index and not prior_ordinal:
+        history = s["parts"][: role_plan.get("antecedent", index) + 1]
+        entity_roles.follow(role_plan, history, s["catalogue"], evidence)
+        if role_plan.get("reference"):
+            context = role_plan["reference"]
+            ambiguous = False
+    elif context and not role_plan["targets"]:
+        role_plan.update(reference=context, targets=[context])
+    if not index and len(s["units"]) == 1 and not q.reply_to:
+        context = q.context_entity
+        ambiguous = False
+    entity_roles.inferred_target(role_plan, evidence)
+    sources = role_plan.get("context_sources", [])
+    ambiguous = ambiguous or role_plan["ambiguous"]
     used = {
         pid for p in s["parts"] for claim in p["claims"] for pid in claim["citations"]
     }
+    if index in s["ambiguous_units"]:
+        ambiguous = True
+        context = None
     reserved = len(s["units"]) - index - 1
     current = q.model_copy(
         update={
@@ -97,20 +201,31 @@ def prepare(s: State):
             "limit": max(1, q.limit - len(used) - reserved),
         }
     )
-    current._plan = plan
-    result = {}
-    if plan.get("missing_context"):
-        result = qa._gap("insufficient", "上一问没有足够的已发布依据支持这次追问。")
-    elif plan["ambiguous"]:
-        result = qa._gap("clarify", "请补充这个子问所指的具体术语。")
-    return {"context_sources": sources, "current": current, "result": result}
+    current._plan = role_plan
+    if role_plan.get("missing_context"):
+        return {
+            "explicit": [],
+            "context_sources": [],
+            "current": current,
+            "result": qa._gap(
+                "insufficient", "上一问没有足够的已发布依据支持这次追问。"
+            ),
+        }
+    return {
+        "explicit": role_plan["targets"] or explicit,
+        "context_sources": sources,
+        "current": current,
+        "result": qa._gap("clarify", "请补充这个子问所指的具体术语。")
+        if ambiguous
+        else {},
+    }
 
 
 def retrieve(s: State, runtime: Runtime[Services]):
     return {
         "result": qa._answer_one(
             s["current"],
-            runtime.context.graph,
+            runtime.context.recall,
             reviewer=runtime.context.reviewer,
             compound=len(s["units"]) > 1,
         )
@@ -119,11 +234,18 @@ def retrieve(s: State, runtime: Runtime[Services]):
 
 def next_retrieval(s: State):
     trace = s["result"]["trace"]
+    choice = trace["decision"]
+    jev = choice.get("provider") == "jev"
     if (
         s["question"].mode == "auto"
         and s["result"]["status"] == "insufficient"
-        and trace["selected"] in {"rag", "sag"}
+        and (
+            choice.get("backup") in {"rag", "sag", "hybrid"}
+            if jev
+            else trace["selected"] in {"rag", "sag"}
+        )
         and trace.get("review", {}).get("decision") in {None, "reject", "accept"}
+        and trace.get("gap") != "unsupported_aspect"
         and not trace.get("fallback")
     ):
         return "retry"
@@ -133,17 +255,23 @@ def next_retrieval(s: State):
 def retry(s: State, runtime: Runtime[Services]):
     original = s["result"]
     first = original["trace"]["selected"]
-    other = "sag" if first == "rag" else "rag"
-    second = s["current"].model_copy(update={"mode": other, "decision": "local"})
+    decision = original["trace"]["decision"]
+    jev = decision["provider"] == "jev"
+    other = decision["backup"] if jev else ("sag" if first == "rag" else "rag")
+    second = s["current"].model_copy(
+        update={"mode": other, "decision": "jev" if jev else "local"}
+    )
     try:
         candidate = qa._answer_one(
             second,
-            runtime.context.graph,
+            runtime.context.recall,
             reviewer=runtime.context.reviewer,
             compound=len(s["units"]) > 1,
         )
     except HTTPException as exc:
-        if other != "sag" or not isinstance(exc.__cause__, GraphUnavailable):
+        if other not in {"sag", "hybrid"} or not isinstance(
+            exc.__cause__, GraphUnavailable
+        ):
             raise
         candidate = None
     chosen = candidate if candidate and candidate["status"] == "answered" else original
@@ -152,6 +280,10 @@ def retry(s: State, runtime: Runtime[Services]):
         step = {"mode": mode, "status": item["status"] if item else "unavailable"}
         if item and "review" in item["trace"]:
             step["review"] = item["trace"]["review"]
+        if item:
+            for field in ("rerank_decision", "rerank", "retrieval_api_calls"):
+                if field in item["trace"]:
+                    step[field] = item["trace"][field]
         return step
 
     durations = [
@@ -162,21 +294,27 @@ def retry(s: State, runtime: Runtime[Services]):
     chosen["trace"].update(
         requested="auto",
         decision=original["trace"]["decision"],
+        decision_ms=original["trace"].get("decision_ms"),
         attempts=[attempt(first, original), attempt(other, candidate)],
+        retrieval_api_calls=qa.call_totals([original, candidate]),
         retrieval_ms=round(sum(durations), 3) if durations else None,
     )
     return {"result": chosen}
 
 
-def collect(s: State):
+def collect(s: State, runtime: Runtime[Services]):
     item = s["result"]
-    plan = s["current"]._plan
-    item["trace"]["roles"] = plan["mentions"]
-    item["trace"]["planner"] = plan["planner"]
-    item["trace"]["target_entities"] = plan["targets"] or item["trace"]["entities"]
-    item["trace"]["candidate_entities"] = plan["candidates"]
-    if plan.get("depends_on"):
-        item["trace"].update(depends_on=plan["depends_on"], reference=plan["reference"])
+    role_plan = s["current"]._plan
+    item["trace"].update(
+        roles=role_plan["mentions"],
+        planner=s["planner"],
+        target_entities=role_plan["targets"] or item["trace"]["entities"],
+        candidate_entities=role_plan["candidates"],
+    )
+    if role_plan.get("depends_on"):
+        item["trace"].update(
+            depends_on=role_plan["depends_on"], reference=role_plan["reference"]
+        )
     if len(s["units"]) == 1:
         return {"response": item}
     sub_id = len(s["parts"]) + 1
@@ -184,7 +322,14 @@ def collect(s: State):
         item["trace"]["context_sources"] = s["context_sources"]
     for claim in item["claims"]:
         claim["subquestion_id"] = sub_id
+    current = s["current"]
+    previous = s["explicit"] or (
+        [current.context_entity]
+        if current.context_entity
+        else item["trace"]["entities"]
+    )
     return {
+        "previous": list(dict.fromkeys(previous)),
         "parts": [
             *s["parts"],
             {"id": sub_id, "question": s["units"][sub_id - 1], **item},
@@ -198,20 +343,20 @@ def after_part(s: State):
     return "assemble" if len(s["parts"]) == len(s["units"]) else "prepare"
 
 
-def finish(s: State):
+def finish(s: State, runtime: Runtime[Services]):
     return {"response": qa.assemble(s["question"], s["parts"], s["start"])}
 
 
 def build():
     graph = StateGraph(State, context_schema=Services)
     for name, node in [
-        ("screen", screen),
-        ("plan", plan),
-        ("prepare", prepare),
-        ("retrieve", retrieve),
-        ("retry", retry),
-        ("collect", collect),
-        ("assemble", finish),
+        ("screen", _traced("screen", screen)),
+        ("plan", _traced("plan", plan)),
+        ("prepare", _traced("prepare", prepare)),
+        ("retrieve", _traced("retrieve", retrieve)),
+        ("retry", _traced("retry", retry)),
+        ("collect", _traced("collect", collect)),
+        ("assemble", _traced("assemble", finish)),
     ]:
         graph.add_node(name, node)
     graph.add_edge(START, "screen")
@@ -236,18 +381,47 @@ def build():
 WORKFLOW = build()
 
 
-def answer(q, graph):
+def answer(q, recall: Recall, observer=None):
     start = perf_counter()
+    references = None
+    attachment_meta = {}
+    attachment_ms = None
+    if q.attachments and not boundary(q.question):
+        attachment_start = perf_counter()
+        references, attachment_meta = attachments.references_report(
+            q.attachments,
+            q.question,
+            semantic=(q.semantic if q.semantic is not None else q.decision == "jev"),
+        )
+        attachment_ms = round((perf_counter() - attachment_start) * 1000, 2)
     with tracing_context(enabled=False):
         state = WORKFLOW.invoke(
             {"question": q, "start": start},
-            context=Services(graph, for_request(q.reviewer)),
+            context=Services(recall, for_request(q.reviewer), observer),
             config={"recursion_limit": 48},
         )
     result = state["response"]
+    planner = state.get("planner", {})
+    if planner.get("batched") and planner["reason"] not in {
+        "jev_key_missing",
+        "jev_budget",
+    }:
+        totals = result["trace"].setdefault(
+            "retrieval_api_calls", {"jev_route": 0, "jev_rerank": 0, "qwen": 0}
+        )
+        totals["jev_route"] += 1
+    if references is not None:
+        result["references"] = references
+        result["trace"]["attachments"] = {
+            "provided": len(set(q.attachments)),
+            "references": len(references),
+            "retrieval_ms": attachment_ms,
+            **attachment_meta,
+        }
     result["trace"].update(
         requested=q.mode,
         workflow="langgraph",
+        nodes=state.get("nodes", []),
         elapsed_ms=round((perf_counter() - start) * 1000, 2),
     )
     return result

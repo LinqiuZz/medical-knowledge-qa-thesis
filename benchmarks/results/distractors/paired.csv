@@ -1,0 +1,37 @@
+﻿编号,问题,跳数,参考出处,干扰段落,高相似干扰 · 补查开·规则,高相似干扰 · 补查开·Qwen,高相似干扰 · 补查关·规则,高相似干扰 · 补查关·Qwen,原始召回 · 补查开·规则,原始召回 · 补查开·Qwen,原始召回 · 补查关·规则,原始召回 · 补查关·Qwen
+D01,心房颤动所属的心律问题，可能影响的指标是什么？,2,aha_af:1 | aha_arr:1 | nhlbi_beat:1,med_pulse:1 | nhlbi_ectopic:1 | hpo_0005110:1 | hpo_0011675:1,1,1,1,0,1,1,0,0
+D02,心房颤动发生的部位，血液流向的心腔是什么？,2,aha_af:1 | nhlbi_chambers:1 | nhlbi_chambers:2,book_openrnas:1 | aha_arr:1 | hpo_0005110:1 | nhlbi_flow:3,1,1,1,1,1,1,1,1
+D03,主动脉分出的供心血管，供血的器官是什么？,2,zh_cad:1 | zh_qdu_cor:1 | zh_gas:2,zh_qdu_cor:2 | zh_qdu_cag:2 | zh_gas:1 | zh_qdu_cag:1,1,1,1,1,1,1,1,1
+D04,主动脉瓣狭窄涉及的瓣膜相邻的血管是什么？,2,med_as:1 | nhlbi_flow:4 | med_as:2,nhlbi_flow:2 | nhlbi_flow:3 | med_ms:1 | nhlbi_flow:1,1,1,0,0,1,1,1,1
+D05,主动脉瓣狭窄涉及的瓣膜，其瓣前心腔泵入的动脉是什么？,3,med_as:1 | zh_valves:4 | zh_heart:2 | med_as:2,zh_valves:3 | zh_valves:2 | zh_heart:1 | med_ms:1,1,1,1,1,1,1,1,1
+D06,主动脉瓣狭窄导致血流受阻时原本流入的部位，分出的供心血管供血的器官是什么？,3,zh_as:1 | zh_cad:1 | zh_qdu_cor:1 | zh_gas:2,zh_qdu_cor:2 | zh_qdu_cag:2 | zh_gas:1 | zh_qdu_cag:1,1,1,0,0,1,1,0,0
+D07,主动脉瓣的瓣前心腔射血进入的动脉是什么？,2,zh_valves:4 | zh_heart:2 | med_as:2,zh_valves:3 | zh_valves:2 | zh_heart:1 | zh_valves:1,1,1,0,0,1,1,0,0
+D08,主动脉瓣的瓣前心腔射血进入的动脉，分出的供心血管是什么？,3,zh_valves:4 | zh_heart:2 | zh_cad:1 | med_cad:2,med_cad:1 | zh_valves:3 | zh_valves:2 | zh_cor:1,1,1,0,0,1,1,0,0
+D09,房室结折返性心动过速所属类别中，记录心律的检查可观察的指标是什么？,3,zh_psvt:1 | zh_psvt:3 | medline:1 | nhlbi_beat:1,zh_psvt:2 | med_elect:1 | medline:2 | med_pulse:1,1,1,1,1,1,1,1,1
+D10,房室结的下游传导结构，其左侧分支是什么？,2,aha_arr:2 | zh_conduction:2 | zh_bundle:1,zh_bundle:2 | zh_block:1 | book_openrnas:5 | aha_arr:3,1,1,1,1,1,1,1,1
+D11,房室结下游的传导结构，其右侧分支将电信号传向的心室是什么？,3,aha_arr:2 | zh_conduction:2 | book_openrnas:7 | zh_heart:1,book_openrnas:6 | book_openrnas:5 | zh_heart:2 | aha_arr:3,1,1,0,1,1,1,0,1
+D12,房室结接收电信号的来源结构，所在的心腔是什么？,2,book_openrnas:4 | nhlbi_beat:4 | nhlbi_chambers:1,book_openrnas:3 | medline_rhythm:1 | nhlbi_beat:3 | lit_sinus:1,1,1,1,1,1,1,1,1
+D13,房室结的上游传导结构所在的心腔，其血液流向的心腔是什么？,3,book_openrnas:4 | nhlbi_beat:4 | nhlbi_chambers:1 | nhlbi_chambers:2,book_openrnas:3 | medline_rhythm:1 | nhlbi_beat:3 | lit_sinus:1,1,1,0,1,1,1,1,1
+D14,冠状动脉钙化扫描可观察的血管，发出这一分支的结构是什么？,2,med_cct:2 | book_openrnmt2e:4 | med_as:2,book_openrnmt2e:6 | book_openrnha:2 | book_openrnmt2e:1 | med_cad:2,1,1,0,1,1,1,0,1
+D15,冠状动脉钙化扫描可观察的血管，供血的器官是什么？,2,med_cct:2 | zh_qdu_cor:1 | zh_gas:2,zh_qdu_cor:2 | zh_qdu_cag:2 | zh_gas:1 | zh_qdu_cag:1,1,1,0,1,1,1,1,1
+D16,冠状动脉疾病涉及的血管供血的肌肉组织，所在的器官是什么？,3,med_cad:1 | book_openrnmt2e:4 | zh_myo:1 | zh_gas:2,book_openrnmt2e:6 | med_cad:2 | book_openrnha:2 | book_openrnmt2e:1,1,1,0,1,1,1,1,1
+D17,冠状动脉造影可观察的血管供血的器官中，承担体循环泵血的心腔是什么？,3,med_cag:1 | zh_qdu_cor:1 | zh_gas:2 | zh_heart:2,zh_qdu_cor:2 | zh_qdu_cag:2 | zh_gas:1 | zh_qdu_cag:1,1,1,0,1,1,1,1,1
+D18,心脏CT使用的贴片，常用于的检查可观察的指标是什么？,3,med_cct:1 | med_elect:1 | medline:1 | nhlbi_beat:1,medline:2 | med_pulse:1 | book_openrnas:9 | nhs_ecg:1,1,1,0,1,1,1,1,1
+D19,冠状动脉供血的器官里，承担体循环泵血的心腔是什么？,2,zh_qdu_cor:1 | zh_gas:2 | zh_heart:2,zh_qdu_cor:2 | zh_qdu_cag:2 | zh_gas:1 | zh_qdu_cag:1,1,1,1,1,1,1,1,1
+D20,冠状动脉CT血管造影可评估的缺血性疾病涉及的血管，发出这一分支的结构是什么？,3,zh_btch_ct:1 | med_cad:1 | book_openrnmt2e:4 | med_as:2,book_openrnmt2e:6 | med_cad:2 | book_openrnha:2 | book_openrnmt2e:1,1,1,0,1,1,1,0,1
+D21,舒张压所属类别中，收缩时的读数是什么？,2,nhlbi_bp:4 | zh_pressure:1 | nhlbi_bp:3,nhlbi_bp:1 | book_openrnns2e:1 | zh_htn:2 | zh_htn:1,1,1,1,1,1,1,1,1
+D22,舒张压对应的阶段主要充盈的心腔，接收血液来自的心腔是什么？,3,zh_pressure:1 | zh_cycle:2 | nhlbi_chambers:2 | nhlbi_chambers:1,zh_cycle:1 | book_openrnas:1 | zh_htn:2 | zh_htn:1,1,1,1,1,1,1,1,1
+D23,射血分数描述射血比例的心室，泵入的动脉是什么？,2,book_openrnha:13 | zh_heart:2 | med_as:2,zh_heart:1 | book_openrnha:5 | book_openrnha:6 | med_as:1,1,1,1,1,1,1,1,1
+D24,柯氏音用于测量的压力指标，舒张时的读数是什么？,2,book_openrnns2e:3 | zh_pressure:1 | nhlbi_bp:4,book_openrnns2e:2 | nhlbi_bp:3 | book_openrnns2e:1 | zh_htn:2,1,1,1,1,1,1,1,1
+D25,纵隔容纳的器官中，承担体循环泵血的心腔射血进入的动脉是什么？,3,book_openrnha:1 | zh_gas:2 | zh_heart:2 | med_as:2,zh_gas:1 | zh_heart:1 | med_as:1 | zh_chambers:2,1,1,1,1,1,1,1,1
+D26,前负荷反映牵伸程度的组织所在的器官是什么？,2,book_openrnha:7 | zh_myo:1 | zh_gas:2,book_openrnha:6 | book_openrnha:9 | zh_gas:1 | book_openrnha:5,1,1,1,1,1,1,1,1
+D27,三尖瓣反流涉及的瓣膜，其瓣后心腔是什么？,2,med_tr:1 | zh_valves:1 | zh_heart:1,hpo_0005180:1 | zh_valves:3 | zh_heart:2 | zh_valves:2,1,1,0,0,1,1,0,0
+D28,三尖瓣反流涉及的瓣膜，其瓣后心腔射血进入的动脉是什么？,3,med_tr:1 | zh_valves:1 | zh_heart:1 | zh_defects:2,hpo_0005180:1 | zh_valves:3 | zh_heart:2 | zh_valves:2,1,1,0,0,1,1,0,0
+D29,平板运动试验配合的检查使用的贴片是什么？,2,zh_tread:1 | book_openrnas:9 | med_elect:1,zh_tread:2 | book_openrnas:11 | book_openrnas:14 | book_openrnas:12,1,1,1,1,1,1,1,1
+D30,平板运动试验所属类别监测的指标中，舒张时的读数是什么？,3,zh_tread:1 | med_exercise:1 | zh_pressure:1 | nhlbi_bp:4,zh_tread:2 | nhs_ecg:2 | med_stress:1 | nhlbi_bp:3,1,1,0,1,1,1,1,1
+D31,腔静脉回流至的心腔属于哪类心腔？,2,book_openrnas:2 | zh_chambers:1 | nhlbi_chambers:1,zh_chambers:2 | book_openrnmt2e:3 | nhlbi_chambers:2 | book_openrnmt2e:6,1,1,1,1,1,1,1,1
+D32,T波反映电活动的心腔，来血的上游心腔是什么？,2,lit_t:1 | nhlbi_chambers:2 | nhlbi_chambers:1,msd_ecg:6 | book_openrnas:14 | hpo_0005135:1 | book_openrnas:1,1,1,1,1,1,1,1,1
+D33,室性心动过速起源于的心腔，来血的上游心腔是什么？,2,aha_fast:3 | nhlbi_chambers:2 | nhlbi_chambers:1,aha_fast:2 | aha_pac:2 | hpo_0004756:1 | book_openrnas:1,1,1,1,1,1,1,1,1
+D34,室性心动过速记录心律的检查中，使用的贴片是什么？,2,zh_vt:1 | book_openrnas:9 | med_elect:1,book_openrnas:11 | book_openrnas:14 | book_openrnas:12 | book_openrnas:10,1,1,0,0,1,1,0,0
+D35,室性心动过速记录心律的检查所记录电活动的器官中，承担体循环泵血的心腔是什么？,3,zh_vt:1 | zh_ecg:1 | zh_gas:2 | zh_heart:2,zh_gas:1 | zh_heart:1 | zh_chambers:2 | zh_defects:3,1,1,0,0,1,1,0,0
+D36,白大衣高血压的动态监测方法监测的指标中，收缩时的读数是什么？,3,zh_abpm:2 | zh_abpm:1 | zh_pressure:1 | nhlbi_bp:3,nhlbi_bp:4 | nhlbi_bp:1 | zh_htn:3 | book_openrnns2e:1,1,1,1,1,1,1,1,1

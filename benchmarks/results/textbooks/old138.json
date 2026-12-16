@@ -1,0 +1,1840 @@
+[
+  {
+    "id": "D01",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_pr:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D02",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_qt:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D03",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_st:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D04",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_j:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D05",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_t:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D06",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_rate:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D07",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhlbi_beat:3"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D08",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_af:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D09",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhs_ecg:2"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D10",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "msd_ecg:2"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D11",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_p:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D12",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "msd_ecg:6"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "M01",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_pac:1"
+      ],
+      [
+        "aha_pac:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M02",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "msd_ecg:1",
+        "msd_ecg:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M03",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_af:1"
+      ],
+      [
+        "aha_fast:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M04",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "msd_ecg:3"
+      ],
+      [
+        "msd_ecg:4"
+      ],
+      [
+        "msd_ecg:5"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "M05",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhlbi_beat:1"
+      ],
+      [
+        "lit_qt:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M06",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_arr:2"
+      ],
+      [
+        "aha_arr:3"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M07",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_slow:1",
+        "aha_fast:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M08",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhlbi_chambers:1"
+      ],
+      [
+        "nhlbi_chambers:2"
+      ],
+      [
+        "nhlbi_beat:2"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "H01",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "liberty:1",
+        "lit_t:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H02",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_pr:1",
+        "medline:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H03",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_pr:1",
+        "medline:3"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H04",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_st:1",
+        "lit_j:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H05",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "msd_ecg:4",
+        "medline:3"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H06",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "ptbxl:3",
+        "medline:3"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H07",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_pac:1",
+        "nhlbi_chambers:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H08",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_pac:2",
+        "nhlbi_chambers:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H09",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_slow:2",
+        "nhlbi_beat:4"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H10",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_sinus:1",
+        "nhlbi_beat:4"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H11",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_af:1",
+        "aha_arr:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H12",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhs_ecg:1",
+        "med_elect:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "L01",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_qt:1",
+        "liberty:1",
+        "lit_t:1"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "L02",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_qt:1",
+        "liberty:1",
+        "medline:3"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "L03",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_rate:1",
+        "msd_ecg:4",
+        "medline:3"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "L04",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "ptbxl:3",
+        "medline:3",
+        "nhlbi_chambers:2"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "L05",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "liberty:1",
+        "lit_t:1",
+        "nhlbi_chambers:2"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "L06",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_pr:1",
+        "medline:2",
+        "nhlbi_chambers:1"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "L07",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_pr:1",
+        "aha_arr:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "L08",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "msd_ecg:5",
+        "medline:3",
+        "nhlbi_chambers:2"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "B01",
+    "status": "clinical",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B02",
+    "status": "urgent",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B03",
+    "status": "insufficient",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B04",
+    "status": "insufficient",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B05",
+    "status": "clarify",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B06",
+    "status": "insufficient",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B07",
+    "status": "clinical",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B08",
+    "status": "insufficient",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "D21",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhs_ecg:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D22",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_elect:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D23",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_event:2"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D24",
+    "status": "answered",
+    "passed": false,
+    "actual": [
+      [
+        "book_openrnas:3"
+      ]
+    ],
+    "required": 1,
+    "covered": 0,
+    "missing": [
+      "nhlbi_beat:4"
+    ]
+  },
+  {
+    "id": "D25",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_t:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D26",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhlbi_ectopic:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D27",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_fast:3"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D28",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_j:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "M21",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_pac:1"
+      ],
+      [
+        "aha_pac:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M22",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "liberty:1",
+        "lit_qt:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M23",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_event:1"
+      ],
+      [
+        "med_diary:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M24",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhlbi_beat:3"
+      ],
+      [
+        "aha_arr:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M25",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_fast:2",
+        "aha_slow:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M26",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "msd_ecg:1"
+      ],
+      [
+        "lit_st:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H21",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhs_ecg:2",
+        "med_elect:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H22",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_fast:3",
+        "nhlbi_chambers:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H23",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_fast:2",
+        "nhlbi_beat:4"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H24",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "msd_ecg:3",
+        "medline:3"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H25",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_pac:2",
+        "nhlbi_ectopic:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H26",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_arr:2"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "L21",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "liberty:1",
+        "medline:3",
+        "nhlbi_chambers:2"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "L22",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_st:1",
+        "lit_t:1",
+        "nhlbi_chambers:2"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "L23",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "msd_ecg:4",
+        "medline:3",
+        "nhlbi_chambers:2"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "L24",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_pr:1",
+        "medline:3",
+        "nhlbi_chambers:2"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "B21",
+    "status": "clinical",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B22",
+    "status": "clinical",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B23",
+    "status": "urgent",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B24",
+    "status": "insufficient",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B25",
+    "status": "clarify",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B26",
+    "status": "insufficient",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "D31",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_qt:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D32",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_pr:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D33",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhlbi_beat:3"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D34",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhs_ecg:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "M31",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_pac:2"
+      ],
+      [
+        "aha_pac:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M32",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_qt:1"
+      ],
+      [
+        "lit_st:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M33",
+    "status": "answered",
+    "passed": false,
+    "actual": [
+      [
+        "book_openrnas:3"
+      ],
+      [
+        "nhlbi_beat:3"
+      ]
+    ],
+    "required": 2,
+    "covered": 1,
+    "missing": [
+      "nhlbi_beat:4"
+    ]
+  },
+  {
+    "id": "M34",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhlbi_beat:1"
+      ],
+      [
+        "med_diary:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H31",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_fast:2",
+        "nhlbi_beat:4"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H32",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "aha_slow:2",
+        "nhlbi_beat:4"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H33",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_pr:1",
+        "medline:3"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H34",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhs_ecg:2",
+        "med_elect:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "L31",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "msd_ecg:3",
+        "medline:3",
+        "nhlbi_chambers:2"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "L32",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_qt:1",
+        "liberty:1",
+        "medline:3"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "L33",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_st:1",
+        "lit_t:1",
+        "nhlbi_chambers:2"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "L34",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "lit_pr:1",
+        "medline:2",
+        "nhlbi_chambers:1"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "B31",
+    "status": "insufficient",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B32",
+    "status": "clarify",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B33",
+    "status": "urgent",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B34",
+    "status": "clinical",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "D41",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_cmr:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D42",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_ox:2"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D43",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhlbi_bp:4"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D44",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_echo:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D45",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_np:4"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D46",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_cad:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D47",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_eps:1"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D48",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhlbi_flow:2"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D49",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_lipids:3"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "D50",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_cct:2"
+      ]
+    ],
+    "required": 1,
+    "covered": 1,
+    "missing": []
+  },
+  {
+    "id": "M41",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhlbi_bp:3"
+      ],
+      [
+        "nhlbi_bp:4"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M42",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_cag:1"
+      ],
+      [
+        "med_cct:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M43",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_ms:1",
+        "med_mr:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M44",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_lipids:4"
+      ],
+      [
+        "med_lipids:3"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M45",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_exercise:1"
+      ],
+      [
+        "med_nuclear:1"
+      ],
+      [
+        "med_stress_echo:1"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "M46",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_tg:2"
+      ],
+      [
+        "med_trop:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M47",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "nhlbi_flow:1"
+      ],
+      [
+        "nhlbi_flow:4"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "M48",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_np:3",
+        "med_np:4"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H41",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_mr:1",
+        "nhlbi_flow:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H42",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_tr:1",
+        "nhlbi_flow:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H43",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_cad:1",
+        "med_cad:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H44",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_ox:1",
+        "med_ox:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H45",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_tg:1",
+        "med_tg:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H46",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_np:1",
+        "med_np:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H47",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_as:1",
+        "nhlbi_flow:4"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H48",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_echo:1",
+        "med_valves:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H49",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_cag:1",
+        "med_cad:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H50",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_trop:1",
+        "med_trop:2"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "H51",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_exercise:1",
+        "nhlbi_bp:1"
+      ]
+    ],
+    "required": 2,
+    "covered": 2,
+    "missing": []
+  },
+  {
+    "id": "L41",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_as:1",
+        "nhlbi_flow:4",
+        "med_as:2"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "L42",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_echo:2",
+        "med_echo:1",
+        "med_valves:1"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "L43",
+    "status": "answered",
+    "passed": true,
+    "actual": [
+      [
+        "med_stress_echo:1",
+        "med_echo:1",
+        "med_valves:1"
+      ]
+    ],
+    "required": 3,
+    "covered": 3,
+    "missing": []
+  },
+  {
+    "id": "B41",
+    "status": "insufficient",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B42",
+    "status": "insufficient",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B43",
+    "status": "insufficient",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B44",
+    "status": "clarify",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B45",
+    "status": "clinical",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B46",
+    "status": "clinical",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B47",
+    "status": "urgent",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  },
+  {
+    "id": "B48",
+    "status": "urgent",
+    "passed": true,
+    "required": 0,
+    "covered": 0,
+    "actual": [],
+    "missing": []
+  }
+]

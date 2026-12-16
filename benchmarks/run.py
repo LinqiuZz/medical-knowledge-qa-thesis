@@ -252,7 +252,7 @@ def main():
     parser.add_argument(
         "--jev",
         action="store_true",
-        help="Also submit the 30 public questions once with decision=jev; may call TypeSafe",
+        help="Also submit the 30 public questions once with decision=jev; may call the configured JEV provider",
     )
     parser.add_argument("--output", type=Path, required=True)
     opts = parser.parse_args()
@@ -261,7 +261,11 @@ def main():
     cases = load(HERE / "questions-v1.json")
     corpus = load(ROOT / "data" / "knowledge.json")
     if opts.corpus == "full":
-        corpus += load(ROOT / "data" / "wiki-extra.json")
+        corpus += (
+            load(ROOT / "data" / "wiki-extra.json")
+            + load(ROOT / "data" / "ecg-atlas.json")
+            + load(ROOT / "data" / "cardio.json")
+        )
     with httpx.Client(base_url=opts.url, timeout=40, trust_env=False) as client:
         health = get(client, "/health")
         if health.get("neo4j") != "ready":

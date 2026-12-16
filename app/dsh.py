@@ -65,11 +65,7 @@ class Relay(BaseHTTPRequestHandler):
         info["tools"] = []
         # The SDK can append its temporary working directory to the user message.
         # Forward the original application prompt without runtime context.
-        payload = {
-            k: body[k]
-            for k in ("model", "stream", "max_tokens")
-            if k in body
-        }
+        payload = {k: body[k] for k in ("model", "stream", "max_tokens") if k in body}
         payload.update(
             system=SYSTEM,
             messages=[{"role": "user", "content": server.prompt}],

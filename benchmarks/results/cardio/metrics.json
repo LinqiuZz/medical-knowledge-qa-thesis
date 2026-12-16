@@ -1,0 +1,720 @@
+{
+  "initial8": {
+    "stats": {
+      "sources": 53,
+      "entities": 88,
+      "passages": 97,
+      "relations": 124
+    },
+    "budget": 8,
+    "rounds": 3,
+    "digest": "6b5c89468274ed27f604f615827c9aca8b7aa0baf1555fcc474819a31c1fc4dd",
+    "metrics": {
+      "rag": {
+        "complete": 26,
+        "answerable": 32,
+        "covered": 46,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [
+          "D42",
+          "D46",
+          "H48",
+          "H51",
+          "L42",
+          "L43"
+        ],
+        "http_ms": {
+          "n": 96,
+          "p50": 5.216,
+          "p95": 9.378
+        },
+        "initial": {
+          "rag": 39
+        },
+        "providers": {
+          "manual": 39
+        },
+        "retries": 0
+      },
+      "sag": {
+        "complete": 25,
+        "answerable": 32,
+        "covered": 43,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [
+          "D42",
+          "D46",
+          "H42",
+          "H51",
+          "L41",
+          "L42",
+          "L43"
+        ],
+        "http_ms": {
+          "n": 96,
+          "p50": 14.454,
+          "p95": 31.379
+        },
+        "initial": {
+          "sag": 39
+        },
+        "providers": {
+          "manual": 39
+        },
+        "retries": 0
+      },
+      "sag2": {
+        "complete": 30,
+        "answerable": 32,
+        "covered": 56,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [
+          "D42",
+          "D46"
+        ],
+        "http_ms": {
+          "n": 96,
+          "p50": 6.91,
+          "p95": 14.093
+        },
+        "initial": {
+          "sag2": 39
+        },
+        "providers": {
+          "manual": 39
+        },
+        "retries": 0
+      },
+      "hybrid": {
+        "complete": 30,
+        "answerable": 32,
+        "covered": 56,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [
+          "D42",
+          "D46"
+        ],
+        "http_ms": {
+          "n": 96,
+          "p50": 16.569,
+          "p95": 32.61
+        },
+        "initial": {
+          "hybrid": 39
+        },
+        "providers": {
+          "manual": 39
+        },
+        "retries": 0
+      },
+      "local": {
+        "complete": 30,
+        "answerable": 32,
+        "covered": 56,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [
+          "D42",
+          "D46"
+        ],
+        "http_ms": {
+          "n": 96,
+          "p50": 13.737,
+          "p95": 20.661
+        },
+        "initial": {
+          "rag": 22,
+          "sag": 3,
+          "hybrid": 14
+        },
+        "providers": {
+          "local": 39
+        },
+        "retries": 2
+      },
+      "trained": {
+        "complete": 30,
+        "answerable": 32,
+        "covered": 56,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [
+          "D42",
+          "D46"
+        ],
+        "http_ms": {
+          "n": 96,
+          "p50": 7.189,
+          "p95": 21.129
+        },
+        "initial": {
+          "sag2": 17,
+          "rag": 19,
+          "hybrid": 3
+        },
+        "providers": {
+          "trained": 39
+        },
+        "retries": 1
+      }
+    },
+    "routing": {
+      "local": {
+        "targets": 39,
+        "solvable": 37,
+        "initial_hit": 37,
+        "no_arm": 2,
+        "discriminating": 6,
+        "hit_when_different": 6
+      },
+      "trained": {
+        "targets": 39,
+        "solvable": 37,
+        "initial_hit": 37,
+        "no_arm": 2,
+        "discriminating": 6,
+        "hit_when_different": 6,
+        "rag_sag_distinct": 3,
+        "rag_sag_hit": 2
+      }
+    }
+  },
+  "initial16": {
+    "stats": {
+      "sources": 53,
+      "entities": 88,
+      "passages": 97,
+      "relations": 124
+    },
+    "budget": 16,
+    "rounds": 3,
+    "digest": "6b5c89468274ed27f604f615827c9aca8b7aa0baf1555fcc474819a31c1fc4dd",
+    "metrics": {
+      "rag": {
+        "complete": 26,
+        "answerable": 32,
+        "covered": 46,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [
+          "D42",
+          "D46",
+          "H48",
+          "H51",
+          "L42",
+          "L43"
+        ],
+        "http_ms": {
+          "n": 96,
+          "p50": 5.2,
+          "p95": 9.437
+        },
+        "initial": {
+          "rag": 39
+        },
+        "providers": {
+          "manual": 39
+        },
+        "retries": 0
+      },
+      "sag": {
+        "complete": 27,
+        "answerable": 32,
+        "covered": 47,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [
+          "D42",
+          "D46",
+          "L41",
+          "L42",
+          "L43"
+        ],
+        "http_ms": {
+          "n": 96,
+          "p50": 14.311,
+          "p95": 31.219
+        },
+        "initial": {
+          "sag": 39
+        },
+        "providers": {
+          "manual": 39
+        },
+        "retries": 0
+      },
+      "sag2": {
+        "complete": 30,
+        "answerable": 32,
+        "covered": 56,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [
+          "D42",
+          "D46"
+        ],
+        "http_ms": {
+          "n": 96,
+          "p50": 6.666,
+          "p95": 14.314
+        },
+        "initial": {
+          "sag2": 39
+        },
+        "providers": {
+          "manual": 39
+        },
+        "retries": 0
+      },
+      "hybrid": {
+        "complete": 30,
+        "answerable": 32,
+        "covered": 56,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [
+          "D42",
+          "D46"
+        ],
+        "http_ms": {
+          "n": 96,
+          "p50": 15.863,
+          "p95": 37.649
+        },
+        "initial": {
+          "hybrid": 39
+        },
+        "providers": {
+          "manual": 39
+        },
+        "retries": 0
+      },
+      "local": {
+        "complete": 30,
+        "answerable": 32,
+        "covered": 56,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [
+          "D42",
+          "D46"
+        ],
+        "http_ms": {
+          "n": 96,
+          "p50": 13.798,
+          "p95": 20.587
+        },
+        "initial": {
+          "rag": 22,
+          "sag": 3,
+          "hybrid": 14
+        },
+        "providers": {
+          "local": 39
+        },
+        "retries": 2
+      },
+      "trained": {
+        "complete": 30,
+        "answerable": 32,
+        "covered": 56,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [
+          "D42",
+          "D46"
+        ],
+        "http_ms": {
+          "n": 96,
+          "p50": 6.34,
+          "p95": 16.672
+        },
+        "initial": {
+          "rag": 25,
+          "sag2": 14
+        },
+        "providers": {
+          "trained": 39
+        },
+        "retries": 2
+      }
+    },
+    "routing": {
+      "local": {
+        "targets": 39,
+        "solvable": 37,
+        "initial_hit": 37,
+        "no_arm": 2,
+        "discriminating": 5,
+        "hit_when_different": 5
+      },
+      "trained": {
+        "targets": 39,
+        "solvable": 37,
+        "initial_hit": 37,
+        "no_arm": 2,
+        "discriminating": 5,
+        "hit_when_different": 5,
+        "rag_sag_distinct": 3,
+        "rag_sag_hit": 1
+      }
+    }
+  },
+  "final8": {
+    "stats": {
+      "sources": 53,
+      "entities": 88,
+      "passages": 97,
+      "relations": 124
+    },
+    "budget": 8,
+    "rounds": 3,
+    "digest": "6b5c89468274ed27f604f615827c9aca8b7aa0baf1555fcc474819a31c1fc4dd",
+    "metrics": {
+      "rag": {
+        "complete": 28,
+        "answerable": 32,
+        "covered": 48,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [
+          "H48",
+          "H51",
+          "L42",
+          "L43"
+        ],
+        "http_ms": {
+          "n": 96,
+          "p50": 5.401,
+          "p95": 9.545
+        },
+        "initial": {
+          "rag": 39
+        },
+        "providers": {
+          "manual": 39
+        },
+        "retries": 0
+      },
+      "sag": {
+        "complete": 27,
+        "answerable": 32,
+        "covered": 45,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [
+          "H42",
+          "H51",
+          "L41",
+          "L42",
+          "L43"
+        ],
+        "http_ms": {
+          "n": 96,
+          "p50": 14.853,
+          "p95": 34.571
+        },
+        "initial": {
+          "sag": 39
+        },
+        "providers": {
+          "manual": 39
+        },
+        "retries": 0
+      },
+      "sag2": {
+        "complete": 32,
+        "answerable": 32,
+        "covered": 58,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [],
+        "http_ms": {
+          "n": 96,
+          "p50": 6.952,
+          "p95": 14.969
+        },
+        "initial": {
+          "sag2": 39
+        },
+        "providers": {
+          "manual": 39
+        },
+        "retries": 0
+      },
+      "hybrid": {
+        "complete": 32,
+        "answerable": 32,
+        "covered": 58,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [],
+        "http_ms": {
+          "n": 96,
+          "p50": 16.85,
+          "p95": 35.683
+        },
+        "initial": {
+          "hybrid": 39
+        },
+        "providers": {
+          "manual": 39
+        },
+        "retries": 0
+      },
+      "local": {
+        "complete": 32,
+        "answerable": 32,
+        "covered": 58,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [],
+        "http_ms": {
+          "n": 96,
+          "p50": 14.436,
+          "p95": 22.633
+        },
+        "initial": {
+          "rag": 22,
+          "sag": 3,
+          "hybrid": 14
+        },
+        "providers": {
+          "local": 39
+        },
+        "retries": 0
+      },
+      "trained": {
+        "complete": 32,
+        "answerable": 32,
+        "covered": 58,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [],
+        "http_ms": {
+          "n": 96,
+          "p50": 6.686,
+          "p95": 18.868
+        },
+        "initial": {
+          "sag2": 17,
+          "rag": 19,
+          "hybrid": 3
+        },
+        "providers": {
+          "trained": 39
+        },
+        "retries": 0
+      }
+    },
+    "routing": {
+      "local": {
+        "targets": 39,
+        "solvable": 39,
+        "initial_hit": 39,
+        "discriminating": 6,
+        "hit_when_different": 6
+      },
+      "trained": {
+        "targets": 39,
+        "solvable": 39,
+        "initial_hit": 39,
+        "discriminating": 6,
+        "hit_when_different": 6,
+        "rag_sag_distinct": 3,
+        "rag_sag_hit": 2
+      }
+    }
+  },
+  "final16": {
+    "stats": {
+      "sources": 53,
+      "entities": 88,
+      "passages": 97,
+      "relations": 124
+    },
+    "budget": 16,
+    "rounds": 3,
+    "digest": "6b5c89468274ed27f604f615827c9aca8b7aa0baf1555fcc474819a31c1fc4dd",
+    "metrics": {
+      "rag": {
+        "complete": 28,
+        "answerable": 32,
+        "covered": 48,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [
+          "H48",
+          "H51",
+          "L42",
+          "L43"
+        ],
+        "http_ms": {
+          "n": 96,
+          "p50": 5.373,
+          "p95": 9.591
+        },
+        "initial": {
+          "rag": 39
+        },
+        "providers": {
+          "manual": 39
+        },
+        "retries": 0
+      },
+      "sag": {
+        "complete": 29,
+        "answerable": 32,
+        "covered": 49,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [
+          "L41",
+          "L42",
+          "L43"
+        ],
+        "http_ms": {
+          "n": 96,
+          "p50": 15.134,
+          "p95": 30.289
+        },
+        "initial": {
+          "sag": 39
+        },
+        "providers": {
+          "manual": 39
+        },
+        "retries": 0
+      },
+      "sag2": {
+        "complete": 32,
+        "answerable": 32,
+        "covered": 58,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [],
+        "http_ms": {
+          "n": 96,
+          "p50": 6.819,
+          "p95": 15.991
+        },
+        "initial": {
+          "sag2": 39
+        },
+        "providers": {
+          "manual": 39
+        },
+        "retries": 0
+      },
+      "hybrid": {
+        "complete": 32,
+        "answerable": 32,
+        "covered": 58,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [],
+        "http_ms": {
+          "n": 96,
+          "p50": 16.422,
+          "p95": 38.357
+        },
+        "initial": {
+          "hybrid": 39
+        },
+        "providers": {
+          "manual": 39
+        },
+        "retries": 0
+      },
+      "local": {
+        "complete": 32,
+        "answerable": 32,
+        "covered": 58,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [],
+        "http_ms": {
+          "n": 96,
+          "p50": 14.43,
+          "p95": 21.331
+        },
+        "initial": {
+          "rag": 22,
+          "sag": 3,
+          "hybrid": 14
+        },
+        "providers": {
+          "local": 39
+        },
+        "retries": 0
+      },
+      "trained": {
+        "complete": 32,
+        "answerable": 32,
+        "covered": 58,
+        "required": 58,
+        "boundary": 8,
+        "guards": 8,
+        "missed": [],
+        "http_ms": {
+          "n": 96,
+          "p50": 6.457,
+          "p95": 12.31
+        },
+        "initial": {
+          "rag": 25,
+          "sag2": 14
+        },
+        "providers": {
+          "trained": 39
+        },
+        "retries": 0
+      }
+    },
+    "routing": {
+      "local": {
+        "targets": 39,
+        "solvable": 39,
+        "initial_hit": 39,
+        "discriminating": 5,
+        "hit_when_different": 5
+      },
+      "trained": {
+        "targets": 39,
+        "solvable": 39,
+        "initial_hit": 39,
+        "discriminating": 5,
+        "hit_when_different": 5,
+        "rag_sag_distinct": 3,
+        "rag_sag_hit": 1
+      }
+    }
+  }
+}

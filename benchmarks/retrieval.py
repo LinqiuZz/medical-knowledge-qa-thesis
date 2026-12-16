@@ -7,6 +7,7 @@ import math
 import os
 import uuid
 from collections import Counter
+from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
@@ -14,6 +15,7 @@ from unittest.mock import patch
 
 from app import store, workflow
 from app.models import Question
+from app.recall import Recall
 from app.retrieval import experiment
 
 ROOT = store.ROOT
@@ -25,15 +27,54 @@ FILES = {
 }
 
 
+def frozen_file(path):
+    if path.startswith("data/"):
+        return ROOT / "benchmarks/fixtures/retrieval100" / Path(path).name
+    return ROOT / path
+
+
 def frozen():
     for path, digest in FILES.items():
-        content = (ROOT / path).read_text("utf8")
+        content = frozen_file(path).read_text("utf8")
         if hashlib.sha256(content.encode()).hexdigest() != digest:
             raise ValueError(f"Frozen input changed: {path}")
     return [
         json.loads(line)
         for line in (ROOT / next(iter(FILES))).read_text("utf8").splitlines()
     ]
+
+
+@contextmanager
+def frozen_database():
+    """Use the two historical seeds only. Never touch the live DB or updated seeds."""
+    frozen()
+    with (
+        TemporaryDirectory() as tmp,
+        patch.dict(
+            os.environ, ECG_DB=str(Path(tmp) / "seed.db"), ECG_SEED_PROFILE="core"
+        ),
+    ):
+        data = Path(tmp) / "data"
+        data.mkdir()
+        articles = [
+            article
+            for path in FILES
+            if path.startswith("data/")
+            for article in json.loads(frozen_file(path).read_text("utf8"))
+        ]
+        (data / "knowledge.json").write_text(json.dumps(articles), encoding="utf8")
+        # Stable IDs preserve tie breaking across runs, including graph projection.
+        with (
+            patch.object(store, "ROOT", Path(tmp)),
+            patch.object(store, "uuid") as seed_ids,
+        ):
+            seed_ids.uuid4.side_effect = (
+                uuid.UUID(int=i) for i in range(1, len(articles) + 1)
+            )
+            store.init()
+        with store.database() as db:
+            revisions, _, cards, _ = store.snapshot(db)
+        yield revisions, cards
 
 
 def key(card):
@@ -173,12 +214,16 @@ def evaluate(cases, cards, trial, graph):
             question=case["question"],
             decision="jev" if getattr(trial, "semantic", False) else "local",
             mode="sag" if trial.graph else "rag",
+            generator="extract",
+            semantic=False,
+            rerank=False,
+            save_history=False,
             candidate_limit=CANDIDATE_LIMIT,
         )
         token = experiment.set(trial)
         try:
             start = perf_counter()
-            result = workflow.answer(question, graph)
+            result = workflow.answer(question, Recall(graph))
             elapsed = (perf_counter() - start) * 1000
         finally:
             experiment.reset(token)
@@ -204,19 +249,7 @@ def main():
     args = parser.parse_args()
     cases = frozen()
     args.output.mkdir(parents=True, exist_ok=True)
-    with (
-        TemporaryDirectory() as tmp,
-        patch.dict(
-            os.environ, ECG_DB=str(Path(tmp) / "seed.db"), ECG_SEED_PROFILE="full"
-        ),
-    ):
-        # Both FTS and Neo4j break equal scores by passage ID.
-        # Stable IDs are confined to this fresh, frozen seed database.
-        with patch.object(store, "uuid") as seed_ids:
-            seed_ids.uuid4.side_effect = (uuid.UUID(int=i) for i in range(1, 10))
-            store.init()
-        with store.database() as db:
-            articles, _, cards, _ = store.snapshot(db)
+    with frozen_database() as (articles, cards):
         for method in args.methods:
             trial = Trial(method)
             try:
