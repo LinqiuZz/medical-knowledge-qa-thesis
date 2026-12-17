@@ -11,6 +11,17 @@ ORIGIN_DATE = r"\d{3,4}年|\d{1,2}世纪"
 
 
 def focus(question):
+    if re.search(r"几个观察角度|电极.{0,3}(?:多少|几个)", question):
+        return "definition", r"[一二三四五六七八九十百\d]+个?(?:电极|观察角度)"
+    if re.search(r"从哪.{0,5}(?:到|开始)|到哪.{0,3}结束", question) and re.search(
+        r"间期|波群|QT", question, re.IGNORECASE
+    ):
+        return "definition", r"起点|终点|开始|结束"
+    if re.search(
+        r"(?:怎么|咋|如何)(?:来|形成|产生)|(?:电极接触|运动|体动).{0,10}(?:干扰|关联)",
+        question,
+    ):
+        return "definition", r"干扰|产生|形成|引起"
     if re.search("几个电极|多少个?电极|电极数量|几枚电极", question):
         return "definition", "个电极"
     if re.search(
@@ -46,11 +57,14 @@ def focus(question):
     if re.search(r"做什么用|有何用途|有什么用途", question):
         return "definition", r"信号|心率|心律|(?:记录|监测)心电活动"
     if re.search(
-        r"信号|记录(?:的)?(?:是)?什么|观察什么|(?:观察|了解|看).{0,4}(?:心率|心律)",
+        r"信号|记录(?:的)?(?:是)?什么|观察什么|看(?:什么|啥)的?|(?:观察|了解|看).{0,4}(?:心率|心律|心跳节律)",
         question,
     ):
         return "definition", r"信号|心率|心律"
-    if re.search(r"反映|哪个部位|哪部分|对应(?:哪里|哪|心脏)|心房|心室", question):
+    if re.search(
+        r"反映|反应.{0,6}电活动|哪个部位|哪部分|心脏哪|说的是哪|对应(?:哪里|哪|心脏)|心房|心室",
+        question,
+    ):
         return "definition", r"反映|心房|心室"
     return None, None
 
@@ -84,6 +98,12 @@ def requested_aspect(question):
 
 
 def requested_detail(text):
+    missing = re.search(
+        r"重量|直径|发生率|占比|人数|防水等级|容量|保质期|蓝牙版本|屏幕尺寸|校验频率|存储格式|防尘级别",
+        text,
+    )
+    if missing:
+        return missing[0]
     # “X 的防水等级是什么” asks for the rating even if X has a definition.
     match = re.search(
         r"的([\u4e00-\u9fff]{2,10}?)(?:是什么|是多少|有多少|是几|为多少)", text

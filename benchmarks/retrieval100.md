@@ -47,6 +47,8 @@
 
 ## 服务接口约定
 
+Moark 用户可仅设置环境变量 `MOARK_API_KEY`，然后运行 `python -m benchmarks.moark_check`。该命令发送合成文本，分别验证 WeMM-Embedding-9B 向量维度、Qwen3-Reranker-8B 排序和 Lingshu-32B 流式正文，可能产生 API 费用。三个接口共用 `https://api.moark.com/v1` 和故障转移请求头。需要切换规格时可设置 `WEMM_MODEL`、`QWEN_RERANK_MODEL`、`LINGSHU_MODEL`。显式设置单项服务 URL 后只使用其独立密钥。JEV 仍使用 TypeSafe。连通检查独立于下列评测，100 题实验仍使用抽取式回答。
+
 - WEMM_URL 填完整 embedding 地址，WEMM_MODEL 指定模型，可选 WEMM_KEY。请求传 model 和 input 文本数组，响应 data 每项含 index 和 embedding。每组首次使用时批量编码文档，计入首题调用和耗时，后续复用。
 - QWEN_RERANK_URL 填完整重排地址，可选 QWEN_RERANK_KEY、QWEN_RERANK_MODEL。默认模型 Qwen/Qwen3-Reranker-8B。请求传 model、query、documents、top_n，响应 results 按相关度降序返回所有零基 index，缺失或重复会终止该组。
 - 图谱组要求专用测试实例 NEO4J_URI、NEO4J_USER、NEO4J_PASSWORD 和 NEO4J_DATABASE。显式设置 ECG_BENCH_GRAPH_WRITE=1 后会建约束并同步临时命名空间，结束时清理该空间的节点，约束保留。异常中断可能留下临时节点。

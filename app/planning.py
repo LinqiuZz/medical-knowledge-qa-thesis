@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from fastapi import HTTPException
 
-from . import chain
+from . import chain, entity_roles
 from .compound import REFERENCE, SETTING, unresolved_list
 from .decision import detect_intent
 from .focus import focus, requested_aspect
@@ -30,14 +30,22 @@ class QueryPlan:
 
 
 def parse(q, catalogue, evidence, vocabulary):
-    plan = chain.plan(q.question)
+    roles = q._plan
+    plan = None if roles.get("linked") else chain.plan(q.question)
+    if (
+        plan
+        and len(plan.steps) == 1
+        and re.search(r"(?:起点|终点)(?:在哪[里儿]?|在哪里)[?？。]*$", q.question)
+    ):
+        # A measurement boundary is a direct attribute, not a second definition.
+        plan = None
     lookup = q.question
     setting = SETTING.match(lookup)
     if plan and setting and plan.spans:
         # Preserve plan offsets and require an explicit anchor after the setting.
-        tail = " " * setting.end() + lookup[setting.end():]
+        tail = " " * setting.end() + lookup[setting.end() :]
         # A word inside the first relation (e.g. 体循环) is not a new anchor.
-        if resolve(tail[:plan.spans[0][0]], vocabulary)[0]:
+        if resolve(tail[: plan.spans[0][0]], vocabulary)[0]:
             lookup = tail
     ids, ambiguous = resolve(
         lookup, vocabulary, plan=plan, evidence=evidence, active=catalogue
@@ -46,7 +54,25 @@ def parse(q, catalogue, evidence, vocabulary):
         return Gap("clarify", "这个名称对应多个实体，请补充具体的检查或术语名称。")
     if any(i not in catalogue for i in ids):
         return Gap("insufficient", "当前缺少这个具体术语的已发布资料。")
-    if ids and not plan and unresolved_list(q.question, catalogue):
+    if not plan and roles:
+        if any(i not in catalogue for i in roles["targets"]):
+            return Gap("insufficient", "查询期间资料版本发生变化。")
+        if roles["targets"] and (
+            roles.get("reference")
+            or any(m["role"] in ("context", "excluded") for m in roles["mentions"])
+        ):
+            ids = roles["targets"][:]
+        if not ids and entity_roles.REF.search(q.question) and not q.context_entity:
+            return Gap("clarify", "请补充具体的检查或术语。")
+    resolved_pair = (
+        roles.get("reference") and roles.get("intent") == "comparison" and len(ids) == 2
+    )
+    if (
+        ids
+        and not plan
+        and not resolved_pair
+        and unresolved_list(q.question, catalogue)
+    ):
         return Gap("clarify", "并列名称中有术语无法识别，请补充完整名称。")
     # A locative prefix supplies a setting, not a second search target.
     if (
@@ -79,12 +105,18 @@ def parse(q, catalogue, evidence, vocabulary):
         and not re.search(r"区别|比较", q.question)
     ):
         ids.remove("LEAD")
-    if q.context_entity:
+    if q.context_entity and q.context_entity not in entity_roles.excluded_entities(
+        roles
+    ):
         if q.context_entity not in catalogue:
             raise HTTPException(422, "上下文实体不存在或已下架")
-        if q.context_entity not in ids:
+        if q.context_entity not in ids and not (
+            roles.get("reference") and ids and not plan
+        ):
             ids.append(q.context_entity)
     intent = detect_intent(q.question)
+    if roles.get("planner", {}).get("provider") == "jev" or roles.get("linked"):
+        intent = roles["intent"]
     dimension, required = focus(q.question)
     aspect = requested_aspect(q.question)
     # A literal definition of one alias takes precedence over an action word
@@ -156,7 +188,7 @@ def parse(q, catalogue, evidence, vocabulary):
         lookup_text = norm(q.question)
         if (
             dimension == "procedure"
-            and "心电" in lookup_text
+            and re.search("心电|检查", lookup_text)
             and re.search("不适|症状|心慌", lookup_text)
         ):
             lookup_text += "症状记录"

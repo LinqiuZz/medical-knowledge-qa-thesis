@@ -4,7 +4,7 @@ import re
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-from . import chain, store
+from . import chain, entity_roles, store
 from .planning import Gap, parse
 from .recall import collect
 from .terms import norm
@@ -26,6 +26,8 @@ class Retrieval:
 
 
 def retrieve(q, recall, trace):
+    if q._plan:
+        q = q.model_copy(update={"question": q._plan["query"]})
     with store.database() as db:
         articles, catalogue, evidence, vocabulary = store.snapshot(db)
     query = parse(q, catalogue, evidence, vocabulary)
@@ -33,6 +35,12 @@ def retrieve(q, recall, trace):
         return query
     trial = experiment.get()
     pool = collect(q, recall, query, articles, catalogue, evidence, trace, trial=trial)
+    if trial and hasattr(trial, "channels"):
+        trace["retrieved_by"] = trial.channels
+        trace["reranked"] = trial.reranked
+        trace["evidence_filter"] = {
+            pid: "INCOMPLETE_OR_AMBIGUOUS" for pid in trial.channels["fusion"]
+        }
     if isinstance(pool, Gap):
         return pool
     ids, intent, plan = query.ids, query.intent, query.path
@@ -76,12 +84,18 @@ def retrieve(q, recall, trace):
         links = {c["id"]: [p for p in edges if p["support"] == c["id"]] for c in proof}
         if trial:
             trial.eligible.update(links)
+            trace["evidence_filter"].update({pid: "eligible" for pid in links})
         return Retrieval(
             intent, ids, catalogue, evidence, links, proof, {}, tuple(links)
         )
 
     def matches_terms(c):
-        return any(norm(t) in question for t in c["terms"] if norm(t))
+        generic = {"含义", "名称", "标签", "区别", "比较", "用途", "时间点"}
+        return any(
+            norm(t) in question
+            for t in c["terms"]
+            if norm(t) and (wanted or norm(t) not in generic)
+        )
 
     def affinity(c):
         anchors = wanted.intersection(c["entities"])
@@ -101,12 +115,30 @@ def retrieve(q, recall, trace):
             intent == "related" and paths.get(c["id"])
         )
 
-    ranked = sorted(filter(relevant, candidates), key=affinity, reverse=True)
+    # A new attribute can independently resolve to the same subject (e.g. a
+    # Holter diary after excluding duration). Stale context is filtered before parse.
+    excluded = entity_roles.excluded_entities(q._plan) - wanted
+    ranked = sorted(
+        (c for c in candidates if relevant(c) and c["entities"][0] not in excluded),
+        key=affinity,
+        reverse=True,
+    )
+    if q._plan.get("linked"):
+        ranked = [
+            c
+            for c in ranked
+            if any(
+                {r["subject"], r["object"]} == {q._plan["reference"], c["entities"][0]}
+                for r in c["relations"]
+            )
+        ]
+    relevant_ids = {c["id"] for c in ranked}
     if trial and trial.reranked:
         ranked.sort(key=lambda c: ranking[c["id"]])
     if (
         len(ids) == 1
         and re.search(r"在哪里|位于|在哪个|什么位置|位置是", question)
+        and not re.search("起点|终点", question)
         and not aspect
     ):
         intent = "location"
@@ -127,7 +159,7 @@ def retrieve(q, recall, trace):
         intent = "definition"
         required = r"用于|来自|经过|起源|电信号|传递|传导|调节|接收|泵向|作用|额面|水平面|偏转|开始|起点|终点|校正|估计|显示|测量|监测|输送|评估"
         if re.search(r"作用|功能|负责|干什么的|做什么的", question):
-            required += r"|泵血|送往|输往|运送|负责|承担"
+            required += r"|泵血|送往|输往|运送|负责|承担|起搏点"
         dimension = intent
     if required and dimension == intent:
         ranked = [c for c in ranked if re.search(required, c["summary"])]
@@ -138,6 +170,7 @@ def retrieve(q, recall, trace):
             re.search(aspect, c["summary"]) for c in evidence.values()
         ):
             trace["gap"] = "unsupported_aspect"
+    attribute_ids = {c["id"] for c in ranked}
     if intent == "process":
         ranked = [
             c
@@ -249,6 +282,25 @@ def retrieve(q, recall, trace):
         ]
 
     if trial:
+        eligible_ids = {c["id"] for c in ranked}
+        trace["evidence_filter"] = {
+            c["id"]: (
+                "eligible"
+                if c["id"] in eligible_ids
+                else "EXCLUDED"
+                if c["entities"][0] in excluded
+                else "ENTITY_OR_RELATION"
+                if c["id"] not in relevant_ids
+                else "ATTRIBUTE_MISMATCH"
+                if c["id"] not in attribute_ids
+                else "NON_ALIAS_TERM"
+                if intent == "context"
+                else "PRIMARY_ENTITY"
+                if intent == "definition" and c["kind"] == "definition"
+                else "INTENT_OR_COVERAGE"
+            )
+            for c in candidates
+        }
         trial.eligible.update(c["id"] for c in ranked)
     trace["candidates"] = {
         "budget": budget,

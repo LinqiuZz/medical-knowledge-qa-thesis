@@ -1,6 +1,5 @@
 """Request-scoped LangGraph orchestration for both FastAPI QA endpoints."""
 
-import re
 from dataclasses import dataclass
 from time import perf_counter
 from typing import TypedDict
@@ -10,12 +9,13 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langsmith import tracing_context
 
-from . import attachments, observability, qa, store
+from . import attachments, entity_roles, jev, observability, qa, store
 from .compound import context_for, split_question
 from .decision import boundary
 from .graph import GraphUnavailable
 from .models import Question
 from .recall import Recall
+from .retrieval import experiment
 from .review import EvidenceReview, for_request
 
 
@@ -32,6 +32,8 @@ class State(TypedDict, total=False):
     catalogue: dict
     units: list[str]
     ambiguous_units: list[int]
+    plans: list[dict]
+    planner: dict
     previous: list[str]
     parts: list[dict]
     current: Question
@@ -131,68 +133,69 @@ def plan(s: State, runtime: Runtime[Services]):
     if q.context_entity and q.context_entity not in catalogue:
         raise HTTPException(422, "上下文实体不存在或已下架")
     ambiguous_units = []
-    units = split_question(q.question, catalogue, ambiguous=ambiguous_units)
+    normalized = entity_roles.normalize(q.question, catalogue)
+    units = split_question(normalized, catalogue, ambiguous=ambiguous_units)
     if len(units) > 8:
         return {
             "response": qa._gap("clarify", "一次最多可核对八个子问，请分两次提问。")
         }
-    return {"units": units, "ambiguous_units": ambiguous_units, "catalogue": catalogue, "previous": [], "parts": []}
+    plans, planner = jev.propose(q, units, catalogue, experiment.get())
+    return {
+        "units": units,
+        "plans": plans,
+        "planner": planner,
+        "ambiguous_units": ambiguous_units,
+        "catalogue": catalogue,
+        "previous": [],
+        "parts": [],
+    }
 
 
 def prepare(s: State, runtime: Runtime[Services]):
     q = s["question"]
-    if len(s["units"]) == 1:
-        return {"current": q, "explicit": [], "result": {}}
     index = len(s["parts"])
     text = s["units"][index]
     explicit, context, ambiguous = context_for(
         text, s["previous"], q.context_entity, s["catalogue"]
     )
-    if (
+    prior_ordinal = (
         q._prior_pair
         and ("前者" in text) != ("后者" in text)
         and len(s["previous"]) != 2
-    ):
+    )
+    if prior_ordinal:
         context = q._prior_pair[0 if "前者" in text else 1]
         ambiguous = False
     elif not index and not explicit:
         context = q.context_entity
         if context and q.reply_to:
             ambiguous = False
-    sources = []
-    if index and ("所属的检查" in text or re.match(r"^分别(?:反映|代表)", text)):
-        prior = s["parts"][-1]
-        direct = {pid for c in prior["claims"] for pid in c["citations"]}
-        with store.database() as db:
-            evidence = store.snapshot(db)[2]
-        relations = [
-            (r, pid)
-            for pid in direct
-            if pid in evidence
-            for r in evidence[pid]["relations"]
-        ]
-        if "所属的检查" in text:
-            relations = [
-                (r, pid)
-                for r, pid in relations
-                if r["object"] in s["previous"]
-                and r["predicate"] == "包含波形"
-                and s["catalogue"].get(r["subject"], {}).get("kind") == "检查"
-            ]
-        else:
-            relations = [
-                (r, pid)
-                for r, pid in relations
-                if r["subject"] in s["previous"]
-                and s["catalogue"].get(r["object"], {}).get("kind") == "波形"
-            ]
-            if relations:
-                text = "这些波形" + text
-        parents = {r["subject"] for r, _ in relations}
-        ambiguous = len(parents) != 1
-        if not ambiguous:
-            context = parents.pop()
-            sources = sorted({pid for _, pid in relations})
+    role_plan = {**s["plans"][index], "planner": s["planner"]}
+    excluded = entity_roles.excluded_entities(role_plan)
+    explicit = [entity for entity in explicit if entity not in excluded]
+    if not index and len(s["units"]) == 1 and not q.reply_to:
+        context = q.context_entity
+        ambiguous = False
+    if role_plan["named_term"]:
+        # An appositive such as "NORM这个缩写" names its own subject.
+        context = None
+        ambiguous = False
+    elif context in excluded:
+        context = None
+        ambiguous = not role_plan["targets"]
+    with store.database() as db:
+        evidence = store.snapshot(db)[2]
+    if index and not prior_ordinal:
+        history = s["parts"][: role_plan.get("antecedent", index) + 1]
+        entity_roles.follow(role_plan, history, s["catalogue"], evidence)
+        if role_plan.get("reference"):
+            context = role_plan["reference"]
+            ambiguous = False
+    elif context and not role_plan["targets"]:
+        role_plan.update(reference=context, targets=[context])
+    entity_roles.inferred_target(role_plan, evidence)
+    sources = role_plan.get("context_sources", [])
+    ambiguous = ambiguous or role_plan["ambiguous"]
     used = {
         pid for p in s["parts"] for claim in p["claims"] for pid in claim["citations"]
     }
@@ -207,8 +210,18 @@ def prepare(s: State, runtime: Runtime[Services]):
             "limit": max(1, q.limit - len(used) - reserved),
         }
     )
+    current._plan = role_plan
+    if role_plan.get("missing_context"):
+        return {
+            "explicit": [],
+            "context_sources": [],
+            "current": current,
+            "result": qa._gap(
+                "insufficient", "上一问没有足够的已发布依据支持这次追问。"
+            ),
+        }
     return {
-        "explicit": explicit,
+        "explicit": role_plan["targets"] or explicit,
         "context_sources": sources,
         "current": current,
         "result": qa._gap("clarify", "请补充这个子问所指的具体术语。")
@@ -235,7 +248,11 @@ def next_retrieval(s: State):
     if (
         s["question"].mode == "auto"
         and s["result"]["status"] == "insufficient"
-        and (choice.get("backup") in {"rag","sag","hybrid"} if jev else trace["selected"] in {"rag", "sag"})
+        and (
+            choice.get("backup") in {"rag", "sag", "hybrid"}
+            if jev
+            else trace["selected"] in {"rag", "sag"}
+        )
         and trace.get("review", {}).get("decision") in {None, "reject", "accept"}
         and trace.get("gap") != "unsupported_aspect"
         and not trace.get("fallback")
@@ -250,7 +267,9 @@ def retry(s: State, runtime: Runtime[Services]):
     decision = original["trace"]["decision"]
     jev = decision["provider"] == "jev"
     other = decision["backup"] if jev else ("sag" if first == "rag" else "rag")
-    second = s["current"].model_copy(update={"mode": other, "decision": "jev" if jev else "local"})
+    second = s["current"].model_copy(
+        update={"mode": other, "decision": "jev" if jev else "local"}
+    )
     try:
         candidate = qa._answer_one(
             second,
@@ -259,7 +278,9 @@ def retry(s: State, runtime: Runtime[Services]):
             compound=len(s["units"]) > 1,
         )
     except HTTPException as exc:
-        if other not in {"sag","hybrid"} or not isinstance(exc.__cause__, GraphUnavailable):
+        if other not in {"sag", "hybrid"} or not isinstance(
+            exc.__cause__, GraphUnavailable
+        ):
             raise
         candidate = None
     chosen = candidate if candidate and candidate["status"] == "answered" else original
@@ -269,7 +290,7 @@ def retry(s: State, runtime: Runtime[Services]):
         if item and "review" in item["trace"]:
             step["review"] = item["trace"]["review"]
         if item:
-            for field in ("rerank_decision","rerank","retrieval_api_calls"):
+            for field in ("rerank_decision", "rerank", "retrieval_api_calls"):
                 if field in item["trace"]:
                     step[field] = item["trace"][field]
         return step
@@ -292,6 +313,17 @@ def retry(s: State, runtime: Runtime[Services]):
 
 def collect(s: State, runtime: Runtime[Services]):
     item = s["result"]
+    role_plan = s["current"]._plan
+    item["trace"].update(
+        roles=role_plan["mentions"],
+        planner=s["planner"],
+        target_entities=role_plan["targets"] or item["trace"]["entities"],
+        candidate_entities=role_plan["candidates"],
+    )
+    if role_plan.get("depends_on"):
+        item["trace"].update(
+            depends_on=role_plan["depends_on"], reference=role_plan["reference"]
+        )
     if len(s["units"]) == 1:
         return {"response": item}
     sub_id = len(s["parts"]) + 1
@@ -378,6 +410,15 @@ def answer(q, recall: Recall, observer=None):
             config={"recursion_limit": 48},
         )
     result = state["response"]
+    planner = state.get("planner", {})
+    if planner.get("batched") and planner["reason"] not in {
+        "jev_key_missing",
+        "jev_budget",
+    }:
+        totals = result["trace"].setdefault(
+            "retrieval_api_calls", {"jev_route": 0, "jev_rerank": 0, "qwen": 0}
+        )
+        totals["jev_route"] += 1
     if references is not None:
         result["references"] = references
         result["trace"]["attachments"] = {

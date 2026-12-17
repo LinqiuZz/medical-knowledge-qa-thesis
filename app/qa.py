@@ -149,6 +149,7 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
     question = norm(q.question)
     picked = result.ranked
     if intent == "definition" and len(wanted) > 1:
+        trace["gap"]="ambiguous_targets"
         return done("clarify", "请说明要查询哪些术语的定义，或分别写出每项要了解的内容。")
     if picked and reviewer is not None:
         with store.database() as db:
@@ -158,7 +159,7 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
         picked, trace["review"] = reviewer.select(q.question, context, picked)
         if not picked and trace["review"]["decision"] != "reject":
             return done("insufficient", "本次证据复核未完成，请稍后重试。")
-    detail = None if result.proof else requested_detail(q.question)
+    detail = None if result.proof else requested_detail(q._plan.get("query",q.question))
     # In “提到的 X 是什么” X itself may be an alias. Only exempt an
     # exact match for the single resolved definition, never a partial name.
     if (
@@ -181,6 +182,8 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
         intent == "comparison" and picked and picked[0]["kind"] == "comparison"
     )
     picked = picked[: 1 if single else q.limit]
+    if "evidence_filter" in trace:
+        trace["selected_ids"]=[c["id"] for c in picked]
     if intent == "related" and re.search("哪[两二2]种波形", question):
         waveform_ids = {
             c["entities"][0]

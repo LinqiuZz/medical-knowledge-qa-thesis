@@ -1,0 +1,12 @@
+﻿id,main_ok,attachment_ok,fixed_ok,main_status,attachment_status,fixed_status,main_direct,attachment_direct,fixed_direct,gold
+H06,True,False,True,answered,partial,answered,medline_rhythm.1 ptbxl.2,ptbxl.2,medline_rhythm.1 ptbxl.2,medline_rhythm.1 ptbxl.2
+H21,True,False,True,answered,partial,answered,borders.1 medline.2,medline.2,borders.1 medline.2,borders.1 medline.2
+H25,True,False,True,answered,partial,answered,ishne_hrs.1 nhsa.1 xmu.1,nhsa.1 xmu.1,ishne_hrs.1 nhsa.1 xmu.1,ishne_hrs.1 nhsa.1 xmu.1
+D02,True,False,True,answered,clarify,answered,medline.3,,medline.3,medline.3
+D03,True,False,True,answered,clarify,answered,liberty.1,,liberty.1,liberty.1
+D05,True,False,True,answered,clarify,answered,ptbxl.3,,ptbxl.3,ptbxl.3
+D07,True,False,True,answered,clarify,answered,ptbxl.2,,ptbxl.2,ptbxl.2
+D09,True,False,True,answered,clarify,answered,ptbxl.3,,ptbxl.3,ptbxl.3
+D12,True,False,True,answered,clarify,answered,borders.1,,borders.1,borders.1
+D13,True,False,True,answered,clarify,answered,medline.1,,medline.1,medline.1
+D19,True,False,True,answered,clarify,answered,liberty.1,,liberty.1,liberty.1

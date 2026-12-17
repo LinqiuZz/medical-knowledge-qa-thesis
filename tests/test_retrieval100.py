@@ -185,3 +185,50 @@ def test_retry():
     with pytest.raises(httpx.ConnectTimeout):
         trial.post("wemm", "https://example.invalid", None, {})
     assert trial.retries == 1 and trial.calls["wemm"] == 2
+
+
+def test_shared_gateway(monkeypatch):
+    from benchmarks.strategies import MOARK, auth_headers, endpoint, model_name
+
+    monkeypatch.setenv("MOARK_API_KEY", "test-only")
+    monkeypatch.setenv("MOARK_BASE_URL", MOARK + "/")
+    for prefix in ("WEMM", "QWEN_RERANK", "LINGSHU"):
+        monkeypatch.delenv(prefix + "_URL", raising=False)
+        monkeypatch.delenv(prefix + "_MODEL", raising=False)
+    for provider, path in (
+        ("wemm", "embeddings"),
+        ("qwen", "rerank"),
+        ("lingshu", "chat/completions"),
+    ):
+        url, key = endpoint(provider)
+        assert url == MOARK + "/" + path
+        assert auth_headers(url, key) == {
+            "Authorization": "Bearer test-only",
+            "X-Failover-Enabled": "true",
+        }
+    assert model_name("qwen") == "Qwen3-Reranker-8B"
+    monkeypatch.setenv("WEMM_URL", "https://example.invalid/embedding")
+    monkeypatch.delenv("WEMM_KEY", raising=False)
+    assert auth_headers(*endpoint("wemm")) == {}
+    monkeypatch.setenv("MOARK_BASE_URL", "https://example.invalid")
+    with pytest.raises(ValueError):
+        endpoint("qwen")
+
+
+@pytest.mark.parametrize("field", ["content", "reasoning_content"])
+def test_stream_requires_final_text(field, monkeypatch):
+    from contextlib import nullcontext
+
+    from benchmarks.moark_check import check_stream
+
+    chunk = json.dumps({"choices": [{"delta": {field: "OK"}}]})
+    client = Mock()
+    response = Mock()
+    client.stream.return_value = nullcontext(response)
+    response.iter_lines.return_value = ["data: " + chunk, "data: [DONE]"]
+    monkeypatch.setenv("LINGSHU_URL", "https://example.invalid/chat")
+    if field == "content":
+        check_stream(client)
+    else:
+        with pytest.raises(RuntimeError):
+            check_stream(client)

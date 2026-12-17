@@ -89,6 +89,7 @@ class Review(Model):
 
 
 class Question(Model):
+    _plan: dict = PrivateAttr(default_factory=dict)
     # Set only after checking ownership and publications. Never accepted as API input.
     _prior_pair: tuple[str, str] | None = PrivateAttr(default=None)
     save_history: bool = True

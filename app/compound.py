@@ -24,7 +24,7 @@ FOLLOWUP_DEFINITION = re.compile(
     r"(?:还请|请|麻烦|并请|并)?(?:给出|提供|说明|解释|写出|附上)(?:其|该术语的|这个表型的|对应的)?(?:定义|含义)"
 )
 QUESTION_WORD = re.compile(
-    r"什么|为何|为什么|哪|多久|多长|多少|几(?:项|种|个|次|秒|天|小时)|何时|吗|如何|怎么|含义|意思|请解释|请说明"
+    r"什么|为何|为什么|哪|多久|多长|多少|几(?:项|种|个|次|秒|天|小时)|何时|吗|如何|怎么|含义|意思|请解释|请说明|是啥|指啥"
 )
 DISTRIBUTE = re.compile(r"分别|各自|各(?=是|指|代表|有|对应|反映|表示)")
 DEFINITION_SUFFIX = re.compile(
@@ -64,6 +64,8 @@ def unresolved_list(text, catalogue):
 
 
 def distribute(text, catalogue):
+    if re.search(r"排除|不问|只(?:想|讲|看|说|解释)|都懂|不用", text):
+        return [text]
     setting = SETTING.match(text)
     if setting and len(mentions(text[setting.end() :], catalogue)) >= 2:
         tail = text[setting.end() :]
@@ -82,6 +84,13 @@ def distribute(text, catalogue):
             text[a:b] + " " + predicate
             for (a, b, _), predicate in zip(spans, paired.groups(), strict=True)
         ]
+    parallel = re.fullmatch(
+        r"(.+?)(?:分别|各自)(是什么|是什么意思|怎么翻译|指什么|代表什么)", text
+    )
+    if parallel and not COMPARE.search(text) and len(spans) < 2:
+        subjects = JOIN.split(parallel[1])
+        if len(subjects) > 1 and all(subjects):
+            return [subject + parallel[2] for subject in subjects]
     if len(spans) < 2:
         return [text]
     if not all(JOIN.fullmatch(text[a[1] : b[0]]) for a, b in pairwise(spans)):
@@ -146,6 +155,11 @@ def split_question(text, catalogue, *, ambiguous=None):
             clause = clause[:-1] + "是什么"
         if len(pair) == 2 and re.match(r"^(?:前者|后者|两者|二者|它们)", clause):
             if clause.startswith(("前者", "后者")):
+                if units and COMPARE.search(units[-1]):
+                    # Keep the pointer for evidence-backed comparison follow-ups.
+                    units.append(clause)
+                    pair = []
+                    return
                 clause = clause.replace("前者", pair[0]).replace("后者", pair[1])
             elif COMPARE.search(clause):
                 clause = "和".join(pair) + clause[2:]

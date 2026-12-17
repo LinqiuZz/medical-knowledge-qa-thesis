@@ -1,0 +1,11 @@
+﻿suite,id,status,expected,cited,first_loss,wrong_citation
+roles100,N06,insufficient,xmu.1,,candidate,False
+roles100,N10,insufficient,medline_rhythm.1,,direct,False
+roles100,N15,partial,nhsa.1,nhsa.1,extra_or_alignment,False
+roles100,B14,clarify,liberty.1,,direct,False
+roles100,B15,clarify,ptbxl.2,,candidate,False
+roles100,P08,partial,borders.1 ptbxl.1,borders.1,eligible,False
+roles100,C13,clarify,btch.1,,eligible,False
+roles100,F06,insufficient,ptbxl.1,,eligible,False
+roles100,F08,insufficient,,,extra_or_alignment,False
+roles100,R11,partial,borders.1 medline.2,medline.2,direct,False

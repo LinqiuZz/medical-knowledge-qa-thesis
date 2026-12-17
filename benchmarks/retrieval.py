@@ -19,11 +19,6 @@ from app.recall import Recall
 from app.retrieval import experiment
 
 ROOT = store.ROOT
-MODELS = {
-    "wemm": ("WEMM_MODEL", None),
-    "qwen": ("QWEN_RERANK_MODEL", "Qwen/Qwen3-Reranker-8B"),
-    "jev": ("JEV_MODEL", "jev-latest"),
-}
 CANDIDATE_LIMIT = 4
 FILES = {
     "benchmarks/retrieval100.jsonl": "9e631078410e71045b38d094f0102847986e8dd1f76cd74798b6ba18cee34ede",
@@ -109,7 +104,51 @@ def score(case, result, cards, trial, elapsed):
     # Graph traversal support is not an additional answer claim.
     wrong = bool(direct - valid)
     ok = result["status"] == case["status"] and correct == gold and not wrong
+    units = []
+    for part in result.get("subanswers", [result]):
+        trace = part["trace"]
+        citations = {p for c in part["claims"] for p in c["citations"]}
+        channels = trace.get("retrieved_by", {})
+        records = {}
+        for pid, reason in trace.get("evidence_filter", {}).items():
+            origins = [
+                name
+                for name, ids in channels.items()
+                if name != "fusion" and pid in ids
+            ]
+            selected = pid in trace.get("selected_ids", [])
+            records[key(cards[pid])] = {
+                "via": origins or ["expansion"],
+                "eligible": reason == "eligible",
+                "selected": selected,
+                "cited": pid in citations,
+                "reason": (
+                    "cited"
+                    if pid in citations
+                    else reason
+                    if reason != "eligible"
+                    else trace.get("gap") or ("omitted" if selected else "not_selected")
+                ),
+            }
+        units.append(
+            {
+                "status": part["status"],
+                "intent": trace.get("intent"),
+                "targets": trace.get("target_entities", []),
+                "roles": trace.get("roles", []),
+                "depends_on": trace.get("depends_on"),
+                "context": keys(trace.get("context_sources", [])),
+                "direct": keys(citations),
+                "eligible": sorted(k for k, v in records.items() if v["eligible"]),
+                "reranked": trace.get("reranked", False),
+                "candidates": records,
+                "planner": trace.get("planner"),
+            }
+        )
     return {
+        "units": units,
+        "tokens": dict(trial.usage),
+        "failures": trial.failures,
         "id": case["id"],
         "status": result["status"],
         "gold": sorted(gold),
@@ -154,6 +193,11 @@ def summary(rows):
         wrong_answer=ratio(sum(r["wrong"] for r in rows), len(rows)),
         passed=sum(r["ok"] for r in rows),
         p95_ms=times[math.ceil(0.95 * len(times)) - 1],
+        p50_ms=times[math.ceil(0.50 * len(times)) - 1],
+        failed_calls=sum(r["failures"] for r in rows),
+        tokens=sum(sum(r["tokens"].values()) for r in rows)
+        if any(r["tokens"] for r in rows)
+        else (None if calls else 0),
         api_calls=sum(calls.values()),
         providers=dict(calls),
         retries=sum(r["retries"] for r in rows),
@@ -168,8 +212,8 @@ def evaluate(cases, cards, trial, graph):
         trial.case = case["id"]
         question = Question(
             question=case["question"],
+            decision="jev" if getattr(trial, "semantic", False) else "local",
             mode="sag" if trial.graph else "rag",
-            decision="local",
             generator="extract",
             semantic=False,
             rerank=False,
@@ -195,7 +239,7 @@ def evaluate(cases, cards, trial, graph):
 
 
 def main():
-    from .strategies import METHODS, Trial
+    from .strategies import METHODS, Trial, model_name
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--methods", nargs="+", choices=METHODS, default=["bm25"])
@@ -234,7 +278,7 @@ def main():
                         "candidate_limit": CANDIDATE_LIMIT,
                         "generator": "extract",
                         "models": {
-                            provider: os.getenv(*MODELS[provider])
+                            provider: model_name(provider)
                             for provider in report["overall"]["providers"]
                         },
                         **report,
