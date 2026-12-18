@@ -18,6 +18,7 @@ import json
 import os
 from typing import Any, Mapping
 
+from . import db_trace
 from .properties import _NEGATIVE
 from .qualification import Constraint, PublishedSnapshot, Subquestion, qualify
 from .terms import norm
@@ -53,6 +54,7 @@ def withdrawn_candidate_ids(connection: Any) -> frozenset[str]:
     ``revisions`` and therefore hard-rejected as unpublished.
     """
 
+    db_trace.count("withdrawn_scans")
     rows = connection.execute(
         "SELECT id,article FROM revision WHERE state IN ('withdrawn','superseded')"
     )

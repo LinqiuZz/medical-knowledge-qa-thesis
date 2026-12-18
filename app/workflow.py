@@ -17,6 +17,7 @@ from langsmith import tracing_context
 from . import (
     attachments,
     chain,
+    db_trace,
     entity_roles,
     jev,
     model_budget,
@@ -124,7 +125,11 @@ def _traced(name, function):
             runtime.context.observer, f"node.{name}", metadata
         ) as span:
             try:
-                update = function(s, runtime)
+                if db_trace.active() is None:
+                    update = function(s, runtime)
+                else:
+                    with db_trace.stage(name):
+                        update = function(s, runtime)
             except BaseException:
                 step.update(
                     status="error",

@@ -9,7 +9,7 @@ from threading import Lock
 
 from fastapi import HTTPException
 
-from . import phenotypes, source_contract, textbooks
+from . import db_trace, phenotypes, source_contract, textbooks
 from .models import Article
 from .terms import PublishedCatalogue
 
@@ -52,9 +52,11 @@ SCHEMA += source_contract.SCHEMA
 
 @contextmanager
 def database(write=False):
+    db_trace.count("database_blocks")
     con = sqlite3.connect(path(), timeout=10, isolation_level=None)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys=ON")
+    db_trace.attach(con, write)
     try:
         con.execute("BEGIN IMMEDIATE" if write else "BEGIN")
         yield con
@@ -391,6 +393,7 @@ def lexical(
     comparison_subjects=(),
     primary_subjects=(),
 ):
+    db_trace.count("fts_queries")
     terms = list(
         dict.fromkeys(
             t
@@ -461,6 +464,7 @@ def lexical(
 
 
 def active_ids(con):
+    db_trace.count("active_checks")
     return {
         r[0] for r in con.execute("SELECT id FROM revision WHERE state='published'")
     }
@@ -472,6 +476,7 @@ _last_snapshot = None
 
 def snapshot(con):
     """Read-only query projection. Revision payloads are immutable after publication."""
+    db_trace.count("snapshot_reads")
     global _last_snapshot
     key = (
         path(),
@@ -483,10 +488,13 @@ def snapshot(con):
     )
     with _snapshot_lock:
         if not _last_snapshot or _last_snapshot[0] != key:
+            db_trace.count("snapshot_loads")
             articles = published(con)
             names = PublishedCatalogue(catalogue(articles))
             retired = retired_names(con)
             vocabulary = PublishedCatalogue({**retired, **names}) if retired else names
             value = (articles, names, cards(articles), vocabulary)
             _last_snapshot = (key, value)
+        else:
+            db_trace.count("snapshot_cache_hits")
         return _last_snapshot[1]

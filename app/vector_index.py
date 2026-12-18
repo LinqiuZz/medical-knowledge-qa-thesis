@@ -9,7 +9,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from . import embeddings, gateway, store, textbooks
+from . import db_trace, embeddings, gateway, store, textbooks
 
 
 def path(reading=False):
@@ -242,6 +242,7 @@ def search(question, cards, limit, reading=False):
         }
     try:
         items = tuple((pid, key(text(card))) for pid, card in cards.items())
+        db_trace.count("vector_digest_hashes", len(items))
         ids, matrix = _matrix(path(reading), path(reading).stat().st_mtime_ns, items)
         info["indexed"] = len(ids)
         if not ids:
