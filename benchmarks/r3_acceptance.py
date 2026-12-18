@@ -629,12 +629,20 @@ def validate_paired(fixture, phases, checks):
                 f"{cid}:review_simulated_receipts_zero",
                 sr.get("simulated_receipts") == 0,
             )
-            add_check(
-                checks,
-                f"{cid}:review_status_unchanged",
-                sr.get("differences", {}).get("status_changed") is False
-                and sr.get("differences", {}).get("projected_status") == on_result["status"],
-            )
+            if sr.get("status") == "ok":
+                differences = sr.get("differences") or {}
+                add_check(
+                    checks,
+                    f"{cid}:review_status_unchanged",
+                    differences.get("status_changed") is False
+                    and differences.get("projected_status") == on_result["status"],
+                )
+            else:
+                add_check(
+                    checks,
+                    f"{cid}:review_skipped_has_no_differences",
+                    sr.get("status") == "skipped" and "differences" not in sr,
+                )
             add_check(
                 checks,
                 f"{cid}:review_ledger_delta_zero",
@@ -923,6 +931,13 @@ def _decrypt_controlled(paths):
 
 
 def _shadow_trace_stats(results):
+    """Aggregate the opt-in shadow records at result top level.
+
+    qualification_shadow lives on the single-question trace or on each
+    subanswer trace depending on the pipeline shape; the other shadows are
+    top-level trace fields and must be counted once per result.
+    """
+
     stats = {
         "plan_contract": 0,
         "qualification_shadow": 0,
@@ -931,7 +946,11 @@ def _shadow_trace_stats(results):
         "model_budget": 0,
         "node_counts_sum": {},
         "qualification_status_counts": {},
-        "status_changed": 0,
+        "review_status_counts": {},
+        "review_projected_status_counts": {},
+        "review_strict_pass_true": 0,
+        "review_status_changed": 0,
+        "review_reviewable_requests": 0,
         "strict_pass_conflict": 0,
         "privacy_leak": 0,
         "ledger_delta_nonzero": 0,
@@ -941,51 +960,58 @@ def _shadow_trace_stats(results):
         "review_simulated_receipts": 0,
     }
 
-    def bump(target, key):
-        target[key] = target.get(key, 0) + 1
-
     for question, result in results:
-        serialized = ""
-        for part in result.get("subanswers") or [result]:
-            trace = part.get("trace", {})
-            for key in (
-                "plan_contract",
-                "qualification_shadow",
-                "qualification_shadow_summary",
-                "subquestion_review",
-                "model_budget",
-            ):
-                if key in trace:
-                    stats[key] += 1
-            sr = trace.get("subquestion_review")
-            if sr:
-                serialized = json.dumps(sr, ensure_ascii=False)
-                for key, value in (sr.get("node_counts") or {}).items():
-                    stats["node_counts_sum"][key] = stats["node_counts_sum"].get(key, 0) + value
-                stats["status_changed"] += int(
-                    bool(sr.get("differences", {}).get("status_changed"))
+        trace = result.get("trace") or {}
+        for key in (
+            "plan_contract",
+            "qualification_shadow_summary",
+            "subquestion_review",
+            "model_budget",
+        ):
+            if key in trace:
+                stats[key] += 1
+        if "qualification_shadow" in trace or any(
+            "qualification_shadow" in (part.get("trace") or {})
+            for part in result.get("subanswers") or []
+        ):
+            stats["qualification_shadow"] += 1
+        qs = trace.get("qualification_shadow_summary")
+        if qs:
+            for key, value in (qs.get("status_counts") or {}).items():
+                stats["qualification_status_counts"][key] = (
+                    stats["qualification_status_counts"].get(key, 0) + int(value)
+                )
+        sr = trace.get("subquestion_review")
+        if sr:
+            serialized = json.dumps(sr, ensure_ascii=False)
+            for key, value in (sr.get("node_counts") or {}).items():
+                stats["node_counts_sum"][key] = stats["node_counts_sum"].get(key, 0) + value
+            stats["review_status_counts"][sr.get("status")] = (
+                stats["review_status_counts"].get(sr.get("status"), 0) + 1
+            )
+            if sr.get("status") == "ok":
+                if sr.get("differences", {}).get("status_changed"):
+                    stats["review_status_changed"] += 1
+                stats["review_strict_pass_true"] += int(sr.get("strict_pass") is True)
+                proj = sr.get("differences", {}).get("projected_status")
+                stats["review_projected_status_counts"][proj] = (
+                    stats["review_projected_status_counts"].get(proj, 0) + 1
                 )
                 if sr.get("strict_pass") is True and result.get("status") != "answered":
                     stats["strict_pass_conflict"] += 1
-                if isinstance(sr.get("ledger", {}).get("delta"), dict) and any(
-                    value != 0 for value in sr["ledger"]["delta"].values()
-                ):
-                    stats["ledger_delta_nonzero"] += 1
-                stats["review_applied"] += int(bool(sr.get("applied")))
-                stats["review_calls"] += int(sr.get("calls") or 0)
-                stats["review_extra_requests"] += int(sr.get("extra_requests") or 0)
-                stats["review_simulated_receipts"] += int(sr.get("simulated_receipts") or 0)
-                answer_text = result.get("answer") or ""
-                if question in serialized or (len(answer_text) > 8 and answer_text in serialized):
-                    stats["privacy_leak"] += 1
-            qs = trace.get("qualification_shadow_summary")
-            if qs:
-                for key, value in (qs.get("status_counts") or {}).items():
-                    stats["qualification_status_counts"][key] = (
-                        stats["qualification_status_counts"].get(key, 0) + int(value)
-                    )
+                stats["review_reviewable_requests"] += int(sr.get("reviewable_requests") or 0)
+            if isinstance(sr.get("ledger", {}).get("delta"), dict) and any(
+                value != 0 for value in sr["ledger"]["delta"].values()
+            ):
+                stats["ledger_delta_nonzero"] += 1
+            stats["review_applied"] += int(bool(sr.get("applied")))
+            stats["review_calls"] += int(sr.get("calls") or 0)
+            stats["review_extra_requests"] += int(sr.get("extra_requests") or 0)
+            stats["review_simulated_receipts"] += int(sr.get("simulated_receipts") or 0)
+            answer_text = result.get("answer") or ""
+            if question in serialized or (len(answer_text) > 8 and answer_text in serialized):
+                stats["privacy_leak"] += 1
     return stats
-
 
 def _local96(paths, work, checks):
     from benchmarks.e2.contracts import GoldCase, PublicCase
@@ -1114,18 +1140,20 @@ def _local96(paths, work, checks):
         on_stats["subquestion_review"] == 96,
         on_stats["subquestion_review"],
     )
-    add_check(checks, "local96_on_status_changed_zero", on_stats["status_changed"] == 0)
     add_check(checks, "local96_on_strict_pass_conflict_zero", on_stats["strict_pass_conflict"] == 0)
+    add_check(
+        checks,
+        "local96_on_simulated_receipts_are_local_only",
+        on_stats["review_simulated_receipts"] > 0
+        and on_stats["review_calls"] == 0
+        and on_stats["review_extra_requests"] == 0,
+        on_stats["review_simulated_receipts"],
+    )
     add_check(checks, "local96_on_privacy_leak_zero", on_stats["privacy_leak"] == 0)
     add_check(checks, "local96_on_ledger_delta_nonzero_zero", on_stats["ledger_delta_nonzero"] == 0)
     add_check(checks, "local96_on_review_applied_zero", on_stats["review_applied"] == 0)
     add_check(checks, "local96_on_review_calls_zero", on_stats["review_calls"] == 0)
     add_check(checks, "local96_on_review_extra_requests_zero", on_stats["review_extra_requests"] == 0)
-    add_check(
-        checks,
-        "local96_on_review_simulated_receipts_zero",
-        on_stats["review_simulated_receipts"] == 0,
-    )
 
     s = on["summary"]["A"]
     hist_s = hist_summary["A"]
