@@ -50,6 +50,7 @@ class State(TypedDict, total=False):
     plans: list[dict]
     planner: dict
     planning_audit: dict
+    contract_shadow: dict
     previous: list[str]
     parts: list[dict]
     current: Question
@@ -165,7 +166,23 @@ def plan(s: State, runtime: Runtime[Services]):
 
         _, log = review(q, units, plans, catalogue, ambiguous_units)
         audit = {k: log[k] for k in ("version", "status", "reason", "calls", "elapsed_ms")}
-    return {
+    contract_shadow = None
+    if os.getenv("HEARTQA_PLAN_CONTRACT") == "shadow":
+        # Import and run only for the explicitly enabled server-side shadow.
+        from . import plan_adapter
+
+        try:
+            contract_shadow = plan_adapter.build_shadow(
+                q.question,
+                catalogue,
+                units,
+                [list(item.get("targets") or []) for item in plans],
+            )
+        except Exception as exc:  # noqa: BLE001 - never break the legacy answer
+            contract_shadow = plan_adapter.failure_record(
+                "build", exc, question=q.question
+            )
+    update = {
         "units": units,
         "plans": plans,
         "planner": planner,
@@ -175,6 +192,9 @@ def plan(s: State, runtime: Runtime[Services]):
         "previous": [],
         "parts": [],
     }
+    if contract_shadow is not None:
+        update["contract_shadow"] = contract_shadow
+    return update
 
 
 def prepare(s: State, runtime: Runtime[Services]):
@@ -552,6 +572,20 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
     if audit := state.get("planning_audit"):
         result["trace"]["semantic_planning"] = audit
         result["trace"].setdefault("retrieval_api_calls", {})["jev_planning"] = audit["calls"]
+    if state.get("contract_shadow") is not None:
+        # The draft in state still has text; trace_shadow returns a sanitized
+        # public record (IDs/hashes/counts/diffs only).  Errors stay in trace.
+        from . import plan_adapter
+
+        try:
+            contract = plan_adapter.trace_shadow(
+                state["contract_shadow"], result, state.get("catalogue") or {}
+            )
+        except Exception as exc:  # noqa: BLE001 - old answer must still return
+            contract = plan_adapter.failure_record(
+                "trace", exc, question=q.question
+            )
+        result["trace"]["plan_contract"] = contract
     if references is not None:
         result["references"] = references
         result["trace"]["attachments"] = {
