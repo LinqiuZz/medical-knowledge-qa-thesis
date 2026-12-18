@@ -352,7 +352,9 @@ class QualificationResult:
 _SENTENCE_STOP = re.compile(r"[。；;！!？?\n]+")
 _CLAUSE_STOP = re.compile(r"[，,；;：:]")
 _ENUMERATION_STOP = re.compile(r"、|以及|还有|和|及|与|或")
-_NEGATION_WINDOW = 8
+_NEGATION_SCOPE_STOP = re.compile(
+    r"但是|但|可是|然而|却|而且|并且|同时|另外|此外|反而|而是|(?<![合兼一])并(?!非)|而|且"
+)
 
 
 def _trimmed(text: str, start: int, end: int) -> tuple[str, int, int] | None:
@@ -698,11 +700,15 @@ def _clause_reasons(
             if not qualifier or qualifier not in clause:
                 local.add("qualifier_conflict")
 
-        # Only the predicate's local window decides polarity; an entity
-        # alias containing 不 (心律不齐, 不良反应) is not a logical negation.
-        window_start = max(0, position - _NEGATION_WINDOW)
+        # Polarity belongs to the predicate's own clause segment: stop after
+        # contrast/coordination words so a negated earlier predicate does not
+        # leak, but do not truncate a long direct negation with a fixed window.
+        # Entity aliases are already masked (心律不齐, 不良反应).
+        scope_start = 0
+        for boundary in _NEGATION_SCOPE_STOP.finditer(masked_clause, 0, position):
+            scope_start = boundary.end()
         negated = bool(
-            _NEGATIVE.search(masked_clause[window_start : position + len(predicate)])
+            _NEGATIVE.search(masked_clause[scope_start : position + len(predicate)])
         )
         if negated != bool(constraint.negated):
             local.add("negation_conflict")

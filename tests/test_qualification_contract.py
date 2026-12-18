@@ -225,6 +225,46 @@ def test_negation_conflict_and_requested_negation():
     assert negative_bad.reason == "negation_conflict" and negative_bad.hard
 
 
+def test_negation_scope_is_not_truncated_by_a_character_window():
+    positive = Constraint(predicate="抑制", value="乙酶")
+    negative = Constraint(predicate="抑制", value="乙酶", negated=True)
+    for summary in (
+        "甲酶并不会在正常生理状态下抑制乙酶。",
+        "甲酶并未在正常生理状态下抑制乙酶。",
+        "甲酶无法在正常生理状态下抑制乙酶。",
+    ):
+        verdict, _ = reason_of(summary, positive)
+        assert verdict.reason == "negation_conflict", summary
+        assert verdict.hard and not verdict.eligible
+        accepted, _ = reason_of(summary, negative)
+        assert accepted.eligible, summary
+
+
+def test_negation_scope_stops_at_contrast_or_coordination():
+    positive = Constraint(predicate="抑制", value="乙酶")
+    negative = Constraint(predicate="抑制", value="乙酶", negated=True)
+    for summary in (
+        "甲酶不含铁但抑制乙酶。",
+        "甲酶不结合铁并抑制乙酶。",
+        "甲酶不结合铁而且抑制乙酶。",
+    ):
+        verdict, _ = reason_of(summary, positive)
+        assert verdict.eligible, summary
+        opposite, _ = reason_of(summary, negative)
+        assert opposite.reason == "negation_conflict", summary
+        assert opposite.hard
+
+
+def test_negation_scope_does_not_split_the_negation_token_itself():
+    positive = Constraint(predicate="抑制", value="乙酶")
+    negative = Constraint(predicate="抑制", value="乙酶", negated=True)
+    # 并非 contains 并: the coordination boundary must not strip it.
+    verdict, _ = reason_of("甲酶并非抑制乙酶。", positive)
+    assert verdict.reason == "negation_conflict" and verdict.hard
+    accepted, _ = reason_of("甲酶并非抑制乙酶。", negative)
+    assert accepted.eligible
+
+
 def test_modifier_and_qualifier_are_bound_in_the_same_clause():
     modifier = Constraint(predicate="抑制", value="乙酶", modifier="便携型")
     good, _ = reason_of("便携型甲酶抑制乙酶。", modifier)
