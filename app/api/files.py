@@ -23,9 +23,9 @@ async def add_attachment(
 
 
 @router.get("/api/attachments/limits", tags=["问答"])
-def attachment_limits():
+def attachment_limits(actor: auth.OptionalActor):
     """返回当前生效的附件格式、体积、解析、频率与存储配额上限。"""
-    return attachments.limits()
+    return attachments.limits(authenticated=bool(actor))
 
 
 @router.get("/api/attachments/{aid}/file", tags=["问答"])

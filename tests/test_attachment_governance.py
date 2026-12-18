@@ -80,6 +80,7 @@ def client(tmp_path, monkeypatch):
         monkeypatch.setenv(name, "1000")
     monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_USER", 1000)
     monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_GUEST", 1000)
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_TOTAL", 1000)
     attachments.reset_runtime_state()
     with TestClient(create_app()) as c:
         yield c
@@ -96,21 +97,37 @@ def _register(client, username: str) -> dict[str, str]:
 
 
 def test_limits_endpoint_and_env_overrides(client):
-    resp = client.get("/api/attachments/limits")
-    assert resp.status_code == 200
-    body = resp.json()
+    guest_resp = client.get("/api/attachments/limits")
+    assert guest_resp.status_code == 200
+    body = guest_resp.json()
     assert body["max_bytes"] == attachments.MAX_BYTES
     assert body["ttl_seconds"] == attachments.TTL_SECONDS
+    assert body["guest_ttl_seconds"] == min(
+        attachments.TTL_SECONDS, attachments.GUEST_TTL_SECONDS
+    )
+    assert body["effective"]["role"] == "guest"
+    assert body["effective"]["ttl_seconds"] == body["guest_ttl_seconds"]
     assert ".pdf" in body["allowed_extensions"]
+
+    alice = _register(client, "limits_alice")
+    user_resp = client.get("/api/attachments/limits", headers=alice)
+    assert user_resp.status_code == 200
+    user_body = user_resp.json()
+    assert user_body["effective"]["role"] == "user"
+    assert user_body["effective"]["ttl_seconds"] == user_body["ttl_seconds"]
+    assert user_body["effective"]["max_account_files"] == attachments.MAX_USER_FILES
 
     env = dict(os.environ)
     env.update(
         {
             "HEARTQA_ATTACHMENT_MAX_BYTES": "12345",
             "HEARTQA_ATTACHMENT_MAX_TOTAL_BYTES": "98765",
+            "HEARTQA_ATTACHMENT_MAX_TOTAL_FILES": "88",
             "HEARTQA_ATTACHMENT_MAX_USER_BYTES": "54321",
             "HEARTQA_ATTACHMENT_USER_PER_MINUTE": "7",
+            "HEARTQA_ATTACHMENT_TOTAL_PER_MINUTE": "25",
             "HEARTQA_ATTACHMENT_TTL_SECONDS": "600",
+            "HEARTQA_ATTACHMENT_GUEST_TTL_SECONDS": "120",
         }
     )
     out = subprocess.check_output(
@@ -125,9 +142,12 @@ def test_limits_endpoint_and_env_overrides(client):
     cfg = json.loads(out)
     assert cfg["max_bytes"] == 12345
     assert cfg["max_total_bytes"] == 98765
+    assert cfg["max_total_files"] == 88
     assert cfg["max_user_bytes"] == 54321
     assert cfg["upload_per_minute_user"] == 7
+    assert cfg["upload_per_minute_total"] == 25
     assert cfg["ttl_seconds"] == 600
+    assert cfg["guest_ttl_seconds"] == 120
 
 
 def test_docx_zip_bomb_utf16_xxe_exact_boundary_and_element_cap(client, monkeypatch):
@@ -523,3 +543,383 @@ def test_ttl_enforcement_round_robin_cleanup_and_orphan_grace(client, monkeypatc
     cleaned = attachments.cleanup(force=True, batch_size=0)
     assert cleaned["removed"] == 1
     assert not orphan.exists()
+
+
+def test_parse_concurrency_limit_and_parse_timeouts_release_resources(client, monkeypatch):
+    monkeypatch.setattr(attachments, "MAX_PARSE_CONCURRENCY", 1)
+    monkeypatch.setattr(attachments, "PARSE_WAIT_SECONDS", 0.05)
+    attachments.reset_runtime_state()
+
+    entered = threading.Event()
+    release = threading.Event()
+    real_read = attachments._read_text
+
+    def slow_read(path):
+        entered.set()
+        release.wait(timeout=5)
+        return real_read(path)
+
+    monkeypatch.setattr(attachments, "_read_text", slow_read)
+    first_result = {}
+
+    def worker():
+        first_result["resp"] = client.post(
+            "/api/attachments?semantic=false",
+            files={"file": ("slow.txt", b"hello-slow", "text/plain")},
+        )
+
+    t = threading.Thread(target=worker)
+    t.start()
+    assert entered.wait(timeout=5)
+    try:
+        second = client.post(
+            "/api/attachments?semantic=false",
+            files={"file": ("busy.txt", b"hello-busy", "text/plain")},
+        )
+        assert second.status_code == 429
+        assert int(second.headers["retry-after"]) >= 1
+        assert second.headers["x-heartqa-retryable"] == "true"
+        assert second.headers["x-heartqa-error-code"] == "parse_busy"
+    finally:
+        release.set()
+        t.join(timeout=5)
+    assert first_result["resp"].status_code == 200
+    assert attachments.inflight_snapshot() == {}
+    monkeypatch.setattr(attachments, "_read_text", real_read)
+
+    # PDF parse timeout returns 408 (retryable), cleans temp dir and frees parse slot.
+    from pypdf._page import PageObject
+
+    real_extract = PageObject.extract_text
+
+    def slow_pdf_extract(self, *args, **kwargs):
+        time.sleep(0.08)
+        return real_extract(self, *args, **kwargs)
+
+    monkeypatch.setattr(attachments, "PARSE_TIMEOUT_SECONDS", 0.05)
+    with monkeypatch.context() as patch:
+        patch.setattr(PageObject, "extract_text", slow_pdf_extract)
+        pdf_timeout = client.post(
+            "/api/attachments?semantic=false",
+            files={"file": ("slow.pdf", _make_pdf(3), "application/pdf")},
+        )
+    assert pdf_timeout.status_code == 408
+    assert pdf_timeout.headers["x-heartqa-retryable"] == "true"
+    assert pdf_timeout.headers["x-heartqa-error-code"] == "parse_timeout"
+    assert attachments.inflight_snapshot() == {}
+
+    # DOCX parse timeout returns 408 (retryable), cleans temp dir and frees parse slot.
+    small_xml = (
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        "<w:body><w:p><w:r><w:t>ok</w:t></w:r></w:p></w:body></w:document>"
+    )
+
+    class SlowDocxStream:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n=-1):
+            time.sleep(0.08)
+            return b"<w:document/>"
+
+    docx_payload = _make_docx(small_xml)
+    with monkeypatch.context() as patch:
+        patch.setattr(zipfile.ZipFile, "open", lambda self, info, *a, **kw: SlowDocxStream())
+        docx_timeout = client.post(
+            "/api/attachments?semantic=false",
+            files={"file": ("slow.docx", docx_payload, "application/octet-stream")},
+        )
+    assert docx_timeout.status_code == 408
+    assert docx_timeout.headers["x-heartqa-retryable"] == "true"
+    assert docx_timeout.headers["x-heartqa-error-code"] == "parse_timeout"
+    assert attachments.inflight_snapshot() == {}
+
+    # Slot is free so a normal upload succeeds immediately.
+    monkeypatch.setattr(attachments, "PARSE_TIMEOUT_SECONDS", 15.0)
+    follow = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("after.txt", b"slot-free", "text/plain")},
+    )
+    assert follow.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("filename", "fmt", "payload"),
+    [
+        ("cancel.txt", "text", b"sample-text-data"),
+        ("cancel.pdf", "pdf", _make_pdf(1)),
+        ("cancel.png", "png", _make_png(8, 8)),
+        (
+            "cancel.docx",
+            "docx",
+            _make_docx(
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                "<w:body><w:p><w:r><w:t>cancel</w:t></w:r></w:p></w:body></w:document>"
+            ),
+        ),
+    ],
+)
+def test_mid_read_and_parse_cancellation_across_all_four_formats(
+    tmp_path, monkeypatch, filename, fmt, payload
+):
+    monkeypatch.setenv("ECG_ATTACHMENT_DIR", str(tmp_path / f"cancel_{fmt}"))
+    monkeypatch.setattr(attachments, "MAX_PARSE_CONCURRENCY", 1)
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_USER", 100)
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_TOTAL", 100)
+    attachments.reset_runtime_state()
+
+    class MidReadCancel:
+        def __init__(self):
+            self.filename = filename
+            self.step = 0
+            self.closed = False
+
+        async def read(self, size: int = -1) -> bytes:
+            self.step += 1
+            if self.step == 1:
+                return payload[: max(1, min(16, len(payload)))]
+            raise asyncio.CancelledError()
+
+        async def close(self):
+            self.closed = True
+
+    up = MidReadCancel()
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(attachments.save(up, owner="alice", semantic=False))
+    assert up.closed is True
+    assert attachments.inflight_snapshot() == {}
+    assert list(attachments.directory().iterdir()) == []
+
+    # Parse-stage cooperative cancellation across all 4 formats releases dir and parse slot.
+    folder = attachments.directory() / uuid4().hex
+    folder.mkdir()
+    src = folder / "source"
+    src.write_bytes(payload)
+    cancel = threading.Event()
+    cancel.set()
+    with pytest.raises(attachments._UploadCancelled):
+        attachments._index(folder.name, filename, fmt, len(payload), folder, src, "alice", False, cancel)
+    assert not folder.exists()
+    assert attachments.inflight_snapshot() == {}
+    # Confirm parse slot is released (acquire succeeds immediately).
+    sem = attachments._parse_semaphore()
+    assert sem.acquire(blocking=False) is True
+    sem.release()
+
+
+def test_guest_vs_user_retention_and_service_wide_file_and_rate_limits(client, monkeypatch):
+    alice = _register(client, "ret_alice")
+    bob = _register(client, "ret_bob")
+
+    # 1) Guest retention (GUEST_TTL_SECONDS) is shorter than authenticated user retention (TTL_SECONDS).
+    monkeypatch.setattr(attachments, "TTL_SECONDS", 3600)
+    monkeypatch.setattr(attachments, "GUEST_TTL_SECONDS", 10)
+
+    guest_up = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("guest.txt", b"guest-data", "text/plain")},
+    )
+    user_up = client.post(
+        "/api/attachments?semantic=false",
+        headers=alice,
+        files={"file": ("user.txt", b"user-data", "text/plain")},
+    )
+    assert guest_up.status_code == 200 and user_up.status_code == 200
+    g_meta = guest_up.json()
+    u_meta = user_up.json()
+    assert g_meta["ttl_seconds"] == 10
+    assert u_meta["ttl_seconds"] == 3600
+    assert g_meta["expires_at"] < u_meta["expires_at"]
+
+    # Backdate both created_at/expires_at by 30s: guest expires (>10s), user remains valid (<3600s).
+    for aid, ttl in ((g_meta["id"], 10), (u_meta["id"], 3600)):
+        meta_path = attachments.directory() / aid / "meta.json"
+        data = json.loads(meta_path.read_text("utf-8"))
+        data["created_at"] -= 30
+        data["expires_at"] = data["created_at"] + ttl
+        meta_path.write_text(json.dumps(data), "utf-8")
+
+    assert client.get(f"/api/attachments/{g_meta['id']}").status_code == 404
+    assert client.get(f"/api/attachments/{u_meta['id']}", headers=alice).status_code == 200
+
+    # 2) Service-wide MAX_TOTAL_FILES applies across distinct accounts.
+    monkeypatch.setattr(attachments, "MAX_TOTAL_FILES", 2)
+    b1 = client.post(
+        "/api/attachments?semantic=false",
+        headers=bob,
+        files={"file": ("b1.txt", b"ok", "text/plain")},
+    )
+    assert b1.status_code == 200
+    b2 = client.post(
+        "/api/attachments?semantic=false",
+        headers=bob,
+        files={"file": ("b2.txt", b"ok", "text/plain")},
+    )
+    assert b2.status_code == 413
+    assert b2.headers["x-heartqa-error-code"] == "quota_total_files_exceeded"
+    assert b2.headers["x-heartqa-retryable"] == "true"
+
+    # 3) Service-wide UPLOAD_PER_MINUTE_TOTAL caps aggregate rate across users and guests.
+    monkeypatch.setattr(attachments, "MAX_TOTAL_FILES", 100)
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_USER", 100)
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_GUEST", 100)
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_TOTAL", 2)
+    attachments.reset_runtime_state()
+    assert (
+        client.post(
+            "/api/attachments?semantic=false",
+            headers=alice,
+            files={"file": ("t1.txt", b"1", "text/plain")},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/api/attachments?semantic=false",
+            headers=bob,
+            files={"file": ("t2.txt", b"2", "text/plain")},
+        ).status_code
+        == 200
+    )
+    throttled = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("t3.txt", b"3", "text/plain")},
+    )
+    assert throttled.status_code == 429
+    assert throttled.headers["x-heartqa-error-code"] == "service_rate_limited"
+    assert throttled.headers["x-heartqa-retryable"] == "true"
+    assert int(throttled.headers["retry-after"]) >= 1
+
+
+def test_lifespan_background_cleaner_coexists_with_uploads_and_qa(tmp_path, monkeypatch):
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "bg.sqlite3"))
+    monkeypatch.setenv("ECG_ATTACHMENT_DIR", str(tmp_path / "bg_uploads"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "core")
+    for name in ("NEO4J_URI", "JEV_API_KEY", "TYPESAFE_API_KEY", "WEMM_API_KEY", "LINGSHU_API_KEY", "QWEN_RERANK_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(attachments, "TTL_SECONDS", 60)
+    monkeypatch.setattr(attachments, "GUEST_TTL_SECONDS", 60)
+    monkeypatch.setattr(attachments, "CLEANUP_INTERVAL_SECONDS", 0.06)
+    monkeypatch.setattr(attachments, "CLEANUP_BATCH_SIZE", 2)
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_GUEST", 1000)
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_TOTAL", 1000)
+    attachments.reset_runtime_state()
+
+    root = attachments.directory()
+    expired_ids = []
+    for i in range(6):
+        aid = f"eeee{i:028x}"
+        expired_ids.append(aid)
+        d = root / aid
+        d.mkdir()
+        (d / "source").write_bytes(b"expired-body")
+        (d / "chunks.json").write_text("[]", "utf-8")
+        (d / "meta.json").write_text(
+            json.dumps({"id": aid, "owner": None, "size": 12, "created_at": time.time() - 3600}),
+            "utf-8",
+        )
+
+    with TestClient(create_app()) as c:
+        cleaner = c.app.state.attachment_cleaner
+        # Live upload & QA succeed while the background cleaner sweeps expired batches.
+        upload = c.post(
+            "/api/attachments?semantic=false",
+            files={"file": ("live.txt", "P波反映心房除极过程。".encode("utf-8"), "text/plain")},
+        )
+        assert upload.status_code == 200
+        qa = c.post(
+            "/api/qa",
+            json={"question": "P波是什么？", "mode": "rag", "attachments": [upload.json()["id"]]},
+        )
+        assert qa.status_code == 200
+
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            if all(not (root / aid).exists() for aid in expired_ids):
+                break
+            time.sleep(0.05)
+        assert cleaner.runs >= 1
+        for aid in expired_ids:
+            assert not (root / aid).exists()
+        assert (root / upload.json()["id"] / "meta.json").is_file()
+    attachments.reset_runtime_state()
+
+
+def test_compatibility_with_safety_screen_semantic_flag_and_peak_resource_budget(
+    client, monkeypatch
+):
+    import tracemalloc
+
+    embed_calls = []
+    ref_calls = []
+    monkeypatch.setattr(embeddings, "enabled", lambda: True)
+    monkeypatch.setattr(embeddings, "embed_texts", lambda *a, **kw: embed_calls.append("text"))
+    monkeypatch.setattr(embeddings, "embed_image", lambda *a, **kw: embed_calls.append("image"))
+
+    # #35 compatibility: semantic=false skips external embeddings completely.
+    up = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("teaching.txt", "P波心房除极教学资料。".encode("utf-8"), "text/plain")},
+    )
+    assert up.status_code == 200
+    assert embed_calls == []
+
+    # #33 compatibility: urgent/clinical safety screen must not invoke attachment retrieval.
+    real_report = attachments.references_report
+
+    def spy_report(*args, **kwargs):
+        ref_calls.append(args)
+        return real_report(*args, **kwargs)
+
+    monkeypatch.setattr(attachments, "references_report", spy_report)
+    urgent = client.post(
+        "/api/qa",
+        json={
+            "question": "我现在突然剧烈胸痛喘不上气怎么办？",
+            "mode": "rag",
+            "attachments": [up.json()["id"]],
+        },
+    )
+    assert urgent.status_code == 200
+    assert urgent.json()["status"] == "urgent"
+    assert ref_calls == []
+
+    # Desensitized peak resource & timing sanity check across all 4 formats.
+    monkeypatch.setattr(attachments, "references_report", real_report)
+    monkeypatch.setattr(embeddings, "enabled", lambda: False)
+    tracemalloc.start()
+    started = time.perf_counter()
+    try:
+        samples = [
+            ("s.txt", b"P wave atrial depolarization", "text/plain"),
+            ("s.pdf", _make_pdf(2), "application/pdf"),
+            ("s.png", _make_png(16, 16), "image/png"),
+            (
+                "s.docx",
+                _make_docx(
+                    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                    "<w:body><w:p><w:r><w:t>QRS teaching note</w:t></w:r></w:p></w:body></w:document>"
+                ),
+                "application/octet-stream",
+            ),
+        ]
+        ids = []
+        for fname, raw, mime in samples:
+            r = client.post("/api/attachments?semantic=false", files={"file": (fname, raw, mime)})
+            assert r.status_code == 200
+            ids.append(r.json()["id"])
+        qa_resp = client.post(
+            "/api/qa",
+            json={"question": "P波是什么？", "mode": "rag", "attachments": ids},
+        )
+        assert qa_resp.status_code == 200
+        _, peak_bytes = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    elapsed_ms = (time.perf_counter() - started) * 1000
+    assert peak_bytes < 64 * 1024 * 1024
+    assert elapsed_ms < 15_000
+    assert attachments.inflight_snapshot() == {}

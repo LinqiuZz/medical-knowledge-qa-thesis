@@ -27,7 +27,8 @@ import uuid
 import zipfile
 from collections import Counter
 from pathlib import Path
-from threading import BoundedSemaphore, Event, Lock
+from threading import BoundedSemaphore, Event, Lock, Thread
+import warnings
 from xml.etree import ElementTree
 from xml.parsers import expat
 
@@ -83,6 +84,7 @@ PARSE_WAIT_SECONDS = _env_float("HEARTQA_ATTACHMENT_PARSE_WAIT", 5.0)
 CHUNK_CHARS = 900
 CHUNK_OVERLAP = 80
 TTL_SECONDS = _env_int("HEARTQA_ATTACHMENT_TTL_SECONDS", 24 * 60 * 60)
+GUEST_TTL_SECONDS = _env_int("HEARTQA_ATTACHMENT_GUEST_TTL_SECONDS", 2 * 60 * 60)
 ORPHAN_GRACE_SECONDS = _env_int("HEARTQA_ATTACHMENT_ORPHAN_GRACE_SECONDS", 3600)
 CLEANUP_INTERVAL_SECONDS = _env_float("HEARTQA_ATTACHMENT_CLEANUP_INTERVAL", 30.0)
 CLEANUP_BATCH_SIZE = _env_int("HEARTQA_ATTACHMENT_CLEANUP_BATCH", 32)
@@ -91,12 +93,14 @@ CLEANUP_BATCH_SIZE = _env_int("HEARTQA_ATTACHMENT_CLEANUP_BATCH", 32)
 MAX_TOTAL_BYTES = _env_int(
     "HEARTQA_ATTACHMENT_MAX_TOTAL_BYTES", 1024 * 1024 * 1024
 )
+MAX_TOTAL_FILES = _env_int("HEARTQA_ATTACHMENT_MAX_TOTAL_FILES", 500)
 MAX_USER_BYTES = _env_int("HEARTQA_ATTACHMENT_MAX_USER_BYTES", 200 * 1024 * 1024)
 MAX_GUEST_BYTES = _env_int("HEARTQA_ATTACHMENT_MAX_GUEST_BYTES", 100 * 1024 * 1024)
 MAX_USER_FILES = _env_int("HEARTQA_ATTACHMENT_MAX_USER_FILES", 40)
 MAX_GUEST_FILES = _env_int("HEARTQA_ATTACHMENT_MAX_GUEST_FILES", 20)
 UPLOAD_PER_MINUTE_USER = _env_int("HEARTQA_ATTACHMENT_USER_PER_MINUTE", 30)
 UPLOAD_PER_MINUTE_GUEST = _env_int("HEARTQA_ATTACHMENT_GUEST_PER_MINUTE", 15)
+UPLOAD_PER_MINUTE_TOTAL = _env_int("HEARTQA_ATTACHMENT_TOTAL_PER_MINUTE", 120)
 
 _IMAGE_FORMATS = {
     "png": "image/png",
@@ -137,6 +141,7 @@ _INFLIGHT: dict[str, tuple[str | None, int]] = {}
 _PARSE_SLOTS = BoundedSemaphore(MAX_PARSE_CONCURRENCY)
 _USER_UPLOAD_WINDOW = gateway.Window(UPLOAD_PER_MINUTE_USER)
 _GUEST_UPLOAD_WINDOW = gateway.Window(UPLOAD_PER_MINUTE_GUEST)
+_TOTAL_UPLOAD_WINDOW = gateway.Window(UPLOAD_PER_MINUTE_TOTAL)
 _ACTIVE_PARSE_LIMIT = MAX_PARSE_CONCURRENCY
 
 
@@ -154,11 +159,23 @@ def _error(
     *,
     retryable: bool,
     retry_after: int | None = None,
+    code: str = "attachment_error",
 ) -> HTTPException:
-    headers = {"X-HeartQA-Retryable": "true" if retryable else "false"}
+    headers = {
+        "X-HeartQA-Retryable": "true" if retryable else "false",
+        "X-HeartQA-Error-Code": code,
+    }
     if retry_after is not None:
         headers["Retry-After"] = str(max(1, int(retry_after)))
     return HTTPException(status, detail, headers=headers)
+
+
+def _ttl_for(owner: str | None) -> int:
+    """Return effective retention seconds for an authenticated user or guest."""
+    base = max(1, int(TTL_SECONDS))
+    if owner is None:
+        return min(base, max(1, int(GUEST_TTL_SECONDS)))
+    return base
 
 
 def too_large_message(limit_bytes: int | None = None) -> str:
@@ -186,7 +203,8 @@ def _parse_semaphore() -> BoundedSemaphore:
 def reset_runtime_state() -> None:
     """Reset in-memory quota ledger, rate windows, cleanup cursor and parse slots."""
     global _LAST_CLEANUP, _CLEANUP_CURSOR, _COMMITTED_DIR
-    global _USER_UPLOAD_WINDOW, _GUEST_UPLOAD_WINDOW, _PARSE_SLOTS, _ACTIVE_PARSE_LIMIT
+    global _USER_UPLOAD_WINDOW, _GUEST_UPLOAD_WINDOW, _TOTAL_UPLOAD_WINDOW
+    global _PARSE_SLOTS, _ACTIVE_PARSE_LIMIT
     with _LOCK:
         _INFLIGHT.clear()
         _COMMITTED.clear()
@@ -197,12 +215,21 @@ def reset_runtime_state() -> None:
         _PARSE_SLOTS = BoundedSemaphore(_ACTIVE_PARSE_LIMIT)
         _USER_UPLOAD_WINDOW = gateway.Window(max(1, int(UPLOAD_PER_MINUTE_USER)))
         _GUEST_UPLOAD_WINDOW = gateway.Window(max(1, int(UPLOAD_PER_MINUTE_GUEST)))
+        _TOTAL_UPLOAD_WINDOW = gateway.Window(max(1, int(UPLOAD_PER_MINUTE_TOTAL)))
 
 
-def limits() -> dict:
+def limits(*, authenticated: bool | None = None) -> dict:
     """Expose effective attachment limits for client UX and operational inspection."""
-    return {
+    guest_ttl = _ttl_for(None)
+    user_ttl = _ttl_for("user")
+    payload = {
         "allowed_extensions": sorted(_ALLOWED),
+        "supported_formats": {
+            "images": sorted(ext for ext, fmt in _ALLOWED.items() if fmt in _IMAGE_FORMATS),
+            "documents": sorted(
+                ext for ext, fmt in _ALLOWED.items() if fmt not in _IMAGE_FORMATS
+            ),
+        },
         "max_bytes": MAX_BYTES,
         "max_files_per_question": MAX_FILES,
         "max_text_read_bytes": MAX_TEXT_READ_BYTES,
@@ -213,17 +240,32 @@ def limits() -> dict:
         "max_image_edge": MAX_IMAGE_EDGE,
         "parse_timeout_seconds": PARSE_TIMEOUT_SECONDS,
         "max_parse_concurrency": MAX_PARSE_CONCURRENCY,
-        "ttl_seconds": TTL_SECONDS,
+        "ttl_seconds": user_ttl,
+        "guest_ttl_seconds": guest_ttl,
         "orphan_grace_seconds": ORPHAN_GRACE_SECONDS,
+        "cleanup_interval_seconds": CLEANUP_INTERVAL_SECONDS,
         "cleanup_batch_size": CLEANUP_BATCH_SIZE,
         "max_total_bytes": MAX_TOTAL_BYTES,
+        "max_total_files": MAX_TOTAL_FILES,
         "max_user_bytes": MAX_USER_BYTES,
         "max_guest_bytes": MAX_GUEST_BYTES,
         "max_user_files": MAX_USER_FILES,
         "max_guest_files": MAX_GUEST_FILES,
         "upload_per_minute_user": UPLOAD_PER_MINUTE_USER,
         "upload_per_minute_guest": UPLOAD_PER_MINUTE_GUEST,
+        "upload_per_minute_total": UPLOAD_PER_MINUTE_TOTAL,
     }
+    if authenticated is not None:
+        payload["effective"] = {
+            "role": "user" if authenticated else "guest",
+            "ttl_seconds": user_ttl if authenticated else guest_ttl,
+            "max_account_bytes": MAX_USER_BYTES if authenticated else MAX_GUEST_BYTES,
+            "max_account_files": MAX_USER_FILES if authenticated else MAX_GUEST_FILES,
+            "upload_per_minute": (
+                UPLOAD_PER_MINUTE_USER if authenticated else UPLOAD_PER_MINUTE_GUEST
+            ),
+        }
+    return payload
 
 
 def inflight_snapshot() -> dict[str, tuple[str | None, int]]:
@@ -289,7 +331,13 @@ def _is_expired(meta: dict, now: float | None = None) -> bool:
     if not isinstance(created, (int, float)):
         return False
     current = time.time() if now is None else now
-    return (current - float(created)) > TTL_SECONDS
+    ttl = _ttl_for(meta.get("owner"))
+    if (current - float(created)) > ttl:
+        return True
+    expires = meta.get("expires_at")
+    if isinstance(expires, (int, float)) and current > float(expires):
+        return True
+    return False
 
 
 def _remove_dir(folder: Path) -> bool:
@@ -354,9 +402,18 @@ def _public(meta: dict) -> dict:
     )
     result = {key: meta.get(key) for key in fields}
     created = meta.get("created_at")
-    result["expires_at"] = (
-        float(created) + TTL_SECONDS if isinstance(created, (int, float)) else None
-    )
+    ttl = _ttl_for(meta.get("owner"))
+    if isinstance(created, (int, float)):
+        computed = float(created) + ttl
+        stored = meta.get("expires_at")
+        result["expires_at"] = (
+            min(float(stored), computed)
+            if isinstance(stored, (int, float))
+            else computed
+        )
+    else:
+        result["expires_at"] = None
+    result["ttl_seconds"] = ttl
     result["has_text"] = bool(meta.get("chunks"))
     return result
 
@@ -377,6 +434,19 @@ def _check_upload_rate(owner: str | None, client_key: str) -> None:
             f"附件上传过于频繁，请 {delay} 秒后重试。",
             retryable=True,
             retry_after=delay,
+            code="rate_limited",
+        )
+    total_limit = max(1, int(UPLOAD_PER_MINUTE_TOTAL))
+    if _TOTAL_UPLOAD_WINDOW.limit != total_limit:
+        _TOTAL_UPLOAD_WINDOW.limit = total_limit
+    total_delay = _TOTAL_UPLOAD_WINDOW.take("total")
+    if total_delay:
+        raise _error(
+            429,
+            f"当前服务附件上传频率已达上限，请 {total_delay} 秒后重试。",
+            retryable=True,
+            retry_after=total_delay,
+            code="service_rate_limited",
         )
 
 
@@ -385,10 +455,12 @@ def _try_reserve_locked(
 ) -> tuple[bool, str | None, int]:
     _ensure_ledger_locked(folder)
     total_committed = sum(size for _, size in _COMMITTED.values())
+    total_committed_files = len(_COMMITTED)
     owner_committed_bytes = sum(size for who, size in _COMMITTED.values() if who == owner)
     owner_committed_files = sum(1 for who, _ in _COMMITTED.values() if who == owner)
 
     inflight_total = sum(size for k, (_, size) in _INFLIGHT.items() if k != aid)
+    inflight_total_files = sum(1 for k in _INFLIGHT if k != aid)
     inflight_owner_bytes = sum(
         size for k, (who, size) in _INFLIGHT.items() if k != aid and who == owner
     )
@@ -400,10 +472,13 @@ def _try_reserve_locked(
     owner_byte_limit = MAX_USER_BYTES if owner is not None else MAX_GUEST_BYTES
     owner_files = owner_committed_files + inflight_owner_files + (1 if check_count else 0)
     owner_bytes = owner_committed_bytes + inflight_owner_bytes + pending_bytes
+    service_files = total_committed_files + inflight_total_files + (1 if check_count else 0)
     service_bytes = total_committed + inflight_total + pending_bytes
 
     if check_count and owner_files > owner_file_limit:
         return False, "file_count", owner_file_limit
+    if check_count and service_files > MAX_TOTAL_FILES:
+        return False, "total_files", MAX_TOTAL_FILES
     if owner_bytes > owner_byte_limit:
         return False, "owner_bytes", owner_byte_limit
     if service_bytes > MAX_TOTAL_BYTES:
@@ -418,18 +493,29 @@ def _raise_quota_error(reason: str | None, limit_value: int) -> None:
             413,
             f"当前附件数量已达上限（最多保留 {limit_value} 个），请删除旧附件后重试。",
             retryable=False,
+            code="quota_files_exceeded",
+        )
+    if reason == "total_files":
+        raise _error(
+            413,
+            f"服务附件总数量已达上限（{limit_value} 个），请稍后重试或联系管理员清理。",
+            retryable=True,
+            retry_after=30,
+            code="quota_total_files_exceeded",
         )
     if reason == "owner_bytes":
         raise _error(
             413,
             "当前账号附件存储空间已达上限，请删除旧附件后重试。",
             retryable=False,
+            code="quota_user_bytes_exceeded",
         )
     raise _error(
         413,
         "服务附件总存储空间已满，请稍后重试或联系管理员清理。",
         retryable=True,
         retry_after=30,
+        code="quota_total_bytes_exceeded",
     )
 
 
@@ -525,9 +611,8 @@ def cleanup(*, force: bool = False, batch_size: int = CLEANUP_BATCH_SIZE) -> dic
             expired = False
             try:
                 data = json.loads(meta.read_text("utf-8"))
-                age = now - float(data["created_at"])
                 size_hint = max(0, int(data.get("size", 0)))
-                expired = age > TTL_SECONDS
+                expired = _is_expired(data, now=now)
             except (OSError, ValueError, TypeError, KeyError):
                 # Orphan partial directory without meta.json uses its own grace window.
                 try:
@@ -560,6 +645,65 @@ def cleanup(*, force: bool = False, batch_size: int = CLEANUP_BATCH_SIZE) -> dic
         }
     finally:
         _CLEANUP_LOCK.release()
+
+
+class AttachmentCleaner:
+    """Lifespan-managed daemon thread running batched cleanup on a schedule."""
+
+    def __init__(
+        self,
+        *,
+        interval: float | None = None,
+        batch_size: int | None = None,
+    ) -> None:
+        self._interval = interval
+        self._batch_size = batch_size
+        self._stop = Event()
+        self._thread: Thread | None = None
+        self.runs = 0
+        self.last_report: dict | None = None
+
+    def start(self) -> None:
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._stop.clear()
+        self._thread = Thread(
+            target=self._loop,
+            name="attachment-cleanup",
+            daemon=True,
+        )
+        self._thread.start()
+
+    def stop(self, timeout: float = 2.0) -> None:
+        self._stop.set()
+        thread = self._thread
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=timeout)
+        self._thread = None
+
+    def run_once(self, *, force: bool = False) -> dict:
+        batch = CLEANUP_BATCH_SIZE if self._batch_size is None else self._batch_size
+        report = cleanup(force=force, batch_size=batch)
+        self.runs += 1
+        self.last_report = report
+        return report
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            wait_seconds = max(
+                0.05,
+                float(
+                    CLEANUP_INTERVAL_SECONDS
+                    if self._interval is None
+                    else self._interval
+                ),
+            )
+            if self._stop.wait(wait_seconds):
+                break
+            try:
+                self.run_once(force=False)
+            except Exception:  # pragma: no cover - defensive daemon guard
+                continue
 
 
 def check_owner(aid: str, owner: str | None) -> None:
@@ -717,42 +861,56 @@ def _format(ext: str, head: bytes) -> str:
     return expected
 
 
-def _validate_image(path: Path) -> None:
+def _validate_image(path: Path, cancel: Event | None = None) -> None:
     """Thread-safely verify image headers, pixel/edge caps and structural integrity."""
+    if cancel is not None and cancel.is_set():
+        raise _UploadCancelled()
     with _IMAGE_LOCK:
         old_limit = Image.MAX_IMAGE_PIXELS
         # Set Pillow's internal decompression guard to our configured cap instead
         # of disabling it globally, and keep access serialized under _IMAGE_LOCK.
         Image.MAX_IMAGE_PIXELS = max(1, int(MAX_IMAGE_PIXELS))
         try:
-            with Image.open(path) as im:
-                width, height = im.size
-                if width <= 0 or height <= 0:
-                    raise _error(415, "图片尺寸无效，请重新选择图片。", retryable=False)
-                if (
-                    width > MAX_IMAGE_EDGE
-                    or height > MAX_IMAGE_EDGE
-                    or (width * height) > MAX_IMAGE_PIXELS
-                ):
-                    raise _error(
-                        413,
-                        f"图片分辨率超过上限（单边不超过 {MAX_IMAGE_EDGE} 像素且总像素不超过 {MAX_IMAGE_PIXELS}），请压缩后重试。",
-                        retryable=False,
-                    )
-                im.verify()
-        except HTTPException:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", Image.DecompressionBombWarning)
+                with Image.open(path) as im:
+                    width, height = im.size
+                    if width <= 0 or height <= 0:
+                        raise _error(
+                            415,
+                            "图片尺寸无效，请重新选择图片。",
+                            retryable=False,
+                            code="invalid_image",
+                        )
+                    if (
+                        width > MAX_IMAGE_EDGE
+                        or height > MAX_IMAGE_EDGE
+                        or (width * height) > MAX_IMAGE_PIXELS
+                    ):
+                        raise _error(
+                            413,
+                            f"图片分辨率超过上限（单边不超过 {MAX_IMAGE_EDGE} 像素且总像素不超过 {MAX_IMAGE_PIXELS}），请压缩后重试。",
+                            retryable=False,
+                            code="image_pixels_exceeded",
+                        )
+                    if cancel is not None and cancel.is_set():
+                        raise _UploadCancelled()
+                    im.verify()
+        except (HTTPException, _UploadCancelled):
             raise
         except Image.DecompressionBombError:
             raise _error(
                 413,
                 f"图片分辨率超过上限（总像素不超过 {MAX_IMAGE_PIXELS}），请压缩后重试。",
                 retryable=False,
+                code="image_pixels_exceeded",
             ) from None
         except (UnidentifiedImageError, OSError, ValueError, SyntaxError):
             raise _error(
                 415,
                 "图片文件已损坏或无法解析，请重新导出后上传。",
                 retryable=False,
+                code="corrupt_image",
             ) from None
         finally:
             Image.MAX_IMAGE_PIXELS = old_limit
@@ -874,7 +1032,13 @@ def _pdf_blocks(
                     blocks.append((f"第 {number} 页", text))
                     total += len(text)
         if timed_out:
-            return blocks, "PDF 解析超过时限，仅保留已完成页面的文字索引。"
+            raise _error(
+                408,
+                "PDF 解析超过时限，已中止处理，请拆分或简化文档后重试。",
+                retryable=True,
+                retry_after=5,
+                code="parse_timeout",
+            )
         return blocks, (
             f"只索引了前 {MAX_PDF_PAGES} 页或前 {MAX_INDEX_CHARS} 个字符。"
             if truncated
@@ -943,6 +1107,7 @@ def _docx_blocks(
                             "DOCX 解析超时，请简化或拆分文档后重试。",
                             retryable=True,
                             retry_after=5,
+                            code="parse_timeout",
                         )
                     step = min(65536, xml_limit + 1 - len(buf))
                     chunk = stream.read(step)
@@ -1092,6 +1257,7 @@ def _index(
             f"当前附件解析并发已满，请 {retry} 秒后重试。",
             retryable=True,
             retry_after=retry,
+            code="parse_busy",
         )
     committed = False
     try:
@@ -1103,7 +1269,7 @@ def _index(
         chars = 0
         embedded = False
         if kind == "image":
-            _validate_image(target)
+            _validate_image(target, cancel=cancel)
         else:
             if fmt == "pdf":
                 blocks, warning = _pdf_blocks(target, cancel=cancel)
@@ -1131,6 +1297,7 @@ def _index(
         if cancel is not None and cancel.is_set():
             raise _UploadCancelled()
         image_embedding = _embed_image(target) if semantic and kind == "image" else None
+        created_at = time.time()
         meta = {
             "owner": owner,
             "id": aid,
@@ -1145,7 +1312,8 @@ def _index(
             "warning": warning,
             "embedded": embedded or bool(image_embedding),
             "embedding": image_embedding,
-            "created_at": time.time(),
+            "created_at": created_at,
+            "expires_at": created_at + _ttl_for(owner),
         }
         # Atomically transition from _INFLIGHT to _COMMITTED while writing metadata
         # so concurrent quota checks never double-count or under-count this upload.
@@ -1196,14 +1364,20 @@ async def save(
         target = folder / "source"
         head = bytearray()
         total = 0
+        read_chunk = min(65536, max(1024, int(MAX_BYTES) + 1))
         with target.open("wb") as out:
             while True:
-                piece = await upload.read(1024 * 1024)
+                piece = await upload.read(read_chunk)
                 if not piece:
                     break
                 total += len(piece)
                 if total > MAX_BYTES:
-                    raise _error(413, too_large_message(MAX_BYTES), retryable=False)
+                    raise _error(
+                        413,
+                        too_large_message(MAX_BYTES),
+                        retryable=False,
+                        code="file_too_large",
+                    )
                 await _check_storage_quota_async(
                     root, owner, aid, total, check_count=False
                 )
