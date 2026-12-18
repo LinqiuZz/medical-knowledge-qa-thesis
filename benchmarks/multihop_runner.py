@@ -221,7 +221,7 @@ def run_four_arm_v3(
                     query = parse(question, catalogue, evidence, vocabulary)
                     started = perf_counter()
                     result = workflow.answer(question, recall)
-                    elapsed = perf_counter() - started
+                    elapsed_ms = (perf_counter() - started) * 1000
                     trace = result.get("trace") or {}
                     calls = _api_calls(trace)
                     if calls:
@@ -233,7 +233,13 @@ def run_four_arm_v3(
                     if len(final_ids) > budget:
                         raise RuntimeError(f"{arm} {case['id']} returned more than budget candidates")
                     trial = _empty_trial(trace, final_ids)
-                    row = score(case, result, evidence, trial, elapsed)
+                    try:
+                        row = score(case, result, evidence, trial, elapsed_ms)
+                    except Exception as exc:
+                        raise RuntimeError(
+                            f"scoring failed for {case['id']} {arm}: "
+                            f"{type(exc).__name__}: {str(exc)[:200]}"
+                        ) from exc
                     row.pop("units", None)
                     for field in ("gold", "candidate", "eligible", "direct", "support"):
                         row[field] = ab.passage_ids(row.get(field), evidence)
@@ -283,19 +289,18 @@ def run_four_arm_v3(
                     records[arm] = run_arm(arm, None)
 
             if "graph" in requested_arms:
+                from app.graph import GraphUnavailable
+
                 if graph_backend == "snapshot":
                     from .snapshot_graph import SnapshotGraph
 
                     try:
                         graph = SnapshotGraph(articles)
                         records["graph"] = run_arm("graph", graph)
-                        graph_info = {
-                            "status": "ran",
-                            "backend": "local_snapshot",
-                            "live_neo4j": False,
-                            "stats": graph.stats(),
-                        }
-                    except Exception as exc:
+                    except GraphUnavailable as exc:
+                        # Only the explicit graph-unavailable signal is a
+                        # backend-availability result.  Paid-call, budget and
+                        # scoring failures propagate from run_arm unchanged.
                         records.pop("graph", None)
                         graph_info = {
                             "status": "unverified",
@@ -303,6 +308,13 @@ def run_four_arm_v3(
                                 "local snapshot graph unavailable: "
                                 f"{type(exc).__name__}: {str(exc)[:200]}"
                             ),
+                        }
+                    else:
+                        graph_info = {
+                            "status": "ran",
+                            "backend": "local_snapshot",
+                            "live_neo4j": False,
+                            "stats": graph.stats(),
                         }
                 elif not os.getenv("NEO4J_URI", "").strip():
                     graph_info = {
@@ -325,13 +337,17 @@ def run_four_arm_v3(
                     try:
                         with isolated_graph(articles, scope) as graph:
                             records["graph"] = run_arm("graph", graph)
-                        graph_info = {"status": "ran", "scope": scope}
-                    except Exception as exc:
+                    except GraphUnavailable as exc:
                         records.pop("graph", None)
                         graph_info = {
                             "status": "unverified",
-                            "reason": f"graph unavailable: {type(exc).__name__}: {str(exc)[:200]}",
+                            "reason": (
+                                f"graph unavailable: {type(exc).__name__}: "
+                                f"{str(exc)[:200]}"
+                            ),
                         }
+                    else:
+                        graph_info = {"status": "ran", "scope": scope}
                     finally:
                         if old_scope is None:
                             os.environ.pop("ECG_GRAPH_SCOPE", None)

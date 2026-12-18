@@ -1,6 +1,7 @@
 """Synthetic tests for the offline per-hop ledger and four-arm ablation report."""
 
 import json
+import os
 from copy import deepcopy
 
 import pytest
@@ -1075,3 +1076,321 @@ def test_runner_rejects_unknown_graph_backend_before_private_input_checks():
 
     with pytest.raises(ValueError, match="unknown graph_backend"):
         runner.run_four_arm_v3(graph_backend="made-up")
+
+
+# --- public synthetic runner fixture: #29 / #30 ---
+
+
+def _synthetic_chain_case(case_id, *, from_entity="SYNTHETIC_A", question=None):
+    return {
+        "id": case_id,
+        "group": "T",
+        "question": question or f"合成夹具题目 {case_id}",
+        "status": "insufficient",
+        "gold": [],
+        "hops": [
+            {
+                "from": from_entity,
+                "predicate": "R",
+                "to": "SYNTHETIC_B",
+                "support": "synthetic.1",
+            }
+        ],
+    }
+
+
+def _public_runner_fixture(monkeypatch, tmp_path, cases=None):
+    """A public one-question stand-in for the private v3 suite and archive DB.
+
+    The core seed is initialised in a temporary SQLite file, the snapshot
+    digest is computed from that database, and parsing/answering are
+    deterministic stubs.  The runner itself, its digest check, budget checks
+    and report builder remain real.  No private text or API key is needed.
+    """
+    from types import SimpleNamespace
+
+    from app import planning, store, workflow
+    from benchmarks import multihop_runner as runner
+    from benchmarks.independent_retrieval import cards_snapshot_digest
+
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "source.sqlite3"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "core")
+    monkeypatch.delenv("NEO4J_URI", raising=False)
+    monkeypatch.delenv("ECG_BENCH_GRAPH_WRITE", raising=False)
+    store.init()
+    with store.database() as db:
+        _articles, _catalogue, evidence, _vocabulary = store.snapshot(db)
+    if cases is None:
+        cases = [_synthetic_chain_case("S01")]
+    manifest = {
+        "snapshot_sha256": cards_snapshot_digest(evidence),
+        "sha256": "synthetic-suite",
+    }
+    monkeypatch.setattr(runner, "SOURCE_DB", tmp_path / "source.sqlite3")
+    monkeypatch.setattr(runner, "load_chain_cases", lambda: (cases, manifest))
+
+    def answer(question, recall):
+        return {
+            "status": "insufficient",
+            "claims": [],
+            "citations": [],
+            "trace": {"retrieved_by": {"fusion": []}, "evidence_filter": {}},
+        }
+
+    monkeypatch.setattr(workflow, "answer", answer)
+    monkeypatch.setattr(
+        planning, "parse", lambda *args, **kwargs: planning.Gap("synthetic", "synthetic")
+    )
+    return SimpleNamespace(
+        runner=runner,
+        cases=cases,
+        manifest=manifest,
+        evidence=evidence,
+        workflow=workflow,
+        planning=planning,
+        source_db=tmp_path / "source.sqlite3",
+    )
+
+
+def test_public_synthetic_snapshot_four_arms_stay_offline_only(monkeypatch, tmp_path):
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    report = fixture.runner.run_four_arm_v3(case_ids=["S01"], graph_backend="snapshot")
+    assert report["status"] == "offline_only"
+    assert report["missing_arms"] == []
+    assert report["same_budget"] is True
+    assert report["environment"]["graph"]["status"] == "ran"
+    assert report["environment"]["graph"]["backend"] == "local_snapshot"
+    assert report["environment"]["graph"]["live_neo4j"] is False
+    assert report["environment"]["graph"]["stats"]["passage_count"] > 0
+    assert report["runner"]["paid_api_calls"] == 0
+    for arm in ("bm25", "graph", "sag2", "sag2_lookup"):
+        assert report["arms"][arm]["n"] == 1
+        assert report["arms"][arm]["status"] == "complete"
+        assert report["records"][arm][0]["id"] == "S01"
+        assert report["records"][arm][0]["budget"] == 4
+
+
+def test_public_synthetic_auto_without_neo4j_leaves_graph_unverified(monkeypatch, tmp_path):
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    report = fixture.runner.run_four_arm_v3(case_ids=["S01"])
+    assert report["status"] == "partial"
+    assert report["missing_arms"] == ["graph"]
+    assert report["environment"]["graph"]["status"] == "unverified"
+    assert "NEO4J_URI" in report["environment"]["graph"]["reason"]
+    assert report["arms"]["graph"]["status"] == "unverified"
+    assert "graph" not in report["records"]
+    assert report["runner"]["paid_api_calls"] == 0
+
+
+@pytest.mark.parametrize("arm", ["bm25", "graph", "sag2", "sag2_lookup"])
+@pytest.mark.parametrize("failure", ["calls", "over_budget", "score"])
+def test_snapshot_constraint_failure_propagates_from_every_arm(
+    monkeypatch, tmp_path, arm, failure
+):
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    runner = fixture.runner
+    if failure == "calls":
+        monkeypatch.setattr(runner, "_api_calls", lambda trace: 1)
+        match = "paid retrieval API call"
+    elif failure == "over_budget":
+        def answer(question, recall):
+            return {
+                "status": "insufficient",
+                "claims": [],
+                "citations": [],
+                "trace": {
+                    "retrieved_by": {"fusion": ["x1", "x2", "x3", "x4", "x5"]},
+                    "evidence_filter": {},
+                },
+            }
+
+        monkeypatch.setattr(fixture.workflow, "answer", answer)
+        match = "more than budget candidates"
+    else:
+        from benchmarks import retrieval
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("synthetic scoring failure")
+
+        monkeypatch.setattr(retrieval, "score", boom)
+        match = "synthetic scoring failure"
+    with pytest.raises(RuntimeError, match=match):
+        runner.run_four_arm_v3(case_ids=["S01"], arms=[arm], graph_backend="snapshot")
+
+
+def test_snapshot_constraint_failure_cli_writes_no_success_receipt(monkeypatch, tmp_path):
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    monkeypatch.setattr(fixture.runner, "_api_calls", lambda trace: 1)
+    output = tmp_path / "should-not-exist.json"
+    with pytest.raises(RuntimeError, match="paid retrieval API call"):
+        fixture.runner.main(
+            [
+                "--source-db", str(fixture.source_db),
+                "--case-id", "S01",
+                "--arm", "graph",
+                "--graph-backend", "snapshot",
+                "--budget", "4",
+                "--output", str(output),
+            ]
+        )
+    assert not output.exists()
+
+
+def _install_fake_neo4j(monkeypatch, *, unavailable=False):
+    from contextlib import contextmanager
+
+    from app.graph import GraphUnavailable
+    from benchmarks import model_arms
+
+    scopes = []
+
+    @contextmanager
+    def isolated_graph(articles, scope):
+        scopes.append(scope)
+        if unavailable:
+            raise GraphUnavailable("synthetic Neo4j connection failure")
+        yield object()
+
+    monkeypatch.setattr(model_arms, "isolated_graph", isolated_graph)
+    monkeypatch.setenv("NEO4J_URI", "bolt://synthetic.invalid")
+    monkeypatch.setenv("ECG_BENCH_GRAPH_WRITE", "1")
+    return scopes
+
+
+def test_simulated_neo4j_graph_arm_runs_and_restores_scope(monkeypatch, tmp_path):
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    scopes = _install_fake_neo4j(monkeypatch)
+    before = os.environ.get("ECG_GRAPH_SCOPE")
+    report = fixture.runner.run_four_arm_v3(case_ids=["S01"], graph_backend="neo4j")
+    assert report["status"] == "offline_only"
+    assert report["environment"]["graph"] == {"status": "ran", "scope": scopes[0]}
+    assert len(scopes) == 1
+    assert report["records"]["graph"][0]["id"] == "S01"
+    assert os.environ.get("ECG_GRAPH_SCOPE") == before
+
+
+def test_simulated_neo4j_connection_failure_stays_unverified(monkeypatch, tmp_path):
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    scopes = _install_fake_neo4j(monkeypatch, unavailable=True)
+    before = os.environ.get("ECG_GRAPH_SCOPE")
+    report = fixture.runner.run_four_arm_v3(case_ids=["S01"], graph_backend="neo4j")
+    assert report["status"] == "partial"
+    assert report["missing_arms"] == ["graph"]
+    assert report["environment"]["graph"]["status"] == "unverified"
+    assert "synthetic Neo4j connection failure" in report["environment"]["graph"]["reason"]
+    assert report["arms"]["graph"]["status"] == "unverified"
+    assert "graph" not in report["records"]
+    assert len(scopes) == 1
+    assert os.environ.get("ECG_GRAPH_SCOPE") == before
+
+
+@pytest.mark.parametrize("failure", ["calls", "over_budget", "score"])
+def test_simulated_neo4j_constraint_failure_is_not_availability(
+    monkeypatch, tmp_path, failure
+):
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    _install_fake_neo4j(monkeypatch)
+    if failure == "calls":
+        monkeypatch.setattr(fixture.runner, "_api_calls", lambda trace: 1)
+        match = "paid retrieval API call"
+    elif failure == "over_budget":
+        def answer(question, recall):
+            return {
+                "status": "insufficient",
+                "claims": [],
+                "citations": [],
+                "trace": {
+                    "retrieved_by": {"fusion": ["x1", "x2", "x3", "x4", "x5"]},
+                    "evidence_filter": {},
+                },
+            }
+
+        monkeypatch.setattr(fixture.workflow, "answer", answer)
+        match = "more than budget candidates"
+    else:
+        from benchmarks import retrieval
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("synthetic scoring failure")
+
+        monkeypatch.setattr(retrieval, "score", boom)
+        match = "synthetic scoring failure"
+    with pytest.raises(RuntimeError, match=match):
+        fixture.runner.run_four_arm_v3(case_ids=["S01"], graph_backend="neo4j")
+
+
+def test_runner_timing_is_milliseconds_and_clean_quantiles(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    cases = [
+        _synthetic_chain_case("S01", question="合成计时一"),
+        _synthetic_chain_case("S02", question="合成计时二"),
+        _synthetic_chain_case("S03", question="合成计时三"),
+    ]
+    fixture = _public_runner_fixture(monkeypatch, tmp_path, cases=cases)
+    parse = fixture.planning.parse
+
+    def synthetic_parse(question, *args, **kwargs):
+        if question.question == "合成计时三":
+            return fixture.planning.Gap("synthetic", "unresolved")
+        return SimpleNamespace(ids=["SYNTHETIC_A"], path=object())
+
+    monkeypatch.setattr(fixture.planning, "parse", synthetic_parse)
+    ledger = {
+        "path_complete": True,
+        "first_gap": None,
+        "hop_coverage": [True],
+        "recall_ledger": {"degraded": False},
+    }
+    monkeypatch.setattr(ab, "build_hop_ledger", lambda *args, **kwargs: dict(ledger))
+    ticks = iter([0.0, 0.125, 0.0, 0.25, 0.0, 0.5] * len(ab.ARM_ORDER))
+    monkeypatch.setattr(fixture.runner, "perf_counter", lambda: next(ticks))
+
+    report = fixture.runner.run_four_arm_v3(graph_backend="snapshot")
+
+    for arm in ab.ARM_ORDER:
+        assert [row["ms"] for row in report["records"][arm]] == [125.0, 250.0, 500.0]
+        summary = report["arms"][arm]
+        assert summary["p50_ms"] == 250.0
+        assert summary["p95_ms"] == 500.0
+        assert summary["clean_n"] == 2
+        assert summary["clean_p50_ms"] == 125.0
+        assert summary["clean_p95_ms"] == 250.0
+        assert summary["upstream_target_errors"] == 1
+    assert parse is not synthetic_parse
+
+
+def test_retrieval_score_takes_elapsed_ms_without_rescaling():
+    import inspect
+    from collections import Counter
+    from types import SimpleNamespace
+
+    from benchmarks.retrieval import score
+
+    assert "elapsed_ms" in inspect.signature(score).parameters
+    cards = {
+        "p1": {
+            "id": "p1",
+            "source": "synthetic",
+            "summary": "合成段落",
+            "kind": "definition",
+            "entities": ["A"],
+            "relations": [],
+            "terms": [],
+        }
+    }
+    trial = SimpleNamespace(
+        pool=set(), eligible=set(), usage=Counter(), failures=[], calls={},
+        actions=[], retries=0, degradations=[], reranked=False,
+    )
+    result = {
+        "status": "insufficient",
+        "claims": [],
+        "citations": [],
+        "trace": {"retrieved_by": {}, "evidence_filter": {}},
+    }
+    row = score(
+        {"id": "S01", "gold": [], "status": "insufficient"},
+        result, cards, trial, elapsed_ms=125.0,
+    )
+    assert row["ms"] == 125.0
