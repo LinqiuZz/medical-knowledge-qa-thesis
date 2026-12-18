@@ -2,7 +2,7 @@
 
 这是 [qualification_replay.py](../../../benchmarks/qualification_replay.py) 对 [public_fixture.json](../../../benchmarks/fixtures/qualification_replay/public_fixture.json) 的可复算报告。**11 道合成题、14 个候选段；evidence_class=synthetic_development；不是 R2 真实计划/真实来源回放，不是独立留出，不能关闭 #8 或切换默认开关。**
 
-- 报告 JSON：[report.json](report.json)（report_digest `5ce85acd404ab929abcdc835e673bc3ffbcc26b5960f3dc3d8048e8cca324555`）
+- 报告 JSON：[report.json](report.json)（report_digest `9facd79a206a0e25c7e755571506f87ae6bf9c55122952239ec8b774d3360942`）
 - fixture_digest：`b037bcbbb6e8604b988abe7bc78cd45c43a15cb0c35e87aa63228b1f7d30da29`
 - 固定输入：每个记录同一份 `Subquestion`、`PublishedSnapshot`、有序候选池和 `candidate_budget`；`qualify()` 只读，不改候选/顺序/预算。
 - 基线说明：`baseline_eligible_ids` 是合成 fixture 手写的 frozen legacy 标签，**不是生产旧路径的实测结果，也不是用 `qualify` 反推**。因此下表只证明回放器与报告能重算，不能当作线上准确率/收益。
@@ -23,9 +23,9 @@
 
 ## 结论与边界
 
-离线 gate **未通过**，唯一阻断为 `lost_coverage`：QR-009 的同义改写“甲酶会压制乙酶。”被判 `semantic_uncertain`，而 fixture 的基线标签接受它。这说明把资格判定接到默认路径可能伤害同义改写覆盖；gate 也不允许只看新增覆盖。`production_switch_allowed=false`。
+离线 gate **未通过**，阻断为 `lost_coverage` 与 `qualified_false_negative`：QR-009 的同义改写“甲酶会压制乙酶。”被判 `semantic_uncertain`，而 fixture 的基线标签接受它；同时资格判定有 1 个 qualified 假阴性。Round 20 起 gate 除 baseline 相对退步外，任何 `qualified_false_positive`/`qualified_false_negative` 均阻断，即使手写 baseline 也犯同一错误。gate 不允许只看新增覆盖。`production_switch_allowed=false`。
 
-这是一份可复算的 #8 验证工具与合成开发证据，不修改 `app/retrieval.py`、不新增 on/enforce 开关，也没有真实 R2 固定计划的配对回放结果。下一步只能用冻结 R2 计划/来源快照重跑同一格式，并在没有任何新增错引且有可定位新增覆盖后，才谈受控验证。
+这是一份可复算的 #8 验证工具与合成开发证据，不修改 `app/retrieval.py`、不新增 on/enforce 开关，也没有真实 R2 固定计划的配对回放结果。下一步只能用冻结 R2 计划/来源快照重跑同一格式，并在 qualified 没有假阳性/假阴性（包括不由 baseline 相对指标暴露的错引/漏召回）且有可定位新增覆盖后，才谈受控验证。
 
 ## 复算
 

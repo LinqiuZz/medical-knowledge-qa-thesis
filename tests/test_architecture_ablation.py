@@ -909,9 +909,11 @@ def test_committed_round9_report_summary_recompute():
 
     summary = json.loads((results / "delivery-summary.json").read_text(encoding="utf-8"))
     assert summary == ab.summarize_deliveries(ab.load_deliveries())
-    assert summary["summary_digest"] == "c98129c79791d4ab19a1e87ad89340828f2534ddecc5c988f5fb9832f4d64fe5"
+    assert summary["summary_digest"] == "1df4275e2ef8616d3648c3f2dd56da933705e794c118fe48e26d84da6f6fc984"
     assert "qualification_replay.py" in summary["issues"][2]["delivery_version"]
     assert "lost_coverage" in summary["issues"][2]["delivery_version"]
+    assert "9facd79a206a0e25c7e755571506f87ae6bf9c55122952239ec8b774d3360942" in summary["issues"][2]["delivery_version"]
+    assert "Round 20" in summary["issues"][2]["delivery_version"]
     assert "Round 15" in summary["issues"][3]["delivery_version"]
     assert "未做真实长流验证" in summary["issues"][3]["unverified"][0]
     assert "Round 18" in summary["issues"][5]["delivery_version"]

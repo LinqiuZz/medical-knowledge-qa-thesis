@@ -5,7 +5,10 @@ published snapshot and one ordered candidate pool, calls app.qualification.quali
 once per question, and compares the resulting eligible ids against frozen
 baseline ids and per-candidate gold labels.  It adds no retrieval path, model,
 network call or default switch.  All fixture data is invented and development
-only; this is not the independent holdout required by #14.
+only; this is not the independent holdout required by #14.  The offline gate
+checks absolute gold consistency as well as baseline-relative deltas: any
+qualified false positive or false negative blocks even if the authored baseline
+made the same mistake.
 """
 
 from __future__ import annotations
@@ -251,10 +254,14 @@ def evaluate_fixture(fixture: Mapping[str, Any]) -> dict[str, Any]:
     blocked: list[str] = []
     if totals["new_wrong"]:
         blocked.append("new_wrong")
+    if totals["qualified_false_positive"]:
+        blocked.append("qualified_false_positive")
     if totals["lost_coverage"]:
         blocked.append("lost_coverage")
     if totals["qualified_false_negative"] > totals["baseline_false_negative"]:
         blocked.append("more_false_negatives")
+    if totals["qualified_false_negative"]:
+        blocked.append("qualified_false_negative")
     if any(not row["all_eligible_traceable"] for row in rows):
         blocked.append("untraceable_eligible_span")
     if totals["new_coverage"] == 0:

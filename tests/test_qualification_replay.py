@@ -43,7 +43,7 @@ def test_replay_is_deterministic_revisible_and_no_network(monkeypatch):
 
     assert first == second
     assert fixture == before
-    assert first["report_digest"] == "5ce85acd404ab929abcdc835e673bc3ffbcc26b5960f3dc3d8048e8cca324555"
+    assert first["report_digest"] == "9facd79a206a0e25c7e755571506f87ae6bf9c55122952239ec8b774d3360942"
     assert first["fixture_digest"] == replay.digest(fixture)
     assert replay.verify_report(first, fixture) is True
     tampered = copy.deepcopy(first)
@@ -137,10 +137,37 @@ def test_paraphrase_regression_is_kept_and_blocks_the_offline_gate():
     assert row["verdicts"][0]["reason"] == "semantic_uncertain"
     assert report["summary"]["offline_gate"] == {
         "passed": False,
-        "blocked_by": ["lost_coverage"],
+        "blocked_by": ["lost_coverage", "qualified_false_negative"],
         "scope": "synthetic development replay only; never a production switch",
     }
     assert report["summary"]["production_switch_allowed"] is False
+
+
+def test_absolute_false_positive_blocks_even_when_baseline_is_also_wrong():
+    fixture = _base()
+    _record(fixture, "QR-001")["gold_eligible_ids"] = []
+    _record(fixture, "QR-009")["gold_eligible_ids"] = []
+    summary = replay.evaluate_fixture(fixture)["summary"]
+    assert summary["metrics"]["new_wrong"] == 0
+    assert summary["metrics"]["lost_coverage"] == 0
+    assert summary["metrics"]["qualified_false_positive"] == 1
+    assert summary["metrics"]["qualified_false_negative"] == 0
+    assert summary["offline_gate"]["blocked_by"] == ["qualified_false_positive"]
+
+
+def test_absolute_false_negative_blocks_without_lost_coverage_or_fn_worsening():
+    fixture = _base()
+    _record(fixture, "QR-001")["gold_eligible_ids"].append("p2")
+    _record(fixture, "QR-009")["baseline_eligible_ids"] = []
+    summary = replay.evaluate_fixture(fixture)["summary"]
+    assert summary["metrics"]["lost_coverage"] == 0
+    assert summary["metrics"]["new_wrong"] == 0
+    assert summary["metrics"]["qualified_false_negative"] == 2
+    assert (
+        summary["metrics"]["qualified_false_negative"]
+        <= summary["metrics"]["baseline_false_negative"]
+    )
+    assert summary["offline_gate"]["blocked_by"] == ["qualified_false_negative"]
 
 
 @pytest.mark.parametrize(
@@ -166,5 +193,5 @@ def test_cli_writes_a_verifiable_sealed_report(tmp_path):
     out = tmp_path / "replay.json"
     assert replay.main(["--out", str(out)]) == 0
     report = json.loads(out.read_text(encoding="utf-8"))
-    assert report["report_digest"] == "5ce85acd404ab929abcdc835e673bc3ffbcc26b5960f3dc3d8048e8cca324555"
+    assert report["report_digest"] == "9facd79a206a0e25c7e755571506f87ae6bf9c55122952239ec8b774d3360942"
     assert replay.verify_report(report, _base()) is True

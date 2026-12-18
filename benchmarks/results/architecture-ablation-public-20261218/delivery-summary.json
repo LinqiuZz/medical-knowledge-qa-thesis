@@ -31,9 +31,9 @@
     {
       "issue": 8,
       "title": "拆分候选召回与证据资格，校验主语、属性和限定条件",
-      "delivery_version": "HEARTQA_EVIDENCE_QUALIFY=shadow via app/qualification_adapter.py + app/qualification.py; default unchanged. Round 11 adds read-only benchmarks/qualification_replay.py + public synthetic 11-question/14-candidate fixture/report (report_digest 5ce85acd404ab929abcdc835e673bc3ffbcc26b5960f3dc3d8048e8cca324555); strict_ok baseline 3/11 -> qualified 10/11, new_wrong=0, lost_coverage=1; offline gate blocked by lost_coverage, production_switch_allowed=false.",
+      "delivery_version": "HEARTQA_EVIDENCE_QUALIFY=shadow via app/qualification_adapter.py + app/qualification.py; default unchanged. Round 11 adds read-only benchmarks/qualification_replay.py + public synthetic 11-question/14-candidate fixture/report (report_digest 9facd79a206a0e25c7e755571506f87ae6bf9c55122952239ec8b774d3360942); strict_ok baseline 3/11 -> qualified 10/11, new_wrong=0, lost_coverage=1; offline gate blocked by lost_coverage and qualified_false_negative; Round 20 also blocks any qualified false positive/negative, production_switch_allowed=false.",
       "unverified": [
-        "未做 on 或 enforce；仅公开合成 11 题开发回放，尚无 R2 真实冻结计划的 paired replay；该合成 gate 被 lost_coverage 阻断"
+        "未做 on 或 enforce；仅公开合成 11 题开发回放，尚无 R2 真实冻结计划的 paired replay；该合成 gate 被 lost_coverage 与 qualified_false_negative 阻断"
       ],
       "rollback_switch": "不设 HEARTQA_EVIDENCE_QUALIFY=shadow（或 legacy）时完全走原路径；不修改 ranked/proof/eligible",
       "remaining_risk": [
@@ -106,5 +106,5 @@
       ]
     }
   ],
-  "summary_digest": "c98129c79791d4ab19a1e87ad89340828f2534ddecc5c988f5fb9832f4d64fe5"
+  "summary_digest": "1df4275e2ef8616d3648c3f2dd56da933705e794c118fe48e26d84da6f6fc984"
 }

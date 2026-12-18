@@ -674,7 +674,7 @@
       ]
     }
   ],
-  "report_digest": "5ce85acd404ab929abcdc835e673bc3ffbcc26b5960f3dc3d8048e8cca324555",
+  "report_digest": "9facd79a206a0e25c7e755571506f87ae6bf9c55122952239ec8b774d3360942",
   "schema": "qualification-replay-report-v1",
   "summary": {
     "baseline_strict_ok": 3,
@@ -798,7 +798,8 @@
     "n_questions": 11,
     "offline_gate": {
       "blocked_by": [
-        "lost_coverage"
+        "lost_coverage",
+        "qualified_false_negative"
       ],
       "passed": false,
       "scope": "synthetic development replay only; never a production switch"
