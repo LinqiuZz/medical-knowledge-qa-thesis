@@ -8,13 +8,13 @@
 
 本轮在 [app/plan_contract.py](../../../app/plan_contract.py) 把属性后缀检查限制到同一声明内的下一个 mention 起点；同时含整实体 `excluded` 和 `attribute_excluded` 的 qualifier 记 `exclusion_scope="mixed"`。房颤保持 `excluded`，Holter 为 `attribute_excluded`；传入实际目标 AFIB 时 `trace` 仍记 `status=error, stage=report, reason=PlanContractError`，实际目标 AMB 仍可由有理由的 `shadow:legacy_retrieval_entities` override 保留。
 
-[tests/test_plan_contract.py](../../../tests/test_plan_contract.py) 和 [tests/test_plan_contract_adapter.py](../../../tests/test_plan_contract_adapter.py) 各新增 1 条回归。聚焦运行 `pytest -q tests/test_plan_contract.py tests/test_plan_contract_adapter.py`：**66 passed in 1.37s**。
+[tests/test_plan_contract.py](../../../tests/test_plan_contract.py) 和 [tests/test_plan_contract_adapter.py](../../../tests/test_plan_contract_adapter.py) 各新增 1 条回归。聚焦运行 `pytest -q tests/test_plan_contract.py tests/test_plan_contract_adapter.py`：**66 passed in 1.37s**。随后 `0ff5adf` 在同一个合同回归内补了「不问Holter本身也不问P波的振幅，只问窦房结的位置？」两条属性尾的断言，测试条数不增（仍 374）；该次全量运行仍为 **902 passed, 24 skipped**（默认 103.69s；ledger 104.64s）。
 
 ## 全量回归
 
 - 14 个架构升级测试文件 `--collect-only -q`：**374 tests collected**（上一轮 372，本轮新增 2 条）。
-- 带 3 份临时本机输入（运行后删除）的 `python -m pytest -q`：**902 passed, 24 skipped in 85.69s**。
-- 同条件 `HEARTQA_MODEL_LEDGER=1 python -m pytest -q`：**902 passed, 24 skipped in 86.50s**。
+- 带 3 份临时本机输入（运行后删除）的 `python -m pytest -q`：**902 passed, 24 skipped in 103.69s**。
+- 同条件 `HEARTQA_MODEL_LEDGER=1 python -m pytest -q`：**902 passed, 24 skipped in 104.64s**。
 - 两次全量均 `exit 0`；三份临时输入已删除，目录内没有残留。前次 893 passed、22 skipped 使用更完整的本机 runtime，跳过环境不同，不能直接把差数当作回归。
 
 ## 319 条三开关全 shadow 离线复测

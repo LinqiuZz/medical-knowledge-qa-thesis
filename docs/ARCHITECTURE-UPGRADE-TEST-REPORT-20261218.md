@@ -1,14 +1,14 @@
 # 架构升级测试记录（2026-12-18 更新）
 
-环境：Windows，`.venv` Python 3.12.7；基于 `main` 的 R2 基线 `e406126`（PR #22）和 [Draft PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级分支（架构代码 `bd7412a`；独立审查后的修复 `7fc4c93`；混合排除严格性修正 `0ebc70a`）。全部测试无云端密钥、无付费模型调用；新增验收只使用合成/公开夹具或本机脱敏汇总。
+环境：Windows，`.venv` Python 3.12.7；基于 `main` 的 R2 基线 `e406126`（PR #22）和 [Draft PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级分支（架构代码 `bd7412a`；独立审查后的修复 `7fc4c93`；混合排除严格性修正 `0ebc70a`；合同回归补充 `0ff5adf`）。全部测试无云端密钥、无付费模型调用；新增验收只使用合成/公开夹具或本机脱敏汇总。
 
 ## 全量结果
 
 | 命令 | 结果 |
 |---|---|
-| `.venv\Scripts\python.exe -m pytest -q`（混合排除修正后，带 3 份临时本机输入；跑后已删） | **902 passed, 24 skipped in 85.69s** |
-| `HEARTQA_MODEL_LEDGER=1` 后同条件重跑 | **902 passed, 24 skipped in 86.50s** |
-| 当前 14 个架构升级测试文件 `--collect-only -q` | **374 tests collected**（含 #6 9 条；独立审查修复新增 9 条，混合排除严格性修复新增 2 条） |
+| `.venv\Scripts\python.exe -m pytest -q`（混合排除修正后，带 3 份临时本机输入；跑后已删） | **902 passed, 24 skipped in 103.69s** |
+| `HEARTQA_MODEL_LEDGER=1` 后同条件重跑 | **902 passed, 24 skipped in 104.64s** |
+| 当前 14 个架构升级测试文件 `--collect-only -q` | **374 tests collected**（含 #6 9 条；独立审查修复新增 9 条，混合排除严格性修复新增 2 条；`0ff5adf` 补强同一合同回归断言，不增条数） |
 | 干净 `origin/main` worktree（不复制 `runtime/`）全量（既有基线，本轮未重跑） | **890 passed, 25 skipped in 89.20s** |
 
 本轮在混合排除严格性修正（`0ebc70a`）后，全量使用 3 份临时本机输入（运行后已删除），结果为 **902 passed, 24 skipped**；上一轮的 893 passed、22 skipped 使用不同的本机 runtime 状态，不能直接相减。`pytest -q -rs` 确认 24 条 skip：Neo4j 未启动 21 条，`onnx` 未安装 1 条，本机 E2.1-R2 runtime 材料缺失 1 条，public checkout 中缺本地 v3 题集或 `runtime/knowledge.sqlite3` 1 条；均为条件 skip，不计为通过。14 个架构升级测试文件现在收集 **374** 条（上一轮 372，本轮混合排除严格性新增 2 条；相对 363 共新增 11 条，#6 的 9 条仍含在内）；本轮未重跑原 `origin/main` 的 890 条基线。
@@ -16,7 +16,7 @@
 ## PR #23 独立审查复核（2026-12-18）
 
 - **P1 安全终止**：[app/workflow.py](../app/workflow.py) 在 `store.snapshot` / `active_ids` 前按 safety 跳过 #11 shadow，仅写 `status=skipped, stage=safety, reason=safety_screen, applied=false, extra_requests=0`，不写 `projected_status`。新增回归覆盖 clinical/urgent 两问 × `/api/qa`、`/api/qa/stream`：store.database/snapshot/active_ids 零调用、Gateway `attempts=0`、`claims=[]`、`citations=[]`、无 insufficient 投影；直接调用路径同样断言。
-- **P2 属性排除**：[app/plan_contract.py](../app/plan_contract.py) 新增 `attribute_excluded` mention role 与 qualifier `exclusion_scope="attribute"`；D16 的 `validated=[]` 到 `actual=["AMB"]` 仅记为有理由的 `shadow:legacy_retrieval_entities` override，`status=ok`，用户可见结果不变。对照「不问Holter，日记…」仍为 `excluded`，`status=error, stage=report, reason=PlanContractError`（actual target is explicitly excluded）。两个 HTTP 入口、三开关全 shadow 也已通过。随后的独立复核又发现混合句「不问房颤和Holter时长，日记为什么要写不适的时间点？」会把前面的房颤也记成 `attribute_excluded`；`0ebc70a` 把属性后缀检查限制到同一声明内的下一个 mention 起点，并把整实体/属性混合 qualifier 记为 `exclusion_scope="mixed"`。房颤仍为 `excluded`，`validate(actual=["AFIB"])` 抛 `actual target is explicitly excluded`；`actual=["AMB"]` 仍允许。新增合同和 adapter 回归各 1 条。
+- **P2 属性排除**：[app/plan_contract.py](../app/plan_contract.py) 新增 `attribute_excluded` mention role 与 qualifier `exclusion_scope="attribute"`；D16 的 `validated=[]` 到 `actual=["AMB"]` 仅记为有理由的 `shadow:legacy_retrieval_entities` override，`status=ok`，用户可见结果不变。对照「不问Holter，日记…」仍为 `excluded`，`status=error, stage=report, reason=PlanContractError`（actual target is explicitly excluded）。两个 HTTP 入口、三开关全 shadow 也已通过。随后的独立复核又发现混合句「不问房颤和Holter时长，日记为什么要写不适的时间点？」会把前面的房颤也记成 `attribute_excluded`；`0ebc70a` 把属性后缀检查限制到同一声明内的下一个 mention 起点，并把整实体/属性混合 qualifier 记为 `exclusion_scope="mixed"`。房颤仍为 `excluded`，`validate(actual=["AFIB"])` 抛 `actual target is explicitly excluded`；`actual=["AMB"]` 仍允许。新增合同和 adapter 回归各 1 条。后续 `0ff5adf` 在同一个合同回归内补了两条属性尾的断言（`不问Holter本身也不问P波的振幅，只问窦房结的位置？`）：Holter 为 `excluded`、P波为 `attribute_excluded`、窦房结为 target，`exclusion_scope=mixed`；测试条数不变（仍 46+20）。
 - **319 条三开关全 shadow 离线复测**：用户可见 status/answer/claims/citations `visible_mismatch=[]`（319/319 与旧记录一致）。`plan_contract` 旧 ok 274 / skipped 37 / null 7 / error 1 → 新 ok 275 / skipped 37 / null 7 / error 0。`subquestion_review` 旧 status ok 319，但 projected `insufficient=97`；新 ok 312 / skipped 7，projected `insufficient=90`，7 条安全终止均 `reason=safety_screen` 且无 `projected_status`。`qualification_shadow` 仍为 ok 31 / skipped 196 / null 92。同一历史开发集复测，不是新盲测；聚合记录见 [review-retest-20261218.md](../benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/review-retest-20261218.md)。
 
 

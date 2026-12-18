@@ -1,6 +1,6 @@
 # 架构升级九票交付记录（2026-12-18）
 
-R2 基线已经通过 [PR #22](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/22) 合入 `main`（squash 提交 `e406126`）。下表记录 `e406126` 之上、提交到 [Draft PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级状态（架构代码 `bd7412a`，独立审查后的修复 `7fc4c93`、混合排除严格性修正 `0ebc70a`）；默认策略没有切换，新契约/资格/复核/校准/消融均保持独立、shadow 或 opt-in 路径。逐票审计报告与未公开复现材料只留在本机 `runtime/`，不提交。R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)。
+R2 基线已经通过 [PR #22](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/22) 合入 `main`（squash 提交 `e406126`）。下表记录 `e406126` 之上、提交到 [Draft PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级状态（架构代码 `bd7412a`，独立审查后的修复 `7fc4c93`、混合排除严格性修正 `0ebc70a`、合同回归补充 `0ff5adf`）；默认策略没有切换，新契约/资格/复核/校准/消融均保持独立、shadow 或 opt-in 路径。逐票审计报告与未公开复现材料只留在本机 `runtime/`，不提交。R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)。
 
 ## 逐票交付
 
@@ -20,12 +20,12 @@ R2 基线已经通过 [PR #22](https://github.com/LinqiuZz/medical-knowledge-qa-
 
 ```powershell
 & .\.venv\Scripts\python.exe -m pytest -q
-# 902 passed, 24 skipped in 85.69s（默认开关；带 3 份临时本机输入）
+# 902 passed, 24 skipped in 103.69s（默认开关；带 3 份临时本机输入）
 $env:HEARTQA_MODEL_LEDGER='1'; & .\.venv\Scripts\python.exe -m pytest -q
-# 902 passed, 24 skipped in 86.50s（同条件）
+# 902 passed, 24 skipped in 104.64s（同条件）
 ```
 
-本轮在混合排除严格性修正（`0ebc70a`）后，14 个架构升级测试文件共收集 **374** 条（上一轮 372，本轮新增 2 条；独立审查修复已有 9 条，#6 的 9 条仍含在内）。上表 902 passed / 24 skipped 带 3 份临时本机输入（跑后已删）；上一轮 893 passed / 22 skipped 使用不同的本机 runtime 状态，不能把差值当作回归。24 条 skip 的原因见 [测试记录](ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md)（Neo4j 21、onnx 1、本地 E2 材料 1、本地 v3 题集或 runtime 1）；均为条件 skip。干净 `origin/main` checkout 仍是既有 890 passed / 25 skipped 基线（本轮未重跑）。未设置云密钥，无远端 CI 结果。
+本轮在混合排除严格性修正（`0ebc70a`）后，14 个架构升级测试文件共收集 **374** 条（上一轮 372，本轮新增 2 条，另 `0ff5adf` 补强同一合同回归断言（不增条数）；独立审查修复已有 9 条，#6 的 9 条仍含在内）。上表 902 passed / 24 skipped 带 3 份临时本机输入（跑后已删）；上一轮 893 passed / 22 skipped 使用不同的本机 runtime 状态，不能把差值当作回归。24 条 skip 的原因见 [测试记录](ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md)（Neo4j 21、onnx 1、本地 E2 材料 1、本地 v3 题集或 runtime 1）；均为条件 skip。干净 `origin/main` checkout 仍是既有 890 passed / 25 skipped 基线（本轮未重跑）。未设置云密钥，无远端 CI 结果。
 
 复核修复（`7fc4c93`）后的 319 条三开关全 shadow 复测：`visible_mismatch=[]`；`plan_contract` error 1→0；`subquestion_review` 的 7 条安全终止改为 `skipped`（无 `projected_status`），projected insufficient 97→90。混合排除严格性修正（`0ebc70a`）后再次重跑，聚合计数和 319 条 `plan_contract` trace 均未变；新增的混合句回归守住真正被排除的整实体。详见 [最新独立审查复核复测](../benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/review-retest-20261218.md)。
 
