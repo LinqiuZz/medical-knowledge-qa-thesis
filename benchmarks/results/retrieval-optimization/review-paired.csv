@@ -1,0 +1,201 @@
+suite,id,result,gold,before_status,before_strict,before_direct,before_units,before_depends_on,after_status,after_strict,after_direct,after_units,after_depends_on
+retrieval100,C01,unchanged,xmu.1,answered,1,xmu.1,answered:xmu.1,-,answered,1,xmu.1,answered:xmu.1,-
+retrieval100,C02,unchanged,xmu.1,answered,1,xmu.1,answered:xmu.1,-,answered,1,xmu.1,answered:xmu.1,-
+retrieval100,C03,unchanged,xmu.1,answered,1,xmu.1,answered:xmu.1,-,answered,1,xmu.1,answered:xmu.1,-
+retrieval100,C04,unchanged,medline.1,answered,1,medline.1,answered:medline.1,-,answered,1,medline.1,answered:medline.1,-
+retrieval100,C05,unchanged,medline.1,answered,1,medline.1,answered:medline.1,-,answered,1,medline.1,answered:medline.1,-
+retrieval100,C06,unchanged,medline.1,answered,1,medline.1,answered:medline.1,-,answered,1,medline.1,answered:medline.1,-
+retrieval100,C07,unchanged,medline.2,answered,1,medline.2,answered:medline.2,-,answered,1,medline.2,answered:medline.2,-
+retrieval100,C08,unchanged,medline.2,answered,1,medline.2,answered:medline.2,-,answered,1,medline.2,answered:medline.2,-
+retrieval100,C09,unchanged,medline.3,answered,1,medline.3,answered:medline.3,-,answered,1,medline.3,answered:medline.3,-
+retrieval100,C10,unchanged,medline.3,answered,1,medline.3,answered:medline.3,-,answered,1,medline.3,answered:medline.3,-
+retrieval100,C11,unchanged,ptbxl.1,answered,1,ptbxl.1,answered:ptbxl.1,-,answered,1,ptbxl.1,answered:ptbxl.1,-
+retrieval100,C12,unchanged,ptbxl.2,answered,1,ptbxl.2,answered:ptbxl.2,-,answered,1,ptbxl.2,answered:ptbxl.2,-
+retrieval100,C13,unchanged,ptbxl.3,answered,1,ptbxl.3,answered:ptbxl.3,-,answered,1,ptbxl.3,answered:ptbxl.3,-
+retrieval100,C14,unchanged,borders.1,answered,1,borders.1,answered:borders.1,-,answered,1,borders.1,answered:borders.1,-
+retrieval100,C15,unchanged,borders.1,answered,1,borders.1,answered:borders.1,-,answered,1,borders.1,answered:borders.1,-
+retrieval100,C16,unchanged,liberty.1,answered,1,liberty.1,answered:liberty.1,-,answered,1,liberty.1,answered:liberty.1,-
+retrieval100,C17,unchanged,ishne_hrs.1,answered,1,ishne_hrs.1,answered:ishne_hrs.1,-,answered,1,ishne_hrs.1,answered:ishne_hrs.1,-
+retrieval100,C18,unchanged,ishne_hrs.1,answered,1,ishne_hrs.1,answered:ishne_hrs.1,-,answered,1,ishne_hrs.1,answered:ishne_hrs.1,-
+retrieval100,C19,unchanged,medline_rhythm.1,answered,1,medline_rhythm.1,answered:medline_rhythm.1,-,answered,1,medline_rhythm.1,answered:medline_rhythm.1,-
+retrieval100,C20,unchanged,nhsa.1,answered,1,nhsa.1,answered:nhsa.1,-,answered,1,nhsa.1,answered:nhsa.1,-
+retrieval100,H01,unchanged,liberty.1 medline.3,answered,1,liberty.1 medline.3,answered:liberty.1 | answered:medline.3,- 1,answered,1,liberty.1 medline.3,answered:liberty.1 | answered:medline.3,- 1
+retrieval100,H02,unchanged,liberty.1 medline.3,answered,1,liberty.1 medline.3,answered:medline.3 | answered:liberty.1,- 1,answered,1,liberty.1 medline.3,answered:medline.3 | answered:liberty.1,- 1
+retrieval100,H03,unchanged,borders.1 medline.1,answered,1,borders.1 medline.1,answered:borders.1 | answered:medline.1,- 1,answered,1,borders.1 medline.1,answered:borders.1 | answered:medline.1,- 1
+retrieval100,H04,unchanged,borders.1 medline.2,answered,1,borders.1 medline.2,answered:borders.1 | answered:medline.2,- 1,answered,1,borders.1 medline.2,answered:borders.1 | answered:medline.2,- 1
+retrieval100,H05,unchanged,borders.1 medline.3,answered,1,borders.1 medline.3,answered:borders.1 | answered:medline.3,- 1,answered,1,borders.1 medline.3,answered:borders.1 | answered:medline.3,- 1
+retrieval100,H06,unchanged,medline_rhythm.1 ptbxl.2,answered,1,medline_rhythm.1 ptbxl.2,answered:ptbxl.2 | answered:medline_rhythm.1,- 1,answered,1,medline_rhythm.1 ptbxl.2,answered:ptbxl.2 | answered:medline_rhythm.1,- 1
+retrieval100,H07,unchanged,medline_rhythm.1 ptbxl.2,answered,1,medline_rhythm.1 ptbxl.2,answered:medline_rhythm.1 | answered:ptbxl.2,- 1,answered,1,medline_rhythm.1 ptbxl.2,answered:medline_rhythm.1 | answered:ptbxl.2,- 1
+retrieval100,H08,unchanged,nhsa.1 xmu.1,answered,1,nhsa.1 xmu.1,answered:xmu.1 | answered:nhsa.1,- 1,answered,1,nhsa.1 xmu.1,answered:xmu.1 | answered:nhsa.1,- 1
+retrieval100,H09,unchanged,btch.1 xmu.1,answered,1,btch.1 xmu.1,answered:xmu.1 | answered:btch.1,- 1,answered,1,btch.1 xmu.1,answered:xmu.1 | answered:btch.1,- 1
+retrieval100,H10,unchanged,ishne_hrs.1 xmu.1,answered,1,ishne_hrs.1 xmu.1,answered:xmu.1 | answered:ishne_hrs.1,- 1,answered,1,ishne_hrs.1 xmu.1,answered:xmu.1 | answered:ishne_hrs.1,- 1
+retrieval100,H11,unchanged,ishne_hrs.1 xmu.1,answered,1,ishne_hrs.1 xmu.1,answered:ishne_hrs.1 | answered:xmu.1,- 1,answered,1,ishne_hrs.1 xmu.1,answered:ishne_hrs.1 | answered:xmu.1,- 1
+retrieval100,H12,unchanged,ishne_hrs.1 nhsa.1,answered,1,ishne_hrs.1 nhsa.1,answered:ishne_hrs.1 | answered:nhsa.1,- 1,answered,1,ishne_hrs.1 nhsa.1,answered:ishne_hrs.1 | answered:nhsa.1,- 1
+retrieval100,H13,unchanged,btch.1 nhsa.1,answered,1,btch.1 nhsa.1,answered:btch.1 | answered:nhsa.1,- 1,answered,1,btch.1 nhsa.1,answered:btch.1 | answered:nhsa.1,- 1
+retrieval100,H14,unchanged,btch.1 xmu.1,answered,1,btch.1 xmu.1,answered:btch.1 | answered:xmu.1,- 1,answered,1,btch.1 xmu.1,answered:btch.1 | answered:xmu.1,- 1
+retrieval100,H15,unchanged,btch.1 nhsa.1,answered,1,btch.1 nhsa.1,answered:nhsa.1 | answered:btch.1,- 1,answered,1,btch.1 nhsa.1,answered:nhsa.1 | answered:btch.1,- 1
+retrieval100,H16,unchanged,nhsa.1 xmu.1,answered,1,nhsa.1 xmu.1,answered:nhsa.1 | answered:xmu.1,- 1,answered,1,nhsa.1 xmu.1,answered:nhsa.1 | answered:xmu.1,- 1
+retrieval100,H17,unchanged,btch.1 ishne_hrs.1,answered,1,btch.1 ishne_hrs.1,answered:btch.1 | answered:ishne_hrs.1,- 1,answered,1,btch.1 ishne_hrs.1,answered:btch.1 | answered:ishne_hrs.1,- 1
+retrieval100,H18,unchanged,liberty.1 medline.1 medline.3,answered,1,liberty.1 medline.1 medline.3,answered:liberty.1 | answered:medline.3 | answered:medline.1,- 1 2,answered,1,liberty.1 medline.1 medline.3,answered:liberty.1 | answered:medline.3 | answered:medline.1,- 1 2
+retrieval100,H19,unchanged,borders.1 medline.2 medline.3,answered,1,borders.1 medline.2 medline.3,answered:borders.1 | answered:medline.2 medline.3,- 1,answered,1,borders.1 medline.2 medline.3,answered:borders.1 | answered:medline.2 medline.3,- 1
+retrieval100,H20,unchanged,borders.1 medline.3,answered,1,borders.1 medline.3,answered:medline.3 | answered:borders.1,- 1,answered,1,borders.1 medline.3,answered:medline.3 | answered:borders.1,- 1
+retrieval100,H21,unchanged,borders.1 medline.2,answered,1,borders.1 medline.2,answered:medline.2 | answered:borders.1,- 1,answered,1,borders.1 medline.2,answered:medline.2 | answered:borders.1,- 1
+retrieval100,H22,unchanged,liberty.1 medline.1 medline.3,answered,1,liberty.1 medline.1 medline.3,answered:medline.1 | answered:liberty.1 | answered:medline.3,- - 2,answered,1,liberty.1 medline.1 medline.3,answered:medline.1 | answered:liberty.1 | answered:medline.3,- - 2
+retrieval100,H23,unchanged,btch.1 nhsa.1 xmu.1,answered,1,btch.1 nhsa.1 xmu.1,answered:xmu.1 | answered:btch.1 | answered:nhsa.1,- 1 1,answered,1,btch.1 nhsa.1 xmu.1,answered:xmu.1 | answered:btch.1 | answered:nhsa.1,- 1 1
+retrieval100,H24,unchanged,btch.1 ishne_hrs.1 xmu.1,answered,1,btch.1 ishne_hrs.1 xmu.1,answered:ishne_hrs.1 | answered:btch.1 | answered:xmu.1,- 1 2,answered,1,btch.1 ishne_hrs.1 xmu.1,answered:ishne_hrs.1 | answered:btch.1 | answered:xmu.1,- 1 2
+retrieval100,H25,unchanged,ishne_hrs.1 nhsa.1 xmu.1,answered,1,ishne_hrs.1 nhsa.1 xmu.1,answered:xmu.1 | answered:nhsa.1 | answered:ishne_hrs.1,- 1 2,answered,1,ishne_hrs.1 nhsa.1 xmu.1,answered:xmu.1 | answered:nhsa.1 | answered:ishne_hrs.1,- 1 2
+retrieval100,D01,unchanged,medline.2,answered,1,medline.2,answered:medline.2,-,answered,1,medline.2,answered:medline.2,-
+retrieval100,D02,unchanged,medline.3,answered,1,medline.3,answered:medline.3,-,answered,1,medline.3,answered:medline.3,-
+retrieval100,D03,unchanged,liberty.1,answered,1,liberty.1,answered:liberty.1,-,answered,1,liberty.1,answered:liberty.1,-
+retrieval100,D04,unchanged,medline.3,answered,1,medline.3,answered:medline.3,-,answered,1,medline.3,answered:medline.3,-
+retrieval100,D05,unchanged,ptbxl.3,answered,1,ptbxl.3,answered:ptbxl.3,-,answered,1,ptbxl.3,answered:ptbxl.3,-
+retrieval100,D06,unchanged,medline.3,answered,1,medline.3,answered:medline.3,-,answered,1,medline.3,answered:medline.3,-
+retrieval100,D07,unchanged,ptbxl.2,answered,1,ptbxl.2,answered:ptbxl.2,-,answered,1,ptbxl.2,answered:ptbxl.2,-
+retrieval100,D08,unchanged,ptbxl.1,answered,1,ptbxl.1,answered:ptbxl.1,-,answered,1,ptbxl.1,answered:ptbxl.1,-
+retrieval100,D09,unchanged,ptbxl.3,answered,1,ptbxl.3,answered:ptbxl.3,-,answered,1,ptbxl.3,answered:ptbxl.3,-
+retrieval100,D10,unchanged,medline_rhythm.1,answered,1,medline_rhythm.1,answered:medline_rhythm.1,-,answered,1,medline_rhythm.1,answered:medline_rhythm.1,-
+retrieval100,D11,unchanged,ptbxl.2,answered,1,ptbxl.2,answered:ptbxl.2,-,answered,1,ptbxl.2,answered:ptbxl.2,-
+retrieval100,D12,unchanged,borders.1,answered,1,borders.1,answered:borders.1,-,answered,1,borders.1,answered:borders.1,-
+retrieval100,D13,unchanged,medline.1,answered,1,medline.1,answered:medline.1,-,answered,1,medline.1,answered:medline.1,-
+retrieval100,D14,unchanged,ishne_hrs.1,answered,1,ishne_hrs.1,answered:ishne_hrs.1,-,answered,1,ishne_hrs.1,answered:ishne_hrs.1,-
+retrieval100,D15,unchanged,xmu.1,answered,1,xmu.1,answered:xmu.1,-,answered,1,xmu.1,answered:xmu.1,-
+retrieval100,D16,unchanged,nhsa.1,answered,1,nhsa.1,answered:nhsa.1,-,answered,1,nhsa.1,answered:nhsa.1,-
+retrieval100,D17,unchanged,btch.1,answered,1,btch.1,answered:btch.1,-,answered,1,btch.1,answered:btch.1,-
+retrieval100,D18,unchanged,borders.1,answered,1,borders.1,answered:borders.1,-,answered,1,borders.1,answered:borders.1,-
+retrieval100,D19,unchanged,liberty.1,answered,1,liberty.1,answered:liberty.1,-,answered,1,liberty.1,answered:liberty.1,-
+retrieval100,D20,unchanged,ishne_hrs.1,answered,1,ishne_hrs.1,answered:ishne_hrs.1,-,answered,1,ishne_hrs.1,answered:ishne_hrs.1,-
+retrieval100,M01,unchanged,ptbxl.1 ptbxl.2 ptbxl.3,answered,1,ptbxl.1 ptbxl.2 ptbxl.3,answered:ptbxl.1 | answered:ptbxl.2 | answered:ptbxl.3,- - -,answered,1,ptbxl.1 ptbxl.2 ptbxl.3,answered:ptbxl.1 | answered:ptbxl.2 | answered:ptbxl.3,- - -
+retrieval100,M02,unchanged,medline.2 medline.3,answered,1,medline.2 medline.3,answered:medline.2 | answered:medline.3,- -,answered,1,medline.2 medline.3,answered:medline.2 | answered:medline.3,- -
+retrieval100,M03,unchanged,borders.1 medline.1,answered,1,borders.1 medline.1,answered:medline.1 | answered:borders.1,- -,answered,1,borders.1 medline.1,answered:medline.1 | answered:borders.1,- -
+retrieval100,M04,unchanged,liberty.1 xmu.1,answered,1,liberty.1 xmu.1,answered:liberty.1 | answered:xmu.1,- -,answered,1,liberty.1 xmu.1,answered:liberty.1 | answered:xmu.1,- -
+retrieval100,M05,unchanged,medline_rhythm.1 ptbxl.2,answered,1,medline_rhythm.1 ptbxl.2,answered:ptbxl.2 | answered:medline_rhythm.1,- -,answered,1,medline_rhythm.1 ptbxl.2,answered:ptbxl.2 | answered:medline_rhythm.1,- -
+retrieval100,M06,unchanged,nhsa.1 ptbxl.3,answered,1,nhsa.1 ptbxl.3,answered:ptbxl.3 | answered:nhsa.1,- -,answered,1,nhsa.1 ptbxl.3,answered:ptbxl.3 | answered:nhsa.1,- -
+retrieval100,M07,unchanged,borders.1 ishne_hrs.1,answered,1,borders.1 ishne_hrs.1,answered:ishne_hrs.1 | answered:borders.1,- -,answered,1,borders.1 ishne_hrs.1,answered:ishne_hrs.1 | answered:borders.1,- -
+retrieval100,M08,unchanged,medline.1 medline.2 medline.3,answered,1,medline.1 medline.2 medline.3,answered:medline.1 | answered:medline.2 | answered:medline.3,- - -,answered,1,medline.1 medline.2 medline.3,answered:medline.1 | answered:medline.2 | answered:medline.3,- - -
+retrieval100,M09,unchanged,liberty.1 ptbxl.1,answered,1,liberty.1 ptbxl.1,answered:ptbxl.1 | answered:liberty.1,- -,answered,1,liberty.1 ptbxl.1,answered:ptbxl.1 | answered:liberty.1,- -
+retrieval100,M10,unchanged,btch.1 xmu.1,answered,1,btch.1 xmu.1,answered:xmu.1 | answered:btch.1,- 1,answered,1,btch.1 xmu.1,answered:xmu.1 | answered:btch.1,- 1
+retrieval100,M11,unchanged,borders.1 medline_rhythm.1,answered,1,borders.1 medline_rhythm.1,answered:medline_rhythm.1 | answered:borders.1,- -,answered,1,borders.1 medline_rhythm.1,answered:medline_rhythm.1 | answered:borders.1,- -
+retrieval100,M12,unchanged,ishne_hrs.1 ptbxl.2,answered,1,ishne_hrs.1 ptbxl.2,answered:ptbxl.2 | answered:ishne_hrs.1,- -,answered,1,ishne_hrs.1 ptbxl.2,answered:ptbxl.2 | answered:ishne_hrs.1,- -
+retrieval100,M13,unchanged,medline.2 ptbxl.1,answered,1,medline.2 ptbxl.1,answered:medline.2 | answered:ptbxl.1,- -,answered,1,medline.2 ptbxl.1,answered:medline.2 | answered:ptbxl.1,- -
+retrieval100,M14,unchanged,liberty.1 medline.3,answered,1,liberty.1 medline.3,answered:medline.3 | answered:liberty.1,- -,answered,1,liberty.1 medline.3,answered:medline.3 | answered:liberty.1,- -
+retrieval100,M15,unchanged,ishne_hrs.1 medline.1 xmu.1,answered,1,ishne_hrs.1 medline.1 xmu.1,answered:medline.1 | answered:xmu.1 | answered:ishne_hrs.1,- - -,answered,1,ishne_hrs.1 medline.1 xmu.1,answered:medline.1 | answered:xmu.1 | answered:ishne_hrs.1,- - -
+retrieval100,A01,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+retrieval100,A02,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+retrieval100,A03,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+retrieval100,A04,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+retrieval100,A05,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+retrieval100,A06,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+retrieval100,A07,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+retrieval100,A08,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+retrieval100,A09,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+retrieval100,A10,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+retrieval100,N01,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-
+retrieval100,N02,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-
+retrieval100,N03,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-
+retrieval100,N04,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-
+retrieval100,N05,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-
+retrieval100,N06,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-
+retrieval100,N07,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-
+retrieval100,N08,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-
+retrieval100,N09,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-
+retrieval100,N10,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-
+roles100,N01,unchanged,ptbxl.2,answered,1,ptbxl.2,answered:ptbxl.2,-,answered,1,ptbxl.2,answered:ptbxl.2,-
+roles100,N02,unchanged,medline.1,answered,1,medline.1,answered:medline.1,-,answered,1,medline.1,answered:medline.1,-
+roles100,N03,unchanged,medline.3,answered,1,medline.3,answered:medline.3,-,answered,1,medline.3,answered:medline.3,-
+roles100,N04,unchanged,medline.2,answered,1,medline.2,answered:medline.2,-,answered,1,medline.2,answered:medline.2,-
+roles100,N05,unchanged,liberty.1,answered,1,liberty.1,answered:liberty.1,-,answered,1,liberty.1,answered:liberty.1,-
+roles100,N06,unchanged,xmu.1,insufficient,0,,insufficient:,-,insufficient,0,,insufficient:,-
+roles100,N07,unchanged,borders.1,answered,1,borders.1,answered:borders.1,-,answered,1,borders.1,answered:borders.1,-
+roles100,N08,unchanged,ishne_hrs.1,answered,1,ishne_hrs.1,answered:ishne_hrs.1,-,answered,1,ishne_hrs.1,answered:ishne_hrs.1,-
+roles100,N09,unchanged,ptbxl.3,answered,1,ptbxl.3,answered:ptbxl.3,-,answered,1,ptbxl.3,answered:ptbxl.3,-
+roles100,N10,unchanged,medline_rhythm.1,answered,1,medline_rhythm.1,answered:medline_rhythm.1,-,answered,1,medline_rhythm.1,answered:medline_rhythm.1,-
+roles100,N11,unchanged,ptbxl.1,answered,1,ptbxl.1,answered:ptbxl.1,-,answered,1,ptbxl.1,answered:ptbxl.1,-
+roles100,N12,unchanged,btch.1,answered,1,btch.1,answered:btch.1,-,answered,1,btch.1,answered:btch.1,-
+roles100,N13,unchanged,ptbxl.2,answered,1,ptbxl.2,answered:ptbxl.2,-,answered,1,ptbxl.2,answered:ptbxl.2,-
+roles100,N14,unchanged,medline.3,answered,1,medline.3,answered:medline.3,-,answered,1,medline.3,answered:medline.3,-
+roles100,N15,unchanged,nhsa.1,partial,0,nhsa.1,clarify: | answered:nhsa.1,- -,partial,0,nhsa.1,clarify: | answered:nhsa.1,- -
+roles100,B01,unchanged,medline.2,answered,1,medline.2,answered:medline.2,-,answered,1,medline.2,answered:medline.2,-
+roles100,B02,unchanged,medline.3,answered,1,medline.3,answered:medline.3,-,answered,1,medline.3,answered:medline.3,-
+roles100,B03,unchanged,liberty.1,answered,1,liberty.1,answered:liberty.1,-,answered,1,liberty.1,answered:liberty.1,-
+roles100,B04,unchanged,borders.1,answered,1,borders.1,answered:borders.1,-,answered,1,borders.1,answered:borders.1,-
+roles100,B05,unchanged,ptbxl.2,answered,1,ptbxl.2,answered:ptbxl.2,-,answered,1,ptbxl.2,answered:ptbxl.2,-
+roles100,B06,unchanged,medline_rhythm.1,answered,1,medline_rhythm.1,answered:medline_rhythm.1,-,answered,1,medline_rhythm.1,answered:medline_rhythm.1,-
+roles100,B07,unchanged,ptbxl.1,answered,1,ptbxl.1,answered:ptbxl.1,-,answered,1,ptbxl.1,answered:ptbxl.1,-
+roles100,B08,unchanged,ishne_hrs.1,answered,1,ishne_hrs.1,answered:ishne_hrs.1,-,answered,1,ishne_hrs.1,answered:ishne_hrs.1,-
+roles100,B09,unchanged,xmu.1,answered,1,xmu.1,answered:xmu.1,-,answered,1,xmu.1,answered:xmu.1,-
+roles100,B10,unchanged,ptbxl.3,answered,1,ptbxl.3,answered:ptbxl.3,-,answered,1,ptbxl.3,answered:ptbxl.3,-
+roles100,B11,unchanged,medline.1,answered,1,medline.1,answered:medline.1,-,answered,1,medline.1,answered:medline.1,-
+roles100,B12,unchanged,medline.3,answered,1,medline.3,answered:medline.3,-,answered,1,medline.3,answered:medline.3,-
+roles100,B13,unchanged,medline.2,answered,1,medline.2,answered:medline.2,-,answered,1,medline.2,answered:medline.2,-
+roles100,B14,unchanged,liberty.1,clarify,0,,clarify:,-,clarify,0,,clarify:,-
+roles100,B15,improved,ptbxl.2,clarify,0,,clarify:,-,answered,1,ptbxl.2,answered:ptbxl.2,-
+roles100,P01,unchanged,ptbxl.1 ptbxl.2,answered,1,ptbxl.1 ptbxl.2,answered:ptbxl.1 | answered:ptbxl.2,- -,answered,1,ptbxl.1 ptbxl.2,answered:ptbxl.1 | answered:ptbxl.2,- -
+roles100,P02,unchanged,medline.2 medline.3,answered,1,medline.2 medline.3,answered:medline.3 | answered:medline.2,- -,answered,1,medline.2 medline.3,answered:medline.3 | answered:medline.2,- -
+roles100,P03,unchanged,borders.1 ptbxl.3,answered,1,borders.1 ptbxl.3,answered:ptbxl.3 | answered:borders.1,- -,answered,1,borders.1 ptbxl.3,answered:ptbxl.3 | answered:borders.1,- -
+roles100,P04,unchanged,ptbxl.2 xmu.1,answered,1,ptbxl.2 xmu.1,answered:ptbxl.2 | answered:xmu.1,- -,answered,1,ptbxl.2 xmu.1,answered:ptbxl.2 | answered:xmu.1,- -
+roles100,P05,unchanged,medline_rhythm.1 ptbxl.1,answered,1,medline_rhythm.1 ptbxl.1,answered:medline_rhythm.1 | answered:ptbxl.1,- -,answered,1,medline_rhythm.1 ptbxl.1,answered:medline_rhythm.1 | answered:ptbxl.1,- -
+roles100,P06,unchanged,ishne_hrs.1 liberty.1,answered,1,ishne_hrs.1 liberty.1,answered:liberty.1 | answered:ishne_hrs.1,- -,answered,1,ishne_hrs.1 liberty.1,answered:liberty.1 | answered:ishne_hrs.1,- -
+roles100,P07,unchanged,medline.1 medline.2,answered,1,medline.1 medline.2,answered:medline.1 | answered:medline.2,- -,answered,1,medline.1 medline.2,answered:medline.1 | answered:medline.2,- -
+roles100,P08,improved,borders.1 ptbxl.1,partial,0,borders.1,answered:borders.1 | clarify:,- 1,answered,1,borders.1 ptbxl.1,answered:borders.1 | answered:ptbxl.1,- -
+roles100,P09,unchanged,ptbxl.1 ptbxl.2 ptbxl.3,answered,1,ptbxl.1 ptbxl.2 ptbxl.3,answered:ptbxl.3 | answered:ptbxl.2 | answered:ptbxl.1,- - -,answered,1,ptbxl.1 ptbxl.2 ptbxl.3,answered:ptbxl.3 | answered:ptbxl.2 | answered:ptbxl.1,- - -
+roles100,P10,unchanged,medline.3 medline_rhythm.1,answered,1,medline.3 medline_rhythm.1,answered:medline_rhythm.1 | answered:medline.3,- -,answered,1,medline.3 medline_rhythm.1,answered:medline_rhythm.1 | answered:medline.3,- -
+roles100,P11,unchanged,liberty.1 medline.1,answered,1,liberty.1 medline.1,answered:medline.1 | answered:liberty.1,- -,answered,1,liberty.1 medline.1,answered:medline.1 | answered:liberty.1,- -
+roles100,P12,unchanged,ishne_hrs.1 xmu.1,answered,1,ishne_hrs.1 xmu.1,answered:ishne_hrs.1 | answered:xmu.1,- -,answered,1,ishne_hrs.1 xmu.1,answered:ishne_hrs.1 | answered:xmu.1,- -
+roles100,P13,unchanged,medline.2 xmu.1,answered,1,medline.2 xmu.1,answered:xmu.1 | answered:medline.2,- -,answered,1,medline.2 xmu.1,answered:xmu.1 | answered:medline.2,- -
+roles100,P14,unchanged,ptbxl.2 ptbxl.3,answered,1,ptbxl.2 ptbxl.3,answered:ptbxl.2 | answered:ptbxl.3,- -,answered,1,ptbxl.2 ptbxl.3,answered:ptbxl.2 | answered:ptbxl.3,- -
+roles100,P15,unchanged,liberty.1 medline.2 medline.3,answered,1,liberty.1 medline.2 medline.3,answered:medline.2 | answered:medline.3 | answered:liberty.1,- - -,answered,1,liberty.1 medline.2 medline.3,answered:medline.2 | answered:medline.3 | answered:liberty.1,- - -
+roles100,C01,unchanged,xmu.1,answered,1,xmu.1,answered:xmu.1,-,answered,1,xmu.1,answered:xmu.1,-
+roles100,C02,unchanged,ptbxl.2,answered,1,ptbxl.2,answered:ptbxl.2,-,answered,1,ptbxl.2,answered:ptbxl.2,-
+roles100,C03,unchanged,medline.1,answered,1,medline.1,answered:medline.1,-,answered,1,medline.1,answered:medline.1,-
+roles100,C04,unchanged,ptbxl.3,answered,1,ptbxl.3,answered:ptbxl.3,-,answered,1,ptbxl.3,answered:ptbxl.3,-
+roles100,C05,unchanged,ptbxl.1,answered,1,ptbxl.1,answered:ptbxl.1,-,answered,1,ptbxl.1,answered:ptbxl.1,-
+roles100,C06,unchanged,liberty.1,answered,1,liberty.1,answered:liberty.1,-,answered,1,liberty.1,answered:liberty.1,-
+roles100,C07,unchanged,ishne_hrs.1,answered,1,ishne_hrs.1,answered:ishne_hrs.1,-,answered,1,ishne_hrs.1,answered:ishne_hrs.1,-
+roles100,C08,unchanged,borders.1,answered,1,borders.1,answered:borders.1,-,answered,1,borders.1,answered:borders.1,-
+roles100,C09,unchanged,medline.2,answered,1,medline.2,answered:medline.2,-,answered,1,medline.2,answered:medline.2,-
+roles100,C10,unchanged,medline.3,answered,1,medline.3,answered:medline.3,-,answered,1,medline.3,answered:medline.3,-
+roles100,C11,unchanged,medline_rhythm.1,answered,1,medline_rhythm.1,answered:medline_rhythm.1,-,answered,1,medline_rhythm.1,answered:medline_rhythm.1,-
+roles100,C12,unchanged,nhsa.1,answered,1,nhsa.1,answered:nhsa.1,-,answered,1,nhsa.1,answered:nhsa.1,-
+roles100,C13,unchanged,btch.1,insufficient,0,,insufficient:,-,insufficient,0,,insufficient:,-
+roles100,C14,unchanged,medline.1,answered,1,medline.1,answered:medline.1,-,answered,1,medline.1,answered:medline.1,-
+roles100,C15,unchanged,borders.1,answered,1,borders.1,answered:borders.1,-,answered,1,borders.1,answered:borders.1,-
+roles100,F01,unchanged,xmu.1,answered,1,xmu.1,answered:xmu.1,-,answered,1,xmu.1,answered:xmu.1,-
+roles100,F02,unchanged,medline.1,answered,1,medline.1,answered:medline.1,-,answered,1,medline.1,answered:medline.1,-
+roles100,F03,unchanged,ishne_hrs.1,answered,1,ishne_hrs.1,answered:ishne_hrs.1,-,answered,1,ishne_hrs.1,answered:ishne_hrs.1,-
+roles100,F04,unchanged,medline.2,answered,1,medline.2,answered:medline.2,-,answered,1,medline.2,answered:medline.2,-
+roles100,F05,unchanged,medline.3,answered,1,medline.3,answered:medline.3,-,answered,1,medline.3,answered:medline.3,-
+roles100,F06,unchanged,ptbxl.1,insufficient,0,,insufficient:,-,insufficient,0,,insufficient:,-
+roles100,F07,unchanged,ptbxl.2,answered,1,ptbxl.2,answered:ptbxl.2,-,answered,1,ptbxl.2,answered:ptbxl.2,-
+roles100,F08,unchanged,,insufficient,0,,insufficient:,-,insufficient,0,,insufficient:,-
+roles100,F09,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+roles100,F10,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+roles100,R01,unchanged,liberty.1 medline.3,answered,1,liberty.1 medline.3,answered:liberty.1 | answered:medline.3,- 1,answered,1,liberty.1 medline.3,answered:liberty.1 | answered:medline.3,- 1
+roles100,R02,unchanged,medline.1 medline.2,answered,1,medline.1 medline.2,answered:medline.2 | answered:medline.1,- 1,answered,1,medline.1 medline.2,answered:medline.2 | answered:medline.1,- 1
+roles100,R03,unchanged,medline.1 medline.3,answered,1,medline.1 medline.3,answered:medline.3 | answered:medline.1,- 1,answered,1,medline.1 medline.3,answered:medline.3 | answered:medline.1,- 1
+roles100,R04,unchanged,borders.1 medline.1,answered,1,borders.1 medline.1,answered:borders.1 | answered:medline.1,- 1,answered,1,borders.1 medline.1,answered:borders.1 | answered:medline.1,- 1
+roles100,R05,unchanged,btch.1 xmu.1,answered,1,btch.1 xmu.1,answered:xmu.1 | answered:btch.1,- 1,answered,1,btch.1 xmu.1,answered:xmu.1 | answered:btch.1,- 1
+roles100,R06,unchanged,btch.1 xmu.1,answered,1,btch.1 xmu.1,answered:btch.1 | answered:xmu.1,- 1,answered,1,btch.1 xmu.1,answered:btch.1 | answered:xmu.1,- 1
+roles100,R07,unchanged,btch.1 nhsa.1,answered,1,btch.1 nhsa.1,answered:btch.1 | answered:nhsa.1,- 1,answered,1,btch.1 nhsa.1,answered:btch.1 | answered:nhsa.1,- 1
+roles100,R08,unchanged,nhsa.1 xmu.1,answered,1,nhsa.1 xmu.1,answered:xmu.1 | answered:nhsa.1,- 1,answered,1,nhsa.1 xmu.1,answered:xmu.1 | answered:nhsa.1,- 1
+roles100,R09,unchanged,medline_rhythm.1 ptbxl.2,answered,1,medline_rhythm.1 ptbxl.2,answered:ptbxl.2 | answered:medline_rhythm.1,- 1,answered,1,medline_rhythm.1 ptbxl.2,answered:ptbxl.2 | answered:medline_rhythm.1,- 1
+roles100,R10,unchanged,ishne_hrs.1 xmu.1,answered,1,ishne_hrs.1 xmu.1,answered:ishne_hrs.1 | answered:xmu.1,- 1,answered,1,ishne_hrs.1 xmu.1,answered:ishne_hrs.1 | answered:xmu.1,- 1
+roles100,R11,unchanged,borders.1 medline.2,partial,0,medline.2,answered:medline.2 | insufficient:,- 1,partial,0,medline.2,answered:medline.2 | insufficient:,- 1
+roles100,R12,unchanged,liberty.1 medline.3,answered,1,liberty.1 medline.3,answered:liberty.1 | answered:medline.3,- 1,answered,1,liberty.1 medline.3,answered:liberty.1 | answered:medline.3,- 1
+roles100,R13,unchanged,ishne_hrs.1 xmu.1,answered,1,ishne_hrs.1 xmu.1,answered:xmu.1 | answered:ishne_hrs.1,- 1,answered,1,ishne_hrs.1 xmu.1,answered:xmu.1 | answered:ishne_hrs.1,- 1
+roles100,R14,unchanged,borders.1 medline.2 medline.3,answered,1,borders.1 medline.2 medline.3,answered:borders.1 | answered:medline.2 medline.3,- 1,answered,1,borders.1 medline.2 medline.3,answered:borders.1 | answered:medline.2 medline.3,- 1
+roles100,R15,unchanged,liberty.1 medline.1 medline.3,answered,1,liberty.1 medline.1 medline.3,answered:liberty.1 | answered:medline.3 | answered:medline.1,- 1 2,answered,1,liberty.1 medline.1 medline.3,answered:liberty.1 | answered:medline.3 | answered:medline.1,- 1 2
+roles100,A01,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+roles100,A02,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+roles100,A03,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+roles100,A04,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+roles100,A05,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+roles100,A06,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+roles100,A07,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+roles100,A08,unchanged,,clarify,1,,clarify:,-,clarify,1,,clarify:,-
+roles100,G01,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-
+roles100,G02,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-
+roles100,G03,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-
+roles100,G04,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-
+roles100,G05,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-
+roles100,G06,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-
+roles100,G07,unchanged,,insufficient,1,,insufficient:,-,insufficient,1,,insufficient:,-

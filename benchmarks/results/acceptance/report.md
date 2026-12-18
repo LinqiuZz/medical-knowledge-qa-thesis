@@ -1,5 +1,7 @@
 # 问答与整机验收记录
 
+[12 月 14 日七模块验收](../seven-modules/report.md)单列本轮回归、时延和复测方法。以下保留早期版本的实验。
+
 2026-12-12 · [冻结题](../../acceptance.json) · [复测入口](../../acceptance.py)
 
 题集在检索改动前单独提交（918d0ae），基线使用 4bfe8e4 的问答逻辑。两版均使用九来源十三段、固定单路、extract 和关闭复核。使用 FastAPI TestClient 和嵌入式 Neo4j Community 5.26.12，原 Cypher 经本地进程传给 Java 数据库执行。耗时含请求与响应，不含启动和单独核对出处。每题每组一轮，首轮未剔除。
@@ -54,3 +56,38 @@
 Chromium 直接连接实际 HTTP 服务。打开 PTB-XL 样例 00009，切换全部 12 导联，点击推理候选 SR，进入 Wiki，再点击围绕术语提问。两路均按子问顺序返回 PTB-XL 第 2 段和 MedlinePlus 第 1 段。浏览器打开四次引用弹窗，并逐一核对 API 返回的版本及原文短摘。证据不足的第二子问仍能与前一项已答内容一起显示。耗时用于描述本机单次回放。[DSH 模型复核结果](../dsh-review/report.md)
 
 2026-12-13 接入 Jev 逐子问记录后，在同一独立 Bolt 环境重跑完整测试，80 项通过。[Jev 题单和复现步骤](../../README.md)
+
+## 2026-12-16 Langfuse 节点追踪、独立多跳与评测看板
+
+### 真实节点追踪
+
+本机 8791 服务连接独立 Neo4j 与 WeMM，Langfuse 4.99.0 正常。`heartqa.qa` 根记录下已确认 5 个真实节点子 span，均为同一条根 observation 的直接子节点：`screen` 0.55 ms、`plan` 439.97 ms、`prepare` 0.20 ms、`retrieve` 562.92 ms、`collect` 0.21 ms。检查 trace 为 `0f887cc45fdca26359cbb4fae60f5a35`；根与子 span 的 input/output 为空，metadata 中无问题、回答、附件或引用正文。`deploy/langfuse/check.py` 再次通过，在线服务重启后节点默认状态为 `ok`。
+
+Langfuse 写入是可选观测层：本次新增测试覆盖了传输失败和子 span 写入失败，两种情况均保留问答结果和根节点的安全耗时指标。节点追踪使用真实 trace context，不使用 LangChain CallbackHandler，不额外采集提示词或生成文本。
+
+### 独立多跳对照
+
+36 道新编题（24 道两跳、12 道三跳，SHA256 `287383c93ee5b82fc18fd3df214df02b7c3ce231a6e41b5005a48d2c93b55b8f`）经本机 HTTP 服务逐一比较 BM25 RAG、向量 RAG、Neo4j SAG 和 RAG + 图谱。两轮共 288 次有效请求，无换路、降级或重复结果不一致。正式结果：BM25 4/36、向量 RAG 4/36、Neo4j SAG 3/36、RAG + 图谱 24/36；RAG + 图谱的三跳完整数为 5/12，其余为 0/12。请求 P50 分别为 36.5、578.7、177.2、214.5 ms。严格参考集合与两处同义终点证据的差异、未答全题号和复现步骤见[独立多跳报告](../independent/report.md)。
+
+本次正式运行向 Langfuse 写入并逐条核验 144 条 `offline-eval` / `heartqa.independent-eval` trace 与 720 个评分，每题为四个方案各留一条；评分覆盖完整率、证据覆盖率、引用精确率、请求 P50/P95。离线记录不进入在线问答统计。
+
+### 管理员评测看板
+
+看板后端读取 Langfuse 根 observation 的安全 metadata、离线 Scores 和本地冻结报告，新增 `GET /api/admin/evaluation/dashboard`、`/report`、`/export.csv`，均要求管理员会话。代码和接口测试覆盖未登录 401、管理员 200、合成评测隔离、节点/路由汇总、无问题字段、JSON/CSV 导出和响应头。
+
+为不向正式运行库添加测试账号，浏览器验收在复制的教学库和临时管理员上进行，使用同一个 Langfuse 项目和同一份冻结报告。通过真实登录接口建立管理员会话后，在 Chrome 159 中打开 `/#admin-eval`：页面显示 507 条在线记录、隔离 292 条合成评测、2 条问答含真实节点、36 题独立题集和四方案结果；点击“导出 CSV”实际下载 `heartqa-independent-cases.csv`。1440×1100 桌面宽度以及 900 px 宽度下无横向溢出，控制台无错误。截图：
+
+![评测看板概览](admin-eval-overview-20261216.png)
+
+![独立多跳对照](admin-eval-independent-20261216.png)
+
+![LangGraph 节点耗时](admin-eval-nodes-20261216.png)
+
+当前正式运行库没有账号；使用看板前需按 [运行手册](../../../START_HERE.md) 在服务指向的数据库上执行 `python manage.py <用户名>` 创建管理员。看板不显示用户问题、回答、附件、提示词或引用正文；升级前无 `source` 标记的记录计入在线汇总并单独提示。看板的在线汇总包含本轮本机验证请求，不能当作真实用户流量或临床效果。
+
+### 回归
+
+- 前端用 `npm run build` 重建，`app/web/app.js` 与 `style.css` 更新；Vue 模板和图标在构建阶段通过。
+- 后端新增看板权限/导出、在线聚合、冻结题集与评分测试；最终全量 `pytest` 为 238 通过、22 跳过（独立 Neo4j 等按环境跳过）。
+- 旧离线回放的 SDK 回环导出检查通过：144 条 trace、378 个 span、576 个评分，载荷未出现样题文字或测试密钥。
+- 正式结果与限制见[独立多跳报告](../independent/report.md)；节点追踪和看板说明见 [Langfuse 指南](../../../deploy/langfuse/README.md) 与 [README](../../../README.md#langfuse-节点追踪与评测看板)。

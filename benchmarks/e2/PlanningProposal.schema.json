@@ -1,0 +1,131 @@
+{
+  "$defs": {
+    "RoleChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "exclusiveMaximum": 24,
+          "minimum": 0,
+          "title": "Index",
+          "type": "integer"
+        },
+        "role": {
+          "enum": [
+            "target",
+            "comparison",
+            "context",
+            "excluded",
+            "unknown"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "required": [
+        "index",
+        "role",
+        "confidence"
+      ],
+      "title": "RoleChoice",
+      "type": "object"
+    },
+    "UnitProposal": {
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "exclusiveMaximum": 8,
+          "minimum": 0,
+          "title": "Index",
+          "type": "integer"
+        },
+        "roles": {
+          "items": {
+            "$ref": "#/$defs/RoleChoice"
+          },
+          "maxItems": 24,
+          "title": "Roles",
+          "type": "array"
+        },
+        "disposition": {
+          "enum": [
+            "resolve",
+            "clarify"
+          ],
+          "title": "Disposition",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "antecedent": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Antecedent"
+        },
+        "antecedent_confidence": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Antecedent Confidence"
+        }
+      },
+      "required": [
+        "index",
+        "roles",
+        "disposition",
+        "confidence",
+        "antecedent",
+        "antecedent_confidence"
+      ],
+      "title": "UnitProposal",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Normalized response. Request-dependent checks are specified in shadow.md.",
+  "properties": {
+    "version": {
+      "const": "E2.1",
+      "title": "Version",
+      "type": "string"
+    },
+    "units": {
+      "items": {
+        "$ref": "#/$defs/UnitProposal"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Units",
+      "type": "array"
+    }
+  },
+  "required": [
+    "version",
+    "units"
+  ],
+  "title": "PlanningProposal",
+  "type": "object"
+}

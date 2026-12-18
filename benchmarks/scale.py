@@ -63,7 +63,9 @@ def main():
                 start = perf_counter()
                 result = (
                     c.post(
-                        "/api/qa", json={"question": code + " 是什么？", "mode": "rag"}
+                        "/api/qa",
+                        headers={"X-HeartQA-Benchmark": "scale"},
+                        json={"question": code + " 是什么？", "mode": "rag"}
                     )
                     .raise_for_status()
                     .json()

@@ -1,12 +1,30 @@
 # 心电科普检索与路由评测
 
+[100 题冻结集、BM25 基线与可选混合检索实验](retrieval100.md)
+
+默认评测见[新 48 题与 13 道旧题修复](results/bridge/report.md)。独立首测用 538c0b3，当前问答使用修复后的解析逻辑。
+
+当前默认使用 zhmix。[跨来源 48 题和来源核验](results/mixed/report.md) · [中文页面目录](results/mixed/SOURCES.md) · [本机看板](http://127.0.0.1:8791/ui/eval.html?set=mixed)。
+
+复现上一版使用 ECG_SEED_PROFILE=extended。参阅[扩展库的两批首测与工程复测](results/hpo/report.md)，可在[本机看板](http://127.0.0.1:8791/ui/eval.html?set=hpo)切换四份记录。历史实验均需独立空库、独立图命名空间和对应版本的种子配置。原 53 来源评测设置 ECG_SEED_PROFILE=full。
+
+[SAG2 本地段落评分、36 道新题和 Langfuse 导出](results/passages/report.md) · [前轮 40 道新来源题](results/cardio/report.md)
+
+[独立多跳四方案对照（2026-12-16）](results/independent/report.md) · [管理员评测看板](http://127.0.0.1:8791/#admin-eval)
+
+[JEV 按需调用 Qwen 的三组对照（2026-12-16）](results/adaptive/report.md)。关闭、全量与按需的完整率为 22/24、23/24、23/24；唯一改善与关系补查缺陷混淆，修复后的本地复测在无 Qwen 时 24/24。
+
+[78 道心电科普题、五组召回与候选限制实验](results/atlas/report.md) · [资料关系索引](../docs/ECG_SOURCES.md)。保留首次结果和修复后回归。下方早期实验数据沿用各自的原始语料。
+
 ## 工作台验收
 
-启动九来源原始库，在根目录运行 python -m benchmarks.acceptance。图服务就绪时加 --sag。单独运行 python -m benchmarks.scale 测试临时合成语料。[14 题逐题结果、浏览器与性能记录](results/acceptance/report.md)。下文历史实验以各自的语料和版本为准。
+[12 月 14 日七模块验收、逐题记录及复跑方法](results/seven-modules/report.md)。用 `--audit` 选择审查回归，用 `--modules` 选择模块补充回归，用 `--challenge` 选择修复完成后新编的十题。三者互斥，省略时使用原十四题。评分会检查可见正文、逐子问状态、直接出处以及复合回答是否遗漏子项。缺失子问按整题不通过计，无法对齐的缺证项另记 unscored_gaps。
+
+使用新的完整 30 来源教学库，在根目录运行 python -m benchmarks.acceptance。图服务就绪时加 --sag。单独运行 python -m benchmarks.scale 测试临时合成语料。[14 题逐题结果、浏览器与性能记录](results/acceptance/report.md)。下文历史实验以各自的语料和版本为准。
 
 ## 逐子问证据复核
 
-使用[冻结的 11 题](dsh_cases.json)和[评分记录](results/dsh-review/report.md)。先按仓库 README 配好本机 Ollama、可选 SDK 和真实 Neo4j。准备独立 ECG_DB 和 ECG_GRAPH_SCOPE，使用完整九来源。以下命令在仓库根目录、同一 Python 环境中运行。
+使用[冻结的 11 题](dsh_cases.json)和[评分记录](results/dsh-review/report.md)。先按仓库 README 配好本机 Ollama、可选 SDK 和真实 Neo4j。准备独立 ECG_DB 和 ECG_GRAPH_SCOPE，当前脚本校验完整 30 来源，历史记录使用当时的九来源。以下命令在仓库根目录、同一 Python 环境中运行。
 
 1. 执行 python -m benchmarks.dsh probe，通过预热、空工具检查及正反例后再继续。
 2. 启动 API。在第二个终端执行 python -m benchmarks.dsh compare > runtime/dsh-compare.json。默认端口 8791，可用 --port 覆盖。检查退出码。程序在各组间核对语料、版本、逐项引用和生成器，分开报告固定 RAG、固定 SAG 各自的默认组及 DSH 组。输出包含每题的直接出处、耗时、SDK 状态和分数。复核失败、工具状态不明、未覆盖或复核组未达到预期时返回非零退出码。
@@ -68,7 +86,7 @@ python -m benchmarks.compound --before http://127.0.0.1:18794 --after http://127
 python benchmarks/run.py --output benchmarks/results/my-run
 ~~~
 
-如需评估真实 Jev，在服务进程中配置 TYPESAFE_API_KEY 并重启，然后运行以下命令。额外的 Jev 组每题只提交一次，共 30 题，一部分会被本地前置规则分流。
+如需评估真实 Jev，在服务进程中配置 `JEV_API_KEY`（Moark；`JEV_API_URL`、`JEV_MODEL` 可覆盖，默认文本模型为 `AutoTrust-JEV-27B-v1.1`）或旧的 `TYPESAFE_API_KEY` 并重启，然后运行以下命令。文本问答应使用文本 JEV 模型；`qwen-audio-3.1-jev` 需要 `audios`。额外的 Jev 组每题只提交一次，共 30 题，一部分会被本地前置规则分流。
 
 ~~~sh
 python benchmarks/run.py --jev --output benchmarks/results/my-jev-run

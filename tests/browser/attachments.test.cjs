@@ -1,0 +1,160 @@
+const assert = require('node:assert/strict')
+const { spawn } = require('node:child_process')
+const { randomBytes } = require('node:crypto')
+const { mkdtempSync, rmSync, writeFileSync } = require('node:fs')
+const { tmpdir } = require('node:os')
+const { join, resolve } = require('node:path')
+const { createInterface } = require('node:readline')
+const { after, before, test } = require('node:test')
+const { chromium } = require('playwright')
+
+const checkout = resolve(process.env.HEARTQA_CHECKOUT || join(__dirname, '../..'))
+const python = process.env.HEARTQA_PYTHON || 'python'
+const testDirectory = mkdtempSync(join(tmpdir(), 'heartqa-attachments-'))
+const textPath = join(testDirectory, 'ZLZQ 记录.txt')
+const imagePath = join(testDirectory, '心电截图.png')
+const env = {
+  ...process.env,
+  ECG_DB: join(testDirectory, 'knowledge.sqlite3'),
+  ECG_ATTACHMENT_DIR: join(testDirectory, 'attachments'),
+  ECG_SEED_PROFILE: process.env.HEARTQA_TEST_PROFILE || 'full',
+  NEO4J_URI: process.env.ECG_TEST_BOLT || '',
+  ECG_GRAPH_SCOPE: 'heartqa-attachments-' + randomBytes(16).toString('hex'),
+}
+delete env.TYPESAFE_API_KEY
+delete env.LINGSHU_API_KEY
+delete env.JEV_API_KEY
+delete env.WEMM_API_KEY
+delete env.NEO4J_PASSWORD
+
+writeFileSync(textPath, 'ZLZQ 实验记录：甲组在室温下完成测量。')
+writeFileSync(
+  imagePath,
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk' +
+      '+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64',
+  ),
+)
+
+const bootstrap = `
+import asyncio
+import socket
+import uvicorn
+from app.main import app
+
+async def main():
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    print(listener.getsockname()[1], flush=True)
+    config = uvicorn.Config(app, log_level="warning")
+    server = uvicorn.Server(config)
+    await server.serve(sockets=[listener])
+
+asyncio.run(main())
+`
+
+let host
+let browser
+let server
+let exit
+
+before(async () => {
+  server = spawn(python, ['-u', '-c', bootstrap], { cwd: checkout, env })
+  server.stderr.pipe(process.stderr)
+  const stdout = createInterface({ input: server.stdout })
+  exit = new Promise((done) => server.once('close', done))
+  host = await new Promise((resolveStart, rejectStart) => {
+    server.once('error', rejectStart)
+    server.once('exit', (code) => rejectStart(Error(`Boot exited with ${code}`)))
+    stdout.once('line', (line) => {
+      assert.match(line, /^\d+$/)
+      resolveStart('http://127.0.0.1:' + line)
+    })
+  })
+  for (let attempt = 0; attempt < 400; attempt++) {
+    if (await fetch(host + '/health').then((response) => response.ok, () => false)) break
+    await new Promise((done) => setTimeout(done, 50))
+  }
+  browser = await chromium.launch({
+    executablePath: process.env.HEARTQA_CHROMIUM || undefined,
+  })
+})
+
+after(async () => {
+  try {
+    await browser?.close()
+  } finally {
+    server?.kill()
+    await exit
+    rmSync(testDirectory, { recursive: true, force: true })
+  }
+})
+
+async function ready(page) {
+  await page.waitForFunction(() => {
+    const button = document.querySelector('#go')
+    return button && !button.disabled
+  })
+}
+
+test('上传文本和图片后显示附件参考，提交后清空待发送附件', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 960 } })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(host + '/#ask')
+  await page.waitForSelector('#qa')
+  await ready(page)
+
+  const uploaded = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/attachments') &&
+      response.request().method() === 'POST',
+  )
+  await page.locator('#attachment-input').setInputFiles(textPath)
+  assert.equal((await uploaded).status(), 200)
+  await page.locator('.attachment-copy b').filter({ hasText: 'ZLZQ 记录.txt' }).waitFor()
+
+  await page.fill('#question', 'ZLZQ 实验记录是什么？')
+  const qa = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/qa') && response.request().method() === 'POST',
+  )
+  await page.click('#go')
+  assert.equal((await qa).status(), 200)
+  await page.locator('.attachment-panel').waitFor()
+  assert.match(await page.locator('.attachment-panel').innerText(), /ZLZQ/)
+  assert.equal(await page.locator('.attachments .attachment').count(), 0)
+  assert.equal(await page.locator('.asked-attachments a').count(), 1)
+  await ready(page)
+
+  const imageUploaded = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/attachments') &&
+      response.request().method() === 'POST',
+  )
+  await page.locator('#attachment-input').setInputFiles(imagePath)
+  assert.equal((await imageUploaded).status(), 200)
+  await page.locator('.attachment-copy b').filter({ hasText: '心电截图.png' }).waitFor()
+
+  await page.fill('#question', '这张截图是什么？')
+  const imageQa = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/qa') && response.request().method() === 'POST',
+  )
+  await page.click('#go')
+  assert.equal((await imageQa).status(), 200)
+  await page.locator('.attachment-image img').waitFor()
+  assert.equal(
+    await page
+      .locator('.attachment-image img')
+      .evaluate((image) => image.complete && image.naturalWidth > 0),
+    true,
+  )
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    true,
+  )
+  assert.deepEqual(errors, [])
+  await page.close()
+})

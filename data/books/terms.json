@@ -1,0 +1,781 @@
+{
+  "腔静脉": [
+    "vena cava"
+  ],
+  "vena cava": [
+    "vena cava"
+  ],
+  "心律条": [
+    "rhythm strip"
+  ],
+  "心电节律条": [
+    "rhythm strip"
+  ],
+  "rhythm strip": [
+    "rhythm strip"
+  ],
+  "十二导联心电图": [
+    "12-lead electrocardiogram"
+  ],
+  "12导联心电图": [
+    "12-lead electrocardiogram"
+  ],
+  "12-lead electrocardiogram": [
+    "12-lead electrocardiogram"
+  ],
+  "遥测心电监护": [
+    "telemetry"
+  ],
+  "心电遥测": [
+    "telemetry"
+  ],
+  "telemetry": [
+    "telemetry"
+  ],
+  "PP间期": [
+    "P-P interval"
+  ],
+  "P-P间期": [
+    "P-P interval"
+  ],
+  "P-P interval": [
+    "P-P interval"
+  ],
+  "等电位线": [
+    "isoelectric line"
+  ],
+  "isoelectric line": [
+    "isoelectric line"
+  ],
+  "纵隔": [
+    "mediastinum"
+  ],
+  "mediastinum": [
+    "mediastinum"
+  ],
+  "心动周期": [
+    "cardiac cycle"
+  ],
+  "cardiac cycle": [
+    "cardiac cycle"
+  ],
+  "心输出量": [
+    "cardiac output"
+  ],
+  "心排血量": [
+    "cardiac output"
+  ],
+  "心排出量": [
+    "cardiac output"
+  ],
+  "cardiac output": [
+    "cardiac output"
+  ],
+  "每搏输出量": [
+    "stroke volume"
+  ],
+  "每搏量": [
+    "stroke volume"
+  ],
+  "搏出量": [
+    "stroke volume"
+  ],
+  "stroke volume": [
+    "stroke volume"
+  ],
+  "前负荷": [
+    "preload"
+  ],
+  "心脏前负荷": [
+    "preload"
+  ],
+  "preload": [
+    "preload"
+  ],
+  "心肌收缩力": [
+    "contractility"
+  ],
+  "contractility": [
+    "contractility"
+  ],
+  "后负荷": [
+    "afterload"
+  ],
+  "心脏后负荷": [
+    "afterload"
+  ],
+  "afterload": [
+    "afterload"
+  ],
+  "射血分数": [
+    "ejection fraction"
+  ],
+  "左心室射血分数": [
+    "ejection fraction"
+  ],
+  "LVEF": [
+    "ejection fraction"
+  ],
+  "ejection fraction": [
+    "ejection fraction"
+  ],
+  "动脉": [
+    "arteries",
+    "artery"
+  ],
+  "arteries": [
+    "arteries",
+    "artery"
+  ],
+  "artery": [
+    "arteries",
+    "artery"
+  ],
+  "毛细血管": [
+    "capillaries",
+    "capillary"
+  ],
+  "capillaries": [
+    "capillaries",
+    "capillary"
+  ],
+  "capillary": [
+    "capillaries",
+    "capillary"
+  ],
+  "静脉": [
+    "vein",
+    "veins"
+  ],
+  "vein": [
+    "vein",
+    "veins"
+  ],
+  "veins": [
+    "vein",
+    "veins"
+  ],
+  "动脉硬化": [
+    "arteriosclerosis"
+  ],
+  "arteriosclerosis": [
+    "arteriosclerosis"
+  ],
+  "柯氏音": [
+    "Korotkoff"
+  ],
+  "Korotkoff": [
+    "Korotkoff"
+  ],
+  "血压袖带": [
+    "blood pressure cuff"
+  ],
+  "blood pressure cuff": [
+    "blood pressure cuff"
+  ],
+  "听诊器": [
+    "stethoscope"
+  ],
+  "stethoscope": [
+    "stethoscope"
+  ],
+  "血流湍流": [
+    "turbulent blood flow",
+    "turbulence"
+  ],
+  "湍流": [
+    "turbulent blood flow",
+    "turbulence"
+  ],
+  "turbulent blood flow": [
+    "turbulent blood flow",
+    "turbulence"
+  ],
+  "turbulence": [
+    "turbulent blood flow",
+    "turbulence"
+  ],
+  "颈动脉杂音": [
+    "bruits",
+    "bruit"
+  ],
+  "bruits": [
+    "bruits",
+    "bruit"
+  ],
+  "bruit": [
+    "bruits",
+    "bruit"
+  ],
+  "毛细血管再充盈": [
+    "capillary refill"
+  ],
+  "毛细血管再充盈时间": [
+    "capillary refill"
+  ],
+  "capillary refill": [
+    "capillary refill"
+  ],
+  "组织灌注": [
+    "perfusion"
+  ],
+  "perfusion": [
+    "perfusion"
+  ],
+  "体循环": [
+    "systemic circuit",
+    "systemic circulation"
+  ],
+  "systemic circuit": [
+    "systemic circuit",
+    "systemic circulation"
+  ],
+  "systemic circulation": [
+    "systemic circuit",
+    "systemic circulation"
+  ],
+  "肺循环": [
+    "pulmonary circuit",
+    "pulmonary circulation"
+  ],
+  "pulmonary circuit": [
+    "pulmonary circuit",
+    "pulmonary circulation"
+  ],
+  "pulmonary circulation": [
+    "pulmonary circuit",
+    "pulmonary circulation"
+  ],
+  "血液": [
+    "blood"
+  ],
+  "blood": [
+    "blood"
+  ],
+  "血细胞": [
+    "formed elements",
+    "blood cells"
+  ],
+  "formed elements": [
+    "formed elements",
+    "blood cells"
+  ],
+  "blood cells": [
+    "formed elements",
+    "blood cells"
+  ],
+  "红骨髓": [
+    "red bone marrow"
+  ],
+  "red bone marrow": [
+    "red bone marrow"
+  ],
+  "红细胞": [
+    "red blood cells",
+    "erythrocytes"
+  ],
+  "red blood cells": [
+    "red blood cells",
+    "erythrocytes"
+  ],
+  "erythrocytes": [
+    "red blood cells",
+    "erythrocytes"
+  ],
+  "白细胞": [
+    "white blood cells",
+    "leukocytes"
+  ],
+  "white blood cells": [
+    "white blood cells",
+    "leukocytes"
+  ],
+  "leukocytes": [
+    "white blood cells",
+    "leukocytes"
+  ],
+  "血小板": [
+    "platelets",
+    "thrombocytes"
+  ],
+  "platelets": [
+    "platelets",
+    "thrombocytes"
+  ],
+  "thrombocytes": [
+    "platelets",
+    "thrombocytes"
+  ],
+  "血红蛋白": [
+    "hemoglobin"
+  ],
+  "hemoglobin": [
+    "hemoglobin"
+  ],
+  "凝血": [
+    "clotting",
+    "clot"
+  ],
+  "clotting": [
+    "clotting",
+    "clot"
+  ],
+  "clot": [
+    "clotting",
+    "clot"
+  ],
+  "免疫防御": [
+    "immune"
+  ],
+  "immune": [
+    "immune"
+  ],
+  "气体交换": [
+    "gas exchange"
+  ],
+  "gas exchange": [
+    "gas exchange"
+  ],
+  "肺泡": [
+    "alveoli",
+    "alveolar"
+  ],
+  "alveoli": [
+    "alveoli",
+    "alveolar"
+  ],
+  "alveolar": [
+    "alveoli",
+    "alveolar"
+  ],
+  "肺通气": [
+    "ventilation"
+  ],
+  "ventilation": [
+    "ventilation"
+  ],
+  "氧气": [
+    "oxygen"
+  ],
+  "oxygen": [
+    "oxygen"
+  ],
+  "二氧化碳": [
+    "carbon dioxide"
+  ],
+  "carbon dioxide": [
+    "carbon dioxide"
+  ],
+  "动脉血气分析": [
+    "arterial blood gas"
+  ],
+  "动脉血气": [
+    "arterial blood gas"
+  ],
+  "arterial blood gas": [
+    "arterial blood gas"
+  ],
+  "组织缺氧": [
+    "hypoxia"
+  ],
+  "hypoxia": [
+    "hypoxia"
+  ],
+  "钾离子": [
+    "potassium"
+  ],
+  "血钾": [
+    "potassium"
+  ],
+  "potassium": [
+    "potassium"
+  ],
+  "低钾血症": [
+    "hypokalemia"
+  ],
+  "hypokalemia": [
+    "hypokalemia"
+  ],
+  "胎儿循环": [
+    "fetal circulation"
+  ],
+  "fetal circulation": [
+    "fetal circulation"
+  ],
+  "卵圆孔": [
+    "foramen ovale"
+  ],
+  "foramen ovale": [
+    "foramen ovale"
+  ],
+  "动脉导管": [
+    "ductus arteriosus"
+  ],
+  "ductus arteriosus": [
+    "ductus arteriosus"
+  ],
+  "静脉导管": [
+    "ductus venosus"
+  ],
+  "ductus venosus": [
+    "ductus venosus"
+  ],
+  "新生儿": [
+    "newborn",
+    "neonate",
+    "neonatal"
+  ],
+  "newborn": [
+    "newborn",
+    "neonate",
+    "neonatal"
+  ],
+  "neonate": [
+    "newborn",
+    "neonate",
+    "neonatal"
+  ],
+  "neonatal": [
+    "newborn",
+    "neonate",
+    "neonatal"
+  ],
+  "先天性心脏病": [
+    "congenital heart defects"
+  ],
+  "先天性心脏缺陷": [
+    "congenital heart defects"
+  ],
+  "先心病": [
+    "congenital heart defects"
+  ],
+  "congenital heart defects": [
+    "congenital heart defects"
+  ],
+  "心电图": [
+    "ECG",
+    "electrocardiogram",
+    "EKG",
+    "electrocardiograms"
+  ],
+  "窦性起搏点": [
+    "sinoatrial",
+    "SA node"
+  ],
+  "窦房结": [
+    "sinoatrial",
+    "SA node"
+  ],
+  "房室结": [
+    "atrioventricular node",
+    "AV node"
+  ],
+  "心脏传导系统": [
+    "conduction system"
+  ],
+  "心脏电传导系统": [
+    "conduction system"
+  ],
+  "His束": [
+    "bundle of His"
+  ],
+  "希氏束": [
+    "bundle of His"
+  ],
+  "房室束": [
+    "bundle of His"
+  ],
+  "左束支": [
+    "left bundle branch"
+  ],
+  "右束支": [
+    "right bundle branch"
+  ],
+  "浦氏纤维": [
+    "Purkinje fibers"
+  ],
+  "浦肯野氏纤维": [
+    "Purkinje fibers"
+  ],
+  "浦肯野纤维": [
+    "Purkinje fibers"
+  ],
+  "伪差": [
+    "artifact",
+    "artifacts"
+  ],
+  "心电伪差": [
+    "artifact",
+    "artifacts"
+  ],
+  "心电伪迹": [
+    "artifact",
+    "artifacts"
+  ],
+  "12导联": [
+    "lead",
+    "leads"
+  ],
+  "十二导联": [
+    "lead",
+    "leads"
+  ],
+  "导联": [
+    "lead",
+    "leads"
+  ],
+  "心电图电极": [
+    "electrodes"
+  ],
+  "心电电极": [
+    "electrodes"
+  ],
+  "电极片": [
+    "electrodes"
+  ],
+  "电极贴片": [
+    "electrodes"
+  ],
+  "P波": [
+    "P wave"
+  ],
+  "QRS波群": [
+    "QRS"
+  ],
+  "PR间期": [
+    "PR interval"
+  ],
+  "R-R间期": [
+    "R-R interval"
+  ],
+  "RR间期": [
+    "R-R interval"
+  ],
+  "QT间期": [
+    "QT interval"
+  ],
+  "心率": [
+    "heart rate"
+  ],
+  "心脏": [
+    "heart"
+  ],
+  "心房": [
+    "atria",
+    "atrium"
+  ],
+  "心室": [
+    "ventricle",
+    "ventricles"
+  ],
+  "左心房": [
+    "left atrium"
+  ],
+  "右心房": [
+    "right atrium"
+  ],
+  "左心室": [
+    "left ventricle"
+  ],
+  "右心室": [
+    "right ventricle"
+  ],
+  "心肌": [
+    "myocardial",
+    "myocardium"
+  ],
+  "心包": [
+    "pericardium"
+  ],
+  "心瓣膜": [
+    "valves",
+    "valve"
+  ],
+  "心脏瓣膜": [
+    "valves",
+    "valve"
+  ],
+  "收缩压": [
+    "systolic blood pressure"
+  ],
+  "舒张压": [
+    "diastolic blood pressure"
+  ],
+  "动脉血压": [
+    "blood pressure"
+  ],
+  "血压": [
+    "blood pressure"
+  ],
+  "收缩期": [
+    "systole"
+  ],
+  "舒张期": [
+    "diastole"
+  ],
+  "心脏彩超": [
+    "echocardiography",
+    "echocardiogram"
+  ],
+  "心脏超声": [
+    "echocardiography",
+    "echocardiogram"
+  ],
+  "超声心动图": [
+    "echocardiography",
+    "echocardiogram"
+  ],
+  "冠状动脉": [
+    "coronary arteries",
+    "coronary artery"
+  ],
+  "冠脉": [
+    "coronary arteries",
+    "coronary artery"
+  ],
+  "主动脉": [
+    "aorta"
+  ],
+  "肺动脉": [
+    "pulmonary artery"
+  ],
+  "肺部": [
+    "lungs",
+    "lung"
+  ],
+  "脉搏血氧测定": [
+    "pulse oximetry"
+  ],
+  "脉搏血氧测量": [
+    "pulse oximetry"
+  ],
+  "S1心音": [
+    "first heart sound"
+  ],
+  "第一心音": [
+    "first heart sound"
+  ],
+  "S2心音": [
+    "second heart sound"
+  ],
+  "第二心音": [
+    "second heart sound"
+  ],
+  "心脏杂音": [
+    "murmur",
+    "murmurs"
+  ],
+  "低氧血症": [
+    "hypoxemia"
+  ],
+  "动脉导管未闭": [
+    "patent ductus arteriosus"
+  ],
+  "房间隔缺损": [
+    "atrial septal defects"
+  ],
+  "卵圆孔未闭": [
+    "patent foramen ovale"
+  ],
+  "室间隔缺损": [
+    "ventricular septal defects"
+  ],
+  "高血压": [
+    "hypertension"
+  ],
+  "心房纤颤": [
+    "atrial fibrillation"
+  ],
+  "心房颤动": [
+    "atrial fibrillation"
+  ],
+  "房颤": [
+    "atrial fibrillation"
+  ],
+  "心律不齐": [
+    "arrhythmias",
+    "dysrhythmias",
+    "arrhythmia"
+  ],
+  "心律失常": [
+    "arrhythmias",
+    "dysrhythmias",
+    "arrhythmia"
+  ],
+  "冠心病": [
+    "coronary artery disease"
+  ],
+  "冠状动脉疾病": [
+    "coronary artery disease"
+  ],
+  "心衰": [
+    "heart failure"
+  ],
+  "心力衰竭": [
+    "heart failure"
+  ],
+  "心肌梗死": [
+    "myocardial infarction"
+  ],
+  "心脏骤停": [
+    "cardiac arrest"
+  ],
+  "糖尿病": [
+    "diabetes"
+  ],
+  "卒中": [
+    "stroke"
+  ],
+  "贫血": [
+    "anemia"
+  ],
+  "呼吸": [
+    "respiration",
+    "respiratory"
+  ],
+  "心血管": [
+    "cardiovascular"
+  ],
+  "血氧": [
+    "oxygen saturation"
+  ],
+  "心音": [
+    "heart sounds"
+  ],
+  "心律": [
+    "heart rhythm",
+    "cardiac rhythm"
+  ],
+  "肾脏": [
+    "kidney",
+    "renal"
+  ],
+  "感染": [
+    "infection"
+  ],
+  "疼痛": [
+    "pain"
+  ],
+  "营养": [
+    "nutrition"
+  ],
+  "妊娠": [
+    "pregnancy"
+  ],
+  "电解质": [
+    "electrolytes"
+  ],
+  "哮喘": [
+    "asthma"
+  ],
+  "肺炎": [
+    "pneumonia"
+  ],
+  "低血压": [
+    "hypotension"
+  ],
+  "心电": [
+    "ECG",
+    "electrocardiogram"
+  ]
+}

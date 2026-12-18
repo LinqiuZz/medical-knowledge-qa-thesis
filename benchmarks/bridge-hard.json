@@ -1,0 +1,1610 @@
+[
+  {
+    "case": "B01",
+    "question": "从心电图记录电活动的器官出发，承担体循环泵血的心腔泵入的动脉是什么？",
+    "nodes": [
+      "ECG",
+      "HEART",
+      "LV",
+      "AORTA"
+    ],
+    "links": [
+      [
+        "ECG",
+        "记录器官",
+        "HEART",
+        "zh_ecg:1"
+      ],
+      [
+        "HEART",
+        "主要体循环泵",
+        "LV",
+        "zh_gas:2"
+      ],
+      [
+        "LV",
+        "泵入动脉",
+        "AORTA",
+        "zh_heart:2"
+      ]
+    ],
+    "expected": [
+      "zh_ecg:1",
+      "zh_gas:2",
+      "zh_heart:2",
+      "med_as:2"
+    ]
+  },
+  {
+    "case": "B02",
+    "question": "导联常用于的检查，记录电活动的器官主要负责把血送到全身的是哪个心腔？",
+    "nodes": [
+      "LEAD",
+      "ECG",
+      "HEART",
+      "LV"
+    ],
+    "links": [
+      [
+        "LEAD",
+        "用于检查",
+        "ECG",
+        "borders:1"
+      ],
+      [
+        "ECG",
+        "记录器官",
+        "HEART",
+        "zh_ecg:1"
+      ],
+      [
+        "HEART",
+        "主要体循环泵",
+        "LV",
+        "zh_gas:2"
+      ]
+    ],
+    "expected": [
+      "borders:1",
+      "zh_ecg:1",
+      "zh_gas:2",
+      "zh_heart:2"
+    ]
+  },
+  {
+    "case": "B03",
+    "question": "PR 间期涉及的传导结构，沿它的下游传导结构再找左侧分支，指什么？",
+    "nodes": [
+      "PR",
+      "AV_NODE",
+      "HIS",
+      "LBB"
+    ],
+    "links": [
+      [
+        "PR",
+        "反映经过该结构的传导",
+        "AV_NODE",
+        "lit_pr:1"
+      ],
+      [
+        "AV_NODE",
+        "下游传导结构",
+        "HIS",
+        "aha_arr:2"
+      ],
+      [
+        "HIS",
+        "左侧分支",
+        "LBB",
+        "zh_conduction:2"
+      ]
+    ],
+    "expected": [
+      "lit_pr:1",
+      "aha_arr:2",
+      "zh_conduction:2",
+      "zh_bundle:1"
+    ]
+  },
+  {
+    "case": "B04",
+    "question": "房室结的下游传导结构，其左侧分支传至的心腔是什么意思？",
+    "nodes": [
+      "AV_NODE",
+      "HIS",
+      "LBB",
+      "LV"
+    ],
+    "links": [
+      [
+        "AV_NODE",
+        "下游传导结构",
+        "HIS",
+        "aha_arr:2"
+      ],
+      [
+        "HIS",
+        "左侧分支",
+        "LBB",
+        "zh_conduction:2"
+      ],
+      [
+        "LBB",
+        "传至心腔",
+        "LV",
+        "zh_bundle:1"
+      ]
+    ],
+    "expected": [
+      "aha_arr:2",
+      "zh_conduction:2",
+      "zh_bundle:1",
+      "zh_heart:2"
+    ]
+  },
+  {
+    "case": "B05",
+    "question": "希氏束的左侧分支传向的心腔，射血进入的动脉怎么理解？",
+    "nodes": [
+      "HIS",
+      "LBB",
+      "LV",
+      "AORTA"
+    ],
+    "links": [
+      [
+        "HIS",
+        "左侧分支",
+        "LBB",
+        "zh_conduction:2"
+      ],
+      [
+        "LBB",
+        "传至心腔",
+        "LV",
+        "zh_bundle:1"
+      ],
+      [
+        "LV",
+        "泵入动脉",
+        "AORTA",
+        "zh_heart:2"
+      ]
+    ],
+    "expected": [
+      "zh_conduction:2",
+      "zh_bundle:1",
+      "zh_heart:2",
+      "med_as:2"
+    ]
+  },
+  {
+    "case": "B06",
+    "question": "窦房结的电信号先经心房传至一处，再沿下游传导结构找左侧分支，是什么？",
+    "nodes": [
+      "SA_NODE",
+      "AV_NODE",
+      "HIS",
+      "LBB"
+    ],
+    "links": [
+      [
+        "SA_NODE",
+        "经心房传至",
+        "AV_NODE",
+        "nhlbi_beat:4"
+      ],
+      [
+        "AV_NODE",
+        "下游传导结构",
+        "HIS",
+        "aha_arr:2"
+      ],
+      [
+        "HIS",
+        "左侧分支",
+        "LBB",
+        "zh_conduction:2"
+      ]
+    ],
+    "expected": [
+      "nhlbi_beat:4",
+      "aha_arr:2",
+      "zh_conduction:2",
+      "zh_bundle:1"
+    ]
+  },
+  {
+    "case": "B07",
+    "question": "窦性心动过速起源的部位所在的上部心腔，所属的类别指什么？",
+    "nodes": [
+      "STACH",
+      "SA_NODE",
+      "RA",
+      "ATRIA"
+    ],
+    "links": [
+      [
+        "STACH",
+        "起源于",
+        "SA_NODE",
+        "aha_fast:2"
+      ],
+      [
+        "SA_NODE",
+        "所在上腔",
+        "RA",
+        "zh_conduction:1"
+      ],
+      [
+        "RA",
+        "属于",
+        "ATRIA",
+        "zh_chambers:1"
+      ]
+    ],
+    "expected": [
+      "aha_fast:2",
+      "zh_conduction:1",
+      "zh_chambers:1",
+      "nhlbi_chambers:1"
+    ]
+  },
+  {
+    "case": "B08",
+    "question": "室性心动过速记录心律的检查，可观察的指标是什么？",
+    "nodes": [
+      "VT",
+      "ECG",
+      "HR"
+    ],
+    "links": [
+      [
+        "VT",
+        "记录心律的检查",
+        "ECG",
+        "zh_vt:1"
+      ],
+      [
+        "ECG",
+        "可观察",
+        "HR",
+        "medline:1"
+      ]
+    ],
+    "expected": [
+      "zh_vt:1",
+      "medline:1",
+      "nhlbi_beat:1"
+    ]
+  },
+  {
+    "case": "B09",
+    "question": "窦性心动过缓起源的地方，所在上部心腔如何定义？",
+    "nodes": [
+      "SBRAD",
+      "SA_NODE",
+      "RA"
+    ],
+    "links": [
+      [
+        "SBRAD",
+        "起源于",
+        "SA_NODE",
+        "aha_slow:2"
+      ],
+      [
+        "SA_NODE",
+        "所在上腔",
+        "RA",
+        "zh_conduction:1"
+      ]
+    ],
+    "expected": [
+      "aha_slow:2",
+      "zh_conduction:1",
+      "zh_chambers:1"
+    ]
+  },
+  {
+    "case": "B10",
+    "question": "常规心电图用到的贴片常用于的检查，记录电活动的器官是什么？",
+    "nodes": [
+      "REST",
+      "ELECT",
+      "ECG",
+      "HEART"
+    ],
+    "links": [
+      [
+        "REST",
+        "使用",
+        "ELECT",
+        "nhs_ecg:1"
+      ],
+      [
+        "ELECT",
+        "用于检查",
+        "ECG",
+        "med_elect:1"
+      ],
+      [
+        "ECG",
+        "记录器官",
+        "HEART",
+        "zh_ecg:1"
+      ]
+    ],
+    "expected": [
+      "nhs_ecg:1",
+      "med_elect:1",
+      "zh_ecg:1",
+      "zh_gas:2"
+    ]
+  },
+  {
+    "case": "B11",
+    "question": "运动心电图使用的传感器常用于的检查，记录电活动的器官指什么？",
+    "nodes": [
+      "EXER",
+      "ELECT",
+      "ECG",
+      "HEART"
+    ],
+    "links": [
+      [
+        "EXER",
+        "使用",
+        "ELECT",
+        "nhs_ecg:2"
+      ],
+      [
+        "ELECT",
+        "用于检查",
+        "ECG",
+        "med_elect:1"
+      ],
+      [
+        "ECG",
+        "记录器官",
+        "HEART",
+        "zh_ecg:1"
+      ]
+    ],
+    "expected": [
+      "nhs_ecg:2",
+      "med_elect:1",
+      "zh_ecg:1",
+      "zh_gas:2"
+    ]
+  },
+  {
+    "case": "B12",
+    "question": "电极片常用于的检查，记录电活动的器官怎么定义？",
+    "nodes": [
+      "ELECT",
+      "ECG",
+      "HEART"
+    ],
+    "links": [
+      [
+        "ELECT",
+        "用于检查",
+        "ECG",
+        "med_elect:1"
+      ],
+      [
+        "ECG",
+        "记录器官",
+        "HEART",
+        "zh_ecg:1"
+      ]
+    ],
+    "expected": [
+      "med_elect:1",
+      "zh_ecg:1",
+      "zh_gas:2"
+    ]
+  },
+  {
+    "case": "B13",
+    "question": "心脏事件记录仪使用的贴片，常用于的检查记录电活动的器官是什么？",
+    "nodes": [
+      "EVENT",
+      "ELECT",
+      "ECG",
+      "HEART"
+    ],
+    "links": [
+      [
+        "EVENT",
+        "使用",
+        "ELECT",
+        "zh_ilr:2"
+      ],
+      [
+        "ELECT",
+        "用于检查",
+        "ECG",
+        "med_elect:1"
+      ],
+      [
+        "ECG",
+        "记录器官",
+        "HEART",
+        "zh_ecg:1"
+      ]
+    ],
+    "expected": [
+      "zh_ilr:2",
+      "med_elect:1",
+      "zh_ecg:1",
+      "zh_gas:2"
+    ]
+  },
+  {
+    "case": "B14",
+    "question": "外置循环事件记录仪所属的类别用到的贴片，常用于的检查是什么？",
+    "nodes": [
+      "LOOP",
+      "EVENT",
+      "ELECT",
+      "ECG"
+    ],
+    "links": [
+      [
+        "LOOP",
+        "属于",
+        "EVENT",
+        "med_event:2"
+      ],
+      [
+        "EVENT",
+        "使用",
+        "ELECT",
+        "zh_ilr:2"
+      ],
+      [
+        "ELECT",
+        "用于检查",
+        "ECG",
+        "med_elect:1"
+      ]
+    ],
+    "expected": [
+      "med_event:2",
+      "zh_ilr:2",
+      "med_elect:1",
+      "medline:1"
+    ]
+  },
+  {
+    "case": "B15",
+    "question": "负荷超声心动图静息阶段使用的检查，采用的成像方式怎么理解？",
+    "nodes": [
+      "SECHO",
+      "ECHO",
+      "US"
+    ],
+    "links": [
+      [
+        "SECHO",
+        "静息阶段使用",
+        "ECHO",
+        "med_stress_echo:1"
+      ],
+      [
+        "ECHO",
+        "成像方式",
+        "US",
+        "zh_ultrasound:1"
+      ]
+    ],
+    "expected": [
+      "med_stress_echo:1",
+      "zh_ultrasound:1",
+      "zh_us:1"
+    ]
+  },
+  {
+    "case": "B16",
+    "question": "冠状动脉钙化扫描观察的血管，供血的器官承担体循环泵血的心腔是什么？",
+    "nodes": [
+      "CAC",
+      "COR",
+      "HEART",
+      "LV"
+    ],
+    "links": [
+      [
+        "CAC",
+        "可观察",
+        "COR",
+        "med_cct:2"
+      ],
+      [
+        "COR",
+        "供血器官",
+        "HEART",
+        "zh_qdu_cor:1"
+      ],
+      [
+        "HEART",
+        "主要体循环泵",
+        "LV",
+        "zh_gas:2"
+      ]
+    ],
+    "expected": [
+      "med_cct:2",
+      "zh_qdu_cor:1",
+      "zh_gas:2",
+      "zh_heart:2"
+    ]
+  },
+  {
+    "case": "B17",
+    "question": "冠状动脉造影能观察的血管，它供血的器官是指什么？",
+    "nodes": [
+      "CAG",
+      "COR",
+      "HEART"
+    ],
+    "links": [
+      [
+        "CAG",
+        "可观察",
+        "COR",
+        "med_cag:1"
+      ],
+      [
+        "COR",
+        "供血器官",
+        "HEART",
+        "zh_qdu_cor:1"
+      ]
+    ],
+    "expected": [
+      "med_cag:1",
+      "zh_qdu_cor:1",
+      "zh_gas:2"
+    ]
+  },
+  {
+    "case": "B18",
+    "question": "运动负荷试验监测的指标中，舒张时的读数是什么意思？",
+    "nodes": [
+      "EXT",
+      "BP",
+      "DBP"
+    ],
+    "links": [
+      [
+        "EXT",
+        "监测",
+        "BP",
+        "med_exercise:1"
+      ],
+      [
+        "BP",
+        "舒张读数",
+        "DBP",
+        "zh_pressure:1"
+      ]
+    ],
+    "expected": [
+      "med_exercise:1",
+      "zh_pressure:1",
+      "nhlbi_bp:4"
+    ]
+  },
+  {
+    "case": "B19",
+    "question": "核素负荷试验配合的检查记录电活动的器官，承担体循环泵血的心腔是什么？",
+    "nodes": [
+      "NUCLEAR",
+      "ECG",
+      "HEART",
+      "LV"
+    ],
+    "links": [
+      [
+        "NUCLEAR",
+        "配合检查",
+        "ECG",
+        "med_nuclear:2"
+      ],
+      [
+        "ECG",
+        "记录器官",
+        "HEART",
+        "zh_ecg:1"
+      ],
+      [
+        "HEART",
+        "主要体循环泵",
+        "LV",
+        "zh_gas:2"
+      ]
+    ],
+    "expected": [
+      "med_nuclear:2",
+      "zh_ecg:1",
+      "zh_gas:2",
+      "zh_heart:2"
+    ]
+  },
+  {
+    "case": "B20",
+    "question": "二尖瓣的瓣后心腔泵入的动脉，分出的供心血管指什么？",
+    "nodes": [
+      "MV",
+      "LV",
+      "AORTA",
+      "COR"
+    ],
+    "links": [
+      [
+        "MV",
+        "瓣后心腔",
+        "LV",
+        "zh_valves:2"
+      ],
+      [
+        "LV",
+        "泵入动脉",
+        "AORTA",
+        "zh_heart:2"
+      ],
+      [
+        "AORTA",
+        "分出冠脉",
+        "COR",
+        "zh_cad:1"
+      ]
+    ],
+    "expected": [
+      "zh_valves:2",
+      "zh_heart:2",
+      "zh_cad:1",
+      "med_cad:2"
+    ]
+  },
+  {
+    "case": "B21",
+    "question": "肺动脉瓣的瓣前心腔射血进入的动脉，送达的器官是什么？",
+    "nodes": [
+      "PV",
+      "RV",
+      "PULM",
+      "LUNG"
+    ],
+    "links": [
+      [
+        "PV",
+        "瓣前心腔",
+        "RV",
+        "zh_valves:3"
+      ],
+      [
+        "RV",
+        "泵入动脉",
+        "PULM",
+        "zh_heart:1"
+      ],
+      [
+        "PULM",
+        "输往",
+        "LUNG",
+        "zh_defects:2"
+      ]
+    ],
+    "expected": [
+      "zh_valves:3",
+      "zh_heart:1",
+      "zh_defects:2",
+      "zh_lung:1"
+    ]
+  },
+  {
+    "case": "B22",
+    "question": "主动脉瓣邻接的血管分出的供心血管，供血的器官是什么意思？",
+    "nodes": [
+      "AVALVE",
+      "AORTA",
+      "COR",
+      "HEART"
+    ],
+    "links": [
+      [
+        "AVALVE",
+        "邻接血管",
+        "AORTA",
+        "nhlbi_flow:4"
+      ],
+      [
+        "AORTA",
+        "分出冠脉",
+        "COR",
+        "zh_cad:1"
+      ],
+      [
+        "COR",
+        "供血器官",
+        "HEART",
+        "zh_qdu_cor:1"
+      ]
+    ],
+    "expected": [
+      "nhlbi_flow:4",
+      "zh_cad:1",
+      "zh_qdu_cor:1",
+      "zh_gas:2"
+    ]
+  },
+  {
+    "case": "B23",
+    "question": "三尖瓣反流涉及的瓣膜，按正常血流看瓣前心腔属于的类别是什么？",
+    "nodes": [
+      "TR",
+      "TV",
+      "RA",
+      "ATRIA"
+    ],
+    "links": [
+      [
+        "TR",
+        "涉及瓣膜",
+        "TV",
+        "med_tr:1"
+      ],
+      [
+        "TV",
+        "瓣前心腔",
+        "RA",
+        "zh_valves:1"
+      ],
+      [
+        "RA",
+        "属于",
+        "ATRIA",
+        "zh_chambers:1"
+      ]
+    ],
+    "expected": [
+      "med_tr:1",
+      "zh_valves:1",
+      "zh_chambers:1",
+      "nhlbi_chambers:1"
+    ]
+  },
+  {
+    "case": "B24",
+    "question": "二尖瓣反流受影响的瓣膜，正常血流通过后的心腔怎么定义？",
+    "nodes": [
+      "MR",
+      "MV",
+      "LV"
+    ],
+    "links": [
+      [
+        "MR",
+        "涉及瓣膜",
+        "MV",
+        "med_mr:1"
+      ],
+      [
+        "MV",
+        "瓣后心腔",
+        "LV",
+        "zh_valves:2"
+      ]
+    ],
+    "expected": [
+      "med_mr:1",
+      "zh_valves:2",
+      "zh_heart:2"
+    ]
+  },
+  {
+    "case": "B25",
+    "question": "冠状动脉疾病涉及的血管，它供血的器官是什么？",
+    "nodes": [
+      "CAD",
+      "COR",
+      "HEART"
+    ],
+    "links": [
+      [
+        "CAD",
+        "涉及血管",
+        "COR",
+        "med_cad:1"
+      ],
+      [
+        "COR",
+        "供血器官",
+        "HEART",
+        "zh_qdu_cor:1"
+      ]
+    ],
+    "expected": [
+      "med_cad:1",
+      "zh_qdu_cor:1",
+      "zh_gas:2"
+    ]
+  },
+  {
+    "case": "B26",
+    "question": "二尖瓣狭窄涉及的瓣膜，其瓣后心腔泵入的动脉指什么？",
+    "nodes": [
+      "MS",
+      "MV",
+      "LV",
+      "AORTA"
+    ],
+    "links": [
+      [
+        "MS",
+        "涉及瓣膜",
+        "MV",
+        "med_ms:1"
+      ],
+      [
+        "MV",
+        "瓣后心腔",
+        "LV",
+        "zh_valves:2"
+      ],
+      [
+        "LV",
+        "泵入动脉",
+        "AORTA",
+        "zh_heart:2"
+      ]
+    ],
+    "expected": [
+      "med_ms:1",
+      "zh_valves:2",
+      "zh_heart:2",
+      "med_as:2"
+    ]
+  },
+  {
+    "case": "B27",
+    "question": "主动脉瓣狭窄受影响的瓣膜相邻的血管一般分出哪些给心脏供血的血管？",
+    "nodes": [
+      "ASV",
+      "AVALVE",
+      "AORTA",
+      "COR"
+    ],
+    "links": [
+      [
+        "ASV",
+        "涉及瓣膜",
+        "AVALVE",
+        "med_as:1"
+      ],
+      [
+        "AVALVE",
+        "邻接血管",
+        "AORTA",
+        "nhlbi_flow:4"
+      ],
+      [
+        "AORTA",
+        "分出冠脉",
+        "COR",
+        "zh_cad:1"
+      ]
+    ],
+    "expected": [
+      "med_as:1",
+      "nhlbi_flow:4",
+      "zh_cad:1",
+      "med_cad:2"
+    ]
+  },
+  {
+    "case": "B28",
+    "question": "肺动脉瓣狭窄涉及的瓣膜，血流通过前的心腔射血进入的动脉是什么？",
+    "nodes": [
+      "HP_0001642",
+      "PV",
+      "RV",
+      "PULM"
+    ],
+    "links": [
+      [
+        "HP_0001642",
+        "涉及瓣膜",
+        "PV",
+        "zh_ps:1"
+      ],
+      [
+        "PV",
+        "瓣前心腔",
+        "RV",
+        "zh_valves:3"
+      ],
+      [
+        "RV",
+        "泵入动脉",
+        "PULM",
+        "zh_heart:1"
+      ]
+    ],
+    "expected": [
+      "zh_ps:1",
+      "zh_valves:3",
+      "zh_heart:1",
+      "zh_defects:2"
+    ]
+  },
+  {
+    "case": "B29",
+    "question": "主动脉瓣反流受影响的瓣膜邻接的血管，分出的供心血管是什么？",
+    "nodes": [
+      "HP_0001659",
+      "AVALVE",
+      "AORTA",
+      "COR"
+    ],
+    "links": [
+      [
+        "HP_0001659",
+        "涉及瓣膜",
+        "AVALVE",
+        "zh_ar:1"
+      ],
+      [
+        "AVALVE",
+        "邻接血管",
+        "AORTA",
+        "nhlbi_flow:4"
+      ],
+      [
+        "AORTA",
+        "分出冠脉",
+        "COR",
+        "zh_cad:1"
+      ]
+    ],
+    "expected": [
+      "zh_ar:1",
+      "nhlbi_flow:4",
+      "zh_cad:1",
+      "med_cad:2"
+    ]
+  },
+  {
+    "case": "B30",
+    "question": "三尖瓣闭锁涉及的瓣膜按正常结构看，瓣前的心腔所属的类别是什么？",
+    "nodes": [
+      "HP_0011662",
+      "TV",
+      "RA",
+      "ATRIA"
+    ],
+    "links": [
+      [
+        "HP_0011662",
+        "涉及瓣膜",
+        "TV",
+        "zh_ta:1"
+      ],
+      [
+        "TV",
+        "瓣前心腔",
+        "RA",
+        "zh_valves:1"
+      ],
+      [
+        "RA",
+        "属于",
+        "ATRIA",
+        "zh_chambers:1"
+      ]
+    ],
+    "expected": [
+      "zh_ta:1",
+      "zh_valves:1",
+      "zh_chambers:1",
+      "nhlbi_chambers:1"
+    ]
+  },
+  {
+    "case": "B31",
+    "question": "二叶主动脉瓣涉及的瓣膜，邻接的血管指什么？请分步说明。",
+    "nodes": [
+      "HP_0001647",
+      "AVALVE",
+      "AORTA"
+    ],
+    "links": [
+      [
+        "HP_0001647",
+        "涉及瓣膜",
+        "AVALVE",
+        "zh_defects:1"
+      ],
+      [
+        "AVALVE",
+        "邻接血管",
+        "AORTA",
+        "nhlbi_flow:4"
+      ]
+    ],
+    "expected": [
+      "zh_defects:1",
+      "nhlbi_flow:4",
+      "med_as:2"
+    ]
+  },
+  {
+    "case": "B32",
+    "question": "主动脉缩窄涉及的血管发出的供心血管怎么理解？",
+    "nodes": [
+      "HP_0001680",
+      "AORTA",
+      "COR"
+    ],
+    "links": [
+      [
+        "HP_0001680",
+        "涉及血管",
+        "AORTA",
+        "zh_coa:1"
+      ],
+      [
+        "AORTA",
+        "分出冠脉",
+        "COR",
+        "zh_cad:1"
+      ]
+    ],
+    "expected": [
+      "zh_coa:1",
+      "zh_cad:1",
+      "med_cad:2"
+    ]
+  },
+  {
+    "case": "B33",
+    "question": "动脉导管未闭连接的体循环动脉，发出的供心血管所供血的器官是什么？",
+    "nodes": [
+      "HP_0001643",
+      "AORTA",
+      "COR",
+      "HEART"
+    ],
+    "links": [
+      [
+        "HP_0001643",
+        "连接体循环动脉",
+        "AORTA",
+        "zh_pda:1"
+      ],
+      [
+        "AORTA",
+        "分出冠脉",
+        "COR",
+        "zh_cad:1"
+      ],
+      [
+        "COR",
+        "供血器官",
+        "HEART",
+        "zh_qdu_cor:1"
+      ]
+    ],
+    "expected": [
+      "zh_pda:1",
+      "zh_cad:1",
+      "zh_qdu_cor:1",
+      "zh_gas:2"
+    ]
+  },
+  {
+    "case": "B34",
+    "question": "房间隔缺损增加负荷的下部心腔，泵入的动脉送血到的器官指什么？",
+    "nodes": [
+      "HP_0001631",
+      "RV",
+      "PULM",
+      "LUNG"
+    ],
+    "links": [
+      [
+        "HP_0001631",
+        "增加负荷的下腔",
+        "RV",
+        "zh_asd:1"
+      ],
+      [
+        "RV",
+        "泵入动脉",
+        "PULM",
+        "zh_heart:1"
+      ],
+      [
+        "PULM",
+        "输往",
+        "LUNG",
+        "zh_defects:2"
+      ]
+    ],
+    "expected": [
+      "zh_asd:1",
+      "zh_heart:1",
+      "zh_defects:2",
+      "zh_lung:1"
+    ]
+  },
+  {
+    "case": "B35",
+    "question": "右心室泵入的动脉把血液送到哪个器官？",
+    "nodes": [
+      "RV",
+      "PULM",
+      "LUNG"
+    ],
+    "links": [
+      [
+        "RV",
+        "泵入动脉",
+        "PULM",
+        "zh_heart:1"
+      ],
+      [
+        "PULM",
+        "输往",
+        "LUNG",
+        "zh_defects:2"
+      ]
+    ],
+    "expected": [
+      "zh_heart:1",
+      "zh_defects:2",
+      "zh_lung:1"
+    ]
+  },
+  {
+    "case": "B36",
+    "question": "左心室射血进入的动脉分出的供心血管，供血的器官是什么意思？",
+    "nodes": [
+      "LV",
+      "AORTA",
+      "COR",
+      "HEART"
+    ],
+    "links": [
+      [
+        "LV",
+        "泵入动脉",
+        "AORTA",
+        "zh_heart:2"
+      ],
+      [
+        "AORTA",
+        "分出冠脉",
+        "COR",
+        "zh_cad:1"
+      ],
+      [
+        "COR",
+        "供血器官",
+        "HEART",
+        "zh_qdu_cor:1"
+      ]
+    ],
+    "expected": [
+      "zh_heart:2",
+      "zh_cad:1",
+      "zh_qdu_cor:1",
+      "zh_gas:2"
+    ]
+  },
+  {
+    "case": "B37",
+    "question": "第二心音通常先关闭的瓣膜，邻接的血管发出的供心血管是什么？",
+    "nodes": [
+      "SOUND2",
+      "AVALVE",
+      "AORTA",
+      "COR"
+    ],
+    "links": [
+      [
+        "SOUND2",
+        "通常先关闭",
+        "AVALVE",
+        "zh_sounds:2"
+      ],
+      [
+        "AVALVE",
+        "邻接血管",
+        "AORTA",
+        "nhlbi_flow:4"
+      ],
+      [
+        "AORTA",
+        "分出冠脉",
+        "COR",
+        "zh_cad:1"
+      ]
+    ],
+    "expected": [
+      "zh_sounds:2",
+      "nhlbi_flow:4",
+      "zh_cad:1",
+      "med_cad:2"
+    ]
+  },
+  {
+    "case": "B38",
+    "question": "白大衣高血压涉及的指标在舒张时的读数怎样定义？",
+    "nodes": [
+      "WHITE",
+      "BP",
+      "DBP"
+    ],
+    "links": [
+      [
+        "WHITE",
+        "涉及指标",
+        "BP",
+        "zh_htn:1"
+      ],
+      [
+        "BP",
+        "舒张读数",
+        "DBP",
+        "zh_pressure:1"
+      ]
+    ],
+    "expected": [
+      "zh_htn:1",
+      "zh_pressure:1",
+      "nhlbi_bp:4"
+    ]
+  },
+  {
+    "case": "B39",
+    "question": "隐匿性高血压的动态监测方法，具体监测的参数怎么理解？",
+    "nodes": [
+      "MASK",
+      "ABPM",
+      "BP"
+    ],
+    "links": [
+      [
+        "MASK",
+        "动态监测方法",
+        "ABPM",
+        "zh_htn:3"
+      ],
+      [
+        "ABPM",
+        "监测",
+        "BP",
+        "zh_abpm:1"
+      ]
+    ],
+    "expected": [
+      "zh_htn:3",
+      "zh_abpm:1",
+      "nhlbi_bp:1"
+    ]
+  },
+  {
+    "case": "B40",
+    "question": "动态血压监测所监测的指标中，舒张时的读数如何定义？",
+    "nodes": [
+      "ABPM",
+      "BP",
+      "DBP"
+    ],
+    "links": [
+      [
+        "ABPM",
+        "监测",
+        "BP",
+        "zh_abpm:1"
+      ],
+      [
+        "BP",
+        "舒张读数",
+        "DBP",
+        "zh_pressure:1"
+      ]
+    ],
+    "expected": [
+      "zh_abpm:1",
+      "zh_pressure:1",
+      "nhlbi_bp:4"
+    ]
+  },
+  {
+    "case": "B41",
+    "question": "冠状动脉CT血管造影可评估的缺血性疾病，涉及的血管供血的器官是什么？",
+    "nodes": [
+      "CTA",
+      "CAD",
+      "COR",
+      "HEART"
+    ],
+    "links": [
+      [
+        "CTA",
+        "可评估疾病",
+        "CAD",
+        "zh_btch_ct:1"
+      ],
+      [
+        "CAD",
+        "涉及血管",
+        "COR",
+        "med_cad:1"
+      ],
+      [
+        "COR",
+        "供血器官",
+        "HEART",
+        "zh_qdu_cor:1"
+      ]
+    ],
+    "expected": [
+      "zh_btch_ct:1",
+      "med_cad:1",
+      "zh_qdu_cor:1",
+      "zh_gas:2"
+    ]
+  },
+  {
+    "case": "B42",
+    "question": "心包炎累及的组织包裹的器官，承担体循环泵血的心腔是什么？",
+    "nodes": [
+      "HP_0001701",
+      "SAC",
+      "HEART",
+      "LV"
+    ],
+    "links": [
+      [
+        "HP_0001701",
+        "累及组织",
+        "SAC",
+        "zh_pericard:1"
+      ],
+      [
+        "SAC",
+        "包裹器官",
+        "HEART",
+        "zh_sac:1"
+      ],
+      [
+        "HEART",
+        "主要体循环泵",
+        "LV",
+        "zh_gas:2"
+      ]
+    ],
+    "expected": [
+      "zh_pericard:1",
+      "zh_sac:1",
+      "zh_gas:2",
+      "zh_heart:2"
+    ]
+  },
+  {
+    "case": "B43",
+    "question": "肺部的回心血管回流进入的心腔，所属的类别指什么？",
+    "nodes": [
+      "LUNG",
+      "PVEIN",
+      "LA",
+      "ATRIA"
+    ],
+    "links": [
+      [
+        "LUNG",
+        "回心血管",
+        "PVEIN",
+        "zh_gas:1"
+      ],
+      [
+        "PVEIN",
+        "回流入",
+        "LA",
+        "zh_defects:3"
+      ],
+      [
+        "LA",
+        "属于",
+        "ATRIA",
+        "zh_chambers:2"
+      ]
+    ],
+    "expected": [
+      "zh_gas:1",
+      "zh_defects:3",
+      "zh_chambers:2",
+      "nhlbi_chambers:1"
+    ]
+  },
+  {
+    "case": "B44",
+    "question": "一度房室传导阻滞延长的间期，其起点所在波形反映电活动的心腔是什么？",
+    "nodes": [
+      "HP_0011705",
+      "PR",
+      "PW",
+      "ATRIA"
+    ],
+    "links": [
+      [
+        "HP_0011705",
+        "延长间期",
+        "PR",
+        "zh_avb:2"
+      ],
+      [
+        "PR",
+        "起点位于",
+        "PW",
+        "lit_pr:1"
+      ],
+      [
+        "PW",
+        "反映电活动的部位",
+        "ATRIA",
+        "medline:2"
+      ]
+    ],
+    "expected": [
+      "zh_avb:2",
+      "lit_pr:1",
+      "medline:2",
+      "nhlbi_chambers:1"
+    ]
+  },
+  {
+    "case": "B45",
+    "question": "人工心脏起搏器可替代的天然起搏组织，所在的上部心腔归入哪一类心腔？",
+    "nodes": [
+      "PACER",
+      "SA_NODE",
+      "RA",
+      "ATRIA"
+    ],
+    "links": [
+      [
+        "PACER",
+        "替代起搏功能",
+        "SA_NODE",
+        "zh_pacer:1"
+      ],
+      [
+        "SA_NODE",
+        "所在上腔",
+        "RA",
+        "zh_conduction:1"
+      ],
+      [
+        "RA",
+        "属于",
+        "ATRIA",
+        "zh_chambers:1"
+      ]
+    ],
+    "expected": [
+      "zh_pacer:1",
+      "zh_conduction:1",
+      "zh_chambers:1",
+      "nhlbi_chambers:1"
+    ]
+  },
+  {
+    "case": "B46",
+    "question": "右束支传至的心腔泵入的动脉，送达的器官是什么？",
+    "nodes": [
+      "RBB",
+      "RV",
+      "PULM",
+      "LUNG"
+    ],
+    "links": [
+      [
+        "RBB",
+        "传至心腔",
+        "RV",
+        "zh_bundle:2"
+      ],
+      [
+        "RV",
+        "泵入动脉",
+        "PULM",
+        "zh_heart:1"
+      ],
+      [
+        "PULM",
+        "输往",
+        "LUNG",
+        "zh_defects:2"
+      ]
+    ],
+    "expected": [
+      "zh_bundle:2",
+      "zh_heart:1",
+      "zh_defects:2",
+      "zh_lung:1"
+    ]
+  },
+  {
+    "case": "B47",
+    "question": "平板运动试验所属类别监测的指标，收缩时的读数是什么意思？",
+    "nodes": [
+      "TREAD",
+      "EXT",
+      "BP",
+      "SBP"
+    ],
+    "links": [
+      [
+        "TREAD",
+        "属于",
+        "EXT",
+        "zh_tread:1"
+      ],
+      [
+        "EXT",
+        "监测",
+        "BP",
+        "med_exercise:1"
+      ],
+      [
+        "BP",
+        "收缩读数",
+        "SBP",
+        "zh_pressure:1"
+      ]
+    ],
+    "expected": [
+      "zh_tread:1",
+      "med_exercise:1",
+      "zh_pressure:1",
+      "nhlbi_bp:3"
+    ]
+  },
+  {
+    "case": "B48",
+    "question": "心内超声心动图所属的类别采用的成像方式如何定义？",
+    "nodes": [
+      "ICE",
+      "ECHO",
+      "US"
+    ],
+    "links": [
+      [
+        "ICE",
+        "属于",
+        "ECHO",
+        "zh_echo:3"
+      ],
+      [
+        "ECHO",
+        "成像方式",
+        "US",
+        "zh_ultrasound:1"
+      ]
+    ],
+    "expected": [
+      "zh_echo:3",
+      "zh_ultrasound:1",
+      "zh_us:1"
+    ]
+  }
+]

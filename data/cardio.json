@@ -1,0 +1,1891 @@
+[
+  {
+    "source": "med_echo",
+    "title": "Echocardiogram",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/ency/article/003869.htm",
+    "entities": [
+      {
+        "id": "ECHO",
+        "name": "超声心动图",
+        "kind": "检查",
+        "aliases": [
+          "心脏彩超",
+          "心脏超声",
+          "echocardiogram",
+          "Echo"
+        ]
+      },
+      {
+        "id": "VALVE",
+        "name": "心脏瓣膜",
+        "kind": "心脏结构",
+        "aliases": [
+          "心瓣膜",
+          "heart valve"
+        ]
+      },
+      {
+        "id": "DOPPLER",
+        "name": "多普勒超声心动图",
+        "kind": "检查",
+        "aliases": [
+          "多普勒心脏超声",
+          "Doppler echocardiogram"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Echocardiogram",
+        "excerpt": "uses sound waves to create pictures of the heart … shows the heart valves",
+        "summary": "超声心动图用声波形成心脏图像，可以观察心脏瓣膜等结构。",
+        "terms": [
+          "超声心动图",
+          "声波",
+          "心脏图像",
+          "瓣膜"
+        ],
+        "entities": [
+          "ECHO",
+          "VALVE"
+        ],
+        "relations": [
+          {
+            "subject": "ECHO",
+            "predicate": "可观察",
+            "object": "VALVE"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "How the Test is Performed",
+        "excerpt": "A Doppler echocardiogram evaluates the motion of blood through the heart",
+        "summary": "多普勒超声心动图是一种用于评估心脏内血液流动情况的超声心动图。",
+        "terms": [
+          "多普勒超声心动图",
+          "血流",
+          "声波"
+        ],
+        "entities": [
+          "DOPPLER",
+          "ECHO"
+        ],
+        "relations": [
+          {
+            "subject": "DOPPLER",
+            "predicate": "属于",
+            "object": "ECHO"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_stress_echo",
+    "title": "Stress echocardiography",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/ency/article/007150.htm",
+    "entities": [
+      {
+        "id": "SECHO",
+        "name": "负荷超声心动图",
+        "kind": "检查",
+        "aliases": [
+          "负荷心脏超声",
+          "stress echocardiography",
+          "stress echo"
+        ]
+      },
+      {
+        "id": "ECHO",
+        "name": "超声心动图",
+        "kind": "检查",
+        "aliases": [
+          "心脏彩超",
+          "心脏超声",
+          "echocardiogram",
+          "Echo"
+        ]
+      },
+      {
+        "id": "BP",
+        "name": "血压",
+        "kind": "测量指标",
+        "aliases": [
+          "动脉血压",
+          "blood pressure",
+          "BP"
+        ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Stress echocardiography",
+        "excerpt": "uses ultrasound imaging … A resting echocardiogram will be done first",
+        "summary": "负荷超声心动图使用超声成像评估心脏在负荷下的泵血功能。运动负荷检查会先做静息超声心动图。",
+        "terms": [
+          "负荷超声心动图",
+          "泵血",
+          "运动"
+        ],
+        "entities": [
+          "SECHO",
+          "ECHO"
+        ],
+        "relations": [
+          {
+            "subject": "SECHO",
+            "predicate": "静息阶段使用",
+            "object": "ECHO"
+          }
+        ]
+      },
+      {
+        "kind": "context",
+        "section": "How the Test is Performed",
+        "excerpt": "blood pressure and heart rhythm (electrocardiogram or ECG) will be monitored",
+        "summary": "负荷超声心动图检查过程中还会监测血压，并使用心电图监测心律。",
+        "terms": [
+          "负荷超声心动图",
+          "心律",
+          "监测"
+        ],
+        "entities": [
+          "SECHO",
+          "BP",
+          "ECG"
+        ],
+        "relations": [
+          {
+            "subject": "SECHO",
+            "predicate": "监测",
+            "object": "BP"
+          },
+          {
+            "subject": "SECHO",
+            "predicate": "配合检查",
+            "object": "ECG"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_cmr",
+    "title": "Heart MRI",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/ency/article/003795.htm",
+    "entities": [
+      {
+        "id": "CMR",
+        "name": "心脏磁共振",
+        "kind": "检查",
+        "aliases": [
+          "CMR",
+          "心脏MRI",
+          "心脏磁共振成像",
+          "cardiac MRI",
+          "heart MRI"
+        ]
+      },
+      {
+        "id": "CCT",
+        "name": "心脏CT",
+        "kind": "检查",
+        "aliases": [
+          "心脏计算机断层扫描",
+          "cardiac CT",
+          "heart CT"
+        ]
+      },
+      {
+        "id": "ECHO",
+        "name": "超声心动图",
+        "kind": "检查",
+        "aliases": [
+          "心脏彩超",
+          "心脏超声",
+          "echocardiogram",
+          "Echo"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Heart MRI · Why the Test is Performed",
+        "excerpt": "uses powerful magnets and radio waves … more information is needed after you have had an echocardiogram or heart CT scan",
+        "summary": "心脏磁共振利用强磁场和无线电波生成心脏图像。在超声心动图或心脏CT检查后仍需更多信息时，可能补充心脏磁共振检查。",
+        "terms": [
+          "心脏磁共振",
+          "磁场",
+          "无线电波"
+        ],
+        "entities": [
+          "CMR",
+          "CCT",
+          "ECHO"
+        ],
+        "relations": [
+          {
+            "subject": "CMR",
+            "predicate": "可作为其补充",
+            "object": "CCT"
+          },
+          {
+            "subject": "CMR",
+            "predicate": "可作为其补充",
+            "object": "ECHO"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_cct",
+    "title": "Heart CT scan",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/ency/article/007344.htm",
+    "entities": [
+      {
+        "id": "CCT",
+        "name": "心脏CT",
+        "kind": "检查",
+        "aliases": [
+          "心脏计算机断层扫描",
+          "cardiac CT",
+          "heart CT"
+        ]
+      },
+      {
+        "id": "ELECT",
+        "name": "电极片",
+        "kind": "记录器材",
+        "aliases": []
+      },
+      {
+        "id": "CAC",
+        "name": "冠状动脉钙化扫描",
+        "kind": "检查",
+        "aliases": [
+          "冠脉钙化扫描",
+          "coronary calcium scan"
+        ]
+      },
+      {
+        "id": "COR",
+        "name": "冠状动脉",
+        "kind": "血管",
+        "aliases": [
+          "冠脉",
+          "coronary arteries"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Heart CT scan · How the Test is Performed",
+        "excerpt": "uses x-rays to create detailed pictures … Small patches, called electrodes are put on your chest",
+        "summary": "心脏CT利用X射线生成心脏及其血管的图像。检查中可用胸部电极片记录心脏电活动。",
+        "terms": [
+          "心脏CT",
+          "X射线",
+          "电活动"
+        ],
+        "entities": [
+          "CCT",
+          "ELECT"
+        ],
+        "relations": [
+          {
+            "subject": "CCT",
+            "predicate": "使用",
+            "object": "ELECT"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Heart CT scan",
+        "excerpt": "coronary calcium scan … buildup of calcium in your heart arteries",
+        "summary": "冠状动脉钙化扫描是一种心脏CT检查，用于查看冠状动脉有无钙质沉积。",
+        "terms": [
+          "冠状动脉钙化扫描",
+          "钙质沉积"
+        ],
+        "entities": [
+          "CAC",
+          "CCT",
+          "COR"
+        ],
+        "relations": [
+          {
+            "subject": "CAC",
+            "predicate": "属于",
+            "object": "CCT"
+          },
+          {
+            "subject": "CAC",
+            "predicate": "可观察",
+            "object": "COR"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_cag",
+    "title": "Coronary angiography",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/ency/article/003876.htm",
+    "entities": [
+      {
+        "id": "CAG",
+        "name": "冠状动脉造影",
+        "kind": "检查",
+        "aliases": [
+          "冠脉造影",
+          "CAG",
+          "coronary angiography"
+        ]
+      },
+      {
+        "id": "COR",
+        "name": "冠状动脉",
+        "kind": "血管",
+        "aliases": [
+          "冠脉",
+          "coronary arteries"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Coronary angiography",
+        "excerpt": "uses a special dye (contrast material) and x-rays to see how blood flows through the arteries in your heart",
+        "summary": "冠状动脉造影使用对比剂和X射线观察血液流经冠状动脉的情况。",
+        "terms": [
+          "冠状动脉造影",
+          "造影剂",
+          "对比剂",
+          "血流"
+        ],
+        "entities": [
+          "CAG",
+          "COR"
+        ],
+        "relations": [
+          {
+            "subject": "CAG",
+            "predicate": "可观察",
+            "object": "COR"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_exercise",
+    "title": "Exercise stress test",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/ency/article/003878.htm",
+    "entities": [
+      {
+        "id": "EXT",
+        "name": "运动负荷试验",
+        "kind": "检查",
+        "aliases": [
+          "运动应激试验",
+          "exercise stress test"
+        ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": []
+      },
+      {
+        "id": "BP",
+        "name": "血压",
+        "kind": "测量指标",
+        "aliases": [
+          "动脉血压",
+          "blood pressure",
+          "BP"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Exercise stress test · How the Test is Performed",
+        "excerpt": "measure the effect of exercise on your heart … measured with an electrocardiogram (ECG). Your blood pressure readings are also taken",
+        "summary": "运动负荷试验用于观察运动对心脏的影响。运动期间可用心电图记录心脏活动，同时测量血压。",
+        "terms": [
+          "运动负荷试验",
+          "运动",
+          "心脏活动"
+        ],
+        "entities": [
+          "EXT",
+          "ECG",
+          "BP"
+        ],
+        "relations": [
+          {
+            "subject": "EXT",
+            "predicate": "配合检查",
+            "object": "ECG"
+          },
+          {
+            "subject": "EXT",
+            "predicate": "监测",
+            "object": "BP"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_nuclear",
+    "title": "Nuclear stress test",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/ency/article/007201.htm",
+    "entities": [
+      {
+        "id": "NUCLEAR",
+        "name": "核素负荷试验",
+        "kind": "检查",
+        "aliases": [
+          "核医学负荷试验",
+          "nuclear stress test"
+        ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": []
+      },
+      {
+        "id": "BP",
+        "name": "血压",
+        "kind": "测量指标",
+        "aliases": [
+          "动脉血压",
+          "blood pressure",
+          "BP"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Nuclear stress test",
+        "excerpt": "uses radioactive material … blood flows into the heart muscle … at rest and during activity",
+        "summary": "核素负荷试验利用放射性示踪物比较静息与活动时心肌的血流情况。",
+        "terms": [
+          "核素负荷试验",
+          "血流",
+          "示踪物"
+        ],
+        "entities": [
+          "NUCLEAR"
+        ],
+        "relations": []
+      },
+      {
+        "kind": "context",
+        "section": "How the Test is Performed",
+        "excerpt": "blood pressure and heart rhythm (electrocardiogram - ECG)",
+        "summary": "核素负荷试验期间还会监测血压，使用心电图监测心律。",
+        "terms": [
+          "核素负荷试验",
+          "心律",
+          "监测"
+        ],
+        "entities": [
+          "NUCLEAR",
+          "ECG",
+          "BP"
+        ],
+        "relations": [
+          {
+            "subject": "NUCLEAR",
+            "predicate": "配合检查",
+            "object": "ECG"
+          },
+          {
+            "subject": "NUCLEAR",
+            "predicate": "监测",
+            "object": "BP"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_trop",
+    "title": "Troponin Test",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/lab-tests/troponin-test/",
+    "entities": [
+      {
+        "id": "TNT_TEST",
+        "name": "肌钙蛋白检测",
+        "kind": "检查",
+        "aliases": [
+          "肌钙蛋白检查",
+          "troponin test"
+        ]
+      },
+      {
+        "id": "TROP",
+        "name": "心肌肌钙蛋白",
+        "kind": "生物标志物",
+        "aliases": [
+          "肌钙蛋白",
+          "心脏肌钙蛋白",
+          "cTn",
+          "troponin"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "What is a troponin test?",
+        "excerpt": "measures the level of troponin in a sample of your blood",
+        "summary": "肌钙蛋白检测通过血液样本测量心肌肌钙蛋白的水平。",
+        "terms": [
+          "肌钙蛋白检测",
+          "血液样本"
+        ],
+        "entities": [
+          "TNT_TEST",
+          "TROP"
+        ],
+        "relations": [
+          {
+            "subject": "TNT_TEST",
+            "predicate": "检测指标",
+            "object": "TROP"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "What is a troponin test?",
+        "excerpt": "protein that's mostly found in the cells of your heart muscle.",
+        "summary": "心肌肌钙蛋白是主要存在于心肌细胞中的蛋白质。",
+        "terms": [
+          "心肌肌钙蛋白",
+          "心肌细胞",
+          "蛋白质"
+        ],
+        "entities": [
+          "TROP"
+        ],
+        "relations": []
+      }
+    ]
+  },
+  {
+    "source": "med_np",
+    "title": "Natriuretic Peptide Tests (BNP, NT-proBNP)",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/lab-tests/natriuretic-peptide-tests-bnp-nt-probnp/",
+    "entities": [
+      {
+        "id": "NP_TEST",
+        "name": "利钠肽检测",
+        "kind": "检查",
+        "aliases": [
+          "钠尿肽检测",
+          "natriuretic peptide test"
+        ]
+      },
+      {
+        "id": "NP",
+        "name": "利钠肽",
+        "kind": "生物标志物",
+        "aliases": [
+          "钠尿肽",
+          "natriuretic peptides"
+        ]
+      },
+      {
+        "id": "BNP",
+        "name": "B型利钠肽",
+        "kind": "生物标志物",
+        "aliases": [
+          "BNP",
+          "脑钠肽",
+          "B型钠尿肽"
+        ]
+      },
+      {
+        "id": "NTBNP",
+        "name": "N末端B型利钠肽原",
+        "kind": "生物标志物",
+        "aliases": [
+          "NT-proBNP",
+          "NTproBNP",
+          "氨基末端脑钠肽前体"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "What are natriuretic peptide tests?",
+        "excerpt": "tests measure the amount of these proteins",
+        "summary": "利钠肽检测通过血液样本测量利钠肽水平。",
+        "terms": [
+          "利钠肽检测",
+          "血液"
+        ],
+        "entities": [
+          "NP_TEST",
+          "NP"
+        ],
+        "relations": [
+          {
+            "subject": "NP_TEST",
+            "predicate": "检测指标",
+            "object": "NP"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "What are natriuretic peptide tests?",
+        "excerpt": "proteins that your heart and blood vessels make",
+        "summary": "利钠肽是心脏和血管产生的一组蛋白质。",
+        "terms": [
+          "利钠肽",
+          "蛋白质"
+        ],
+        "entities": [
+          "NP"
+        ],
+        "relations": []
+      },
+      {
+        "kind": "definition",
+        "section": "Two types of natriuretic peptides",
+        "excerpt": "Brain natriuretic peptide (BNP)",
+        "summary": "B型利钠肽也称脑钠肽，简称 BNP，是一种具有激素作用的利钠肽。",
+        "terms": [
+          "B型利钠肽",
+          "激素"
+        ],
+        "entities": [
+          "BNP",
+          "NP"
+        ],
+        "relations": [
+          {
+            "subject": "BNP",
+            "predicate": "属于",
+            "object": "NP"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Two types of natriuretic peptides",
+        "excerpt": "N-terminal pro b-type natriuretic peptide",
+        "summary": "NT-proBNP 是 N 末端 B 型利钠肽原，属于利钠肽检测可测的指标之一。",
+        "terms": [
+          "N末端B型利钠肽原",
+          "检测"
+        ],
+        "entities": [
+          "NTBNP",
+          "NP"
+        ],
+        "relations": [
+          {
+            "subject": "NTBNP",
+            "predicate": "属于",
+            "object": "NP"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_ox",
+    "title": "Pulse Oximetry",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/lab-tests/pulse-oximetry/",
+    "entities": [
+      {
+        "id": "OX",
+        "name": "脉搏血氧测定",
+        "kind": "检查",
+        "aliases": [
+          "脉搏血氧测量",
+          "pulse oximetry"
+        ]
+      },
+      {
+        "id": "METER",
+        "name": "脉搏血氧仪",
+        "kind": "设备",
+        "aliases": [
+          "指夹式血氧仪",
+          "血氧仪",
+          "pulse oximeter"
+        ]
+      },
+      {
+        "id": "HR",
+        "name": "心率",
+        "kind": "测量指标",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "What is pulse oximetry?",
+        "excerpt": "clip-like device called a pulse oximeter",
+        "summary": "脉搏血氧测定通过脉搏血氧仪估计血液中的氧水平。",
+        "terms": [
+          "脉搏血氧测定",
+          "氧水平"
+        ],
+        "entities": [
+          "OX",
+          "METER"
+        ],
+        "relations": [
+          {
+            "subject": "OX",
+            "predicate": "使用",
+            "object": "METER"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "What happens during pulse oximetry?",
+        "excerpt": "uses a special type of light … readout of your heart rate (pulse) and oxygen level",
+        "summary": "脉搏血氧仪是通过光信号估计血氧水平的小型设备，还可以显示心率。",
+        "terms": [
+          "脉搏血氧仪",
+          "血氧",
+          "光信号"
+        ],
+        "entities": [
+          "METER",
+          "HR"
+        ],
+        "relations": [
+          {
+            "subject": "METER",
+            "predicate": "监测",
+            "object": "HR"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_lipids",
+    "title": "Cholesterol Levels",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/lab-tests/cholesterol-levels/",
+    "entities": [
+      {
+        "id": "LIPIDS",
+        "name": "胆固醇检测",
+        "kind": "检查",
+        "aliases": [
+          "胆固醇检查",
+          "cholesterol test"
+        ]
+      },
+      {
+        "id": "CHOL",
+        "name": "胆固醇",
+        "kind": "血脂成分",
+        "aliases": [
+          "cholesterol"
+        ]
+      },
+      {
+        "id": "TG",
+        "name": "甘油三酯",
+        "kind": "血脂成分",
+        "aliases": [
+          "TG",
+          "甘油三脂",
+          "triglycerides"
+        ]
+      },
+      {
+        "id": "LDL",
+        "name": "低密度脂蛋白胆固醇",
+        "kind": "血脂成分",
+        "aliases": [
+          "LDL-C",
+          "LDL"
+        ]
+      },
+      {
+        "id": "HDL",
+        "name": "高密度脂蛋白胆固醇",
+        "kind": "血脂成分",
+        "aliases": [
+          "HDL-C",
+          "HDL"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "What is a cholesterol test?",
+        "excerpt": "amount of cholesterol and triglycerides",
+        "summary": "胆固醇检测通过血液样本了解胆固醇含量，检查项目还可以包括甘油三酯。",
+        "terms": [
+          "胆固醇检测",
+          "血液"
+        ],
+        "entities": [
+          "LIPIDS",
+          "CHOL",
+          "TG"
+        ],
+        "relations": [
+          {
+            "subject": "LIPIDS",
+            "predicate": "检测指标",
+            "object": "CHOL"
+          },
+          {
+            "subject": "LIPIDS",
+            "predicate": "还可检测",
+            "object": "TG"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "What is a cholesterol test?",
+        "excerpt": "Cholesterol is a waxy, fat-like substance",
+        "summary": "胆固醇是人体细胞和血液中存在的蜡样脂质。",
+        "terms": [
+          "胆固醇",
+          "脂质"
+        ],
+        "entities": [
+          "CHOL"
+        ],
+        "relations": []
+      },
+      {
+        "kind": "definition",
+        "section": "What is a cholesterol test?",
+        "excerpt": "LDL (low-density lipoprotein)",
+        "summary": "LDL-C 指低密度脂蛋白携带的胆固醇。",
+        "terms": [
+          "低密度脂蛋白胆固醇",
+          "低密度"
+        ],
+        "entities": [
+          "LDL",
+          "CHOL"
+        ],
+        "relations": [
+          {
+            "subject": "LDL",
+            "predicate": "属于",
+            "object": "CHOL"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "What is a cholesterol test?",
+        "excerpt": "HDL (high-density lipoprotein)",
+        "summary": "HDL-C 指高密度脂蛋白携带的胆固醇。",
+        "terms": [
+          "高密度脂蛋白胆固醇",
+          "高密度"
+        ],
+        "entities": [
+          "HDL",
+          "CHOL"
+        ],
+        "relations": [
+          {
+            "subject": "HDL",
+            "predicate": "属于",
+            "object": "CHOL"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_tg",
+    "title": "Triglycerides Test",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/lab-tests/triglycerides-test/",
+    "entities": [
+      {
+        "id": "TG_TEST",
+        "name": "甘油三酯检测",
+        "kind": "检查",
+        "aliases": [
+          "甘油三酯检查",
+          "triglycerides test"
+        ]
+      },
+      {
+        "id": "TG",
+        "name": "甘油三酯",
+        "kind": "血脂成分",
+        "aliases": [
+          "TG",
+          "甘油三脂",
+          "triglycerides"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "What is a triglycerides test?",
+        "excerpt": "measures the amount of a fat in your blood called triglycerides",
+        "summary": "甘油三酯检测用血液样本测量甘油三酯的含量。",
+        "terms": [
+          "甘油三酯检测",
+          "血液样本"
+        ],
+        "entities": [
+          "TG_TEST",
+          "TG"
+        ],
+        "relations": [
+          {
+            "subject": "TG_TEST",
+            "predicate": "检测指标",
+            "object": "TG"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "What is a triglycerides test?",
+        "excerpt": "Your body uses them for energy",
+        "summary": "甘油三酯是血液中的一种脂肪，人体可以用它提供能量。",
+        "terms": [
+          "甘油三酯",
+          "脂肪",
+          "能量"
+        ],
+        "entities": [
+          "TG"
+        ],
+        "relations": []
+      }
+    ]
+  },
+  {
+    "source": "med_stress",
+    "title": "Stress Tests",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/lab-tests/stress-tests/",
+    "entities": [
+      {
+        "id": "STRESS",
+        "name": "心脏负荷试验",
+        "kind": "检查",
+        "aliases": [
+          "心脏负荷测试",
+          "stress tests"
+        ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": []
+      },
+      {
+        "id": "EXT",
+        "name": "运动负荷试验",
+        "kind": "检查",
+        "aliases": [
+          "运动应激试验",
+          "exercise stress test"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "What are stress tests?",
+        "excerpt": "how well your heart works when under stress … monitor your heart using electrodes",
+        "summary": "心脏负荷试验用于观察心脏在负荷下的工作情况。许多此类检查会配合心电图监测。",
+        "terms": [
+          "心脏负荷试验",
+          "负荷",
+          "心脏功能"
+        ],
+        "entities": [
+          "STRESS",
+          "ECG"
+        ],
+        "relations": [
+          {
+            "subject": "STRESS",
+            "predicate": "配合检查",
+            "object": "ECG"
+          }
+        ]
+      },
+      {
+        "kind": "context",
+        "section": "What happens during a stress test?",
+        "excerpt": "most common type is an exercise stress test",
+        "summary": "运动负荷试验是心脏负荷试验的一种常见形式。",
+        "terms": [
+          "运动负荷试验",
+          "负荷"
+        ],
+        "entities": [
+          "EXT",
+          "STRESS"
+        ],
+        "relations": [
+          {
+            "subject": "EXT",
+            "predicate": "属于",
+            "object": "STRESS"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "nhlbi_flow",
+    "title": "How Blood Flows through the Heart",
+    "publisher": "美国国家心肺血液研究所 NHLBI",
+    "url": "https://www.nhlbi.nih.gov/health/heart/blood-flow",
+    "entities": [
+      {
+        "id": "TV",
+        "name": "三尖瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "tricuspid valve"
+        ]
+      },
+      {
+        "id": "ATRIA",
+        "name": "心房",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "VENT",
+        "name": "心室",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "MV",
+        "name": "二尖瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "mitral valve"
+        ]
+      },
+      {
+        "id": "PV",
+        "name": "肺动脉瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "pulmonary valve"
+        ]
+      },
+      {
+        "id": "AVALVE",
+        "name": "主动脉瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "aortic valve"
+        ]
+      },
+      {
+        "id": "AORTA",
+        "name": "主动脉",
+        "kind": "血管",
+        "aliases": [
+          "aorta"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Heart valves",
+        "excerpt": "separates the right atrium and right ventricle",
+        "summary": "三尖瓣是位于右心房与右心室之间的心脏瓣膜。",
+        "terms": [
+          "三尖瓣",
+          "位置",
+          "右心室",
+          "右心房"
+        ],
+        "entities": [
+          "TV",
+          "ATRIA",
+          "VENT"
+        ],
+        "relations": [
+          {
+            "subject": "TV",
+            "predicate": "邻接右心房",
+            "object": "ATRIA"
+          },
+          {
+            "subject": "TV",
+            "predicate": "邻接右心室",
+            "object": "VENT"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Heart valves",
+        "excerpt": "separates the left atrium and left ventricle",
+        "summary": "二尖瓣是位于左心房与左心室之间的心脏瓣膜。",
+        "terms": [
+          "二尖瓣",
+          "位置",
+          "左心室",
+          "左心房"
+        ],
+        "entities": [
+          "MV",
+          "ATRIA",
+          "VENT"
+        ],
+        "relations": [
+          {
+            "subject": "MV",
+            "predicate": "邻接左心房",
+            "object": "ATRIA"
+          },
+          {
+            "subject": "MV",
+            "predicate": "邻接左心室",
+            "object": "VENT"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Heart valves",
+        "excerpt": "right ventricle and the pulmonary artery",
+        "summary": "肺动脉瓣位于右心室与肺动脉之间。",
+        "terms": [
+          "肺动脉瓣",
+          "位置",
+          "肺动脉"
+        ],
+        "entities": [
+          "PV",
+          "VENT"
+        ],
+        "relations": [
+          {
+            "subject": "PV",
+            "predicate": "邻接右心室",
+            "object": "VENT"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Heart valves",
+        "excerpt": "left ventricle and aorta",
+        "summary": "主动脉瓣位于左心室与主动脉之间。",
+        "terms": [
+          "主动脉瓣",
+          "位置",
+          "左心室"
+        ],
+        "entities": [
+          "AVALVE",
+          "VENT",
+          "AORTA"
+        ],
+        "relations": [
+          {
+            "subject": "AVALVE",
+            "predicate": "邻接左心室",
+            "object": "VENT"
+          },
+          {
+            "subject": "AVALVE",
+            "predicate": "邻接血管",
+            "object": "AORTA"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_tr",
+    "title": "Tricuspid regurgitation",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/ency/article/000169.htm",
+    "entities": [
+      {
+        "id": "TR",
+        "name": "三尖瓣反流",
+        "kind": "心脏瓣膜病",
+        "aliases": [
+          "三尖瓣关闭不全",
+          "tricuspid regurgitation"
+        ]
+      },
+      {
+        "id": "TV",
+        "name": "三尖瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "tricuspid valve"
+        ]
+      },
+      {
+        "id": "ATRIA",
+        "name": "心房",
+        "kind": "心脏结构",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Tricuspid regurgitation",
+        "excerpt": "Tricuspid regurgitation is a disorder in which this valve does not close tight enough … blood to flow backward into the right atrium",
+        "summary": "三尖瓣反流指三尖瓣关闭不严，右心室收缩时血液可经该瓣膜反流至右心房。",
+        "terms": [
+          "三尖瓣反流",
+          "右心房",
+          "反流"
+        ],
+        "entities": [
+          "TR",
+          "TV",
+          "ATRIA"
+        ],
+        "relations": [
+          {
+            "subject": "TR",
+            "predicate": "涉及瓣膜",
+            "object": "TV"
+          },
+          {
+            "subject": "TR",
+            "predicate": "可反流至右心房",
+            "object": "ATRIA"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_mr",
+    "title": "Mitral valve regurgitation",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/ency/article/000176.htm",
+    "entities": [
+      {
+        "id": "MR",
+        "name": "二尖瓣反流",
+        "kind": "心脏瓣膜病",
+        "aliases": [
+          "二尖瓣关闭不全",
+          "mitral regurgitation"
+        ]
+      },
+      {
+        "id": "MV",
+        "name": "二尖瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "mitral valve"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Mitral valve regurgitation",
+        "excerpt": "Mitral regurgitation is a disorder in which the mitral valve on the left side of the heart does not close properly.",
+        "summary": "二尖瓣反流与二尖瓣关闭不全有关，瓣膜不能完全闭合时可发生血液反流。",
+        "terms": [
+          "二尖瓣反流",
+          "反流"
+        ],
+        "entities": [
+          "MR",
+          "MV"
+        ],
+        "relations": [
+          {
+            "subject": "MR",
+            "predicate": "涉及瓣膜",
+            "object": "MV"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_cad",
+    "title": "Coronary Artery Disease",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/coronaryarterydisease.html",
+    "entities": [
+      {
+        "id": "CAD",
+        "name": "冠状动脉疾病",
+        "kind": "疾病",
+        "aliases": [
+          "冠心病",
+          "CAD",
+          "coronary artery disease"
+        ]
+      },
+      {
+        "id": "COR",
+        "name": "冠状动脉",
+        "kind": "血管",
+        "aliases": [
+          "冠脉",
+          "coronary arteries"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "What is coronary artery disease?",
+        "excerpt": "CAD affects the coronary arteries … damaged or diseased",
+        "summary": "冠状动脉疾病指冠状动脉受损或发生病变，可能影响心脏获取所需血液。",
+        "terms": [
+          "冠状动脉疾病",
+          "心脏供血"
+        ],
+        "entities": [
+          "CAD",
+          "COR"
+        ],
+        "relations": [
+          {
+            "subject": "CAD",
+            "predicate": "涉及血管",
+            "object": "COR"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "What is coronary artery disease?",
+        "excerpt": "blood vessels that carry blood and oxygen to your heart muscle",
+        "summary": "冠状动脉是为心肌输送血液和氧气的血管。",
+        "terms": [
+          "冠状动脉",
+          "心肌",
+          "供血"
+        ],
+        "entities": [
+          "COR"
+        ],
+        "relations": []
+      }
+    ]
+  },
+  {
+    "source": "med_eps",
+    "title": "Intracardiac electrophysiology study (EPS)",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/ency/article/003867.htm",
+    "entities": [
+      {
+        "id": "EPS",
+        "name": "心内电生理检查",
+        "kind": "检查",
+        "aliases": [
+          "心脏电生理检查",
+          "EPS"
+        ]
+      },
+      {
+        "id": "ARR",
+        "name": "心律失常",
+        "kind": "心律术语",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Intracardiac electrophysiology study",
+        "excerpt": "Intracardiac electrophysiology study (EPS) is a test … evaluate abnormal heartbeats or heart rhythms",
+        "summary": "心内电生理检查用于观察心脏电信号的工作情况，评估心律失常。",
+        "terms": [
+          "心内电生理检查",
+          "电信号",
+          "节律"
+        ],
+        "entities": [
+          "EPS",
+          "ARR"
+        ],
+        "relations": [
+          {
+            "subject": "EPS",
+            "predicate": "用于评估",
+            "object": "ARR"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "nhlbi_bp",
+    "title": "What Is High Blood Pressure?",
+    "publisher": "美国国家心肺血液研究所 NHLBI",
+    "url": "https://www.nhlbi.nih.gov/health/high-blood-pressure",
+    "entities": [
+      {
+        "id": "BP",
+        "name": "血压",
+        "kind": "测量指标",
+        "aliases": [
+          "动脉血压",
+          "blood pressure",
+          "BP"
+        ]
+      },
+      {
+        "id": "HTN",
+        "name": "高血压",
+        "kind": "疾病",
+        "aliases": [
+          "hypertension",
+          "HTN"
+        ]
+      },
+      {
+        "id": "SBP",
+        "name": "收缩压",
+        "kind": "测量指标",
+        "aliases": [
+          "SBP",
+          "systolic pressure"
+        ]
+      },
+      {
+        "id": "DBP",
+        "name": "舒张压",
+        "kind": "测量指标",
+        "aliases": [
+          "DBP",
+          "diastolic pressure"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "What Is High Blood Pressure?",
+        "excerpt": "force of the blood on the walls of your arteries",
+        "summary": "血压表示血液对动脉壁施加的压力。",
+        "terms": [
+          "血压",
+          "压力",
+          "动脉壁"
+        ],
+        "entities": [
+          "BP"
+        ],
+        "relations": []
+      },
+      {
+        "kind": "definition",
+        "section": "What Is High Blood Pressure?",
+        "excerpt": "is often too high",
+        "summary": "高血压指血压经常处于过高水平。",
+        "terms": [
+          "高血压",
+          "压力"
+        ],
+        "entities": [
+          "HTN",
+          "BP"
+        ],
+        "relations": [
+          {
+            "subject": "HTN",
+            "predicate": "涉及指标",
+            "object": "BP"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Blood pressure numbers",
+        "excerpt": "first number is your systolic",
+        "summary": "收缩压是心脏泵血时的动脉压力，通常是血压读数中的第一个数字。",
+        "terms": [
+          "收缩压",
+          "泵血",
+          "第一个数字"
+        ],
+        "entities": [
+          "SBP",
+          "BP"
+        ],
+        "relations": [
+          {
+            "subject": "SBP",
+            "predicate": "属于",
+            "object": "BP"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Blood pressure numbers",
+        "excerpt": "second number is your diastolic",
+        "summary": "舒张压是心脏在两次搏动之间充盈时的动脉压力，通常是血压读数中的第二个数字。",
+        "terms": [
+          "舒张压",
+          "充盈",
+          "第二个数字"
+        ],
+        "entities": [
+          "DBP",
+          "BP"
+        ],
+        "relations": [
+          {
+            "subject": "DBP",
+            "predicate": "属于",
+            "object": "BP"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_pulse",
+    "title": "Pulse",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/ency/article/003399.htm",
+    "entities": [
+      {
+        "id": "PULSE",
+        "name": "脉率",
+        "kind": "测量指标",
+        "aliases": [
+          "脉搏频率",
+          "pulse rate"
+        ]
+      },
+      {
+        "id": "HR",
+        "name": "心率",
+        "kind": "测量指标",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Pulse · How the Test is Performed",
+        "excerpt": "The pulse is the number of heartbeats per minute … Measuring the pulse gives important information about your health",
+        "summary": "脉率是每分钟脉搏搏动的次数，测量脉搏可以了解心率。",
+        "terms": [
+          "脉率",
+          "脉搏",
+          "每分钟"
+        ],
+        "entities": [
+          "PULSE",
+          "HR"
+        ],
+        "relations": [
+          {
+            "subject": "PULSE",
+            "predicate": "可用于了解",
+            "object": "HR"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_ms",
+    "title": "Mitral stenosis",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/ency/article/000175.htm",
+    "entities": [
+      {
+        "id": "MS",
+        "name": "二尖瓣狭窄",
+        "kind": "心脏瓣膜病",
+        "aliases": [
+          "mitral stenosis"
+        ]
+      },
+      {
+        "id": "MV",
+        "name": "二尖瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "mitral valve"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Mitral stenosis",
+        "excerpt": "Mitral stenosis is a disorder in which the mitral valve does not fully open. This restricts the flow of blood.",
+        "summary": "二尖瓣狭窄指二尖瓣不能充分打开，限制血液通过。",
+        "terms": [
+          "二尖瓣狭窄",
+          "狭窄"
+        ],
+        "entities": [
+          "MS",
+          "MV"
+        ],
+        "relations": [
+          {
+            "subject": "MS",
+            "predicate": "涉及瓣膜",
+            "object": "MV"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_as",
+    "title": "Aortic stenosis",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/ency/article/000178.htm",
+    "entities": [
+      {
+        "id": "ASV",
+        "name": "主动脉瓣狭窄",
+        "kind": "心脏瓣膜病",
+        "aliases": [
+          "aortic stenosis"
+        ]
+      },
+      {
+        "id": "AVALVE",
+        "name": "主动脉瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "aortic valve"
+        ]
+      },
+      {
+        "id": "AORTA",
+        "name": "主动脉",
+        "kind": "血管",
+        "aliases": [
+          "aorta"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Aortic stenosis",
+        "excerpt": "In people with aortic stenosis, the aortic valve does not open fully",
+        "summary": "主动脉瓣狭窄指主动脉瓣不能充分打开，心脏向外排出的血流受到限制。",
+        "terms": [
+          "主动脉瓣狭窄",
+          "血流"
+        ],
+        "entities": [
+          "ASV",
+          "AVALVE"
+        ],
+        "relations": [
+          {
+            "subject": "ASV",
+            "predicate": "涉及瓣膜",
+            "object": "AVALVE"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Aortic stenosis",
+        "excerpt": "main artery that carries blood out of the heart",
+        "summary": "主动脉是将血液从心脏输送到全身的主要动脉。",
+        "terms": [
+          "主动脉",
+          "血流"
+        ],
+        "entities": [
+          "AORTA"
+        ],
+        "relations": []
+      }
+    ]
+  },
+  {
+    "source": "med_valves",
+    "title": "Heart Valve Diseases",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/heartvalvediseases.html",
+    "entities": [
+      {
+        "id": "VALVE",
+        "name": "心脏瓣膜",
+        "kind": "心脏结构",
+        "aliases": [
+          "心瓣膜",
+          "heart valve"
+        ]
+      },
+      {
+        "id": "TV",
+        "name": "三尖瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "tricuspid valve"
+        ]
+      },
+      {
+        "id": "MV",
+        "name": "二尖瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "mitral valve"
+        ]
+      },
+      {
+        "id": "PV",
+        "name": "肺动脉瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "pulmonary valve"
+        ]
+      },
+      {
+        "id": "AVALVE",
+        "name": "主动脉瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "aortic valve"
+        ]
+      },
+      {
+        "id": "VHD",
+        "name": "心脏瓣膜病",
+        "kind": "疾病",
+        "aliases": [
+          "心瓣膜病",
+          "heart valve disease"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "What are heart valve diseases?",
+        "excerpt": "the tricuspid, pulmonary, mitral, and aortic valves … blood flows in the right direction",
+        "summary": "心脏瓣膜通过开闭使血液按一定方向流动。心脏有三尖瓣、肺动脉瓣、二尖瓣和主动脉瓣四个瓣膜。",
+        "terms": [
+          "心脏瓣膜",
+          "开闭",
+          "血流"
+        ],
+        "entities": [
+          "VALVE",
+          "TV",
+          "MV",
+          "PV",
+          "AVALVE"
+        ],
+        "relations": [
+          {
+            "subject": "VALVE",
+            "predicate": "包含瓣膜",
+            "object": "TV"
+          },
+          {
+            "subject": "VALVE",
+            "predicate": "包含瓣膜",
+            "object": "MV"
+          },
+          {
+            "subject": "VALVE",
+            "predicate": "包含瓣膜",
+            "object": "PV"
+          },
+          {
+            "subject": "VALVE",
+            "predicate": "包含瓣膜",
+            "object": "AVALVE"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "What are heart valve diseases?",
+        "excerpt": "one or more of your heart valves don't work well",
+        "summary": "心脏瓣膜病指一个或多个心脏瓣膜不能正常工作。",
+        "terms": [
+          "心脏瓣膜病",
+          "瓣膜"
+        ],
+        "entities": [
+          "VHD",
+          "VALVE"
+        ],
+        "relations": [
+          {
+            "subject": "VHD",
+            "predicate": "涉及瓣膜",
+            "object": "VALVE"
+          }
+        ]
+      }
+    ]
+  }
+]

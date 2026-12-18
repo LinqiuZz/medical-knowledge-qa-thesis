@@ -59,12 +59,16 @@ def check(client, case, mode, reviewer):
     payload = {"question": case["question"], "mode": mode}
     if reviewer != "none":
         payload["reviewer"] = reviewer
-    body = client.post("/api/qa", json=payload).raise_for_status().json()
+    body = client.post(
+        "/api/qa",
+        headers={"X-HeartQA-Benchmark": "dsh"},
+        json=payload,
+    ).raise_for_status().json()
     elapsed = round((perf_counter() - start) * 1000, 2)
     parts = body.get("subanswers", [body])
     expected = case.get("expected", [])
-    if len(parts) != (len(expected) or 1):
-        raise ValueError("子问数不符 " + case["id"])
+    expected_count = len(expected) or 1
+    shape_ok = len(parts) == expected_count
     cards = {c["id"]: c for c in body["citations"]}
     for pid, card in cards.items():
         actual = client.get("/api/evidence/" + pid).raise_for_status().json()
@@ -99,10 +103,16 @@ def check(client, case, mode, reviewer):
             and info.get("decision") != "accept"
         ):
             raise ValueError("未通过复核的回答")
+        visible = part["answer"]
+        visible_ok = bool(visible.strip()) and (
+            part["status"] != "answered"
+            or visible == "\n".join(claim["text"] for claim in part["claims"])
+        )
         rows.append(
             {
                 "status": part["status"],
                 "sources": sources,
+                "visible_ok": visible_ok,
                 "decision": info.get("decision"),
                 "review_ms": info.get("elapsed_ms"),
                 "provider": info.get("provider"),
@@ -116,23 +126,42 @@ def check(client, case, mode, reviewer):
     target = case.get("boundary") or (
         "answered" if all(expected) else "partial" if any(expected) else "insufficient"
     )
-    correct = body["status"] == target
-    if expected:
+    summary_ok = bool(body["answer"].strip())
+    if "subanswers" in body:
+        cursor = 0
+        for part in parts:
+            start = body["answer"].find(part["answer"], cursor)
+            if start < 0:
+                summary_ok = False
+                break
+            cursor = start + len(part["answer"])
+    correct = (
+        shape_ok
+        and body["status"] == target
+        and summary_ok
+        and all(row["visible_ok"] for row in rows)
+    )
+    if expected and shape_ok:
         for gold, row in zip(expected, rows, strict=True):
             correct &= (
                 (row["status"] == "answered" and row["sources"] == [gold])
                 if gold
                 else (row["status"] == "insufficient" and not row["sources"])
             )
-    else:
+    elif not expected and shape_ok:
         correct &= not cards and not body["claims"] and not rows[0]["decision"]
-    gaps = [row for gold, row in zip(expected, rows) if gold is None]
+    gaps = (
+        [row for gold, row in zip(expected, rows) if gold is None] if shape_ok else []
+    )
     return {
         "id": case["id"],
         "status": body["status"],
         "ms": elapsed,
         "parts": rows,
+        "expected_parts": expected_count,
+        "summary_ok": summary_ok,
         "ok": correct,
+        "unscored_gaps": 0 if shape_ok else expected.count(None),
         "errors": sum(bool(r["sources"]) or r["status"] == "answered" for r in gaps),
     }
 
@@ -141,6 +170,7 @@ def summarize(rows):
     return {
         "complete": sum(r["ok"] for r in rows if r["id"].startswith("S")),
         "unsupported": sum(r["errors"] for r in rows),
+        "unscored_gaps": sum(r["unscored_gaps"] for r in rows),
         "mixed": sum(r["ok"] for r in rows if r["id"].startswith("M")),
         "boundary": sum(r["ok"] for r in rows if r["id"].startswith("B")),
         "p50_ms": median(r["ms"] for r in rows),
@@ -149,10 +179,14 @@ def summarize(rows):
 
 
 def run(client):
+    corpus = [
+        a
+        for name in ("knowledge", "wiki-extra", "ecg-atlas", "cardio")
+        for a in load(ROOT / f"data/{name}.json")
+    ]
     health = client.get("/health").raise_for_status().json()
-    if health["neo4j"] != "ready" or health["published_sources"] != 9:
-        raise ValueError("需要隔离的完整九来源及 Neo4j")
-    corpus = load(ROOT / "data/knowledge.json") + load(ROOT / "data/wiki-extra.json")
+    if health["neo4j"] != "ready" or health["published_sources"] != len(corpus):
+        raise ValueError("需要隔离的完整教学语料及 Neo4j")
     original = snapshot(client, corpus)
     result = {}
     for mode in ("rag", "sag"):

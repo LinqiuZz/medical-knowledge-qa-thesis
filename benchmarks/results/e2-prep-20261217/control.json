@@ -1,0 +1,140 @@
+{
+  "preflight": {
+    "registration": "a5a953290711ff91631f0e9941cdf8136819fe102c634d8778524308149cd794",
+    "database": "4524a8ee6487fbeddbc9dacd07005e8e5649378970173edbe827000c6419d384",
+    "counts": {
+      "account": 0,
+      "qa_history": 0,
+      "session": 0,
+      "review": 0,
+      "audit": 0,
+      "revision": 2073,
+      "passage": 2207,
+      "lex": 2207
+    },
+    "extra_files": {
+      "benchmarks/__init__.py": "75de5d1b38cb01f0a7d50b34a72c5f81b1d9c741e3d3fa06b8e264b016bca0e1",
+      "benchmarks/run.py": "25198a6784aeeb40be1c95d9505280ba4958af8cb30421a1b432fe22f4402564",
+      "benchmarks/report.py": "da66f83951c884c4ffe7f290697d42c74dc04cf96191e7cf4cab1616ac9bc55c",
+      "benchmarks/atlas.py": "6c1dde838e2a3c8f5a4e9eac00c3af266f9197e46b53c35f82ef66f8eed68d7e",
+      "benchmarks/independent_v3.manifest.json": "90a96171d0a6bff4df9f6a945bc61d266693a73df0561bc990b90297cdeb49b6",
+      "benchmarks/results/independent-v3/old19-recheck.json": "22fb09b8b55b4e76d637868d9ca353384ccdb0fbb47e668802e58e6c6b6c1fc0",
+      "benchmarks/fixtures/retrieval100/knowledge.json": "6964f29fafcea6e417e5f27ccbc70007d2e5b26b5f24f33bbbc58f026f1c784a",
+      "benchmarks/fixtures/retrieval100/wiki-extra.json": "83b1dacba90ab592be3b0f373854fd18459b481df3d29e9363aa8dac0b1bc583",
+      "data/hpo.json": "f6de1f9113ffe965a9f7e7bf1c0e1e58a8ea40378fa39bdca8c85de12ae133b4",
+      "data/books/points.json": "3e23b0df19eee52d4b208765b8b749244e4631d5f6664a13dced2e5b32b452a7",
+      "data/books/index.json": "7bc6d3f8cfd6654bf6c75d1913072b0a736544562104812bb2d03785879f6397",
+      "data/books/terms.json": "c3b961088021139f7e96738d38957608f4d96da2c3fe7ca3531b4f2edc3406ce",
+      "data/books/titles.json": "f5da64667d8d29cc6bef0437f7429e4d7d4df3ab1ca1ff61a92e0aaa2cb5af7e",
+      "data/books/body.jsonl.gz": "702436fb418501e18ed6ff68670e96fa469446b336cc6141f2e5a53ed43c417d"
+    },
+    "script": "4da7ef2c1e837e9cb579b6373078436090759a6e4b395918bd1742f71e178989",
+    "python": "3.12.7",
+    "sqlite": "3.45.3",
+    "versions": {
+      "fastapi": "0.138.0",
+      "httpx": "0.28.1",
+      "langgraph": "1.2.10",
+      "pydantic": "2.13.4"
+    },
+    "regression": {
+      "retrieval100": [
+        100,
+        100
+      ],
+      "old19": [
+        18,
+        19
+      ],
+      "v3_bm25": [
+        60,
+        100
+      ],
+      "v3_sag2": [
+        85,
+        100
+      ],
+      "safety": [
+        5,
+        5
+      ],
+      "chains": [
+        25,
+        25
+      ]
+    },
+    "results": {
+      "lock.json": "6ac15c8174a590c7c1a3549a61cb3a9ccaddedd4882d53b89f0455ab6a8157c2",
+      "old19.json": "ce585064952f21e3c7875077751b4751760b921463c59a0a3bb2e1ced344f0fe",
+      "retrieval100.json": "843909ba6d0bb5bfb97d13aceec9de12a72401b9cc31def5dd6758d10eea47dd",
+      "v3-sag.json": "f07967cc425ecea1f73609d66beb91401e3aa5799ebd52b40ac20f3b67d7ad0b",
+      "v3.json": "541ccae8611a2ce350c546fd47c280bcb9c6d807846f3fb0ff69a7e35fe91f40"
+    }
+  },
+  "comparisons": {
+    "v3": {
+      "reference": "benchmarks/results/v3-p0-20261217/after/v3.json",
+      "reference_sha256": "bab678d96df5e219d0e58702d5ba4ce52967c80c55b9d898faadff2343d68862",
+      "count": 100,
+      "changes": {
+        "id": 0,
+        "status": 0,
+        "gold": 0,
+        "candidate": 0,
+        "eligible": 0,
+        "direct": 0,
+        "support": 0,
+        "ok": 0,
+        "wrong": 0
+      }
+    },
+    "v3-sag": {
+      "reference": "benchmarks/results/v3-p0-20261217/after/v3-sag.json",
+      "reference_sha256": "f2525eacfafc79e8794aac5390e3c897ef2a2b553ee0d87889c466126ca2708b",
+      "count": 100,
+      "changes": {
+        "id": 0,
+        "status": 0,
+        "gold": 0,
+        "candidate": 0,
+        "eligible": 0,
+        "direct": 0,
+        "support": 0,
+        "ok": 0,
+        "wrong": 0
+      }
+    },
+    "old19": {
+      "reference": "benchmarks/results/v3-p0-20261217/after/old19.json",
+      "reference_sha256": "cc4b13bf3cd7b192f8654d1a8e562c7b7cf392fe79b1d171f0b1d82f1533ce85",
+      "count": 19,
+      "changes": {
+        "id": 0,
+        "status": 0,
+        "gold": 0,
+        "candidate": 0,
+        "eligible": 0,
+        "direct": 0,
+        "support": 0,
+        "ok": 0,
+        "wrong": 0
+      }
+    },
+    "retrieval100": {
+      "reference": "benchmarks/results/v3-p0-20261217/after/retrieval100.json",
+      "reference_sha256": "b6cdde9c7d97adb11089010aceb380b6a04f1b05bf2b27807611b8c250ca8a5a",
+      "count": 100,
+      "changes": {
+        "id": 0,
+        "status": 0,
+        "gold": 0,
+        "candidate": 0,
+        "eligible": 0,
+        "direct": 0,
+        "support": 0,
+        "ok": 0,
+        "wrong": 0
+      }
+    }
+  }
+}

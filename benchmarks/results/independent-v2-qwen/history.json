@@ -1,0 +1,66 @@
+[
+  {
+    "generated_at": "2026-12-16T06:28:48.828169+00:00",
+    "dataset": {
+      "name": "heartqa-independent-v2-20261216",
+      "label": "独立多跳 v2 唯一路径对照",
+      "frozen_at": "2026-12-16",
+      "question_count": 36,
+      "digest": "609329a2665a97dda2b054531bc9e44abd7b075cb78eef0dd7701a198278fcb9",
+      "scope": "同库工程测试，未做外部医学盲审。经过唯一性筛选，结果与多父级压力集不能直接作差。"
+    },
+    "rounds": 2,
+    "settings": {
+      "candidate_limit": 16,
+      "limit": 4,
+      "scorer": "rules",
+      "decision": "local",
+      "generator": "extract",
+      "reviewer": "none",
+      "endpoint_lookup": true,
+      "relation_lookup": true
+    },
+    "arms": {
+      "hybrid_qwen": {
+        "label": "RAG + 图谱 + Qwen3-Reranker-8B",
+        "summary": {
+          "total": 36,
+          "complete": 35,
+          "complete_rate": 0.9722,
+          "answered": 35,
+          "pre_retrieval": 1,
+          "status": {
+            "answered": 35,
+            "clarify": 1
+          },
+          "evidence_recall": 0.9722,
+          "citation_precision": 0.9722,
+          "chain_complete": 35,
+          "integrity_failures": 0,
+          "by_hops": {
+            "2": {
+              "total": 24,
+              "complete": 23,
+              "evidence_recall": 0.9583
+            },
+            "3": {
+              "total": 12,
+              "complete": 12,
+              "evidence_recall": 1.0
+            }
+          },
+          "request_ms": {
+            "n": 72,
+            "p50": 1119.704,
+            "p95": 2670.197
+          },
+          "retrieval_ms": {
+            "n": 70,
+            "p50": 1088.751,
+            "p95": 2638.61
+          }
+        }
+      }
+    }
+  }
+]

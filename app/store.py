@@ -9,7 +9,9 @@ from threading import Lock
 
 from fastapi import HTTPException
 
+from . import phenotypes, textbooks
 from .models import Article
+from .terms import PublishedCatalogue
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -32,8 +34,16 @@ CREATE TABLE IF NOT EXISTS review(
 CREATE TABLE IF NOT EXISTS passage(
  id TEXT PRIMARY KEY, revision TEXT NOT NULL REFERENCES revision(id), payload TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS by_revision ON passage(revision);
+CREATE INDEX IF NOT EXISTS by_primary_entity ON passage(json_extract(payload, '$.entities[0]'));
 CREATE VIRTUAL TABLE IF NOT EXISTS lex USING fts5(pid UNINDEXED, content);
-CREATE TABLE IF NOT EXISTS account(name TEXT PRIMARY KEY, salt BLOB NOT NULL, digest BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS account(
+ name TEXT PRIMARY KEY, salt BLOB NOT NULL, digest BLOB NOT NULL,
+ role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user','admin')),
+ nickname TEXT NOT NULL DEFAULT '', created_at INTEGER);
+CREATE TABLE IF NOT EXISTS qa_history(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL REFERENCES account(name),
+ question TEXT NOT NULL, mode TEXT NOT NULL, created_at INTEGER NOT NULL, responses TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS history_by_owner ON qa_history(owner,id DESC);
 CREATE TABLE IF NOT EXISTS session(token TEXT PRIMARY KEY, name TEXT REFERENCES account(name), expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, actor TEXT, action TEXT, target TEXT, at TEXT DEFAULT CURRENT_TIMESTAMP);
 """
@@ -80,7 +90,14 @@ def active(con, source):
     return row["id"] if row else None
 
 
-def create(con, article, base, actor):
+def create(con, article, base, actor, *, _import_seed=False):
+    if not _import_seed and re.fullmatch(r"hpo_\d{7}", article.source):
+        original = con.execute(
+            "SELECT article FROM revision WHERE source=? AND version=1",
+            (article.source,),
+        ).fetchone()
+        if not original or Article.model_validate_json(original[0]) != article:
+            raise HTTPException(409, "请保留 HPO 原始记录，补充说明请另建来源")
     if active(con, article.source) != base:
         raise HTTPException(409, "当前发布版本已变化，请刷新")
     version = con.execute(
@@ -108,7 +125,7 @@ def info(con, rid):
     return row
 
 
-def publish(con, rid, actor):
+def validate_publication(con, rid, other=None):
     row = info(con, rid)
     if row["state"] == "published":
         return
@@ -119,19 +136,28 @@ def publish(con, rid, actor):
     ).fetchone()
     if reviewed and reviewed["decision"] == "rejected":
         raise HTTPException(409, "该草稿审核未通过，请提交修订草稿")
+    article = Article.model_validate_json(row["article"])
+    if other is None:
+        other = catalogue(
+            {k: a for k, a in published(con).items() if a.source != row["source"]}
+        )
+    for e in article.entities:
+        previous = other.get(e.id)
+        if previous and (previous["name"], previous["kind"]) != (e.name, e.kind):
+            raise HTTPException(409, "统一实体编号与其他已发布资料的名称或类别冲突")
+    return row, reviewed, article
+
+
+def publish(con, rid, actor, *, _seed_catalogue=None):
+    prepared = validate_publication(con, rid, _seed_catalogue)
+    if prepared is None:
+        return
+    row, reviewed, article = prepared
     if not reviewed:
         con.execute(
             "INSERT INTO review(revision,decision,actor,note) VALUES(?,'approved',?,?)",
             (rid, actor, "教学种子导入" if actor == "demo-seed" else "审核并发布"),
         )
-    article = Article.model_validate_json(row["article"])
-    other = catalogue(
-        {k: a for k, a in published(con).items() if a.source != row["source"]}
-    )
-    for e in article.entities:
-        previous = other.get(e.id)
-        if previous and (previous["name"], previous["kind"]) != (e.name, e.kind):
-            raise HTTPException(409, "统一实体编号与其他已发布资料的名称或类别冲突")
     if row["base"]:
         retire(con, row["base"], actor, "superseded")
     for n, p in enumerate(article.passages, 1):
@@ -142,6 +168,7 @@ def publish(con, rid, actor):
         )
     con.execute("UPDATE revision SET state='published' WHERE id=?", (rid,))
     log(con, actor, "publish", rid)
+    return article
 
 
 def retire(con, rid, actor, state="withdrawn"):
@@ -162,24 +189,73 @@ def init():
     con = sqlite3.connect(path(), timeout=10)
     try:
         con.execute("PRAGMA journal_mode=WAL")
-        con.executescript(SCHEMA)
+        con.executescript(SCHEMA + textbooks.SCHEMA)
     finally:
         con.close()
     with database(True) as db:
+        turn_columns = {
+            row["name"] for row in db.execute("PRAGMA table_info(qa_history)")
+        }
+        if "parent_id" not in turn_columns:
+            db.execute(
+                "ALTER TABLE qa_history ADD COLUMN parent_id INTEGER REFERENCES qa_history(id) ON DELETE SET NULL"
+            )
+        if "context_entity" not in turn_columns:
+            db.execute("ALTER TABLE qa_history ADD COLUMN context_entity TEXT")
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS history_children ON qa_history(parent_id,owner,id)"
+        )
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(account)")}
+        if "role" not in columns:
+            # Before public registration, only the local set_admin command created accounts.
+            db.execute(
+                "ALTER TABLE account ADD COLUMN role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user','admin'))"
+            )
+            db.execute("UPDATE account SET role='admin'")
+        if "nickname" not in columns:
+            db.execute(
+                "ALTER TABLE account ADD COLUMN nickname TEXT NOT NULL DEFAULT ''"
+            )
+        if "created_at" not in columns:
+            db.execute("ALTER TABLE account ADD COLUMN created_at INTEGER")
         files = ["knowledge.json"]
-        if os.getenv("ECG_SEED_PROFILE", "full") != "core":
-            files.append("wiki-extra.json")
+        profile = os.getenv("ECG_SEED_PROFILE") or "textbooks"
+        if profile != "core":
+            files.extend(["wiki-extra.json", "ecg-atlas.json"])
+            if profile != "atlas":
+                files.append("cardio.json")
         items = [
             item
             for file in files
             for item in json.loads((ROOT / "data" / file).read_text(encoding="utf-8"))
         ]
-        for item in items:
-            a = Article.model_validate(item)
-            if not db.execute(
-                "SELECT 1 FROM revision WHERE source=?", (a.source,)
-            ).fetchone():
-                publish(db, create(db, a, None, "demo-seed"), "demo-seed")
+        seeds = {item["source"]: Article.model_validate(item) for item in items}
+        if profile in {"extended", "zhmix", "textbooks"}:
+            # Only new sources enter this transaction. Never replace local edits,
+            # revive a withdrawal, or silently republish a rejected source.
+            additions = phenotypes.articles(catalogue(seeds))
+            seeds.update((article.source, article) for article in additions)
+        if profile in {"zhmix", "textbooks"}:
+            for entry in json.loads(
+                (ROOT / "data" / "zh-cardiology.json").read_bytes()
+            ):
+                article = Article.model_validate(entry)
+                if article.source in seeds:
+                    raise ValueError("Duplicate source: " + article.source)
+                seeds[article.source] = article
+        if profile == "textbooks":
+            for article in textbooks.articles(catalogue(seeds)):
+                seeds[article.source] = article
+        known = {r[0] for r in db.execute("SELECT DISTINCT source FROM revision")}
+        index = catalogue(published(db))
+        for source, article in seeds.items():
+            if source in known:
+                continue
+            rid = create(db, article, None, "demo-seed", _import_seed=True)
+            publish(db, rid, "demo-seed", _seed_catalogue=index)
+            index.update(catalogue({rid: article}))
+        if profile == "textbooks":
+            textbooks.install(db, seeds)
 
 
 def published(con):
@@ -223,6 +299,26 @@ def retired_names(con):
     )
 
 
+class Evidence(dict):
+    """Index directional relations once per immutable published snapshot."""
+
+    def __init__(self, passages):
+        super().__init__(passages)
+        self.by_relation = {}
+        self.predicates = {}
+        for pid, card in passages.items():
+            for relation in card["relations"]:
+                src, dst = relation["subject"], relation["object"]
+                self.predicates.setdefault(src, set()).add(relation["predicate"])
+                for reverse, start, end in ((False, src, dst), (True, dst, src)):
+                    key = (start, relation["predicate"], reverse)
+                    targets = self.by_relation.setdefault(key, {})
+                    targets.setdefault(end, []).append(pid)
+
+    def targets(self, start, step):
+        return self.by_relation.get((start, step.predicate, step.reverse), {})
+
+
 def cards(articles):
     result = {}
     for rid, a in articles.items():
@@ -237,20 +333,81 @@ def cards(articles):
                 "publisher": a.publisher,
                 "url": str(a.url),
             }
-    return result
+    return Evidence(result)
 
 
-def lexical(con, question, limit):
+def lexical(
+    con,
+    question,
+    limit,
+    phrases=(),
+    comparison_subjects=(),
+    primary_subjects=(),
+):
     terms = list(
-        dict.fromkeys(t for t in tokens(question) if len(t) > 1 or len(question) == 1)
+        dict.fromkeys(
+            t
+            for t in tokens(question)
+            if len(t) > 1 or len(question) == 1 or t.isascii()
+        )
     )
+    # Tokenize aliases just like indexed content; never splice raw FTS syntax.
+    for phrase in phrases:
+        value = " ".join(tokens(phrase))
+        if value and value not in terms:
+            terms.append(value)
     if not terms:
         return []
     match = " OR ".join('"' + t + '"' for t in terms[:100])
+    if primary_subjects:
+        # A resolved chain endpoint is a second, bounded lookup.  Keep the
+        # caller's final candidate budget unchanged; this query only asks for
+        # the endpoint's own definition/context paragraphs.
+        return [
+            row[0]
+            for row in con.execute(
+                """SELECT pid FROM lex JOIN passage p ON p.id=lex.pid
+                   WHERE lex MATCH ?
+                     AND json_extract(p.payload,'$.entities[0]')
+                         IN (SELECT value FROM json_each(?))
+                   ORDER BY bm25(lex),content,pid LIMIT ?""",
+                (match, json.dumps(list(primary_subjects)), limit),
+            )
+        ]
+    if comparison_subjects:
+        # A shared comparison takes precedence. Otherwise reserve at most one
+        # definition per subject before filling the remaining BM25 slots.
+        return [
+            row[0]
+            for row in con.execute(
+                """WITH wanted AS (SELECT value FROM json_each(?)),
+                   hits AS MATERIALIZED (
+                     SELECT pid, content, bm25(lex) AS score,
+                            json_extract(payload,'$.kind') AS kind,
+                            json_extract(payload,'$.entities') AS entities,
+                            json_extract(payload,'$.entities[0]') AS subject
+                     FROM lex JOIN passage p ON p.id=lex.pid WHERE lex MATCH ?
+                   ),
+                   ranked AS (
+                     SELECT *, row_number() OVER (
+                       PARTITION BY kind,subject ORDER BY score,content,pid
+                     ) AS position FROM hits
+                   )
+                   SELECT pid FROM ranked
+                   ORDER BY CASE
+                     WHEN kind='comparison' AND NOT EXISTS (
+                       SELECT value FROM wanted EXCEPT SELECT value FROM json_each(entities)
+                     ) THEN 0
+                     WHEN kind='definition' AND position=1
+                       AND subject IN (SELECT value FROM wanted) THEN 1
+                     ELSE 2 END, score,content,pid LIMIT ?""",
+                (json.dumps(comparison_subjects), match, limit),
+            )
+        ]
     return [
         r[0]
         for r in con.execute(
-            "SELECT pid FROM lex WHERE lex MATCH ? ORDER BY bm25(lex),pid LIMIT ?",
+            "SELECT pid FROM lex WHERE lex MATCH ? ORDER BY bm25(lex),content,pid LIMIT ?",
             (match, limit),
         )
     ]
@@ -280,7 +437,9 @@ def snapshot(con):
     with _snapshot_lock:
         if not _last_snapshot or _last_snapshot[0] != key:
             articles = published(con)
-            names = catalogue(articles)
-            value = (articles, names, cards(articles), {**retired_names(con), **names})
+            names = PublishedCatalogue(catalogue(articles))
+            retired = retired_names(con)
+            vocabulary = PublishedCatalogue({**retired, **names}) if retired else names
+            value = (articles, names, cards(articles), vocabulary)
             _last_snapshot = (key, value)
         return _last_snapshot[1]
