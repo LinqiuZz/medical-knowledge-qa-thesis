@@ -354,7 +354,9 @@ def direct_property(question, subject, catalogue, evidence):
 
 def property_filter(question, wanted, catalogue, *, context=()):
     """Build one subject + two literal constraints around the unknown value."""
-    text = re.sub(r"^(?:请问|想知道)", "", norm(question)).rstrip("?!。呢")
+    text = re.sub(
+        r"^(?:请问,?|想(?:知道|了解|看懂|弄懂)(?:[^,]*,)?)", "", norm(question)
+    ).rstrip("?!。呢")
     aliases = {
         ident: tuple(norm(a) for a in catalogue[ident]["aliases"] if a)
         for ident in set(context) | wanted

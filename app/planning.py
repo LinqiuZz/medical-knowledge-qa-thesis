@@ -34,6 +34,7 @@ class QueryPlan:
     excluded: tuple[str, ...] = ()
     property_match: PropertyMatch | None = None
     direct: DirectProperty | None = None
+    scope: str | None = None
 
 
 REFERENCE_KINDS = (
@@ -76,6 +77,40 @@ def _unresolved_reference(question, ids, context, catalogue):
                 return True
             break
     return False
+
+
+_INTENT_LEAD = re.compile(r"^(?:请问,?|想(?:知道|了解|看懂|弄懂)(?:[^,]*,)?)")
+_EXPLICIT_SCOPE = re.compile(r"^(在[^,。;?!]{1,40}[中里内])(?:,|$)")
+
+
+def _explicit_scope(question, ids, catalogue):
+    """Extract a leading locative/source scope before the resolved subject."""
+    if not ids or SETTING.match(question):
+        return None
+    text = _INTENT_LEAD.sub("", norm(question)).rstrip("?!。呢")
+    positions = [
+        text.find(norm(alias))
+        for ident in ids
+        if ident in catalogue
+        for alias in catalogue[ident].get("aliases", ())
+        if alias and norm(alias) in text
+    ]
+    if not positions:
+        return None
+    prefix = text[: min(positions)]
+    matched = _EXPLICIT_SCOPE.match(prefix)
+    if not matched:
+        return None
+    candidate = matched.group(1)
+    # Do not treat a clause naming another published entity (e.g. an exam or
+    # anatomy setting) as an unregistered source scope.
+    if any(
+        norm(alias) and norm(alias) in candidate
+        for entry in catalogue.values()
+        for alias in entry.get("aliases", ())
+    ):
+        return None
+    return candidate
 
 
 def parse(q, catalogue, evidence, vocabulary):
@@ -384,6 +419,7 @@ def parse(q, catalogue, evidence, vocabulary):
         # The property frame names the syntactic subject; other entity mentions
         # inside its predicate (e.g. "NORM 表示哪一类心电图") are not co-targets.
         ids = [match.subject]
+    scope = None if plan else _explicit_scope(q.question, ids, catalogue)
     return QueryPlan(
         ids,
         intent,
@@ -394,4 +430,5 @@ def parse(q, catalogue, evidence, vocabulary):
         tuple(context),
         tuple(excluded),
         match,
+        scope=scope,
     )

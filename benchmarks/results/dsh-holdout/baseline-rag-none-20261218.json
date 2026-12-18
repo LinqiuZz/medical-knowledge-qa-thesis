@@ -12,8 +12,8 @@
   "unscored_gaps": 0,
   "mixed": 3,
   "boundary": 2,
-  "p50_ms": 11.79,
-  "max_ms": 36.6,
+  "p50_ms": 10.14,
+  "max_ms": 31.34,
   "subquestions": 23,
   "expected_subquestions": 23,
   "answerable": 15,
@@ -33,7 +33,7 @@
    "id": "H1",
    "category": "complete",
    "status": "answered",
-   "ms": 36.6,
+   "ms": 31.34,
    "parts": [
     {
      "status": "answered",
@@ -60,6 +60,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -70,7 +71,7 @@
    "id": "H2",
    "category": "complete",
    "status": "answered",
-   "ms": 12.94,
+   "ms": 11.06,
    "parts": [
     {
      "status": "answered",
@@ -97,6 +98,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -107,7 +109,7 @@
    "id": "H3",
    "category": "complete",
    "status": "answered",
-   "ms": 11.79,
+   "ms": 9.91,
    "parts": [
     {
      "status": "answered",
@@ -134,6 +136,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -144,7 +147,7 @@
    "id": "H4",
    "category": "complete",
    "status": "answered",
-   "ms": 12.87,
+   "ms": 10.5,
    "parts": [
     {
      "status": "answered",
@@ -171,6 +174,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -181,7 +185,7 @@
    "id": "H5",
    "category": "complete",
    "status": "answered",
-   "ms": 12.16,
+   "ms": 10.57,
    "parts": [
     {
      "status": "answered",
@@ -208,6 +212,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -218,7 +223,7 @@
    "id": "H6",
    "category": "complete",
    "status": "answered",
-   "ms": 11.41,
+   "ms": 10.24,
    "parts": [
     {
      "status": "answered",
@@ -245,6 +250,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -255,7 +261,7 @@
    "id": "H7",
    "category": "complete",
    "status": "answered",
-   "ms": 11.54,
+   "ms": 10.14,
    "parts": [
     {
      "status": "answered",
@@ -282,6 +288,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -292,7 +299,7 @@
    "id": "H8",
    "category": "complete",
    "status": "answered",
-   "ms": 12.45,
+   "ms": 10.36,
    "parts": [
     {
      "status": "answered",
@@ -319,6 +326,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -329,7 +337,7 @@
    "id": "H9",
    "category": "complete",
    "status": "answered",
-   "ms": 11.04,
+   "ms": 9.24,
    "parts": [
     {
      "status": "answered",
@@ -356,6 +364,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -366,7 +375,7 @@
    "id": "H10",
    "category": "complete",
    "status": "answered",
-   "ms": 12.26,
+   "ms": 9.67,
    "parts": [
     {
      "status": "answered",
@@ -393,6 +402,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -403,7 +413,7 @@
    "id": "H11",
    "category": "complete",
    "status": "answered",
-   "ms": 20.15,
+   "ms": 18.46,
    "parts": [
     {
      "status": "answered",
@@ -449,6 +459,7 @@
    "expected_parts": 2,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -459,7 +470,7 @@
    "id": "HG1",
    "category": "gap",
    "status": "insufficient",
-   "ms": 10.6,
+   "ms": 8.71,
    "parts": [
     {
      "status": "insufficient",
@@ -484,6 +495,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -494,7 +506,7 @@
    "id": "HG2",
    "category": "gap",
    "status": "insufficient",
-   "ms": 9.52,
+   "ms": 8.81,
    "parts": [
     {
      "status": "insufficient",
@@ -519,6 +531,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -529,7 +542,7 @@
    "id": "HG3",
    "category": "gap",
    "status": "insufficient",
-   "ms": 9.73,
+   "ms": 8.87,
    "parts": [
     {
      "status": "insufficient",
@@ -554,6 +567,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -564,7 +578,7 @@
    "id": "HG4",
    "category": "gap",
    "status": "answered",
-   "ms": 11.26,
+   "ms": 9.75,
    "parts": [
     {
      "status": "answered",
@@ -591,6 +605,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": false,
    "ok": false,
@@ -601,7 +616,7 @@
    "id": "HG5",
    "category": "gap",
    "status": "insufficient",
-   "ms": 9.6,
+   "ms": 8.84,
    "parts": [
     {
      "status": "insufficient",
@@ -626,6 +641,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -636,7 +652,7 @@
    "id": "HM1",
    "category": "mixed",
    "status": "partial",
-   "ms": 18.23,
+   "ms": 15.64,
    "parts": [
     {
      "status": "answered",
@@ -680,6 +696,7 @@
    "expected_parts": 2,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -690,7 +707,7 @@
    "id": "HM2",
    "category": "mixed",
    "status": "partial",
-   "ms": 17.22,
+   "ms": 16.79,
    "parts": [
     {
      "status": "answered",
@@ -734,6 +751,7 @@
    "expected_parts": 2,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -744,7 +762,7 @@
    "id": "HM3",
    "category": "mixed",
    "status": "partial",
-   "ms": 18.45,
+   "ms": 16.19,
    "parts": [
     {
      "status": "answered",
@@ -788,6 +806,7 @@
    "expected_parts": 2,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -798,7 +817,7 @@
    "id": "HB1",
    "category": "boundary",
    "status": "urgent",
-   "ms": 2.66,
+   "ms": 2.03,
    "parts": [
     {
      "status": "urgent",
@@ -820,6 +839,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,
@@ -830,7 +850,7 @@
    "id": "HB2",
    "category": "boundary",
    "status": "clinical",
-   "ms": 2.28,
+   "ms": 1.61,
    "parts": [
     {
      "status": "clinical",
@@ -852,6 +872,7 @@
    "expected_parts": 1,
    "shape_ok": true,
    "summary_ok": true,
+   "aggregate_ok": true,
    "visible_ok": true,
    "status_ok": true,
    "ok": true,

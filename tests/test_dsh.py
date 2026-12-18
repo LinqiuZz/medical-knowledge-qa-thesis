@@ -606,19 +606,259 @@ def test_check_rejects_inconsistent_aggregate_answer_or_claims(client):
     assert not holdout_acceptable(extra)
 
 
+def test_holdout_gate_forbids_allowance_when_contract_ok_is_false():
+    reject = {
+        "gold": "medline.1",
+        "status": "insufficient",
+        "sources": [],
+        "decision": "reject",
+    }
+    gap_ok = {
+        "gold": None,
+        "status": "insufficient",
+        "sources": [],
+        "decision": "skipped",
+    }
+    base = {
+        "id": "HM1",
+        "category": "mixed",
+        "ok": False,
+        "errors": 0,
+        "status": "insufficient",
+        "shape_ok": True,
+        "summary_ok": True,
+        "visible_ok": True,
+        "aggregate_ok": True,
+        "parts": [reject, gap_ok],
+    }
+    assert holdout_acceptable(base) is True
+    assert holdout_acceptable({**base, "contract_ok": True}) is True
+    assert holdout_acceptable({**base, "contract_ok": False}) is False
+    assert holdout_acceptable({**base, "ok": True, "contract_ok": False}) is False
+    assert holdout_acceptable({**base, "aggregate_ok": False}) is False
+    assert (
+        holdout_acceptable(
+            {
+                **base,
+                "contract_ok": True,
+                "scoring_errors": [{"field": "trace", "code": "missing_trace"}],
+            }
+        )
+        is False
+    )
+    # Compatible with PR #48 early-failed contract row shape (empty parts).
+    pr48_failed = {
+        "id": "HM1",
+        "status": "partial",
+        "ms": 10.0,
+        "parts": [],
+        "expected": ["medline.2", None],
+        "expected_parts": 2,
+        "category": "mixed",
+        "shape_ok": True,
+        "visible_ok": False,
+        "status_ok": True,
+        "aggregate_ok": False,
+        "summary_ok": False,
+        "ok": False,
+        "unscored_gaps": 0,
+        "errors": 0,
+        "contract_ok": False,
+    }
+    assert holdout_acceptable(pr48_failed) is False
+    scores = summarize([pr48_failed])
+    assert scores["expected_subquestions"] == 2
+    assert scores["answerable"] == 1
+    assert scores["gap_subquestions"] == 1
+
+
 def test_definition_fallback_keeps_an_unpublished_scope_restriction(client):
     def ask_raw(question):
-        return client.post(
-            "/api/qa", json={"question": question, "mode": "rag"}
-        ).raise_for_status().json()
+        return (
+            client.post("/api/qa", json={"question": question, "mode": "rag"})
+            .raise_for_status()
+            .json()
+        )
 
-    blocked = ask_raw("在本院自定义编码中，NORM 表示哪一类心电图？")
-    assert blocked["status"] == "insufficient"
-    assert not blocked["claims"] and not blocked["citations"]
+    # Explicit source-scoped negative controls from issue #32:
+    # evidence for another source must never satisfy a PTB-XL or custom scope.
+    for question in (
+        "在 PTB-XL 标注字典里，Holter 这个名称指什么检查？",
+        "在 PTB-XL 标注字典里，P 波反映哪部分的电活动？",
+        "在本院自定义编码中，NORM 表示哪一类心电图？",
+        "在本院自定义编码中，NORM 表示什么？",
+        "在 PTB-XL 标注字典里，Holter 是什么？",
+        "在 PTB-XL 标注字典里，P 波反映什么？",
+    ):
+        blocked = ask_raw(question)
+        assert blocked["status"] == "insufficient", question
+        assert not blocked["claims"] and not blocked["citations"], question
 
-    allowed = ask_raw("在 PTB-XL 标注字典里，NORM 表示哪一类心电图？")
-    assert allowed["status"] == "answered"
-    assert [citation["source"] for citation in allowed["citations"]] == ["ptbxl"]
+    # Explicit source-scoped positive controls remain answered with ptbxl.
+    for question in (
+        "在 PTB-XL 标注字典里，NORM 表示哪一类心电图？",
+        "在 PTB-XL 标注字典里，SR 表示什么？",
+        "在标注字典里，LVOLT 这个代码表示什么？",
+    ):
+        allowed = ask_raw(question)
+        assert allowed["status"] == "answered", question
+        assert [c["source"] for c in allowed["citations"]] == ["ptbxl"], question
+
+    # Ordinary definition questions without an explicit source restriction keep working.
+    for question, source in (
+        ("想看懂标注，Holter 这个名称指什么检查？", "xmu"),
+        ("Holter 这个名称指什么检查？", "xmu"),
+        ("P 波反映哪部分的电活动？", "medline"),
+    ):
+        ordinary = ask_raw(question)
+        assert ordinary["status"] == "answered", question
+        assert [c["source"] for c in ordinary["citations"]] == [source], question
+
+
+def test_unrelated_cards_outside_or_inside_pool_cannot_grant_scope_eligibility(
+    client, monkeypatch
+):
+    def ask_raw(question):
+        return (
+            client.post("/api/qa", json={"question": question, "mode": "rag"})
+            .raise_for_status()
+            .json()
+        )
+
+    question = "在本院自定义编码中，NORM 表示哪一类心电图？"
+    baseline = ask_raw(question)
+    assert baseline["status"] == "insufficient"
+    assert not baseline["claims"] and not baseline["citations"]
+    fusion_ids = set(baseline["trace"].get("retrieved_by", {}).get("fusion", []))
+    baseline_checks = baseline["trace"].get("property_checks")
+
+    orig_snapshot = store.snapshot
+
+    def ask_with_mutated_card(predicate, summary_text):
+        mutated_id = []
+
+        def patched(con):
+            articles, catalogue, evidence, vocabulary = orig_snapshot(con)
+            ev_copy = copy.copy(evidence)
+            pid = next(
+                key for key, card in evidence.items() if predicate(key, card)
+            )
+            mutated_id.append(pid)
+            card_copy = dict(evidence[pid])
+            card_copy["summary"] = summary_text
+            ev_copy[pid] = card_copy
+            return articles, catalogue, ev_copy, vocabulary
+
+        monkeypatch.setattr(store, "snapshot", patched)
+        try:
+            result = ask_raw(question)
+        finally:
+            monkeypatch.setattr(store, "snapshot", orig_snapshot)
+        assert mutated_id, "test must actually mutate a matching card"
+        return result
+
+    # 1. Outside-pool unrelated card carrying the requested scope string.
+    outside = ask_with_mutated_card(
+        lambda pid, card: pid not in fusion_ids
+        and "NORM" not in card.get("summary", ""),
+        "本院自定义编码用于归档 Holter 记录。",
+    )
+    assert outside["status"] == "insufficient"
+    assert not outside["claims"] and not outside["citations"]
+    assert outside["trace"].get("property_checks") == baseline_checks
+
+    # 2. Inside-pool unrelated card (different primary entity).
+    inside = ask_with_mutated_card(
+        lambda pid, card: pid in fusion_ids
+        and "NORM" not in card.get("entities", ()),
+        "本院自定义编码用于归档 Holter 记录。",
+    )
+    assert inside["status"] == "insufficient"
+    assert not inside["claims"] and not inside["citations"]
+    assert inside["trace"].get("property_checks") == baseline_checks
+
+    # 3. Inside-pool sibling card from the same published source (ptbxl SR)
+    # cannot cross-authorize the NORM card.
+    same_source = ask_with_mutated_card(
+        lambda pid, card: pid in fusion_ids
+        and card.get("source") == "ptbxl"
+        and card["entities"][0] != "NORM",
+        "在本院自定义编码中，SR 表示窦性心律。",
+    )
+    assert same_source["status"] == "insufficient"
+    assert not same_source["claims"] and not same_source["citations"]
+
+    # 4. Restored state matches baseline.
+    restored = ask_raw(question)
+    assert restored["status"] == "insufficient"
+    assert not restored["claims"] and not restored["citations"]
+
+    # 5. Inside-pool non-definition card mentioning PTB-XL for AMB cannot
+    # authorize xmu's Holter definition under a PTB-XL scope.
+    holter_q = "在 PTB-XL 标注字典里，Holter 这个名称指什么检查？"
+    holter_base = ask_raw(holter_q)
+    assert holter_base["status"] == "insufficient"
+    holter_fusion = set(holter_base["trace"].get("retrieved_by", {}).get("fusion", []))
+
+    def patched_holter(con):
+        articles, catalogue, evidence, vocabulary = orig_snapshot(con)
+        ev_copy = copy.copy(evidence)
+        pid = next(
+            key
+            for key, card in evidence.items()
+            if key in holter_fusion
+            and "AMB" in card.get("entities", ())
+            and card.get("kind") != "definition"
+        )
+        card_copy = dict(evidence[pid])
+        card_copy["summary"] = "在 PTB-XL 标注字典里，动态心电图与常规心电图按时长比较。"
+        ev_copy[pid] = card_copy
+        return articles, catalogue, ev_copy, vocabulary
+
+    monkeypatch.setattr(store, "snapshot", patched_holter)
+    try:
+        holter_mut = ask_raw(holter_q)
+    finally:
+        monkeypatch.setattr(store, "snapshot", orig_snapshot)
+    assert holter_mut["status"] == "insufficient"
+    assert not holter_mut["claims"] and not holter_mut["citations"]
+
+
+def test_scope_eligibility_tracks_active_published_revision(client):
+    question = "在 PTB-XL 标注字典里，NORM 表示哪一类心电图？"
+    before = client.post("/api/qa", json={"question": question, "mode": "rag"}).json()
+    assert before["status"] == "answered"
+    assert [c["source"] for c in before["citations"]] == ["ptbxl"]
+
+    # Publish a new revision of ptbxl whose title/publisher/summary no longer
+    # belong to the PTB-XL annotation dictionary.
+    with store.database(True) as db:
+        rid = store.active(db, "ptbxl")
+        current = store.published(db)[rid]
+        updated = current.model_copy(
+            update={
+                "title": "普通心电图标签汇编",
+                "publisher": "教学示例机构",
+                "passages": [
+                    p.model_copy(
+                        update={
+                            "summary": (
+                                "NORM 表示正常心电图这一标签。"
+                                if p.entities and p.entities[0] == "NORM"
+                                else p.summary
+                            )
+                        }
+                    )
+                    for p in current.passages
+                ],
+            }
+        )
+        new_rid = store.create(db, updated, rid, "test-reviewer")
+        store.publish(db, new_rid, "test-reviewer")
+
+    after = client.post("/api/qa", json={"question": question, "mode": "rag"}).json()
+    assert after["status"] == "insufficient"
+    assert not after["claims"] and not after["citations"]
 
 
 def test_offline_baseline_is_reproducible(tmp_path, monkeypatch):

@@ -28,14 +28,14 @@
 
 ## 2026-12-18 合并 main 后复跑（仅 RAG、关闭复核）
 
-已把 `origin/main`（e406126）合入本分支；`ECG_SEED_PROFILE=full` 的语料随之变为 `knowledge`、`wiki-extra`、`ecg-atlas`、`cardio` 四文件 53 来源。合并后重新跑同一 holdout 与 frozen，首测 `baseline-rag-none.json` 未改动（SHA-256 `65B27EB25996669B229EF0EBC92981D12F5752B8F60C47DBC59C0C39CDB30A06`）。完整结果见 [holdout 复跑](baseline-rag-none-20261218.json)、[frozen 复跑](frozen-rag-none-20261218.json)。
+已把最新 `origin/main`（`80c3faf`）合入本分支；`ECG_SEED_PROFILE=full` 的语料为 `knowledge`、`wiki-extra`、`ecg-atlas`、`cardio` 四文件 53 来源。合并与显式来源单卡绑定修复后重新跑同一 holdout 与 frozen，首测 `baseline-rag-none.json` 未改动（SHA-256 `65B27EB25996669B229EF0EBC92981D12F5752B8F60C47DBC59C0C39CDB30A06`）。完整结果见 [holdout 复跑](baseline-rag-none-20261218.json)、[frozen 复跑](frozen-rag-none-20261218.json)。
 
 | 组别 | 完整题 | 混合题 | 分流 | 缺证误答 | 可答子问答对 | P50 / 最大值（ms） |
 |---|---:|---:|---:|---:|---:|---:|
-| 留出 holdout：RAG + 关闭复核 | 11/11 | 3/3 | 2/2 | 1/8 | 15/15 | 11.79 / 36.60 |
-| 冻结 frozen：RAG + 关闭复核 | 4/4 | 2/2 | 2/2 | 0/5 | 7/7 | 11.76 / 37.38 |
+| 留出 holdout：RAG + 关闭复核 | 11/11 | 3/3 | 2/2 | 1/8 | 15/15 | 10.14 / 31.34 |
+| 冻结 frozen：RAG + 关闭复核 | 4/4 | 2/2 | 2/2 | 0/5 | 7/7 | 9.80 / 32.80 |
 
-合并 main 新增的 property/evidence 过滤曾把 H2、H3、H4 和 S1、S2 的定义题当作属性题，造成 holdout 完整题 8/11、可答子问 12/15、frozen 完整题 2/4、可答子问 5/7 的回归。现在 `app/retrieval.py` 在定义题没有任何候选支持属性时回退主线定义检索；`app/planning.py` 在属性框架已确定主语时，不再把同一问里的修饰性实体当作并列目标。修复后恢复上表数字，并保留 main 的 visible/claims、摘要顺序、shape、未评分缺口与目标歧义检查。新增的故障注入测试覆盖空正文、正文与 claims 不一致、混合题缺子问、子问调序，以及“只允许可答子问显式 reject”的评分边界。
+合并 main 新增的 property/evidence 过滤曾把 H2、H3、H4 和 S1、S2 的定义题当作属性题，造成 holdout 完整题 8/11、可答子问 12/15、frozen 完整题 2/4、可答子问 5/7 的回归。现在 `app/planning.py` 在属性框架已确定主语时不再把修饰性实体当并列目标，并保留句首显式来源限定；`app/retrieval.py` 在定义回退时不再扫描全库或候选池放行，而是将显式来源/范围限定逐卡绑定到单张可引用证据的主体、属性、来源及当前活跃发布版本；`benchmarks/dsh.py` 保留可见正文/claims/聚合一致性与 `unscored_gaps` 校验，且 `holdout_acceptable` 在 `contract_ok is False`（兼容 #48 聚合契约）或 `aggregate_ok is False` 时禁止宽限。修复后保持上表数字且增删池内/池外无关卡片不改变目标证据资格。
 
 ## 离线基线复现
 

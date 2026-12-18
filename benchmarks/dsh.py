@@ -281,6 +281,10 @@ def validate_reviews(items):
 
 def holdout_acceptable(row):
     """Allow only answerable false rejects; every other holdout failure is fatal."""
+    if row.get("contract_ok") is False or row.get("aggregate_ok") is False:
+        return False
+    if row.get("scoring_errors"):
+        return False
     if row["ok"]:
         return True
     if row["category"] not in {"complete", "mixed"} or row["errors"]:

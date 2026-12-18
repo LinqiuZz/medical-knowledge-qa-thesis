@@ -27,17 +27,65 @@ class Retrieval:
     endpoint: str | None = None
 
 
-def _scope_in_evidence(scope, evidence):
-    """A leading scope may be softened only when published evidence uses it."""
-    needle = norm(scope).strip(" ,，。;；")
-    needle = re.sub(r"^(?:请问|想(?:知道|了解|看懂|弄懂|问))", "", needle)
-    needle = needle.removeprefix("在")
+_SCOPE_NEGATION = re.compile(r"(?:不属于|并非|不是|未收录于|不在|不包括|非)$")
+
+
+def _parse_scope(scope):
+    """Return (needle, is_explicit_scope) from a leading scope or modifier."""
+    raw = norm(scope).strip(" ,，。;；")
+    if not raw:
+        return "", False
+    explicit = raw.startswith("在") or raw.endswith(("中", "里", "内", "上"))
+    needle = raw.removeprefix("在")
+    if needle and needle[-1] in "中里内上":
+        needle = needle[:-1]
+    return needle, explicit
+
+
+def _mentions_positively(text, needle):
+    start = 0
+    while True:
+        pos = text.find(needle, start)
+        if pos < 0:
+            return False
+        before = text[max(0, pos - 6) : pos]
+        if not _SCOPE_NEGATION.search(before):
+            return True
+        start = pos + len(needle)
+
+
+def _card_matches_scope(card, scope, articles):
+    """Bind an explicit scope/modifier to this single published citable card.
+
+    Eligibility depends only on this card and its own active published revision
+    metadata; adding, editing or removing any unrelated card (inside or outside
+    the candidate pool) cannot change whether this card qualifies.
+    """
+    needle, explicit = _parse_scope(scope)
     if not needle:
         return True
-    if needle[-1] in "中里内":
-        needle = needle[:-1]
-    return bool(needle) and any(
-        needle in norm(card.get("summary", "")) for card in evidence.values()
+    revision = card.get("revision")
+    article = articles.get(revision)
+    if (
+        article is None
+        or article.source != card.get("source")
+        or not str(card.get("id", "")).startswith(f"{revision}.")
+    ):
+        return False
+    summary = norm(card.get("summary", ""))
+    if _mentions_positively(summary, needle):
+        return True
+    if not explicit:
+        return False
+    metadata = (
+        norm(article.source),
+        norm(article.title),
+        norm(article.publisher),
+    )
+    return any(
+        needle == value or (len(needle) >= 2 and needle in value)
+        for value in metadata
+        if value
     )
 
 
@@ -267,6 +315,7 @@ def retrieve(q, recall, trace):
     # Verify the whole predicate first. A matching sentence can be more
     # specific than a broad definition cue inside a named argument.
     check_property = query.property_match
+    scope_modifier = None
     if check_property:
         verdicts = {c["id"]: check_property.check(c) for c in ranked}
         trace["property_checks"] = verdicts
@@ -274,12 +323,9 @@ def retrieve(q, recall, trace):
             intent == "definition"
             and "supported" not in verdicts.values()
             and not check_property.qualifier
-            and (
-                not check_property.modifier
-                or _scope_in_evidence(check_property.modifier, evidence)
-            )
             and (not check_property.quantity or required)
         ):
+            scope_modifier = check_property.modifier or None
             check_property = None
         else:
             intent = trace["intent"] = "context"
@@ -323,6 +369,14 @@ def retrieve(q, recall, trace):
         ):
             trace["gap"] = "unsupported_aspect"
     attribute_ids = {c["id"] for c in ranked}
+    active_scope = scope_modifier or (
+        query.scope if not (check_property and check_property.modifier) else None
+    )
+    if active_scope:
+        ranked = [
+            c for c in ranked if _card_matches_scope(c, active_scope, articles)
+        ]
+    scope_ids = {c["id"] for c in ranked}
     if query.direct:
         # Use only the retrieved card containing both the directed edge and
         # its explicit value. Never expand to an unrequested endpoint.
@@ -468,6 +522,8 @@ def retrieve(q, recall, trace):
             if c["id"] not in relevant_ids
             else "ATTRIBUTE_MISMATCH"
             if c["id"] not in attribute_ids
+            else "SCOPE_MISMATCH"
+            if active_scope and c["id"] not in scope_ids
             else "PROPERTY_MISMATCH"
             if check_property
             else "NON_ALIAS_TERM"
