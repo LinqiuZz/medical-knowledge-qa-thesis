@@ -89,7 +89,7 @@ $env:NEO4J_PASSWORD = Read-Host -MaskInput 'Neo4j 密码'
 
 ### 向量索引
 
-配置 WeMM 会把已发布的问答段落和开放教材原文分批发送到向量服务，可能产生调用费用。向量索引与业务库分开，分别使用 `*.vectors.sqlite3` 和 `*.reading-vectors.sqlite3`。按端点、模型、维度、段落内容计算摘要键。启动、发布、下架和管理员同步图谱会触发后台增量更新。下架资料即使尚未清除向量，也会被当前发布版本过滤。可在停止服务后在项目根目录执行以下命令续跑。
+配置 WeMM 会把已发布的问答段落和开放教材原文分批发送到向量服务，可能产生调用费用。向量索引与业务库分开，分别使用 `*.vectors.sqlite3` 和 `*.reading-vectors.sqlite3`。按端点、模型、维度、段落内容计算摘要键。启动、发布、下架和旧版同步接口会触发后台增量更新。新版[后台任务](docs/PLATFORM-ACCEPTANCE-20261216.md)将图谱同步与向量构建分开，便于控制云端开销。下架资料即使尚未清除向量，也会被当前发布版本过滤。可在停止服务后在项目根目录执行以下命令续跑。
 
 ~~~powershell
 . .\config.local.ps1
@@ -162,7 +162,7 @@ Moark 的自动选路在一次请求中给出首选路径和备用方案。仅�
 
 节点耗时、状态和名称作为技术指标写入根 metadata；根与子 span 都不写入问题、回答、附件、提示词或引用正文。Langfuse 未配置、网络失败或节点 span 写入失败时，问答仍返回原结果，节点耗时保留在响应 trace 中。可用 `deploy/langfuse/check.py` 核对根与子 observation 的父子关系、耗时和内容边界。评测请求带 `X-HeartQA-Benchmark` 时，根 metadata 标记为合成来源，管理员看板会把它们排除在在线问答统计之外。
 
-管理员登录后从“数据与分析 → 评测看板”或 `/#admin-eval` 进入看板。页面汇总在线问答、LangGraph 节点、最近问答、独立多跳四方案结果、Langfuse 离线评分和评测历史，并支持 JSON/CSV 导出。看板只读取 Langfuse 的技术元数据、评分汇总和本地冻结报告，不读取问题、回答、附件、提示词或引用正文。接口为 `GET /api/admin/evaluation/dashboard`、`/report` 和 `/export.csv`，均要求管理员会话。
+管理员登录后从“数据与分析 → 评测看板”或 `/#admin-eval` 进入看板。页面汇总在线问答、LangGraph 节点、最近问答、独立多跳四方案结果、Langfuse 离线评分和评测历史，并支持 JSON/CSV 导出。看板只读取 Langfuse 的技术元数据、评分汇总和本地冻结报告，不读取在线用户的问题、回答、附件、提示词或引用正文。独立评测展示冻结题面。在线指标仅统计明确标记为 online 的记录，评测、未标记及其他来源单独计数。接口为 `GET /api/admin/evaluation/dashboard`、`/report` 和 `/export.csv`，均要求管理员会话。
 
 独立多跳题集由工程人员从当前教学库编制，未经独立医学审稿或外部盲测。36 题的两跳/三跳对照、固定设置、严格匹配口径和已知局限见[独立多跳报告](benchmarks/results/independent/report.md)。
 

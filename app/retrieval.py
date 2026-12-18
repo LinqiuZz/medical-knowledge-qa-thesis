@@ -5,6 +5,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 
 from . import chain, entity_roles, store
+from .focus import FUNCTION_EVIDENCE
 from .planning import Gap, parse
 from .recall import collect
 from .terms import norm
@@ -23,6 +24,49 @@ class Retrieval:
     ranked: list[dict]
     scores: dict
     proof: tuple[str, ...] = ()
+    endpoint: str | None = None
+
+
+def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, paths):
+    """Explain why each bounded candidate did or did not survive filtering."""
+    eligible_ids = {c["id"] for c in eligible}
+    rows = []
+    for c in candidates:
+        entity_match = bool(wanted.intersection(c["entities"])) or bool(
+            paths.get(c["id"])
+        )
+        required_match = not required or bool(re.search(required, c["summary"]))
+        aspect_match = not aspect or bool(re.search(aspect, c["summary"]))
+        blocked = bool(excluded.intersection(c["entities"]))
+        reasons = []
+        if not entity_match:
+            reasons.append("entity_mismatch")
+        if not required_match:
+            reasons.append("required_mismatch")
+        if not aspect_match:
+            reasons.append("aspect_mismatch")
+        if blocked:
+            reasons.append("excluded_entity")
+        if c["id"] not in eligible_ids:
+            reasons.append("filtered_out")
+        rows.append(
+            {
+                "id": c["id"],
+                "kind": c["kind"],
+                "entities": c["entities"],
+                "entity_match": entity_match,
+                "required_match": required_match,
+                "aspect_match": aspect_match,
+                "excluded": blocked,
+                "eligible": c["id"] in eligible_ids,
+                "reasons": reasons,
+            }
+        )
+    return {
+        "retrieved": len(candidates),
+        "eligible": len(eligible),
+        "candidates": rows,
+    }
 
 
 def retrieve(q, recall, trace):
@@ -44,6 +88,8 @@ def retrieve(q, recall, trace):
     if isinstance(pool, Gap):
         return pool
     ids, intent, plan = query.ids, query.intent, query.path
+    local_exclusions = set(query.excluded)
+    excluded = local_exclusions.copy()
     dimension, required, aspect = query.dimension, query.required, query.aspect
     candidates, ranking, paths = pool.cards, pool.ranking, pool.paths
     budget = q.candidate_limit
@@ -64,6 +110,14 @@ def retrieve(q, recall, trace):
                 "clarify", "这一步关系有多个可能的目标，请补充要查询的具体术语。"
             )
         proof, edges, missing = chain.follow(plan, ids[0], candidates)
+        prior = q._plan.get("context_sources")
+        if prior and missing is None:
+            alternative = chain.reuse_bridge(
+                plan, ids[0], candidates, edges, prior, catalogue
+            )
+            if alternative:
+                plan, proof, edges = alternative
+                trace["reused_bridge"] = edges[0]["support"]
         trace["candidates"] = {
             "budget": budget,
             "retrieved": len(candidates),
@@ -74,6 +128,24 @@ def retrieve(q, recall, trace):
             "proven": len(edges),
             "complete": missing is None,
         }
+        trace["filter"] = _filter_trace(
+            candidates,
+            [c for c in proof],
+            wanted=wanted,
+            required=required,
+            aspect=aspect,
+            excluded=set(),
+            paths=paths,
+        )
+        if not trial:
+            trace["evidence_filter"] = {
+                row["id"]: (
+                    "eligible"
+                    if row["eligible"]
+                    else (row["reasons"][0] if row["reasons"] else "filtered_out")
+                )
+                for row in trace["filter"]["candidates"]
+            }
         if missing:
             return Gap(
                 "insufficient", "缺少中间关系或目标术语的直接出处，无法完整回答。"
@@ -84,9 +156,24 @@ def retrieve(q, recall, trace):
         links = {c["id"]: [p for p in edges if p["support"] == c["id"]] for c in proof}
         if trial:
             trial.eligible.update(links)
-            trace["evidence_filter"].update({pid: "eligible" for pid in links})
+            trace.setdefault("evidence_filter", {}).update(
+                {pid: "eligible" for pid in links}
+            )
+        endpoint = (
+            edges[-1]["from"]
+            if plan.steps and plan.steps[-1].reverse
+            else edges[-1]["to"]
+        )
         return Retrieval(
-            intent, ids, catalogue, evidence, links, proof, {}, tuple(links)
+            intent,
+            ids,
+            catalogue,
+            evidence,
+            links,
+            proof,
+            {},
+            tuple(links),
+            endpoint,
         )
 
     def matches_terms(c):
@@ -117,9 +204,15 @@ def retrieve(q, recall, trace):
 
     # A new attribute can independently resolve to the same subject (e.g. a
     # Holter diary after excluding duration). Stale context is filtered before parse.
-    excluded = entity_roles.excluded_entities(q._plan) - wanted
+    excluded |= entity_roles.excluded_entities(q._plan) - wanted
     ranked = sorted(
-        (c for c in candidates if relevant(c) and c["entities"][0] not in excluded),
+        (
+            c
+            for c in candidates
+            if relevant(c)
+            and c["entities"][0] not in excluded
+            and not local_exclusions.intersection(c["entities"])
+        ),
         key=affinity,
         reverse=True,
     )
@@ -135,8 +228,26 @@ def retrieve(q, recall, trace):
     relevant_ids = {c["id"] for c in ranked}
     if trial and trial.reranked:
         ranked.sort(key=lambda c: ranking[c["id"]])
+    # Verify the whole predicate first. A matching sentence can be more
+    # specific than a broad definition cue inside a named argument.
+    check_property = query.property_match
+    if check_property:
+        verdicts = {c["id"]: check_property.check(c) for c in ranked}
+        trace["property_checks"] = verdicts
+        if (
+            intent == "definition"
+            and "supported" not in verdicts.values()
+            and not (check_property.modifier or check_property.qualifier)
+            and (not check_property.quantity or required)
+        ):
+            check_property = None
+        else:
+            intent = trace["intent"] = "context"
+            required = None
+    functional = bool(re.search(r"作用|功能|负责|干什么的|做什么的", question))
     if (
-        len(ids) == 1
+        not check_property
+        and len(ids) == 1
         and re.search(r"在哪里|位于|在哪个|什么位置|位置是", question)
         and not re.search("起点|终点", question)
         and not aspect
@@ -149,7 +260,8 @@ def retrieve(q, recall, trace):
             and re.search("位于|交界|上方|下方", c["summary"])
         ]
     if (
-        len(ids) == 1
+        not check_property
+        and len(ids) == 1
         and re.search(
             r"干什么的|做什么的|有什么作用|作用是什么|什么功能|负责什么|有何作用|起源于哪|来自哪|哪一面|哪个平面|哪些导联|向上还是向下|哪里开始|到哪里结束|怎么校正",
             question,
@@ -158,8 +270,8 @@ def retrieve(q, recall, trace):
     ):
         intent = "definition"
         required = r"用于|来自|经过|起源|电信号|传递|传导|调节|接收|泵向|作用|额面|水平面|偏转|开始|起点|终点|校正|估计|显示|测量|监测|输送|评估"
-        if re.search(r"作用|功能|负责|干什么的|做什么的", question):
-            required += r"|泵血|送往|输往|运送|负责|承担|起搏点"
+        if functional:
+            required += r"|泵血|送往|输往|运送|负责|承担|起搏|起搏点|电脉冲|信号|" + FUNCTION_EVIDENCE
         dimension = intent
     if required and dimension == intent:
         ranked = [c for c in ranked if re.search(required, c["summary"])]
@@ -171,7 +283,13 @@ def retrieve(q, recall, trace):
         ):
             trace["gap"] = "unsupported_aspect"
     attribute_ids = {c["id"] for c in ranked}
-    if intent == "process":
+    if query.direct:
+        # Use only the retrieved card containing both the directed edge and
+        # its explicit value. Never expand to an unrequested endpoint.
+        ranked = [c for c in ranked if query.direct.supports(c)][:1]
+    elif check_property:
+        ranked = [c for c in ranked if verdicts[c["id"]] == "supported"]
+    elif intent == "process":
         ranked = [
             c
             for c in ranked
@@ -187,7 +305,15 @@ def retrieve(q, recall, trace):
             c
             for c in ranked
             if any(
-                r["subject"] in wanted
+                (
+                    r["subject"] in wanted
+                    or (
+                        "波形" in question
+                        and r["object"] in wanted
+                        and r["predicate"] == "包含波形"
+                        and catalogue.get(r["subject"], {}).get("kind") == "检查"
+                    )
+                )
                 and ("波形" not in question or c["entities"][0] == r["object"])
                 and ("波形" not in question or catalogue[r["object"]]["kind"] == "波形")
                 for r in c["relations"]
@@ -238,6 +364,16 @@ def retrieve(q, recall, trace):
             for c in ranked
             if c["kind"] == "definition" and (not ids or c["entities"][0] in wanted)
         ]
+        if not definitions and len(ids) == 1 and (functional or required):
+            # A requested property often lives in a context passage even when
+            # the same term has a purely structural definition elsewhere.
+            definitions = [
+                c
+                for c in ranked
+                if c["kind"] == "context"
+                and c["entities"][0] in wanted
+                and (not required or re.search(required, c["summary"]))
+            ]
         # A bare term lookup may use a description that opens with this term.
         # Never relax a request for a specific property or a different concept.
         if not definitions and len(ids) == 1 and not aspect and not dimension:
@@ -281,27 +417,38 @@ def retrieve(q, recall, trace):
             )
         ]
 
+    eligible_ids = {c["id"] for c in ranked}
+    trace["evidence_filter"] = {
+        c["id"]: (
+            "eligible"
+            if c["id"] in eligible_ids
+            else "EXCLUDED"
+            if c["entities"][0] in excluded
+            else "ENTITY_OR_RELATION"
+            if c["id"] not in relevant_ids
+            else "ATTRIBUTE_MISMATCH"
+            if c["id"] not in attribute_ids
+            else "PROPERTY_MISMATCH"
+            if check_property
+            else "NON_ALIAS_TERM"
+            if intent == "context"
+            else "PRIMARY_ENTITY"
+            if intent == "definition" and c["kind"] == "definition"
+            else "INTENT_OR_COVERAGE"
+        )
+        for c in candidates
+    }
     if trial:
-        eligible_ids = {c["id"] for c in ranked}
-        trace["evidence_filter"] = {
-            c["id"]: (
-                "eligible"
-                if c["id"] in eligible_ids
-                else "EXCLUDED"
-                if c["entities"][0] in excluded
-                else "ENTITY_OR_RELATION"
-                if c["id"] not in relevant_ids
-                else "ATTRIBUTE_MISMATCH"
-                if c["id"] not in attribute_ids
-                else "NON_ALIAS_TERM"
-                if intent == "context"
-                else "PRIMARY_ENTITY"
-                if intent == "definition" and c["kind"] == "definition"
-                else "INTENT_OR_COVERAGE"
-            )
-            for c in candidates
-        }
         trial.eligible.update(c["id"] for c in ranked)
+    trace["filter"] = _filter_trace(
+        candidates,
+        ranked,
+        wanted=wanted,
+        required=required,
+        aspect=aspect,
+        excluded=excluded,
+        paths=paths,
+    )
     trace["candidates"] = {
         "budget": budget,
         "retrieved": len(candidates),

@@ -11,6 +11,8 @@ import os
 import httpx
 import numpy as np
 
+from . import gateway
+
 DEFAULT_BASE_URL = "https://api.moark.com/v1"
 DEFAULT_MODEL = "WeMM-Embedding-9B"
 DEFAULT_DIMENSIONS = 2048
@@ -92,7 +94,8 @@ def _request(inputs: list[dict]) -> list[list[float]]:
     small = len(inputs) == 1 and "text" in inputs[0] and len(inputs[0]["text"]) <= 600
     timeout = QUERY_TIMEOUT if small else REQUEST_TIMEOUT
     try:
-        response = httpx.post(
+        body = gateway.post(
+            "wemm",
             base_url() + "/embeddings",
             headers={"Authorization": "Bearer " + key},
             json={
@@ -100,10 +103,8 @@ def _request(inputs: list[dict]) -> list[list[float]]:
                 "dimensions": dimensions(),
                 "input": inputs,
             },
-            timeout=httpx.Timeout(timeout, connect=min(6, timeout)),
+            timeout=timeout,
         )
-        response.raise_for_status()
-        body = response.json()
     except (httpx.HTTPError, ValueError) as exc:
         raise EmbeddingError(type(exc).__name__) from exc
     return _parse(body, len(inputs))

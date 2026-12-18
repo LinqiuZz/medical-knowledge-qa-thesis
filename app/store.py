@@ -11,6 +11,7 @@ from fastapi import HTTPException
 
 from . import phenotypes, textbooks
 from .models import Article
+from .terms import PublishedCatalogue
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -124,7 +125,7 @@ def info(con, rid):
     return row
 
 
-def publish(con, rid, actor, *, before_write=None, _seed_catalogue=None):
+def validate_publication(con, rid, other=None):
     row = info(con, rid)
     if row["state"] == "published":
         return
@@ -136,7 +137,6 @@ def publish(con, rid, actor, *, before_write=None, _seed_catalogue=None):
     if reviewed and reviewed["decision"] == "rejected":
         raise HTTPException(409, "该草稿审核未通过，请提交修订草稿")
     article = Article.model_validate_json(row["article"])
-    other = _seed_catalogue
     if other is None:
         other = catalogue(
             {k: a for k, a in published(con).items() if a.source != row["source"]}
@@ -145,10 +145,14 @@ def publish(con, rid, actor, *, before_write=None, _seed_catalogue=None):
         previous = other.get(e.id)
         if previous and (previous["name"], previous["kind"]) != (e.name, e.kind):
             raise HTTPException(409, "统一实体编号与其他已发布资料的名称或类别冲突")
-    # The writer lock protects the checked head. The callback reads the committed
-    # snapshot via a separate connection before any publication changes are made.
-    if before_write is not None:
-        before_write()
+    return row, reviewed, article
+
+
+def publish(con, rid, actor, *, _seed_catalogue=None):
+    prepared = validate_publication(con, rid, _seed_catalogue)
+    if prepared is None:
+        return
+    row, reviewed, article = prepared
     if not reviewed:
         con.execute(
             "INSERT INTO review(revision,decision,actor,note) VALUES(?,'approved',?,?)",
@@ -301,9 +305,11 @@ class Evidence(dict):
     def __init__(self, passages):
         super().__init__(passages)
         self.by_relation = {}
+        self.predicates = {}
         for pid, card in passages.items():
             for relation in card["relations"]:
                 src, dst = relation["subject"], relation["object"]
+                self.predicates.setdefault(src, set()).add(relation["predicate"])
                 for reverse, start, end in ((False, src, dst), (True, dst, src)):
                     key = (start, relation["predicate"], reverse)
                     targets = self.by_relation.setdefault(key, {})
@@ -330,7 +336,14 @@ def cards(articles):
     return Evidence(result)
 
 
-def lexical(con, question, limit, phrases=(), comparison_subjects=()):
+def lexical(
+    con,
+    question,
+    limit,
+    phrases=(),
+    comparison_subjects=(),
+    primary_subjects=(),
+):
     terms = list(
         dict.fromkeys(
             t
@@ -346,17 +359,49 @@ def lexical(con, question, limit, phrases=(), comparison_subjects=()):
     if not terms:
         return []
     match = " OR ".join('"' + t + '"' for t in terms[:100])
-    if comparison_subjects:
-        # Among FTS hits reserve priority for definitions of the named subjects.
-        # Similar phenotype descriptions can otherwise crowd out a short wave name.
+    if primary_subjects:
+        # A resolved chain endpoint is a second, bounded lookup.  Keep the
+        # caller's final candidate budget unchanged; this query only asks for
+        # the endpoint's own definition/context paragraphs.
         return [
-            row[0] for row in con.execute(
+            row[0]
+            for row in con.execute(
                 """SELECT pid FROM lex JOIN passage p ON p.id=lex.pid
                    WHERE lex MATCH ?
-                   ORDER BY CASE WHEN json_extract(p.payload,'$.kind')='definition'
-                     AND json_extract(p.payload,'$.entities[0]') IN (SELECT value FROM json_each(?))
-                     THEN 0 ELSE 1 END, bm25(lex),content,pid LIMIT ?""",
-                (match, json.dumps(comparison_subjects), limit),
+                     AND json_extract(p.payload,'$.entities[0]')
+                         IN (SELECT value FROM json_each(?))
+                   ORDER BY bm25(lex),content,pid LIMIT ?""",
+                (match, json.dumps(list(primary_subjects)), limit),
+            )
+        ]
+    if comparison_subjects:
+        # A shared comparison takes precedence. Otherwise reserve at most one
+        # definition per subject before filling the remaining BM25 slots.
+        return [
+            row[0]
+            for row in con.execute(
+                """WITH wanted AS (SELECT value FROM json_each(?)),
+                   hits AS MATERIALIZED (
+                     SELECT pid, content, bm25(lex) AS score,
+                            json_extract(payload,'$.kind') AS kind,
+                            json_extract(payload,'$.entities') AS entities,
+                            json_extract(payload,'$.entities[0]') AS subject
+                     FROM lex JOIN passage p ON p.id=lex.pid WHERE lex MATCH ?
+                   ),
+                   ranked AS (
+                     SELECT *, row_number() OVER (
+                       PARTITION BY kind,subject ORDER BY score,content,pid
+                     ) AS position FROM hits
+                   )
+                   SELECT pid FROM ranked
+                   ORDER BY CASE
+                     WHEN kind='comparison' AND NOT EXISTS (
+                       SELECT value FROM wanted EXCEPT SELECT value FROM json_each(entities)
+                     ) THEN 0
+                     WHEN kind='definition' AND position=1
+                       AND subject IN (SELECT value FROM wanted) THEN 1
+                     ELSE 2 END, score,content,pid LIMIT ?""",
+                (json.dumps(comparison_subjects), match, limit),
             )
         ]
     return [
@@ -392,7 +437,9 @@ def snapshot(con):
     with _snapshot_lock:
         if not _last_snapshot or _last_snapshot[0] != key:
             articles = published(con)
-            names = catalogue(articles)
-            value = (articles, names, cards(articles), {**retired_names(con), **names})
+            names = PublishedCatalogue(catalogue(articles))
+            retired = retired_names(con)
+            vocabulary = PublishedCatalogue({**retired, **names}) if retired else names
+            value = (articles, names, cards(articles), vocabulary)
             _last_snapshot = (key, value)
         return _last_snapshot[1]

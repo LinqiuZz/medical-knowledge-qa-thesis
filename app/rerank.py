@@ -6,6 +6,8 @@ from time import perf_counter
 
 import httpx
 
+from . import gateway
+
 MODEL = "Qwen3-Reranker-8B"
 URL = "https://api.moark.com/v1/rerank"
 
@@ -55,7 +57,8 @@ def rank(question, candidates, evidence):
     ]
     start = perf_counter()
     try:
-        response = httpx.post(
+        body = gateway.post(
+            "qwen",
             URL,
             headers={
                 "Authorization": "Bearer " + os.environ["QWEN_RERANK_API_KEY"].strip()
@@ -67,12 +70,10 @@ def rank(question, candidates, evidence):
                 "top_n": len(ids),
                 "return_documents": False,
             },
-            timeout=httpx.Timeout(12, connect=5),
             trust_env=False,
             follow_redirects=False,
         )
-        response.raise_for_status()
-        scores = _scores(response.json(), len(ids))
+        scores = _scores(body, len(ids))
     except httpx.HTTPStatusError as exc:
         info["status"] = f"http_{exc.response.status_code}"
     except httpx.HTTPError:

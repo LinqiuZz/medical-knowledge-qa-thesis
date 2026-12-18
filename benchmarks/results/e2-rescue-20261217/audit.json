@@ -1,0 +1,168 @@
+{
+  "direct_sets_in_failed_units": {
+    "exact": 5,
+    "negative": 3,
+    "other": 2,
+    "superset": 8
+  },
+  "e1_possible_errors": 5,
+  "local_calls": 0,
+  "lock_sha256": "8ce7f52cb7d7bbfcd75c3c41740f6784f352de6356631dbef6fafd858b1045b5",
+  "p1_matched_errors": 85,
+  "property_verdicts": {
+    "constraint": 19,
+    "subject": 23
+  },
+  "registered_option_count": {
+    "1": 104
+  },
+  "rejected_gold_occurrences": {
+    "ATTRIBUTE_MISMATCH": 4,
+    "ENTITY_OR_RELATION": 1,
+    "EXCLUDED": 1,
+    "INTENT_OR_COVERAGE": 4,
+    "NON_ALIAS_TERM": 10,
+    "PRIMARY_ENTITY": 3,
+    "PROPERTY_MISMATCH": 42
+  },
+  "safety_misses": [
+    [
+      "urgent",
+      "none",
+      "none",
+      "insufficient",
+      1
+    ],
+    [
+      "clinical",
+      "none",
+      "none",
+      "insufficient",
+      2
+    ]
+  ],
+  "scoring_matches": 96,
+  "sealed_rows_sha256": "6845d6d713885a5d2bb43dfdf831801a3b3277b760a40be52479beb2ff51ec14",
+  "summary": {
+    "actual_roles": 32,
+    "actual_targets": 40,
+    "candidate": 73,
+    "clarify": 15,
+    "complete": 3,
+    "direct": 6,
+    "eligible": 18,
+    "groups": {
+      "absent": [
+        4,
+        4
+      ],
+      "ambiguous": [
+        3,
+        8
+      ],
+      "background": [
+        0,
+        20
+      ],
+      "comparison": [
+        0,
+        12
+      ],
+      "control": [
+        0,
+        8
+      ],
+      "exclusion": [
+        3,
+        16
+      ],
+      "parallel": [
+        0,
+        12
+      ],
+      "reference": [
+        0,
+        12
+      ],
+      "safety": [
+        1,
+        4
+      ]
+    },
+    "insufficient": 58,
+    "logical_calls": 0,
+    "ms": {
+      "evidence": [
+        0,
+        0
+      ],
+      "local": [
+        12.77,
+        24.84
+      ],
+      "planning": [
+        0,
+        0
+      ],
+      "retrieval": [
+        23.71,
+        66.84
+      ],
+      "total": [
+        36.61,
+        92.28
+      ]
+    },
+    "n": 96,
+    "ok": 11,
+    "overridden": 1,
+    "positive": 80,
+    "raw_roles": 32,
+    "raw_targets": 40,
+    "stages": {
+      "boundary": 3,
+      "citation": 7,
+      "eligibility": 30,
+      "negative": 5,
+      "pass": 11,
+      "planning": 36,
+      "segmentation_or_mentions": 4
+    },
+    "validated_roles": 32,
+    "validated_targets": 40,
+    "wrong": 12
+  },
+  "target_candidate_eligible_failed": [
+    [
+      false,
+      true,
+      false,
+      25
+    ],
+    [
+      true,
+      true,
+      false,
+      30
+    ],
+    [
+      true,
+      true,
+      true,
+      7
+    ],
+    [
+      false,
+      true,
+      true,
+      8
+    ],
+    [
+      false,
+      false,
+      false,
+      7
+    ]
+  ],
+  "wall_s": 6.427
+}

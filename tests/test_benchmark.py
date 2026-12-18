@@ -20,7 +20,8 @@ class Client:
         self.decision = decision
         self.subanswers = subanswers
 
-    def post(self, path, json):
+    def post(self, path, json, *, headers):
+        assert headers["X-HeartQA-Benchmark"] == "run"
         data = {
             "status": "answered",
             "answer": "两个维度只回答一个",

@@ -209,9 +209,12 @@ def test_online_aggregation_excludes_benchmarks_without_content(
         "generator": "extract",
     }
     rows = [
+        row("unmarked", {"status": "answered", "elapsed_ms": 99000}),
+        row("unknown", {"source": "dev", "status": "insufficient"}),
         row(
             "online",
             {
+                "source": "online",
                 "status": "answered",
                 "elapsed_ms": 120.5,
                 "citations": 1,
@@ -243,6 +246,7 @@ def test_online_aggregation_excludes_benchmarks_without_content(
         row(
             "failed",
             {
+                "source": "online",
                 "status": "insufficient",
                 "elapsed_ms": 80.0,
                 "citations": 0,
@@ -272,7 +276,10 @@ def test_online_aggregation_excludes_benchmarks_without_content(
     online = board._online()
     assert online["available"] and online["total"] == 2
     assert online["synthetic_excluded"] == 1
-    assert online["unmarked"] == 2
+    assert online["sampled"] == 5
+    assert online["unmarked"] == online["other_excluded"] == 1
+    assert online["latency"]["p95"] == 120.5
+    assert {row["trace_id"] for row in online["recent"]} == {"online", "failed"}
     assert online["status_counts"] == {"answered": 1, "insufficient": 1}
     assert online["routes"] == {"hybrid": 2}
     assert online["decisions"] == {"local": 2}
@@ -286,3 +293,19 @@ def test_online_aggregation_excludes_benchmarks_without_content(
     }
     assert online["failed"][0]["trace_id"] == "failed"
     assert "question" not in str(online)
+
+
+def test_score_limit_does_not_include_overflow(monkeypatch):
+    page = SimpleNamespace(
+        data=[SimpleNamespace(name="complete",value=n,data_type="NUMERIC") for n in (1, 1, 0)],
+        meta=SimpleNamespace(cursor=None),
+    )
+    api = SimpleNamespace(scores=SimpleNamespace(get_many=lambda **kwargs: page))
+    monkeypatch.setattr(board.observability, "status", lambda: "configured")
+    monkeypatch.setattr(board.observability, "client", lambda: SimpleNamespace(api=api))
+    monkeypatch.setattr(board, "MAX_SCORES", 2)
+    sample = board._scores()
+    assert sample["truncated"] and sample["sampled"] == 2
+    assert sample["scores"][0]["avg"] == 1
+    page.data.pop()
+    assert not board._scores()["truncated"]

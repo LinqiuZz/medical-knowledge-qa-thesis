@@ -4,6 +4,7 @@ import os
 
 import httpx
 
+from . import gateway
 from .entity_roles import REF, scope
 
 URL = "https://api.typesafe.ai/v1/systemone"
@@ -107,11 +108,13 @@ def propose(q, units, catalogue, trial=None):
         if trial:
             data = trial.post("jev", URL, key, payload)
         else:
-            response = httpx.post(
-                URL, json=payload, headers={"Authorization": "Bearer " + key}, timeout=6
+            data = gateway.post(
+                "jev",
+                URL,
+                json=payload,
+                headers={"Authorization": "Bearer " + key},
+                timeout=6,
             )
-            response.raise_for_status()
-            data = response.json()
         selected = validated_choices(data, questions)
         if selected is None:
             return fallback("jev_low_confidence")

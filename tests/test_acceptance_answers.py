@@ -17,7 +17,8 @@ class AnswerClient:
     def __init__(self, body):
         self.body = body
 
-    def post(self, path, json):
+    def post(self, path, json, *, headers):
+        assert headers["X-HeartQA-Benchmark"] == "dsh"
         return self.response(self.body)
 
     def get(self, path):

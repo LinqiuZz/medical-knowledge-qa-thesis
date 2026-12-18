@@ -164,3 +164,75 @@ def test_stress_dataset_and_candidate_control(reader):
     assert [p for p in pool if p not in [1, 2, 16, 17]] == [0, *range(3, 14)]
     with pytest.raises(ValueError):
         stress.interleave([1, 2, 3], [1, 2, 2, 3])
+
+
+@pytest.mark.parametrize(
+    "question,anchor,target",
+    [
+        ("Q波是什么？它所属的波群反映哪里的电活动？", "QW", "QRS"),
+        ("导联是什么？它用于的检查记录什么信号？", "LEAD", "ECG"),
+        ("QTc是什么？它校正的是哪个间期？", "QTC", "QT"),
+        ("RR间期是什么？它测量相邻哪两个波之间的时间？", "RR", "RW"),
+        (
+            "外置循环事件记录仪是什么？它使用什么电极片采集心脏电信号？",
+            "LOOP",
+            "ELECT",
+        ),
+        (
+            "希氏束是什么？它接收来自哪个结构的电信号，这个结构位于哪里？",
+            "HIS",
+            "AV_NODE",
+        ),
+        (
+            "心脏传导系统是什么？正常起搏信号起自哪个结构，这个结构有什么作用？",
+            "CCS",
+            "SA_NODE",
+        ),
+    ],
+)
+def test_anaphoric_chain_followups(reader, question, anchor, target):
+    body = ask(reader, question)
+    assert body["status"] == "answered"
+    assert [part["trace"]["entities"] for part in body["subanswers"]] == [
+        [anchor],
+        [anchor],
+    ]
+    second = body["subanswers"][1]
+    assert second["trace"]["intent"] == "chain"
+    assert second["trace"]["context_chain"]["target"] == target
+    assert second["status"] == "answered" and second["claims"]
+
+
+def test_wave_followup_resolves_complex(reader):
+    body = ask(reader, "P波是什么？它所属的检查里哪个波群反映心室活动？")
+    assert body["status"] == "answered"
+    assert body["subanswers"][1]["trace"]["entities"] == ["QRS"]
+    assert body["subanswers"][1]["status"] == "answered"
+
+
+def test_standalone_references_and_definition_focus(reader):
+    assert ask(reader, "刚才那项检查能观察什么？")["status"] == "clarify"
+    assert ask(reader, "这个指标的正常范围是多少？")["status"] == "clarify"
+    assert ask(reader, "该检查中的伪差是什么？")["status"] == "clarify"
+    assert ask(reader, "心脏计算机断层扫描是啥？")["status"] == "answered"
+    assert ask(reader, "射血分数是什么？")["status"] == "answered"
+    result = ask(reader, "心电伪差可能使什么出错？")
+    assert result["status"] == "answered"
+    assert any("自动心律名称" in claim["text"] for claim in result["claims"])
+
+
+def test_direct_trace_records_evidence_channels(reader):
+    body = ask(reader, "P波是什么？")
+    trace = body["trace"]
+    assert trace["retrieved_by"]["bm25"]
+    assert trace["retrieved_by"]["fusion"]
+    assert trace["evidence_filter"]
+    assert trace["selected_ids"]
+    assert trace["reranked"] is False
+
+    chain = ask(reader, "Q波是什么？它所属的波群反映哪里的电活动？")
+    second = chain["subanswers"][1]["trace"]
+    support = second["context_chain"]["support"]
+    assert support
+    assert set(support) <= set(second["retrieved_by"]["chain"])
+    assert second["selected_ids"]

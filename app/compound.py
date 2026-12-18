@@ -4,14 +4,15 @@ import re
 from itertools import pairwise
 
 from . import chain
-from .terms import mentions
+from .terms import EXCLUDED_CLAUSE, mentions
 
 SEPARATOR = re.compile(
-    r"[？?；;。！!\n]+|[，,]\s*(?=(?:其中|另外|同时|还想|再(?!沿|顺着)|并|而|其次|然后|以及|还要|还请|第二))"
+    r"[？?；;。！!\n]+|[，,]\s*(?=(?:其中|另外|同时|还想|再(?!沿|顺着)|并|而(?!是)|其次|然后|以及|还要|还请|第二))"
     r"|(?:[，,]\s*)?(?:另外|此外|然后|以及|同时|再)(?=(?:请|想|说|讲|解释|问|说明|介绍|看|谈|查))"
 )
 JOIN = re.compile(r"\s*(?:和|与|以及|及|、|还有|，|,)\s*")
 COMPARE = re.compile(r"比较|区别|不同|异同|差别|对比")
+CHOICE = re.compile(r"哪个|哪一个|哪一?种|哪一?项|哪一?类")
 SETTING = re.compile(
     r"^(?:请问[，,]?\s*)?(?:在)?(?:心脏|心血管|心电图|心电)(?:生理学|解剖学|电生理学|生理|解剖)?(?:里|中|内|上)(?:的)?[，,]?\s*"
 )
@@ -24,7 +25,7 @@ FOLLOWUP_DEFINITION = re.compile(
     r"(?:还请|请|麻烦|并请|并)?(?:给出|提供|说明|解释|写出|附上)(?:其|该术语的|这个表型的|对应的)?(?:定义|含义)"
 )
 QUESTION_WORD = re.compile(
-    r"什么|为何|为什么|哪|多久|多长|多少|几(?:项|种|个|次|秒|天|小时)|何时|吗|如何|怎么|含义|意思|请解释|请说明|是啥|指啥"
+    r"什么|啥|为何|为什么|哪|多久|多长|多少|几(?:项|种|个|次|秒|天|小时)|何时|吗|如何|怎么|含义|意思|请解释|请说明"
 )
 DISTRIBUTE = re.compile(r"分别|各自|各(?=是|指|代表|有|对应|反映|表示)")
 DEFINITION_SUFFIX = re.compile(
@@ -34,7 +35,11 @@ DEFINITION_PREFIX = re.compile(
     r"\s*(?:请问|请|麻烦|帮我|想知道|想了解|能不能|能否|可以帮我|可以|能)?\s*(?:逐个|逐一|依次)?(?:什么是|什么叫|解释|说明|介绍|讲讲|说说)(?:一下)?\s*"
 )
 REFERENCE = re.compile(
-    r"它|该(?:项|检查|标签)|(?:上面|刚才|上述)的?(?:检查|标签|术语)|这(?:个|项|种)(?:样例|英文|模型|心电)?(?:检查|标签|术语)|前者|后者"
+    r"它|"
+    r"(?:该|这个|这项|这种|这一|那个|那项|那种|那一)(?:项|个|种)?(?:检查|标签|术语|波群|波形|记录|心律|节律|现象|干扰|指标|数值|参数)|"
+    r"(?:上面|刚才|上述|前面)(?:那项|那个|这项|这个|那种|这种)?的?(?:检查|标签|术语|波群|波形|记录|心律|现象|指标|数值|参数)|"
+    r"这(?:个|项|种)(?:样例|英文|模型|心电)?(?:检查|标签|术语)|"
+    r"前者|后者|前一个|后一个|前一种|后一种|前一项|后一项"
 )
 
 
@@ -98,6 +103,11 @@ def distribute(text, catalogue):
     if COMPARE.search(text):
         return [text]
     before, after = text[: spans[0][0]], text[spans[-1][1] :]
+    if re.search(
+        r"排除|不是|并非|不问|不用说|不讲|不要|别问|别说|先不讲|无需|不用",
+        before,
+    ):
+        return [text]
     explicit = DISTRIBUTE.search(text)
     shared_definition = DEFINITION_SUFFIX.fullmatch(after) or (
         after.strip() in {"", "吗", "么", "好吗", "可以吗", "行吗", "呢"}
@@ -124,7 +134,9 @@ def _clauses(sentence, catalogue):
     offset = 0
     for match in re.finditer(r"以及|还有|并且|和|与|、|[，,]", sentence):
         left, right = sentence[offset : match.start()], sentence[match.end() :]
-        if not QUESTION_WORD.search(left):
+        if not QUESTION_WORD.search(left) or EXCLUDED_CLAUSE.match(
+            re.split(r"[，,]", left)[-1]
+        ):
             continue
         if match[0] not in ("，", ","):
             # Don't split the list in “什么是 A 和 B” because a later clause
@@ -140,6 +152,19 @@ def _clauses(sentence, catalogue):
     yield sentence[offset:]
 
 
+def _sentences(text):
+    # A statement before a comma can qualify the only question. Never carry
+    # a subject through a full stop or a question mark.
+    offset = 0
+    for match in SEPARATOR.finditer(text):
+        if (match[0][0] in "，," and text.startswith("并", match.end())
+                and not QUESTION_WORD.search(text[offset:match.start()])):
+            continue
+        yield text[offset:match.start()]
+        offset = match.end()
+    yield text[offset:]
+
+
 def split_question(text, catalogue, *, ambiguous=None):
     units = []
     pair = []
@@ -153,14 +178,32 @@ def split_question(text, catalogue, *, ambiguous=None):
             and mentions(clause, catalogue)
         ):
             clause = clause[:-1] + "是什么"
-        if len(pair) == 2 and re.match(r"^(?:前者|后者|两者|二者|它们)", clause):
-            if clause.startswith(("前者", "后者")):
-                if units and COMPARE.search(units[-1]):
+        ordinal = re.match(
+            r"^(?P<lead>[来做在对于关于使用佩戴进行]*)(?P<which>前者|后者|前一个|后一个|前一种|后一种|前一项|后一项|第[一二12]个)",
+            clause,
+        )
+        if len(pair) == 2 and (ordinal or re.match(r"^(?:两者|二者|它们)", clause)):
+            if ordinal:
+                if (
+                    ordinal.group("which") in {"前者", "后者", "前一个", "后一个"}
+                    and units
+                    and (COMPARE.search(units[-1]) or CHOICE.search(units[-1]))
+                ):
                     # Keep the pointer for evidence-backed comparison follow-ups.
                     units.append(clause)
                     pair = []
                     return
-                clause = clause.replace("前者", pair[0]).replace("后者", pair[1])
+                value = (
+                    pair[0]
+                    if ordinal.group("which")
+                    in {"前者", "前一个", "前一种", "前一项", "第一个"}
+                    else pair[1]
+                )
+                clause = (
+                    clause[: ordinal.start("which")]
+                    + value
+                    + clause[ordinal.end("which") :]
+                )
             elif COMPARE.search(clause):
                 clause = "和".join(pair) + clause[2:]
             elif DISTRIBUTE.match(clause[2:]):
@@ -176,14 +219,23 @@ def split_question(text, catalogue, *, ambiguous=None):
         parts = distribute(clause, catalogue)
         names = [mentions(p, catalogue) for p in parts]
         if len(parts) == 2 and all(len(m) == 1 for m in names):
-            pair = [p[m[0][0] : m[0][1]] for p, m in zip(parts, names)]
-        elif len(parts) == 1 and len(names[0]) == 2 and COMPARE.search(clause):
-            pair = [clause[a:b] for a, b, _ in names[0]]
+            pair = [
+                pair_name(p, m[0], m[0][2], catalogue) for p, m in zip(parts, names)
+            ]
+        elif (
+            len(parts) == 1
+            and len(names[0]) == 2
+            and (COMPARE.search(clause) or CHOICE.search(clause))
+        ):
+            pair = [
+                pair_name(clause, (a, b, ident), ident, catalogue)
+                for a, b, ident in names[0]
+            ]
         else:
             pair = []
         units.extend(parts)
 
-    for sentence in SEPARATOR.split(text):
+    for sentence in _sentences(text):
         # A comma alone may introduce background, a citation instruction or a second ask.
         clauses = _clauses(sentence, catalogue)
         merged = ""
@@ -214,12 +266,26 @@ def split_question(text, catalogue, *, ambiguous=None):
                 if not QUESTION_WORD.search(clause):
                     merged += "，" + clause
                     continue
+                if not mentions(clause, catalogue) and not REFERENCE.search(clause):
+                    # A subjectless continuation such as “干啥用的” modifies
+                    # the preceding question; it is not a new lookup.
+                    merged += "，" + clause
+                    continue
                 emit(merged)
                 merged = ""
             merged = (merged + "，" + clause).lstrip("，")
         if merged:
             emit(merged)
     return units or [text]
+
+
+def pair_name(text, match, ident, catalogue):
+    """Use the published name for a shared-head short form used in a later clause."""
+    a, b, _ = match
+    value = text[a:b]
+    if value in {"普通", "常规", "静息", "动态"}:
+        return catalogue.get(ident, {}).get("name", value)
+    return value
 
 
 def context_for(text, previous, initial, catalogue):

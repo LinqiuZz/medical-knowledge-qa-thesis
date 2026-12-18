@@ -318,11 +318,11 @@ def test_partial_and_pre_migration_history(client):
 
 
 def test_followup_parent_removed_during_retrieval(client, monkeypatch):
-    from app import main
+    from app.api import questions
 
     who = account(client, "learner")
     parent = ask(client, who, "P波是什么？").json()["conversation"]["id"]
-    original = main.answer
+    original = questions.answer
 
     def remove(*args, **kwargs):
         response = original(*args, **kwargs)
@@ -330,7 +330,7 @@ def test_followup_parent_removed_during_retrieval(client, monkeypatch):
             db.execute("DELETE FROM qa_history WHERE id=?", (parent,))
         return response
 
-    monkeypatch.setattr(main, "answer", remove)
+    monkeypatch.setattr(questions, "answer", remove)
     assert ask(client, who, "它反映什么？", parent).status_code == 404
     assert client.get("/api/history", headers=who).json()["total"] == 0
 

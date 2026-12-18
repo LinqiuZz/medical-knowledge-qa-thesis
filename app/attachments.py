@@ -31,7 +31,7 @@ from starlette.concurrency import run_in_threadpool
 from . import embeddings, store
 
 # One file per upload, five attachments per question.  The request body
-# middleware in main.py checks the same MAX_BYTES early; the streaming check
+# ASGI policy caps multipart bytes before parsing; the streaming check
 # below is the authoritative limit.
 MAX_BYTES = 50 * 1024 * 1024
 MAX_FILES = 5
@@ -195,9 +195,19 @@ def get(aid: str) -> dict:
 def delete(aid: str) -> None:
     cleanup()
     folder = directory() / _check_id(aid)
-    if not (folder / "meta.json").is_file():
-        raise HTTPException(404, "附件不存在或已过期，请重新上传。")
-    shutil.rmtree(folder, ignore_errors=True)
+    with _LOCK:
+        meta = folder / "meta.json"
+        if not meta.is_file():
+            raise HTTPException(404, "附件不存在或已过期，请重新上传。")
+        try:
+            # Keep ownership metadata until the payload is gone so the same
+            # owner can retry after a Windows preview closes its file handle.
+            (folder / "source").unlink(missing_ok=True)
+            (folder / "chunks.json").unlink(missing_ok=True)
+            meta.unlink()
+            folder.rmdir()
+        except OSError:
+            raise HTTPException(409, "附件暂时无法删除，请关闭预览后重试。") from None
 
 
 def file(aid: str) -> tuple[dict, Path]:
@@ -352,7 +362,7 @@ def _docx_blocks(path: Path) -> tuple[list[tuple[str, str]], str | None]:
                 return [], "文档正文过大，未建立全文索引。"
             raw = archive.read(info)
         root = ElementTree.fromstring(raw)
-    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, ValueError, OSError):
+    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, ValueError, OSError, RuntimeError, EOFError):
         raise HTTPException(415, "无法解析该 DOCX 文档。") from None
     namespace = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
     paragraphs = []

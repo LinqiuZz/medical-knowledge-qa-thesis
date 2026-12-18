@@ -58,6 +58,7 @@ def legacy(client):
         result = (
             client.post(
                 "/api/qa",
+                headers={"X-HeartQA-Benchmark": "textbook-eval"},
                 json={
                     "question": case[1],
                     "endpoint_lookup": True,

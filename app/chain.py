@@ -85,13 +85,16 @@ CUES = [
     (r"所描述快慢的?指标|描述快慢的?指标", Step("描述快慢")),
     (r"可能影响的?指标", Step("可能影响")),
     (r"可记录的?指标", Step("可记录")),
-    (r"常用于的检查", Step("用于检查")),
+    (r"常用于的检查|(?<!常)用于的检查", Step("用于检查")),
+    (r"可出现于的?检查", Step("可出现于")),
     (r"可观察的?指标", Step("可观察")),
     (r"(?:经过|经)心房(?:传至|传到|传向)", Step("经心房传至")),
     (r"沿后续通路传至的?结构", Step("经后续通路传至")),
     (r"原始间期|校正前的间期|校正的间期|原始的间期", Step("校正的原始间期")),
-    (r"起点|开始处|起始处|起始位置", Step("起点位于")),
+    (r"(?:它)?校正的是?哪(?:个|一)?间期", Step("校正的原始间期")),
+    (r"起点|开始处|起始处|起始位置|起始波群|起点所在波群|开始波群", Step("起点位于")),
     (r"终点|结束处|末端|结束位置", Step("终点位于")),
+    (r"标志哪(?:个|一)?波群结束", Step("标志结束")),
     (r"所属的?波群|(?<!起点)(?<!终点)所在的?波群|归属的?波群", Step("所属波群")),
     (r"描述的?波群|标记的?波群|涉及的?波群", Step("描述低电压的波群")),
     (r"起源(?:于)?的|发源(?:于)?的|源自的", Step("起源于")),
@@ -99,6 +102,7 @@ CUES = [
     (r"(?:归入|属于)(?:哪一?类|哪一?种)心腔", Step("属于")),
     (r"所?属(?:于)?的?(?:大类|类别|类型|心律问题|节律问题|早搏类型)", Step("属于")),
     (r"使用的?贴片|用到的?贴片|使用的?传感器", Step("使用")),
+    (r"使用的?电极片|使用(?:什么|哪种|哪类)?电极片", Step("使用")),
     (r"涉及的?瓣膜|受影响的?瓣膜", Step("涉及瓣膜")),
     (r"涉及的?血管|受影响的?血管", Step("涉及血管")),
     (r"相邻的?血管|邻接的?血管", Step("邻接血管")),
@@ -109,13 +113,19 @@ CUES = [
     (r"观察的?血管|观察的?结构", Step("可观察")),
     (r"评估的?心律问题", Step("用于评估")),
     (r"配合的?检查|对应的?检查", Step("配合检查")),
+    (r"通常位于其后的?波群", Step("通常位于其后")),
     (r"涉及的?传导结构|经过的?传导结构", Step("反映经过该结构的传导")),
     (r"下游(?:的)?传导结构", Step("下游传导结构")),
     (r"测量的?波峰|涉及的?波峰", Step("测量相邻波峰")),
+    (r"测量相邻哪(?:两|二|2)?(?:个|次)?波", Step("测量相邻波峰")),
+    (r"对照的是?哪(?:个|一)?间期", Step("对照")),
     # Textbook terms use the same directed, cited relations as other sources.
     # Keep the target type inside the cue so it is not parsed as a new anchor.
     (r"(?:把|将)?(?:电信号|电脉冲|冲动)?传(?:向|至|到)的?心室", Step("传向")),
-    (r"(?:接收|收到)电信号的?来源结构|上游的?传导结构", Step("接收来自")),
+    (
+        r"(?:接收|收到)电信号的?来源结构|接收(?:来自|自)|上游的?传导结构",
+        Step("接收来自"),
+    ),
     (r"(?:血液)?(?:回流至|回到|流回)的?心腔", Step("回流至")),
     (r"(?:所)?容纳的?器官", Step("容纳")),
     (
@@ -134,6 +144,7 @@ CUES = [
     (r"(?:所)?供血的?肌肉组织", Step("供血")),
     (r"(?:分支来自|由其分出|发出这一分支)的?结构", Step("分支来源")),
     (r"(?:起始|起自|起源于)的?心室", Step("起自")),
+    (r"正常起搏信号起自", Step("正常起搏信号起自")),
     (r"反映的?心腔|对应的?心腔|反映电活动的心腔", Step("反映电活动的部位")),
 ]
 
@@ -145,7 +156,7 @@ class Plan:
     spans: tuple[tuple[int, int], ...] = ()
 
 
-def plan(question):
+def plan(question, *, leading=False):
     if re.search(r"起点(?:和|与|及|、)终点|起止|比较|区别|不同|各自|分别", question):
         return None
     matches = sorted(
@@ -168,7 +179,7 @@ def plan(question):
     ):
         matches.extend([(m.start(), m.end(), Step(UP))] * (3 if m[1] in "三3" else 2))
     matches.sort(key=lambda item: item[:2])
-    if not matches or matches[0][0] == 0:
+    if not matches or (matches[0][0] == 0 and not leading):
         return None
     tail = question[matches[-1][1] :]
     taxonomic = any(step.predicate == UP for _, _, step in matches)
@@ -185,13 +196,13 @@ def plan(question):
             )
         )
         and not re.search(
-            r"反映|代表|含义|作用|功能|负责|用来|做什么|指什么|有什么用|什么意思|位于|在哪里|在哪个|什么位置|在哪儿|如何定义|怎么定义|有何意义|表示什么|是什么|怎样定义|怎么理解|什么含义",
+            r"反映|代表|含义|作用|功能|负责|用来|做什么|指什么|有什么用|什么意思|位于|在哪里|在哪个|什么位置|在哪儿|如何定义|怎么定义|有何意义|表示什么|是什么|怎样定义|怎么理解|什么含义|对应|记录(?:什么|哪些)|观察(?:什么|哪些)|检查(?:什么|哪些)|监测(?:什么|哪些)|采集|之间的时间|间的时间|间隔|时程|时长|有什么(?:英文名|别名|中文名|名称|名字|简称|全称|缩写|代码|标签)|(?:英文名|别名|中文名|名称|名字|简称|全称|缩写|代码|标签)(?:是什么|叫什么)?",
             tail,
         )
     ):
         return None
     if not re.search(
-        r"方式|检查|阶段|时相|读数|器官|分支|组织|间期|方法|上位表型|父类|父级|上一级|上一层|[两二三23][层级]|所在|对应|涉及|所指|所属|波形|波群|波峰|心腔|结构|类别|大类|类型|贴片|传感器|起搏点|心律问题|配合|部位|位置|在哪里|在哪个|测量的|校正前|动脉|血管|瓣膜|设备|指标|物质|成分|参数|静息阶段|心室|蛋白|气体",
+        r"方式|检查|阶段|时相|读数|器官|分支|组织|间期|方法|上位表型|父类|父级|上一级|上一层|[两二三23][层级]|所在|对应|涉及|所指|所属|波形|波群|波之间的|波之间|波峰|心腔|结构|类别|大类|类型|贴片|传感器|电极片|起搏点|心律问题|配合|部位|位置|在哪里|在哪个|测量的|校正前|动脉|血管|瓣膜|设备|指标|物质|成分|参数|静息阶段|心室|蛋白|气体",
         question,
     ):
         return None
@@ -231,6 +242,33 @@ def branches(index, current, steps):
         return True
 
     return {dst: pids for dst, pids in choices.items() if reaches_end(dst)}
+
+
+def reuse_bridge(plan, anchor, cards, edges, prior, catalogue):
+    """Reuse a prior citation only for an independently proven, identical hop.
+
+    A downstream edge alone does not imply a direct input. Require an explicit
+    statement of the requested relation as well, and report the stored edge in
+    its real direction. Neither a missing hop nor a branch can be resolved here.
+    """
+    if plan.steps != (Step("接收来自"),) or len(edges) != 1:
+        return None
+    if edges[0]["support"] in prior:
+        return None
+    target = edges[0]["to"]
+    inverse = Plan((Step("下游传导结构", reverse=True),), plan.detail, plan.spans)
+    proof, links, missing = follow(inverse, anchor, cards)
+    if missing is not None or links[0]["from"] != target:
+        return None
+    bridge = proof[0]
+    if bridge["id"] not in prior or bridge["entities"][0] != anchor:
+        return None
+    if not any(
+        f"接收来自{name}的电信号" in bridge["summary"]
+        for name in catalogue[target]["aliases"]
+    ):
+        return None
+    return inverse, proof, links
 
 
 def follow(plan, anchor, cards):

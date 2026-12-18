@@ -10,6 +10,9 @@ from . import chain, entity_roles
 from .compound import REFERENCE, SETTING, unresolved_list
 from .decision import detect_intent
 from .focus import focus, requested_aspect
+from .inference import phenomenon_target, procedure_target, wave_targets
+from .properties import DirectProperty, PropertyMatch, direct_property, property_filter
+from .roles import analyze_with_catalogue
 from .terms import norm, resolve
 
 
@@ -27,11 +30,65 @@ class QueryPlan:
     required: str | None
     aspect: str | None
     path: chain.Plan | None
+    context: tuple[str, ...] = ()
+    excluded: tuple[str, ...] = ()
+    property_match: PropertyMatch | None = None
+    direct: DirectProperty | None = None
+
+
+REFERENCE_KINDS = (
+    (r"检查|监测", {"检查"}),
+    (r"记录", {"检查", "记录", "记录器材"}),
+    (r"波群|波形", {"波形"}),
+    (r"标签", {"模型标签"}),
+    (r"现象|干扰", {"记录质量"}),
+    (r"心律|节律", {"心律术语", "模型标签", "波形"}),
+    (
+        r"指标|数值|参数",
+        {
+            "测量指标",
+            "测量概念",
+            "血脂成分",
+            "生物标志物",
+            "血压表型",
+            "心动周期",
+            "波形",
+        },
+    ),
+    (r"术语", None),
+)
+
+
+def _unresolved_reference(question, ids, context, catalogue):
+    """A typed reference with no matching entity cannot be answered safely."""
+    kinds = {
+        catalogue[ident]["kind"] for ident in [*ids, *context] if ident in catalogue
+    }
+    for match in REFERENCE.finditer(question):
+        text = match.group(0)
+        for pattern, allowed in REFERENCE_KINDS:
+            if not re.search(pattern, text):
+                continue
+            if allowed is None:
+                if not kinds:
+                    return True
+            elif not kinds.intersection(allowed):
+                return True
+            break
+    return False
 
 
 def parse(q, catalogue, evidence, vocabulary):
     roles = q._plan
+    if q.context_entity in entity_roles.excluded_entities(roles):
+        q = q.model_copy(update={"context_entity": None})
     plan = None if roles.get("linked") else chain.plan(q.question)
+    if (
+        plan is None
+        and q.context_entity
+        and not (roles.get("linked") or roles.get("reference"))
+    ):
+        plan = chain.plan(q.question, leading=True)
     if (
         plan
         and len(plan.steps) == 1
@@ -64,6 +121,10 @@ def parse(q, catalogue, evidence, vocabulary):
             ids = roles["targets"][:]
         if not ids and entity_roles.REF.search(q.question) and not q.context_entity:
             return Gap("clarify", "请补充具体的检查或术语。")
+    if len(ids) == 1 and (not plan or len(plan.steps) == 1) and not roles.get("reference"):
+        direct = direct_property(q.question, ids[0], catalogue, evidence)
+        if direct:
+            return QueryPlan(ids, "context", None, None, None, None, direct=direct)
     resolved_pair = (
         roles.get("reference") and roles.get("intent") == "comparison" and len(ids) == 2
     )
@@ -74,6 +135,38 @@ def parse(q, catalogue, evidence, vocabulary):
         and unresolved_list(q.question, catalogue)
     ):
         return Gap("clarify", "并列名称中有术语无法识别，请补充完整名称。")
+    role_plan = analyze_with_catalogue(lookup, vocabulary, plan=plan, selected=ids)
+    if plan:
+        # Objects named inside a relation are not additional starting points.
+        ids = list(role_plan.targets)
+    elif not (roles.get("reference") or roles.get("linked") or roles.get("named_term")):
+        ids = list(role_plan.targets) or [
+            i
+            for i in ids
+            if i not in role_plan.excluded and i not in role_plan.contexts
+        ]
+    context = list(role_plan.contexts)
+    excluded = list(role_plan.excluded)
+    if (
+        plan
+        and plan.spans
+        and q.context_entity
+        and re.match(r"^(?:它|它们|其|这个|该|此|这项|这种)", q.question)
+    ):
+        # In a pronoun-led relation follow-up the relation starts from the
+        # entity just discussed.  A noun in the property tail (for example
+        # "心脏电信号" after “使用什么电极片采集”) describes the answer; it is
+        # not a new relation anchor.
+        tail_after = plan.spans[0][1]
+        drop = {
+            mention.entity
+            for mention in role_plan.mentions
+            if mention.role == "target"
+            and mention.start >= tail_after
+            and mention.entity != q.context_entity
+        }
+        if drop:
+            ids = [ident for ident in ids if ident not in drop]
     # A locative prefix supplies a setting, not a second search target.
     if (
         "HEART" in ids
@@ -88,7 +181,7 @@ def parse(q, catalogue, evidence, vocabulary):
         waves = [i for i in ids if catalogue[i]["kind"] == "波形"]
         if waves:
             ids = waves
-        elif re.search("波形", q.question) and re.search("心房|心室", q.question):
+        elif re.search("波形|波群", q.question) and re.search("心房|心室", q.question):
             ids = []
     if (
         "ECG" in ids
@@ -105,15 +198,6 @@ def parse(q, catalogue, evidence, vocabulary):
         and not re.search(r"区别|比较", q.question)
     ):
         ids.remove("LEAD")
-    if q.context_entity and q.context_entity not in entity_roles.excluded_entities(
-        roles
-    ):
-        if q.context_entity not in catalogue:
-            raise HTTPException(422, "上下文实体不存在或已下架")
-        if q.context_entity not in ids and not (
-            roles.get("reference") and ids and not plan
-        ):
-            ids.append(q.context_entity)
     intent = detect_intent(q.question)
     if roles.get("planner", {}).get("provider") == "jev" or roles.get("linked"):
         intent = roles["intent"]
@@ -139,6 +223,64 @@ def parse(q, catalogue, evidence, vocabulary):
         dimension, required = "definition", "起源|起搏信号来自"
     if re.search(r"校正的是什么|如何校正|为什么校正|按什么校正|校正了什么", q.question):
         dimension, required = "definition", "校正"
+    if q.context_entity and q.context_entity not in catalogue:
+        raise HTTPException(422, "上下文实体不存在或已下架")
+    if (
+        not ids
+        and not context
+        and not q.context_entity
+        and REFERENCE.search(q.question)
+    ):
+        return Gap("clarify", "你指的是刚才的哪一项检查或哪个术语？")
+    # A definition whose subject is only described ("运动引起的干扰")
+    # can overtake a mention that is merely the setting ("动态心电图可能遇到的...").
+    if ids and intent == "definition":
+        inferred = phenomenon_target(q.question, catalogue, evidence)
+        if inferred and set(inferred) != set(ids):
+            context.extend(ids)
+            ids = list(inferred)
+    if not ids:
+        inferred = ()
+        if (
+            q.context_entity
+            and catalogue.get(q.context_entity, {}).get("kind") == "检查"
+            and re.search(
+                r"哪(?:一|两|二|2|几)?(?:种|个)?波(?:形|群)?|波形", q.question
+            )
+        ):
+            inferred = wave_targets(
+                q.question, q.context_entity, catalogue, evidence, required
+            )
+        if not inferred and q.context_entity:
+            inferred = phenomenon_target(q.question, catalogue, evidence)
+        if inferred:
+            ids = list(inferred)
+        elif q.context_entity:
+            ids = [q.context_entity]
+        elif not plan:
+            inferred = wave_targets(q.question, None, catalogue, evidence, required)
+            if not inferred and dimension == "procedure":
+                inferred = procedure_target(q.question, catalogue, evidence, required)
+            if inferred:
+                ids = list(inferred)
+    if q.context_entity and intent == "comparison" and q.context_entity not in ids:
+        ids.append(q.context_entity)
+    if (
+        q.context_entity
+        and q.context_entity not in ids
+        and q.context_entity not in context
+    ):
+        context.append(q.context_entity)
+    if roles.get("_e2") and not plan and roles["targets"]:
+        ids = roles["targets"][:]
+        context = [m["entity_id"] for m in roles["mentions"] if m["role"] == "context"]
+        excluded.extend(entity_roles.excluded_entities(roles))
+    context = [
+        ident
+        for ident in dict.fromkeys(context)
+        if ident not in ids and ident not in excluded and ident in catalogue
+    ]
+    excluded = [ident for ident in dict.fromkeys(excluded) if ident not in ids]
     if plan:
         if re.search(
             r"参考|正常值|机制|范围|多大|多少|多久|几秒|多长|直径|长度|重量|病因|风险|阈值|大小|诊断|振幅|电压值",
@@ -210,6 +352,42 @@ def parse(q, catalogue, evidence, vocabulary):
         }
         if len(anchors) == 1:
             ids = list(anchors)
+    if not ids and dimension == "procedure" and required:
+        inferred = procedure_target(q.question, catalogue, evidence, required)
+        if inferred:
+            ids = list(inferred)
     if not ids and (REFERENCE.search(q.question) or "那个标签" in q.question):
         return Gap("clarify", "你指的是哪一项检查或哪个术语？")
-    return QueryPlan(ids, intent, dimension, required, aspect, plan)
+    if not q.context_entity and _unresolved_reference(
+        q.question, ids, context, catalogue
+    ):
+        return Gap("clarify", "问题中的指代对象仍不明确，请补充具体名称。")
+    match = None
+    if not plan and not aspect and dimension in {None, "definition"}:
+        # For a local plan only, "比较" after an open slot may describe what
+        # a method does, rather than a pair of entities the user is comparing.
+        local_comparison = (
+            intent == "comparison"
+            and roles.get("planner", {}).get("provider") != "jev"
+            and "比较" in q.question
+        )
+        if intent in {"context", "definition"} or local_comparison:
+            match = property_filter(q.question, set(ids), catalogue, context=context)
+            if intent == "definition" and match and len(match.left) + len(match.right) < 4:
+                match = None
+            if local_comparison:
+                if match and match.left and match.right.startswith("比较"):
+                    intent = "context"
+                else:
+                    match = None
+    return QueryPlan(
+        ids,
+        intent,
+        dimension,
+        required,
+        aspect,
+        plan,
+        tuple(context),
+        tuple(excluded),
+        match,
+    )
