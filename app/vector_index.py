@@ -97,6 +97,42 @@ def coverage(cards, reading=False):
     }
 
 
+def availability(cards=None):
+    """Explicit vector-index availability for the current publication cards.
+
+    Status is one of ready, partial, stale, not_indexed, disabled, empty or
+    unavailable.  After an interrupted build ``coverage`` stops short of the
+    current card set; callers must surface ``partial``/``stale`` rather than
+    treating the old vectors as matches for the new publication."""
+    if cards is None:
+        cards = active()
+    info = coverage(cards)
+    if info.get("status") == "unavailable":
+        state = "unavailable"
+    elif not embeddings.enabled():
+        state = "disabled"
+    elif not cards:
+        state = "empty"
+    elif info["indexed"] == info["total"]:
+        state = "ready"
+    elif info["indexed"]:
+        state = "partial"
+    else:
+        state = "stale" if _stored_vector_count() else "not_indexed"
+    return {**info, "status": state}
+
+
+def _stored_vector_count():
+    filename = path()
+    if not filename.exists():
+        return 0
+    try:
+        with closing(sqlite3.connect(filename, timeout=2)) as con:
+            return con.execute("SELECT count(*) FROM vectors").fetchone()[0]
+    except sqlite3.Error:
+        return 0
+
+
 def _batch(batch, reading):
     for attempt in range(gateway.INDEX_RETRIES + 1):
         try:

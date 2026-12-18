@@ -1,5 +1,29 @@
 # 毕业设计交接
 
+## 2026-12-18　架构升级工单与派发
+
+2026-12-18 经 GitHub API 回读：9 张架构升级工单原均为 open，沿用 PR #5 的 Summary → Results → Tests 三节，共 29 条验收复选框；正文含脱敏摘要、依赖边界与验收条件。R2 基线已通过 #6 的 PR #22 合入 `main`，其余票的后续状态见[架构升级交付记录](ARCHITECTURE-UPGRADE-PROGRESS-20261218.md)。下表“依赖”取自各票的“依赖与边界”，波次是按依赖归并的派发建议（同波可并行），不是 issue 原文。
+
+| 工单 | 优先级 | 文本声明的依赖 | 派发波次 |
+|---|---|---|---|
+| [#6 整理可复现的 R2 基线，固定安全分流和离线回归](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/6) | P0 | 无（首票） | 第 1 波 |
+| [#7 统一问题理解与检索目标，保留主语、排除项和指代来源](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/7) | P0 | #6 | 第 2 波 |
+| [#8 拆分候选召回与证据资格，校验主语、属性和限定条件](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/8) | P0 | #6；可与 #7 并行 | 第 2 波 |
+| [#9 统一模型调用预算、去重与脱敏追踪](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/9) | P0 | #6 | 第 2 波 |
+| [#10 离线校准 JEV 角色、澄清和回指置信度](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/10) | P1 | #7、#9 | 第 3 波 |
+| [#11 把 JEV 证据复核下放到子问，校验直接引用与支撑路径](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/11) | P1 | #7、#8、#9 | 第 3 波 |
+| [#12 独立优化 RAG、图谱与 SAG2 的多跳候选召回](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/12) | P1 | #6、#7 | 第 3 波 |
+| [#13 扩充中文专业证据，统一来源版本、图谱关系与索引发布](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/13) | P1 | #6（版本与脱敏约定）；可与算法工作并行 | 第 2 波 |
+| [#14 建立独立留出评测和四组消融验收，给出上线建议](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/14) | P2 | #6 基线与安全门禁、#7 问题计划、#8 资格判定、#9 用量追踪；汇总 #10–#13 | 第 4 波 |
+
+派发：第 1 波先 #6；第 2 波并行 #7、#8、#9、#13；#10 等 #7 与 #9，#11 等 #7、#8、#9，#12 等 #6、#7，三者列入第 3 波；#14 可先写评测协议，等 #6–#9 的交付和 #10–#13 汇总齐后再正式评测。每票验收以工单 Tests 的复选项为准。
+
+并行门禁（建议）：#6 出口先冻结评分口径、评分器版本和子问目标接口（#8 与 #7 并行依赖它）；#10 的校准集与 #14 的留出集不得重叠；#14 的协议、分层和独立复核在 #6–#9 期间先固定。
+
+### 2026-12-18　九票实现进度
+
+九票已交付接口、shadow 或独立工具的增量（默认策略未切换）；#6 已合入，其余票未宣称验收通过。逐票模块、回退开关、未验证项见 [架构升级交付记录](ARCHITECTURE-UPGRADE-PROGRESS-20261218.md)；R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)；本轮实测记录见 [架构升级测试记录](ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md)。全量 893 passed / 22 skipped；`HEARTQA_MODEL_LEDGER=1` 同为 893 passed / 22 skipped。
+
 ## 2026-12-16　检索优化起点
 
 先看 [37 条证据损失诊断](../benchmarks/results/retrieval100/diagnosis/report.md) 和 [逐题变化](../benchmarks/results/retrieval100/diagnosis/paired.csv)。报告里的“合并版”指固定提交 `3b1486b`，“本地工作区”指本次一并提交的新版实现。两者均使用同一套 9 来源、13 段资料的冻结 BM25 实验。合并版通过 58/100，新版通过 49/100。该对照没有测量线上全库、JEV 或重排效果。

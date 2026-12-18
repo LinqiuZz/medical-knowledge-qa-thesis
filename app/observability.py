@@ -43,7 +43,7 @@ def metrics(result):
         )
         if generation.get(section) in allowed
     }
-    return {
+    data = {
         "status": result["status"],
         "elapsed_ms": trace.get("elapsed_ms"),
         "citations": len(result["citations"]),
@@ -90,6 +90,11 @@ def metrics(result):
             for t in [part["trace"]]
         ],
     }
+    # ledger.attach() runs before finish(); keep its content-free snapshot here so
+    # the final root metadata update cannot replace it.
+    if trace.get("model_budget") is not None:
+        data["model_budget"] = trace["model_budget"]
+    return data
 
 
 @contextmanager
