@@ -14,9 +14,9 @@
     },
     "deliveries": {
       "path": "benchmarks/fixtures/architecture_ablation/deliveries.json",
-      "bytes": 6225,
-      "sha256": "19f545fbe547a1facdba5ed4a8671b1519cffa563a0fd337529ec703dd04e44b",
-      "summary_digest": "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa"
+      "bytes": 6941,
+      "sha256": "46e61cc7070b4e3e93c3153c64290a9c0355a03671ac568df013c32eb42bfbcd",
+      "summary_digest": "29d7e9c579b4e0778c85e3bfd739f4402197ba04f74f559f9f5ee1031471db63"
     }
   },
   "artifacts": {
@@ -26,22 +26,24 @@
       "report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7"
     },
     "delivery-summary.json": {
-      "bytes": 6232,
-      "sha256": "1e45834568af59068d50c2bd50a3d6d68d537032a5e8ee596319d572ed4f85b0",
-      "summary_digest": "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa"
+      "bytes": 6825,
+      "sha256": "aa3b192b9c09892fe944849141caf2fd612835f1a4f719f29aa29ec84af02dcb",
+      "summary_digest": "29d7e9c579b4e0778c85e3bfd739f4402197ba04f74f559f9f5ee1031471db63"
     },
     "timings.json": {
       "bytes": 1681,
       "sha256": "df622751263e0bd8ee2af1473e31ed60a926882347adeda989ffc1343b8d2384"
     },
     "report.md": {
-      "bytes": 6900,
-      "sha256": "e8298e456995bcd83049f3b2d1124149faa53b13a81772826c7e44dce354bbe3"
+      "bytes": 7348,
+      "sha256": "ac04b74397c10f7e73a4508b930c6caa093a259d51bd892ca3e4e9ecab4e4fe4"
     }
   },
   "supersedes": {
     "stale_delivery_summary_digest": "f33f6ac7ec9d0271992a87d9f202ff7ca44cb8efee4f280d9489f7c16f515f36",
-    "reason": "previous delivery summary described Round 2 status; refreshed after Round 8 shadow/ledger/snapshot/API deliverables"
+    "reason": "previous delivery summary described Round 2 status; refreshed after Round 8 shadow/ledger/snapshot/API deliverables",
+    "round9_delivery_summary_digest": "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa",
+    "round13_reason": "Round 11 #8 qualification replay made the Round 9 #8 delivery text stale; only delivery summary/report.md/provenance refreshed."
   },
   "measurement": {
     "python_version": "3.12.7",
@@ -53,5 +55,13 @@
   "notes": [
     "Timing measurements are single-machine and descriptive, not a performance claim; they are not part of the sealed report digest.",
     "No paid API calls, no independent holdout, no new question text or gold; #14 remains open."
-  ]
+  ],
+  "repository_state": {
+    "generated_from_code_commit": "511fd045e386eba5cd6d103fc549fe4dbe50f8df",
+    "generated_on_branch": "codex/architecture-upgrade-20261218-round6",
+    "merged_main_commit": "41180af528a327a76cf05a875554093a39d25674",
+    "merged_main_tree": "6211aa3e5c18595cba928c949b4d5d40b0e70a78",
+    "followup_pr": 31,
+    "note": "Report was produced before PR #24 merged; merged main carries the Round 9 report tree. Round 13 only refreshed the delivery summary text/digest and this provenance, not the sealed ablation report."
+  }
 }

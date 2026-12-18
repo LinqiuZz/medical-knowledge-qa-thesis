@@ -1,5 +1,6 @@
 """Acceptance tests for the offline four-arm ablation increment (issue #14)."""
 
+import hashlib
 import json
 import math
 import socket
@@ -780,7 +781,10 @@ def test_committed_round9_report_summary_recompute():
 
     summary = json.loads((results / "delivery-summary.json").read_text(encoding="utf-8"))
     assert summary == ab.summarize_deliveries(ab.load_deliveries())
-    assert summary["summary_digest"] == "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa"
+    assert summary["summary_digest"] == "29d7e9c579b4e0778c85e3bfd739f4402197ba04f74f559f9f5ee1031471db63"
+    assert "qualification_replay.py" in summary["issues"][2]["delivery_version"]
+    assert "lost_coverage" in summary["issues"][2]["delivery_version"]
+    assert any("手写" in item for item in summary["issues"][2]["remaining_risk"])
     assert [item["issue"] for item in summary["issues"]] == list(range(6, 14))
 
     timings = json.loads((results / "timings.json").read_text(encoding="utf-8"))
@@ -792,3 +796,14 @@ def test_committed_round9_report_summary_recompute():
     provenance = json.loads((results / "provenance.json").read_text(encoding="utf-8"))
     assert provenance["artifacts"]["ablation-report.json"]["report_digest"] == report["report_digest"]
     assert provenance["artifacts"]["delivery-summary.json"]["summary_digest"] == summary["summary_digest"]
+    for name, metadata in provenance["artifacts"].items():
+        payload = (results / name).read_bytes()
+        assert metadata["bytes"] == len(payload)
+        assert metadata["sha256"] == hashlib.sha256(payload).hexdigest()
+    for name, metadata in provenance["inputs"].items():
+        payload = (results.parents[2] / metadata["path"]).read_bytes()
+        assert metadata["bytes"] == len(payload)
+        assert metadata["sha256"] == hashlib.sha256(payload).hexdigest()
+    assert provenance["repository_state"]["merged_main_commit"] == "41180af528a327a76cf05a875554093a39d25674"
+    assert provenance["repository_state"]["merged_main_tree"] == "6211aa3e5c18595cba928c949b4d5d40b0e70a78"
+    assert provenance["inputs"]["deliveries"]["summary_digest"] == summary["summary_digest"]

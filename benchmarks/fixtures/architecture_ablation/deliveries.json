@@ -1,7 +1,7 @@
 {
   "schema": "architecture-ablation-deliveries-v1",
   "as_of": "2026-12-18",
-  "note": "Refreshed 2026-12-18 after Round 8 #29/#30 (head 109db97): public-safe delivery versions, unverified items, rollback switches and remaining risks for #6-#13. No question text, gold or private receipts.",
+  "note": "Refreshed 2026-12-18 after Round 13: #8 delivery text includes the Round 11 public synthetic qualification replay; other ticket status remains from the Round 8 review (head 109db97). Public-safe delivery versions, unverified items, rollback switches and remaining risks for #6-#13. No question text, gold or private receipts.",
   "tickets": [
     {
       "issue": 6,
@@ -31,13 +31,14 @@
     {
       "issue": 8,
       "title": "拆分候选召回与证据资格，校验主语、属性和限定条件",
-      "delivery_version": "HEARTQA_EVIDENCE_QUALIFY=shadow via app/qualification_adapter.py + app/qualification.py; default unchanged.",
+      "delivery_version": "HEARTQA_EVIDENCE_QUALIFY=shadow via app/qualification_adapter.py + app/qualification.py; default unchanged. Round 11 adds read-only benchmarks/qualification_replay.py + public synthetic 11-question/14-candidate fixture/report (report_digest 5ce85acd404ab929abcdc835e673bc3ffbcc26b5960f3dc3d8048e8cca324555); strict_ok baseline 3/11 -> qualified 10/11, new_wrong=0, lost_coverage=1; offline gate blocked by lost_coverage, production_switch_allowed=false.",
       "unverified": [
-        "未做 on 或 enforce；未做固定规划下的离线配对回放"
+        "未做 on 或 enforce；仅公开合成 11 题开发回放，尚无 R2 真实冻结计划的 paired replay；该合成 gate 被 lost_coverage 阻断"
       ],
       "rollback_switch": "不设 HEARTQA_EVIDENCE_QUALIFY=shadow（或 legacy）时完全走原路径；不修改 ranked/proof/eligible",
       "remaining_risk": [
-        "规则偏保守，可能误拒或增至 semantic_uncertain；未接入默认过滤，不能算端到端收益"
+        "规则偏保守，可能误拒或增至 semantic_uncertain；未接入默认过滤，不能算端到端收益",
+        "合成 fixture 的 baseline 标签为手写，不是生产旧路径实测；new_coverage=2 但同义改写退步 lost_coverage=1，不能当收益证明"
       ]
     },
     {
