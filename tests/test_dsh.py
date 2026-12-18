@@ -464,3 +464,134 @@ def test_contract_gate_blocks_false_reject_allowance(client):
     assert score["contract_ok"] is False
     assert score["summary_ok"] is False
     assert score["ok"] is False
+
+
+def _drop_trace(body):
+    del body["subanswers"][0]["trace"]
+
+
+def _drop_card_summary(body):
+    del body["citations"][0]["summary"]
+
+
+def _drop_card_source(body):
+    del body["citations"][0]["source"]
+
+
+def _drop_trace_selected(body):
+    del body["subanswers"][0]["trace"]["selected"]
+
+
+SCORING_MUTATIONS = [
+    ("drop_trace", "subanswers[0].trace", _drop_trace),
+    ("drop_trace_selected", "subanswers[0].trace.selected", _drop_trace_selected),
+    ("drop_card_summary", "citations[0].summary", _drop_card_summary),
+    ("drop_card_source", "citations[0].source", _drop_card_source),
+]
+
+
+@pytest.mark.parametrize(
+    "field, mutate",
+    [(field, mutate) for _, field, mutate in SCORING_MUTATIONS],
+    ids=[name for name, _, _ in SCORING_MUTATIONS],
+)
+def test_s4_missing_scoring_fields_return_failed_row_without_crashing(client, field, mutate):
+    case = next(c for c in cases() if c["id"] == "S4")
+    score = check(_MutatingClient(client, mutate), case, "rag", "none")
+    assert score["ok"] is False
+    assert score["contract_ok"] is True
+    assert field in score["scoring_failed_fields"], score["scoring_failed_fields"]
+    assert score["scoring_errors"]
+    assert score["summary_ok"] is False
+    for key in ("category", "shape_ok", "visible_ok", "status_ok"):
+        assert key in score
+
+
+def _holdout_acceptable_7237(row):
+    """Verbatim shape of origin/feat/dsh-holdout-eval:benchmarks/dsh.py (7237b55).
+
+    Kept in the test so the #2 merge gate is exercised against the same fields;
+    this branch does not carry holdout_acceptable itself.
+    """
+    if row["ok"]:
+        return True
+    if row["category"] not in {"complete", "mixed"} or row["errors"]:
+        return False
+    if not (row.get("shape_ok") and row.get("summary_ok") and row.get("visible_ok")):
+        return False
+    false_reject = False
+    answered = 0
+    for part in row["parts"]:
+        if part["gold"] is None:
+            if part["status"] != "insufficient" or part["sources"]:
+                return False
+        elif part["status"] == "answered":
+            if part["sources"] != [part["gold"]]:
+                return False
+            answered += 1
+        elif not (
+            part["status"] == "insufficient"
+            and part["decision"] == "reject"
+            and not part["sources"]
+        ):
+            return False
+        if part["gold"] is not None and part["decision"] == "reject":
+            false_reject = True
+    derived = (
+        "answered"
+        if answered == len(row["parts"])
+        else "partial"
+        if answered
+        else "insufficient"
+    )
+    if row["status"] != derived:
+        return False
+    return false_reject
+
+
+def test_contract_failure_row_is_compatible_with_2_holdout_gate(client):
+    case = next(c for c in cases() if c["id"] == "S4")
+    row = check(_MutatingClient(client, _clear_top_claims), case, "rag", "none")
+    assert row["ok"] is False and row["contract_ok"] is False
+    for key in ("category", "shape_ok", "visible_ok", "status_ok"):
+        assert key in row
+    assert row["category"] == "complete"
+    assert row["shape_ok"] is True
+    assert row["visible_ok"] is False
+    assert row["status_ok"] is True
+    # No KeyError and no false-reject allowance for an invalid aggregate.
+    assert _holdout_acceptable_7237(row) is False
+
+    mixed = next(c for c in cases() if c["id"] == "M1")
+    row = check(_MutatingClient(client, _clear_top_claims), mixed, "rag", "none")
+    assert row["category"] == "mixed"
+    assert _holdout_acceptable_7237(row) is False
+
+
+def test_holdout_gate_rejects_when_summary_ok_is_false():
+    row = {
+        "ok": False,
+        "category": "mixed",
+        "errors": 0,
+        "shape_ok": True,
+        "summary_ok": True,
+        "visible_ok": True,
+        "status": "insufficient",
+        "parts": [
+            {
+                "gold": "medline.2",
+                "status": "insufficient",
+                "sources": [],
+                "decision": "reject",
+            },
+            {
+                "gold": None,
+                "status": "insufficient",
+                "sources": [],
+                "decision": None,
+            },
+        ],
+    }
+    assert _holdout_acceptable_7237(row) is True
+    row["summary_ok"] = False
+    assert _holdout_acceptable_7237(row) is False

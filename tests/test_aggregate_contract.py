@@ -427,3 +427,41 @@ def test_assert_valid_raises_with_fields():
     with pytest.raises(AggregateContractError) as caught:
         assert_valid(body)
     assert "claims" in str(caught.value)
+
+
+def test_unhashable_or_non_string_status_never_raises():
+    values = ([], {}, ["answered"], {"answered": True}, ["x"])
+    for builder in (_s4, _partial, _shared, _refusal, _single_answered):
+        for value in values:
+            body = builder()
+            body["status"] = value
+            report = validate(body)
+            assert report["ok"] is False
+            assert "status" in report["failed_fields"]
+    for builder in (_s4, _partial, _shared, _refusal):
+        for value in values:
+            body = builder()
+            body["subanswers"][0]["status"] = value
+            report = validate(body)
+            assert report["ok"] is False
+            assert "subanswers[0].status" in report["failed_fields"]
+            assert validate(body)["failed_fields"]
+
+
+@pytest.mark.parametrize("bad_id", [True, False, 1.0, "1", None, [1], {"id": 1}])
+def test_subanswer_id_requires_plain_int(bad_id):
+    body = _s4()
+    body["subanswers"][0]["id"] = bad_id
+    report = validate(body)
+    assert report["ok"] is False
+    assert "subanswers[0].id" in report["failed_fields"]
+
+
+@pytest.mark.parametrize("bad_id", [True, 1.0, "1", None, [1]])
+def test_claim_subquestion_id_requires_plain_int(bad_id):
+    body = _s4()
+    body["claims"][0]["subquestion_id"] = bad_id
+    body["subanswers"][0]["claims"][0]["subquestion_id"] = bad_id
+    report = validate(body)
+    assert report["ok"] is False
+    assert "subanswers[0].claims[0].subquestion_id" in report["failed_fields"]

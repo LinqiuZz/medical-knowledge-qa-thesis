@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from statistics import median
 from time import perf_counter
@@ -55,6 +56,107 @@ def probe():
             raise SystemExit("DSH probe failed")
 
 
+def _category(case):
+    expected = case.get("expected", [])
+    if case.get("boundary"):
+        return "boundary"
+    if expected and any(gold is None for gold in expected):
+        return "mixed" if any(gold is not None for gold in expected) else "gap"
+    return "complete" if expected else "gap"
+
+
+def _target(case):
+    expected = case.get("expected", [])
+    return case.get("boundary") or (
+        "answered" if all(expected) else "partial" if any(expected) else "insufficient"
+    )
+
+
+def _failed_row(case, body, elapsed, contract, shape_ok, scoring_errors=()):
+    """Return a row compatible with #2's holdout_acceptable for invalid input.
+
+    The #2 branch reads category/shape_ok/visible_ok/status_ok from every row;
+    all are present so a caller cannot hit KeyError.  summary_ok is always
+    False, so its false-reject allowance must reject this row.
+    """
+    expected = case.get("expected", [])
+    status = body.get("status") if isinstance(body, dict) else None
+    scoring_errors = list(scoring_errors)
+    return {
+        "id": case["id"],
+        "status": status,
+        "ms": elapsed,
+        "parts": [],
+        "expected": expected,
+        "expected_parts": len(expected) or 1,
+        "category": _category(case),
+        "shape_ok": shape_ok,
+        "visible_ok": False,
+        "status_ok": status == _target(case),
+        "aggregate_ok": contract["ok"],
+        "summary_ok": False,
+        "ok": False,
+        "unscored_gaps": 0 if shape_ok else expected.count(None),
+        "errors": 0,
+        "contract_ok": contract["ok"],
+        "contract_version": contract["version"],
+        "contract_failures": contract["failures"],
+        "contract_failed_fields": contract["failed_fields"],
+        "scoring_errors": scoring_errors,
+        "scoring_failed_fields": sorted({item["field"] for item in scoring_errors}),
+    }
+
+
+def _scoring_precondition_errors(parts, body):
+    """Fields the scoring code would index that the aggregate contract ignores."""
+    errors = []
+    compound = "subanswers" in body
+    for index, part in enumerate(parts):
+        base = f"subanswers[{index}]" if compound else ""
+        prefix = base + "." if base else ""
+        trace = part.get("trace")
+        if not isinstance(trace, Mapping):
+            errors.append(
+                {
+                    "field": prefix + "trace",
+                    "code": "missing_trace",
+                    "detail": "评分需要 trace 对象。",
+                }
+            )
+            continue
+        for key in ("selected", "generator"):
+            if key not in trace:
+                errors.append(
+                    {
+                        "field": f"{prefix}trace.{key}",
+                        "code": "missing_trace_field",
+                        "detail": f"评分需要 trace.{key}。",
+                    }
+                )
+        review = trace.get("review")
+        if review is not None and not isinstance(review, Mapping):
+            errors.append(
+                {
+                    "field": prefix + "trace.review",
+                    "code": "invalid_review_trace",
+                    "detail": "trace.review 必须是对象。",
+                }
+            )
+    for index, card in enumerate(body.get("citations") or []):
+        if not isinstance(card, Mapping):
+            continue
+        for key in ("summary", "source"):
+            if not isinstance(card.get(key), str):
+                errors.append(
+                    {
+                        "field": f"citations[{index}].{key}",
+                        "code": f"missing_citation_{key}",
+                        "detail": f"引用卡片缺少字符串 {key}。",
+                    }
+                )
+    return errors
+
+
 def check(client, case, mode, reviewer):
     start = perf_counter()
     payload = {"question": case["question"], "mode": mode}
@@ -66,42 +168,29 @@ def check(client, case, mode, reviewer):
         json=payload,
     ).raise_for_status().json()
     elapsed = round((perf_counter() - start) * 1000, 2)
+    expected = case.get("expected", [])
+    expected_count = len(expected) or 1
+    target = _target(case)
     # Independent aggregate contract (issue #26).  This replaces the old
     # substring scan of each subanswer text, which accepted appended
     # conclusions and a cleared top-level claims list.  Scoring policy below
     # is unchanged for structurally valid responses.
     contract = validate_aggregate(body)
+    raw_parts = body.get("subanswers") if isinstance(body, dict) else None
+    actual_parts = (
+        len(raw_parts)
+        if isinstance(raw_parts, list)
+        else (1 if isinstance(body, dict) else 0)
+    )
+    shape_ok = actual_parts == expected_count
     if not contract["ok"]:
-        raw_parts = body.get("subanswers") if isinstance(body, dict) else None
-        actual_parts = (
-            len(raw_parts)
-            if isinstance(raw_parts, list)
-            else (1 if isinstance(body, dict) else 0)
-        )
-        return {
-            "id": case["id"],
-            "status": body.get("status") if isinstance(body, dict) else None,
-            "ms": elapsed,
-            "parts": [],
-            "expected_parts": len(case.get("expected", [])) or 1,
-            "summary_ok": False,
-            "ok": False,
-            "unscored_gaps": (
-                0
-                if actual_parts == (len(case.get("expected", [])) or 1)
-                else case.get("expected", []).count(None)
-            ),
-            "errors": 0,
-            "contract_ok": False,
-            "contract_version": contract["version"],
-            "contract_failures": contract["failures"],
-            "contract_failed_fields": contract["failed_fields"],
-        }
+        return _failed_row(case, body, elapsed, contract, shape_ok)
     parts = body.get("subanswers", [body])
-    expected = case.get("expected", [])
-    expected_count = len(expected) or 1
     shape_ok = len(parts) == expected_count
     cards = {c["id"]: c for c in body["citations"]}
+    scoring_errors = _scoring_precondition_errors(parts, body)
+    if scoring_errors:
+        return _failed_row(case, body, elapsed, contract, shape_ok, scoring_errors)
     for pid, card in cards.items():
         actual = client.get("/api/evidence/" + pid).raise_for_status().json()
         if not card.items() <= actual.items():
@@ -155,16 +244,15 @@ def check(client, case, mode, reviewer):
                 "http_status": info.get("http_status"),
             }
         )
-    target = case.get("boundary") or (
-        "answered" if all(expected) else "partial" if any(expected) else "insufficient"
-    )
     summary_ok = contract["ok"] and bool(body["answer"].strip())
+    visible_ok = all(row["visible_ok"] for row in rows)
+    status_ok = body["status"] == target
     correct = (
         shape_ok
         and contract["ok"]
-        and body["status"] == target
+        and status_ok
         and summary_ok
-        and all(row["visible_ok"] for row in rows)
+        and visible_ok
     )
     if expected and shape_ok:
         for gold, row in zip(expected, rows, strict=True):
@@ -183,7 +271,13 @@ def check(client, case, mode, reviewer):
         "status": body["status"],
         "ms": elapsed,
         "parts": rows,
+        "expected": expected,
         "expected_parts": expected_count,
+        "category": _category(case),
+        "shape_ok": shape_ok,
+        "visible_ok": visible_ok,
+        "status_ok": status_ok,
+        "aggregate_ok": contract["ok"],
         "summary_ok": summary_ok,
         "ok": correct,
         "unscored_gaps": 0 if shape_ok else expected.count(None),
@@ -192,6 +286,8 @@ def check(client, case, mode, reviewer):
         "contract_version": contract["version"],
         "contract_failures": contract["failures"],
         "contract_failed_fields": contract["failed_fields"],
+        "scoring_errors": [],
+        "scoring_failed_fields": [],
     }
 
 

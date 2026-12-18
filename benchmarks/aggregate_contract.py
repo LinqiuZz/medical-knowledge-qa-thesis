@@ -31,6 +31,9 @@ CHANGELOG
                    citation ids.  A missing/extra/duplicated aggregate line,
                    a cleared or reassigned top-level claims list, or a
                    citation outside its subanswer now fails with a field path.
+                   Statuses must be strings and subanswer/claim ids plain ints
+                   (bool and float ids are rejected); malformed values fail
+                   with a field path instead of raising TypeError.
 """
 
 from __future__ import annotations
@@ -58,6 +61,11 @@ class AggregateContractError(ValueError):
 
 def _fail(failures, field, code, detail):
     failures.append({"field": field, "code": code, "detail": detail})
+
+
+def _is_int_id(value):
+    """JSON ids must be plain integers: bool (True == 1) and 1.0 are rejected."""
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def _report(failures):
@@ -159,7 +167,7 @@ def _single(body, status, answer, claims, cards, failures):
                     "answered 正文必须逐行等于顶层 claims 的 text。",
                 )
         return
-    if status in _TOP_STATUSES:
+    if isinstance(status, str) and status in _TOP_STATUSES:
         if claims:
             _fail(failures, "claims", "claims_on_non_answered", "非 answered 响应必须没有 claims。")
         if body.get("citations"):
@@ -186,7 +194,7 @@ def _compound(body, status, answer, claims, cards, failures):
             _fail(failures, base, "not_an_object", "subanswer 必须是对象。")
             usable = False
             continue
-        if part.get("id") != index + 1:
+        if not _is_int_id(part.get("id")) or part.get("id") != index + 1:
             _fail(
                 failures,
                 base + ".id",
@@ -203,7 +211,7 @@ def _compound(body, status, answer, claims, cards, failures):
             usable = False
         part_status = part.get("status")
         statuses.append(part_status)
-        if part_status not in _SUBANSWER_STATUSES:
+        if not isinstance(part_status, str) or part_status not in _SUBANSWER_STATUSES:
             _fail(
                 failures,
                 base + ".status",
@@ -218,7 +226,12 @@ def _compound(body, status, answer, claims, cards, failures):
         for claim_index, claim in enumerate(part_claims):
             field = f"{base}.claims[{claim_index}]"
             texts.append(_claim(claim, field, cards, failures))
-            if isinstance(claim, Mapping) and claim.get("subquestion_id") != index + 1:
+            claim_subquestion = (
+                claim.get("subquestion_id") if isinstance(claim, Mapping) else None
+            )
+            if isinstance(claim, Mapping) and (
+                not _is_int_id(claim_subquestion) or claim_subquestion != index + 1
+            ):
                 _fail(
                     failures,
                     field + ".subquestion_id",
@@ -296,7 +309,9 @@ def _compound(body, status, answer, claims, cards, failures):
                 "aggregate_answer_mismatch",
                 "顶层正文必须按子问顺序逐行等于 `序号. 子问：子问正文`。",
             )
-    if len(statuses) == len(subs) and all(item in _SUBANSWER_STATUSES for item in statuses):
+    if len(statuses) == len(subs) and all(
+        isinstance(item, str) and item in _SUBANSWER_STATUSES for item in statuses
+    ):
         completed = statuses.count("answered")
         derived = (
             "answered"
@@ -328,7 +343,7 @@ def validate(body):
         _fail(failures, "$", "not_an_object", "响应必须是 JSON 对象。")
         return _report(failures)
     status = body.get("status")
-    if status not in _TOP_STATUSES:
+    if not isinstance(status, str) or status not in _TOP_STATUSES:
         _fail(failures, "status", "invalid_status", f"未知的顶层状态：{status!r}")
     answer = body.get("answer")
     if not isinstance(answer, str):

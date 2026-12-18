@@ -39,6 +39,9 @@
 7. 顶层状态必须可由子问状态推导：完成数等于子问数为 `answered`；否则有已完成
    子问为 `partial`；否则有 `clarify` 为 `clarify`；否则 `insufficient`。没有任何
    answered 子问时顶层 `citations` 必须为空。
+8. `status` 必须是字符串；数组/对象等不可哈希值返回 `invalid_status` 字段失败，
+   不抛 `TypeError`。子问 `id` 与 claim 的 `subquestion_id` 必须是严格 `int`
+   （排除 `bool`；`True`、`1.0` 不算 1），否则报对应 id 字段。
 
 失败记录中的 `field` 是 `answer`、`claims`、`citations[2].id`、
 `subanswers[0].citation_ids`、`subanswers[0].claims[0].subquestion_id` 等可定位路径；
@@ -81,6 +84,17 @@
 `holdout_acceptable` 之类的误拒宽限只要还检查 `summary_ok` 就无法覆盖结构失败。
 （本分支 main 不含 #2 的 `holdout_acceptable`；合并时必须再显式加
 `if not row.get("contract_ok"): return False`，见下。）
+
+结构失败的早期行也带 #2 `holdout_acceptable` 所需的 `category`、`expected`、
+`shape_ok`、`visible_ok`、`status_ok`、`aggregate_ok`、`errors`、`parts`；
+已用 7237b55 的 `holdout_acceptable` 字面副本逐字段验证：不会被 KeyError，也不会
+被误拒宽限放过（`summary_ok`、`visible_ok` 为失败值）。正常评分行也带这些字段。
+
+契约通过后、进入原评分前，`check` 还做评分字段预检：每个 part 必须有 `trace`
+对象及 `selected`/`generator` 键（`review` 若存在必须是对象），每张引用卡片必须
+有字符串 `summary`/`source`。契约不看这些字段；预检失败返回 `ok=False` 的失败行，
+保留 `contract_ok=True`，并用 `scoring_errors`、`scoring_failed_fields` 给出字段，
+不再在评分里抛 `KeyError`。
 
 ### 留给 #25 集成：候选分支 `benchmarks/r3_acceptance.py`
 
