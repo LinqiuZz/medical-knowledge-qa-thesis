@@ -22,6 +22,8 @@ from benchmarks.dsh import (
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
+    # Reproduce the original 53-source corpus for the frozen regression fixtures.
+    monkeypatch.setenv("ECG_SEED_PROFILE", "full")
     monkeypatch.setenv("ECG_DB", str(tmp_path / "qa.sqlite3"))
     monkeypatch.setenv("ECG_DSH_TIMEOUT", "10")
     monkeypatch.delenv("NEO4J_URI", raising=False)

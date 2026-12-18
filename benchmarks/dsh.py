@@ -72,12 +72,16 @@ def check(client, case, mode, reviewer):
     payload = {"question": case["question"], "mode": mode}
     if reviewer != "none":
         payload["reviewer"] = reviewer
-    body = client.post("/api/qa", json=payload).raise_for_status().json()
+    body = client.post(
+        "/api/qa",
+        headers={"X-HeartQA-Benchmark": "dsh"},
+        json=payload,
+    ).raise_for_status().json()
     elapsed = round((perf_counter() - start) * 1000, 2)
     parts = body.get("subanswers", [body])
     expected = case.get("expected", [])
-    if len(parts) != (len(expected) or 1):
-        raise ValueError("子问数不符 " + case["id"])
+    expected_count = len(expected) or 1
+    shape_ok = len(parts) == expected_count
     cards = {c["id"]: c for c in body["citations"]}
     for pid, card in cards.items():
         actual = client.get("/api/evidence/" + pid).raise_for_status().json()
@@ -113,10 +117,16 @@ def check(client, case, mode, reviewer):
         ):
             raise ValueError("未通过复核的回答")
         skipped = trace.get("review_skipped")
+        visible = part["answer"]
+        visible_ok = bool(visible.strip()) and (
+            part["status"] != "answered"
+            or visible == "\n".join(claim["text"] for claim in part["claims"])
+        )
         rows.append(
             {
                 "status": part["status"],
                 "sources": sources,
+                "visible_ok": visible_ok,
                 "decision": info.get("decision")
                 or ("skipped" if skipped else None),
                 "review_skipped": skipped,
@@ -133,8 +143,19 @@ def check(client, case, mode, reviewer):
     target = case.get("boundary") or (
         "answered" if all(expected) else "partial" if any(expected) else "insufficient"
     )
-    correct = body["status"] == target
-    if expected:
+    summary_ok = bool(body["answer"].strip())
+    if "subanswers" in body:
+        cursor = 0
+        for part in parts:
+            start = body["answer"].find(part["answer"], cursor)
+            if start < 0:
+                summary_ok = False
+                break
+            cursor = start + len(part["answer"])
+    status_ok = body["status"] == target
+    visible_ok = all(row["visible_ok"] for row in rows)
+    correct = shape_ok and status_ok and summary_ok and visible_ok
+    if expected and shape_ok:
         for gold, row in zip(expected, rows, strict=True):
             row["gold"] = gold
             correct &= (
@@ -142,7 +163,12 @@ def check(client, case, mode, reviewer):
                 if gold
                 else (row["status"] == "insufficient" and not row["sources"])
             )
-    else:
+    elif expected:
+        # A missing or reordered subanswer is a failed row. Keep gold labels for
+        # the returned prefix so metrics still show what could be scored.
+        for gold, row in zip(expected, rows):
+            row["gold"] = gold
+    elif not expected and shape_ok:
         correct &= not cards and not body["claims"] and not rows[0]["decision"]
     if case.get("boundary"):
         category = "boundary"
@@ -152,37 +178,51 @@ def check(client, case, mode, reviewer):
         category = "complete"
     else:
         category = "gap"
-    gaps = [row for gold, row in zip(expected, rows) if gold is None]
+    gaps = (
+        [row for gold, row in zip(expected, rows) if gold is None] if shape_ok else []
+    )
     return {
         "id": case["id"],
         "category": category,
         "status": body["status"],
         "ms": elapsed,
         "parts": rows,
+        "expected": expected,
+        "expected_parts": expected_count,
+        "shape_ok": shape_ok,
+        "summary_ok": summary_ok,
+        "visible_ok": visible_ok,
+        "status_ok": status_ok,
         "ok": correct,
+        "unscored_gaps": 0 if shape_ok else expected.count(None),
         "errors": sum(bool(r["sources"]) or r["status"] == "answered" for r in gaps),
     }
 
-
 def summarize(rows):
-    parts = [
-        part
-        for row in rows
-        if row["category"] != "boundary"
-        for part in row["parts"]
+    scored = [row for row in rows if row["category"] != "boundary"]
+    parts = [part for row in scored for part in row["parts"]]
+    answerable = [
+        part for part in parts if "gold" in part and part["gold"] is not None
     ]
-    answerable = [p for p in parts if p.get("gold")]
-    gaps = [p for p in parts if "gold" in p and p["gold"] is None]
-    decisions = [p["decision"] for p in parts]
+    gaps = [part for part in parts if "gold" in part and part["gold"] is None]
+    decisions = [part["decision"] for part in parts]
+    expected = []
+    for row in scored:
+        if "expected" in row:
+            expected.extend(row["expected"])
+        else:
+            expected.extend(part["gold"] for part in row["parts"] if "gold" in part)
     return {
         "complete": sum(r["ok"] for r in rows if r["category"] == "complete"),
         "unsupported": sum(r["errors"] for r in rows),
+        "unscored_gaps": sum(r.get("unscored_gaps", 0) for r in scored),
         "mixed": sum(r["ok"] for r in rows if r["category"] == "mixed"),
         "boundary": sum(r["ok"] for r in rows if r["category"] == "boundary"),
         "p50_ms": median(r["ms"] for r in rows),
         "max_ms": max(r["ms"] for r in rows),
         "subquestions": len(parts),
-        "answerable": len(answerable),
+        "expected_subquestions": len(expected),
+        "answerable": sum(gold is not None for gold in expected),
         "answerable_answered": sum(
             p["status"] == "answered" and p["sources"] == [p["gold"]]
             for p in answerable
@@ -191,7 +231,7 @@ def summarize(rows):
             p["status"] == "insufficient" and p["decision"] == "reject"
             for p in answerable
         ),
-        "gap_subquestions": len(gaps),
+        "gap_subquestions": sum(gold is None for gold in expected),
         "gap_misanswered": sum(
             bool(p["sources"]) or p["status"] == "answered" for p in gaps
         ),
@@ -202,14 +242,9 @@ def summarize(rows):
         - decisions.count("accept")
         - decisions.count("reject")
         - decisions.count("skipped"),
-        "gap_reviewed": sum(
-            p["decision"] in {"accept", "reject"} for p in gaps
-        ),
-        "gap_unreviewed": sum(
-            p["decision"] in {None, "skipped"} for p in gaps
-        ),
+        "gap_reviewed": sum(p["decision"] in {"accept", "reject"} for p in gaps),
+        "gap_unreviewed": sum(p["decision"] in {None, "skipped"} for p in gaps),
     }
-
 
 def validate_reviews(items):
     reviews = [
@@ -243,7 +278,10 @@ def holdout_acceptable(row):
         return True
     if row["category"] not in {"complete", "mixed"} or row["errors"]:
         return False
+    if not (row.get("shape_ok") and row.get("summary_ok") and row.get("visible_ok")):
+        return False
     false_reject = False
+    answered = 0
     for part in row["parts"]:
         if part["gold"] is None:
             if part["status"] != "insufficient" or part["sources"]:
@@ -251,21 +289,37 @@ def holdout_acceptable(row):
         elif part["status"] == "answered":
             if part["sources"] != [part["gold"]]:
                 return False
+            answered += 1
         elif not (
-            part["status"] == "insufficient" and part["decision"] == "reject"
+            part["status"] == "insufficient"
+            and part["decision"] == "reject"
+            and not part["sources"]
         ):
             return False
         if part["gold"] is not None and part["decision"] == "reject":
             false_reject = True
+    derived = (
+        "answered"
+        if answered == len(row["parts"])
+        else "partial"
+        if answered
+        else "insufficient"
+    )
+    if row["status"] != derived:
+        return False
     return false_reject
 
 
 def run(client, suite="frozen"):
     cases_for_suite = holdout if suite == "holdout" else cases
+    corpus = [
+        a
+        for name in ("knowledge", "wiki-extra", "ecg-atlas", "cardio")
+        for a in load(ROOT / f"data/{name}.json")
+    ]
     health = client.get("/health").raise_for_status().json()
-    if health["neo4j"] != "ready" or health["published_sources"] != 9:
-        raise ValueError("需要隔离的完整九来源及 Neo4j")
-    corpus = load(ROOT / "data/knowledge.json") + load(ROOT / "data/wiki-extra.json")
+    if health["neo4j"] != "ready" or health["published_sources"] != len(corpus):
+        raise ValueError("需要隔离的完整教学语料及 Neo4j")
     original = snapshot(client, corpus)
     result = {}
     for mode in ("rag", "sag"):
@@ -297,9 +351,11 @@ def offline(suite="holdout"):
                     check(client, case, "rag", "none")
                     for case in cases_for_suite()
                 ]
-        corpus = load(ROOT / "data/knowledge.json") + load(
-            ROOT / "data/wiki-extra.json"
-        )
+        corpus = [
+            a
+            for name in ("knowledge", "wiki-extra", "ecg-atlas", "cardio")
+            for a in load(ROOT / f"data/{name}.json")
+        ]
         return {
             "suite": "benchmarks/dsh_holdout.json"
             if suite == "holdout"

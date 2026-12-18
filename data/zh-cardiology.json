@@ -1,0 +1,3961 @@
+[
+  {
+    "source": "zh_ts",
+    "title": "三尖瓣狭窄",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/tricuspid-stenosis",
+    "entities": [
+      {
+        "id": "HP_0010446",
+        "name": "三尖瓣狭窄",
+        "kind": "HPO 表型",
+        "aliases": [
+          "HP:0010446",
+          "Tricuspid stenosis",
+          "三尖瓣狭窄"
+        ]
+      },
+      {
+        "id": "TV",
+        "name": "三尖瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "tricuspid valve",
+          "三尖瓣"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "三尖瓣狭窄 · 网页内容块 3 · 2026-12-15 核对",
+        "terms": [
+          "三尖瓣狭窄",
+          "三尖瓣"
+        ],
+        "entities": [
+          "HP_0010446",
+          "TV"
+        ],
+        "kind": "definition",
+        "summary": "三尖瓣狭窄会限制右心房向右心室的血流，受影响的是三尖瓣的开口。",
+        "excerpt": "三尖瓣瓣口变窄",
+        "relations": [
+          {
+            "subject": "HP_0010446",
+            "predicate": "涉及瓣膜",
+            "object": "TV"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_pr",
+    "title": "肺动脉瓣反流",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/pulmonary-regurgitation",
+    "entities": [
+      {
+        "id": "HP_0010444",
+        "name": "肺动脉反流",
+        "kind": "HPO 表型",
+        "aliases": [
+          "HP:0010444",
+          "Pulmonic regurgitation",
+          "肺动脉反流",
+          "肺动脉瓣反流"
+        ]
+      },
+      {
+        "id": "PV",
+        "name": "肺动脉瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "pulmonary valve",
+          "肺动脉瓣"
+        ]
+      },
+      {
+        "id": "RV",
+        "name": "右心室",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "DIA",
+        "name": "舒张期",
+        "kind": "心动周期",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "肺动脉反流 · 网页内容块 4 · 2026-12-15 核对",
+        "terms": [
+          "肺动脉反流",
+          "肺动脉瓣",
+          "右心室",
+          "舒张期"
+        ],
+        "entities": [
+          "HP_0010444",
+          "PV",
+          "RV",
+          "DIA"
+        ],
+        "kind": "definition",
+        "summary": "肺动脉瓣反流指该瓣在舒张期关闭不严，血液可以从肺动脉返回右心室。",
+        "excerpt": "导致舒张期血液从肺动脉回流至右心室",
+        "relations": [
+          {
+            "subject": "HP_0010444",
+            "predicate": "涉及瓣膜",
+            "object": "PV"
+          },
+          {
+            "subject": "HP_0010444",
+            "predicate": "反流进入",
+            "object": "RV"
+          },
+          {
+            "subject": "HP_0010444",
+            "predicate": "反流时相",
+            "object": "DIA"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_ps",
+    "title": "肺动脉瓣狭窄",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/pulmonary-stenosis",
+    "entities": [
+      {
+        "id": "HP_0001642",
+        "name": "肺动脉瓣狭窄",
+        "kind": "HPO 表型",
+        "aliases": [
+          "HP:0001642",
+          "Pulmonic stenosis",
+          "肺动脉瓣狭窄"
+        ]
+      },
+      {
+        "id": "PV",
+        "name": "肺动脉瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "pulmonary valve",
+          "肺动脉瓣"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "肺动脉瓣狭窄 · 网页内容块 3 · 2026-12-15 核对",
+        "terms": [
+          "肺动脉瓣狭窄",
+          "肺动脉瓣"
+        ],
+        "entities": [
+          "HP_0001642",
+          "PV"
+        ],
+        "kind": "definition",
+        "summary": "肺动脉瓣狭窄在瓣膜层面可表现为肺动脉瓣打开受限，使右心室向肺动脉射血受阻。流出道其他位置也可能出现狭窄。",
+        "excerpt": "肺动脉瓣叶开放受限",
+        "relations": [
+          {
+            "subject": "HP_0001642",
+            "predicate": "涉及瓣膜",
+            "object": "PV"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_ar",
+    "title": "主动脉瓣返流",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/aortic-regurgitation",
+    "entities": [
+      {
+        "id": "HP_0001659",
+        "name": "主动脉瓣反流",
+        "kind": "HPO 表型",
+        "aliases": [
+          "Aortic regurgitation",
+          "HP:0001659",
+          "主动脉瓣反流"
+        ]
+      },
+      {
+        "id": "AVALVE",
+        "name": "主动脉瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "aortic valve",
+          "主动脉瓣"
+        ]
+      },
+      {
+        "id": "LV",
+        "name": "左心室",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "DIA",
+        "name": "舒张期",
+        "kind": "心动周期",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "主动脉瓣反流 · 网页内容块 4 · 2026-12-15 核对",
+        "terms": [
+          "主动脉瓣反流",
+          "主动脉瓣",
+          "左心室",
+          "舒张期"
+        ],
+        "entities": [
+          "HP_0001659",
+          "AVALVE",
+          "LV",
+          "DIA"
+        ],
+        "kind": "definition",
+        "summary": "主动脉瓣反流发生在舒张期。主动脉瓣没有关严，部分血液从主动脉回到左心室。",
+        "excerpt": "在舒张期血液从主动脉回流到左心室",
+        "relations": [
+          {
+            "subject": "HP_0001659",
+            "predicate": "涉及瓣膜",
+            "object": "AVALVE"
+          },
+          {
+            "subject": "HP_0001659",
+            "predicate": "反流进入",
+            "object": "LV"
+          },
+          {
+            "subject": "HP_0001659",
+            "predicate": "反流时相",
+            "object": "DIA"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_mvp",
+    "title": "（MVP）二尖瓣脱垂",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/mitral-valve-prolapse-mvp",
+    "entities": [
+      {
+        "id": "HP_0001634",
+        "name": "二尖瓣脱垂",
+        "kind": "HPO 表型",
+        "aliases": [
+          "HP:0001634",
+          "Mitral valve prolapse",
+          "二尖瓣脱垂",
+          "二尖瓣脱垂症"
+        ]
+      },
+      {
+        "id": "MV",
+        "name": "二尖瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "mitral valve",
+          "二尖瓣"
+        ]
+      },
+      {
+        "id": "LA",
+        "name": "左心房",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "ECHO",
+        "name": "超声心动图",
+        "kind": "检查",
+        "aliases": [
+          "Echo",
+          "echocardiogram",
+          "心脏彩超",
+          "心脏超声",
+          "超声心动图"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "二尖瓣脱垂 · 网页内容块 3 · 2026-12-15 核对",
+        "terms": [
+          "二尖瓣脱垂",
+          "二尖瓣",
+          "左心房",
+          "超声心动图"
+        ],
+        "entities": [
+          "HP_0001634",
+          "MV",
+          "LA",
+          "ECHO"
+        ],
+        "kind": "definition",
+        "summary": "二尖瓣脱垂描述收缩时二尖瓣的瓣叶向左心房隆起，可结合体格检查和超声心动图评估。",
+        "excerpt": "收缩期二尖瓣瓣叶向左心房膨出",
+        "relations": [
+          {
+            "subject": "HP_0001634",
+            "predicate": "涉及瓣膜",
+            "object": "MV"
+          },
+          {
+            "subject": "HP_0001634",
+            "predicate": "膨向",
+            "object": "LA"
+          },
+          {
+            "subject": "HP_0001634",
+            "predicate": "超声评估",
+            "object": "ECHO"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_ta",
+    "title": "三尖瓣闭锁",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/pediatrics/congenital-cardiovascular-anomalies/tricuspid-atresia",
+    "entities": [
+      {
+        "id": "HP_0011662",
+        "name": "三尖瓣闭锁",
+        "kind": "HPO 表型",
+        "aliases": [
+          "HP:0011662",
+          "Tricuspid atresia",
+          "三尖瓣闭锁"
+        ]
+      },
+      {
+        "id": "TV",
+        "name": "三尖瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "tricuspid valve",
+          "三尖瓣"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "三尖瓣闭锁 · 网页内容块 3 · 2026-12-15 核对",
+        "terms": [
+          "三尖瓣闭锁",
+          "三尖瓣"
+        ],
+        "entities": [
+          "HP_0011662",
+          "TV"
+        ],
+        "kind": "definition",
+        "summary": "三尖瓣闭锁是缺少正常三尖瓣通道的先天异常，右心室也可能发育不足。",
+        "excerpt": "三尖瓣缺乏伴右室发育不良",
+        "relations": [
+          {
+            "subject": "HP_0011662",
+            "predicate": "涉及瓣膜",
+            "object": "TV"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_defects",
+    "title": "心脏缺陷概述",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/children-s-health-issues/birth-defects-of-the-heart/overview-of-heart-defects",
+    "entities": [
+      {
+        "id": "HP_0001647",
+        "name": "二叶主动脉瓣",
+        "kind": "HPO 表型",
+        "aliases": [
+          "Bicuspid aortic valve",
+          "HP:0001647",
+          "二叶主动脉瓣"
+        ]
+      },
+      {
+        "id": "AVALVE",
+        "name": "主动脉瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "aortic valve",
+          "主动脉瓣"
+        ]
+      },
+      {
+        "id": "PULM",
+        "name": "肺动脉",
+        "kind": "血管",
+        "aliases": []
+      },
+      {
+        "id": "LUNG",
+        "name": "肺部",
+        "kind": "器官",
+        "aliases": []
+      },
+      {
+        "id": "PVEIN",
+        "name": "肺静脉",
+        "kind": "血管",
+        "aliases": []
+      },
+      {
+        "id": "LA",
+        "name": "左心房",
+        "kind": "心脏结构",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "二叶主动脉瓣 · 网页内容块 21 · 2026-12-15 核对",
+        "terms": [
+          "二叶主动脉瓣",
+          "主动脉瓣"
+        ],
+        "entities": [
+          "HP_0001647",
+          "AVALVE"
+        ],
+        "kind": "definition",
+        "summary": "二叶主动脉瓣指主动脉瓣只有两个瓣叶，常见的瓣叶数为三个。",
+        "excerpt": "正常主动脉瓣有三个瓣尖或瓣叶",
+        "relations": [
+          {
+            "subject": "HP_0001647",
+            "predicate": "涉及瓣膜",
+            "object": "AVALVE"
+          }
+        ]
+      },
+      {
+        "section": "肺动脉 · 网页内容块 35 · 2026-12-15 核对",
+        "terms": [
+          "肺动脉",
+          "肺部"
+        ],
+        "entities": [
+          "PULM",
+          "LUNG"
+        ],
+        "kind": "definition",
+        "summary": "肺动脉承担把血液送往肺部的任务，血液在那里进行氧和二氧化碳的交换。",
+        "excerpt": "肺动脉将血液输送到肺部",
+        "relations": [
+          {
+            "subject": "PULM",
+            "predicate": "输往",
+            "object": "LUNG"
+          }
+        ]
+      },
+      {
+        "section": "肺静脉 · 网页内容块 38 · 2026-12-15 核对",
+        "terms": [
+          "肺静脉",
+          "左心房"
+        ],
+        "entities": [
+          "PVEIN",
+          "LA"
+        ],
+        "kind": "definition",
+        "summary": "肺静脉把在肺部获得氧气的血液送回左心房。",
+        "excerpt": "富氧血液从肺静脉进入左心房",
+        "relations": [
+          {
+            "subject": "PVEIN",
+            "predicate": "回流入",
+            "object": "LA"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_coa",
+    "title": "主动脉缩窄",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/pediatrics/congenital-cardiovascular-anomalies/coarctation-of-the-aorta",
+    "entities": [
+      {
+        "id": "HP_0001680",
+        "name": "主动脉缩窄",
+        "kind": "HPO 表型",
+        "aliases": [
+          "Coarctation of aorta",
+          "HP:0001680",
+          "主动脉缩窄"
+        ]
+      },
+      {
+        "id": "AORTA",
+        "name": "主动脉",
+        "kind": "血管",
+        "aliases": [
+          "aorta",
+          "主动脉"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "主动脉缩窄 · 网页内容块 3 · 2026-12-15 核对",
+        "terms": [
+          "主动脉缩窄",
+          "主动脉"
+        ],
+        "entities": [
+          "HP_0001680",
+          "AORTA"
+        ],
+        "kind": "definition",
+        "summary": "主动脉缩窄是主动脉的某一段变窄，可能使狭窄处上下游的供血情况不同。",
+        "excerpt": "主动脉管腔局部狭窄",
+        "relations": [
+          {
+            "subject": "HP_0001680",
+            "predicate": "涉及血管",
+            "object": "AORTA"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_pda",
+    "title": "动脉导管未闭（PDA）",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/pediatrics/congenital-cardiovascular-anomalies/patent-ductus-arteriosus-pda",
+    "entities": [
+      {
+        "id": "HP_0001643",
+        "name": "动脉导管未闭",
+        "kind": "HPO 表型",
+        "aliases": [
+          "HP:0001643",
+          "Patent ductus arteriosus",
+          "动脉导管未闭"
+        ]
+      },
+      {
+        "id": "AORTA",
+        "name": "主动脉",
+        "kind": "血管",
+        "aliases": [
+          "aorta",
+          "主动脉"
+        ]
+      },
+      {
+        "id": "PULM",
+        "name": "肺动脉",
+        "kind": "血管",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "动脉导管未闭 · 网页内容块 4 · 2026-12-15 核对",
+        "terms": [
+          "动脉导管未闭",
+          "主动脉",
+          "肺动脉"
+        ],
+        "entities": [
+          "HP_0001643",
+          "AORTA",
+          "PULM"
+        ],
+        "kind": "definition",
+        "summary": "动脉导管未闭是出生后主动脉与肺动脉之间仍保留导管连接的情况。两条血管分别属于体循环和肺循环。",
+        "excerpt": "连接肺动脉和主动脉间的动脉导管持续存在",
+        "relations": [
+          {
+            "subject": "HP_0001643",
+            "predicate": "连接体循环动脉",
+            "object": "AORTA"
+          },
+          {
+            "subject": "HP_0001643",
+            "predicate": "连接肺循环动脉",
+            "object": "PULM"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_asd",
+    "title": "房间隔缺损（ASD）",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/pediatrics/congenital-cardiovascular-anomalies/atrial-septal-defect-asd",
+    "entities": [
+      {
+        "id": "HP_0001631",
+        "name": "房间隔缺损",
+        "kind": "HPO 表型",
+        "aliases": [
+          "Atrial septal defect",
+          "HP:0001631",
+          "房间隔缺损"
+        ]
+      },
+      {
+        "id": "RA",
+        "name": "右心房",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "RV",
+        "name": "右心室",
+        "kind": "心脏结构",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "房间隔缺损 · 网页内容块 3 · 2026-12-15 核对",
+        "terms": [
+          "房间隔缺损",
+          "右心房",
+          "右心室"
+        ],
+        "entities": [
+          "HP_0001631",
+          "RA",
+          "RV"
+        ],
+        "kind": "context",
+        "summary": "房间隔缺损可使血液从左侧分流到右侧，增加右心房和右心室所承受的血容量。",
+        "excerpt": "右心房和右心室容量超负荷",
+        "relations": [
+          {
+            "subject": "HP_0001631",
+            "predicate": "增加负荷的上腔",
+            "object": "RA"
+          },
+          {
+            "subject": "HP_0001631",
+            "predicate": "增加负荷的下腔",
+            "object": "RV"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_septal",
+    "title": "房间隔及室间隔缺损",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/children-s-health-issues/birth-defects-of-the-heart/atrial-and-ventricular-septal-defects",
+    "entities": [
+      {
+        "id": "HP_0001631",
+        "name": "房间隔缺损",
+        "kind": "HPO 表型",
+        "aliases": [
+          "Atrial septal defect",
+          "HP:0001631",
+          "房间隔缺损"
+        ]
+      },
+      {
+        "id": "ATRIA",
+        "name": "心房",
+        "kind": "心脏结构",
+        "aliases": [
+          "atria",
+          "atrium",
+          "心房"
+        ]
+      },
+      {
+        "id": "HP_0001629",
+        "name": "室间隔缺损",
+        "kind": "HPO 表型",
+        "aliases": [
+          "HP:0001629",
+          "Ventricular septal defect",
+          "室间隔缺损"
+        ]
+      },
+      {
+        "id": "VENT",
+        "name": "心室",
+        "kind": "心脏结构",
+        "aliases": [
+          "ventricle",
+          "ventricles",
+          "心室"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "房间隔缺损 · 网页内容块 21 · 2026-12-15 核对",
+        "terms": [
+          "房间隔缺损",
+          "心房"
+        ],
+        "entities": [
+          "HP_0001631",
+          "ATRIA"
+        ],
+        "kind": "definition",
+        "summary": "房间隔缺损所在的间隔把两个心房分开，它们是心脏上方的两个腔室。",
+        "excerpt": "位于心脏上部腔室（心房）之间",
+        "relations": [
+          {
+            "subject": "HP_0001631",
+            "predicate": "分隔的心腔",
+            "object": "ATRIA"
+          }
+        ]
+      },
+      {
+        "section": "室间隔缺损 · 网页内容块 22 · 2026-12-15 核对",
+        "terms": [
+          "室间隔缺损",
+          "心室"
+        ],
+        "entities": [
+          "HP_0001629",
+          "VENT"
+        ],
+        "kind": "definition",
+        "summary": "室间隔缺损是两个心室之间的间隔存在开口，涉及心脏下方承担泵血功能的腔室。",
+        "excerpt": "位于心脏下部腔室（心室）之间",
+        "relations": [
+          {
+            "subject": "HP_0001629",
+            "predicate": "分隔的心腔",
+            "object": "VENT"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_ms",
+    "title": "二尖瓣狭窄",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/mitral-stenosis",
+    "entities": [
+      {
+        "id": "MS",
+        "name": "二尖瓣狭窄",
+        "kind": "心脏瓣膜病",
+        "aliases": [
+          "mitral stenosis",
+          "二尖瓣狭窄"
+        ]
+      },
+      {
+        "id": "LV",
+        "name": "左心室",
+        "kind": "心脏结构",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "二尖瓣狭窄 · 网页内容块 3 · 2026-12-15 核对",
+        "terms": [
+          "二尖瓣狭窄",
+          "左心室"
+        ],
+        "entities": [
+          "MS",
+          "LV"
+        ],
+        "kind": "context",
+        "summary": "二尖瓣狭窄会使左心房的血液较难通过瓣口进入左心室。",
+        "excerpt": "阻碍血液从左心房到左心室的正常流动",
+        "relations": [
+          {
+            "subject": "MS",
+            "predicate": "阻碍流入",
+            "object": "LV"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_mr",
+    "title": "二尖瓣返流",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/mitral-regurgitation",
+    "entities": [
+      {
+        "id": "MR",
+        "name": "二尖瓣反流",
+        "kind": "心脏瓣膜病",
+        "aliases": [
+          "HP:0001653",
+          "Mitral regurgitation",
+          "mitral regurgitation",
+          "二尖瓣关闭不全",
+          "二尖瓣反流"
+        ]
+      },
+      {
+        "id": "LA",
+        "name": "左心房",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "SYS",
+        "name": "收缩期",
+        "kind": "心动周期",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "二尖瓣反流 · 网页内容块 4 · 2026-12-15 核对",
+        "terms": [
+          "二尖瓣反流",
+          "左心房",
+          "收缩期"
+        ],
+        "entities": [
+          "MR",
+          "LA",
+          "SYS"
+        ],
+        "kind": "context",
+        "summary": "二尖瓣反流时，左心室收缩期间有一部分血液逆流回左心房。",
+        "excerpt": "收缩期血液从左心室（LV）反向流入到左心房",
+        "relations": [
+          {
+            "subject": "MR",
+            "predicate": "反流进入",
+            "object": "LA"
+          },
+          {
+            "subject": "MR",
+            "predicate": "反流时相",
+            "object": "SYS"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_vhd",
+    "title": "心脏瓣膜疾病概述",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/overview-of-cardiac-valvular-disorders",
+    "entities": [
+      {
+        "id": "TR",
+        "name": "三尖瓣反流",
+        "kind": "心脏瓣膜病",
+        "aliases": [
+          "HP:0005180",
+          "Tricuspid regurgitation",
+          "tricuspid regurgitation",
+          "三尖瓣关闭不全",
+          "三尖瓣反流"
+        ]
+      },
+      {
+        "id": "RA",
+        "name": "右心房",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "SYS",
+        "name": "收缩期",
+        "kind": "心动周期",
+        "aliases": []
+      },
+      {
+        "id": "DOPPLER",
+        "name": "多普勒超声心动图",
+        "kind": "检查",
+        "aliases": [
+          "Doppler echocardiogram",
+          "多普勒心脏超声",
+          "多普勒超声心动图"
+        ]
+      },
+      {
+        "id": "GRAD",
+        "name": "跨瓣压力梯度",
+        "kind": "测量指标",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "三尖瓣反流 · 网页内容块 22 · 2026-12-15 核对",
+        "terms": [
+          "三尖瓣反流",
+          "右心房",
+          "收缩期"
+        ],
+        "entities": [
+          "TR",
+          "RA",
+          "SYS"
+        ],
+        "kind": "context",
+        "summary": "三尖瓣反流使一部分血液在收缩期从右心室逆行回到右心房。",
+        "excerpt": "收缩期血液从右心室反流至右心房",
+        "relations": [
+          {
+            "subject": "TR",
+            "predicate": "反流进入",
+            "object": "RA"
+          },
+          {
+            "subject": "TR",
+            "predicate": "反流时相",
+            "object": "SYS"
+          }
+        ]
+      },
+      {
+        "section": "多普勒超声心动图 · 网页内容块 26 · 2026-12-15 核对",
+        "terms": [
+          "多普勒超声心动图",
+          "跨瓣压力梯度"
+        ],
+        "entities": [
+          "DOPPLER",
+          "GRAD"
+        ],
+        "kind": "context",
+        "summary": "多普勒超声心动图可以评估瓣膜两侧的压力梯度，并提供血流量方面的信息。",
+        "excerpt": "多普勒超声心动图可以评价压力梯度和血流量",
+        "relations": [
+          {
+            "subject": "DOPPLER",
+            "predicate": "可评价的压差",
+            "object": "GRAD"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_as",
+    "title": "主动脉瓣狭窄",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/aortic-stenosis",
+    "entities": [
+      {
+        "id": "ASV",
+        "name": "主动脉瓣狭窄",
+        "kind": "心脏瓣膜病",
+        "aliases": [
+          "aortic stenosis",
+          "主动脉瓣狭窄"
+        ]
+      },
+      {
+        "id": "AORTA",
+        "name": "主动脉",
+        "kind": "血管",
+        "aliases": [
+          "aorta",
+          "主动脉"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "主动脉瓣狭窄 · 网页内容块 3 · 2026-12-15 核对",
+        "terms": [
+          "主动脉瓣狭窄",
+          "主动脉"
+        ],
+        "entities": [
+          "ASV",
+          "AORTA"
+        ],
+        "kind": "context",
+        "summary": "主动脉瓣狭窄会阻碍左心室在收缩期将血液送入主动脉。",
+        "excerpt": "左心室向主动脉的血液流动受阻",
+        "relations": [
+          {
+            "subject": "ASV",
+            "predicate": "阻碍流入",
+            "object": "AORTA"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_valves",
+    "title": "小知识:心脏瓣膜病概述",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/quick-facts-heart-and-blood-vessel-disorders/heart-valve-disorders/overview-of-heart-valve-disorders",
+    "entities": [
+      {
+        "id": "TV",
+        "name": "三尖瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "tricuspid valve",
+          "三尖瓣"
+        ]
+      },
+      {
+        "id": "RA",
+        "name": "右心房",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "RV",
+        "name": "右心室",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "MV",
+        "name": "二尖瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "mitral valve",
+          "二尖瓣"
+        ]
+      },
+      {
+        "id": "LA",
+        "name": "左心房",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "LV",
+        "name": "左心室",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "PV",
+        "name": "肺动脉瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "pulmonary valve",
+          "肺动脉瓣"
+        ]
+      },
+      {
+        "id": "PULM",
+        "name": "肺动脉",
+        "kind": "血管",
+        "aliases": []
+      },
+      {
+        "id": "AVALVE",
+        "name": "主动脉瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "aortic valve",
+          "主动脉瓣"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "三尖瓣 · 网页内容块 13 · 2026-12-15 核对",
+        "terms": [
+          "三尖瓣",
+          "右心房",
+          "右心室"
+        ],
+        "entities": [
+          "TV",
+          "RA",
+          "RV"
+        ],
+        "kind": "context",
+        "summary": "三尖瓣连接右心房与右心室。按正常血流方向，瓣前是右心房，瓣后是右心室。",
+        "excerpt": "右心房和右心室之间",
+        "relations": [
+          {
+            "subject": "TV",
+            "predicate": "瓣前心腔",
+            "object": "RA"
+          },
+          {
+            "subject": "TV",
+            "predicate": "瓣后心腔",
+            "object": "RV"
+          }
+        ]
+      },
+      {
+        "section": "二尖瓣 · 网页内容块 17 · 2026-12-15 核对",
+        "terms": [
+          "二尖瓣",
+          "左心房",
+          "左心室"
+        ],
+        "entities": [
+          "MV",
+          "LA",
+          "LV"
+        ],
+        "kind": "context",
+        "summary": "二尖瓣位于左心房和左心室之间，血液正常从左心房通过它进入左心室。",
+        "excerpt": "左心房和左心室之间",
+        "relations": [
+          {
+            "subject": "MV",
+            "predicate": "瓣前心腔",
+            "object": "LA"
+          },
+          {
+            "subject": "MV",
+            "predicate": "瓣后心腔",
+            "object": "LV"
+          }
+        ]
+      },
+      {
+        "section": "肺动脉瓣 · 网页内容块 15 · 2026-12-15 核对",
+        "terms": [
+          "肺动脉瓣",
+          "右心室",
+          "肺动脉"
+        ],
+        "entities": [
+          "PV",
+          "RV",
+          "PULM"
+        ],
+        "kind": "context",
+        "summary": "肺动脉瓣处在右心室的出口，连接右心室与肺动脉。",
+        "excerpt": "位于右心室和肺动脉",
+        "relations": [
+          {
+            "subject": "PV",
+            "predicate": "瓣前心腔",
+            "object": "RV"
+          },
+          {
+            "subject": "PV",
+            "predicate": "邻接血管",
+            "object": "PULM"
+          }
+        ]
+      },
+      {
+        "section": "主动脉瓣 · 网页内容块 19 · 2026-12-15 核对",
+        "terms": [
+          "主动脉瓣",
+          "左心室"
+        ],
+        "entities": [
+          "AVALVE",
+          "LV"
+        ],
+        "kind": "context",
+        "summary": "主动脉瓣位于左心室的出口和主动脉之间，按正常血流方向，瓣前心腔是左心室。",
+        "excerpt": "位于左心室和身体大动脉",
+        "relations": [
+          {
+            "subject": "AVALVE",
+            "predicate": "瓣前心腔",
+            "object": "LV"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_heart",
+    "title": "心脏生物学",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/biology-of-the-heart-and-blood-vessels/biology-of-the-heart",
+    "entities": [
+      {
+        "id": "RV",
+        "name": "右心室",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "PULM",
+        "name": "肺动脉",
+        "kind": "血管",
+        "aliases": []
+      },
+      {
+        "id": "LV",
+        "name": "左心室",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "AORTA",
+        "name": "主动脉",
+        "kind": "血管",
+        "aliases": [
+          "aorta",
+          "主动脉"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "右心室 · 网页内容块 30 · 2026-12-15 核对",
+        "terms": [
+          "右心室",
+          "肺动脉"
+        ],
+        "entities": [
+          "RV",
+          "PULM"
+        ],
+        "kind": "definition",
+        "summary": "右心室是把血液泵向肺部的心腔，收缩时血液通过肺动脉瓣进入肺动脉。",
+        "excerpt": "右心室通过肺动脉瓣将血液泵入肺动脉",
+        "relations": [
+          {
+            "subject": "RV",
+            "predicate": "泵入动脉",
+            "object": "PULM"
+          }
+        ]
+      },
+      {
+        "section": "左心室 · 网页内容块 31 · 2026-12-15 核对",
+        "terms": [
+          "左心室",
+          "主动脉"
+        ],
+        "entities": [
+          "LV",
+          "AORTA"
+        ],
+        "kind": "definition",
+        "summary": "左心室是向体循环泵血的心腔，射血时血液经主动脉瓣进入主动脉。",
+        "excerpt": "通过主动脉瓣将血液泵入主动脉",
+        "relations": [
+          {
+            "subject": "LV",
+            "predicate": "泵入动脉",
+            "object": "AORTA"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_chambers",
+    "title": "小知识:心脏生物学",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/quick-facts-heart-and-blood-vessel-disorders/biology-of-the-heart-and-blood-vessels/biology-of-the-heart",
+    "entities": [
+      {
+        "id": "RA",
+        "name": "右心房",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "ATRIA",
+        "name": "心房",
+        "kind": "心脏结构",
+        "aliases": [
+          "atria",
+          "atrium",
+          "心房"
+        ]
+      },
+      {
+        "id": "LA",
+        "name": "左心房",
+        "kind": "心脏结构",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "右心房 · 网页内容块 38 · 2026-12-15 核对",
+        "terms": [
+          "右心房",
+          "心房"
+        ],
+        "entities": [
+          "RA",
+          "ATRIA"
+        ],
+        "kind": "definition",
+        "summary": "右心房属于心房，位于心脏上部，是接收回流血液的腔室之一。",
+        "excerpt": "上部心腔（右心房和左心房）",
+        "relations": [
+          {
+            "subject": "RA",
+            "predicate": "属于",
+            "object": "ATRIA"
+          }
+        ]
+      },
+      {
+        "section": "左心房 · 网页内容块 38 · 2026-12-15 核对",
+        "terms": [
+          "左心房",
+          "心房"
+        ],
+        "entities": [
+          "LA",
+          "ATRIA"
+        ],
+        "kind": "definition",
+        "summary": "左心房属于心房，是位于心脏上方的接收血液的腔室之一。",
+        "excerpt": "右心房和左心房）使血液流入心脏",
+        "relations": [
+          {
+            "subject": "LA",
+            "predicate": "属于",
+            "object": "ATRIA"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_sounds",
+    "title": "心脏听诊",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/approach-to-the-cardiac-patient/cardiac-auscultation",
+    "entities": [
+      {
+        "id": "SOUND1",
+        "name": "第一心音",
+        "kind": "心音",
+        "aliases": [
+          "S1心音"
+        ]
+      },
+      {
+        "id": "MV",
+        "name": "二尖瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "mitral valve",
+          "二尖瓣"
+        ]
+      },
+      {
+        "id": "SOUND2",
+        "name": "第二心音",
+        "kind": "心音",
+        "aliases": [
+          "S2心音"
+        ]
+      },
+      {
+        "id": "AVALVE",
+        "name": "主动脉瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "aortic valve",
+          "主动脉瓣"
+        ]
+      },
+      {
+        "id": "PV",
+        "name": "肺动脉瓣",
+        "kind": "心脏结构",
+        "aliases": [
+          "pulmonary valve",
+          "肺动脉瓣"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "第一心音 · 网页内容块 46 · 2026-12-15 核对",
+        "terms": [
+          "第一心音",
+          "二尖瓣"
+        ],
+        "entities": [
+          "SOUND1",
+          "MV"
+        ],
+        "kind": "definition",
+        "summary": "第一心音出现在收缩刚开始时，主要与二尖瓣关闭有关，也可能有三尖瓣关闭的成分。",
+        "excerpt": "主要由二尖瓣关闭引起",
+        "relations": [
+          {
+            "subject": "SOUND1",
+            "predicate": "主要关闭瓣膜",
+            "object": "MV"
+          }
+        ]
+      },
+      {
+        "section": "第二心音 · 网页内容块 59 · 2026-12-15 核对",
+        "terms": [
+          "第二心音",
+          "主动脉瓣",
+          "肺动脉瓣"
+        ],
+        "entities": [
+          "SOUND2",
+          "AVALVE",
+          "PV"
+        ],
+        "kind": "definition",
+        "summary": "第二心音与舒张开始时两个动脉瓣关闭有关，正常时主动脉瓣的成分一般先于肺动脉瓣的成分。",
+        "excerpt": "主动脉瓣（A2）早于肺动脉瓣关闭",
+        "relations": [
+          {
+            "subject": "SOUND2",
+            "predicate": "通常先关闭",
+            "object": "AVALVE"
+          },
+          {
+            "subject": "SOUND2",
+            "predicate": "通常后关闭",
+            "object": "PV"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_pressure",
+    "title": "高血压",
+    "publisher": "世界卫生组织",
+    "url": "https://www.who.int/zh/news-room/fact-sheets/detail/hypertension",
+    "entities": [
+      {
+        "id": "BP",
+        "name": "血压",
+        "kind": "测量指标",
+        "aliases": [
+          "BP",
+          "blood pressure",
+          "动脉血压",
+          "血压"
+        ]
+      },
+      {
+        "id": "SBP",
+        "name": "收缩压",
+        "kind": "测量指标",
+        "aliases": [
+          "SBP",
+          "systolic pressure",
+          "收缩压"
+        ]
+      },
+      {
+        "id": "DBP",
+        "name": "舒张压",
+        "kind": "测量指标",
+        "aliases": [
+          "DBP",
+          "diastolic pressure",
+          "舒张压"
+        ]
+      },
+      {
+        "id": "DIA",
+        "name": "舒张期",
+        "kind": "心动周期",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "血压 · 网页内容块 274 · 2026-12-15 核对",
+        "terms": [
+          "血压",
+          "收缩压",
+          "舒张压",
+          "舒张期"
+        ],
+        "entities": [
+          "BP",
+          "SBP",
+          "DBP",
+          "DIA"
+        ],
+        "kind": "context",
+        "summary": "血压有两个读数，收缩压反映心脏收缩时的血管压力，舒张压对应两次搏动之间的舒张期。",
+        "excerpt": "收缩压显示心脏收缩或跳动时的血管压力",
+        "relations": [
+          {
+            "subject": "BP",
+            "predicate": "收缩读数",
+            "object": "SBP"
+          },
+          {
+            "subject": "BP",
+            "predicate": "舒张读数",
+            "object": "DBP"
+          },
+          {
+            "subject": "DBP",
+            "predicate": "对应阶段",
+            "object": "DIA"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_htn",
+    "title": "高血压",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/hypertension/hypertension",
+    "entities": [
+      {
+        "id": "WHITE",
+        "name": "白大衣高血压",
+        "kind": "血压表型",
+        "aliases": []
+      },
+      {
+        "id": "BP",
+        "name": "血压",
+        "kind": "测量指标",
+        "aliases": [
+          "BP",
+          "blood pressure",
+          "动脉血压",
+          "血压"
+        ]
+      },
+      {
+        "id": "MASK",
+        "name": "隐匿性高血压",
+        "kind": "血压表型",
+        "aliases": []
+      },
+      {
+        "id": "ABPM",
+        "name": "动态血压监测",
+        "kind": "检查",
+        "aliases": [
+          "ABPM"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "白大衣高血压 · 网页内容块 168 · 2026-12-15 核对",
+        "terms": [
+          "白大衣高血压",
+          "血压"
+        ],
+        "entities": [
+          "WHITE",
+          "BP"
+        ],
+        "kind": "definition",
+        "summary": "白大衣高血压描述未接受降压治疗的人在诊室内血压升高，但诊室外读数未达到高血压标准的现象。",
+        "excerpt": "未经治疗的患者在诊室血压升高",
+        "relations": [
+          {
+            "subject": "WHITE",
+            "predicate": "涉及指标",
+            "object": "BP"
+          }
+        ]
+      },
+      {
+        "section": "隐匿性高血压 · 网页内容块 171 · 2026-12-15 核对",
+        "terms": [
+          "隐匿性高血压",
+          "血压"
+        ],
+        "entities": [
+          "MASK",
+          "BP"
+        ],
+        "kind": "definition",
+        "summary": "隐匿性高血压指尚未治疗者在诊室内血压未达高血压标准，而诊室外血压持续升高。",
+        "excerpt": "诊室外血压持续升高",
+        "relations": [
+          {
+            "subject": "MASK",
+            "predicate": "涉及指标",
+            "object": "BP"
+          }
+        ]
+      },
+      {
+        "section": "隐匿性高血压 · 网页内容块 173 · 2026-12-15 核对",
+        "terms": [
+          "隐匿性高血压",
+          "动态血压监测"
+        ],
+        "entities": [
+          "MASK",
+          "ABPM"
+        ],
+        "kind": "context",
+        "summary": "评估隐匿性高血压可用动态血压监测或家庭血压监测，以补充诊室内的读数。",
+        "excerpt": "家庭或动态血压监测",
+        "relations": [
+          {
+            "subject": "MASK",
+            "predicate": "动态监测方法",
+            "object": "ABPM"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_abpm",
+    "title": "针对心脏和血管疾病询问病史和进行体格检查",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/diagnosis-of-heart-and-blood-vessel-disorders/medical-history-and-physical-examination-for-heart-and-blood-vessel-disorders",
+    "entities": [
+      {
+        "id": "ABPM",
+        "name": "动态血压监测",
+        "kind": "检查",
+        "aliases": [
+          "ABPM"
+        ]
+      },
+      {
+        "id": "BP",
+        "name": "血压",
+        "kind": "测量指标",
+        "aliases": [
+          "BP",
+          "blood pressure",
+          "动脉血压",
+          "血压"
+        ]
+      },
+      {
+        "id": "WHITE",
+        "name": "白大衣高血压",
+        "kind": "血压表型",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "动态血压监测 · 网页内容块 57 · 2026-12-15 核对",
+        "terms": [
+          "动态血压监测",
+          "血压"
+        ],
+        "entities": [
+          "ABPM",
+          "BP"
+        ],
+        "kind": "definition",
+        "summary": "动态血压监测通过随身携带的仪器在日间和夜间记录血压，能够提供诊室以外的血压资料。",
+        "excerpt": "昼夜记录血压",
+        "relations": [
+          {
+            "subject": "ABPM",
+            "predicate": "监测",
+            "object": "BP"
+          }
+        ]
+      },
+      {
+        "section": "白大衣高血压 · 网页内容块 57 · 2026-12-15 核对",
+        "terms": [
+          "白大衣高血压",
+          "动态血压监测"
+        ],
+        "entities": [
+          "WHITE",
+          "ABPM"
+        ],
+        "kind": "context",
+        "summary": "动态血压监测有助于识别白大衣高血压，即诊室测量偏高而其他场景下的血压处于正常范围的情况。",
+        "excerpt": "“白大衣高血压”",
+        "relations": [
+          {
+            "subject": "WHITE",
+            "predicate": "动态监测方法",
+            "object": "ABPM"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_jinan",
+    "title": "济南市人民政府机关门诊部心电图室检查项目及注意事项",
+    "publisher": "济南市人民政府机关门诊部",
+    "url": "https://qsy.jinan.gov.cn/colqsy10933/art/2025/art_qsy10933_qsy54542.html",
+    "entities": [
+      {
+        "id": "ABPM",
+        "name": "动态血压监测",
+        "kind": "检查",
+        "aliases": [
+          "ABPM"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "动态血压监测 · 网页内容块 34 · 2026-12-15 核对",
+        "terms": [
+          "动态血压监测"
+        ],
+        "entities": [
+          "ABPM"
+        ],
+        "kind": "context",
+        "summary": "济南市人民政府机关门诊部的检查提示指出，动态血压监测期间应避免随意摆动测量部位，以减少测量干扰。",
+        "excerpt": "避免随意摆动",
+        "relations": []
+      }
+    ]
+  },
+  {
+    "source": "zh_cycle",
+    "title": "心力衰竭概述",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/heart-failure/overview-of-heart-failure",
+    "entities": [
+      {
+        "id": "SYS",
+        "name": "收缩期",
+        "kind": "心动周期",
+        "aliases": []
+      },
+      {
+        "id": "VENT",
+        "name": "心室",
+        "kind": "心脏结构",
+        "aliases": [
+          "ventricle",
+          "ventricles",
+          "心室"
+        ]
+      },
+      {
+        "id": "DIA",
+        "name": "舒张期",
+        "kind": "心动周期",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "收缩期 · 网页内容块 36 · 2026-12-15 核对",
+        "terms": [
+          "收缩期",
+          "心室"
+        ],
+        "entities": [
+          "SYS",
+          "VENT"
+        ],
+        "kind": "definition",
+        "summary": "收缩期是心脏收缩并向外泵血的阶段，心室是主要的泵血心腔。",
+        "excerpt": "泵出血液（在收缩期）",
+        "relations": [
+          {
+            "subject": "SYS",
+            "predicate": "参与泵血的心腔",
+            "object": "VENT"
+          }
+        ]
+      },
+      {
+        "section": "舒张期 · 网页内容块 36 · 2026-12-15 核对",
+        "terms": [
+          "舒张期",
+          "心室"
+        ],
+        "entities": [
+          "DIA",
+          "VENT"
+        ],
+        "kind": "definition",
+        "summary": "舒张期是心肌放松、心腔充盈的阶段，此时心室为下一次泵血接收血液。",
+        "excerpt": "血液充盈（在舒张期）",
+        "relations": [
+          {
+            "subject": "DIA",
+            "predicate": "主要充盈心腔",
+            "object": "VENT"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_cad",
+    "title": "冠状动脉疾病 (CAD) 概述",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/coronary-artery-disease/overview-of-coronary-artery-disease-cad",
+    "entities": [
+      {
+        "id": "AORTA",
+        "name": "主动脉",
+        "kind": "血管",
+        "aliases": [
+          "aorta",
+          "主动脉"
+        ]
+      },
+      {
+        "id": "COR",
+        "name": "冠状动脉",
+        "kind": "血管",
+        "aliases": [
+          "coronary arteries",
+          "冠状动脉",
+          "冠脉"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "主动脉 · 网页内容块 14 · 2026-12-15 核对",
+        "terms": [
+          "主动脉",
+          "冠状动脉"
+        ],
+        "entities": [
+          "AORTA",
+          "COR"
+        ],
+        "kind": "context",
+        "summary": "主动脉在接近心脏处发出左右冠状动脉分支，参与心脏自身的供血。",
+        "excerpt": "主动脉在离开心脏后发出左右冠脉分支",
+        "relations": [
+          {
+            "subject": "AORTA",
+            "predicate": "分出冠脉",
+            "object": "COR"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_cor",
+    "title": "冠状动脉疾病概述",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/coronary-artery-disease/overview-of-coronary-artery-disease",
+    "entities": [
+      {
+        "id": "COR",
+        "name": "冠状动脉",
+        "kind": "血管",
+        "aliases": [
+          "coronary arteries",
+          "冠状动脉",
+          "冠脉"
+        ]
+      },
+      {
+        "id": "AORTA",
+        "name": "主动脉",
+        "kind": "血管",
+        "aliases": [
+          "aorta",
+          "主动脉"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "冠状动脉 · 网页内容块 87 · 2026-12-15 核对",
+        "terms": [
+          "冠状动脉",
+          "主动脉"
+        ],
+        "entities": [
+          "COR",
+          "AORTA"
+        ],
+        "kind": "context",
+        "summary": "左右冠状动脉起源于主动脉根部的冠状窦，开口位于主动脉瓣口上方。",
+        "excerpt": "左右冠状动脉分别起源于主动脉根部",
+        "relations": [
+          {
+            "subject": "COR",
+            "predicate": "起源于",
+            "object": "AORTA"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_qdu_cor",
+    "title": "健康科普专栏十|| 一文了解冠状动脉CT血管造影(冠脉CTA)-青岛大学附属心血管病医院",
+    "publisher": "青岛大学附属心血管病医院",
+    "url": "https://xxg.qdu.edu.cn/info/1030/1327.htm",
+    "entities": [
+      {
+        "id": "COR",
+        "name": "冠状动脉",
+        "kind": "血管",
+        "aliases": [
+          "coronary arteries",
+          "冠状动脉",
+          "冠脉"
+        ]
+      },
+      {
+        "id": "HEART",
+        "name": "心脏",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "CTA",
+        "name": "冠状动脉CT血管造影",
+        "kind": "检查",
+        "aliases": [
+          "冠脉CTA",
+          "冠状动脉CTA"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "冠状动脉 · 网页内容块 54 · 2026-12-15 核对",
+        "terms": [
+          "冠状动脉",
+          "心脏"
+        ],
+        "entities": [
+          "COR",
+          "HEART"
+        ],
+        "kind": "context",
+        "summary": "冠状动脉负责向心脏供血，管腔变窄或阻塞可影响心脏获得血液。",
+        "excerpt": "冠状动脉是专门给心脏供血的血管",
+        "relations": [
+          {
+            "subject": "COR",
+            "predicate": "供血器官",
+            "object": "HEART"
+          }
+        ]
+      },
+      {
+        "section": "冠状动脉CT血管造影 · 网页内容块 58 · 2026-12-15 核对",
+        "terms": [
+          "冠状动脉CT血管造影",
+          "冠状动脉"
+        ],
+        "entities": [
+          "CTA",
+          "COR"
+        ],
+        "kind": "definition",
+        "summary": "冠脉CTA又称冠状动脉CT血管造影。检查利用CT扫描和图像重建观察冠状动脉，包括管腔是否狭窄。",
+        "excerpt": "利用CT对冠状动脉进行扫描",
+        "relations": [
+          {
+            "subject": "CTA",
+            "predicate": "可观察",
+            "object": "COR"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_btch_ct",
+    "title": "《生命时报》刊登周博达、薛亚军医师科普：冠脉CTA 报告里的“潜台词”-媒体报道-清华大学附属北京清华长庚医院",
+    "publisher": "北京清华长庚医院转载《生命时报》",
+    "url": "https://www.btch.edu.cn/xxdt/mtbd/973ca12c16e74f848b00eee29f168a13.htm",
+    "entities": [
+      {
+        "id": "CTA",
+        "name": "冠状动脉CT血管造影",
+        "kind": "检查",
+        "aliases": [
+          "冠脉CTA",
+          "冠状动脉CTA"
+        ]
+      },
+      {
+        "id": "CAD",
+        "name": "冠状动脉疾病",
+        "kind": "疾病",
+        "aliases": [
+          "CAD",
+          "coronary artery disease",
+          "冠心病",
+          "冠状动脉疾病"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "冠状动脉CT血管造影 · 网页内容块 195 · 2026-12-15 核对",
+        "terms": [
+          "冠状动脉CT血管造影",
+          "冠状动脉疾病"
+        ],
+        "entities": [
+          "CTA",
+          "CAD"
+        ],
+        "kind": "context",
+        "summary": "冠脉CTA可用于评估冠状动脉疾病，除了狭窄程度，还能提供冠状动脉斑块信息。",
+        "excerpt": "可清晰地显示冠状动脉有无狭窄或斑块",
+        "relations": [
+          {
+            "subject": "CTA",
+            "predicate": "可评估疾病",
+            "object": "CAD"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_qdu_cag",
+    "title": "健康科普专栏二十六|| 心脏血管狭窄，是做冠脉CTA还是冠脉造影？-青岛大学附属心血管病医院",
+    "publisher": "青岛大学附属心血管病医院",
+    "url": "https://xxg.qdu.edu.cn/info/1030/1190.htm",
+    "entities": [
+      {
+        "id": "CAG",
+        "name": "冠状动脉造影",
+        "kind": "检查",
+        "aliases": [
+          "CAG",
+          "coronary angiography",
+          "冠状动脉造影",
+          "冠脉造影"
+        ]
+      },
+      {
+        "id": "CATH",
+        "name": "心导管",
+        "kind": "设备",
+        "aliases": []
+      },
+      {
+        "id": "CTA",
+        "name": "冠状动脉CT血管造影",
+        "kind": "检查",
+        "aliases": [
+          "冠脉CTA",
+          "冠状动脉CTA"
+        ]
+      },
+      {
+        "id": "CCT",
+        "name": "心脏CT",
+        "kind": "检查",
+        "aliases": [
+          "cardiac CT",
+          "heart CT",
+          "心脏CT",
+          "心脏计算机断层扫描"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "冠状动脉造影 · 网页内容块 58 · 2026-12-15 核对",
+        "terms": [
+          "冠状动脉造影",
+          "心导管"
+        ],
+        "entities": [
+          "CAG",
+          "CATH"
+        ],
+        "kind": "context",
+        "summary": "冠状动脉造影是一种有创检查，需要将导管送至冠脉开口附近，注入造影剂后在X线下观察。",
+        "excerpt": "把导管通过手腕或大腿根的血管",
+        "relations": [
+          {
+            "subject": "CAG",
+            "predicate": "使用器械",
+            "object": "CATH"
+          }
+        ]
+      },
+      {
+        "section": "冠状动脉CT血管造影 · 网页内容块 55 · 2026-12-15 核对",
+        "terms": [
+          "冠状动脉CT血管造影",
+          "心脏CT"
+        ],
+        "entities": [
+          "CTA",
+          "CCT"
+        ],
+        "kind": "context",
+        "summary": "冠脉CTA使用心脏CT扫描数据重建血管的三维图像，属于无创影像检查。",
+        "excerpt": "三维重建心脏血管的影像",
+        "relations": [
+          {
+            "subject": "CTA",
+            "predicate": "成像检查",
+            "object": "CCT"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_myo",
+    "title": "心肌炎",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/pericardial-disease-and-myocarditis/myocarditis",
+    "entities": [
+      {
+        "id": "MYOCARDITIS",
+        "name": "心肌炎",
+        "kind": "心脏疾病",
+        "aliases": []
+      },
+      {
+        "id": "MYO",
+        "name": "心肌",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "HEART",
+        "name": "心脏",
+        "kind": "心脏结构",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "心肌炎 · 网页内容块 3 · 2026-12-15 核对",
+        "terms": [
+          "心肌炎",
+          "心肌",
+          "心脏"
+        ],
+        "entities": [
+          "MYOCARDITIS",
+          "MYO",
+          "HEART"
+        ],
+        "kind": "definition",
+        "summary": "心肌炎是发生在心肌即心脏肌肉组织的炎症，可伴有心肌组织损伤。",
+        "excerpt": "心脏肌肉组织（心肌）的炎症",
+        "relations": [
+          {
+            "subject": "MYOCARDITIS",
+            "predicate": "累及组织",
+            "object": "MYO"
+          },
+          {
+            "subject": "MYO",
+            "predicate": "所在器官",
+            "object": "HEART"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_sac",
+    "title": "心包疾病概述",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/pericardial-disease-and-myocarditis/overview-of-pericardial-disease",
+    "entities": [
+      {
+        "id": "SAC",
+        "name": "心包",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "HEART",
+        "name": "心脏",
+        "kind": "心脏结构",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "心包 · 网页内容块 3 · 2026-12-15 核对",
+        "terms": [
+          "心包",
+          "心脏"
+        ],
+        "entities": [
+          "SAC",
+          "HEART"
+        ],
+        "kind": "definition",
+        "summary": "心包是围在心脏外部的双层囊状结构，具有弹性。",
+        "excerpt": "包裹心脏周围的两层弹性的囊性结构",
+        "relations": [
+          {
+            "subject": "SAC",
+            "predicate": "包裹器官",
+            "object": "HEART"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_pericard",
+    "title": "心包炎",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/myocarditis-and-pericarditis/pericarditis",
+    "entities": [
+      {
+        "id": "HP_0001701",
+        "name": "心包炎",
+        "kind": "HPO 表型",
+        "aliases": [
+          "HP:0001701",
+          "Pericarditis",
+          "心包炎"
+        ]
+      },
+      {
+        "id": "SAC",
+        "name": "心包",
+        "kind": "心脏结构",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "心包炎 · 网页内容块 3 · 2026-12-15 核对",
+        "terms": [
+          "心包炎",
+          "心包"
+        ],
+        "entities": [
+          "HP_0001701",
+          "SAC"
+        ],
+        "kind": "definition",
+        "summary": "心包炎指围绕心脏的心包出现炎症，有时还伴有心包腔积液。",
+        "excerpt": "心包炎是心包发炎",
+        "relations": [
+          {
+            "subject": "HP_0001701",
+            "predicate": "累及组织",
+            "object": "SAC"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_lung",
+    "title": "呼吸系统概述",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/lung-and-airway-disorders/biology-of-the-lungs-and-airways/overview-of-the-respiratory-system",
+    "entities": [
+      {
+        "id": "LUNG",
+        "name": "肺部",
+        "kind": "器官",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "肺部 · 网页内容块 4 · 2026-12-15 核对",
+        "terms": [
+          "肺部"
+        ],
+        "entities": [
+          "LUNG"
+        ],
+        "kind": "definition",
+        "summary": "肺部是呼吸系统进行气体交换的部位，为身体获取氧气并排出二氧化碳。",
+        "excerpt": "通过肺部吸入氧气和排出二氧化碳",
+        "relations": []
+      }
+    ]
+  },
+  {
+    "source": "zh_gas",
+    "title": "氧气和二氧化碳的交换",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/lung-and-airway-disorders/biology-of-the-lungs-and-airways/exchanging-oxygen-and-carbon-dioxide",
+    "entities": [
+      {
+        "id": "LUNG",
+        "name": "肺部",
+        "kind": "器官",
+        "aliases": []
+      },
+      {
+        "id": "PVEIN",
+        "name": "肺静脉",
+        "kind": "血管",
+        "aliases": []
+      },
+      {
+        "id": "HEART",
+        "name": "心脏",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "LV",
+        "name": "左心室",
+        "kind": "心脏结构",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "肺部 · 网页内容块 5 · 2026-12-15 核对",
+        "terms": [
+          "肺部",
+          "肺静脉"
+        ],
+        "entities": [
+          "LUNG",
+          "PVEIN"
+        ],
+        "kind": "context",
+        "summary": "肺部完成气体交换后，富氧血沿肺静脉回到心脏左侧。",
+        "excerpt": "富氧血从肺部通过肺静脉进入心脏左侧",
+        "relations": [
+          {
+            "subject": "LUNG",
+            "predicate": "回心血管",
+            "object": "PVEIN"
+          }
+        ]
+      },
+      {
+        "section": "心脏 · 网页内容块 5 · 2026-12-15 核对",
+        "terms": [
+          "心脏",
+          "左心室"
+        ],
+        "entities": [
+          "HEART",
+          "LV"
+        ],
+        "kind": "definition",
+        "summary": "心脏推动血液循环。肺静脉将富氧血带回心脏左侧，再由左心室把血液泵往全身。",
+        "excerpt": "左心室将血液泵送到身体的其他部位",
+        "relations": [
+          {
+            "subject": "HEART",
+            "predicate": "主要体循环泵",
+            "object": "LV"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_palp",
+    "title": "心悸",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/symptoms-of-cardiovascular-disorders/palpitations",
+    "entities": [
+      {
+        "id": "HP_0001962",
+        "name": "心悸",
+        "kind": "HPO 表型",
+        "aliases": [
+          "HP:0001962",
+          "Palpitations",
+          "心悸"
+        ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": [
+          "ECG",
+          "EKG",
+          "心电图"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "心悸 · 网页内容块 10 · 2026-12-15 核对",
+        "terms": [
+          "心悸",
+          "心电图"
+        ],
+        "entities": [
+          "HP_0001962",
+          "ECG"
+        ],
+        "kind": "definition",
+        "summary": "心悸是自己觉察到心脏搏动的感觉。评估心悸时可以用心电图记录症状出现时的心律，单凭感觉不能确定节律。",
+        "excerpt": "捕捉到心电图上的心律",
+        "relations": [
+          {
+            "subject": "HP_0001962",
+            "predicate": "记录心律的检查",
+            "object": "ECG"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_flutter",
+    "title": "心房扑动",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/specific-cardiac-arrhythmias/atrial-flutter",
+    "entities": [
+      {
+        "id": "HP_0004749",
+        "name": "心房扑动",
+        "kind": "HPO 表型",
+        "aliases": [
+          "Atrial flutter",
+          "HP:0004749",
+          "心房扑动",
+          "房扑"
+        ]
+      },
+      {
+        "id": "ATRIA",
+        "name": "心房",
+        "kind": "心脏结构",
+        "aliases": [
+          "atria",
+          "atrium",
+          "心房"
+        ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": [
+          "ECG",
+          "EKG",
+          "心电图"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "心房扑动 · 网页内容块 3 · 2026-12-15 核对",
+        "terms": [
+          "心房扑动",
+          "心房",
+          "心电图"
+        ],
+        "entities": [
+          "HP_0004749",
+          "ATRIA",
+          "ECG"
+        ],
+        "kind": "definition",
+        "summary": "心房扑动是心房中的电信号沿较大的环路反复传播而形成的快速、较规则的心房节律。心电图可用于记录这种节律。",
+        "excerpt": "心房大折返环引起的快速规则的心房节律",
+        "relations": [
+          {
+            "subject": "HP_0004749",
+            "predicate": "发生部位",
+            "object": "ATRIA"
+          },
+          {
+            "subject": "HP_0004749",
+            "predicate": "记录心律的检查",
+            "object": "ECG"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_atrial",
+    "title": "小知识:心房颤动和心房扑动",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/quick-facts-heart-and-blood-vessel-disorders/abnormal-heart-rhythms/atrial-fibrillation-and-atrial-flutter",
+    "entities": [
+      {
+        "id": "HP_0004749",
+        "name": "心房扑动",
+        "kind": "HPO 表型",
+        "aliases": [
+          "Atrial flutter",
+          "HP:0004749",
+          "心房扑动",
+          "房扑"
+        ]
+      },
+      {
+        "id": "ARR",
+        "name": "心律失常",
+        "kind": "心律术语",
+        "aliases": [
+          "Arrhythmia",
+          "HP:0011675",
+          "arrhythmia",
+          "心律不齐",
+          "心律失常"
+        ]
+      },
+      {
+        "id": "AFIB",
+        "name": "心房颤动",
+        "kind": "心律术语",
+        "aliases": [
+          "AF",
+          "AFib",
+          "Atrial fibrillation",
+          "HP:0005110",
+          "atrial fibrillation",
+          "心房纤颤",
+          "心房颤动",
+          "房颤"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "心房扑动 · 网页内容块 13 · 2026-12-15 核对",
+        "terms": [
+          "心房扑动",
+          "心律失常"
+        ],
+        "entities": [
+          "HP_0004749",
+          "ARR"
+        ],
+        "kind": "context",
+        "summary": "心房扑动属于心律失常。它和心房颤动都是异常心律，两者的心房电活动模式不同。",
+        "excerpt": "心房颤动和心房扑动是两类异常心律",
+        "relations": [
+          {
+            "subject": "HP_0004749",
+            "predicate": "属于",
+            "object": "ARR"
+          }
+        ]
+      },
+      {
+        "section": "心房颤动 · 网页内容块 14 · 2026-12-15 核对",
+        "terms": [
+          "心房颤动"
+        ],
+        "entities": [
+          "AFIB"
+        ],
+        "kind": "context",
+        "summary": "心房颤动时，心房内电信号缺乏规则性，心房难以维持协调有力的收缩。",
+        "excerpt": "心房细胞发出的电信号不规则",
+        "relations": []
+      }
+    ]
+  },
+  {
+    "source": "zh_avb",
+    "title": "房室传导阻滞",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/specific-cardiac-arrhythmias/atrioventricular-block",
+    "entities": [
+      {
+        "id": "HP_0001678",
+        "name": "房室传导阻滞",
+        "kind": "HPO 表型",
+        "aliases": [
+          "Atrioventricular block",
+          "HP:0001678",
+          "房室传导阻滞"
+        ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": [
+          "ECG",
+          "EKG",
+          "心电图"
+        ]
+      },
+      {
+        "id": "HP_0011705",
+        "name": "一度房室传导阻滞",
+        "kind": "HPO 表型",
+        "aliases": [
+          "First degree atrioventricular block",
+          "HP:0011705",
+          "一度房室传导阻滞",
+          "Ⅰ度房室传导阻滞"
+        ]
+      },
+      {
+        "id": "PR",
+        "name": "PR间期",
+        "kind": "测量指标",
+        "aliases": [
+          "PR",
+          "PR interval",
+          "PR间期"
+        ]
+      },
+      {
+        "id": "HP_0001709",
+        "name": "三度房室传导阻滞",
+        "kind": "HPO 表型",
+        "aliases": [
+          "HP:0001709",
+          "Third degree atrioventricular block",
+          "三度房室传导阻滞"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "房室传导阻滞 · 网页内容块 4 · 2026-12-15 核对",
+        "terms": [
+          "房室传导阻滞",
+          "心电图"
+        ],
+        "entities": [
+          "HP_0001678",
+          "ECG"
+        ],
+        "kind": "definition",
+        "summary": "房室传导阻滞描述心房到心室之间的电冲动传递受阻，评估时可以借助心电图。",
+        "excerpt": "心房到心室冲动传导的部分或完全中断",
+        "relations": [
+          {
+            "subject": "HP_0001678",
+            "predicate": "记录心律的检查",
+            "object": "ECG"
+          }
+        ]
+      },
+      {
+        "section": "一度房室传导阻滞 · 网页内容块 32 · 2026-12-15 核对",
+        "terms": [
+          "一度房室传导阻滞",
+          "PR间期",
+          "房室传导阻滞"
+        ],
+        "entities": [
+          "HP_0011705",
+          "PR",
+          "HP_0001678"
+        ],
+        "kind": "definition",
+        "summary": "一度房室传导阻滞可见PR间期延长，心房激动仍能下传，正常P波后仍有QRS波群。",
+        "excerpt": "PR间期比正常长",
+        "relations": [
+          {
+            "subject": "HP_0011705",
+            "predicate": "延长间期",
+            "object": "PR"
+          },
+          {
+            "subject": "HP_0011705",
+            "predicate": "属于",
+            "object": "HP_0001678"
+          }
+        ]
+      },
+      {
+        "section": "三度房室传导阻滞 · 网页内容块 27 · 2026-12-15 核对",
+        "terms": [
+          "三度房室传导阻滞",
+          "房室传导阻滞"
+        ],
+        "entities": [
+          "HP_0001709",
+          "HP_0001678"
+        ],
+        "kind": "definition",
+        "summary": "三度房室传导阻滞是房室传导阻滞中的完全阻滞类型。",
+        "excerpt": "三度阻滞是完全阻滞",
+        "relations": [
+          {
+            "subject": "HP_0001709",
+            "predicate": "属于",
+            "object": "HP_0001678"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_sss",
+    "title": "病态窦房结综合征",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/specific-cardiac-arrhythmias/sick-sinus-syndrome",
+    "entities": [
+      {
+        "id": "HP_0011704",
+        "name": "病窦综合征",
+        "kind": "HPO 表型",
+        "aliases": [
+          "HP:0011704",
+          "Sick sinus syndrome",
+          "病窦综合征",
+          "病态窦房结综合征"
+        ]
+      },
+      {
+        "id": "SA_NODE",
+        "name": "窦房结",
+        "kind": "心脏结构",
+        "aliases": [
+          "SA node",
+          "窦性起搏点",
+          "窦房结"
+        ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": [
+          "ECG",
+          "EKG",
+          "心电图"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "病窦综合征 · 网页内容块 4 · 2026-12-15 核对",
+        "terms": [
+          "病窦综合征",
+          "窦房结",
+          "心电图"
+        ],
+        "entities": [
+          "HP_0011704",
+          "SA_NODE",
+          "ECG"
+        ],
+        "kind": "definition",
+        "summary": "病窦综合征也称病态窦房结综合征，涉及窦房结功能异常，可出现与生理需要不相称的心率减慢，心电图有助于识别。",
+        "excerpt": "病态窦房结综合征是指窦房结功能障碍",
+        "relations": [
+          {
+            "subject": "HP_0011704",
+            "predicate": "起搏结构异常",
+            "object": "SA_NODE"
+          },
+          {
+            "subject": "HP_0011704",
+            "predicate": "记录心律的检查",
+            "object": "ECG"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_pacer",
+    "title": "异常心律概述",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/abnormal-heart-rhythms/overview-of-abnormal-heart-rhythms",
+    "entities": [
+      {
+        "id": "PACER",
+        "name": "人工心脏起搏器",
+        "kind": "设备",
+        "aliases": [
+          "心脏起搏器"
+        ]
+      },
+      {
+        "id": "SA_NODE",
+        "name": "窦房结",
+        "kind": "心脏结构",
+        "aliases": [
+          "SA node",
+          "窦性起搏点",
+          "窦房结"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "人工心脏起搏器 · 网页内容块 105 · 2026-12-15 核对",
+        "terms": [
+          "人工心脏起搏器",
+          "窦房结"
+        ],
+        "entities": [
+          "PACER",
+          "SA_NODE"
+        ],
+        "kind": "definition",
+        "summary": "人工心脏起搏器是一种能发出电刺激的电子装置，可以承担心脏自身起搏点窦房结的部分起搏功能。",
+        "excerpt": "代替心脏自身起搏点——窦房结工作",
+        "relations": [
+          {
+            "subject": "PACER",
+            "predicate": "替代起搏功能",
+            "object": "SA_NODE"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_icd",
+    "title": "心脏起搏器",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn//professional/cardiovascular-disorders/overview-of-arrhythmias-and-conduction-disorders/cardiac-pacemakers",
+    "entities": [
+      {
+        "id": "ICD",
+        "name": "植入式心律转复除颤器",
+        "kind": "设备",
+        "aliases": [
+          "ICD"
+        ]
+      },
+      {
+        "id": "PACER",
+        "name": "人工心脏起搏器",
+        "kind": "设备",
+        "aliases": [
+          "心脏起搏器"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "植入式心律转复除颤器 · 网页内容块 5 · 2026-12-15 核对",
+        "terms": [
+          "植入式心律转复除颤器",
+          "人工心脏起搏器"
+        ],
+        "entities": [
+          "ICD",
+          "PACER"
+        ],
+        "kind": "definition",
+        "summary": "植入式心律转复除颤器可以具有心脏起搏器的功能，两个名称描述的设备并不完全相同。",
+        "excerpt": "植入式心律转复除颤器(ICD)也包含起搏器功能",
+        "relations": [
+          {
+            "subject": "ICD",
+            "predicate": "包含设备功能",
+            "object": "PACER"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_conduction",
+    "title": "心律失常概述",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/overview-of-arrhythmias-and-conduction-disorders/overview-of-arrhythmias",
+    "entities": [
+      {
+        "id": "SA_NODE",
+        "name": "窦房结",
+        "kind": "心脏结构",
+        "aliases": [
+          "SA node",
+          "窦性起搏点",
+          "窦房结"
+        ]
+      },
+      {
+        "id": "RA",
+        "name": "右心房",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "HIS",
+        "name": "希氏束",
+        "kind": "心脏结构",
+        "aliases": [
+          "His束",
+          "bundle of His",
+          "希氏束",
+          "房室束"
+        ]
+      },
+      {
+        "id": "LBB",
+        "name": "左束支",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "RBB",
+        "name": "右束支",
+        "kind": "心脏结构",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "窦房结 · 网页内容块 13 · 2026-12-15 核对",
+        "terms": [
+          "窦房结",
+          "右心房"
+        ],
+        "entities": [
+          "SA_NODE",
+          "RA"
+        ],
+        "kind": "context",
+        "summary": "窦房结是产生正常心跳起始电冲动的细胞群，位于上腔静脉和右心房上部侧壁的交界区域。",
+        "excerpt": "上腔静脉与右心房高位侧壁交界处的窦房结",
+        "relations": [
+          {
+            "subject": "SA_NODE",
+            "predicate": "所在上腔",
+            "object": "RA"
+          }
+        ]
+      },
+      {
+        "section": "希氏束 · 网页内容块 15 · 2026-12-15 核对",
+        "terms": [
+          "希氏束",
+          "左束支",
+          "右束支"
+        ],
+        "entities": [
+          "HIS",
+          "LBB",
+          "RBB"
+        ],
+        "kind": "context",
+        "summary": "希氏束沿室间隔上部向下分成左束支与右束支，参与把电信号传向两侧心室。",
+        "excerpt": "分叉成左束支和右束支",
+        "relations": [
+          {
+            "subject": "HIS",
+            "predicate": "左侧分支",
+            "object": "LBB"
+          },
+          {
+            "subject": "HIS",
+            "predicate": "右侧分支",
+            "object": "RBB"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_bundle",
+    "title": "束支传导阻滞",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/abnormal-heart-rhythms/bundle-branch-block",
+    "entities": [
+      {
+        "id": "LBB",
+        "name": "左束支",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "LV",
+        "name": "左心室",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "RBB",
+        "name": "右束支",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "RV",
+        "name": "右心室",
+        "kind": "心脏结构",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "左束支 · 网页内容块 8 · 2026-12-15 核对",
+        "terms": [
+          "左束支",
+          "左心室"
+        ],
+        "entities": [
+          "LBB",
+          "LV"
+        ],
+        "kind": "definition",
+        "summary": "左束支是希氏束通向左心室的传导分支，负责向左心室传递电冲动。",
+        "excerpt": "左束支可将脉冲传导至左心室",
+        "relations": [
+          {
+            "subject": "LBB",
+            "predicate": "传至心腔",
+            "object": "LV"
+          }
+        ]
+      },
+      {
+        "section": "右束支 · 网页内容块 8 · 2026-12-15 核对",
+        "terms": [
+          "右束支",
+          "右心室"
+        ],
+        "entities": [
+          "RBB",
+          "RV"
+        ],
+        "kind": "definition",
+        "summary": "右束支是希氏束通向右心室的传导分支，负责向右心室传递电冲动。",
+        "excerpt": "右束支可将脉冲传导至右心室",
+        "relations": [
+          {
+            "subject": "RBB",
+            "predicate": "传至心腔",
+            "object": "RV"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_block",
+    "title": "束支传导阻滞和分支传导阻滞",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/specific-cardiac-arrhythmias/bundle-branch-block-and-fascicular-block",
+    "entities": [
+      {
+        "id": "HP_0011713",
+        "name": "左束支传导阻滞",
+        "kind": "HPO 表型",
+        "aliases": [
+          "HP:0011713",
+          "Left bundle branch block",
+          "左束支传导阻滞"
+        ]
+      },
+      {
+        "id": "LBB",
+        "name": "左束支",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "QRS",
+        "name": "QRS波群",
+        "kind": "波形",
+        "aliases": [
+          "QRS",
+          "QRS complex",
+          "QRS波群"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "左束支传导阻滞 · 网页内容块 11 · 2026-12-15 核对",
+        "terms": [
+          "左束支传导阻滞",
+          "左束支",
+          "QRS波群"
+        ],
+        "entities": [
+          "HP_0011713",
+          "LBB",
+          "QRS"
+        ],
+        "kind": "definition",
+        "summary": "左束支传导阻滞涉及左束支的电传导。心室激动出现延迟时，心电图上的QRS波群可增宽。",
+        "excerpt": "一个心室延迟激活引起，例如右束支传导阻滞或左束支传导阻滞",
+        "relations": [
+          {
+            "subject": "HP_0011713",
+            "predicate": "受阻分支",
+            "object": "LBB"
+          },
+          {
+            "subject": "HP_0011713",
+            "predicate": "可增宽的波群",
+            "object": "QRS"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_vt",
+    "title": "室性心动过速（VT）",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/specific-cardiac-arrhythmias/ventricular-tachycardia-vt",
+    "entities": [
+      {
+        "id": "VT",
+        "name": "室性心动过速",
+        "kind": "心律术语",
+        "aliases": [
+          "HP:0004756",
+          "VT",
+          "Ventricular tachycardia",
+          "ventricular tachycardia",
+          "室性心动过速",
+          "室速"
+        ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": [
+          "ECG",
+          "EKG",
+          "心电图"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "室性心动过速 · 网页内容块 3 · 2026-12-15 核对",
+        "terms": [
+          "室性心动过速",
+          "心电图"
+        ],
+        "entities": [
+          "VT",
+          "ECG"
+        ],
+        "kind": "context",
+        "summary": "室性心动过速表现为连续出现的快速室性搏动，心电图是识别这种异常节律的重要依据。",
+        "excerpt": "诊断依据心电图",
+        "relations": [
+          {
+            "subject": "VT",
+            "predicate": "记录心律的检查",
+            "object": "ECG"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_psvt",
+    "title": "折返性（阵发性）室上性心动过速 (PSVT)",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/specific-cardiac-arrhythmias/reentrant-paroxysmal-supraventricular-tachycardias-psvt",
+    "entities": [
+      {
+        "id": "AVNRT",
+        "name": "房室结折返性心动过速",
+        "kind": "心脏疾病",
+        "aliases": [
+          "AVNRT"
+        ]
+      },
+      {
+        "id": "HP_0004763",
+        "name": "阵发性室上性心动过速",
+        "kind": "HPO 表型",
+        "aliases": [
+          "HP:0004763",
+          "Paroxysmal supraventricular tachycardia",
+          "阵发性室上性心动过速"
+        ]
+      },
+      {
+        "id": "HP_0011717",
+        "name": "房室折返性心动过速",
+        "kind": "HPO 表型",
+        "aliases": [
+          "Atrioventricular reentrant tachycardia",
+          "HP:0011717",
+          "房室折返性心动过速",
+          "AVRT"
+        ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": [
+          "ECG",
+          "EKG",
+          "心电图"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "房室结折返性心动过速 · 网页内容块 4 · 2026-12-15 核对",
+        "terms": [
+          "房室结折返性心动过速",
+          "阵发性室上性心动过速"
+        ],
+        "entities": [
+          "AVNRT",
+          "HP_0004763"
+        ],
+        "kind": "definition",
+        "summary": "房室结折返性心动过速属于折返性阵发性室上性心动过速的一种，简称AVNRT。",
+        "excerpt": "房室结折返性心动过速(AVNRT)",
+        "relations": [
+          {
+            "subject": "AVNRT",
+            "predicate": "属于",
+            "object": "HP_0004763"
+          }
+        ]
+      },
+      {
+        "section": "房室折返性心动过速 · 网页内容块 4 · 2026-12-15 核对",
+        "terms": [
+          "房室折返性心动过速",
+          "阵发性室上性心动过速"
+        ],
+        "entities": [
+          "HP_0011717",
+          "HP_0004763"
+        ],
+        "kind": "definition",
+        "summary": "房室折返性心动过速又称AVRT，是可利用附加通路的折返性阵发性室上性心动过速。",
+        "excerpt": "房室折返性心动过速",
+        "relations": [
+          {
+            "subject": "HP_0011717",
+            "predicate": "属于",
+            "object": "HP_0004763"
+          }
+        ]
+      },
+      {
+        "section": "阵发性室上性心动过速 · 网页内容块 4 · 2026-12-15 核对",
+        "terms": [
+          "阵发性室上性心动过速",
+          "心电图"
+        ],
+        "entities": [
+          "HP_0004763",
+          "ECG"
+        ],
+        "kind": "definition",
+        "summary": "评估阵发性室上性心动过速中的折返性类型时，需要结合临床表现和心电图记录。",
+        "excerpt": "临床和心电图",
+        "relations": [
+          {
+            "subject": "HP_0004763",
+            "predicate": "记录心律的检查",
+            "object": "ECG"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_ilr",
+    "title": "动态心电图（Holter 和事件监测仪）",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/diagnosis-of-heart-and-blood-vessel-disorders/ambulatory-electrocardiography-holter-and-event-monitors",
+    "entities": [
+      {
+        "id": "ILR",
+        "name": "植入式循环记录仪",
+        "kind": "设备",
+        "aliases": [
+          "ILR",
+          "植入式循环记录器"
+        ]
+      },
+      {
+        "id": "ARR",
+        "name": "心律失常",
+        "kind": "心律术语",
+        "aliases": [
+          "Arrhythmia",
+          "HP:0011675",
+          "arrhythmia",
+          "心律不齐",
+          "心律失常"
+        ]
+      },
+      {
+        "id": "EVENT",
+        "name": "心脏事件记录仪",
+        "kind": "记录器材",
+        "aliases": [
+          "cardiac event monitor",
+          "事件记录仪",
+          "心脏事件监测仪",
+          "心脏事件记录仪"
+        ]
+      },
+      {
+        "id": "ELECT",
+        "name": "电极片",
+        "kind": "记录器材",
+        "aliases": [
+          "electrode",
+          "心电图电极",
+          "心电电极",
+          "电极片",
+          "电极贴片"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "植入式循环记录仪 · 网页内容块 13 · 2026-12-15 核对",
+        "terms": [
+          "植入式循环记录仪",
+          "心律失常"
+        ],
+        "entities": [
+          "ILR",
+          "ARR"
+        ],
+        "kind": "definition",
+        "summary": "植入式循环记录仪可以长期监测不常发生的心律失常，记录装置置于皮下。",
+        "excerpt": "植入式循环记录仪，可植入皮下数年",
+        "relations": [
+          {
+            "subject": "ILR",
+            "predicate": "用于评估",
+            "object": "ARR"
+          }
+        ]
+      },
+      {
+        "section": "心脏事件记录仪 · 网页内容块 12 · 2026-12-15 核对",
+        "terms": [
+          "心脏事件记录仪",
+          "电极片"
+        ],
+        "entities": [
+          "EVENT",
+          "ELECT"
+        ],
+        "kind": "context",
+        "summary": "心脏事件记录仪可利用附在胸壁的电极片捕捉心脏电活动，并保存触发事件附近的记录。",
+        "excerpt": "通过附于胸壁的电极感知和记录心脏电活动",
+        "relations": [
+          {
+            "subject": "EVENT",
+            "predicate": "使用",
+            "object": "ELECT"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_ecg",
+    "title": "心电图",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/diagnosis-of-heart-and-blood-vessel-disorders/electrocardiography",
+    "entities": [
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": [
+          "ECG",
+          "EKG",
+          "心电图"
+        ]
+      },
+      {
+        "id": "HEART",
+        "name": "心脏",
+        "kind": "心脏结构",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "心电图 · 网页内容块 4 · 2026-12-15 核对",
+        "terms": [
+          "心电图",
+          "心脏"
+        ],
+        "entities": [
+          "ECG",
+          "HEART"
+        ],
+        "kind": "context",
+        "summary": "心电图记录心脏产生的电信号，提供有关心率和心律等方面的信息。",
+        "excerpt": "可测量心脏产生的电脉冲",
+        "relations": [
+          {
+            "subject": "ECG",
+            "predicate": "记录器官",
+            "object": "HEART"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_patch",
+    "title": "小知识:心电图",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/quick-facts-heart-and-blood-vessel-disorders/diagnosis-of-heart-and-blood-vessel-disorders/electrocardiography",
+    "entities": [
+      {
+        "id": "ELECT",
+        "name": "电极片",
+        "kind": "记录器材",
+        "aliases": [
+          "electrode",
+          "心电图电极",
+          "心电电极",
+          "电极片",
+          "电极贴片"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "电极片 · 网页内容块 29 · 2026-12-15 核对",
+        "terms": [
+          "电极片"
+        ],
+        "entities": [
+          "ELECT"
+        ],
+        "kind": "context",
+        "summary": "常规心电图所用的电极片是贴在皮肤上的传感器，常见放置区域包括胸部和四肢。",
+        "excerpt": "将小而圆的传感器（电极）贴在手臂、腿部和胸部",
+        "relations": []
+      }
+    ]
+  },
+  {
+    "source": "zh_tread",
+    "title": "跑步机上的心脏体检：解密平板运动试验-青岛大学附属心血管病医院",
+    "publisher": "青岛大学附属心血管病医院",
+    "url": "https://xxg.qdu.edu.cn/info/1079/1900.htm",
+    "entities": [
+      {
+        "id": "TREAD",
+        "name": "平板运动试验",
+        "kind": "检查",
+        "aliases": [
+          "运动平板试验"
+        ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": [
+          "ECG",
+          "EKG",
+          "心电图"
+        ]
+      },
+      {
+        "id": "EXT",
+        "name": "运动负荷试验",
+        "kind": "检查",
+        "aliases": [
+          "exercise stress test",
+          "运动应激试验",
+          "运动负荷试验"
+        ]
+      },
+      {
+        "id": "BP",
+        "name": "血压",
+        "kind": "测量指标",
+        "aliases": [
+          "BP",
+          "blood pressure",
+          "动脉血压",
+          "血压"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "平板运动试验 · 网页内容块 57 · 2026-12-15 核对",
+        "terms": [
+          "平板运动试验",
+          "心电图",
+          "运动负荷试验"
+        ],
+        "entities": [
+          "TREAD",
+          "ECG",
+          "EXT"
+        ],
+        "kind": "definition",
+        "summary": "平板运动试验属于运动负荷试验。受检者在活动平板上运动，检查时对照运动前、运动中与恢复阶段的心电图。",
+        "excerpt": "通过分析运动前、中、后的心电图变化",
+        "relations": [
+          {
+            "subject": "TREAD",
+            "predicate": "配合检查",
+            "object": "ECG"
+          },
+          {
+            "subject": "TREAD",
+            "predicate": "属于",
+            "object": "EXT"
+          }
+        ]
+      },
+      {
+        "section": "平板运动试验 · 网页内容块 70 · 2026-12-15 核对",
+        "terms": [
+          "平板运动试验",
+          "血压"
+        ],
+        "entities": [
+          "TREAD",
+          "BP"
+        ],
+        "kind": "context",
+        "summary": "平板运动试验中，除了心电图，医护人员还会追踪血压和受检者的反应。",
+        "excerpt": "全程监测心电图、血压",
+        "relations": [
+          {
+            "subject": "TREAD",
+            "predicate": "监测",
+            "object": "BP"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_tread_setup",
+    "title": "【科普】胸口闷、走路喘？这个“运动考试”能揪出心脏隐患-健康宣教-清华大学附属北京清华长庚医院",
+    "publisher": "北京清华长庚医院",
+    "url": "https://www.btch.edu.cn/xxdt/jkxj_xxdt/7df80d25c829480fa0d2e31058326dcb.htm",
+    "entities": [
+      {
+        "id": "TREAD",
+        "name": "平板运动试验",
+        "kind": "检查",
+        "aliases": [
+          "运动平板试验"
+        ]
+      },
+      {
+        "id": "ELECT",
+        "name": "电极片",
+        "kind": "记录器材",
+        "aliases": [
+          "electrode",
+          "心电图电极",
+          "心电电极",
+          "电极片",
+          "电极贴片"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "平板运动试验 · 网页内容块 206 · 2026-12-15 核对",
+        "terms": [
+          "平板运动试验",
+          "电极片"
+        ],
+        "entities": [
+          "TREAD",
+          "ELECT"
+        ],
+        "kind": "context",
+        "summary": "运动平板试验开始前会贴好电极片，先采集静息状态下的心电图，作为运动时的对照。",
+        "excerpt": "胸口贴上电极片，连接心电图",
+        "relations": [
+          {
+            "subject": "TREAD",
+            "predicate": "使用",
+            "object": "ELECT"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_spect",
+    "title": "查心的“火眼金睛”，心肌灌注显像流程与注意事项-健康教育-清华大学附属北京清华长庚医院核医学科",
+    "publisher": "北京清华长庚医院核医学科",
+    "url": "https://www.btch.edu.cn/ksdh/yjb/hyxk/jkjy_hyxk/04d739b073b24a3eb495554a3a5de4e4.htm",
+    "entities": [
+      {
+        "id": "SPECT",
+        "name": "心肌灌注显像",
+        "kind": "检查",
+        "aliases": [
+          "SPECT心肌灌注显像"
+        ]
+      },
+      {
+        "id": "MYO",
+        "name": "心肌",
+        "kind": "心脏结构",
+        "aliases": []
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": [
+          "ECG",
+          "EKG",
+          "心电图"
+        ]
+      },
+      {
+        "id": "BP",
+        "name": "血压",
+        "kind": "测量指标",
+        "aliases": [
+          "BP",
+          "blood pressure",
+          "动脉血压",
+          "血压"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "心肌灌注显像 · 网页内容块 13 · 2026-12-15 核对",
+        "terms": [
+          "心肌灌注显像",
+          "心肌"
+        ],
+        "entities": [
+          "SPECT",
+          "MYO"
+        ],
+        "kind": "definition",
+        "summary": "SPECT心肌灌注显像借助随血流到达心肌的示踪物，观察不同区域心肌的血流灌注情况。",
+        "excerpt": "显像剂会随血液流向心肌",
+        "relations": [
+          {
+            "subject": "SPECT",
+            "predicate": "观察组织",
+            "object": "MYO"
+          }
+        ]
+      },
+      {
+        "section": "心肌灌注显像 · 网页内容块 37 · 2026-12-15 核对",
+        "terms": [
+          "心肌灌注显像",
+          "心电图",
+          "血压"
+        ],
+        "entities": [
+          "SPECT",
+          "ECG",
+          "BP"
+        ],
+        "kind": "context",
+        "summary": "部分心肌灌注显像会安排运动负荷环节。在这一环节可以同时观察心率、血压和心电图。",
+        "excerpt": "过程中护士会全程监测心率、血压和心电图",
+        "relations": [
+          {
+            "subject": "SPECT",
+            "predicate": "运动时配合",
+            "object": "ECG"
+          },
+          {
+            "subject": "SPECT",
+            "predicate": "运动时测压",
+            "object": "BP"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_echo",
+    "title": "超声心动图检查",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/cardiovascular-tests-and-procedures/echocardiography",
+    "entities": [
+      {
+        "id": "TTE",
+        "name": "经胸超声心动图",
+        "kind": "检查",
+        "aliases": [
+          "TTE"
+        ]
+      },
+      {
+        "id": "ECHO",
+        "name": "超声心动图",
+        "kind": "检查",
+        "aliases": [
+          "Echo",
+          "echocardiogram",
+          "心脏彩超",
+          "心脏超声",
+          "超声心动图"
+        ]
+      },
+      {
+        "id": "TEE",
+        "name": "经食管超声心动图",
+        "kind": "检查",
+        "aliases": [
+          "TEE",
+          "经食道超声心动图"
+        ]
+      },
+      {
+        "id": "ICE",
+        "name": "心内超声心动图",
+        "kind": "检查",
+        "aliases": [
+          "ICE"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "经胸超声心动图 · 网页内容块 54 · 2026-12-15 核对",
+        "terms": [
+          "经胸超声心动图",
+          "超声心动图"
+        ],
+        "entities": [
+          "TTE",
+          "ECHO"
+        ],
+        "kind": "definition",
+        "summary": "经胸超声心动图是一种从胸壁等位置获取心脏结构视图的超声心动图检查，常写作TTE。",
+        "excerpt": "经胸超声心动图(TTE)",
+        "relations": [
+          {
+            "subject": "TTE",
+            "predicate": "属于",
+            "object": "ECHO"
+          }
+        ]
+      },
+      {
+        "section": "经食管超声心动图 · 网页内容块 56 · 2026-12-15 核对",
+        "terms": [
+          "经食管超声心动图",
+          "超声心动图"
+        ],
+        "entities": [
+          "TEE",
+          "ECHO"
+        ],
+        "kind": "definition",
+        "summary": "经食管超声心动图使用带换能器的探头，从食管等位置观察心脏，属于超声心动图检查。",
+        "excerpt": "经食管超声心动图(TEE)",
+        "relations": [
+          {
+            "subject": "TEE",
+            "predicate": "属于",
+            "object": "ECHO"
+          }
+        ]
+      },
+      {
+        "section": "心内超声心动图 · 网页内容块 57 · 2026-12-15 核对",
+        "terms": [
+          "心内超声心动图",
+          "超声心动图"
+        ],
+        "entities": [
+          "ICE",
+          "ECHO"
+        ],
+        "kind": "definition",
+        "summary": "心内超声心动图通过位于导管尖端的传感器在心腔内成像，是超声心动图的一种。",
+        "excerpt": "心内超声心动图（ICE）",
+        "relations": [
+          {
+            "subject": "ICE",
+            "predicate": "属于",
+            "object": "ECHO"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_ultrasound",
+    "title": "超声心动图",
+    "publisher": "默沙东诊疗手册大众版",
+    "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/diagnosis-of-heart-and-blood-vessel-disorders/echocardiography",
+    "entities": [
+      {
+        "id": "ECHO",
+        "name": "超声心动图",
+        "kind": "检查",
+        "aliases": [
+          "Echo",
+          "echocardiogram",
+          "心脏彩超",
+          "心脏超声",
+          "超声心动图"
+        ]
+      },
+      {
+        "id": "US",
+        "name": "超声检查",
+        "kind": "检查",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "超声心动图 · 网页内容块 3 · 2026-12-15 核对",
+        "terms": [
+          "超声心动图",
+          "超声检查"
+        ],
+        "entities": [
+          "ECHO",
+          "US"
+        ],
+        "kind": "context",
+        "summary": "超声心动图利用超声检查观察心脏和大血管，利用声波形成动态图像。",
+        "excerpt": "超声心动图是对心脏和大血管进行超声检查",
+        "relations": [
+          {
+            "subject": "ECHO",
+            "predicate": "成像方式",
+            "object": "US"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "zh_us",
+    "title": "超声检查",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/special-subjects/principles-of-radiologic-imaging/ultrasound",
+    "entities": [
+      {
+        "id": "US",
+        "name": "超声检查",
+        "kind": "检查",
+        "aliases": []
+      }
+    ],
+    "passages": [
+      {
+        "section": "超声检查 · 网页内容块 7 · 2026-12-15 核对",
+        "terms": [
+          "超声检查"
+        ],
+        "entities": [
+          "US"
+        ],
+        "kind": "definition",
+        "summary": "超声检查用换能器发射高频声波，接收回声并转为电信号，计算机据此重建组织图像。",
+        "excerpt": "反射回来的声波（回声）被转换成电信号",
+        "relations": []
+      }
+    ]
+  },
+  {
+    "source": "zh_stress",
+    "title": "心脏负荷试验",
+    "publisher": "MSD诊疗手册专业版",
+    "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/cardiovascular-tests-and-procedures/cardiac-stress-testing",
+    "entities": [
+      {
+        "id": "STRESS",
+        "name": "心脏负荷试验",
+        "kind": "检查",
+        "aliases": [
+          "stress tests",
+          "心脏负荷测试",
+          "心脏负荷试验"
+        ]
+      },
+      {
+        "id": "ECHO",
+        "name": "超声心动图",
+        "kind": "检查",
+        "aliases": [
+          "Echo",
+          "echocardiogram",
+          "心脏彩超",
+          "心脏超声",
+          "超声心动图"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "section": "心脏负荷试验 · 网页内容块 6 · 2026-12-15 核对",
+        "terms": [
+          "心脏负荷试验",
+          "超声心动图"
+        ],
+        "entities": [
+          "STRESS",
+          "ECHO"
+        ],
+        "kind": "context",
+        "summary": "心脏负荷试验可以结合不同的影像检查，其中一种方式是用超声心动图观察负荷前后的变化。",
+        "excerpt": "影像学检查（超声心动图、心脏MR、放射性核素成像）",
+        "relations": [
+          {
+            "subject": "STRESS",
+            "predicate": "超声评估",
+            "object": "ECHO"
+          }
+        ]
+      }
+    ]
+  }
+]

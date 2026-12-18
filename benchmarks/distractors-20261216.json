@@ -1,0 +1,1842 @@
+[
+  {
+    "id": "D01",
+    "question": "心房颤动所属的心律问题，可能影响的指标是什么？",
+    "anchor": "AFIB",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "AFIB",
+        "predicate": "属于",
+        "to": "ARR",
+        "support": "aha_af:1"
+      },
+      {
+        "from": "ARR",
+        "predicate": "可能影响",
+        "to": "HR",
+        "support": "aha_arr:1"
+      }
+    ],
+    "terminal": "nhlbi_beat:1",
+    "expected": [
+      "aha_af:1",
+      "aha_arr:1",
+      "nhlbi_beat:1"
+    ],
+    "distractors": [
+      {
+        "id": "med_pulse:1",
+        "nearest": "nhlbi_beat:1",
+        "cosine": 0.81079
+      },
+      {
+        "id": "nhlbi_ectopic:1",
+        "nearest": "aha_arr:1",
+        "cosine": 0.79377
+      },
+      {
+        "id": "hpo_0005110:1",
+        "nearest": "aha_af:1",
+        "cosine": 0.78133
+      },
+      {
+        "id": "hpo_0011675:1",
+        "nearest": "aha_arr:1",
+        "cosine": 0.77393
+      }
+    ]
+  },
+  {
+    "id": "D02",
+    "question": "心房颤动发生的部位，血液流向的心腔是什么？",
+    "anchor": "AFIB",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "AFIB",
+        "predicate": "发生部位",
+        "to": "ATRIA",
+        "support": "aha_af:1"
+      },
+      {
+        "from": "ATRIA",
+        "predicate": "血液流向",
+        "to": "VENT",
+        "support": "nhlbi_chambers:1"
+      }
+    ],
+    "terminal": "nhlbi_chambers:2",
+    "expected": [
+      "aha_af:1",
+      "nhlbi_chambers:1",
+      "nhlbi_chambers:2"
+    ],
+    "distractors": [
+      {
+        "id": "book_openrnas:1",
+        "nearest": "nhlbi_chambers:1",
+        "cosine": 0.80217
+      },
+      {
+        "id": "aha_arr:1",
+        "nearest": "aha_af:1",
+        "cosine": 0.7872
+      },
+      {
+        "id": "hpo_0005110:1",
+        "nearest": "aha_af:1",
+        "cosine": 0.78133
+      },
+      {
+        "id": "nhlbi_flow:3",
+        "nearest": "nhlbi_chambers:2",
+        "cosine": 0.75233
+      }
+    ]
+  },
+  {
+    "id": "D03",
+    "question": "主动脉分出的供心血管，供血的器官是什么？",
+    "anchor": "AORTA",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "AORTA",
+        "predicate": "分出冠脉",
+        "to": "COR",
+        "support": "zh_cad:1"
+      },
+      {
+        "from": "COR",
+        "predicate": "供血器官",
+        "to": "HEART",
+        "support": "zh_qdu_cor:1"
+      }
+    ],
+    "terminal": "zh_gas:2",
+    "expected": [
+      "zh_cad:1",
+      "zh_qdu_cor:1",
+      "zh_gas:2"
+    ],
+    "distractors": [
+      {
+        "id": "zh_qdu_cor:2",
+        "nearest": "zh_qdu_cor:1",
+        "cosine": 0.93516
+      },
+      {
+        "id": "zh_qdu_cag:2",
+        "nearest": "zh_qdu_cor:1",
+        "cosine": 0.9007
+      },
+      {
+        "id": "zh_gas:1",
+        "nearest": "zh_gas:2",
+        "cosine": 0.87602
+      },
+      {
+        "id": "zh_qdu_cag:1",
+        "nearest": "zh_qdu_cor:1",
+        "cosine": 0.87385
+      }
+    ]
+  },
+  {
+    "id": "D04",
+    "question": "主动脉瓣狭窄涉及的瓣膜相邻的血管是什么？",
+    "anchor": "ASV",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "ASV",
+        "predicate": "涉及瓣膜",
+        "to": "AVALVE",
+        "support": "med_as:1"
+      },
+      {
+        "from": "AVALVE",
+        "predicate": "邻接血管",
+        "to": "AORTA",
+        "support": "nhlbi_flow:4"
+      }
+    ],
+    "terminal": "med_as:2",
+    "expected": [
+      "med_as:1",
+      "nhlbi_flow:4",
+      "med_as:2"
+    ],
+    "distractors": [
+      {
+        "id": "nhlbi_flow:2",
+        "nearest": "nhlbi_flow:4",
+        "cosine": 0.88691
+      },
+      {
+        "id": "nhlbi_flow:3",
+        "nearest": "nhlbi_flow:4",
+        "cosine": 0.88067
+      },
+      {
+        "id": "med_ms:1",
+        "nearest": "med_as:1",
+        "cosine": 0.84888
+      },
+      {
+        "id": "nhlbi_flow:1",
+        "nearest": "nhlbi_flow:4",
+        "cosine": 0.845
+      }
+    ]
+  },
+  {
+    "id": "D05",
+    "question": "主动脉瓣狭窄涉及的瓣膜，其瓣前心腔泵入的动脉是什么？",
+    "anchor": "ASV",
+    "hops": 3,
+    "steps": [
+      {
+        "from": "ASV",
+        "predicate": "涉及瓣膜",
+        "to": "AVALVE",
+        "support": "med_as:1"
+      },
+      {
+        "from": "AVALVE",
+        "predicate": "瓣前心腔",
+        "to": "LV",
+        "support": "zh_valves:4"
+      },
+      {
+        "from": "LV",
+        "predicate": "泵入动脉",
+        "to": "AORTA",
+        "support": "zh_heart:2"
+      }
+    ],
+    "terminal": "med_as:2",
+    "expected": [
+      "med_as:1",
+      "zh_valves:4",
+      "zh_heart:2",
+      "med_as:2"
+    ],
+    "distractors": [
+      {
+        "id": "zh_valves:3",
+        "nearest": "zh_valves:4",
+        "cosine": 0.89347
+      },
+      {
+        "id": "zh_valves:2",
+        "nearest": "zh_valves:4",
+        "cosine": 0.89168
+      },
+      {
+        "id": "zh_heart:1",
+        "nearest": "zh_heart:2",
+        "cosine": 0.85213
+      },
+      {
+        "id": "med_ms:1",
+        "nearest": "med_as:1",
+        "cosine": 0.84888
+      }
+    ]
+  },
+  {
+    "id": "D06",
+    "question": "主动脉瓣狭窄导致血流受阻时原本流入的部位，分出的供心血管供血的器官是什么？",
+    "anchor": "ASV",
+    "hops": 3,
+    "steps": [
+      {
+        "from": "ASV",
+        "predicate": "阻碍流入",
+        "to": "AORTA",
+        "support": "zh_as:1"
+      },
+      {
+        "from": "AORTA",
+        "predicate": "分出冠脉",
+        "to": "COR",
+        "support": "zh_cad:1"
+      },
+      {
+        "from": "COR",
+        "predicate": "供血器官",
+        "to": "HEART",
+        "support": "zh_qdu_cor:1"
+      }
+    ],
+    "terminal": "zh_gas:2",
+    "expected": [
+      "zh_as:1",
+      "zh_cad:1",
+      "zh_qdu_cor:1",
+      "zh_gas:2"
+    ],
+    "distractors": [
+      {
+        "id": "zh_qdu_cor:2",
+        "nearest": "zh_qdu_cor:1",
+        "cosine": 0.93516
+      },
+      {
+        "id": "zh_qdu_cag:2",
+        "nearest": "zh_qdu_cor:1",
+        "cosine": 0.9007
+      },
+      {
+        "id": "zh_gas:1",
+        "nearest": "zh_gas:2",
+        "cosine": 0.87602
+      },
+      {
+        "id": "zh_qdu_cag:1",
+        "nearest": "zh_qdu_cor:1",
+        "cosine": 0.87385
+      }
+    ]
+  },
+  {
+    "id": "D07",
+    "question": "主动脉瓣的瓣前心腔射血进入的动脉是什么？",
+    "anchor": "AVALVE",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "AVALVE",
+        "predicate": "瓣前心腔",
+        "to": "LV",
+        "support": "zh_valves:4"
+      },
+      {
+        "from": "LV",
+        "predicate": "泵入动脉",
+        "to": "AORTA",
+        "support": "zh_heart:2"
+      }
+    ],
+    "terminal": "med_as:2",
+    "expected": [
+      "zh_valves:4",
+      "zh_heart:2",
+      "med_as:2"
+    ],
+    "distractors": [
+      {
+        "id": "zh_valves:3",
+        "nearest": "zh_valves:4",
+        "cosine": 0.89347
+      },
+      {
+        "id": "zh_valves:2",
+        "nearest": "zh_valves:4",
+        "cosine": 0.89168
+      },
+      {
+        "id": "zh_heart:1",
+        "nearest": "zh_heart:2",
+        "cosine": 0.85213
+      },
+      {
+        "id": "zh_valves:1",
+        "nearest": "zh_valves:4",
+        "cosine": 0.83766
+      }
+    ]
+  },
+  {
+    "id": "D08",
+    "question": "主动脉瓣的瓣前心腔射血进入的动脉，分出的供心血管是什么？",
+    "anchor": "AVALVE",
+    "hops": 3,
+    "steps": [
+      {
+        "from": "AVALVE",
+        "predicate": "瓣前心腔",
+        "to": "LV",
+        "support": "zh_valves:4"
+      },
+      {
+        "from": "LV",
+        "predicate": "泵入动脉",
+        "to": "AORTA",
+        "support": "zh_heart:2"
+      },
+      {
+        "from": "AORTA",
+        "predicate": "分出冠脉",
+        "to": "COR",
+        "support": "zh_cad:1"
+      }
+    ],
+    "terminal": "med_cad:2",
+    "expected": [
+      "zh_valves:4",
+      "zh_heart:2",
+      "zh_cad:1",
+      "med_cad:2"
+    ],
+    "distractors": [
+      {
+        "id": "med_cad:1",
+        "nearest": "med_cad:2",
+        "cosine": 0.8946
+      },
+      {
+        "id": "zh_valves:3",
+        "nearest": "zh_valves:4",
+        "cosine": 0.89347
+      },
+      {
+        "id": "zh_valves:2",
+        "nearest": "zh_valves:4",
+        "cosine": 0.89168
+      },
+      {
+        "id": "zh_cor:1",
+        "nearest": "zh_cad:1",
+        "cosine": 0.85627
+      }
+    ]
+  },
+  {
+    "id": "D09",
+    "question": "房室结折返性心动过速所属类别中，记录心律的检查可观察的指标是什么？",
+    "anchor": "AVNRT",
+    "hops": 3,
+    "steps": [
+      {
+        "from": "AVNRT",
+        "predicate": "属于",
+        "to": "HP_0004763",
+        "support": "zh_psvt:1"
+      },
+      {
+        "from": "HP_0004763",
+        "predicate": "记录心律的检查",
+        "to": "ECG",
+        "support": "zh_psvt:3"
+      },
+      {
+        "from": "ECG",
+        "predicate": "可观察",
+        "to": "HR",
+        "support": "medline:1"
+      }
+    ],
+    "terminal": "nhlbi_beat:1",
+    "expected": [
+      "zh_psvt:1",
+      "zh_psvt:3",
+      "medline:1",
+      "nhlbi_beat:1"
+    ],
+    "distractors": [
+      {
+        "id": "zh_psvt:2",
+        "nearest": "zh_psvt:1",
+        "cosine": 0.9416
+      },
+      {
+        "id": "med_elect:1",
+        "nearest": "medline:1",
+        "cosine": 0.82202
+      },
+      {
+        "id": "medline:2",
+        "nearest": "medline:1",
+        "cosine": 0.81594
+      },
+      {
+        "id": "med_pulse:1",
+        "nearest": "nhlbi_beat:1",
+        "cosine": 0.81079
+      }
+    ]
+  },
+  {
+    "id": "D10",
+    "question": "房室结的下游传导结构，其左侧分支是什么？",
+    "anchor": "AV_NODE",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "AV_NODE",
+        "predicate": "下游传导结构",
+        "to": "HIS",
+        "support": "aha_arr:2"
+      },
+      {
+        "from": "HIS",
+        "predicate": "左侧分支",
+        "to": "LBB",
+        "support": "zh_conduction:2"
+      }
+    ],
+    "terminal": "zh_bundle:1",
+    "expected": [
+      "aha_arr:2",
+      "zh_conduction:2",
+      "zh_bundle:1"
+    ],
+    "distractors": [
+      {
+        "id": "zh_bundle:2",
+        "nearest": "zh_bundle:1",
+        "cosine": 0.9117
+      },
+      {
+        "id": "zh_block:1",
+        "nearest": "zh_bundle:1",
+        "cosine": 0.84389
+      },
+      {
+        "id": "book_openrnas:5",
+        "nearest": "aha_arr:2",
+        "cosine": 0.83988
+      },
+      {
+        "id": "aha_arr:3",
+        "nearest": "aha_arr:2",
+        "cosine": 0.82533
+      }
+    ]
+  },
+  {
+    "id": "D11",
+    "question": "房室结下游的传导结构，其右侧分支将电信号传向的心室是什么？",
+    "anchor": "AV_NODE",
+    "hops": 3,
+    "steps": [
+      {
+        "from": "AV_NODE",
+        "predicate": "下游传导结构",
+        "to": "HIS",
+        "support": "aha_arr:2"
+      },
+      {
+        "from": "HIS",
+        "predicate": "右侧分支",
+        "to": "RBB",
+        "support": "zh_conduction:2"
+      },
+      {
+        "from": "RBB",
+        "predicate": "传向",
+        "to": "RV",
+        "support": "book_openrnas:7"
+      }
+    ],
+    "terminal": "zh_heart:1",
+    "expected": [
+      "aha_arr:2",
+      "zh_conduction:2",
+      "book_openrnas:7",
+      "zh_heart:1"
+    ],
+    "distractors": [
+      {
+        "id": "book_openrnas:6",
+        "nearest": "book_openrnas:7",
+        "cosine": 0.91893
+      },
+      {
+        "id": "book_openrnas:5",
+        "nearest": "book_openrnas:7",
+        "cosine": 0.88754
+      },
+      {
+        "id": "zh_heart:2",
+        "nearest": "zh_heart:1",
+        "cosine": 0.85213
+      },
+      {
+        "id": "aha_arr:3",
+        "nearest": "aha_arr:2",
+        "cosine": 0.82533
+      }
+    ]
+  },
+  {
+    "id": "D12",
+    "question": "房室结接收电信号的来源结构，所在的心腔是什么？",
+    "anchor": "AV_NODE",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "AV_NODE",
+        "predicate": "接收来自",
+        "to": "SA_NODE",
+        "support": "book_openrnas:4"
+      },
+      {
+        "from": "SA_NODE",
+        "predicate": "所在心腔",
+        "to": "ATRIA",
+        "support": "nhlbi_beat:4"
+      }
+    ],
+    "terminal": "nhlbi_chambers:1",
+    "expected": [
+      "book_openrnas:4",
+      "nhlbi_beat:4",
+      "nhlbi_chambers:1"
+    ],
+    "distractors": [
+      {
+        "id": "book_openrnas:3",
+        "nearest": "book_openrnas:4",
+        "cosine": 0.90429
+      },
+      {
+        "id": "medline_rhythm:1",
+        "nearest": "nhlbi_beat:4",
+        "cosine": 0.87928
+      },
+      {
+        "id": "nhlbi_beat:3",
+        "nearest": "nhlbi_beat:4",
+        "cosine": 0.87629
+      },
+      {
+        "id": "lit_sinus:1",
+        "nearest": "nhlbi_beat:4",
+        "cosine": 0.87254
+      }
+    ]
+  },
+  {
+    "id": "D13",
+    "question": "房室结的上游传导结构所在的心腔，其血液流向的心腔是什么？",
+    "anchor": "AV_NODE",
+    "hops": 3,
+    "steps": [
+      {
+        "from": "AV_NODE",
+        "predicate": "接收来自",
+        "to": "SA_NODE",
+        "support": "book_openrnas:4"
+      },
+      {
+        "from": "SA_NODE",
+        "predicate": "所在心腔",
+        "to": "ATRIA",
+        "support": "nhlbi_beat:4"
+      },
+      {
+        "from": "ATRIA",
+        "predicate": "血液流向",
+        "to": "VENT",
+        "support": "nhlbi_chambers:1"
+      }
+    ],
+    "terminal": "nhlbi_chambers:2",
+    "expected": [
+      "book_openrnas:4",
+      "nhlbi_beat:4",
+      "nhlbi_chambers:1",
+      "nhlbi_chambers:2"
+    ],
+    "distractors": [
+      {
+        "id": "book_openrnas:3",
+        "nearest": "book_openrnas:4",
+        "cosine": 0.90429
+      },
+      {
+        "id": "medline_rhythm:1",
+        "nearest": "nhlbi_beat:4",
+        "cosine": 0.87928
+      },
+      {
+        "id": "nhlbi_beat:3",
+        "nearest": "nhlbi_beat:4",
+        "cosine": 0.87629
+      },
+      {
+        "id": "lit_sinus:1",
+        "nearest": "nhlbi_beat:4",
+        "cosine": 0.87254
+      }
+    ]
+  },
+  {
+    "id": "D14",
+    "question": "冠状动脉钙化扫描可观察的血管，发出这一分支的结构是什么？",
+    "anchor": "CAC",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "CAC",
+        "predicate": "可观察",
+        "to": "COR",
+        "support": "med_cct:2"
+      },
+      {
+        "from": "COR",
+        "predicate": "分支来源",
+        "to": "AORTA",
+        "support": "book_openrnmt2e:4"
+      }
+    ],
+    "terminal": "med_as:2",
+    "expected": [
+      "med_cct:2",
+      "book_openrnmt2e:4",
+      "med_as:2"
+    ],
+    "distractors": [
+      {
+        "id": "book_openrnmt2e:6",
+        "nearest": "book_openrnmt2e:4",
+        "cosine": 0.89579
+      },
+      {
+        "id": "book_openrnha:2",
+        "nearest": "book_openrnmt2e:4",
+        "cosine": 0.88429
+      },
+      {
+        "id": "book_openrnmt2e:1",
+        "nearest": "book_openrnmt2e:4",
+        "cosine": 0.87856
+      },
+      {
+        "id": "med_cad:2",
+        "nearest": "book_openrnmt2e:4",
+        "cosine": 0.83848
+      }
+    ]
+  },
+  {
+    "id": "D15",
+    "question": "冠状动脉钙化扫描可观察的血管，供血的器官是什么？",
+    "anchor": "CAC",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "CAC",
+        "predicate": "可观察",
+        "to": "COR",
+        "support": "med_cct:2"
+      },
+      {
+        "from": "COR",
+        "predicate": "供血器官",
+        "to": "HEART",
+        "support": "zh_qdu_cor:1"
+      }
+    ],
+    "terminal": "zh_gas:2",
+    "expected": [
+      "med_cct:2",
+      "zh_qdu_cor:1",
+      "zh_gas:2"
+    ],
+    "distractors": [
+      {
+        "id": "zh_qdu_cor:2",
+        "nearest": "zh_qdu_cor:1",
+        "cosine": 0.93516
+      },
+      {
+        "id": "zh_qdu_cag:2",
+        "nearest": "zh_qdu_cor:1",
+        "cosine": 0.9007
+      },
+      {
+        "id": "zh_gas:1",
+        "nearest": "zh_gas:2",
+        "cosine": 0.87602
+      },
+      {
+        "id": "zh_qdu_cag:1",
+        "nearest": "zh_qdu_cor:1",
+        "cosine": 0.87385
+      }
+    ]
+  },
+  {
+    "id": "D16",
+    "question": "冠状动脉疾病涉及的血管供血的肌肉组织，所在的器官是什么？",
+    "anchor": "CAD",
+    "hops": 3,
+    "steps": [
+      {
+        "from": "CAD",
+        "predicate": "涉及血管",
+        "to": "COR",
+        "support": "med_cad:1"
+      },
+      {
+        "from": "COR",
+        "predicate": "供血",
+        "to": "MYO",
+        "support": "book_openrnmt2e:4"
+      },
+      {
+        "from": "MYO",
+        "predicate": "所在器官",
+        "to": "HEART",
+        "support": "zh_myo:1"
+      }
+    ],
+    "terminal": "zh_gas:2",
+    "expected": [
+      "med_cad:1",
+      "book_openrnmt2e:4",
+      "zh_myo:1",
+      "zh_gas:2"
+    ],
+    "distractors": [
+      {
+        "id": "book_openrnmt2e:6",
+        "nearest": "book_openrnmt2e:4",
+        "cosine": 0.89579
+      },
+      {
+        "id": "med_cad:2",
+        "nearest": "med_cad:1",
+        "cosine": 0.8946
+      },
+      {
+        "id": "book_openrnha:2",
+        "nearest": "book_openrnmt2e:4",
+        "cosine": 0.88429
+      },
+      {
+        "id": "book_openrnmt2e:1",
+        "nearest": "book_openrnmt2e:4",
+        "cosine": 0.87856
+      }
+    ]
+  },
+  {
+    "id": "D17",
+    "question": "冠状动脉造影可观察的血管供血的器官中，承担体循环泵血的心腔是什么？",
+    "anchor": "CAG",
+    "hops": 3,
+    "steps": [
+      {
+        "from": "CAG",
+        "predicate": "可观察",
+        "to": "COR",
+        "support": "med_cag:1"
+      },
+      {
+        "from": "COR",
+        "predicate": "供血器官",
+        "to": "HEART",
+        "support": "zh_qdu_cor:1"
+      },
+      {
+        "from": "HEART",
+        "predicate": "主要体循环泵",
+        "to": "LV",
+        "support": "zh_gas:2"
+      }
+    ],
+    "terminal": "zh_heart:2",
+    "expected": [
+      "med_cag:1",
+      "zh_qdu_cor:1",
+      "zh_gas:2",
+      "zh_heart:2"
+    ],
+    "distractors": [
+      {
+        "id": "zh_qdu_cor:2",
+        "nearest": "zh_qdu_cor:1",
+        "cosine": 0.93516
+      },
+      {
+        "id": "zh_qdu_cag:2",
+        "nearest": "zh_qdu_cor:1",
+        "cosine": 0.9007
+      },
+      {
+        "id": "zh_gas:1",
+        "nearest": "zh_gas:2",
+        "cosine": 0.87602
+      },
+      {
+        "id": "zh_qdu_cag:1",
+        "nearest": "zh_qdu_cor:1",
+        "cosine": 0.87385
+      }
+    ]
+  },
+  {
+    "id": "D18",
+    "question": "心脏CT使用的贴片，常用于的检查可观察的指标是什么？",
+    "anchor": "CCT",
+    "hops": 3,
+    "steps": [
+      {
+        "from": "CCT",
+        "predicate": "使用",
+        "to": "ELECT",
+        "support": "med_cct:1"
+      },
+      {
+        "from": "ELECT",
+        "predicate": "用于检查",
+        "to": "ECG",
+        "support": "med_elect:1"
+      },
+      {
+        "from": "ECG",
+        "predicate": "可观察",
+        "to": "HR",
+        "support": "medline:1"
+      }
+    ],
+    "terminal": "nhlbi_beat:1",
+    "expected": [
+      "med_cct:1",
+      "med_elect:1",
+      "medline:1",
+      "nhlbi_beat:1"
+    ],
+    "distractors": [
+      {
+        "id": "medline:2",
+        "nearest": "medline:1",
+        "cosine": 0.81594
+      },
+      {
+        "id": "med_pulse:1",
+        "nearest": "nhlbi_beat:1",
+        "cosine": 0.81079
+      },
+      {
+        "id": "book_openrnas:9",
+        "nearest": "med_elect:1",
+        "cosine": 0.80145
+      },
+      {
+        "id": "nhs_ecg:1",
+        "nearest": "medline:1",
+        "cosine": 0.79913
+      }
+    ]
+  },
+  {
+    "id": "D19",
+    "question": "冠状动脉供血的器官里，承担体循环泵血的心腔是什么？",
+    "anchor": "COR",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "COR",
+        "predicate": "供血器官",
+        "to": "HEART",
+        "support": "zh_qdu_cor:1"
+      },
+      {
+        "from": "HEART",
+        "predicate": "主要体循环泵",
+        "to": "LV",
+        "support": "zh_gas:2"
+      }
+    ],
+    "terminal": "zh_heart:2",
+    "expected": [
+      "zh_qdu_cor:1",
+      "zh_gas:2",
+      "zh_heart:2"
+    ],
+    "distractors": [
+      {
+        "id": "zh_qdu_cor:2",
+        "nearest": "zh_qdu_cor:1",
+        "cosine": 0.93516
+      },
+      {
+        "id": "zh_qdu_cag:2",
+        "nearest": "zh_qdu_cor:1",
+        "cosine": 0.9007
+      },
+      {
+        "id": "zh_gas:1",
+        "nearest": "zh_gas:2",
+        "cosine": 0.87602
+      },
+      {
+        "id": "zh_qdu_cag:1",
+        "nearest": "zh_qdu_cor:1",
+        "cosine": 0.87385
+      }
+    ]
+  },
+  {
+    "id": "D20",
+    "question": "冠状动脉CT血管造影可评估的缺血性疾病涉及的血管，发出这一分支的结构是什么？",
+    "anchor": "CTA",
+    "hops": 3,
+    "steps": [
+      {
+        "from": "CTA",
+        "predicate": "可评估疾病",
+        "to": "CAD",
+        "support": "zh_btch_ct:1"
+      },
+      {
+        "from": "CAD",
+        "predicate": "涉及血管",
+        "to": "COR",
+        "support": "med_cad:1"
+      },
+      {
+        "from": "COR",
+        "predicate": "分支来源",
+        "to": "AORTA",
+        "support": "book_openrnmt2e:4"
+      }
+    ],
+    "terminal": "med_as:2",
+    "expected": [
+      "zh_btch_ct:1",
+      "med_cad:1",
+      "book_openrnmt2e:4",
+      "med_as:2"
+    ],
+    "distractors": [
+      {
+        "id": "book_openrnmt2e:6",
+        "nearest": "book_openrnmt2e:4",
+        "cosine": 0.89579
+      },
+      {
+        "id": "med_cad:2",
+        "nearest": "med_cad:1",
+        "cosine": 0.8946
+      },
+      {
+        "id": "book_openrnha:2",
+        "nearest": "book_openrnmt2e:4",
+        "cosine": 0.88429
+      },
+      {
+        "id": "book_openrnmt2e:1",
+        "nearest": "book_openrnmt2e:4",
+        "cosine": 0.87856
+      }
+    ]
+  },
+  {
+    "id": "D21",
+    "question": "舒张压所属类别中，收缩时的读数是什么？",
+    "anchor": "DBP",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "DBP",
+        "predicate": "属于",
+        "to": "BP",
+        "support": "nhlbi_bp:4"
+      },
+      {
+        "from": "BP",
+        "predicate": "收缩读数",
+        "to": "SBP",
+        "support": "zh_pressure:1"
+      }
+    ],
+    "terminal": "nhlbi_bp:3",
+    "expected": [
+      "nhlbi_bp:4",
+      "zh_pressure:1",
+      "nhlbi_bp:3"
+    ],
+    "distractors": [
+      {
+        "id": "nhlbi_bp:1",
+        "nearest": "nhlbi_bp:3",
+        "cosine": 0.8126
+      },
+      {
+        "id": "book_openrnns2e:1",
+        "nearest": "nhlbi_bp:3",
+        "cosine": 0.80301
+      },
+      {
+        "id": "zh_htn:2",
+        "nearest": "zh_pressure:1",
+        "cosine": 0.78145
+      },
+      {
+        "id": "zh_htn:1",
+        "nearest": "zh_pressure:1",
+        "cosine": 0.77852
+      }
+    ]
+  },
+  {
+    "id": "D22",
+    "question": "舒张压对应的阶段主要充盈的心腔，接收血液来自的心腔是什么？",
+    "anchor": "DBP",
+    "hops": 3,
+    "steps": [
+      {
+        "from": "DBP",
+        "predicate": "对应阶段",
+        "to": "DIA",
+        "support": "zh_pressure:1"
+      },
+      {
+        "from": "DIA",
+        "predicate": "主要充盈心腔",
+        "to": "VENT",
+        "support": "zh_cycle:2"
+      },
+      {
+        "from": "VENT",
+        "predicate": "接收血液来自",
+        "to": "ATRIA",
+        "support": "nhlbi_chambers:2"
+      }
+    ],
+    "terminal": "nhlbi_chambers:1",
+    "expected": [
+      "zh_pressure:1",
+      "zh_cycle:2",
+      "nhlbi_chambers:2",
+      "nhlbi_chambers:1"
+    ],
+    "distractors": [
+      {
+        "id": "zh_cycle:1",
+        "nearest": "zh_cycle:2",
+        "cosine": 0.88609
+      },
+      {
+        "id": "book_openrnas:1",
+        "nearest": "nhlbi_chambers:1",
+        "cosine": 0.80217
+      },
+      {
+        "id": "zh_htn:2",
+        "nearest": "zh_pressure:1",
+        "cosine": 0.78145
+      },
+      {
+        "id": "zh_htn:1",
+        "nearest": "zh_pressure:1",
+        "cosine": 0.77852
+      }
+    ]
+  },
+  {
+    "id": "D23",
+    "question": "射血分数描述射血比例的心室，泵入的动脉是什么？",
+    "anchor": "TEF",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "TEF",
+        "predicate": "描述射血比例",
+        "to": "LV",
+        "support": "book_openrnha:13"
+      },
+      {
+        "from": "LV",
+        "predicate": "泵入动脉",
+        "to": "AORTA",
+        "support": "zh_heart:2"
+      }
+    ],
+    "terminal": "med_as:2",
+    "expected": [
+      "book_openrnha:13",
+      "zh_heart:2",
+      "med_as:2"
+    ],
+    "distractors": [
+      {
+        "id": "zh_heart:1",
+        "nearest": "zh_heart:2",
+        "cosine": 0.85213
+      },
+      {
+        "id": "book_openrnha:5",
+        "nearest": "book_openrnha:13",
+        "cosine": 0.84668
+      },
+      {
+        "id": "book_openrnha:6",
+        "nearest": "book_openrnha:13",
+        "cosine": 0.841
+      },
+      {
+        "id": "med_as:1",
+        "nearest": "med_as:2",
+        "cosine": 0.83239
+      }
+    ]
+  },
+  {
+    "id": "D24",
+    "question": "柯氏音用于测量的压力指标，舒张时的读数是什么？",
+    "anchor": "TKOR",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "TKOR",
+        "predicate": "用于测量",
+        "to": "BP",
+        "support": "book_openrnns2e:3"
+      },
+      {
+        "from": "BP",
+        "predicate": "舒张读数",
+        "to": "DBP",
+        "support": "zh_pressure:1"
+      }
+    ],
+    "terminal": "nhlbi_bp:4",
+    "expected": [
+      "book_openrnns2e:3",
+      "zh_pressure:1",
+      "nhlbi_bp:4"
+    ],
+    "distractors": [
+      {
+        "id": "book_openrnns2e:2",
+        "nearest": "book_openrnns2e:3",
+        "cosine": 0.89356
+      },
+      {
+        "id": "nhlbi_bp:3",
+        "nearest": "nhlbi_bp:4",
+        "cosine": 0.83878
+      },
+      {
+        "id": "book_openrnns2e:1",
+        "nearest": "book_openrnns2e:3",
+        "cosine": 0.81203
+      },
+      {
+        "id": "zh_htn:2",
+        "nearest": "zh_pressure:1",
+        "cosine": 0.78145
+      }
+    ]
+  },
+  {
+    "id": "D25",
+    "question": "纵隔容纳的器官中，承担体循环泵血的心腔射血进入的动脉是什么？",
+    "anchor": "TMED",
+    "hops": 3,
+    "steps": [
+      {
+        "from": "TMED",
+        "predicate": "容纳",
+        "to": "HEART",
+        "support": "book_openrnha:1"
+      },
+      {
+        "from": "HEART",
+        "predicate": "主要体循环泵",
+        "to": "LV",
+        "support": "zh_gas:2"
+      },
+      {
+        "from": "LV",
+        "predicate": "泵入动脉",
+        "to": "AORTA",
+        "support": "zh_heart:2"
+      }
+    ],
+    "terminal": "med_as:2",
+    "expected": [
+      "book_openrnha:1",
+      "zh_gas:2",
+      "zh_heart:2",
+      "med_as:2"
+    ],
+    "distractors": [
+      {
+        "id": "zh_gas:1",
+        "nearest": "zh_gas:2",
+        "cosine": 0.87602
+      },
+      {
+        "id": "zh_heart:1",
+        "nearest": "zh_heart:2",
+        "cosine": 0.85213
+      },
+      {
+        "id": "med_as:1",
+        "nearest": "med_as:2",
+        "cosine": 0.83239
+      },
+      {
+        "id": "zh_chambers:2",
+        "nearest": "zh_heart:2",
+        "cosine": 0.80199
+      }
+    ]
+  },
+  {
+    "id": "D26",
+    "question": "前负荷反映牵伸程度的组织所在的器官是什么？",
+    "anchor": "TPRE",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "TPRE",
+        "predicate": "反映牵伸",
+        "to": "MYO",
+        "support": "book_openrnha:7"
+      },
+      {
+        "from": "MYO",
+        "predicate": "所在器官",
+        "to": "HEART",
+        "support": "zh_myo:1"
+      }
+    ],
+    "terminal": "zh_gas:2",
+    "expected": [
+      "book_openrnha:7",
+      "zh_myo:1",
+      "zh_gas:2"
+    ],
+    "distractors": [
+      {
+        "id": "book_openrnha:6",
+        "nearest": "book_openrnha:7",
+        "cosine": 0.89948
+      },
+      {
+        "id": "book_openrnha:9",
+        "nearest": "book_openrnha:7",
+        "cosine": 0.87672
+      },
+      {
+        "id": "zh_gas:1",
+        "nearest": "zh_gas:2",
+        "cosine": 0.87602
+      },
+      {
+        "id": "book_openrnha:5",
+        "nearest": "book_openrnha:7",
+        "cosine": 0.86884
+      }
+    ]
+  },
+  {
+    "id": "D27",
+    "question": "三尖瓣反流涉及的瓣膜，其瓣后心腔是什么？",
+    "anchor": "TR",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "TR",
+        "predicate": "涉及瓣膜",
+        "to": "TV",
+        "support": "med_tr:1"
+      },
+      {
+        "from": "TV",
+        "predicate": "瓣后心腔",
+        "to": "RV",
+        "support": "zh_valves:1"
+      }
+    ],
+    "terminal": "zh_heart:1",
+    "expected": [
+      "med_tr:1",
+      "zh_valves:1",
+      "zh_heart:1"
+    ],
+    "distractors": [
+      {
+        "id": "hpo_0005180:1",
+        "nearest": "med_tr:1",
+        "cosine": 0.8876
+      },
+      {
+        "id": "zh_valves:3",
+        "nearest": "zh_valves:1",
+        "cosine": 0.85784
+      },
+      {
+        "id": "zh_heart:2",
+        "nearest": "zh_heart:1",
+        "cosine": 0.85213
+      },
+      {
+        "id": "zh_valves:2",
+        "nearest": "zh_valves:1",
+        "cosine": 0.84509
+      }
+    ]
+  },
+  {
+    "id": "D28",
+    "question": "三尖瓣反流涉及的瓣膜，其瓣后心腔射血进入的动脉是什么？",
+    "anchor": "TR",
+    "hops": 3,
+    "steps": [
+      {
+        "from": "TR",
+        "predicate": "涉及瓣膜",
+        "to": "TV",
+        "support": "med_tr:1"
+      },
+      {
+        "from": "TV",
+        "predicate": "瓣后心腔",
+        "to": "RV",
+        "support": "zh_valves:1"
+      },
+      {
+        "from": "RV",
+        "predicate": "泵入动脉",
+        "to": "PULM",
+        "support": "zh_heart:1"
+      }
+    ],
+    "terminal": "zh_defects:2",
+    "expected": [
+      "med_tr:1",
+      "zh_valves:1",
+      "zh_heart:1",
+      "zh_defects:2"
+    ],
+    "distractors": [
+      {
+        "id": "hpo_0005180:1",
+        "nearest": "med_tr:1",
+        "cosine": 0.8876
+      },
+      {
+        "id": "zh_valves:3",
+        "nearest": "zh_valves:1",
+        "cosine": 0.85784
+      },
+      {
+        "id": "zh_heart:2",
+        "nearest": "zh_heart:1",
+        "cosine": 0.85213
+      },
+      {
+        "id": "zh_valves:2",
+        "nearest": "zh_valves:1",
+        "cosine": 0.84509
+      }
+    ]
+  },
+  {
+    "id": "D29",
+    "question": "平板运动试验配合的检查使用的贴片是什么？",
+    "anchor": "TREAD",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "TREAD",
+        "predicate": "配合检查",
+        "to": "ECG",
+        "support": "zh_tread:1"
+      },
+      {
+        "from": "ECG",
+        "predicate": "使用",
+        "to": "ELECT",
+        "support": "book_openrnas:9"
+      }
+    ],
+    "terminal": "med_elect:1",
+    "expected": [
+      "zh_tread:1",
+      "book_openrnas:9",
+      "med_elect:1"
+    ],
+    "distractors": [
+      {
+        "id": "zh_tread:2",
+        "nearest": "zh_tread:1",
+        "cosine": 0.93195
+      },
+      {
+        "id": "book_openrnas:11",
+        "nearest": "book_openrnas:9",
+        "cosine": 0.86445
+      },
+      {
+        "id": "book_openrnas:14",
+        "nearest": "book_openrnas:9",
+        "cosine": 0.84685
+      },
+      {
+        "id": "book_openrnas:12",
+        "nearest": "book_openrnas:9",
+        "cosine": 0.83219
+      }
+    ]
+  },
+  {
+    "id": "D30",
+    "question": "平板运动试验所属类别监测的指标中，舒张时的读数是什么？",
+    "anchor": "TREAD",
+    "hops": 3,
+    "steps": [
+      {
+        "from": "TREAD",
+        "predicate": "属于",
+        "to": "EXT",
+        "support": "zh_tread:1"
+      },
+      {
+        "from": "EXT",
+        "predicate": "监测",
+        "to": "BP",
+        "support": "med_exercise:1"
+      },
+      {
+        "from": "BP",
+        "predicate": "舒张读数",
+        "to": "DBP",
+        "support": "zh_pressure:1"
+      }
+    ],
+    "terminal": "nhlbi_bp:4",
+    "expected": [
+      "zh_tread:1",
+      "med_exercise:1",
+      "zh_pressure:1",
+      "nhlbi_bp:4"
+    ],
+    "distractors": [
+      {
+        "id": "zh_tread:2",
+        "nearest": "zh_tread:1",
+        "cosine": 0.93195
+      },
+      {
+        "id": "nhs_ecg:2",
+        "nearest": "med_exercise:1",
+        "cosine": 0.86135
+      },
+      {
+        "id": "med_stress:1",
+        "nearest": "med_exercise:1",
+        "cosine": 0.83963
+      },
+      {
+        "id": "nhlbi_bp:3",
+        "nearest": "nhlbi_bp:4",
+        "cosine": 0.83878
+      }
+    ]
+  },
+  {
+    "id": "D31",
+    "question": "腔静脉回流至的心腔属于哪类心腔？",
+    "anchor": "TVENA",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "TVENA",
+        "predicate": "回流至",
+        "to": "RA",
+        "support": "book_openrnas:2"
+      },
+      {
+        "from": "RA",
+        "predicate": "属于",
+        "to": "ATRIA",
+        "support": "zh_chambers:1"
+      }
+    ],
+    "terminal": "nhlbi_chambers:1",
+    "expected": [
+      "book_openrnas:2",
+      "zh_chambers:1",
+      "nhlbi_chambers:1"
+    ],
+    "distractors": [
+      {
+        "id": "zh_chambers:2",
+        "nearest": "zh_chambers:1",
+        "cosine": 0.92202
+      },
+      {
+        "id": "book_openrnmt2e:3",
+        "nearest": "book_openrnas:2",
+        "cosine": 0.86136
+      },
+      {
+        "id": "nhlbi_chambers:2",
+        "nearest": "nhlbi_chambers:1",
+        "cosine": 0.85077
+      },
+      {
+        "id": "book_openrnmt2e:6",
+        "nearest": "book_openrnas:2",
+        "cosine": 0.83945
+      }
+    ]
+  },
+  {
+    "id": "D32",
+    "question": "T波反映电活动的心腔，来血的上游心腔是什么？",
+    "anchor": "TW",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "TW",
+        "predicate": "反映电活动的部位",
+        "to": "VENT",
+        "support": "lit_t:1"
+      },
+      {
+        "from": "VENT",
+        "predicate": "接收血液来自",
+        "to": "ATRIA",
+        "support": "nhlbi_chambers:2"
+      }
+    ],
+    "terminal": "nhlbi_chambers:1",
+    "expected": [
+      "lit_t:1",
+      "nhlbi_chambers:2",
+      "nhlbi_chambers:1"
+    ],
+    "distractors": [
+      {
+        "id": "msd_ecg:6",
+        "nearest": "lit_t:1",
+        "cosine": 0.81728
+      },
+      {
+        "id": "book_openrnas:14",
+        "nearest": "lit_t:1",
+        "cosine": 0.81605
+      },
+      {
+        "id": "hpo_0005135:1",
+        "nearest": "lit_t:1",
+        "cosine": 0.80406
+      },
+      {
+        "id": "book_openrnas:1",
+        "nearest": "nhlbi_chambers:1",
+        "cosine": 0.80217
+      }
+    ]
+  },
+  {
+    "id": "D33",
+    "question": "室性心动过速起源于的心腔，来血的上游心腔是什么？",
+    "anchor": "VT",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "VT",
+        "predicate": "起源于",
+        "to": "VENT",
+        "support": "aha_fast:3"
+      },
+      {
+        "from": "VENT",
+        "predicate": "接收血液来自",
+        "to": "ATRIA",
+        "support": "nhlbi_chambers:2"
+      }
+    ],
+    "terminal": "nhlbi_chambers:1",
+    "expected": [
+      "aha_fast:3",
+      "nhlbi_chambers:2",
+      "nhlbi_chambers:1"
+    ],
+    "distractors": [
+      {
+        "id": "aha_fast:2",
+        "nearest": "aha_fast:3",
+        "cosine": 0.83715
+      },
+      {
+        "id": "aha_pac:2",
+        "nearest": "aha_fast:3",
+        "cosine": 0.81325
+      },
+      {
+        "id": "hpo_0004756:1",
+        "nearest": "aha_fast:3",
+        "cosine": 0.80595
+      },
+      {
+        "id": "book_openrnas:1",
+        "nearest": "nhlbi_chambers:1",
+        "cosine": 0.80217
+      }
+    ]
+  },
+  {
+    "id": "D34",
+    "question": "室性心动过速记录心律的检查中，使用的贴片是什么？",
+    "anchor": "VT",
+    "hops": 2,
+    "steps": [
+      {
+        "from": "VT",
+        "predicate": "记录心律的检查",
+        "to": "ECG",
+        "support": "zh_vt:1"
+      },
+      {
+        "from": "ECG",
+        "predicate": "使用",
+        "to": "ELECT",
+        "support": "book_openrnas:9"
+      }
+    ],
+    "terminal": "med_elect:1",
+    "expected": [
+      "zh_vt:1",
+      "book_openrnas:9",
+      "med_elect:1"
+    ],
+    "distractors": [
+      {
+        "id": "book_openrnas:11",
+        "nearest": "book_openrnas:9",
+        "cosine": 0.86445
+      },
+      {
+        "id": "book_openrnas:14",
+        "nearest": "book_openrnas:9",
+        "cosine": 0.84685
+      },
+      {
+        "id": "book_openrnas:12",
+        "nearest": "book_openrnas:9",
+        "cosine": 0.83219
+      },
+      {
+        "id": "book_openrnas:10",
+        "nearest": "book_openrnas:9",
+        "cosine": 0.82442
+      }
+    ]
+  },
+  {
+    "id": "D35",
+    "question": "室性心动过速记录心律的检查所记录电活动的器官中，承担体循环泵血的心腔是什么？",
+    "anchor": "VT",
+    "hops": 3,
+    "steps": [
+      {
+        "from": "VT",
+        "predicate": "记录心律的检查",
+        "to": "ECG",
+        "support": "zh_vt:1"
+      },
+      {
+        "from": "ECG",
+        "predicate": "记录器官",
+        "to": "HEART",
+        "support": "zh_ecg:1"
+      },
+      {
+        "from": "HEART",
+        "predicate": "主要体循环泵",
+        "to": "LV",
+        "support": "zh_gas:2"
+      }
+    ],
+    "terminal": "zh_heart:2",
+    "expected": [
+      "zh_vt:1",
+      "zh_ecg:1",
+      "zh_gas:2",
+      "zh_heart:2"
+    ],
+    "distractors": [
+      {
+        "id": "zh_gas:1",
+        "nearest": "zh_gas:2",
+        "cosine": 0.87602
+      },
+      {
+        "id": "zh_heart:1",
+        "nearest": "zh_heart:2",
+        "cosine": 0.85213
+      },
+      {
+        "id": "zh_chambers:2",
+        "nearest": "zh_heart:2",
+        "cosine": 0.80199
+      },
+      {
+        "id": "zh_defects:3",
+        "nearest": "zh_gas:2",
+        "cosine": 0.79703
+      }
+    ]
+  },
+  {
+    "id": "D36",
+    "question": "白大衣高血压的动态监测方法监测的指标中，收缩时的读数是什么？",
+    "anchor": "WHITE",
+    "hops": 3,
+    "steps": [
+      {
+        "from": "WHITE",
+        "predicate": "动态监测方法",
+        "to": "ABPM",
+        "support": "zh_abpm:2"
+      },
+      {
+        "from": "ABPM",
+        "predicate": "监测",
+        "to": "BP",
+        "support": "zh_abpm:1"
+      },
+      {
+        "from": "BP",
+        "predicate": "收缩读数",
+        "to": "SBP",
+        "support": "zh_pressure:1"
+      }
+    ],
+    "terminal": "nhlbi_bp:3",
+    "expected": [
+      "zh_abpm:2",
+      "zh_abpm:1",
+      "zh_pressure:1",
+      "nhlbi_bp:3"
+    ],
+    "distractors": [
+      {
+        "id": "nhlbi_bp:4",
+        "nearest": "nhlbi_bp:3",
+        "cosine": 0.83878
+      },
+      {
+        "id": "nhlbi_bp:1",
+        "nearest": "nhlbi_bp:3",
+        "cosine": 0.8126
+      },
+      {
+        "id": "zh_htn:3",
+        "nearest": "zh_abpm:2",
+        "cosine": 0.80382
+      },
+      {
+        "id": "book_openrnns2e:1",
+        "nearest": "nhlbi_bp:3",
+        "cosine": 0.80301
+      }
+    ]
+  }
+]

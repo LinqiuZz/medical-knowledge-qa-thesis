@@ -1,0 +1,182 @@
+[
+  {
+    "generated_at": "2026-12-16T04:27:51.580729+00:00",
+    "dataset": {
+      "name": "heartqa-independent-multihop-20261216",
+      "label": "独立多跳检索对照题（2026-12-16）",
+      "frozen_at": "2026-12-16",
+      "question_count": 36,
+      "digest": "287383c93ee5b82fc18fd3df214df02b7c3ce231a6e41b5005a48d2c93b55b8f",
+      "scope": "题集为工程人员依据本地教学资料新编，未经过独立医学审稿或外部盲标；可用于本系统的工程对照，不能推断医学正确率或开放场景泛化能力。"
+    },
+    "rounds": 2,
+    "settings": {
+      "candidate_limit": 16,
+      "limit": 4,
+      "scorer": "rules",
+      "decision": "local",
+      "generator": "extract",
+      "reviewer": "none",
+      "endpoint_lookup": true,
+      "relation_lookup": true
+    },
+    "arms": {
+      "bm25": {
+        "label": "BM25（RAG）",
+        "summary": {
+          "total": 36,
+          "complete": 4,
+          "complete_rate": 0.1111,
+          "answered": 4,
+          "status": {
+            "insufficient": 32,
+            "answered": 4
+          },
+          "evidence_recall": 0.1111,
+          "citation_precision": 0.1111,
+          "chain_complete": 4,
+          "integrity_failures": 0,
+          "by_hops": {
+            "2": {
+              "total": 24,
+              "complete": 4,
+              "evidence_recall": 0.1667
+            },
+            "3": {
+              "total": 12,
+              "complete": 0,
+              "evidence_recall": 0.0
+            }
+          },
+          "request_ms": {
+            "n": 72,
+            "p50": 36.491,
+            "p95": 43.521
+          },
+          "retrieval_ms": {
+            "n": 72,
+            "p50": 7.531,
+            "p95": 8.866
+          }
+        }
+      },
+      "vector": {
+        "label": "向量 RAG（BM25 + WeMM）",
+        "summary": {
+          "total": 36,
+          "complete": 4,
+          "complete_rate": 0.1111,
+          "answered": 4,
+          "status": {
+            "insufficient": 32,
+            "answered": 4
+          },
+          "evidence_recall": 0.1111,
+          "citation_precision": 0.1111,
+          "chain_complete": 4,
+          "integrity_failures": 0,
+          "by_hops": {
+            "2": {
+              "total": 24,
+              "complete": 4,
+              "evidence_recall": 0.1667
+            },
+            "3": {
+              "total": 12,
+              "complete": 0,
+              "evidence_recall": 0.0
+            }
+          },
+          "request_ms": {
+            "n": 72,
+            "p50": 578.72,
+            "p95": 615.335
+          },
+          "retrieval_ms": {
+            "n": 72,
+            "p50": 550.059,
+            "p95": 582.705
+          }
+        }
+      },
+      "sag": {
+        "label": "Neo4j SAG",
+        "summary": {
+          "total": 36,
+          "complete": 3,
+          "complete_rate": 0.0833,
+          "answered": 3,
+          "status": {
+            "insufficient": 33,
+            "answered": 3
+          },
+          "evidence_recall": 0.0833,
+          "citation_precision": 0.0833,
+          "chain_complete": 3,
+          "integrity_failures": 0,
+          "by_hops": {
+            "2": {
+              "total": 24,
+              "complete": 3,
+              "evidence_recall": 0.125
+            },
+            "3": {
+              "total": 12,
+              "complete": 0,
+              "evidence_recall": 0.0
+            }
+          },
+          "request_ms": {
+            "n": 72,
+            "p50": 177.222,
+            "p95": 189.688
+          },
+          "retrieval_ms": {
+            "n": 72,
+            "p50": 147.569,
+            "p95": 157.298
+          }
+        }
+      },
+      "hybrid": {
+        "label": "RAG + 图谱（原规则）",
+        "summary": {
+          "total": 36,
+          "complete": 24,
+          "complete_rate": 0.6667,
+          "answered": 26,
+          "status": {
+            "answered": 26,
+            "insufficient": 10
+          },
+          "evidence_recall": 0.7037,
+          "citation_precision": 0.7037,
+          "chain_complete": 26,
+          "integrity_failures": 0,
+          "by_hops": {
+            "2": {
+              "total": 24,
+              "complete": 19,
+              "evidence_recall": 0.8472
+            },
+            "3": {
+              "total": 12,
+              "complete": 5,
+              "evidence_recall": 0.4167
+            }
+          },
+          "request_ms": {
+            "n": 72,
+            "p50": 214.492,
+            "p95": 329.85
+          },
+          "retrieval_ms": {
+            "n": 72,
+            "p50": 184.806,
+            "p95": 296.374
+          }
+        }
+      }
+    }
+  }
+]

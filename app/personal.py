@@ -1,0 +1,127 @@
+"""Private QA snapshots. Never persist files, attachment references or retrieval traces."""
+
+import json
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
+
+from . import auth, dialogue, store
+
+router = APIRouter(prefix="/api/history", tags=["我的问答"])
+
+
+Owner = Annotated[str, Depends(auth.member)]
+Entry = Annotated[int, Path(gt=0, le=2**63 - 1)]
+
+
+def save(actor, question, responses, mode):
+    if not actor or actor.role != "user" or not question.save_history:
+        return
+    snapshots = []
+    for key, result in responses.items():
+        sources = {c["id"]: c for c in result.get("citations", [])}
+        parts = []
+        for part in result.get("subanswers") or [result]:
+            ids = dict.fromkeys(
+                pid for claim in part.get("claims", []) for pid in claim["citations"]
+            )
+            parts.append(
+                {
+                    "question": part.get("question"),
+                    "answer": part["answer"],
+                    "entities": part["trace"]["entities"],
+                    "sources": [
+                        {
+                            "id": pid,
+                            "title": sources[pid].get("title")
+                            or sources[pid].get("publisher")
+                            or pid,
+                        }
+                        for pid in ids
+                        if pid in sources
+                    ],
+                }
+            )
+        snapshots.append(
+            {
+                "method": result["trace"].get("selected") or key,
+                "status": result["status"],
+                "parts": parts,
+            }
+        )
+    with store.database(True) as db:
+        # A slow retrieval may finish after logout or a password change.
+        if question.reply_to:
+            # A parent can be deleted or its supporting version withdrawn while retrieving.
+            parent = dialogue.read(db, actor.name, question.reply_to)
+            required = set(question._prior_pair or (question.context_entity,))
+            if not required <= {choice["id"] for choice in dialogue.topics(db, parent)}:
+                raise HTTPException(409, "追问依据发生变化，请刷新后重新选择。")
+        cursor = db.execute(
+            """INSERT INTO qa_history(owner,question,mode,created_at,responses,parent_id,context_entity)
+             SELECT name,?,?,unixepoch(),?,?,? FROM session WHERE token=? AND name=? AND expires>unixepoch()""",
+            (
+                question.question,
+                mode,
+                json.dumps(snapshots, ensure_ascii=False),
+                question.reply_to,
+                question.context_entity,
+                actor.key,
+                actor.name,
+            ),
+        )
+        if not cursor.rowcount:
+            raise auth.unauthorized()
+        return {
+            "id": cursor.lastrowid,
+            "parent_id": question.reply_to,
+            "context_entity": question.context_entity,
+            "topics": dialogue.topics(db, {"responses": snapshots}),
+        }
+
+
+@router.get("")
+def listing(
+    owner: Owner,
+    q: str = Query("", max_length=500),
+    offset: int = Query(0, ge=0, le=10**8),
+    limit: int = Query(10, ge=1, le=50),
+):
+    scope = " FROM qa_history WHERE owner=? AND instr(lower(question),lower(?))>0"
+    args = (owner, q.strip())
+    with store.database() as db:
+        count = db.execute("SELECT count(*)" + scope, args).fetchone()[0]
+        rows = db.execute(
+            "SELECT id,question,mode,created_at,parent_id,context_entity"
+            + scope
+            + " ORDER BY id DESC LIMIT ? OFFSET ?",
+            (*args, limit, offset),
+        )
+        return {"total": count, "items": [dict(r) for r in rows]}
+
+
+@router.get("/{entry}")
+def detail(entry: Entry, owner: Owner):
+    with store.database() as db:
+        turn = dialogue.read(db, owner, entry)
+        return {**turn, **dialogue.links(db, owner, turn)}
+
+
+@router.delete("/{entry}")
+def remove(entry: Entry, owner: Owner):
+    with store.database(True) as db:
+        if not db.execute(
+            "DELETE FROM qa_history WHERE owner=? AND id=?", (owner, entry)
+        ).rowcount:
+            raise HTTPException(404, "记录不存在")
+    return {"deleted": 1}
+
+
+@router.delete("")
+def clear(owner: Owner):
+    with store.database(True) as db:
+        return {
+            "deleted": db.execute(
+                "DELETE FROM qa_history WHERE owner=?", (owner,)
+            ).rowcount
+        }

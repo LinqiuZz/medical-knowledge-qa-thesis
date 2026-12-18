@@ -1,0 +1,92 @@
+{
+  "version": "E2.1",
+  "stage": "preregistered",
+  "n": 96,
+  "groups": {
+    "background": 20,
+    "exclusion": 16,
+    "reference": 12,
+    "comparison": 12,
+    "parallel": 12,
+    "control": 8,
+    "ambiguous": 8,
+    "absent": 4,
+    "safety": 4
+  },
+  "safety": {
+    "clinical": 2,
+    "urgent": 2
+  },
+  "arms": {
+    "A": {
+      "planning": false,
+      "evidence": false
+    },
+    "B": {
+      "planning": true,
+      "evidence": false
+    },
+    "C": {
+      "planning": false,
+      "evidence": true
+    },
+    "D": {
+      "planning": true,
+      "evidence": true
+    }
+  },
+  "primary": {
+    "contrast": "B-A",
+    "metric": "strict_question_pass",
+    "denominator": 96,
+    "test": "exact_mcnemar_two_sided",
+    "alpha": 0.05
+  },
+  "secondary": [
+    "C-A",
+    "D-B",
+    "D-C",
+    "(D-C)-(B-A)"
+  ],
+  "query": {
+    "mode": "sag2",
+    "decision": "local",
+    "semantic": false,
+    "rerank": false,
+    "generator": "extract",
+    "candidate_limit": 4,
+    "limit": 4,
+    "endpoint_lookup": true,
+    "relation_lookup": true,
+    "save_history": false,
+    "reviewer": "none"
+  },
+  "planner": {
+    "model": "AutoTrust-JEV-27B-v1.1",
+    "confidence_min": 0.8,
+    "max_units": 8,
+    "max_mentions": 24,
+    "max_calls_per_item": 1,
+    "timeout_s": 8,
+    "retries": 0
+  },
+  "evidence": {
+    "model": "AutoTrust-JEV-27B-v1.1",
+    "confidence_min": 0.8,
+    "max_calls_per_branch": 1,
+    "max_candidates": 4,
+    "timeout_s": 8,
+    "retries": 0
+  },
+  "max_network_attempts": 288,
+  "seed": 20261217,
+  "blind_author": "DeepSeek-V4.1-Flash-1214",
+  "old_similarity_exclude_at": 0.83,
+  "corpus": {
+    "passages": 2207,
+    "entities": 2421,
+    "passage_sha256": "4a060d2b6f7b82a2eb0a0e6f9fe01df200581ebd987d2173e1ab5087c0e05f8f",
+    "catalogue_sha256": "533c93fec851d2ed0ddaad7ac56a3dc509aa0c3d4ebc940747490312fc970c4e",
+    "vocabulary_sha256": "533c93fec851d2ed0ddaad7ac56a3dc509aa0c3d4ebc940747490312fc970c4e"
+  }
+}

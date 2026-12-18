@@ -1,0 +1,35 @@
+{
+  "status": "answered",
+  "langfuse": "cc589bd504a6ddf5c7bb6314d2fe4ade",
+  "deltas": 64,
+  "parts": [
+    {
+      "entities": [
+        "AFIB"
+      ],
+      "selected": "rag",
+      "generator": "lingshu_verified",
+      "decision": "jev",
+      "vector": "ready",
+      "rerank": "ready",
+      "verified": null,
+      "citations": [
+        "aha_af:1"
+      ]
+    },
+    {
+      "entities": [
+        "HP_0004749"
+      ],
+      "selected": "rag",
+      "generator": "lingshu_verified",
+      "decision": "jev",
+      "vector": "ready",
+      "rerank": "ready",
+      "verified": null,
+      "citations": [
+        "zh_flutter:1"
+      ]
+    }
+  ]
+}

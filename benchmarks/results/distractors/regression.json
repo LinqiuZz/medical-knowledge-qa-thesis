@@ -1,0 +1,2125 @@
+{
+  "v1": {
+    "verified": 51,
+    "summary": {
+      "total": 36,
+      "complete": 28,
+      "complete_rate": 0.7778,
+      "answered": 28,
+      "pre_retrieval": 0,
+      "status": {
+        "answered": 28,
+        "clarify": 8
+      },
+      "evidence_recall": 0.7778,
+      "citation_precision": 0.7778,
+      "chain_complete": 28,
+      "integrity_failures": 0,
+      "by_hops": {
+        "2": {
+          "total": 24,
+          "complete": 23,
+          "evidence_recall": 0.9583
+        },
+        "3": {
+          "total": 12,
+          "complete": 5,
+          "evidence_recall": 0.4167
+        }
+      },
+      "request_ms": {
+        "n": 36,
+        "p50": 266.665,
+        "p95": 428.379
+      },
+      "retrieval_ms": {
+        "n": 36,
+        "p50": 228.181,
+        "p95": 368.971
+      }
+    },
+    "rows": [
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "aha_af:1",
+          "hpo_0011675:1",
+          "hpo_0030956:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N01",
+        "ms": [
+          1505.407
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          368.971
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "book_openrnas:4",
+          "book_openrnas:3",
+          "nhlbi_beat:2"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N02",
+        "ms": [
+          306.045
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          267.92
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0001649:1",
+          "hpo_0011675:1",
+          "hpo_0030956:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N03",
+        "ms": [
+          262.018
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          227.098
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "aha_fast:2",
+          "book_openrnas:3",
+          "nhlbi_beat:2"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N04",
+        "ms": [
+          220.438
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          187.905
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "aha_fast:3",
+          "hpo_0001649:1",
+          "aha_arr:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N05",
+        "ms": [
+          348.28
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          312.555
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0006699:1",
+          "hpo_0005115:1",
+          "aha_arr:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N06",
+        "ms": [
+          330.325
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          294.938
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "nhlbi_ectopic:1",
+          "hpo_0011675:1",
+          "hpo_0030956:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N07",
+        "ms": [
+          275.906
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          236.163
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0001662:1",
+          "hpo_0011675:1",
+          "hpo_0030956:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N08",
+        "ms": [
+          336.874
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          299.493
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "aha_slow:2",
+          "book_openrnas:3",
+          "nhlbi_beat:2"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N09",
+        "ms": [
+          270.497
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          233.021
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "borders:1",
+          "book_openrnas:9",
+          "med_elect:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N10",
+        "ms": [
+          220.803
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          184.511
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0002634:1",
+          "hpo_0011004:1",
+          "hpo_0033353:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N11",
+        "ms": [
+          262.833
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          228.866
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0001643:1",
+          "hpo_0011603:1",
+          "hpo_0030962:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N12",
+        "ms": [
+          297.691
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          263.841
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0000329:1",
+          "hpo_0001028:1",
+          "hpo_0100742:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N13",
+        "ms": [
+          232.437
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          199.825
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0000524:1",
+          "hpo_0100579:1",
+          "hpo_0001009:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N14",
+        "ms": [
+          217.347
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          184.357
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0000822:1",
+          "hpo_0032263:1",
+          "hpo_0030972:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N15",
+        "ms": [
+          211.863
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          177.891
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "zh_defects:1",
+          "zh_valves:4",
+          "zh_heart:2"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N16",
+        "ms": [
+          313.714
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          176.511
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "zh_ar:1",
+          "zh_valves:4",
+          "zh_heart:2"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N17",
+        "ms": [
+          201.186
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          167.063
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "zh_avb:1",
+          "book_openrnas:9",
+          "med_elect:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N18",
+        "ms": [
+          242.061
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          205.786
+        ]
+      },
+      {
+        "complete": false,
+        "vectors": null,
+        "status": "clarify",
+        "coverage": 0.0,
+        "precision": 0.0,
+        "actual": [],
+        "missing": [
+          "hpo_0001678:1",
+          "hpo_0005150:1",
+          "zh_avb:3"
+        ],
+        "extra": [],
+        "chain_complete": false,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "none",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N19",
+        "ms": [
+          205.259
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          176.074
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "zh_palp:1",
+          "book_openrnas:9",
+          "med_elect:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N20",
+        "ms": [
+          302.883
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          266.991
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "zh_atrial:1",
+          "hpo_0011675:1",
+          "hpo_0030956:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N21",
+        "ms": [
+          310.095
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          270.34
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "zh_psvt:3",
+          "book_openrnas:9",
+          "med_elect:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N22",
+        "ms": [
+          302.677
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          265.93
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0005170:1",
+          "zh_avb:3",
+          "hpo_0001678:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N23",
+        "ms": [
+          206.239
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          167.501
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0005178:1",
+          "zh_avb:3",
+          "hpo_0001678:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N24",
+        "ms": [
+          205.911
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          169.025
+        ]
+      },
+      {
+        "complete": false,
+        "vectors": null,
+        "status": "clarify",
+        "coverage": 0.0,
+        "precision": 0.0,
+        "actual": [],
+        "missing": [
+          "hpo_0000329:1",
+          "hpo_0000996:1",
+          "hpo_0001028:1",
+          "hpo_0100742:1"
+        ],
+        "extra": [],
+        "chain_complete": false,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "none",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N25",
+        "ms": [
+          214.617
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          182.765
+        ]
+      },
+      {
+        "complete": false,
+        "vectors": null,
+        "status": "clarify",
+        "coverage": 0.0,
+        "precision": 0.0,
+        "actual": [],
+        "missing": [
+          "hpo_0001636:1",
+          "hpo_0001710:1",
+          "hpo_0011545:1",
+          "hpo_0011563:1"
+        ],
+        "extra": [],
+        "chain_complete": false,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "none",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N26",
+        "ms": [
+          248.271
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          212.622
+        ]
+      },
+      {
+        "complete": false,
+        "vectors": null,
+        "status": "clarify",
+        "coverage": 0.0,
+        "precision": 0.0,
+        "actual": [],
+        "missing": [
+          "hpo_0001710:1",
+          "hpo_0011603:1",
+          "hpo_0030962:1",
+          "hpo_0033353:1"
+        ],
+        "extra": [],
+        "chain_complete": false,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "none",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N27",
+        "ms": [
+          276.961
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          245.225
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0001660:1",
+          "hpo_0011603:1",
+          "hpo_0030962:1",
+          "hpo_0033353:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N28",
+        "ms": [
+          262.788
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          227.496
+        ]
+      },
+      {
+        "complete": false,
+        "vectors": null,
+        "status": "clarify",
+        "coverage": 0.0,
+        "precision": 0.0,
+        "actual": [],
+        "missing": [
+          "hpo_0001669:1",
+          "hpo_0011603:1",
+          "hpo_0030962:1",
+          "hpo_0033353:1"
+        ],
+        "extra": [],
+        "chain_complete": false,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "none",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N29",
+        "ms": [
+          259.282
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          226.761
+        ]
+      },
+      {
+        "complete": false,
+        "vectors": null,
+        "status": "clarify",
+        "coverage": 0.0,
+        "precision": 0.0,
+        "actual": [],
+        "missing": [
+          "hpo_0001677:1",
+          "hpo_0002621:1",
+          "hpo_0002634:1",
+          "hpo_0011004:1"
+        ],
+        "extra": [],
+        "chain_complete": false,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "none",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N30",
+        "ms": [
+          295.129
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          263.011
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0002621:1",
+          "hpo_0002634:1",
+          "hpo_0011004:1",
+          "hpo_0033353:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N31",
+        "ms": [
+          255.343
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          220.765
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0001692:1",
+          "hpo_0005115:1",
+          "hpo_0011675:1",
+          "hpo_0030956:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N32",
+        "ms": [
+          300.757
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          264.182
+        ]
+      },
+      {
+        "complete": false,
+        "vectors": null,
+        "status": "clarify",
+        "coverage": 0.0,
+        "precision": 0.0,
+        "actual": [],
+        "missing": [
+          "hpo_0001678:1",
+          "hpo_0005150:1",
+          "hpo_0031546:1",
+          "zh_avb:2"
+        ],
+        "extra": [],
+        "chain_complete": false,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "none",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N33",
+        "ms": [
+          252.879
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          217.567
+        ]
+      },
+      {
+        "complete": false,
+        "vectors": null,
+        "status": "clarify",
+        "coverage": 0.0,
+        "precision": 0.0,
+        "actual": [],
+        "missing": [
+          "aha_fast:1",
+          "hpo_0004755:1",
+          "hpo_0004763:1",
+          "zh_psvt:2"
+        ],
+        "extra": [],
+        "chain_complete": false,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "none",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N34",
+        "ms": [
+          290.76
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          256.298
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0031671:1",
+          "zh_flutter:1",
+          "book_openrnas:9",
+          "med_elect:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N35",
+        "ms": [
+          396.435
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          359.715
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0031672:1",
+          "zh_flutter:1",
+          "book_openrnas:9",
+          "med_elect:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "N36",
+        "ms": [
+          428.379
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          387.88
+        ]
+      }
+    ]
+  },
+  "v2": {
+    "verified": 90,
+    "summary": {
+      "total": 36,
+      "complete": 36,
+      "complete_rate": 1.0,
+      "answered": 36,
+      "pre_retrieval": 0,
+      "status": {
+        "answered": 36
+      },
+      "evidence_recall": 1.0,
+      "citation_precision": 1.0,
+      "chain_complete": 36,
+      "integrity_failures": 0,
+      "by_hops": {
+        "2": {
+          "total": 24,
+          "complete": 24,
+          "evidence_recall": 1.0
+        },
+        "3": {
+          "total": 12,
+          "complete": 12,
+          "evidence_recall": 1.0
+        }
+      },
+      "request_ms": {
+        "n": 36,
+        "p50": 235.757,
+        "p95": 404.675
+      },
+      "retrieval_ms": {
+        "n": 36,
+        "p50": 197.951,
+        "p95": 368.981
+      }
+    },
+    "rows": [
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0002616:1",
+          "hpo_0012727:1",
+          "hpo_0004942:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V01",
+        "ms": [
+          212.488
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          178.45
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0002625:1",
+          "hpo_0004936:1",
+          "hpo_0001977:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V02",
+        "ms": [
+          215.772
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          179.954
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0004950:1",
+          "hpo_0100545:1",
+          "hpo_0011004:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V03",
+        "ms": [
+          228.766
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          192.342
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0005301:1",
+          "hpo_0025575:1",
+          "hpo_0005345:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V04",
+        "ms": [
+          219.031
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          180.574
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0005303:1",
+          "hpo_0004962:1",
+          "hpo_0004963:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V05",
+        "ms": [
+          212.001
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          175.942
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0011554:1",
+          "hpo_0011546:1",
+          "hpo_0011545:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V06",
+        "ms": [
+          212.147
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          180.017
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0011561:1",
+          "hpo_0011546:1",
+          "hpo_0011545:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V07",
+        "ms": [
+          212.606
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          179.751
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0011586:1",
+          "hpo_0001683:1",
+          "hpo_0004307:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V08",
+        "ms": [
+          218.351
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          184.31
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0011610:1",
+          "hpo_0001660:1",
+          "hpo_0011603:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V09",
+        "ms": [
+          205.748
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          171.63
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0012722:1",
+          "hpo_0031546:1",
+          "hpo_0030956:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V10",
+        "ms": [
+          223.223
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          189.651
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0031635:1",
+          "hpo_0430021:1",
+          "hpo_0005344:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V11",
+        "ms": [
+          225.081
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          187.17
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0031665:1",
+          "hpo_0031664:1",
+          "hpo_0030148:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V12",
+        "ms": [
+          193.223
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          159.772
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "med_as:1",
+          "zh_valves:4",
+          "zh_heart:2"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V13",
+        "ms": [
+          216.305
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          182.888
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "nhlbi_flow:4",
+          "zh_cad:1",
+          "med_cad:2"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V14",
+        "ms": [
+          282.384
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          248.058
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "zh_psvt:1",
+          "zh_psvt:3",
+          "medline:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V15",
+        "ms": [
+          242.552
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          207.928
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "med_cad:1",
+          "book_openrnmt2e:4",
+          "med_as:2"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V16",
+        "ms": [
+          283.722
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          245.318
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "zh_btch_ct:1",
+          "med_cad:1",
+          "med_cad:2"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V17",
+        "ms": [
+          188.838
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          152.284
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "zh_pressure:1",
+          "zh_cycle:2",
+          "nhlbi_chambers:2"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V18",
+        "ms": [
+          404.675
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          368.981
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "med_elect:1",
+          "medline:1",
+          "nhlbi_beat:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V19",
+        "ms": [
+          336.713
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          299.772
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "book_openrnnf2e:8",
+          "zh_myo:1",
+          "zh_gas:2"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V20",
+        "ms": [
+          273.961
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          232.27
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "book_openrnns2e:3",
+          "zh_pressure:1",
+          "nhlbi_bp:3"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V21",
+        "ms": [
+          224.564
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          185.859
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "zh_tread:1",
+          "medline:1",
+          "nhlbi_beat:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V22",
+        "ms": [
+          331.647
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          217.423
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "book_openrnmt2e:6",
+          "zh_heart:2",
+          "med_as:2"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V23",
+        "ms": [
+          196.054
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          162.994
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "zh_valves:1",
+          "zh_heart:1",
+          "zh_defects:2"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V24",
+        "ms": [
+          344.382
+        ],
+        "hops": 2,
+        "retrieval_ms": [
+          310.742
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0004758:1",
+          "hpo_0004756:1",
+          "hpo_0001649:1",
+          "aha_arr:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V25",
+        "ms": [
+          275.865
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          239.896
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0004943:1",
+          "hpo_0002621:1",
+          "hpo_0002634:1",
+          "hpo_0011004:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V26",
+        "ms": [
+          259.619
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          223.328
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0011645:1",
+          "hpo_0004970:1",
+          "hpo_0012727:1",
+          "hpo_0004942:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V27",
+        "ms": [
+          235.326
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          198.01
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0011673:1",
+          "hpo_0410266:1",
+          "hpo_0001028:1",
+          "hpo_0100742:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V28",
+        "ms": [
+          268.201
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          234.476
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0011709:1",
+          "hpo_0005150:1",
+          "hpo_0031546:1",
+          "hpo_0030956:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V29",
+        "ms": [
+          237.282
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          201.373
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "hpo_0011841:1",
+          "hpo_0031676:1",
+          "hpo_0004756:1",
+          "aha_fast:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V30",
+        "ms": [
+          260.634
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          224.991
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "zh_cad:1",
+          "book_openrnmt2e:4",
+          "zh_myo:1",
+          "zh_gas:2"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V31",
+        "ms": [
+          335.556
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          297.698
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "med_cct:2",
+          "book_openrnmt2e:4",
+          "zh_myo:1",
+          "zh_gas:2"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V32",
+        "ms": [
+          236.188
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          197.892
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "msd_ecg:5",
+          "medline:3",
+          "nhlbi_chambers:2",
+          "nhlbi_chambers:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V33",
+        "ms": [
+          449.544
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          408.748
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "book_openrnha:13",
+          "zh_heart:2",
+          "zh_cad:1",
+          "med_cad:2"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V34",
+        "ms": [
+          263.666
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          229.016
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "zh_vhd:1",
+          "zh_cycle:1",
+          "nhlbi_chambers:2",
+          "nhlbi_chambers:1"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V35",
+        "ms": [
+          331.407
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          291.701
+        ]
+      },
+      {
+        "complete": true,
+        "vectors": null,
+        "status": "answered",
+        "coverage": 1.0,
+        "precision": 1.0,
+        "actual": [
+          "zh_abpm:2",
+          "zh_abpm:1",
+          "zh_pressure:1",
+          "nhlbi_bp:4"
+        ],
+        "missing": [],
+        "extra": [],
+        "chain_complete": true,
+        "integrity": true,
+        "selected": "hybrid",
+        "generator": "extract",
+        "parts": 1,
+        "nodes": 5,
+        "id": "V36",
+        "ms": [
+          204.813
+        ],
+        "hops": 3,
+        "retrieval_ms": [
+          169.73
+        ]
+      }
+    ]
+  }
+}

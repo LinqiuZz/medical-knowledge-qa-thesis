@@ -103,7 +103,9 @@ def run(before_url, after_url, out, suite_path=HERE / "compound-v2.json"):
         for version, mode in arms:
             client = clients[version]
             response = client.post(
-                "/api/qa", json={"question": "Holter 是什么？", "mode": mode}
+                "/api/qa",
+                headers={"X-HeartQA-Benchmark": "compound"},
+                json={"question": "Holter 是什么？", "mode": mode}
             )
             response.raise_for_status()
             if response.json()["trace"]["selected"] != mode:
@@ -115,6 +117,7 @@ def run(before_url, after_url, out, suite_path=HERE / "compound-v2.json"):
                 start = perf_counter()
                 r = client.post(
                     "/api/qa",
+                    headers={"X-HeartQA-Benchmark": "compound"},
                     json={
                         "question": case["question"],
                         "context_entity": case.get("context_entity"),

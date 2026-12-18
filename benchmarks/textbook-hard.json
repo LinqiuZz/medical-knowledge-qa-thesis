@@ -1,0 +1,461 @@
+[
+  {
+    "case": "T01",
+    "question": "右束支传到的心室，在收缩时泵入的动脉是什么？",
+    "nodes": [
+      "RBB",
+      "RV",
+      "PULM"
+    ],
+    "links": [
+      [
+        "RBB",
+        "传向",
+        "RV",
+        "book_openrnas:7"
+      ],
+      [
+        "RV",
+        "泵入动脉",
+        "PULM",
+        "zh_heart:1"
+      ]
+    ],
+    "expected": [
+      "book_openrnas:7",
+      "zh_heart:1",
+      "zh_defects:2"
+    ]
+  },
+  {
+    "case": "T02",
+    "question": "左束支将电信号传向的心室，射血进入的动脉是什么？",
+    "nodes": [
+      "LBB",
+      "LV",
+      "AORTA"
+    ],
+    "links": [
+      [
+        "LBB",
+        "传向",
+        "LV",
+        "book_openrnas:6"
+      ],
+      [
+        "LV",
+        "泵入动脉",
+        "AORTA",
+        "zh_heart:2"
+      ]
+    ],
+    "expected": [
+      "book_openrnas:6",
+      "zh_heart:2",
+      "med_as:2"
+    ]
+  },
+  {
+    "case": "T03",
+    "question": "希氏束上游的传导结构，上游的传导结构所在的上部心腔是什么？",
+    "nodes": [
+      "HIS",
+      "AV_NODE",
+      "SA_NODE",
+      "RA"
+    ],
+    "links": [
+      [
+        "HIS",
+        "接收来自",
+        "AV_NODE",
+        "book_openrnas:5"
+      ],
+      [
+        "AV_NODE",
+        "接收来自",
+        "SA_NODE",
+        "book_openrnas:4"
+      ],
+      [
+        "SA_NODE",
+        "所在上腔",
+        "RA",
+        "zh_conduction:1"
+      ]
+    ],
+    "expected": [
+      "book_openrnas:5",
+      "book_openrnas:4",
+      "zh_conduction:1",
+      "zh_chambers:1"
+    ]
+  },
+  {
+    "case": "T04",
+    "question": "房室结接收电信号的来源结构所在的上部心腔，怎样定义？",
+    "nodes": [
+      "AV_NODE",
+      "SA_NODE",
+      "RA"
+    ],
+    "links": [
+      [
+        "AV_NODE",
+        "接收来自",
+        "SA_NODE",
+        "book_openrnas:4"
+      ],
+      [
+        "SA_NODE",
+        "所在上腔",
+        "RA",
+        "zh_conduction:1"
+      ]
+    ],
+    "expected": [
+      "book_openrnas:4",
+      "zh_conduction:1",
+      "zh_chambers:1"
+    ]
+  },
+  {
+    "case": "T05",
+    "question": "纵隔容纳的器官中，承担体循环泵血的心腔是什么？",
+    "nodes": [
+      "TMED",
+      "HEART",
+      "LV"
+    ],
+    "links": [
+      [
+        "TMED",
+        "容纳",
+        "HEART",
+        "book_openrnha:1"
+      ],
+      [
+        "HEART",
+        "主要体循环泵",
+        "LV",
+        "zh_gas:2"
+      ]
+    ],
+    "expected": [
+      "book_openrnha:1",
+      "zh_gas:2",
+      "zh_heart:2"
+    ]
+  },
+  {
+    "case": "T06",
+    "question": "测量射血分数时用的检查，采用的成像方式是什么？",
+    "nodes": [
+      "TEF",
+      "ECHO",
+      "US"
+    ],
+    "links": [
+      [
+        "TEF",
+        "可通过测量",
+        "ECHO",
+        "book_openrnha:13"
+      ],
+      [
+        "ECHO",
+        "成像方式",
+        "US",
+        "zh_ultrasound:1"
+      ]
+    ],
+    "expected": [
+      "book_openrnha:13",
+      "zh_ultrasound:1",
+      "zh_us:1"
+    ]
+  },
+  {
+    "case": "T07",
+    "question": "前负荷反映牵伸程度的组织，所在的器官里承担体循环泵血的心腔是什么？",
+    "nodes": [
+      "TPRE",
+      "MYO",
+      "HEART",
+      "LV"
+    ],
+    "links": [
+      [
+        "TPRE",
+        "反映牵伸",
+        "MYO",
+        "book_openrnha:7"
+      ],
+      [
+        "MYO",
+        "所在器官",
+        "HEART",
+        "zh_myo:1"
+      ],
+      [
+        "HEART",
+        "主要体循环泵",
+        "LV",
+        "zh_gas:2"
+      ]
+    ],
+    "expected": [
+      "book_openrnha:7",
+      "zh_myo:1",
+      "zh_gas:2",
+      "zh_heart:2"
+    ]
+  },
+  {
+    "case": "T08",
+    "question": "心肌收缩力影响的泵血指标，进一步影响的泵血指标是什么？",
+    "nodes": [
+      "TCON",
+      "TSV",
+      "TCO"
+    ],
+    "links": [
+      [
+        "TCON",
+        "影响",
+        "TSV",
+        "book_openrnha:8"
+      ],
+      [
+        "TSV",
+        "影响",
+        "TCO",
+        "book_openrnnhp:3"
+      ]
+    ],
+    "expected": [
+      "book_openrnha:8",
+      "book_openrnnhp:3",
+      "book_openrnha:5"
+    ]
+  },
+  {
+    "case": "T09",
+    "question": "柯氏音用于测量的压力指标，其舒张时的读数对应的阶段是什么？",
+    "nodes": [
+      "TKOR",
+      "BP",
+      "DBP",
+      "DIA"
+    ],
+    "links": [
+      [
+        "TKOR",
+        "用于测量",
+        "BP",
+        "book_openrnns2e:3"
+      ],
+      [
+        "BP",
+        "舒张读数",
+        "DBP",
+        "zh_pressure:1"
+      ],
+      [
+        "DBP",
+        "对应阶段",
+        "DIA",
+        "zh_pressure:1"
+      ]
+    ],
+    "expected": [
+      "book_openrnns2e:3",
+      "zh_pressure:1",
+      "zh_cycle:2"
+    ]
+  },
+  {
+    "case": "T10",
+    "question": "血压袖带用来测量的指标，收缩时的读数是什么意思？",
+    "nodes": [
+      "TCUFF",
+      "BP",
+      "SBP"
+    ],
+    "links": [
+      [
+        "TCUFF",
+        "用于测量",
+        "BP",
+        "book_openrnns2e:2"
+      ],
+      [
+        "BP",
+        "收缩读数",
+        "SBP",
+        "zh_pressure:1"
+      ]
+    ],
+    "expected": [
+      "book_openrnns2e:2",
+      "zh_pressure:1",
+      "nhlbi_bp:3"
+    ]
+  },
+  {
+    "case": "T11",
+    "question": "第一心音标志开始的阶段，主要参与泵血的心腔是什么？",
+    "nodes": [
+      "SOUND1",
+      "SYS",
+      "VENT"
+    ],
+    "links": [
+      [
+        "SOUND1",
+        "标志开始",
+        "SYS",
+        "book_openrnns2e:4"
+      ],
+      [
+        "SYS",
+        "参与泵血的心腔",
+        "VENT",
+        "zh_cycle:1"
+      ]
+    ],
+    "expected": [
+      "book_openrnns2e:4",
+      "zh_cycle:1",
+      "nhlbi_chambers:2"
+    ]
+  },
+  {
+    "case": "T12",
+    "question": "体循环起自的心室泵入的动脉，发出的供心血管是什么？",
+    "nodes": [
+      "TSYSC",
+      "LV",
+      "AORTA",
+      "COR"
+    ],
+    "links": [
+      [
+        "TSYSC",
+        "起自",
+        "LV",
+        "book_openrnmt2e:6"
+      ],
+      [
+        "LV",
+        "泵入动脉",
+        "AORTA",
+        "zh_heart:2"
+      ],
+      [
+        "AORTA",
+        "分出冠脉",
+        "COR",
+        "zh_cad:1"
+      ]
+    ],
+    "expected": [
+      "book_openrnmt2e:6",
+      "zh_heart:2",
+      "zh_cad:1",
+      "med_cad:2"
+    ]
+  },
+  {
+    "case": "T13",
+    "question": "红细胞富含的重要成分，所结合的气体指什么？",
+    "nodes": [
+      "TRBC",
+      "THB",
+      "TO2"
+    ],
+    "links": [
+      [
+        "TRBC",
+        "含有",
+        "THB",
+        "book_openrnmt2e:9"
+      ],
+      [
+        "THB",
+        "结合",
+        "TO2",
+        "book_openrnnf2e:3"
+      ]
+    ],
+    "expected": [
+      "book_openrnmt2e:9",
+      "book_openrnnf2e:3",
+      "book_openrnnf2e:4"
+    ]
+  },
+  {
+    "case": "T14",
+    "question": "冠状动脉供血的肌肉组织所在的器官是什么？",
+    "nodes": [
+      "COR",
+      "MYO",
+      "HEART"
+    ],
+    "links": [
+      [
+        "COR",
+        "供血",
+        "MYO",
+        "book_openrnmt2e:4"
+      ],
+      [
+        "MYO",
+        "所在器官",
+        "HEART",
+        "zh_myo:1"
+      ]
+    ],
+    "expected": [
+      "book_openrnmt2e:4",
+      "zh_myo:1",
+      "zh_gas:2"
+    ]
+  },
+  {
+    "case": "T15",
+    "question": "钾离子参与收缩的组织所在的器官，主要负责把血泵向全身的是哪个心腔？",
+    "nodes": [
+      "TK",
+      "MYO",
+      "HEART",
+      "LV"
+    ],
+    "links": [
+      [
+        "TK",
+        "参与收缩",
+        "MYO",
+        "book_openrnnf2e:8"
+      ],
+      [
+        "MYO",
+        "所在器官",
+        "HEART",
+        "zh_myo:1"
+      ],
+      [
+        "HEART",
+        "主要体循环泵",
+        "LV",
+        "zh_gas:2"
+      ]
+    ],
+    "expected": [
+      "book_openrnnf2e:8",
+      "zh_myo:1",
+      "zh_gas:2",
+      "zh_heart:2"
+    ]
+  }
+]
