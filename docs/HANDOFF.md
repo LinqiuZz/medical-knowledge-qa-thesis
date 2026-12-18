@@ -161,3 +161,5 @@ GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1]
 更新：Round 16（code `207c0e9`）#7 增加 prior-state/StageDiff 一致性门：eligible PriorState.targets 必须等于该 antecedent 的 validated，否则拒绝继承并记 antecedent_state_mismatch；补2条错配回归（含 pointer=first），test_plan_contract.py 46→48，15文件447，全量974 passed/25 skipped（77.64s）。仍无 enforce 或 R2 配对回退，不能关闭 #7。
 
 更新：Round 17（code `4806db4`）#14 留出预登记只有 `status=executed` 才可标 holdout；新增 `validate_holdout_result_review` 绑定 registration/executed_at/report_digest/独立 reviewer/四项检查/自摘要。test_architecture_ablation.py 48→63（15条回归），15文件462，全量989 passed/25 skipped（122.52s）。无真实 executed 登记或独立 review，不能关闭 #14。
+
+更新：Round 18（code `ec95051`）#11 修带符号数字 hard-limit：`-5`/U+2212 `−5` 不再因为 `_NUMBER` 丢掉符号而与摘要 `5` 等价通过；`5-7` 范围仍拆为 5 和 7。test_subquestion_review.py 59→68（9条回归），#11 合计79，15文件471，全量998 passed/25 skipped（99.38s）。无关票行为变化；仍无 on/enforce，不能关闭 #11。
