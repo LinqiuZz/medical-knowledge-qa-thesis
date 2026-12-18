@@ -39,10 +39,11 @@ def _registered_holdout(fixture):
         "schema": ab.HOLDOUT_REGISTRATION_SCHEMA,
         "registration_id": "synthetic-registration-gate-test",
         "protocol_version": ab.SCHEMA,
-        "status": "frozen",
+        "status": "executed",
         "registered_at": "2026-12-18T08:00:00Z",
         "frozen_at": "2026-12-18T09:00:00Z",
         "frozen_before_run": True,
+        "executed_at": "2026-12-18T10:00:00Z",
         "independent_custodian": {
             "id": "custodian-test",
             "role": "independent custodian (test attestation only)",
@@ -95,6 +96,36 @@ def _registered_holdout(fixture):
     registration["registration_digest"] = ab.digest(registration)
     holdout["holdout_registration"] = registration
     return holdout
+
+
+def _resign_registration(registration):
+    registration["registration_digest"] = ab.digest(
+        {key: value for key, value in registration.items() if key != "registration_digest"}
+    )
+
+
+def _holdout_review(registration, report):
+    """Build a test-only post-run review bound to a sealed report."""
+    review = {
+        "schema": ab.HOLDOUT_RESULT_REVIEW_SCHEMA,
+        "review_id": "synthetic-result-review-test",
+        "registration_digest": registration["registration_digest"],
+        "report_digest": report["report_digest"],
+        "executed_at": registration["executed_at"],
+        "reviewed_at": "2026-12-18T11:00:00Z",
+        "reviewer": {
+            "id": "result-reviewer-test",
+            "role": "independent result reviewer (test attestation only)",
+            "conflict_of_interest": "none declared (test only)",
+            "independent_of_implementation": True,
+            "independent_of_custodian": True,
+        },
+        "checks": {name: True for name in ab.HOLDOUT_REVIEW_CHECKS},
+        "evidence_class": "holdout",
+    }
+    review["review_digest"] = ab.digest(review)
+    return review
+
 
 
 def test_public_fixture_validates_and_scores_expected_arms(fixture):
@@ -506,32 +537,35 @@ def test_holdout_registration_is_invalidated_by_post_freeze_fixture_mutation(fix
     assert ab.evidence_class(holdout) == "development"
 
 
-def test_holdout_registration_requires_executed_timestamp_after_freeze(fixture):
+def test_holdout_evidence_requires_executed_status_and_executed_timestamp(fixture):
     holdout = _registered_holdout(fixture)
     registration = holdout["holdout_registration"]
+    # A valid frozen registration is pre-run evidence, not holdout results.
+    registration["status"] = "frozen"
+    registration.pop("executed_at", None)
+    _resign_registration(registration)
+    assert ab.validate_holdout_registration(registration, holdout)["status"] == "frozen"
+    assert ab.evidence_class(holdout) == "development"
+    frozen_report = ab.evaluate_fixture(holdout)
+    assert frozen_report["evidence_class"] == "development"
+    assert "limitation" in frozen_report
+    assert "holdout_registration_digest" not in frozen_report
+
     registration["status"] = "executed"
-    registration["registration_digest"] = ab.digest(
-        {key: value for key, value in registration.items() if key != "registration_digest"}
-    )
     with pytest.raises(ab.AblationError) as caught:
         ab.validate_holdout_registration(registration, holdout)
     assert caught.value.code == "holdout_registration"
     assert caught.value.detail == "executed_at"
     registration["executed_at"] = "2026-12-18T08:59:59Z"
-    registration["registration_digest"] = ab.digest(
-        {key: value for key, value in registration.items() if key != "registration_digest"}
-    )
+    _resign_registration(registration)
     with pytest.raises(ab.AblationError) as caught:
         ab.validate_holdout_registration(registration, holdout)
     assert caught.value.code == "holdout_registration"
     assert caught.value.detail == "executed_at"
-    registration["executed_at"] = "2026-12-18T11:00:00Z"
-    registration["registration_digest"] = ab.digest(
-        {key: value for key, value in registration.items() if key != "registration_digest"}
-    )
+    registration["executed_at"] = "2026-12-18T10:00:00Z"
+    _resign_registration(registration)
     assert ab.validate_holdout_registration(registration, holdout)["status"] == "executed"
     assert ab.evidence_class(holdout) == "holdout"
-
 
 def test_holdout_registration_digest_is_self_checked(fixture):
     holdout = _registered_holdout(fixture)
@@ -541,6 +575,95 @@ def test_holdout_registration_digest_is_self_checked(fixture):
     assert caught.value.code == "holdout_registration"
     assert caught.value.detail == "registration_digest"
     assert ab.evidence_class(holdout) == "development"
+
+
+def test_holdout_result_review_binds_executed_registration_and_sealed_report(fixture):
+    holdout = _registered_holdout(fixture)
+    report = ab.evaluate_fixture(holdout)
+    assert report["evidence_class"] == "holdout"
+    review = _holdout_review(holdout["holdout_registration"], report)
+    info = ab.validate_holdout_result_review(
+        review,
+        holdout["holdout_registration"],
+        fixture=holdout,
+        report_digest=report["report_digest"],
+    )
+    assert info["review_digest"] == review["review_digest"]
+    assert info["reviewer_id"] == "result-reviewer-test"
+    assert info["report_digest"] == report["report_digest"]
+    assert info["checked"] == list(ab.HOLDOUT_REVIEW_CHECKS)
+    assert ab.verify_report(report, holdout) is True
+
+
+
+@pytest.mark.parametrize(
+    "mutate, path",
+    [
+        (lambda review, holdout: review.__setitem__("schema", "wrong"), "schema"),
+        (lambda review, holdout: review.__setitem__("review_id", " "), "review_id"),
+        (lambda review, holdout: review.__setitem__("registration_digest", "0" * 64), "registration_digest"),
+        (lambda review, holdout: review.__setitem__("report_digest", "0" * 64), "report_digest"),
+        (lambda review, holdout: review.__setitem__("executed_at", "2026-12-18T09:59:59Z"), "executed_at"),
+        (lambda review, holdout: review.__setitem__("reviewed_at", "2026-12-18T09:59:59Z"), "reviewed_at"),
+        (lambda review, holdout: review["reviewer"].__setitem__("id", "custodian-test"), "reviewer.id"),
+        (lambda review, holdout: review["reviewer"].__setitem__("independent_of_implementation", False), "reviewer.independent_of_implementation"),
+        (lambda review, holdout: review["reviewer"].__setitem__("independent_of_custodian", False), "reviewer.independent_of_custodian"),
+        (lambda review, holdout: review["checks"].__setitem__("leak_scan", False), "checks.leak_scan"),
+        (lambda review, holdout: review["checks"].pop("overlap_isolation_rechecked"), "checks"),
+        (lambda review, holdout: review.__setitem__("evidence_class", "development"), "evidence_class"),
+    ],
+)
+def test_holdout_result_review_rejects_tampering(fixture, mutate, path):
+    holdout = _registered_holdout(fixture)
+    report = ab.evaluate_fixture(holdout)
+    review = _holdout_review(holdout["holdout_registration"], report)
+    mutate(review, holdout)
+    review["review_digest"] = ab.digest(
+        {key: value for key, value in review.items() if key != "review_digest"}
+    )
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_result_review(
+            review,
+            holdout["holdout_registration"],
+            fixture=holdout,
+            report_digest=report["report_digest"],
+        )
+    assert caught.value.code == "holdout_result_review"
+    assert path in caught.value.detail
+
+
+def test_holdout_result_review_digest_is_self_checked(fixture):
+    holdout = _registered_holdout(fixture)
+    report = ab.evaluate_fixture(holdout)
+    review = _holdout_review(holdout["holdout_registration"], report)
+    review["review_digest"] = "f" * 64
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_result_review(
+            review,
+            holdout["holdout_registration"],
+            fixture=holdout,
+            report_digest=report["report_digest"],
+        )
+    assert caught.value.code == "holdout_result_review"
+    assert caught.value.detail == "review_digest"
+
+
+def test_holdout_result_review_rejects_a_frozen_registration(fixture):
+    holdout = _registered_holdout(fixture)
+    registration = holdout["holdout_registration"]
+    report = ab.evaluate_fixture(holdout)
+    review = _holdout_review(registration, report)
+    registration["status"] = "frozen"
+    registration.pop("executed_at")
+    _resign_registration(registration)
+    review["registration_digest"] = registration["registration_digest"]
+    review.pop("executed_at")
+    review["review_digest"] = ab.digest(
+        {key: value for key, value in review.items() if key != "review_digest"}
+    )
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_result_review(review, registration, fixture=holdout)
+    assert caught.value.code == "holdout_result_review"
 
 
 def test_two_sided_exact_mcnemar_uses_binomial_math_comb():

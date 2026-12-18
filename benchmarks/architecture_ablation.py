@@ -62,6 +62,13 @@ DOCUMENT_STATES = frozenset({"published", "withdrawn", "sealed"})
 PRIMARY_CONTRAST = ("B", "A")
 HOLDOUT_REGISTRATION_SCHEMA = "architecture-ablation-holdout-registration-v1"
 HOLDOUT_REGISTRATION_STATUSES = frozenset({"frozen", "executed"})
+HOLDOUT_RESULT_REVIEW_SCHEMA = "architecture-ablation-holdout-result-review-v1"
+HOLDOUT_REVIEW_CHECKS = (
+    "overlap_isolation_rechecked",
+    "four_arm_input_consistency",
+    "receipt_gateway_consistency",
+    "leak_scan",
+)
 
 #: Keys that must never appear in a model input or in a public delivery summary.
 BANNED_LEAK_KEYS = frozenset(
@@ -686,6 +693,88 @@ def validate_holdout_registration(
     }
 
 
+def validate_holdout_result_review(
+    review: Mapping[str, Any],
+    registration: Mapping[str, Any],
+    *,
+    fixture: Mapping[str, Any] | None = None,
+    report_digest: str | None = None,
+) -> dict:
+    """Validate a post-run independent review bound to an executed holdout report.
+
+    The pre-run registration only says what will be run.  This gate requires the
+    registration to be executed and a separate reviewer to attest that the
+    overlap isolation, four-arm input consistency, receipt/gateway
+    reconciliation and leak scan were rechecked.  The sealed report digest is
+    bound by the review.  These are structural checks, not proof that a
+    reviewer is honest; no real holdout is created by this function.
+    """
+    _check(isinstance(review, Mapping), "holdout_result_review", "review")
+    required = (
+        "schema", "review_id", "registration_digest", "report_digest",
+        "executed_at", "reviewed_at", "reviewer", "checks", "evidence_class",
+        "review_digest",
+    )
+    for field in required:
+        _check(field in review, "holdout_result_review", f"missing {field}")
+    _check(review["schema"] == HOLDOUT_RESULT_REVIEW_SCHEMA, "holdout_result_review", "schema")
+    _check(isinstance(review["review_id"], str) and review["review_id"].strip(), "holdout_result_review", "review_id")
+
+    def sha(value: Any, path: str) -> None:
+        _check(
+            isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value),
+            "holdout_result_review", path,
+        )
+
+    def timestamp(value: Any, path: str) -> datetime:
+        _check(isinstance(value, str) and value.endswith("Z"), "holdout_result_review", path)
+        try:
+            return datetime.fromisoformat(value[:-1] + "+00:00")
+        except ValueError:
+            _check(False, "holdout_result_review", path)
+
+    # The review only applies to a fully valid, pre-run-frozen, executed holder.
+    validate_holdout_registration(registration, fixture=fixture)
+    _check(registration.get("status") == "executed", "holdout_result_review", "registration.status")
+    _check(review["registration_digest"] == registration.get("registration_digest"), "holdout_result_review", "registration_digest")
+    _check(review["executed_at"] == registration.get("executed_at"), "holdout_result_review", "executed_at")
+    sha(review["report_digest"], "report_digest")
+    if report_digest is not None:
+        sha(report_digest, "report_digest.expected")
+        _check(review["report_digest"] == report_digest, "holdout_result_review", "report_digest")
+    executed_at = timestamp(review["executed_at"], "executed_at")
+    reviewed_at = timestamp(review["reviewed_at"], "reviewed_at")
+    _check(reviewed_at >= executed_at, "holdout_result_review", "reviewed_at")
+
+    reviewer = review["reviewer"]
+    _check(isinstance(reviewer, Mapping), "holdout_result_review", "reviewer")
+    for field in ("id", "role", "conflict_of_interest"):
+        value = reviewer.get(field)
+        _check(isinstance(value, str) and bool(value.strip()), "holdout_result_review", f"reviewer.{field}")
+    for field in ("independent_of_implementation", "independent_of_custodian"):
+        _check(reviewer.get(field) is True, "holdout_result_review", f"reviewer.{field}")
+    _check(
+        reviewer["id"] != (registration.get("independent_custodian") or {}).get("id"),
+        "holdout_result_review", "reviewer.id",
+    )
+
+    checks = review["checks"]
+    _check(isinstance(checks, Mapping), "holdout_result_review", "checks")
+    _check(set(checks) == set(HOLDOUT_REVIEW_CHECKS), "holdout_result_review", "checks")
+    for name in HOLDOUT_REVIEW_CHECKS:
+        _check(checks.get(name) is True, "holdout_result_review", f"checks.{name}")
+    _check(review["evidence_class"] == "holdout", "holdout_result_review", "evidence_class")
+    expected = digest({key: value for key, value in review.items() if key != "review_digest"})
+    _check(review["review_digest"] == expected, "holdout_result_review", "review_digest")
+    return {
+        "review_digest": expected,
+        "review_id": review["review_id"],
+        "reviewer_id": reviewer["id"],
+        "registration_digest": review["registration_digest"],
+        "report_digest": review["report_digest"],
+        "checked": list(HOLDOUT_REVIEW_CHECKS),
+    }
+
 def evidence_class(fixture: Mapping[str, Any]) -> str:
     """Return holdout only for flags bound to a complete sealed registration.
 
@@ -705,6 +794,8 @@ def evidence_class(fixture: Mapping[str, Any]) -> str:
     try:
         validate_holdout_registration(registration, fixture=fixture)
     except (AblationError, KeyError, TypeError, ValueError):
+        return "development"
+    if registration.get("status") != "executed":
         return "development"
     return "holdout"
 
