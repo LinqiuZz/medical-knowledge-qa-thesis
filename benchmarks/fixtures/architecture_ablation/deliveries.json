@@ -44,7 +44,7 @@
     {
       "issue": 9,
       "title": "统一模型调用预算、去重与脱敏追踪",
-      "delivery_version": "HEARTQA_MODEL_LEDGER=1: app/model_budget.py + gateway.post/stream + API streaming generation; Round 7 50d4619 streaming failure regressions; Round 15 total deadline between tokens and before success; Round 29 buffered gateway.post rechecks total deadline after response JSON before success; tests 39.",
+      "delivery_version": "HEARTQA_MODEL_LEDGER=1: app/model_budget.py + gateway.post/stream + API streaming generation; Round 7 50d4619 streaming failure regressions; Round 15 total deadline between tokens and before success; Round 29 buffered gateway.post rechecks total deadline after response JSON before success; Round 30 invalid numeric deadline/attempt and traffic env values fail closed instead of disabling limits or coercing to online; tests 44.",
       "unverified": [
         "未覆盖所有 provider、embedding/index（流式 402/429/ConnectTimeout/ReadTimeout 与逐 token 总 deadline 已用注入时钟回归，未做真实长流验证）",
         "未在真实付费流量验证，无云端端到端结果"

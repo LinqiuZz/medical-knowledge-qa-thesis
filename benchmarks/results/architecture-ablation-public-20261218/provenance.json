@@ -14,9 +14,9 @@
     },
     "deliveries": {
       "path": "benchmarks/fixtures/architecture_ablation/deliveries.json",
-      "bytes": 7627,
-      "sha256": "ce93f18be523d7a849b727e965c303e4184acf6285bbde82deacf634a7e6bdeb",
-      "summary_digest": "c61ce16aeb5c630c1c2cc4fe524b25221fb32ca6a8861709b803dd47672b4056"
+      "bytes": 7755,
+      "sha256": "bb7c767d9df83dba1bdf6c3d0b221db098d327ffeaa23a385752ab98b3b33629",
+      "summary_digest": "71ad7a9464b168b69b8771a261fd6ded209978d57a1ef023ad28024d2e4fde2c"
     }
   },
   "artifacts": {
@@ -26,17 +26,17 @@
       "report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7"
     },
     "delivery-summary.json": {
-      "bytes": 7401,
-      "sha256": "9d2ea818abb11d78f8d5b5a95b2bcf23af4a9b92c6b8ddf2336a7255c122e350",
-      "summary_digest": "c61ce16aeb5c630c1c2cc4fe524b25221fb32ca6a8861709b803dd47672b4056"
+      "bytes": 7529,
+      "sha256": "ab5b14612063a813d6e74280e0d3c115b0c6d59dc0c0506dbcccd12809a04842",
+      "summary_digest": "71ad7a9464b168b69b8771a261fd6ded209978d57a1ef023ad28024d2e4fde2c"
     },
     "timings.json": {
       "bytes": 1619,
       "sha256": "8238598bcaa2c35bd5d6df59ba37922101ed843aa05aa35702ab6a78e28f093a"
     },
     "report.md": {
-      "bytes": 12481,
-      "sha256": "d178b6e3b9b9f2dd02da9d18c296420263df39e700e0a211a8c9fd4381aa9096"
+      "bytes": 13340,
+      "sha256": "f41c7a3f9527f3f4dda47cb813fef67cbcc53006298ef593ab72d08b466652dd"
     }
   },
   "supersedes": {
@@ -57,7 +57,9 @@
     "round26_delivery_summary_digest": "85fa676fa6cfcd25705b3f42b0de8da97f2c01269909a53bb99f543795fdad84",
     "round27_reason": "Round 27 fixes #8 quantity_conflict being skipped when local is semantic_uncertain; #8 delivery tests 87→90 and delivery text now also records Round25 negation-scope fix; sealed ablation report unchanged.",
     "round27_delivery_summary_digest": "dced8299b00bb0c59357840d044fd9b757489e7fe7c67de3782759e39156d2fa",
-    "round29_reason": "Round 29 fixes #9 buffered gateway.post recording success after the total deadline; #9 delivery tests 37→39 and text now records the post-response JSON deadline check; sealed ablation report unchanged."
+    "round29_reason": "Round 29 fixes #9 buffered gateway.post recording success after the total deadline; #9 delivery tests 37→39 and text now records the post-response JSON deadline check; sealed ablation report unchanged.",
+    "round29_delivery_summary_digest": "c61ce16aeb5c630c1c2cc4fe524b25221fb32ca6a8861709b803dd47672b4056",
+    "round30_reason": "Round 30 makes #9 invalid numeric max-attempts/deadline and invalid traffic env values fail closed instead of silently disabling limits or coercing to online; #9 delivery tests 39→44; sealed ablation report unchanged."
   },
   "measurement": {
     "python_version": "3.12.7",

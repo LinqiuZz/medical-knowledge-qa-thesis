@@ -860,7 +860,7 @@ def _env_int(name: str) -> int | None:
     try:
         return int(raw)
     except ValueError:
-        return None
+        raise ValueError(f"{name} must be an integer") from None
 
 
 @contextmanager
@@ -884,9 +884,13 @@ def answer_ledger(q: Any) -> Iterator["Ledger | None"]:
         return
     max_attempts = _env_int("HEARTQA_MODEL_MAX_ATTEMPTS")
     deadline_ms = _env_int("HEARTQA_MODEL_DEADLINE_MS")
-    traffic = (os.getenv("HEARTQA_MODEL_TRAFFIC") or "online").strip().lower()
+    if max_attempts is not None and max_attempts < 0:
+        raise ValueError("HEARTQA_MODEL_MAX_ATTEMPTS must be non-negative")
+    if deadline_ms is not None and deadline_ms < 0:
+        raise ValueError("HEARTQA_MODEL_DEADLINE_MS must be non-negative")
+    traffic = (os.getenv("HEARTQA_MODEL_TRAFFIC") or "").strip().lower() or "online"
     if traffic not in TRAFFIC:
-        traffic = "online"
+        raise ValueError("HEARTQA_MODEL_TRAFFIC must be online or offline")
     clock = time.monotonic
     deadline = clock() + deadline_ms / 1000 if deadline_ms and deadline_ms > 0 else None
     ledger = Ledger(

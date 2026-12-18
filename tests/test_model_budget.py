@@ -561,6 +561,44 @@ def test_workflow_ledger_is_off_by_default_and_safety_screen_never_sends(
     assert model_budget.current() is None
 
 
+@pytest.mark.parametrize(
+    "name,bad",
+    [
+        ("HEARTQA_MODEL_MAX_ATTEMPTS", "abc"),
+        ("HEARTQA_MODEL_DEADLINE_MS", "soon"),
+        ("HEARTQA_MODEL_MAX_ATTEMPTS", "-1"),
+        ("HEARTQA_MODEL_DEADLINE_MS", "-5"),
+    ],
+)
+def test_invalid_numeric_budget_env_fails_closed(monkeypatch, name, bad):
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    monkeypatch.setenv("HEARTQA_MODEL_MAX_ATTEMPTS", "2")
+    monkeypatch.setenv("HEARTQA_MODEL_DEADLINE_MS", "2500")
+    monkeypatch.setenv("HEARTQA_MODEL_TRAFFIC", "offline")
+    monkeypatch.setenv(name, bad)
+    with pytest.raises(ValueError, match=name):
+        with model_budget.answer_ledger(SimpleNamespace(question="question-1")):
+            pass
+    assert model_budget.current() is None
+
+
+def test_invalid_budget_traffic_fails_closed_but_blank_uses_default(monkeypatch):
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    monkeypatch.setenv("HEARTQA_MODEL_MAX_ATTEMPTS", "2")
+    monkeypatch.setenv("HEARTQA_MODEL_DEADLINE_MS", "2500")
+    monkeypatch.setenv("HEARTQA_MODEL_TRAFFIC", "offlin")
+    with pytest.raises(ValueError, match="HEARTQA_MODEL_TRAFFIC"):
+        with model_budget.answer_ledger(SimpleNamespace(question="question-1")):
+            pass
+    assert model_budget.current() is None
+
+    monkeypatch.setenv("HEARTQA_MODEL_TRAFFIC", "   ")
+    with model_budget.answer_ledger(SimpleNamespace(question="question-1")) as ledger:
+        assert ledger.traffic == "online"
+        assert ledger.max_attempts == 2
+        assert ledger.deadline is not None
+
+
 def test_reconcile_rejects_a_snapshot_whose_aggregate_was_changed():
     def handler(request):
         return httpx.Response(200, json={"answer": "ok"})
