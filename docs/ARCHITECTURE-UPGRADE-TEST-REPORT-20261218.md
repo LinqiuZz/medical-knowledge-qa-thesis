@@ -14,7 +14,7 @@
 | `.venv\Scripts\python.exe -m pytest -q`（Round 8 #29/#30，无临时输入） | **937 passed, 25 skipped in 98.46s** |
 | Round 8，带 4 份临时本机输入（跑后已删） | **939 passed, 23 skipped in 102.01s** |
 | `HEARTQA_MODEL_LEDGER=1` 全量（Round 8，带临时输入） | **939 passed, 23 skipped in 102.28s** |
-| 当前 15 个架构升级测试文件 `--collect-only -q` | **474 tests collected**（Round 19 后：#6 9；#7 68；#8 27+38+13；#9 37；#10 56；#11 82；#12 68；#13 13；#14 63） |
+| 当前 15 个架构升级测试文件 `--collect-only -q` | **476 tests collected**（Round 20 后：#6 9；#7 68；#8 27+38+15；#9 37；#10 56；#11 82；#12 68；#13 13；#14 63） |
 | 干净 `origin/main` worktree（不复制 `runtime/`）全量（既有基线，本轮未重跑） | **890 passed, 25 skipped in 89.20s** |
 
 Round 6 #12 本地快照图谱臂（`ab3b9d9`）后，全量无临时输入为 **911 passed, 25 skipped**（89.58s）；恢复 4 份临时本机输入（v3 题集、manifest、old19-recheck、归档 DB）后默认 **913 passed, 23 skipped**（108.08s），`HEARTQA_MODEL_LEDGER=1` 同条件 **913 passed, 23 skipped**（108.56s）；四份输入跑后已删。23 条 skip 均为条件项：Neo4j 未启动 21 条、`onnx` 未安装 1 条、本机 E2.1-R2 runtime 材料缺失 1 条。14 个架构升级测试文件收集 **384** 条（Round 5 的 378 加本轮 6 条）；`test_multihop_ablation.py` 46 条（无输入 44 passed / 2 skipped，补入本机输入后 46 passed）。上一轮 906 passed / 24 skipped 是 378 条集合加 3 份临时输入的结果，不能直接与本轮相减。本轮未重跑原 `origin/main` 的 890 条基线或 100 题全量 v3/old19 回归；四臂只覆盖 25 条 v3 链题，图谱臂是本地快照复算。 Round 8 复核确认该报告旧时延列失效（不得乘 1000），已由 [时延更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md) 取代；非时延字段逐题不变。
@@ -145,13 +145,20 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 - 回归：optional 过期 revision 剔除；optional 显式排除剔除；required 显式排除以 `excluded` 拒绝。`test_subquestion_review.py` 68→71，#11 合计 71+11=82，15 个架构文件 **471→474**，全量 **1001 passed, 25 skipped**（99.42s）。
 - 数据：#11 delivery tests 79→82，summary_digest `c98129c7…`，sealed report_digest 未改。仍无 on/enforce 或模型复核，保持 open。
 
+## Round 20 #8 资格回放绝对 gold 门（code `9e2e8f2`，2 条新回归）
+
+- 漏洞：`evaluate_fixture` 的 `offline_gate` 只按 baseline 相对差值阻断（new_wrong、lost_coverage、more_false_negatives）。当手写 baseline 也错了同一段时，qualified 可能同时有 false positive/false negative 而无任何旧阻断，仍被当作通过。
+- 修复：保留旧相对阻断，另新增绝对 `qualified_false_positive` 与 `qualified_false_negative` 阻断。当前公开合成回放的 blocked_by 为 `["lost_coverage","qualified_false_negative"]`，passed=false；诚实标签仍是 fixture 手写、不是实测 baseline。
+- 回归：变异 gold 后分别只触发 qualified_false_positive 或 qualified_false_negative，断言 blocked_by 恰为该绝对阻断；report_digest 5ce85acd…→9facd79a…。`test_qualification_replay.py` 13→15，#8 78→80，15 个架构文件 **474→476**，全量 **1003 passed, 25 skipped**（114.95s）。
+- 数据：#8 delivery 的 replay report_digest 与绝对 gate 措辞同步，summary_digest `1df4275e…`，sealed ablation report_digest 未改。仍无 R2 真实计划回放，不能关闭 #8。
+
 ## 逐票测试计数
 
 | 票 | 测试文件 | 条数 | 覆盖重点 |
 |---|---|---:|---|
 | #6 | [test_r2_baseline.py](../tests/test_r2_baseline.py) | 9 | 无密钥普通/流式问答、四类安全题零检索/零外调、历史叙述不误拦 |
 | #7 | [test_plan_contract.py](../tests/test_plan_contract.py)、[test_plan_contract_adapter.py](../tests/test_plan_contract_adapter.py) | 48 + 20 | 跨度、前后置背景、排除、回指；shadow 对齐/默认等价/异常回退；属性排除与整实体排除对照；Round 16 prior.targets 与 validated 一致性拒绝错配继承 |
-| #8 | [test_qualification_contract.py](../tests/test_qualification_contract.py)、[test_qualification_adapter.py](../tests/test_qualification_adapter.py)、[test_qualification_replay.py](../tests/test_qualification_replay.py) | 27 + 38 + 13 | 谓词/数量/否定/多父级/下架；保守映射、shadow 不改变结果；Round 11 离线固定计划配对回放 |
+| #8 | [test_qualification_contract.py](../tests/test_qualification_contract.py)、[test_qualification_adapter.py](../tests/test_qualification_adapter.py)、[test_qualification_replay.py](../tests/test_qualification_replay.py) | 27 + 38 + 15 | 谓词/数量/否定/多父级/下架；保守映射、shadow 不改变结果；Round 11 离线固定计划配对回放；Round 20 绝对 gold FP/FN 阻断与两个变异夹具回归 |
 | #9 | [test_model_budget.py](../tests/test_model_budget.py) | 37 | 六分账、去重、停止策略；API 流式 ledger、共享预算、no_receipt、缺钥 refusal；Round 7 流式 402 stop/resume、429 Retry-After 冷却、ConnectTimeout 重试与 ReadTimeout no_receipt；Round 15 逐 token/成功收尾前总 deadline 检查与 deadline_exceeded 停止 |
 | #10 | [test_jev_calibration.py](../tests/test_jev_calibration.py)、[test_jev_calibration_e2.py](../tests/test_jev_calibration_e2.py) | 47 + 9 | 三类阈值、三阶段分母、门禁、禁网回放；74 条开发集 converter |
 | #11 | [test_subquestion_review.py](../tests/test_subquestion_review.py)、[test_subquestion_review_integration.py](../tests/test_subquestion_review_integration.py) | 71 + 11 | 逐子问隔离与聚合；shadow trace、默认等价、异常回退；安全终止在 JSON/SSE 两入口零库/零模型读取；Round 18 带符号数字冲突、Unicode 负号归一与范围连字符回归；Round 19 路径 support 硬限制/排除与 optional 边过滤 |
