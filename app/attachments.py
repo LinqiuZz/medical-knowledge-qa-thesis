@@ -5,9 +5,14 @@ they are not evidence and must not silently become medical sources.  A
 request references them by opaque IDs, and the QA response carries the
 retrieved passages/images alongside (never instead of) published citations.
 
-Text extraction is deliberately local and conservative.  Images are not OCRed
-here.  When WeMM is configured, text chunks and images are embedded for
-attachment ranking; provider failures fall back to local lexical ranking.
+Resource governance (issue #34):
+- Environment-configurable, format-aware caps for raw bytes, decompressed DOCX
+  XML, XML elements, text read window, PDF pages/parse timeout, and image
+  pixels/dimensions, with parser-level XML DTD/entity rejection.
+- Lock-protected in-memory committed + in-flight quota ledger eliminating
+  TOCTOU races and per-chunk disk scans on the event loop.
+- Lazy TTL enforcement in ``_load_meta`` paired with round-robin batched
+  cleanup and cooperative cancellation during threadpool parsing.
 """
 
 from __future__ import annotations
@@ -22,28 +27,76 @@ import uuid
 import zipfile
 from collections import Counter
 from pathlib import Path
-from threading import Lock
+from threading import BoundedSemaphore, Event, Lock
 from xml.etree import ElementTree
+from xml.parsers import expat
 
 from fastapi import HTTPException, UploadFile
+from PIL import Image, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 
-from . import embeddings, store
+from . import embeddings, gateway, store
+
+
+def _env_int(name: str, default: int, *, minimum: int = 1) -> int:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return max(minimum, value)
+
+
+def _env_float(name: str, default: float, *, minimum: float = 0.05) -> float:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        return default
+    return max(minimum, value)
+
 
 # One file per upload, five attachments per question.  The request body
 # ASGI policy caps multipart bytes before parsing; the streaming check
 # below is the authoritative limit.
-MAX_BYTES = 50 * 1024 * 1024
+MAX_BYTES = _env_int("HEARTQA_ATTACHMENT_MAX_BYTES", 50 * 1024 * 1024)
 MAX_FILES = 5
 MAX_REFERENCES = 9
 MAX_TEXT_REFERENCES = 4
 MAX_CHUNKS = 400
 MAX_INDEX_CHARS = 400_000
-MAX_PDF_PAGES = 200
-MAX_DOCX_XML = 16 * 1024 * 1024
+MAX_TEXT_READ_BYTES = _env_int(
+    "HEARTQA_ATTACHMENT_MAX_TEXT_READ_BYTES", 2 * 1024 * 1024
+)
+MAX_PDF_PAGES = _env_int("HEARTQA_ATTACHMENT_MAX_PDF_PAGES", 200)
+MAX_DOCX_XML = _env_int("HEARTQA_ATTACHMENT_MAX_DOCX_XML", 16 * 1024 * 1024)
+MAX_DOCX_ELEMENTS = _env_int("HEARTQA_ATTACHMENT_MAX_DOCX_ELEMENTS", 200_000)
+MAX_IMAGE_PIXELS = _env_int("HEARTQA_ATTACHMENT_MAX_IMAGE_PIXELS", 25_000_000)
+MAX_IMAGE_EDGE = _env_int("HEARTQA_ATTACHMENT_MAX_IMAGE_EDGE", 12_000)
+PARSE_TIMEOUT_SECONDS = _env_float("HEARTQA_ATTACHMENT_PARSE_TIMEOUT", 15.0)
+MAX_PARSE_CONCURRENCY = _env_int("HEARTQA_ATTACHMENT_PARSE_CONCURRENCY", 4)
+PARSE_WAIT_SECONDS = _env_float("HEARTQA_ATTACHMENT_PARSE_WAIT", 5.0)
 CHUNK_CHARS = 900
 CHUNK_OVERLAP = 80
-TTL_SECONDS = 24 * 60 * 60
+TTL_SECONDS = _env_int("HEARTQA_ATTACHMENT_TTL_SECONDS", 24 * 60 * 60)
+ORPHAN_GRACE_SECONDS = _env_int("HEARTQA_ATTACHMENT_ORPHAN_GRACE_SECONDS", 3600)
+CLEANUP_INTERVAL_SECONDS = _env_float("HEARTQA_ATTACHMENT_CLEANUP_INTERVAL", 30.0)
+CLEANUP_BATCH_SIZE = _env_int("HEARTQA_ATTACHMENT_CLEANUP_BATCH", 32)
+
+# Storage and rate quotas (configurable via HEARTQA_ATTACHMENT_* env vars or monkeypatch).
+MAX_TOTAL_BYTES = _env_int(
+    "HEARTQA_ATTACHMENT_MAX_TOTAL_BYTES", 1024 * 1024 * 1024
+)
+MAX_USER_BYTES = _env_int("HEARTQA_ATTACHMENT_MAX_USER_BYTES", 200 * 1024 * 1024)
+MAX_GUEST_BYTES = _env_int("HEARTQA_ATTACHMENT_MAX_GUEST_BYTES", 100 * 1024 * 1024)
+MAX_USER_FILES = _env_int("HEARTQA_ATTACHMENT_MAX_USER_FILES", 40)
+MAX_GUEST_FILES = _env_int("HEARTQA_ATTACHMENT_MAX_GUEST_FILES", 20)
+UPLOAD_PER_MINUTE_USER = _env_int("HEARTQA_ATTACHMENT_USER_PER_MINUTE", 30)
+UPLOAD_PER_MINUTE_GUEST = _env_int("HEARTQA_ATTACHMENT_GUEST_PER_MINUTE", 15)
 
 _IMAGE_FORMATS = {
     "png": "image/png",
@@ -72,7 +125,111 @@ _MEDIA = {
     "text": "text/plain; charset=utf-8",
 }
 _ID = re.compile(r"^[0-9a-f]{32}$")
+
 _LOCK = Lock()
+_IMAGE_LOCK = Lock()
+_CLEANUP_LOCK = Lock()
+_LAST_CLEANUP = 0.0
+_CLEANUP_CURSOR: str | None = None
+_COMMITTED_DIR: Path | None = None
+_COMMITTED: dict[str, tuple[str | None, int]] = {}
+_INFLIGHT: dict[str, tuple[str | None, int]] = {}
+_PARSE_SLOTS = BoundedSemaphore(MAX_PARSE_CONCURRENCY)
+_USER_UPLOAD_WINDOW = gateway.Window(UPLOAD_PER_MINUTE_USER)
+_GUEST_UPLOAD_WINDOW = gateway.Window(UPLOAD_PER_MINUTE_GUEST)
+_ACTIVE_PARSE_LIMIT = MAX_PARSE_CONCURRENCY
+
+
+class _UnsafeXmlError(ValueError):
+    """Raised by the Expat parser when DTD or entity declarations appear."""
+
+
+class _UploadCancelled(Exception):
+    """Raised cooperatively inside threadpool parsing when a request aborts."""
+
+
+def _error(
+    status: int,
+    detail: str,
+    *,
+    retryable: bool,
+    retry_after: int | None = None,
+) -> HTTPException:
+    headers = {"X-HeartQA-Retryable": "true" if retryable else "false"}
+    if retry_after is not None:
+        headers["Retry-After"] = str(max(1, int(retry_after)))
+    return HTTPException(status, detail, headers=headers)
+
+
+def too_large_message(limit_bytes: int | None = None) -> str:
+    """Format a human-readable single-file size error shared by ASGI policy and save()."""
+    cap = MAX_BYTES if limit_bytes is None else int(limit_bytes)
+    if cap >= 1024 * 1024 and cap % (1024 * 1024) == 0:
+        span = f"{cap // (1024 * 1024)} MB"
+    elif cap >= 1024 * 1024:
+        span = f"{cap / (1024 * 1024):.1f} MB（{cap} 字节）"
+    else:
+        span = f"{cap} 字节"
+    return f"单个附件不能超过 {span}，请压缩或拆分文件后重新上传。"
+
+
+def _parse_semaphore() -> BoundedSemaphore:
+    """Return the active parse concurrency semaphore, adapting if tests lower MAX_PARSE_CONCURRENCY."""
+    global _PARSE_SLOTS, _ACTIVE_PARSE_LIMIT
+    with _LOCK:
+        if _ACTIVE_PARSE_LIMIT != MAX_PARSE_CONCURRENCY:
+            _ACTIVE_PARSE_LIMIT = max(1, int(MAX_PARSE_CONCURRENCY))
+            _PARSE_SLOTS = BoundedSemaphore(_ACTIVE_PARSE_LIMIT)
+        return _PARSE_SLOTS
+
+
+def reset_runtime_state() -> None:
+    """Reset in-memory quota ledger, rate windows, cleanup cursor and parse slots."""
+    global _LAST_CLEANUP, _CLEANUP_CURSOR, _COMMITTED_DIR
+    global _USER_UPLOAD_WINDOW, _GUEST_UPLOAD_WINDOW, _PARSE_SLOTS, _ACTIVE_PARSE_LIMIT
+    with _LOCK:
+        _INFLIGHT.clear()
+        _COMMITTED.clear()
+        _COMMITTED_DIR = None
+        _LAST_CLEANUP = 0.0
+        _CLEANUP_CURSOR = None
+        _ACTIVE_PARSE_LIMIT = max(1, int(MAX_PARSE_CONCURRENCY))
+        _PARSE_SLOTS = BoundedSemaphore(_ACTIVE_PARSE_LIMIT)
+        _USER_UPLOAD_WINDOW = gateway.Window(max(1, int(UPLOAD_PER_MINUTE_USER)))
+        _GUEST_UPLOAD_WINDOW = gateway.Window(max(1, int(UPLOAD_PER_MINUTE_GUEST)))
+
+
+def limits() -> dict:
+    """Expose effective attachment limits for client UX and operational inspection."""
+    return {
+        "allowed_extensions": sorted(_ALLOWED),
+        "max_bytes": MAX_BYTES,
+        "max_files_per_question": MAX_FILES,
+        "max_text_read_bytes": MAX_TEXT_READ_BYTES,
+        "max_pdf_pages": MAX_PDF_PAGES,
+        "max_docx_xml_bytes": MAX_DOCX_XML,
+        "max_docx_elements": MAX_DOCX_ELEMENTS,
+        "max_image_pixels": MAX_IMAGE_PIXELS,
+        "max_image_edge": MAX_IMAGE_EDGE,
+        "parse_timeout_seconds": PARSE_TIMEOUT_SECONDS,
+        "max_parse_concurrency": MAX_PARSE_CONCURRENCY,
+        "ttl_seconds": TTL_SECONDS,
+        "orphan_grace_seconds": ORPHAN_GRACE_SECONDS,
+        "cleanup_batch_size": CLEANUP_BATCH_SIZE,
+        "max_total_bytes": MAX_TOTAL_BYTES,
+        "max_user_bytes": MAX_USER_BYTES,
+        "max_guest_bytes": MAX_GUEST_BYTES,
+        "max_user_files": MAX_USER_FILES,
+        "max_guest_files": MAX_GUEST_FILES,
+        "upload_per_minute_user": UPLOAD_PER_MINUTE_USER,
+        "upload_per_minute_guest": UPLOAD_PER_MINUTE_GUEST,
+    }
+
+
+def inflight_snapshot() -> dict[str, tuple[str | None, int]]:
+    """Return a copy of currently reserved in-flight uploads (for diagnostics/tests)."""
+    with _LOCK:
+        return dict(_INFLIGHT)
 
 
 def directory() -> Path:
@@ -84,9 +241,34 @@ def directory() -> Path:
     return path
 
 
+def _ensure_ledger_locked(folder: Path) -> None:
+    """Hydrate the in-memory committed usage index once per attachment directory."""
+    global _COMMITTED_DIR
+    if _COMMITTED_DIR == folder:
+        return
+    _COMMITTED.clear()
+    try:
+        children = list(folder.iterdir())
+    except OSError:
+        _COMMITTED_DIR = folder
+        return
+    for child in children:
+        if not child.is_dir() or not _ID.fullmatch(child.name):
+            continue
+        meta_path = child / "meta.json"
+        try:
+            data = json.loads(meta_path.read_text("utf-8"))
+            size = max(0, int(data.get("size", 0)))
+            owner = data.get("owner")
+        except (OSError, ValueError, TypeError):
+            continue
+        _COMMITTED[child.name] = (owner, size)
+    _COMMITTED_DIR = folder
+
+
 def _check_id(value: str) -> str:
     if not isinstance(value, str) or not _ID.fullmatch(value):
-        raise HTTPException(404, "附件不存在或已过期，请重新上传。")
+        raise _error(404, "附件不存在或已过期，请重新上传。", retryable=False)
     return value
 
 
@@ -102,15 +284,41 @@ def _write_json(path: Path, value) -> None:
     os.replace(temporary, path)
 
 
+def _is_expired(meta: dict, now: float | None = None) -> bool:
+    created = meta.get("created_at")
+    if not isinstance(created, (int, float)):
+        return False
+    current = time.time() if now is None else now
+    return (current - float(created)) > TTL_SECONDS
+
+
+def _remove_dir(folder: Path) -> bool:
+    for attempt in range(4):
+        shutil.rmtree(folder, ignore_errors=True)
+        if not folder.exists():
+            return True
+        if attempt < 3:
+            time.sleep(0.005)
+    return not folder.exists()
+
+
 def _load_meta(aid: str) -> dict:
     aid = _check_id(aid)
-    path = directory() / aid / "meta.json"
+    folder = directory() / aid
+    path = folder / "meta.json"
     try:
         meta = json.loads(path.read_text("utf-8"))
     except (OSError, ValueError, TypeError):
-        raise HTTPException(404, "附件不存在或已过期，请重新上传。") from None
+        raise _error(404, "附件不存在或已过期，请重新上传。", retryable=False) from None
     if not isinstance(meta, dict) or meta.get("id") != aid:
-        raise HTTPException(404, "附件不存在或已过期，请重新上传。")
+        raise _error(404, "附件不存在或已过期，请重新上传。", retryable=False)
+    if _is_expired(meta):
+        # Enforce TTL strictly even between throttled/batched cleanup passes.
+        if _remove_dir(folder):
+            with _LOCK:
+                if _COMMITTED_DIR == folder.parent:
+                    _COMMITTED.pop(aid, None)
+        raise _error(404, "附件不存在或已过期，请重新上传。", retryable=False)
     return meta
 
 
@@ -145,46 +353,218 @@ def _public(meta: dict) -> dict:
         "created_at",
     )
     result = {key: meta.get(key) for key in fields}
+    created = meta.get("created_at")
+    result["expires_at"] = (
+        float(created) + TTL_SECONDS if isinstance(created, (int, float)) else None
+    )
     result["has_text"] = bool(meta.get("chunks"))
     return result
 
 
-def cleanup() -> None:
-    """Drop expired uploads and abandoned partial directories.
+def _check_upload_rate(owner: str | None, client_key: str) -> None:
+    window = _USER_UPLOAD_WINDOW if owner is not None else _GUEST_UPLOAD_WINDOW
+    limit = max(
+        1,
+        int(UPLOAD_PER_MINUTE_USER if owner is not None else UPLOAD_PER_MINUTE_GUEST),
+    )
+    if window.limit != limit:
+        window.limit = limit
+    key = f"user:{owner}" if owner is not None else f"guest:{client_key or 'unknown'}"
+    delay = window.take(key)
+    if delay:
+        raise _error(
+            429,
+            f"附件上传过于频繁，请 {delay} 秒后重试。",
+            retryable=True,
+            retry_after=delay,
+        )
 
-    Called at request boundaries; a 24-hour window keeps an attachment alive
-    long enough for the browser to fetch images back from an answer.
-    """
-    folder = directory()
-    now = time.time()
+
+def _try_reserve_locked(
+    folder: Path, owner: str | None, aid: str, pending_bytes: int, *, check_count: bool
+) -> tuple[bool, str | None, int]:
+    _ensure_ledger_locked(folder)
+    total_committed = sum(size for _, size in _COMMITTED.values())
+    owner_committed_bytes = sum(size for who, size in _COMMITTED.values() if who == owner)
+    owner_committed_files = sum(1 for who, _ in _COMMITTED.values() if who == owner)
+
+    inflight_total = sum(size for k, (_, size) in _INFLIGHT.items() if k != aid)
+    inflight_owner_bytes = sum(
+        size for k, (who, size) in _INFLIGHT.items() if k != aid and who == owner
+    )
+    inflight_owner_files = sum(
+        1 for k, (who, _) in _INFLIGHT.items() if k != aid and who == owner
+    )
+
+    owner_file_limit = MAX_USER_FILES if owner is not None else MAX_GUEST_FILES
+    owner_byte_limit = MAX_USER_BYTES if owner is not None else MAX_GUEST_BYTES
+    owner_files = owner_committed_files + inflight_owner_files + (1 if check_count else 0)
+    owner_bytes = owner_committed_bytes + inflight_owner_bytes + pending_bytes
+    service_bytes = total_committed + inflight_total + pending_bytes
+
+    if check_count and owner_files > owner_file_limit:
+        return False, "file_count", owner_file_limit
+    if owner_bytes > owner_byte_limit:
+        return False, "owner_bytes", owner_byte_limit
+    if service_bytes > MAX_TOTAL_BYTES:
+        return False, "total_bytes", MAX_TOTAL_BYTES
+    _INFLIGHT[aid] = (owner, pending_bytes)
+    return True, None, 0
+
+
+def _raise_quota_error(reason: str | None, limit_value: int) -> None:
+    if reason == "file_count":
+        raise _error(
+            413,
+            f"当前附件数量已达上限（最多保留 {limit_value} 个），请删除旧附件后重试。",
+            retryable=False,
+        )
+    if reason == "owner_bytes":
+        raise _error(
+            413,
+            "当前账号附件存储空间已达上限，请删除旧附件后重试。",
+            retryable=False,
+        )
+    raise _error(
+        413,
+        "服务附件总存储空间已满，请稍后重试或联系管理员清理。",
+        retryable=True,
+        retry_after=30,
+    )
+
+
+def _check_storage_quota(
+    folder: Path, owner: str | None, aid: str, pending_bytes: int, *, check_count: bool = False
+) -> None:
+    """Enforce global and per-owner storage and file-count budgets atomically in memory."""
     with _LOCK:
+        ok, reason, limit_value = _try_reserve_locked(
+            folder, owner, aid, pending_bytes, check_count=check_count
+        )
+    if ok:
+        return
+    # Reclaim expired attachments once outside _LOCK, then recheck atomically.
+    cleanup(force=True, batch_size=0)
+    with _LOCK:
+        ok, reason, limit_value = _try_reserve_locked(
+            folder, owner, aid, pending_bytes, check_count=check_count
+        )
+    if not ok:
+        _raise_quota_error(reason, limit_value)
+
+
+async def _check_storage_quota_async(
+    folder: Path, owner: str | None, aid: str, pending_bytes: int, *, check_count: bool = False
+) -> None:
+    """Non-blocking quota reservation for async handlers (offloads cleanup if needed)."""
+    with _LOCK:
+        ok, reason, limit_value = _try_reserve_locked(
+            folder, owner, aid, pending_bytes, check_count=check_count
+        )
+    if ok:
+        return
+    await run_in_threadpool(cleanup, force=True, batch_size=0)
+    with _LOCK:
+        ok, reason, limit_value = _try_reserve_locked(
+            folder, owner, aid, pending_bytes, check_count=check_count
+        )
+    if not ok:
+        _raise_quota_error(reason, limit_value)
+
+
+def cleanup(*, force: bool = False, batch_size: int = CLEANUP_BATCH_SIZE) -> dict:
+    """Drop expired uploads and abandoned partial directories in round-robin batches.
+
+    Runs outside the global quota lock so concurrent uploads and QA reads are
+    not blocked while old directories are removed.  A persistent cursor advances
+    across sorted attachment IDs so active entries never starve expired ones.
+    ``batch_size <= 0`` scans all candidates in one pass.
+    """
+    global _LAST_CLEANUP, _CLEANUP_CURSOR
+    now = time.time()
+    if not force:
+        with _LOCK:
+            if now - _LAST_CLEANUP < CLEANUP_INTERVAL_SECONDS:
+                return {"scanned": 0, "removed": 0, "reclaimed_bytes": 0, "throttled": True}
+    if not _CLEANUP_LOCK.acquire(blocking=force):
+        return {"scanned": 0, "removed": 0, "reclaimed_bytes": 0, "throttled": True}
+    try:
+        folder = directory()
         try:
-            children = list(folder.iterdir())
+            children = sorted(
+                (c for c in folder.iterdir() if c.is_dir() and _ID.fullmatch(c.name)),
+                key=lambda p: p.name,
+            )
         except OSError:
-            return
-        for child in children:
-            if not child.is_dir() or not _ID.fullmatch(child.name):
+            return {"scanned": 0, "removed": 0, "reclaimed_bytes": 0, "throttled": False}
+        with _LOCK:
+            active_ids = set(_INFLIGHT)
+            cursor = None if batch_size <= 0 else _CLEANUP_CURSOR
+
+        if cursor is not None:
+            tail = [c for c in children if c.name > cursor]
+            ordered = tail if tail else children
+        else:
+            ordered = children
+
+        scanned = 0
+        removed = 0
+        reclaimed = 0
+        last_name: str | None = None
+        reached_end = True
+        for child in ordered:
+            if child.name in active_ids:
                 continue
+            if batch_size > 0 and scanned >= batch_size:
+                reached_end = False
+                break
+            scanned += 1
+            last_name = child.name
             meta = child / "meta.json"
+            size_hint = 0
+            expired = False
             try:
                 data = json.loads(meta.read_text("utf-8"))
                 age = now - float(data["created_at"])
+                size_hint = max(0, int(data.get("size", 0)))
+                expired = age > TTL_SECONDS
             except (OSError, ValueError, TypeError, KeyError):
-                # A failed upload never reaches meta.json. Give any in-flight
-                # directory a grace period instead of deleting it mid-write.
+                # Orphan partial directory without meta.json uses its own grace window.
                 try:
                     age = now - child.stat().st_mtime
                 except OSError:
                     continue
-                if age < 3600:
-                    continue
-            if age > TTL_SECONDS:
-                shutil.rmtree(child, ignore_errors=True)
+                expired = age >= ORPHAN_GRACE_SECONDS
+            if expired:
+                with _LOCK:
+                    if child.name in _INFLIGHT:
+                        continue
+                if _remove_dir(child):
+                    removed += 1
+                    reclaimed += size_hint
+                    with _LOCK:
+                        if _COMMITTED_DIR == folder:
+                            _COMMITTED.pop(child.name, None)
+
+        with _LOCK:
+            _LAST_CLEANUP = time.time()
+            if batch_size > 0:
+                _CLEANUP_CURSOR = None if reached_end else last_name
+            else:
+                _CLEANUP_CURSOR = None
+        return {
+            "scanned": scanned,
+            "removed": removed,
+            "reclaimed_bytes": reclaimed,
+            "throttled": False,
+        }
+    finally:
+        _CLEANUP_LOCK.release()
 
 
 def check_owner(aid: str, owner: str | None) -> None:
     if _load_meta(aid).get("owner") != owner:
-        raise HTTPException(404, "附件不存在或已过期，请重新上传。")
+        raise _error(404, "附件不存在或已过期，请重新上传。", retryable=False)
 
 
 def get(aid: str) -> dict:
@@ -192,22 +572,92 @@ def get(aid: str) -> dict:
     return _public(_load_meta(aid))
 
 
-def delete(aid: str) -> None:
-    cleanup()
-    folder = directory() / _check_id(aid)
+def _unlink_artifacts(folder: Path, *, keep_meta_until_done: bool) -> None:
+    for name in ("source", "chunks.json", "chunks.json.tmp", "meta.json.tmp"):
+        (folder / name).unlink(missing_ok=True)
+    meta = folder / "meta.json"
+    if not keep_meta_until_done:
+        meta.unlink(missing_ok=True)
+    else:
+        meta.unlink()
+
+
+def purge(aid: str) -> bool:
+    """Idempotently remove a non-in-flight attachment directory. Returns True if removed."""
+    aid = _check_id(aid)
+    root = directory()
+    folder = root / aid
     with _LOCK:
-        meta = folder / "meta.json"
-        if not meta.is_file():
-            raise HTTPException(404, "附件不存在或已过期，请重新上传。")
+        if aid in _INFLIGHT:
+            return False
+        if not folder.exists():
+            if _COMMITTED_DIR == root:
+                _COMMITTED.pop(aid, None)
+            return False
         try:
-            # Keep ownership metadata until the payload is gone so the same
-            # owner can retry after a Windows preview closes its file handle.
-            (folder / "source").unlink(missing_ok=True)
-            (folder / "chunks.json").unlink(missing_ok=True)
-            meta.unlink()
+            _unlink_artifacts(folder, keep_meta_until_done=False)
+            if folder.exists():
+                folder.rmdir()
+        except OSError:
+            raise _error(
+                409,
+                "附件暂时无法删除，请关闭文件预览后重试。",
+                retryable=True,
+                retry_after=2,
+            ) from None
+        if _COMMITTED_DIR == root:
+            _COMMITTED.pop(aid, None)
+    return True
+
+
+def delete(aid: str, *, owner: str | None = None, idempotent: bool = False) -> bool:
+    """Delete an attachment; when idempotent=True, already-absent IDs succeed safely."""
+    cleanup()
+    aid = _check_id(aid)
+    root = directory()
+    folder = root / aid
+    with _LOCK:
+        if aid in _INFLIGHT:
+            raise _error(
+                409,
+                "附件仍在上传处理中，请稍后重试删除。",
+                retryable=True,
+                retry_after=2,
+            )
+        meta_path = folder / "meta.json"
+        if not meta_path.is_file():
+            if _COMMITTED_DIR == root:
+                _COMMITTED.pop(aid, None)
+            if idempotent:
+                return False
+            raise _error(404, "附件不存在或已过期，请重新上传。", retryable=False)
+        if owner is not None or idempotent:
+            try:
+                data = json.loads(meta_path.read_text("utf-8"))
+            except (OSError, ValueError, TypeError):
+                data = {}
+            if data.get("owner") != owner:
+                raise _error(404, "附件不存在或已过期，请重新上传。", retryable=False)
+        try:
+            # Remove payload and temp files first so ownership stays verifiable if
+            # Windows holds an open preview handle on `source`.
+            for name in ("source", "chunks.json", "chunks.json.tmp", "meta.json.tmp"):
+                (folder / name).unlink(missing_ok=True)
+            meta_path.unlink()
+        except OSError:
+            raise _error(
+                409,
+                "附件暂时无法删除，请关闭预览后重试。",
+                retryable=True,
+                retry_after=2,
+            ) from None
+        try:
             folder.rmdir()
         except OSError:
-            raise HTTPException(409, "附件暂时无法删除，请关闭预览后重试。") from None
+            shutil.rmtree(folder, ignore_errors=True)
+        if _COMMITTED_DIR == root:
+            _COMMITTED.pop(aid, None)
+    return True
 
 
 def file(aid: str) -> tuple[dict, Path]:
@@ -215,7 +665,7 @@ def file(aid: str) -> tuple[dict, Path]:
     meta = _load_meta(aid)
     path = directory() / _check_id(aid) / "source"
     if not path.is_file():
-        raise HTTPException(404, "附件不存在或已过期，请重新上传。")
+        raise _error(404, "附件不存在或已过期，请重新上传。", retryable=False)
     return meta, path
 
 
@@ -242,17 +692,70 @@ def _format(ext: str, head: bytes) -> str:
     if expected in _IMAGE_FORMATS:
         actual = _image_format(head)
         if actual is None:
-            raise HTTPException(
-                415, "图片内容无法识别，请选择有效的 PNG、JPG、WEBP 或 GIF 图片。"
+            raise _error(
+                415,
+                "图片内容无法识别，请选择有效的 PNG、JPG、WEBP 或 GIF 图片重新上传。",
+                retryable=False,
             )
         if actual != expected:
-            raise HTTPException(415, "图片内容与文件扩展名不符，请重新选择文件。")
+            raise _error(
+                415,
+                "图片内容与文件扩展名不符，请核对格式后重新选择文件。",
+                retryable=False,
+            )
         return actual
     if expected == "pdf" and not head.startswith(b"%PDF-"):
-        raise HTTPException(415, "文件内容不是有效的 PDF。")
+        raise _error(
+            415, "文件内容不是有效的 PDF，请导出标准 PDF 后重新上传。", retryable=False
+        )
     if expected == "docx" and not head.startswith(b"PK\x03\x04"):
-        raise HTTPException(415, "文件内容不是有效的 DOCX 文档。")
+        raise _error(
+            415,
+            "文件内容不是有效的 DOCX 文档，请另存为 .docx 后重新上传。",
+            retryable=False,
+        )
     return expected
+
+
+def _validate_image(path: Path) -> None:
+    """Thread-safely verify image headers, pixel/edge caps and structural integrity."""
+    with _IMAGE_LOCK:
+        old_limit = Image.MAX_IMAGE_PIXELS
+        # Set Pillow's internal decompression guard to our configured cap instead
+        # of disabling it globally, and keep access serialized under _IMAGE_LOCK.
+        Image.MAX_IMAGE_PIXELS = max(1, int(MAX_IMAGE_PIXELS))
+        try:
+            with Image.open(path) as im:
+                width, height = im.size
+                if width <= 0 or height <= 0:
+                    raise _error(415, "图片尺寸无效，请重新选择图片。", retryable=False)
+                if (
+                    width > MAX_IMAGE_EDGE
+                    or height > MAX_IMAGE_EDGE
+                    or (width * height) > MAX_IMAGE_PIXELS
+                ):
+                    raise _error(
+                        413,
+                        f"图片分辨率超过上限（单边不超过 {MAX_IMAGE_EDGE} 像素且总像素不超过 {MAX_IMAGE_PIXELS}），请压缩后重试。",
+                        retryable=False,
+                    )
+                im.verify()
+        except HTTPException:
+            raise
+        except Image.DecompressionBombError:
+            raise _error(
+                413,
+                f"图片分辨率超过上限（总像素不超过 {MAX_IMAGE_PIXELS}），请压缩后重试。",
+                retryable=False,
+            ) from None
+        except (UnidentifiedImageError, OSError, ValueError, SyntaxError):
+            raise _error(
+                415,
+                "图片文件已损坏或无法解析，请重新导出后上传。",
+                retryable=False,
+            ) from None
+        finally:
+            Image.MAX_IMAGE_PIXELS = old_limit
 
 
 def _clean_text(value: str) -> str:
@@ -261,84 +764,123 @@ def _clean_text(value: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", value).strip()
 
 
-def _decode_text(data: bytes) -> str:
+def _decode_text(data: bytes, *, truncated: bool = False) -> str:
     encodings = ["utf-8-sig"]
     if data.startswith((b"\xff\xfe", b"\xfe\xff")):
         encodings = ["utf-16", "utf-8-sig"]
     else:
         encodings += ["gb18030", "utf-16"]
     for encoding in encodings:
-        try:
-            text = data.decode(encoding)
-        except (UnicodeDecodeError, UnicodeError):
-            continue
-        sample = text[:20000]
-        if sample:
-            printable = sum(
-                character.isprintable() or character.isspace() for character in sample
-            )
-            if printable / len(sample) < 0.82:
+        candidates = [data]
+        if truncated and encoding in ("utf-8-sig", "gb18030", "utf-16"):
+            candidates.extend(data[:-trim] for trim in (1, 2, 3) if len(data) > trim)
+        for sample_bytes in candidates:
+            try:
+                text = sample_bytes.decode(encoding)
+            except (UnicodeDecodeError, UnicodeError):
                 continue
-        return text
-    raise HTTPException(415, "无法识别文本文件编码，请转换为 UTF-8 后重新上传。")
+            sample = text[:20000]
+            if sample:
+                printable = sum(
+                    character.isprintable() or character.isspace()
+                    for character in sample
+                )
+                if printable / len(sample) < 0.82:
+                    continue
+            return text
+    raise _error(
+        415,
+        "无法识别文本文件编码，请转换为 UTF-8 后重新上传。",
+        retryable=False,
+    )
 
 
-def _read_text(path: Path) -> str:
-    return _decode_text(path.read_bytes())
+def _read_text(path: Path) -> tuple[str, str | None]:
+    limit = max(1, int(MAX_TEXT_READ_BYTES))
+    with path.open("rb") as fp:
+        raw = fp.read(limit + 1)
+    truncated = len(raw) > limit
+    if truncated:
+        raw = raw[:limit]
+    text = _decode_text(raw, truncated=truncated)
+    warning = (
+        f"文本文件较大，仅读取前 {limit} 字节用于检索索引。" if truncated else None
+    )
+    return text, warning
 
 
-def _pdf_blocks(path: Path) -> tuple[list[tuple[str, str]], str | None]:
+def _pdf_blocks(
+    path: Path, cancel: Event | None = None
+) -> tuple[list[tuple[str, str]], str | None]:
     try:
         from pypdf import PdfReader
         from pypdf.errors import PyPdfError
     except ImportError:  # pragma: no cover - declared in requirements
         return [], "PDF 解析组件不可用，未建立文字索引。"
+    started = time.monotonic()
     try:
-        reader = PdfReader(str(path))
-        if reader.is_encrypted:
-            try:
-                reader.decrypt("")
-            except (
-                ValueError,
-                TypeError,
-                RuntimeError,
-                PyPdfError,
-                NotImplementedError,
-            ):
-                raise HTTPException(415, "PDF 已加密，无法提取文字。") from None
-        blocks: list[tuple[str, str]] = []
-        total = 0
-        truncated = False
-        for number, page in enumerate(reader.pages, 1):
-            if number > MAX_PDF_PAGES:
-                truncated = True
-                break
-            try:
-                text = _clean_text(page.extract_text() or "")
-            except (
-                PyPdfError,
-                ValueError,
-                TypeError,
-                KeyError,
-                AttributeError,
-                OverflowError,
-                IndexError,
-                RecursionError,
-            ):
-                text = ""
-            if not text:
-                continue
-            if total + len(text) > MAX_INDEX_CHARS:
-                text = text[: MAX_INDEX_CHARS - total]
-                truncated = True
-            if text:
-                blocks.append((f"第 {number} 页", text))
-                total += len(text)
-            if total >= MAX_INDEX_CHARS:
-                truncated = True
-                break
-        return blocks, ("只索引了前 200 页或前 400000 个字符。" if truncated else None)
-    except HTTPException:
+        with path.open("rb") as fp:
+            reader = PdfReader(fp)
+            if reader.is_encrypted:
+                try:
+                    reader.decrypt("")
+                except (
+                    ValueError,
+                    TypeError,
+                    RuntimeError,
+                    PyPdfError,
+                    NotImplementedError,
+                ):
+                    raise _error(
+                        415,
+                        "PDF 已加密，请解除密码保护后重新上传。",
+                        retryable=False,
+                    ) from None
+            blocks: list[tuple[str, str]] = []
+            total = 0
+            truncated = False
+            timed_out = False
+            for number, page in enumerate(reader.pages, 1):
+                if cancel is not None and cancel.is_set():
+                    raise _UploadCancelled()
+                if number > MAX_PDF_PAGES:
+                    truncated = True
+                    break
+                if (time.monotonic() - started) > PARSE_TIMEOUT_SECONDS:
+                    timed_out = True
+                    break
+                try:
+                    text = _clean_text(page.extract_text() or "")
+                except (
+                    PyPdfError,
+                    ValueError,
+                    TypeError,
+                    KeyError,
+                    AttributeError,
+                    OverflowError,
+                    IndexError,
+                    RecursionError,
+                ):
+                    text = ""
+                if not text:
+                    continue
+                if total >= MAX_INDEX_CHARS:
+                    truncated = True
+                    break
+                if total + len(text) > MAX_INDEX_CHARS:
+                    text = text[: MAX_INDEX_CHARS - total]
+                    truncated = True
+                if text:
+                    blocks.append((f"第 {number} 页", text))
+                    total += len(text)
+        if timed_out:
+            return blocks, "PDF 解析超过时限，仅保留已完成页面的文字索引。"
+        return blocks, (
+            f"只索引了前 {MAX_PDF_PAGES} 页或前 {MAX_INDEX_CHARS} 个字符。"
+            if truncated
+            else None
+        )
+    except (HTTPException, _UploadCancelled):
         raise
     except (
         PyPdfError,
@@ -351,21 +893,103 @@ def _pdf_blocks(path: Path) -> tuple[list[tuple[str, str]], str | None]:
         RecursionError,
         OSError,
     ):
-        raise HTTPException(415, "无法解析该 PDF 文件。") from None
+        raise _error(
+            415,
+            "无法解析该 PDF 文件，请检查文件是否损坏并重新导出后上传。",
+            retryable=False,
+        ) from None
 
 
-def _docx_blocks(path: Path) -> tuple[list[tuple[str, str]], str | None]:
+def _parse_xml_strict(raw: bytes) -> ElementTree.Element:
+    """Parse XML while forbidding DTD and entity declarations across all encodings (incl. UTF-16)."""
+
+    def _forbid(*_args, **_kwargs):
+        raise _UnsafeXmlError("XML DTD/entity declarations are forbidden")
+
+    checker = expat.ParserCreate()
+    checker.StartDoctypeDeclHandler = _forbid
+    checker.EntityDeclHandler = _forbid
+    checker.UnparsedEntityDeclHandler = _forbid
+    checker.ExternalEntityRefHandler = _forbid
+    try:
+        checker.Parse(raw, True)
+    except expat.ExpatError as exc:
+        raise ElementTree.ParseError(str(exc)) from exc
+    return ElementTree.fromstring(raw)
+
+
+def _docx_blocks(
+    path: Path, cancel: Event | None = None
+) -> tuple[list[tuple[str, str]], str | None]:
+    xml_limit = max(1, int(MAX_DOCX_XML))
+    started = time.monotonic()
     try:
         with zipfile.ZipFile(path) as archive:
             info = archive.getinfo("word/document.xml")
-            if info.file_size > MAX_DOCX_XML:
-                return [], "文档正文过大，未建立全文索引。"
-            raw = archive.read(info)
-        root = ElementTree.fromstring(raw)
-    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, ValueError, OSError, RuntimeError, EOFError):
-        raise HTTPException(415, "无法解析该 DOCX 文档。") from None
+            if info.file_size > xml_limit:
+                raise _error(
+                    413,
+                    f"DOCX 正文展开体积超过上限（{xml_limit} 字节），请拆分文档后重试。",
+                    retryable=False,
+                )
+            buf = bytearray()
+            with archive.open(info) as stream:
+                while True:
+                    if cancel is not None and cancel.is_set():
+                        raise _UploadCancelled()
+                    if (time.monotonic() - started) > PARSE_TIMEOUT_SECONDS:
+                        raise _error(
+                            408,
+                            "DOCX 解析超时，请简化或拆分文档后重试。",
+                            retryable=True,
+                            retry_after=5,
+                        )
+                    step = min(65536, xml_limit + 1 - len(buf))
+                    chunk = stream.read(step)
+                    if not chunk:
+                        break
+                    buf.extend(chunk)
+                    if len(buf) > xml_limit:
+                        raise _error(
+                            413,
+                            f"DOCX 正文实际展开体积超过上限（{xml_limit} 字节），已中止解析，请拆分文档后重试。",
+                            retryable=False,
+                        )
+            raw = bytes(buf)
+        root = _parse_xml_strict(raw)
+    except (HTTPException, _UploadCancelled):
+        raise
+    except _UnsafeXmlError:
+        raise _error(
+            415,
+            "DOCX 包含不安全的 XML 实体声明，已拒绝解析，请另存为标准文档后重试。",
+            retryable=False,
+        ) from None
+    except (
+        zipfile.BadZipFile,
+        KeyError,
+        ElementTree.ParseError,
+        ValueError,
+        OSError,
+        RuntimeError,
+        EOFError,
+    ):
+        raise _error(
+            415,
+            "无法解析该 DOCX 文档，请确认文件未损坏并重新另存为 .docx 后上传。",
+            retryable=False,
+        ) from None
     namespace = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
     paragraphs = []
+    elements = 0
+    for _node in root.iter():
+        elements += 1
+        if elements > MAX_DOCX_ELEMENTS:
+            raise _error(
+                413,
+                f"DOCX 结构元素数量超过上限（{MAX_DOCX_ELEMENTS}），请拆分文档后重试。",
+                retryable=False,
+            )
     for paragraph in root.iter(namespace + "p"):
         text = "".join(
             node.text or "" for node in paragraph.iter(namespace + "t")
@@ -458,70 +1082,120 @@ def _index(
     target: Path,
     owner: str | None = None,
     semantic: bool = True,
+    cancel: Event | None = None,
 ) -> dict:
-    kind = "image" if fmt in _IMAGE_FORMATS else "document"
-    warning = None
-    chunks: list[dict] = []
-    chars = 0
-    embedded = False
-    if kind == "document":
-        if fmt == "pdf":
-            blocks, warning = _pdf_blocks(target)
-        elif fmt == "docx":
-            blocks, warning = _docx_blocks(target)
+    sem = _parse_semaphore()
+    if not sem.acquire(timeout=max(0.01, float(PARSE_WAIT_SECONDS))):
+        retry = max(1, int(math.ceil(PARSE_WAIT_SECONDS)))
+        raise _error(
+            429,
+            f"当前附件解析并发已满，请 {retry} 秒后重试。",
+            retryable=True,
+            retry_after=retry,
+        )
+    committed = False
+    try:
+        if cancel is not None and cancel.is_set():
+            raise _UploadCancelled()
+        kind = "image" if fmt in _IMAGE_FORMATS else "document"
+        warning = None
+        chunks: list[dict] = []
+        chars = 0
+        embedded = False
+        if kind == "image":
+            _validate_image(target)
         else:
-            text = _read_text(target)
-            blocks = [("正文", text)] if text.strip() else []
-        chunks, chars, truncated = _chunks(blocks)
-        if truncated:
-            warning = "正文较长，只索引了前 400000 个字符、400 段或 200 页。"
-        if not chunks and warning is None:
-            warning = "未提取到可检索文字，仍作为附件参考保留。"
-        try:
-            embedded = semantic and _embed_chunks(chunks)
-        except embeddings.EmbeddingError:
-            for chunk in chunks:
-                chunk.pop("embedding", None)
-    image_embedding = _embed_image(target) if semantic and kind == "image" else None
-    meta = {
-        "owner": owner,
-        "id": aid,
-        "name": name,
-        "kind": kind,
-        "format": fmt,
-        "size": size,
-        "content_type": _MEDIA[fmt],
-        "url": _url(aid),
-        "chars": chars,
-        "chunks": len(chunks),
-        "warning": warning,
-        "embedded": embedded or bool(image_embedding),
-        "embedding": image_embedding,
-        "created_at": time.time(),
-    }
-    _write_json(folder / "chunks.json", chunks)
-    _write_json(folder / "meta.json", meta)
-    return _public(meta)
+            if fmt == "pdf":
+                blocks, warning = _pdf_blocks(target, cancel=cancel)
+            elif fmt == "docx":
+                blocks, warning = _docx_blocks(target, cancel=cancel)
+            else:
+                text, warning = _read_text(target)
+                blocks = [("正文", text)] if text.strip() else []
+            if cancel is not None and cancel.is_set():
+                raise _UploadCancelled()
+            chunks, chars, truncated = _chunks(blocks)
+            if truncated and warning is None:
+                warning = (
+                    f"正文较长，只索引了前 {MAX_INDEX_CHARS} 个字符、{MAX_CHUNKS} 段或 {MAX_PDF_PAGES} 页。"
+                )
+            if not chunks and warning is None:
+                warning = "未提取到可检索文字，仍作为附件参考保留。"
+            if cancel is not None and cancel.is_set():
+                raise _UploadCancelled()
+            try:
+                embedded = semantic and _embed_chunks(chunks)
+            except embeddings.EmbeddingError:
+                for chunk in chunks:
+                    chunk.pop("embedding", None)
+        if cancel is not None and cancel.is_set():
+            raise _UploadCancelled()
+        image_embedding = _embed_image(target) if semantic and kind == "image" else None
+        meta = {
+            "owner": owner,
+            "id": aid,
+            "name": name,
+            "kind": kind,
+            "format": fmt,
+            "size": size,
+            "content_type": _MEDIA[fmt],
+            "url": _url(aid),
+            "chars": chars,
+            "chunks": len(chunks),
+            "warning": warning,
+            "embedded": embedded or bool(image_embedding),
+            "embedding": image_embedding,
+            "created_at": time.time(),
+        }
+        # Atomically transition from _INFLIGHT to _COMMITTED while writing metadata
+        # so concurrent quota checks never double-count or under-count this upload.
+        with _LOCK:
+            if cancel is not None and cancel.is_set():
+                raise _UploadCancelled()
+            _write_json(folder / "chunks.json", chunks)
+            _write_json(folder / "meta.json", meta)
+            _ensure_ledger_locked(folder.parent)
+            _INFLIGHT.pop(aid, None)
+            _COMMITTED[aid] = (owner, size)
+            committed = True
+        return _public(meta)
+    except BaseException:
+        if not committed:
+            with _LOCK:
+                _INFLIGHT.pop(aid, None)
+            _remove_dir(folder)
+        raise
+    finally:
+        sem.release()
 
 
 async def save(
-    upload: UploadFile, owner: str | None = None, semantic: bool = True
+    upload: UploadFile,
+    owner: str | None = None,
+    semantic: bool = True,
+    client_key: str = "local",
 ) -> dict:
-    cleanup()
+    await run_in_threadpool(cleanup)
+    _check_upload_rate(owner, client_key)
     name = _safe_name(upload.filename)
     ext = Path(name).suffix.lower()
     if ext not in _ALLOWED:
-        raise HTTPException(
+        raise _error(
             415,
             "暂不支持该文件类型。可上传 PNG、JPG、WEBP、GIF、PDF、DOCX、TXT、MD、CSV 或 JSON。",
+            retryable=False,
         )
+    root = directory()
     aid = uuid.uuid4().hex
-    folder = directory() / aid
-    folder.mkdir(parents=True, exist_ok=False)
-    target = folder / "source"
-    head = bytearray()
-    total = 0
+    await _check_storage_quota_async(root, owner, aid, 0, check_count=True)
+    folder = root / aid
+    cancel = Event()
+    committed = False
     try:
+        folder.mkdir(parents=True, exist_ok=False)
+        target = folder / "source"
+        head = bytearray()
+        total = 0
         with target.open("wb") as out:
             while True:
                 piece = await upload.read(1024 * 1024)
@@ -529,20 +1203,30 @@ async def save(
                     break
                 total += len(piece)
                 if total > MAX_BYTES:
-                    raise HTTPException(413, "单个附件不能超过 50 MB。")
+                    raise _error(413, too_large_message(MAX_BYTES), retryable=False)
+                await _check_storage_quota_async(
+                    root, owner, aid, total, check_count=False
+                )
                 if len(head) < 512:
                     head.extend(piece[: 512 - len(head)])
                 out.write(piece)
         if total == 0:
-            raise HTTPException(422, "附件内容为空。")
+            raise _error(422, "附件内容为空，请选择非空文件重新上传。", retryable=False)
         fmt = _format(ext, bytes(head))
-        return await run_in_threadpool(
-            _index, aid, name, fmt, total, folder, target, owner, semantic
+        result = await run_in_threadpool(
+            _index, aid, name, fmt, total, folder, target, owner, semantic, cancel
         )
-    except Exception:
-        shutil.rmtree(folder, ignore_errors=True)
+        committed = True
+        return result
+    except BaseException:
+        cancel.set()
+        _remove_dir(folder)
         raise
     finally:
+        with _LOCK:
+            _INFLIGHT.pop(aid, None)
+        if not committed:
+            _remove_dir(folder)
         await upload.close()
 
 

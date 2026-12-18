@@ -1,8 +1,20 @@
 # Optional. Dot-source from the project root. Do not commit local values.
 $env:ECG_DB = Join-Path $PSScriptRoot 'runtime/knowledge.sqlite3'
 $env:ECG_GRAPH_SCOPE = 'heartqa-local'
-# Optional: where question attachments are stored (default runtime/attachments).
+# Optional: where question attachments are stored (default runtime/attachments)
+# and resource governance caps (issue #34).
 # $env:ECG_ATTACHMENT_DIR = Join-Path $PSScriptRoot 'runtime/attachments'
+# $env:HEARTQA_ATTACHMENT_MAX_BYTES = '52428800'          # 50 MB per file
+# $env:HEARTQA_ATTACHMENT_MAX_TOTAL_BYTES = '1073741824'  # 1 GB service-wide
+# $env:HEARTQA_ATTACHMENT_MAX_USER_BYTES = '209715200'    # 200 MB per user
+# $env:HEARTQA_ATTACHMENT_MAX_GUEST_BYTES = '104857600'   # 100 MB guest pool
+# $env:HEARTQA_ATTACHMENT_MAX_USER_FILES = '40'
+# $env:HEARTQA_ATTACHMENT_MAX_GUEST_FILES = '20'
+# $env:HEARTQA_ATTACHMENT_USER_PER_MINUTE = '30'
+# $env:HEARTQA_ATTACHMENT_GUEST_PER_MINUTE = '15'
+# $env:HEARTQA_ATTACHMENT_TTL_SECONDS = '86400'           # 24 h retention
+# $env:HEARTQA_ATTACHMENT_PARSE_CONCURRENCY = '4'
+# $env:HEARTQA_ATTACHMENT_PARSE_TIMEOUT = '15'
 # Optional: WeMM multimodal embeddings for uploaded attachments.
 # Leave WEMM_API_KEY unset to keep local lexical attachment ranking.
 # $env:WEMM_API_KEY = Read-Host -MaskInput 'WeMM API key'

@@ -1,0 +1,525 @@
+"""Attachment resource limits, Zip-bomb/XXE defense, atomic quotas & cleanup tests (issue #34).
+
+Uses synthetic small payloads and low test thresholds in temporary directories,
+with zero cloud keys or external model calls.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import json
+import os
+import struct
+import subprocess
+import sys
+import threading
+import time
+import zipfile
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+from pypdf import PdfWriter
+
+from app import attachments, embeddings
+from app.main import create_app
+
+
+def _make_docx(
+    xml_body: str | bytes, *, fake_file_size: int | None = None
+) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("word/document.xml", xml_body)
+    raw = bytearray(buf.getvalue())
+    if fake_file_size is not None:
+        local_idx = raw.find(b"PK\x03\x04")
+        cd_idx = raw.find(b"PK\x01\x02")
+        assert local_idx != -1 and cd_idx != -1
+        struct.pack_into("<I", raw, local_idx + 22, fake_file_size)
+        struct.pack_into("<I", raw, cd_idx + 24, fake_file_size)
+    return bytes(raw)
+
+
+def _make_png(width: int = 8, height: int = 8) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (width, height), "navy").save(buf, "PNG")
+    return buf.getvalue()
+
+
+def _make_pdf(pages: int = 1) -> bytes:
+    writer = PdfWriter()
+    for _ in range(pages):
+        writer.add_blank_page(width=200, height=200)
+    buf = io.BytesIO()
+    writer.write(buf)
+    return buf.getvalue()
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "qa.sqlite3"))
+    monkeypatch.setenv("ECG_ATTACHMENT_DIR", str(tmp_path / "uploads"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "core")
+    for name in (
+        "NEO4J_URI",
+        "JEV_API_KEY",
+        "TYPESAFE_API_KEY",
+        "WEMM_API_KEY",
+        "LINGSHU_API_KEY",
+        "QWEN_RERANK_API_KEY",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    for name in (
+        "HEARTQA_LOGIN_PER_MINUTE",
+        "HEARTQA_REGISTER_PER_MINUTE",
+        "HEARTQA_GUEST_PER_MINUTE",
+    ):
+        monkeypatch.setenv(name, "1000")
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_USER", 1000)
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_GUEST", 1000)
+    attachments.reset_runtime_state()
+    with TestClient(create_app()) as c:
+        yield c
+    attachments.reset_runtime_state()
+
+
+def _register(client, username: str) -> dict[str, str]:
+    password = uuid4().hex
+    resp = client.post(
+        "/api/auth/register", json={"username": username, "password": password}
+    )
+    assert resp.status_code == 201
+    return {"Authorization": "Bearer " + resp.json()["access_token"]}
+
+
+def test_limits_endpoint_and_env_overrides(client):
+    resp = client.get("/api/attachments/limits")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["max_bytes"] == attachments.MAX_BYTES
+    assert body["ttl_seconds"] == attachments.TTL_SECONDS
+    assert ".pdf" in body["allowed_extensions"]
+
+    env = dict(os.environ)
+    env.update(
+        {
+            "HEARTQA_ATTACHMENT_MAX_BYTES": "12345",
+            "HEARTQA_ATTACHMENT_MAX_TOTAL_BYTES": "98765",
+            "HEARTQA_ATTACHMENT_MAX_USER_BYTES": "54321",
+            "HEARTQA_ATTACHMENT_USER_PER_MINUTE": "7",
+            "HEARTQA_ATTACHMENT_TTL_SECONDS": "600",
+        }
+    )
+    out = subprocess.check_output(
+        [
+            sys.executable,
+            "-c",
+            "import json; from app import attachments; print(json.dumps(attachments.limits()))",
+        ],
+        env=env,
+        text=True,
+    )
+    cfg = json.loads(out)
+    assert cfg["max_bytes"] == 12345
+    assert cfg["max_total_bytes"] == 98765
+    assert cfg["max_user_bytes"] == 54321
+    assert cfg["upload_per_minute_user"] == 7
+    assert cfg["ttl_seconds"] == 600
+
+
+def test_docx_zip_bomb_utf16_xxe_exact_boundary_and_element_cap(client, monkeypatch):
+    monkeypatch.setattr(attachments, "MAX_DOCX_XML", 4096)
+    monkeypatch.setattr(attachments, "MAX_DOCX_ELEMENTS", 20)
+
+    # Valid small DOCX passes and exposes expires_at.
+    small_xml = (
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        "<w:body><w:p><w:r><w:t>正常教学段落</w:t></w:r></w:p></w:body></w:document>"
+    )
+    ok = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("ok.docx", _make_docx(small_xml), "application/octet-stream")},
+    )
+    assert ok.status_code == 200
+    meta = ok.json()
+    assert meta["chunks"] == 1
+    assert meta["expires_at"] > meta["created_at"]
+
+    # Exact XML byte boundary == MAX_DOCX_XML passes without truncation.
+    prefix = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>'
+    suffix = "</w:t></w:r></w:p></w:body></w:document>"
+    exact_xml = prefix + ("B" * (4096 - len(prefix.encode()) - len(suffix.encode()))) + suffix
+    assert len(exact_xml.encode("utf-8")) == 4096
+    ok_exact = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("exact.docx", _make_docx(exact_xml), "application/octet-stream")},
+    )
+    assert ok_exact.status_code == 200
+
+    # Spoofed ZIP header claiming file_size=32 is rejected with zero orphans.
+    bomb_xml = prefix + ("A" * 20000) + suffix
+    bomb = _make_docx(bomb_xml, fake_file_size=32)
+    resp = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("bomb.docx", bomb, "application/octet-stream")},
+    )
+    assert resp.status_code in (413, 415)
+
+    # Streaming inflation beyond MAX_DOCX_XML even when header file_size <= limit -> 413.
+    read_calls: list[int] = []
+
+    class InflatingStream:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n=-1):
+            read_calls.append(n)
+            return b"X" * (n if n > 0 else 8192)
+
+    stream_payload = _make_docx(small_xml)
+    with monkeypatch.context() as patch:
+        patch.setattr(zipfile.ZipFile, "open", lambda self, info, *a, **kw: InflatingStream())
+        resp_stream = client.post(
+            "/api/attachments?semantic=false",
+            files={"file": ("stream-bomb.docx", stream_payload, "application/octet-stream")},
+        )
+    assert resp_stream.status_code == 413
+    assert sum(read_calls) <= 4097
+
+    # Element count > MAX_DOCX_ELEMENTS -> 413.
+    many_xml = (
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+        + "<w:p><w:r><w:t>x</w:t></w:r></w:p>" * 8
+        + "</w:body></w:document>"
+    )
+    resp_elems = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("elems.docx", _make_docx(many_xml), "application/octet-stream")},
+    )
+    assert resp_elems.status_code == 413
+
+    # UTF-8, UTF-16LE, and UTF-16BE DTD/ENTITY injections are all rejected at parser level (415).
+    xxe = '<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY x "boom">]><w:document><t>&x;</t></w:document>'
+    for encoding in ("utf-8", "utf-16", "utf-16-be"):
+        encoded = xxe.encode(encoding)
+        if encoding == "utf-16-be":
+            encoded = b"\xfe\xff" + encoded
+        resp_xxe = client.post(
+            "/api/attachments?semantic=false",
+            files={"file": (f"xxe-{encoding}.docx", _make_docx(encoded), "application/octet-stream")},
+        )
+        assert resp_xxe.status_code == 415
+
+    assert attachments.inflight_snapshot() == {}
+    assert len(list(attachments.directory().iterdir())) == 2
+
+
+def test_text_pdf_and_image_boundaries_with_concurrent_image_safety(client, monkeypatch):
+    monkeypatch.setattr(attachments, "MAX_TEXT_READ_BYTES", 64)
+    monkeypatch.setattr(attachments, "MAX_IMAGE_PIXELS", 100)
+    monkeypatch.setattr(attachments, "MAX_IMAGE_EDGE", 16)
+    monkeypatch.setattr(attachments, "MAX_PDF_PAGES", 2)
+
+    # Text: exact boundary (64 bytes) -> no truncation warning; > 64 bytes -> truncated warning; bad encoding -> 415.
+    r_exact_txt = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("exact.txt", b"a" * 64, "text/plain")},
+    )
+    assert r_exact_txt.status_code == 200 and r_exact_txt.json()["warning"] is None
+
+    r_long_txt = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("long.txt", ("心电图教学示例" * 40).encode("utf-8"), "text/plain")},
+    )
+    assert r_long_txt.status_code == 200 and r_long_txt.json()["warning"] is not None
+
+    r_bad_txt = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("bad.txt", b"\x80\x81\x82\x83\x84" * 7, "text/plain")},
+    )
+    assert r_bad_txt.status_code == 415
+
+    # PDF: valid small (2 pages == MAX_PDF_PAGES), over-page (3 pages), corrupt (415).
+    r_pdf_ok = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("ok.pdf", _make_pdf(2), "application/pdf")},
+    )
+    assert r_pdf_ok.status_code == 200
+
+    r_pdf_over = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("over.pdf", _make_pdf(3), "application/pdf")},
+    )
+    assert r_pdf_over.status_code == 200
+    assert "2 页" in (r_pdf_over.json()["warning"] or "")
+
+    r_pdf_bad = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("bad.pdf", b"%PDF-1.7\ncorrupted", "application/pdf")},
+    )
+    assert r_pdf_bad.status_code == 415
+
+    # Image: exact pixel cap (10x10), over pixel cap (11x10 -> 413), over edge cap (17x2 -> 413), corrupt -> 415.
+    r_img_ok = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("ok.png", _make_png(10, 10), "image/png")},
+    )
+    assert r_img_ok.status_code == 200
+    file_resp = client.get(r_img_ok.json()["url"])
+    assert file_resp.status_code == 200
+    assert "sandbox" in file_resp.headers.get("content-security-policy", "")
+
+    assert (
+        client.post(
+            "/api/attachments?semantic=false",
+            files={"file": ("big-px.png", _make_png(11, 10), "image/png")},
+        ).status_code
+        == 413
+    )
+    assert (
+        client.post(
+            "/api/attachments?semantic=false",
+            files={"file": ("big-edge.png", _make_png(17, 2), "image/png")},
+        ).status_code
+        == 413
+    )
+    assert (
+        client.post(
+            "/api/attachments?semantic=false",
+            files={"file": ("bad.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 16, "image/png")},
+        ).status_code
+        == 415
+    )
+
+    # Concurrent image validation must never leave Image.MAX_IMAGE_PIXELS mutated to None
+    # and must consistently return 413 for oversized images.
+    orig_limit = Image.MAX_IMAGE_PIXELS
+    small_path = attachments.directory() / "probe_small.png"
+    big_path = attachments.directory() / "probe_big.png"
+    small_path.write_bytes(_make_png(8, 8))
+    big_path.write_bytes(_make_png(12, 12))
+    barrier = threading.Barrier(4)
+    outcomes: list[int] = []
+
+    def validate_worker(target):
+        barrier.wait()
+        try:
+            attachments._validate_image(target)
+            outcomes.append(200)
+        except Exception as exc:
+            outcomes.append(getattr(exc, "status_code", 500))
+
+    threads = [
+        threading.Thread(target=validate_worker, args=(small_path if i % 2 == 0 else big_path,))
+        for i in range(4)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=5)
+    small_path.unlink(missing_ok=True)
+    big_path.unlink(missing_ok=True)
+    assert Image.MAX_IMAGE_PIXELS == orig_limit
+    assert sorted(outcomes) == [200, 200, 413, 413]
+
+
+def test_cancelled_read_and_parse_release_slots_and_block_qa_and_embeddings(
+    client, monkeypatch
+):
+    embed_calls = []
+    monkeypatch.setattr(embeddings, "enabled", lambda: True)
+    monkeypatch.setattr(embeddings, "embed_texts", lambda *a, **kw: embed_calls.append(1))
+    monkeypatch.setattr(embeddings, "embed_image", lambda *a, **kw: embed_calls.append(1))
+
+    # Rejected upload never calls embeddings and cannot enter QA/stream/compare.
+    bad = client.post(
+        "/api/attachments?semantic=true",
+        files={"file": ("bad.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 16, "image/png")},
+    )
+    assert bad.status_code == 415
+    assert embed_calls == []
+    fake_id = uuid4().hex
+    assert client.post("/api/qa", json={"question": "P波是什么？", "attachments": [fake_id]}).status_code == 404
+    assert client.post("/api/qa/stream", json={"question": "P波是什么？", "attachments": [fake_id]}).status_code == 404
+    assert client.post("/api/qa/compare", json={"question": "P波是什么？", "attachments": [fake_id]}).status_code == 404
+
+    # Mid-read cancellation cleans temp dir and inflight quota.
+    class CancellingUpload:
+        filename = "midway.txt"
+
+        def __init__(self):
+            self.calls = 0
+            self.closed = False
+
+        async def read(self, size: int = -1) -> bytes:
+            self.calls += 1
+            if self.calls == 1:
+                return b"first-chunk-"
+            raise asyncio.CancelledError()
+
+        async def close(self):
+            self.closed = True
+
+    upload = CancellingUpload()
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(attachments.save(upload, owner="alice", semantic=True))
+    assert upload.closed is True
+    assert attachments.inflight_snapshot() == {}
+    assert list(attachments.directory().iterdir()) == []
+    assert embed_calls == []
+
+    # Parse-stage cooperative cancellation skips metadata write, embeddings, and frees slot.
+    monkeypatch.setattr(attachments, "MAX_PARSE_CONCURRENCY", 1)
+    attachments.reset_runtime_state()
+    cancel = threading.Event()
+    cancel.set()
+    folder = attachments.directory() / uuid4().hex
+    folder.mkdir()
+    src = folder / "source"
+    src.write_bytes(b"hello")
+    with pytest.raises(attachments._UploadCancelled):
+        attachments._index(folder.name, "a.txt", "text", 5, folder, src, "alice", True, cancel)
+    assert not folder.exists()
+    assert embed_calls == []
+    # Parse slot was released -> next upload succeeds.
+    monkeypatch.setattr(embeddings, "enabled", lambda: False)
+    after = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("after.txt", b"ok", "text/plain")},
+    )
+    assert after.status_code == 200
+
+
+def test_concurrent_quota_no_toctou_idempotent_delete_and_rate_limit(client, monkeypatch):
+    alice = _register(client, "alice")
+    bob = _register(client, "bob")
+
+    monkeypatch.setattr(attachments, "MAX_USER_BYTES", 100)
+    monkeypatch.setattr(attachments, "MAX_TOTAL_BYTES", 140)
+    monkeypatch.setattr(attachments, "MAX_USER_FILES", 2)
+
+    # Concurrent uploads from Alice (two 60B files -> 120B > 100B): at most 1 may succeed.
+    barrier = threading.Barrier(2)
+    statuses: list[int] = []
+
+    def upload_60():
+        barrier.wait()
+        r = client.post(
+            "/api/attachments?semantic=false",
+            headers=alice,
+            files={"file": ("c.txt", b"a" * 60, "text/plain")},
+        )
+        statuses.append(r.status_code)
+
+    threads = [threading.Thread(target=upload_60) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=5)
+    assert sorted(statuses) == [200, 413]
+
+    # Bob is isolated and can upload 60B (total 120 <= 140), but a second 30B hits global 140B.
+    b1 = client.post(
+        "/api/attachments?semantic=false",
+        headers=bob,
+        files={"file": ("b1.txt", b"b" * 60, "text/plain")},
+    )
+    assert b1.status_code == 200
+    b2 = client.post(
+        "/api/attachments?semantic=false",
+        headers=bob,
+        files={"file": ("b2.txt", b"b" * 30, "text/plain")},
+    )
+    assert b2.status_code == 413
+
+    # Cross-account delete returns 404; owner delete is idempotent across repeated calls.
+    bid = b1.json()["id"]
+    assert client.delete(f"/api/attachments/{bid}", headers=alice).status_code == 404
+    assert client.delete(f"/api/attachments/{bid}", headers=bob).json() == {"ok": True}
+    assert client.delete(f"/api/attachments/{bid}", headers=bob).json() == {"ok": True}
+
+    # Upload rate limit returns 429 with Retry-After and X-HeartQA-Retryable: true.
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_USER", 1)
+    attachments.reset_runtime_state()
+    assert (
+        client.post(
+            "/api/attachments?semantic=false",
+            headers=alice,
+            files={"file": ("r1.txt", b"ok", "text/plain")},
+        ).status_code
+        == 200
+    )
+    limited = client.post(
+        "/api/attachments?semantic=false",
+        headers=alice,
+        files={"file": ("r2.txt", b"ok", "text/plain")},
+    )
+    assert limited.status_code == 429
+    assert int(limited.headers["retry-after"]) >= 1
+    assert limited.headers["x-heartqa-retryable"] == "true"
+
+
+def test_ttl_enforcement_round_robin_cleanup_and_orphan_grace(client, monkeypatch):
+    monkeypatch.setattr(attachments, "TTL_SECONDS", 60)
+    monkeypatch.setattr(attachments, "ORPHAN_GRACE_SECONDS", 3600)
+    monkeypatch.setattr(attachments, "CLEANUP_INTERVAL_SECONDS", 300.0)
+    root = attachments.directory()
+
+    # 1) Seed 33 live directories (prefixed '0000...') + 5 expired directories ('ffff...').
+    for i in range(33):
+        aid = f"{i:032x}"
+        d = root / aid
+        d.mkdir()
+        (d / "source").write_bytes(b"live")
+        (d / "chunks.json").write_text("[]", "utf-8")
+        (d / "meta.json").write_text(
+            json.dumps({"id": aid, "owner": None, "size": 4, "created_at": time.time()}),
+            "utf-8",
+        )
+    expired_ids = []
+    for i in range(5):
+        aid = f"ffff{i:028x}"
+        expired_ids.append(aid)
+        d = root / aid
+        d.mkdir()
+        (d / "source").write_bytes(b"old-data")
+        (d / "chunks.json").write_text("[]", "utf-8")
+        (d / "meta.json").write_text(
+            json.dumps({"id": aid, "owner": None, "size": 8, "created_at": time.time() - 3600}),
+            "utf-8",
+        )
+
+    # Even while throttled cleanup hasn't reached an expired ID, lazy TTL enforcement
+    # blocks direct read, download and QA usage immediately (404).
+    probe_expired = expired_ids[0]
+    assert client.get(f"/api/attachments/{probe_expired}").status_code == 404
+    assert client.post("/api/qa", json={"question": "P波是什么？", "attachments": [probe_expired]}).status_code == 404
+
+    # Round-robin cursor advances past the 33 live directories instead of starving expired ones.
+    pass1 = attachments.cleanup(force=True, batch_size=32)
+    pass2 = attachments.cleanup(force=True, batch_size=32)
+    assert pass1["scanned"] == 32
+    assert pass2["removed"] >= 4
+    for aid in expired_ids:
+        assert not (root / aid).exists()
+    # Second cleanup pass is idempotent with 0 removals.
+    pass3 = attachments.cleanup(force=True, batch_size=0)
+    assert pass3["removed"] == 0
+
+    # 2) Orphan directory without meta.json past ORPHAN_GRACE_SECONDS (7200s) is removed
+    # even when TTL_SECONDS is still 86400s.
+    monkeypatch.setattr(attachments, "TTL_SECONDS", 86400)
+    orphan = root / uuid4().hex
+    orphan.mkdir()
+    (orphan / "source").write_bytes(b"partial")
+    old_ts = time.time() - 7200
+    os.utime(orphan, (old_ts, old_ts))
+    cleaned = attachments.cleanup(force=True, batch_size=0)
+    assert cleaned["removed"] == 1
+    assert not orphan.exists()
