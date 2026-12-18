@@ -6,7 +6,7 @@
 
 - 仅服务端环境变量 `HEARTQA_EVIDENCE_QUALIFY` 的值**恰好**为小写 `shadow` 时启用；未设置、`1`、`Shadow`、`enforce` 或带空格的值都与未启用相同。`shadow_enabled()` 每次调用都读当前 `os.environ`，不缓存进程级开关；回退只需取消该变量。开关关闭时 `retrieve` 不新增 DB 读取，trace 中也没有 `qualification_shadow` / `qualification_shadow_summary`。
 - 位置在 `retrieve` 取得 `candidates, ranking, paths = pool.cards, pool.ranking, pool.paths` 之后、旧的 `if plan:` 链式分支和普通属性过滤之前。传入的 `candidates` 仍是原列表、原顺序；调用后不切片、不重排、不改任何 card。旧过滤随后照常运行，最终 `status`、`claims`、`citations`、`subanswers` 与关闭时一致（只差耗时和新增 trace 字段）。
-- 在同一个 `with store.database() as db` 里额外读一次撤稿/取代修订的 passage id；`articles`、`catalogue`、`evidence` 复用 `store.snapshot(db)` 已取得的已发布投影，不再调用 `store.snapshot`，不访问图谱/向量/模型/网关，也不发网络请求。`applied=false`、`calls=0`。
+- 在同一个 `with store.database() as db` 里额外读一次撤稿/取代修订的 passage id（这次读取本身也在本地异常隔离内；失败写 `status=error`、`stage=retired` 的脱敏记录并跳过影子，旧回答不变）；`articles`、`catalogue`、`evidence` 复用 `store.snapshot(db)` 已取得的已发布投影，不再调用 `store.snapshot`，不访问图谱/向量/模型/网关，也不发网络请求。`applied=false`、`calls=0`。
 - 每个子问的绑定 ID 来自 `workflow.prepare` 写入 `role_plan["subquestion_id"] = index + 1` 的既有 1-based 编号（与 `claim["subquestion_id"]`、#18 `plan_contract` 的 `subquestion_ids` 一致）。缺少该 ID 时不做猜测：记录 `status=skipped`、`stage=binding`、`reason=missing_subquestion_id`。
 - `workflow._answer` 在 `plan_contract` 之后附加根级 `trace.qualification_shadow_summary`；单子问的细记录在根 `trace.qualification_shadow`，多子问的细记录在各 `subanswers[].trace.qualification_shadow`。
 
@@ -78,7 +78,7 @@
 | `stage_counts` | 逐阶段损失：`not_evaluated`（跳过/错误/缺失，`evaluated` 之外）+ 已评估子问的 `target_error`（`target` 不在旧检索 `trace.entities` 中）、`candidate_missing`（无候选实体含 `target`）、`qualification_rejected`（有候选但无人 eligible）、`citation_omission`（有 eligible 但未被最终 claims 引用）、`covered`。合计 = `denominator` |
 | `comparison` | 汇总各子问 `comparison` 的 `denominator`/`legacy_eligible`/`shadow_eligible`/`both_eligible`/`changed`/`unchanged`，并给 `changed_ids` |
 | `target_consistent` | 目标一致子集（`record.target ∈ trace.entities`）的分母：`denominator` 子问数、`candidate_denominator` 候选数；`qualification_changed`、`newly_eligible`、`newly_rejected`、`unchanged` 只在这一子集上统计 |
-| `citation` | 已评估子问的 `eligible` 候选数、进入最终 `claims[].citations`/`citation_ids` 的 `cited` 数、`omitted = eligible - cited` |
+| `citation` | 仅对 `status=ok` 且目标一致（`target_consistent`）的子问统计：这些子问的 `eligible` 候选数、进入最终 `claims[].citations`/`citation_ids` 的 `cited` 数、`omitted = eligible - cited`；`skipped`、`error` 与 `target_error` 子问不计入 |
 | `subquestions[]` | 每子问的 `subquestion_id`、`status`、`mapping`、`stage`、`candidate_count`、`eligible`、`cited_eligible`、`citation_omitted`、`qualification_changed`（跳过/错误只留状态与原因） |
 
 `target_consistent` 用旧检索实际交给回答路径的 `trace.entities` 作“目标一致”的基线，不拿影子自己的 `target` 自证；`qualification_changed` 的分母是目标一致子集内的候选 verdict 数，并单列 `candidate_denominator`。`_answer` 末尾只在已有任一 `qualification_shadow` 记录时附加汇总；安全分流、澄清等未到检索的响应没有该字段。
@@ -94,7 +94,7 @@
 ## 脱敏与异常隔离
 
 - 公开 record 不含原问题文本、证据 `summary`/`quote`、`detail`、alias surface 或异常 message；只留 `question_sha256`、id、计数、字节跨度与理由码。`span` 不含 `quote`。测试递归检查 `question/text/quote/detail/surface/normalized/answer` 这些键不存在，并在 JSON 中检查题面和合成证据文本不出现。
-- 所有阶段异常都被本地捕获并降级为 `status=error` record，旧回答照常返回：`stage` 为 `mapping`/`snapshot`/`qualify`/`record`/`retrieve`/`aggregate`，`reason` 只是异常类名，`reason_code` 为有限分类（`invalid_input` / `unexpected_error`）；不复制异常字符串。`aggregate` 或 `shadow_record` 抛出也不改变旧 `status`、`claims`、`citations`、`subanswers`。
+- 所有阶段异常都被本地捕获并降级为 `status=error` record，旧回答照常返回：`stage` 为 `retired`（读取撤稿修订失败；此时不再调用 `shadow_record`，影子记录直接是 `stage=retired` 的错误）/`mapping`/`snapshot`/`qualify`/`record`/`retrieve`/`aggregate`，`reason` 只是异常类名，`reason_code` 为有限分类（`invalid_input` / `unexpected_error`）；不复制异常字符串。`retired_candidate_ids`、`aggregate` 或 `shadow_record` 抛出也不改变旧 `status`、`claims`、`citations`、`subanswers`。
 - `trace.qualification_shadow_summary` 会把错误数放进 `error_reason_counts`，把 `evaluated` 计入分母口径；不会把错误候选当成 eligible。
 
 ## 复现与边界

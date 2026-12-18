@@ -797,6 +797,40 @@ def test_retrieve_wrapper_exception_is_isolated(synthetic_db, monkeypatch):
     assert "secret" not in json.dumps(record, ensure_ascii=False)
 
 
+def test_retired_candidate_read_failure_is_isolated(core_db, monkeypatch):
+    baseline = _ask("P波是什么？")
+    monkeypatch.setenv(adapter.ENV, "shadow")
+
+    def boom(connection):
+        raise RuntimeError("secret retired")
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("shadow must skip shadow_record after retired failure")
+
+    monkeypatch.setattr(adapter, "retired_candidate_ids", boom)
+    monkeypatch.setattr(adapter, "shadow_record", forbidden)
+    result = _ask("P波是什么？")
+
+    assert _without_shadow(result) == _without_shadow(baseline)
+    record = result["trace"]["qualification_shadow"]
+    assert record["status"] == "error"
+    assert record["stage"] == "retired"
+    assert record["reason"] == "RuntimeError"
+    assert record["reason_code"] == "unexpected_error"
+    assert record["question_sha256"] in {
+        _sha("P波是什么？"),
+        _sha("P波是什么"),
+    }
+    assert "verdicts" not in record
+    blob = json.dumps(record, ensure_ascii=False)
+    assert "secret" not in blob and "P波" not in blob
+    aggregate = result["trace"]["qualification_shadow_summary"]
+    assert aggregate["status_counts"] == {"error": 1}
+    assert aggregate["error_reason_counts"] == {"RuntimeError": 1}
+    assert aggregate["evaluated"] == 0
+    assert aggregate["stage_counts"] == {"not_evaluated": 1}
+
+
 def test_loss_summary_uses_clear_stages_and_target_consistent_denominator():
     rows = [
         {"target_ok": False, "candidate": False, "qualified": False, "cited": False},

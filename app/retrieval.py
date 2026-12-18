@@ -72,13 +72,21 @@ def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, p
 def retrieve(q, recall, trace):
     if q._plan:
         q = q.model_copy(update={"question": q._plan["query"]})
+    shadow_on = qualification_adapter.shadow_enabled()
+    retired: frozenset[str] = frozenset()
+    retired_error = None
     with store.database() as db:
         articles, catalogue, evidence, vocabulary = store.snapshot(db)
-        retired = (
-            qualification_adapter.retired_candidate_ids(db)
-            if qualification_adapter.shadow_enabled()
-            else frozenset()
-        )
+        if shadow_on:
+            try:
+                retired = qualification_adapter.retired_candidate_ids(db)
+            except Exception as exc:  # noqa: BLE001 - shadow must not break answer
+                retired_error = qualification_adapter.failure_record(
+                    "retired",
+                    exc,
+                    subquestion_id=q._plan.get("subquestion_id"),
+                    question=q.question,
+                )
     query = parse(q, catalogue, evidence, vocabulary)
     if isinstance(query, Gap):
         return query
@@ -104,26 +112,29 @@ def retrieve(q, recall, trace):
     # Issue #19: default-off, read-only qualification of the same ordered
     # candidate snapshot, before the legacy filter starts.  The candidate
     # list, its order and every legacy decision below stay untouched.
-    if qualification_adapter.shadow_enabled():
-        try:
-            trace["qualification_shadow"] = qualification_adapter.shadow_record(
-                query,
-                q.question,
-                candidates,
-                articles=articles,
-                catalogue=catalogue,
-                evidence=evidence,
-                withdrawn=retired,
-                subquestion_id=q._plan.get("subquestion_id"),
-                budget=budget,
-            )
-        except Exception as exc:  # noqa: BLE001 - must not change the answer
-            trace["qualification_shadow"] = qualification_adapter.failure_record(
-                "retrieve",
-                exc,
-                subquestion_id=q._plan.get("subquestion_id"),
-                question=q.question,
-            )
+    if shadow_on:
+        if retired_error is not None:
+            trace["qualification_shadow"] = retired_error
+        else:
+            try:
+                trace["qualification_shadow"] = qualification_adapter.shadow_record(
+                    query,
+                    q.question,
+                    candidates,
+                    articles=articles,
+                    catalogue=catalogue,
+                    evidence=evidence,
+                    withdrawn=retired,
+                    subquestion_id=q._plan.get("subquestion_id"),
+                    budget=budget,
+                )
+            except Exception as exc:  # noqa: BLE001 - must not change the answer
+                trace["qualification_shadow"] = qualification_adapter.failure_record(
+                    "retrieve",
+                    exc,
+                    subquestion_id=q._plan.get("subquestion_id"),
+                    question=q.question,
+                )
 
     if plan:
         expansion = trace.get("expansion", {})
