@@ -313,6 +313,216 @@ def call_totals(items):
     }
 
 
+SUBQUESTION_REVIEW_ENV = "HEARTQA_SUBQUESTION_REVIEW"
+
+
+def subquestion_review_shadow_enabled():
+    """Only the exact ``shadow`` value opts into the #11 trace-only view."""
+
+    return os.getenv(SUBQUESTION_REVIEW_ENV) == "shadow"
+
+
+def _subquestion_shadow_record(part, index, question, evidence, cards):
+    """Project one assembled subanswer into the issue #11 plain record."""
+    trace = part.get("trace") or {}
+    filter_rows = (trace.get("filter") or {}).get("candidates") or ()
+    candidate_order = []
+    seen = set()
+
+    def remember(candidate_id):
+        if candidate_id is None:
+            return
+        candidate_id = str(candidate_id)
+        if candidate_id not in seen:
+            seen.add(candidate_id)
+            candidate_order.append(candidate_id)
+
+    for row in filter_rows:
+        if isinstance(row, dict):
+            remember(row.get("id"))
+    for candidate_id in trace.get("selected_ids") or ():
+        remember(candidate_id)
+    for edge in trace.get("paths") or ():
+        if isinstance(edge, dict):
+            remember(edge.get("support"))
+
+    claims = []
+    direct = set()
+    for claim in part.get("claims") or ():
+        if not isinstance(claim, dict):
+            continue
+        cited = [str(candidate_id) for candidate_id in (claim.get("citations") or ())]
+        direct.update(cited)
+        item = {"text": claim.get("text") or "", "citations": cited}
+        if "subquestion_id" in claim:
+            item["subquestion_id"] = claim["subquestion_id"]
+        claims.append(item)
+
+    paths = []
+    support = set()
+    for edge in trace.get("paths") or ():
+        if not isinstance(edge, dict):
+            continue
+        if edge.get("from") is None or edge.get("to") is None:
+            continue
+        row = {"from": str(edge["from"]), "to": str(edge["to"])}
+        if edge.get("support") is not None:
+            row["support"] = str(edge["support"])
+            support.add(row["support"])
+        paths.append(row)
+
+    # #8 currently only publishes reviewable ids in its own shadow trace.
+    # Read them when present; never run qualification from here.
+    reviewable = set()
+    qualification = trace.get("qualification_shadow")
+    if isinstance(qualification, dict) and qualification.get("status") == "ok":
+        reviewable = {
+            str(candidate_id) for candidate_id in qualification.get("reviewable_ids") or ()
+        }
+        for verdict in qualification.get("verdicts") or ():
+            if isinstance(verdict, dict) and verdict.get("reviewable"):
+                reviewable.add(str(verdict.get("candidate_id")))
+
+    candidates = []
+    for candidate_id in candidate_order:
+        info = evidence.get(candidate_id) if isinstance(evidence, dict) else None
+        card = cards.get(candidate_id) if isinstance(cards, dict) else None
+        info = info if isinstance(info, dict) else {}
+        card = card if isinstance(card, dict) else {}
+        source_row = next(
+            (
+                row
+                for row in filter_rows
+                if isinstance(row, dict) and str(row.get("id")) == candidate_id
+            ),
+            {},
+        )
+        entities = info.get("entities") or source_row.get("entities") or ()
+        candidates.append(
+            {
+                "id": candidate_id,
+                "revision": info.get("revision") or card.get("revision"),
+                "summary": info.get("summary") or card.get("summary") or "",
+                "entities": [str(entity) for entity in entities],
+                "role": (
+                    "direct"
+                    if candidate_id in direct
+                    else "support"
+                    if candidate_id in support
+                    else "background"
+                ),
+                "reviewable": candidate_id in reviewable,
+            }
+        )
+
+    target_entities = [
+        str(entity)
+        for entity in (trace.get("target_entities") or trace.get("entities") or ())
+    ]
+    excluded_entities = [
+        str(mention.get("entity_id"))
+        for mention in (trace.get("roles") or ())
+        if isinstance(mention, dict)
+        and mention.get("role") == "excluded"
+        and mention.get("entity_id") is not None
+    ]
+    required_entities = (
+        target_entities
+        if trace.get("intent") == "comparison" and len(target_entities) > 1
+        else []
+    )
+    # The legacy chain trace exposes the proof edges, not the plan's node
+    # sequence.  Each proven edge is therefore its own required path.
+    required_paths = (
+        [[edge["from"], edge["to"]] for edge in paths if "support" in edge]
+        if trace.get("chain") and paths
+        else []
+    )
+
+    depends = trace.get("depends_on")
+    if depends is None:
+        depends_on = []
+    elif isinstance(depends, (list, tuple, set)):
+        depends_on = [str(item) for item in depends]
+    else:
+        depends_on = [str(depends)]
+
+    reason = part.get("reason")
+    if reason is None and part.get("status") != "answered":
+        reason = trace.get("gap") or trace.get("reason")
+        if not reason:
+            reason = str(part.get("answer") or "").strip()[:200] or None
+
+    return {
+        "id": str(part.get("id") or index),
+        "question": part.get("question") or (question if index == 1 else ""),
+        "required": part.get("required", True),
+        "status": part.get("status") or ("answered" if claims else "insufficient"),
+        "reason": reason,
+        "target_entities": target_entities,
+        "excluded_entities": excluded_entities,
+        "required_entities": required_entities,
+        "required_paths": required_paths,
+        "candidates": candidates,
+        "claims": claims,
+        "paths": paths,
+        "depends_on": depends_on,
+        "reference_failed": bool(trace.get("reference_failed")),
+    }
+
+
+def subquestion_review_shadow(q, result, *, evidence, active_ids):
+    """Build the opt-in, trace-only #11 subquestion review view.
+
+    No model call is made: every subquestion is reviewed with decision=None,
+    so a reviewable conflict is recorded as ``not_called`` rather than
+    applied.  The view reuses the assembled claims, citation cards, support
+    paths and the request's existing citation budget.  Callers only attach
+    the returned dict to ``trace``; the answer itself is never touched.
+    """
+
+    from . import subquestion_review as review
+
+    rows = result.get("subanswers")
+    if not isinstance(rows, list) or not rows:
+        rows = [result]
+    cards = {
+        str(card.get("id")): card
+        for card in result.get("citations") or ()
+        if isinstance(card, dict) and card.get("id") is not None
+    }
+    records = [
+        _subquestion_shadow_record(part, index, q.question, evidence, cards)
+        for index, part in enumerate(rows, 1)
+    ]
+    aggregated = review.review_subquestions(
+        records,
+        None,
+        enabled=True,
+        active_ids=active_ids,
+        citation_budget=q.limit,
+    )
+    reviewable_requests = sum(
+        1
+        for part in aggregated.get("subanswers") or ()
+        if (part.get("review") or {}).get("status") == "not_called"
+    )
+    return {
+        "mode": "shadow",
+        "status": "ok",
+        "applied": False,
+        "citation_budget": q.limit,
+        "coverage": aggregated["coverage"],
+        "extra_requests": aggregated["extra_requests"],
+        "reviewable_requests": reviewable_requests,
+        "terminal_signature": review.terminal_signature(aggregated),
+        "projected_status": aggregated["status"],
+        "actual_status": result.get("status"),
+        "subanswers": aggregated["subanswers"],
+        "review": aggregated,
+    }
+
+
 def assemble(q, parts, start):
     # A later retrieval can outlive an earlier revision. Check once more at assembly.
     with store.database() as db:

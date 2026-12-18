@@ -3,6 +3,8 @@
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
+from contextvars import copy_context
 from dataclasses import dataclass
 from time import perf_counter
 from typing import TypedDict
@@ -17,6 +19,7 @@ from . import (
     chain,
     entity_roles,
     jev,
+    model_budget,
     observability,
     qa,
     references,
@@ -56,6 +59,7 @@ class State(TypedDict, total=False):
     plans: list[dict]
     planner: dict
     planning_audit: dict
+    contract_shadow: dict
     previous: list[str]
     parts: list[dict]
     current: Question
@@ -172,7 +176,17 @@ def plan(s: State, runtime: Runtime[Services]):
 
         _, log = review(q, units, plans, catalogue, ambiguous_units)
         audit = {k: log[k] for k in ("version", "status", "reason", "calls", "elapsed_ms")}
-    return {
+    contract_shadow = None
+    if os.getenv("HEARTQA_PLAN_CONTRACT") == "shadow":
+        from . import plan_adapter
+
+        contract_shadow = plan_adapter.build_shadow(
+            q.question,
+            catalogue,
+            units,
+            [list(item.get("targets") or []) for item in plans],
+        )
+    update = {
         "units": units,
         "plans": plans,
         "planner": planner,
@@ -182,6 +196,9 @@ def plan(s: State, runtime: Runtime[Services]):
         "previous": [],
         "parts": [],
     }
+    if contract_shadow is not None:
+        update["contract_shadow"] = contract_shadow
+    return update
 
 
 def _prepare_unit(q, units, catalogue, plans, planner, ambiguous_units, index, previous, parts):
@@ -332,14 +349,25 @@ def prepare(s: State, runtime: Runtime[Services]):
     )
 
 def retrieve(s: State, runtime: Runtime[Services]):
-    return {
-        "result": qa._answer_one(
-            s["current"],
-            runtime.context.recall,
-            reviewer=runtime.context.reviewer,
-            compound=len(s["units"]) > 1,
-        )
-    }
+    with _bind_subquestion(s["current"], len(s.get("parts", []))):
+        return {
+            "result": qa._answer_one(
+                s["current"],
+                runtime.context.recall,
+                reviewer=runtime.context.reviewer,
+                compound=len(s["units"]) > 1,
+            )
+        }
+
+
+def _bind_subquestion(current, index):
+    """Scope one subquestion so equal payloads across subquestions never reuse."""
+    ledger = model_budget.current()
+    if ledger is None:
+        return nullcontext()
+    return ledger.bind(
+        subquestion={"index": index, "text": current.question}
+    )
 
 
 def _needs_retry(question, result):
@@ -364,7 +392,7 @@ def next_retrieval(s: State):
     return "retry" if _needs_retry(s["question"], s["result"]) else "collect"
 
 
-def _retry_result(current, original, compound, recall, reviewer):
+def _retry_result(current, original, compound, recall, reviewer, index):
     first = original["trace"]["selected"]
     decision = original["trace"]["decision"]
     jev = decision["provider"] == "jev"
@@ -373,12 +401,13 @@ def _retry_result(current, original, compound, recall, reviewer):
         update={"mode": other, "decision": "jev" if jev else "local"}
     )
     try:
-        candidate = qa._answer_one(
-            second,
-            recall,
-            reviewer=reviewer,
-            compound=compound,
-        )
+        with _bind_subquestion(current, index):
+            candidate = qa._answer_one(
+                second,
+                recall,
+                reviewer=reviewer,
+                compound=compound,
+            )
     except HTTPException as exc:
         if other not in {"sag", "hybrid"} or not isinstance(
             exc.__cause__, GraphUnavailable
@@ -421,6 +450,7 @@ def retry(s: State, runtime: Runtime[Services]):
             len(s["units"]) > 1,
             runtime.context.recall,
             runtime.context.reviewer,
+            len(s.get("parts", [])),
         )
     }
 
@@ -436,6 +466,13 @@ def _attach_plan_trace(item, role_plan, planner):
         item["trace"].update(
             depends_on=role_plan["depends_on"], reference=role_plan["reference"]
         )
+    if qa.subquestion_review_shadow_enabled():
+        # Record only what the legacy planner already resolved.  The #11
+        # shadow view reads these fields; the answer path never does.
+        if role_plan.get("missing_context"):
+            item["trace"]["reference_failed"] = True
+        if role_plan.get("antecedent") is not None and not role_plan.get("depends_on"):
+            item["trace"]["depends_on"] = int(role_plan["antecedent"]) + 1
 
 
 def _merge_part(parts, units, current, explicit, result, context_sources=None):
@@ -542,10 +579,11 @@ def stage_units(units, catalogue, plans=None):
     return stages
 
 
-def _run_unit(current, recall, reviewer):
-    result = qa._answer_one(current, recall, reviewer=reviewer, compound=True)
+def _run_unit(current, recall, reviewer, index):
+    with _bind_subquestion(current, index):
+        result = qa._answer_one(current, recall, reviewer=reviewer, compound=True)
     if _needs_retry(current, result):
-        result = _retry_result(current, result, True, recall, reviewer)
+        result = _retry_result(current, result, True, recall, reviewer, index)
     return result
 
 
@@ -591,11 +629,22 @@ def batch(s: State, runtime: Runtime[Services]):
                 slots.append(None)
         if len(jobs) == 1:
             slot, (item, current) = next(iter(jobs.items()))
-            slots[slot] = (item, _run_unit(current, recall, reviewer))
+            slots[slot] = (item, _run_unit(current, recall, reviewer, stage[slot]))
         elif jobs:
             with ThreadPoolExecutor(max_workers=min(len(jobs), 4)) as pool:
+                # Workers start with an empty context.  Copy the parent context
+                # per job so the request ledger, its per-subquestion binding,
+                # the retrieval experiment and the request budget all reach the
+                # parallel calls without sharing one mutable Context object.
                 futures = {
-                    slot: pool.submit(_run_unit, current, recall, reviewer)
+                    slot: pool.submit(
+                        copy_context().run,
+                        _run_unit,
+                        current,
+                        recall,
+                        reviewer,
+                        stage[slot],
+                    )
                     for slot, (item, current) in jobs.items()
                 }
                 for slot, future in futures.items():
@@ -610,7 +659,7 @@ def batch(s: State, runtime: Runtime[Services]):
                 )
                 if initial_limits[position] != allowed:
                     current = item["current"].model_copy(update={"limit": allowed})
-                    result = _run_unit(current, recall, reviewer)
+                    result = _run_unit(current, recall, reviewer, stage[position])
                     slots[position] = (item, result)
             # Only finalized claims count. Probe results replaced above and
             # cards already used by earlier subquestions take no new slot.
@@ -688,11 +737,27 @@ class UnboundReference(ValueError):
 
 
 def answer(q, recall: Recall, observer=None, *, offline_plan=None):
+    with model_budget.answer_ledger(q) as ledger:
+        if ledger is not None:
+            guard = boundary(q.question)
+            if guard and guard[0] in {"urgent", "clinical"}:
+                ledger.block("safety_blocked")
+                ledger.record_refusal("safety_blocked")
+        result = _answer(q, recall, observer, offline_plan=offline_plan)
+        if ledger is not None:
+            result["trace"]["model_budget"] = ledger.snapshot()
+    if ledger is not None:
+        ledger.attach(observer)
+    return result
+
+
+def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
     start = perf_counter()
+    guard = boundary(q.question)
     references = None
     attachment_meta = {}
     attachment_ms = None
-    if q.attachments and not boundary(q.question):
+    if q.attachments and not guard:
         attachment_start = perf_counter()
         references, attachment_meta = attachments.references_report(
             q.attachments,
@@ -727,6 +792,21 @@ def answer(q, recall: Recall, observer=None, *, offline_plan=None):
     if audit := state.get("planning_audit"):
         result["trace"]["semantic_planning"] = audit
         result["trace"].setdefault("retrieval_api_calls", {})["jev_planning"] = audit["calls"]
+    if state.get("contract_shadow") is not None:
+        from . import plan_adapter
+
+        try:
+            result["trace"]["plan_contract"] = plan_adapter.trace_shadow(
+                state["contract_shadow"], result, state.get("catalogue") or {}
+            )
+        except Exception as exc:  # the shadow must never break an answer
+            result["trace"]["plan_contract"] = {
+                "mode": "shadow",
+                "status": "error",
+                "stage": "trace",
+                "reason": type(exc).__name__,
+                "detail": str(exc)[:240],
+            }
     if references is not None:
         result["references"] = references
         result["trace"]["attachments"] = {
@@ -741,4 +821,34 @@ def answer(q, recall: Recall, observer=None, *, offline_plan=None):
         nodes=state.get("nodes", []),
         elapsed_ms=round((perf_counter() - start) * 1000, 2),
     )
+    if qa.subquestion_review_shadow_enabled():
+        if guard and guard[0] in {"urgent", "clinical"}:
+            # The screen node deliberately ends the graph before planning or
+            # retrieval.  The #11 shadow must not reopen the database after
+            # that short circuit just to project a placeholder review.
+            result["trace"]["subquestion_review"] = {
+                "mode": "shadow",
+                "status": "skipped",
+                "stage": "safety",
+                "reason": "safety_screen",
+                "safety": guard[0],
+                "applied": False,
+                "extra_requests": 0,
+            }
+        else:
+            try:
+                with store.database() as db:
+                    evidence = store.snapshot(db)[2]
+                    active_ids = store.active_ids(db)
+                result["trace"]["subquestion_review"] = qa.subquestion_review_shadow(
+                    q, result, evidence=evidence, active_ids=active_ids
+                )
+            except Exception as exc:  # the shadow must never break an answer
+                result["trace"]["subquestion_review"] = {
+                    "mode": "shadow",
+                    "status": "error",
+                    "stage": "trace",
+                    "reason": type(exc).__name__,
+                    "detail": str(exc)[:240],
+                }
     return result

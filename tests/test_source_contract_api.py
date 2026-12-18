@@ -1,0 +1,341 @@
+"""HTTP governance entry points for source contracts (issue #13).
+
+Admin-only preflight/register/review/import, rollback and availability are
+exercised through the real FastAPI app with a temporary SQLite database and no
+cloud providers or Neo4j. Legacy (unregistered) sources remain opt-in.
+"""
+
+import time
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import auth, source_contract, store
+from app.main import create_app
+from app.models import Article
+
+
+@pytest.fixture
+def client(monkeypatch, tmp_path):
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "kb.sqlite3"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "core")
+    for name in (
+        "NEO4J_URI",
+        "JEV_API_KEY",
+        "TYPESAFE_API_KEY",
+        "WEMM_API_KEY",
+        "LINGSHU_API_KEY",
+        "QWEN_RERANK_API_KEY",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    for name in (
+        "HEARTQA_LOGIN_PER_MINUTE",
+        "HEARTQA_REGISTER_PER_MINUTE",
+        "HEARTQA_GUEST_PER_MINUTE",
+    ):
+        monkeypatch.setenv(name, "1000")
+    with TestClient(create_app()) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def admin(client):
+    password = uuid4().hex
+    auth.set_admin("editor", password)
+    response = client.post(
+        "/api/auth/login", json={"username": "editor", "password": password}
+    )
+    assert response.status_code == 200
+    return {"Authorization": "Bearer " + response.json()["access_token"]}
+
+
+def article(source="c13api", tag="api", version="v1"):
+    a = f"C13API_{tag}_A"
+    b = f"C13API_{tag}_B"
+    return Article.model_validate(
+        {
+            "source": source,
+            "title": f"来源契约 HTTP 测试 {tag} {version}",
+            "publisher": "契约测试出版社",
+            "url": f"https://example.org/c13/{source}#{version}",
+            "entities": [
+                {"id": a, "name": f"契约甲{tag}", "kind": "结构"},
+                {"id": b, "name": f"契约乙{tag}", "kind": "结构"},
+            ],
+            "passages": [
+                {
+                    "section": "第1章 第1节",
+                    "excerpt": f"契约甲与契约乙直接相连。{version} uniq{tag}{version}",
+                    "summary": f"甲与乙关系的 Wiki 摘要。{version} uniq{tag}{version}",
+                    "terms": [f"契约甲{tag}", f"契约乙{tag}"],
+                    "entities": [a, b],
+                    "relations": [
+                        {"subject": a, "predicate": "连接", "object": b}
+                    ],
+                    "kind": "definition",
+                }
+            ],
+        }
+    )
+
+
+def contract_body(item, **overrides):
+    declaration = {
+        "source_type": "textbook",
+        "license_scope": "CC BY 4.0；仅摘要和短摘可发布",
+        "publication_allowed": True,
+        "edition": "2024 第1版",
+        "responsible": "来源维护员",
+        "locations": [
+            {
+                "passage": 1,
+                "chapter": "第1章 第1节",
+                "page": "p.11",
+                "locator": f"https://example.org/c13/{item.source}#p11",
+            }
+        ],
+    }
+    declaration.update(overrides)
+    return {
+        "article": item.model_dump(mode="json"),
+        "declaration": declaration,
+    }
+
+
+def wait_job(client, admin, jid):
+    for _ in range(200):
+        response = client.get("/api/admin/jobs/" + jid, headers=admin)
+        assert response.status_code == 200
+        row = response.json()
+        if row["state"] in ("failed", "succeeded"):
+            return row
+        time.sleep(0.01)
+    pytest.fail("job timed out")
+
+
+def submit_import_job(client, admin, item):
+    response = client.post(
+        "/api/admin/jobs",
+        headers=admin,
+        json={
+            "kind": "import",
+            "drafts": [
+                {"article": item.model_dump(mode="json"), "base_revision": None}
+            ],
+        },
+    )
+    assert response.status_code == 202
+    return wait_job(client, admin, response.json()["id"])
+
+
+def publish_through_http(client, admin, item):
+    body = contract_body(item)
+    preflight = client.post(
+        "/api/admin/source-contracts/preflight", headers=admin, json=body
+    )
+    assert preflight.status_code == 200
+    digest = preflight.json()["digest"]
+    registered = client.post(
+        "/api/admin/source-contracts", headers=admin, json=body
+    )
+    assert registered.status_code == 201
+    reviewed = client.post(
+        f"/api/admin/source-contracts/{item.source}/{digest}/review",
+        headers=admin,
+        json={"decision": "approved", "note": "核对原书位置"},
+    )
+    assert reviewed.status_code == 200
+    imported = client.post(
+        "/api/admin/source-contracts/import",
+        headers=admin,
+        json={"articles": [item.model_dump(mode="json")]},
+    )
+    assert imported.status_code == 200
+    return imported.json()["created"][0]
+
+
+def test_source_contract_admin_routes_require_admin(client):
+    item = article()
+    body = contract_body(item)
+    review = "/api/admin/source-contracts/" + item.source + "/" + "0" * 64 + "/review"
+    checks = [
+        ("post", "/api/admin/source-contracts/preflight", body),
+        ("post", "/api/admin/source-contracts", body),
+        (
+            "post",
+            "/api/admin/source-contracts/import",
+            {"articles": [item.model_dump(mode="json")]},
+        ),
+        ("post", review, {"decision": "approved", "note": ""}),
+        ("post", "/api/revisions/nope/rollback", None),
+        ("get", "/api/admin/knowledge/availability", None),
+    ]
+
+    def check(headers, expected):
+        for method, path, payload in checks:
+            kwargs = {"headers": headers} if headers else {}
+            if payload is not None:
+                kwargs["json"] = payload
+            assert client.request(method, path, **kwargs).status_code == expected, path
+
+    check(None, 401)
+    password = uuid4().hex
+    registered = client.post(
+        "/api/auth/register", json={"username": "reader", "password": password}
+    )
+    assert registered.status_code == 201
+    reader = {"Authorization": "Bearer " + registered.json()["access_token"]}
+    check(reader, 403)
+
+
+def test_contract_preflight_register_review_import_flow(client, admin):
+    item = article()
+    good = contract_body(item)
+
+    preview = client.post(
+        "/api/admin/source-contracts/preflight", headers=admin, json=good
+    )
+    assert preview.status_code == 200
+    assert preview.json()["reasons"] == ["unreviewed"]
+    assert preview.json()["ready"] is False
+    digest = preview.json()["digest"]
+
+    bad = contract_body(item, source_type="blog")
+    preview = client.post(
+        "/api/admin/source-contracts/preflight", headers=admin, json=bad
+    )
+    assert "source_type" in preview.json()["reasons"]
+    refused = client.post(
+        "/api/admin/source-contracts", headers=admin, json=bad
+    )
+    assert refused.status_code == 409
+
+    registered = client.post(
+        "/api/admin/source-contracts", headers=admin, json=good
+    )
+    assert registered.status_code == 201
+    assert registered.json()["review_status"] == "pending"
+
+    pending_import = client.post(
+        "/api/admin/source-contracts/import",
+        headers=admin,
+        json={"articles": [item.model_dump(mode="json")]},
+    )
+    assert pending_import.status_code == 200
+    assert pending_import.json()["created"] == []
+    assert pending_import.json()["rejected"] == {item.source: ["unreviewed"]}
+
+    reviewed = client.post(
+        f"/api/admin/source-contracts/{item.source}/{digest}/review",
+        headers=admin,
+        json={"decision": "approved", "note": "核对原书位置"},
+    )
+    assert reviewed.status_code == 200
+    assert reviewed.json()["review_status"] == "approved"
+
+    ready = client.post(
+        "/api/admin/source-contracts/preflight", headers=admin, json=good
+    )
+    assert ready.json()["reasons"] == [] and ready.json()["ready"] is True
+
+    # Re-registering the same approved digest must not downgrade it to pending.
+    again = client.post("/api/admin/source-contracts", headers=admin, json=good)
+    assert again.status_code == 201
+    assert again.json()["review_status"] == "approved"
+
+    imported = client.post(
+        "/api/admin/source-contracts/import",
+        headers=admin,
+        json={"articles": [item.model_dump(mode="json")]},
+    )
+    assert imported.status_code == 200
+    result = imported.json()
+    assert len(result["created"]) == 1 and result["rejected"] == {}
+    rid = result["created"][0]
+
+    duplicate = client.post(
+        "/api/admin/source-contracts/import",
+        headers=admin,
+        json={"articles": [item.model_dump(mode="json")]},
+    )
+    assert duplicate.json()["created"] == []
+    assert duplicate.json()["skipped"] == {item.source: "already_published"}
+
+    with store.database() as db:
+        trace = source_contract.trace_citation(db, f"{rid}.1")
+        assert trace["content_digest"] == digest
+        assert trace["locator"]["locator"] == f"https://example.org/c13/{item.source}#p11"
+        assert trace["review_status"] == "approved"
+
+    availability = client.get("/api/admin/knowledge/availability", headers=admin)
+    assert availability.status_code == 200
+    status = availability.json()
+    assert status["sqlite"]["state"] == "ready"
+    assert status["fts"]["state"] == "ready"
+    assert status["vector"]["status"] == "disabled"
+    assert status["neo4j"]["state"] == "unavailable"
+    health = client.get("/health").json()
+    assert health["models"]["vectors"]["status"] == "disabled"
+
+
+def test_rollback_route_restores_old_publication_and_refreshes(client, admin, monkeypatch):
+    old = article(version="v1")
+    new = article(version="v2")
+    rid1 = publish_through_http(client, admin, old)
+    rid2 = publish_through_http(client, admin, new)
+    with store.database() as db:
+        cards = store.snapshot(db)[2]
+        assert set(pid for pid, card in cards.items() if card["source"] == old.source) == {f"{rid2}.1"}
+
+    calls = []
+    monkeypatch.setattr(client.app.state.jobs, "refresh", lambda: calls.append(1))
+    rolled = client.post(f"/api/revisions/{rid1}/rollback", headers=admin)
+    assert rolled.status_code == 200 and rolled.json()["state"] == "published"
+    assert calls == [1]
+    with store.database() as db:
+        cards = store.snapshot(db)[2]
+        assert set(pid for pid, card in cards.items() if card["source"] == old.source) == {f"{rid1}.1"}
+        assert source_contract.trace_citation(db, f"{rid1}.1")["version"] == 1
+        with pytest.raises(LookupError):
+            source_contract.trace_citation(db, f"{rid2}.1")
+    # A repeated rollback is a no-op and must not queue a second vector build.
+    again = client.post(f"/api/revisions/{rid1}/rollback", headers=admin)
+    assert again.status_code == 200 and calls == [1]
+
+
+def test_jobs_import_uses_contract_gate_but_keeps_legacy_opt_in(client, admin):
+    item = article("c13job", "job")
+    body = contract_body(item)
+    registered = client.post(
+        "/api/admin/source-contracts", headers=admin, json=body
+    )
+    assert registered.status_code == 201
+    digest = registered.json()["digest"]
+
+    pending = submit_import_job(client, admin, item)
+    assert pending["state"] == "succeeded"
+    assert pending["result"]["drafts"] == []
+    assert pending["result"]["rejected"] == {item.source: ["unreviewed"]}
+    assert client.get("/api/revisions", headers=admin).json() == []
+
+    reviewed = client.post(
+        f"/api/admin/source-contracts/{item.source}/{digest}/review",
+        headers=admin,
+        json={"decision": "approved", "note": "审核通过"},
+    )
+    assert reviewed.status_code == 200
+    allowed = submit_import_job(client, admin, item)
+    assert allowed["state"] == "succeeded"
+    assert len(allowed["result"]["drafts"]) == 1
+
+    changed = article("c13job", "job", "v2")
+    conflicted = submit_import_job(client, admin, changed)
+    assert conflicted["state"] == "succeeded"
+    assert conflicted["result"]["drafts"] == []
+    assert conflicted["result"]["rejected"] == {item.source: ["version_conflict"]}
+
+    legacy = article("c13legacy", "legacy")
+    legacy_job = submit_import_job(client, admin, legacy)
+    assert legacy_job["state"] == "succeeded"
+    assert len(legacy_job["result"]["drafts"]) == 1

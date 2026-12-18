@@ -12,6 +12,8 @@ from dataclasses import dataclass
 import httpx
 from fastapi import HTTPException
 
+from . import model_budget
+
 
 @dataclass(frozen=True)
 class Policy:
@@ -121,13 +123,15 @@ class Gateway:
             }
 
     @contextmanager
-    def attempt(self, provider, *, retry=False):
+    def attempt(self, provider, *, retry=False, before_send=None):
         counts = self.stats[provider]
         if not self.slots.acquire(timeout=1):
             with self.lock:
                 counts["busy"] += 1
             raise httpx.PoolTimeout("Model gateway busy")
         try:
+            if before_send is not None:
+                before_send()
             scope = budget.get()
             if scope and not scope.authenticated:
                 delay = scope.guests.take(scope.ip)
@@ -183,16 +187,72 @@ class Gateway:
 transport = Gateway(setting("MODEL_CONCURRENCY", 6, maximum=64))
 
 
-def _options(provider, timeout=None):
+class StreamIncomplete(httpx.RemoteProtocolError):
+    """The POST was sent but the stream ended before its completion receipt."""
+
+
+def _options(provider, timeout=None, max_seconds=None):
     policy = POLICIES[provider]
     seconds = setting(
         provider.upper() + "_TIMEOUT", int(timeout or policy.timeout), maximum=300
     )
+    if max_seconds is not None:
+        seconds = min(seconds, max(0.001, float(max_seconds)))
     return httpx.Timeout(seconds, connect=min(seconds, policy.connect))
+
+
+def _abandon_reason(exc):
+    """Stable, content-free stop reason for a failure before any send."""
+    if isinstance(exc, model_budget.ModelCallStopped):
+        return exc.reason
+    if isinstance(exc, httpx.PoolTimeout):
+        return "gateway_busy"
+    if isinstance(exc, HTTPException):
+        return "guest_quota" if exc.status_code == 429 else "request_rejected"
+    return model_budget.classify_exception(exc).reason
 
 
 def post(provider, url, *, client=None, timeout=None, **options):
     options["timeout"] = _options(provider, timeout)
+    ledger = model_budget.current()
+    if ledger is not None:
+        payload = options.get("json")
+        key = ledger.http_request_key(provider=provider, url=url, payload=payload)
+        model = payload.get("model") if isinstance(payload, dict) else None
+        with ledger.serialized(key):
+            admission = ledger.admit(key, provider=provider, model=model)
+            if admission.reused:
+                return admission.response
+
+            def before_send():
+                remaining = ledger.check_send()
+                if remaining is not None:
+                    options["timeout"] = _options(
+                        provider, timeout, max_seconds=remaining
+                    )
+
+            started = False
+            recorded = False
+            try:
+                with transport.attempt(
+                    provider, retry=_index_retry.get(), before_send=before_send
+                ) as usage:
+                    ledger.attempt_started(admission)
+                    started = True
+                    response = (client or httpx).post(url, **options)
+                    response.raise_for_status()
+                    body = response.json()
+                    if isinstance(body, dict) and isinstance(body.get("usage"), dict):
+                        usage.update(body["usage"])
+                    ledger.attempt_succeeded(admission, body, usage)
+                    recorded = True
+                    return body
+            except BaseException as exc:
+                if not started:
+                    ledger.abandon(admission, reason=_abandon_reason(exc))
+                elif not recorded:
+                    ledger.attempt_failed(admission, exc)
+                raise
     with transport.attempt(provider, retry=_index_retry.get()) as usage:
         response = (client or httpx).post(url, **options)
         response.raise_for_status()
@@ -205,6 +265,10 @@ def post(provider, url, *, client=None, timeout=None, **options):
 def stream(provider, url, decode, **options):
     """Never replay a stream after the first emitted token."""
     options["timeout"] = _options(provider)
+    ledger = model_budget.current()
+    if ledger is not None:
+        yield from _stream_with_ledger(ledger, provider, url, decode, options)
+        return
     for attempt in range(POLICIES[provider].retries + 1):
         started = False
         try:
@@ -228,3 +292,71 @@ def stream(provider, url, decode, **options):
             ):
                 raise
             time.sleep(1)
+
+
+def _stream_with_ledger(ledger, provider, url, decode, options):
+    """Ledger-aware streaming with the same pre-content retry boundary."""
+    payload = options.get("json")
+    model = payload.get("model") if isinstance(payload, dict) else None
+    key = ledger.http_request_key(
+        provider=provider, url=url, payload=payload, stream=True
+    )
+    with ledger.serialized(key):
+        admission = ledger.admit(key, provider=provider, model=model)
+        if admission.reused:
+            yield from admission.response or ()
+            return
+        collected = []
+        for attempt in range(POLICIES[provider].retries + 1):
+            if attempt > 0:
+                ledger.reserve_attempt(admission)
+            begun = False
+            emitted = False
+            recorded = False
+
+            def before_send():
+                remaining = ledger.check_send()
+                if remaining is not None:
+                    options["timeout"] = _options(provider, max_seconds=remaining)
+
+            try:
+                with transport.attempt(
+                    provider, retry=attempt > 0, before_send=before_send
+                ) as usage:
+                    ledger.attempt_started(admission)
+                    begun = True
+                    with httpx.stream("POST", url, **options) as response:
+                        response.raise_for_status()
+                        for token in decode(response, usage):
+                            collected.append(token)
+                            emitted = True
+                            yield token
+                ledger.attempt_succeeded(admission, collected, usage)
+                recorded = True
+                return
+            except (
+                httpx.HTTPStatusError,
+                httpx.ConnectError,
+                httpx.ConnectTimeout,
+            ) as exc:
+                if not begun:
+                    ledger.abandon(admission, reason=_abandon_reason(exc))
+                else:
+                    ledger.attempt_failed(admission, exc)
+                if (
+                    emitted
+                    or attempt >= POLICIES[provider].retries
+                    or (
+                        isinstance(exc, httpx.HTTPStatusError)
+                        and exc.response.status_code not in TRANSIENT
+                    )
+                    or ledger.halted_by is not None
+                ):
+                    raise
+                time.sleep(1)
+            except BaseException as exc:
+                if not begun:
+                    ledger.abandon(admission, reason=_abandon_reason(exc))
+                elif not recorded:
+                    ledger.attempt_failed(admission, exc)
+                raise
