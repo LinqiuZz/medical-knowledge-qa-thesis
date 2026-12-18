@@ -217,6 +217,10 @@ def prepare(s: State, runtime: Runtime[Services]):
         if context and q.reply_to:
             ambiguous = False
     role_plan = {**s["plans"][index], "planner": s["planner"]}
+    # Stable subquestion id: the same 1-based id later used by claim
+    # subquestion_id and the #18 plan report.  Shadow qualification binds to
+    # this already existing plan id instead of inventing a trace-only key.
+    role_plan["subquestion_id"] = index + 1
     excluded = entity_roles.excluded_entities(role_plan)
     explicit = [entity for entity in explicit if entity not in excluded]
     if not index and len(s["units"]) == 1 and not q.reply_to:
@@ -586,6 +590,19 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
                 "trace", exc, question=q.question
             )
         result["trace"]["plan_contract"] = contract
+    if os.getenv("HEARTQA_EVIDENCE_QUALIFY") == "shadow":
+        from . import qualification_adapter
+
+        try:
+            shadow_summary = qualification_adapter.aggregate(result)
+            if shadow_summary is not None:
+                result["trace"]["qualification_shadow_summary"] = shadow_summary
+        except Exception as exc:  # noqa: BLE001 - old answer must still return
+            result["trace"]["qualification_shadow_summary"] = (
+                qualification_adapter.failure_record(
+                    "aggregate", exc, question=q.question
+                )
+            )
     if references is not None:
         result["references"] = references
         result["trace"]["attachments"] = {
