@@ -151,3 +151,5 @@ GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1]
 更新：Round 12（code `063a7dc`）新增 #14 的 `validate_holdout_registration` / `holdout_binding_digest` 机器可读预注册门，`evidence_class` 不再接受仅改布尔值，必须完整登记与 fixture 摘要绑定否则 fail-closed 为 development。`test_architecture_ablation.py` 30→48；15 个架构文件 **442** 条；无临时输入全量 **969 passed, 25 skipped**（138.74s）。**没有真实 holdout_registration/留出数据，仍不能关闭 #14。**
 
 更新：Round 13（code `a1d106b`）刷新了过期的 #8 delivery summary（补 Round 11 合成回放/lost_coverage gate）并重算 summary_digest 为 `29d7e9c5…`；report.md/provenance 的摘要、bytes/sha256 与 main `41180af` 链接已同步，sealed ablation report_digest `cdb1bf3d…` 未动。测试函数数仍48，15文件442，全量969 passed/25 skipped（140.12s）。仍无真实留出，不能关闭 #14。
+
+更新：Round 13 follow-up `7d96b24` 修了 Linux CI 的 `5679 != 5423`：provenance 的 bytes/sha256 改为 LF-normalized UTF-8，测试先归一 CRLF。sealed ablation report_digest 与 summary_digest 未改；本地重跑全量 969 passed/25 skipped（136.07s）。
