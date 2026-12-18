@@ -103,6 +103,12 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 - **首次 CI 回归与换行修复**：Linux Actions 报 `assert 5679 == 5423`（ablation-report.json bytes），因为 provenance 的原始字节/sha 来自 Windows CRLF checkout。follow-up `7d96b24` 把 provenance 全 artifacts/inputs 的 bytes+sha256 统一为 LF-normalized UTF-8，新增 `hashing.normalization`，并让测试在 hash 前把 CRLF 归一成 LF；sealed report_digest/summary_digest 未变。本地重跑全量 **969 passed, 25 skipped（136.07s）**，随后重推验证 CI。
 仍无真实 holdout，不能关闭 #14。
 
+## Round 14 #14 请求身份口径校正（code `b3019ab`，无新测试函数）
+
+- 协议原句将复用一致性写成模型/版本/规划/候选/子问/用户身份全部相同，超过当前离线实现。`request_input` base 字段只有 `model/template/params/corpus/item/stage`，`evidence` 另加 `plan_digest` 与有序 `candidates`；无独立 user identity、subquestion_id、model_version。OfflineGateway 只对完整 canonical payload 去重。
+- 已更新 `request_input` docstring 与留出协议 §3/§6/状态，注明这是当前实现限制，未来真实外调必须扩展请求信封与预注册并重做验证；当前登记门只校验声明字段，不能证明未来请求实际携带身份。
+- 在既有 `test_four_arm_inputs_and_only_identical_requests_are_deduped` 补字段集断言（无新测试函数）：planning 恰为6个 base 键，evidence 恰为 base+`plan_digest`+`candidates`，全部请求无 `user_identity/subquestion_id/model_version`。函数数仍48，15 文件442 条，全量 **969 passed, 25 skipped**（118.65s）。仍无真实 holdout，不能关闭 #14。
+
 ## 逐票测试计数
 
 | 票 | 测试文件 | 条数 | 覆盖重点 |

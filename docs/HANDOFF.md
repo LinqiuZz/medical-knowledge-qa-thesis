@@ -153,3 +153,5 @@ GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1]
 更新：Round 13（code `a1d106b`）刷新了过期的 #8 delivery summary（补 Round 11 合成回放/lost_coverage gate）并重算 summary_digest 为 `29d7e9c5…`；report.md/provenance 的摘要、bytes/sha256 与 main `41180af` 链接已同步，sealed ablation report_digest `cdb1bf3d…` 未动。测试函数数仍48，15文件442，全量969 passed/25 skipped（140.12s）。仍无真实留出，不能关闭 #14。
 
 更新：Round 13 follow-up `7d96b24` 修了 Linux CI 的 `5679 != 5423`：provenance 的 bytes/sha256 改为 LF-normalized UTF-8，测试先归一 CRLF。sealed ablation report_digest 与 summary_digest 未改；本地重跑全量 969 passed/25 skipped（136.07s）。
+
+更新：Round 14（code `b3019ab`）对照代码纠正了留出协议对请求身份的过度声明：当前离线 payload base 只有 model/template/params/corpus/item/stage，evidence 再加 plan_digest/有序 candidates，不含独立 user identity/subquestion_id/model_version；未来真实外调用前须扩层并验证。测试补字段集断言，函数数仍48，15 文件442，全量969 passed/25 skipped（118.65s）。仍无真实 holdout，不能关闭 #14。
