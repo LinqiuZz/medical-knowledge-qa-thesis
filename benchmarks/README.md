@@ -74,6 +74,10 @@ python -m benchmarks.compound --before http://127.0.0.1:18794 --after http://127
 
 在同一 Windows 主机上对 SQLite FTS5、Neo4j Community 5.26.12 和 FastAPI 回环接口串行发起请求。三种本地策略各预热一次，再跑 6 轮。每题的三种策略遍历全部 6 种执行顺序，各轮题序按固定种子打乱。每一策略有 24 × 6 = 144 个可答题 HTTP 耗时样本；边界题单列，不混入延迟分位。HTTP 时间包含请求、后端处理、接收和 JSON 解析。服务器内部时间另在 server_ms。旧版服务未单独计时数据库候选检索阶段，retrieval_ms 为空；本次提交增加了该字段，更新后的服务可以单独采集。不据此估算生成模型、云端 Jev 或真实用户并发时延。
 
+## 子问并行实验
+
+默认编排逐个处理子问。设置环境变量 `ECG_PARALLEL_SUBQUESTIONS=1`（只接受值 `1`）后，`app/workflow.py` 会把彼此独立、无指代的连续子问放到同一阶段并发检索，有依赖的子问仍单独成阶段按顺序执行；共享预算先按串行首问的限额并发探测，再按前序实际用量调整、必要时重跑，并由汇总阶段复核，`reviewer=dsh` 时禁用并行。运行 `python -m benchmarks.parallel --output benchmarks/results/parallel/run.json --rounds 3` 会先做串行/并行预热，再按固定种子打乱题序并轮换串并行顺序；2026-12-18 合并 main 后按 3 轮、90 个多子问样本复跑：38 道既有复合题输出一致，22 道实际分阶段，串行/并行 P50 为 19.55/23.10 ms，未显示加速。2026-12-16 的旧结果为 21 道、13.46/16.00 ms，仅作历史，详见[子问并行实验](results/parallel/report.md)。
+
 ## 复现
 
 在仓库根目录启动已连接 Neo4j 的后端，用未修改的内置语料运行：
