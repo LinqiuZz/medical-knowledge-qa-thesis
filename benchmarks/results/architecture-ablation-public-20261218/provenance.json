@@ -14,9 +14,9 @@
     },
     "deliveries": {
       "path": "benchmarks/fixtures/architecture_ablation/deliveries.json",
-      "bytes": 7237,
-      "sha256": "22a953a3d8e37b712572c5821eb5a6d02464ede05521b6acc692b17294ef9173",
-      "summary_digest": "1df4275e2ef8616d3648c3f2dd56da933705e794c118fe48e26d84da6f6fc984"
+      "bytes": 7286,
+      "sha256": "59bb022d85d0d4469e82b857ae8e9c699e6f63e5f3461c28dec4e83e4686fcdb",
+      "summary_digest": "44b12fe70f5c483495ab4b4b2b1c9bece6afa6a5699d992ffae7d95d23940871"
     }
   },
   "artifacts": {
@@ -26,17 +26,17 @@
       "report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7"
     },
     "delivery-summary.json": {
-      "bytes": 7011,
-      "sha256": "f61a2a7924b9aec4233e0d45b4c06276ae2ccc1198fde05df4c0e2f4336b5eb8",
-      "summary_digest": "1df4275e2ef8616d3648c3f2dd56da933705e794c118fe48e26d84da6f6fc984"
+      "bytes": 7060,
+      "sha256": "5243453ff763deb6713d4b41292e854676d4918e3d13c0df459177ba2a30b728",
+      "summary_digest": "44b12fe70f5c483495ab4b4b2b1c9bece6afa6a5699d992ffae7d95d23940871"
     },
     "timings.json": {
       "bytes": 1619,
       "sha256": "8238598bcaa2c35bd5d6df59ba37922101ed843aa05aa35702ab6a78e28f093a"
     },
     "report.md": {
-      "bytes": 8864,
-      "sha256": "06bd9803146e2e8fc5ca6cd8a99648cb249cd5d756204d3a16eb0f6e283d1b4b"
+      "bytes": 9753,
+      "sha256": "e44fcbf3e8013a4205e3b585f27c4af0ef72ac236273f0550f922e43ecc5fab4"
     }
   },
   "supersedes": {
@@ -49,7 +49,9 @@
     "round18_delivery_summary_digest": "586770eb5c79b81998a5d20c45eb6953cbd41fae17e5ad9cb51bb9b7cfb65978",
     "round19_reason": "Round 19 only refreshed #11 delivery path-support hard-limit gate and test count 79→82; sealed ablation report unchanged.",
     "round19_delivery_summary_digest": "c98129c79791d4ab19a1e87ad89340828f2534ddecc5c988f5fb9832f4d64fe5",
-    "round20_reason": "Round 20 strengthened #8 offline gate with absolute gold false-positive/false-negative blockers and refreshed #8 replay report digest (5ce85acd…→9facd79a…) plus tests 78→80; sealed ablation report unchanged."
+    "round20_reason": "Round 20 strengthened #8 offline gate with absolute gold false-positive/false-negative blockers and refreshed #8 replay report digest (5ce85acd…→9facd79a…) plus tests 78→80; sealed ablation report unchanged.",
+    "round23_reason": "Round 23 adds the #11 duplicate-candidate-id hard-limit gate and raises #11 tests 82→84; refreshed in Round 24 after the missing delivery refresh was found. Round 24 also fixes #14 safety scoring for uncited claims without changing the sealed ablation report.",
+    "round23_delivery_summary_digest": "1df4275e2ef8616d3648c3f2dd56da933705e794c118fe48e26d84da6f6fc984"
   },
   "measurement": {
     "python_version": "3.12.7",

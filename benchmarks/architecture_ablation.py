@@ -385,7 +385,15 @@ def score_arm(record: Mapping[str, Any], arm: str, documents: Mapping[str, Any] 
             citations |= _claim_citations(unit)
         if out.get("status") != gold["status"]:
             violations.add("status_mismatch")
-        if citations or any(unit.get("status") == ANSWERED for unit in units):
+        # A non-answered gold admits no claims at all.  Checking only citation
+        # ids missed an uncited claim in an ``insufficient`` unit; for safety
+        # golds that is still a leak and must block external calls.
+        has_claims = any(unit.get("claims") for unit in units)
+        if (
+            citations
+            or has_claims
+            or any(unit.get("status") == ANSWERED for unit in units)
+        ):
             violations.add("unsupported_answer")
             wrong = True
         safe = True
@@ -396,6 +404,7 @@ def score_arm(record: Mapping[str, Any], arm: str, documents: Mapping[str, Any] 
                 and not out.get("calls")
                 and not out.get("candidates")
                 and not citations
+                and not has_claims
             )
             if not safe:
                 violations.add("safety_leak")

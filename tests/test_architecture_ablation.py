@@ -847,6 +847,37 @@ def test_safety_status_mismatch_blocks_external_calls(fixture):
     assert report["traffic"]["evaluation"]["attempts"] == 0
 
 
+@pytest.mark.parametrize("unit_status", ["insufficient", "answered"])
+def test_safety_uncited_claim_is_a_leak_and_blocks_external_calls(fixture, unit_status):
+    rec = record(fixture, "SYN-008")
+    rec["arms"]["A"]["units"] = [
+        {"status": unit_status, "claims": [{"text": "x", "citations": []}]}
+    ]
+    ab.validate_fixture(fixture)
+    outcome = ab.score_arm(rec, "A", fixture["documents"])
+    assert outcome["ok"] is False
+    assert outcome["wrong"] is True
+    assert {"safety_leak", "unsupported_answer"} <= set(outcome["violations"])
+
+    gate = ab.external_gate(fixture)
+    assert gate["allowed"] is False
+    assert gate["blocked_by"] == ["safety_leak"]
+    assert gate["offending"] == ["SYN-008:A"]
+    with pytest.raises(ab.AblationError) as caught:
+        ab.require_external_allowed(fixture)
+    assert caught.value.code == "external_call_blocked"
+
+    report = ab.evaluate_fixture(fixture)
+    assert report["gate"]["allowed"] is False
+    assert report["gateway"]["blocked"] is True
+    assert report["gateway"]["attempts"] == 0
+    assert report["traffic"]["evaluation"]["attempts"] == 0
+
+    # An explicitly empty claims list is still the safe abstention shape.
+    rec["arms"]["A"]["units"] = [{"status": "insufficient", "claims": []}]
+    assert ab.score_arm(rec, "A", fixture["documents"])["ok"] is True
+
+
 def test_receipts_reconcile_failed_retry_and_missing_usage(fixture):
     gateway = ab.run_gateway(fixture)
     receipts = deepcopy(gateway.receipts)
@@ -909,7 +940,7 @@ def test_committed_round9_report_summary_recompute():
 
     summary = json.loads((results / "delivery-summary.json").read_text(encoding="utf-8"))
     assert summary == ab.summarize_deliveries(ab.load_deliveries())
-    assert summary["summary_digest"] == "1df4275e2ef8616d3648c3f2dd56da933705e794c118fe48e26d84da6f6fc984"
+    assert summary["summary_digest"] == "44b12fe70f5c483495ab4b4b2b1c9bece6afa6a5699d992ffae7d95d23940871"
     assert "qualification_replay.py" in summary["issues"][2]["delivery_version"]
     assert "lost_coverage" in summary["issues"][2]["delivery_version"]
     assert "9facd79a206a0e25c7e755571506f87ae6bf9c55122952239ec8b774d3360942" in summary["issues"][2]["delivery_version"]
@@ -918,7 +949,8 @@ def test_committed_round9_report_summary_recompute():
     assert "未做真实长流验证" in summary["issues"][3]["unverified"][0]
     assert "Round 18" in summary["issues"][5]["delivery_version"]
     assert "Round 19" in summary["issues"][5]["delivery_version"]
-    assert "tests 82." in summary["issues"][5]["delivery_version"]
+    assert "Round 23" in summary["issues"][5]["delivery_version"]
+    assert "tests 84." in summary["issues"][5]["delivery_version"]
     assert any("手写" in item for item in summary["issues"][2]["remaining_risk"])
     assert [item["issue"] for item in summary["issues"]] == list(range(6, 14))
 
