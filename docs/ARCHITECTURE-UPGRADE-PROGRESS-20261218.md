@@ -16,7 +16,7 @@ R2 基线已经通过 [PR #22](https://github.com/LinqiuZz/medical-knowledge-qa-
 | #11 | [subquestion_review.py](../app/subquestion_review.py) 与 qa/workflow | 70 | `HEARTQA_SUBQUESTION_REVIEW=shadow` 只写 trace/投影，默认等价；reviewable 来自 #8 shadow；安全终止在读取知识库前跳过 shadow。未做 on 门控替换与模型复核。 |
 | #12 | [multihop_ablation.py](../benchmarks/multihop_ablation.py)、[multihop_runner.py](../benchmarks/multihop_runner.py)、[snapshot_graph.py](../benchmarks/snapshot_graph.py)、[recall_ledger.py](../app/recall_ledger.py) | 68 | Round 6 `ab3b9d9` 在 25 条 v3 链题、budget=4 上跑出四臂记录（status=offline_only）：BM25 0/25、本地快照图谱 0/25、SAG2 1/25、SAG2 补查 25/25 严格通过；图谱候选召回 26/84、首跳覆盖 25/25、第二跳 1/25。图谱臂由 SnapshotGraph 用同一冻结 Article 行复算 retrieve，显式 `backend=local_snapshot`、`live_neo4j=false`，默认 auto 缺 Neo4j 仍 graph=unverified；不是真实 Neo4j 验证或新冻结题集。Round 4 `16eb6bc` 修了 Trial 召回账本顺序与 app→benchmark 反向依赖；Round 5 `81f668d` 补了 fusion 输入、贡献 ids、overlap 与实际返回顺序。 Round 8 `8a0a2f2` 修了 #29 的图异常边界并补 22 条回归；同时更正 #30 时延：旧秒值被当毫秒的 0.03–0.13 ms 等时延列作废，不能乘 1000，逐题非时延字段不变。 |
 | #13 | [source_contract.py](../app/source_contract.py) 与 admin API | 13 | 新增管理员 preflight/register/review/import、rollback、availability 入口，并堵住 jobs import 绕过；默认 opt-in 不变，无新语料、UI、全局加强开关或真实 Neo4j 验证。 |
-| #14 | [architecture_ablation.py](../benchmarks/architecture_ablation.py)、[公开合成夹具](../benchmarks/fixtures/architecture_ablation/public_fixture.json)、[Round 9 验收报告](../benchmarks/results/architecture-ablation-public-20261218/report.md) | 29 | Round 9 补齐可复算公开合成验收报告（四臂、分组、精确 McNemar、P50/P95、网关/费用缺失、上线建议）并刷新 #6–#13 delivery summary；仍仅公开合成 12 题开发集，无独立留出。 |
+| #14 | [architecture_ablation.py](../benchmarks/architecture_ablation.py)、[公开合成夹具](../benchmarks/fixtures/architecture_ablation/public_fixture.json)、[Round 9 验收报告](../benchmarks/results/architecture-ablation-public-20261218/report.md)、[独立留出协议（草案）](ARCHITECTURE-UPGRADE-HOLDOUT-PROTOCOL-20261218.md) | 30 | Round 9 补齐可复算公开合成验收报告（四臂、分组、精确 McNemar、P50/P95、网关/费用缺失、上线建议）并刷新 #6–#13 delivery summary；Round 10 加已提交报告复算回归与独立留出预注册草案；仍仅公开合成 12 题开发集，无独立留出。 |
 
 ## 本轮验证（2026-12-18）
 
@@ -45,6 +45,8 @@ Round 8 #29/#30 独立复核修复（`8a0a2f2`）：owner 的 PR #24 复核新�
 
 Round 9 #14 公开合成验收报告与交付摘要刷新（`511fd04`）：补上 #14 工单要的“可复算验收报告”，保存 [report.md](../benchmarks/results/architecture-ablation-public-20261218/report.md)。证据仅为公开合成 12 题开发集（`evidence_class=development`），不是独立留出。四臂 strict_ok：A 7/12、B 10/12、C 9/12、D 12/12；主对照 B−A 新增 4、退步 1，双侧精确 McNemar p=0.375（12 对，complete）；D−A p=0.0625，不作显著或留出结论。分组 1–2 题只作描述。OfflineGateway logical_requests=40、attempts=23、completed=23、reused=17，actual_cost=null（离线合成桩，无真实调用、无账单）。本机测量的 P50/P95：每臂 `score_arm` 360 样本 0.0026–0.0029/0.0031–0.0032 ms，`evaluate_fixture` 20 次 2.8145/2.9058 ms，仅描述性，不作性能结论。另刷新 [deliveries.json](../benchmarks/fixtures/architecture_ablation/deliveries.json) 中过时的 Round 2 摘要（#7/#8/#11 shadow、#9 流式 ledger、#12 快照四臂/#29/#30 修复、#13 管理员 API）；[delivery-summary.json](../benchmarks/results/architecture-ablation-public-20261218/delivery-summary.json) 的 summary_digest 为 `6c9f35b2…`，取代旧 `f33f6ac7…`。报告同时汇总 #6–#13 的交付版本、未验证项、回退开关、剩余风险，并明确不建议默认切换任何新模块。29 条 #14 测试 passed；本轮无临时输入全量默认 **937 passed, 25 skipped**（94.89s）。仍无独立留出，不关闭 #14。
 
+Round 10 #14 复算回归与独立留出预注册草案（code `5caff97`）：新增 `test_committed_round9_report_summary_recompute`，读回已提交的 `ablation-report.json`/`delivery-summary.json`/`timings.json`/`provenance.json`，按 fixture 重算并校验 `report_digest` `cdb1bf3d…`、summary_digest `6c9f35b2…`、`p50_ms≤p95_ms≤max_ms` 与样本数 360/20。`test_architecture_ablation.py` 29→30 条，14 个架构升级测试文件收集 **411** 条；无临时输入全量 **938 passed, 25 skipped**（98.14s），未重跑带临时输入全量。另新增 [独立留出预注册协议（草案，未执行）](ARCHITECTURE-UPGRADE-HOLDOUT-PROTOCOL-20261218.md)：独立保管者、八层 n≥96 的建议目标、锁定代码/语料/评分器/预算、B−A 单主要检验、安全泄漏停外调、题面/金标不公开；当前没有冻结留出集或结果，仍不能关闭 #14。
+
 ## 必须保持的未验证项
 
 - #7/#8/#11 只做到 shadow/接口层，没有 enforce 或端到端收益；没有 R2 全量配对回退统计。
@@ -52,7 +54,7 @@ Round 9 #14 公开合成验收报告与交付摘要刷新（`511fd04`）：补�
 - #10 的 74 条来自筛选出 A 失败题、促成校准假设的同一开发集，事后候选不能叫独立留出；候选下游 outcomes 与 candidate actual 未实测。
 - #12 Round 4 修了 Trial 召回账本顺序与 app→benchmark 反向依赖，Round 5 补了 fusion 贡献 ids 与实际返回顺序；Round 6 用本地 SnapshotGraph 补上了可复算的第四臂，但这是对 retrieve 语义的本地复算，不是真实 Neo4j 验证；仍没有新冻结多跳题集，不能称独立盲测通过。 Round 8 修正旧时延单位错误并修复 #29 异常传播，#29/#30 待复核。
 - #13 无新中文专业语料、无全局加强开关、无 UI/provenance HTTP 或真实 Neo4j 回滚验证。
-- #14 Round 9 补了公开合成 12 题验收报告，但仍没有独立留出集或真实四臂重跑；报告中的 p 值与分组计数只描述该夹具，不能外推上线。
+- #14 Round 9 补了公开合成 12 题验收报告，但仍没有独立留出集或真实四臂重跑；报告中的 p 值与分组计数只描述该夹具，不能外推上线。 Round 10 的独立留出协议目前只是未执行草案，不是留出证据。
 - 13:48 的 v3 离线复跑是 shadow 接入前记录；15:23（接线后）、15:42（复核修复 `7fc4c93` 后，默认开关未设）、16:05（混合排除严格性修正 `0ebc70a` 后）、16:30（#12 召回账本修正 `16eb6bc` 后）、16:48（#12 fusion 贡献 ids 修正 `81f668d` 后）各重跑一次，通过数、召回、精确率与错答一致，见 [Round 5 v3 复测](../benchmarks/results/v3-architecture-20261218-fusion-provenance/report.md)、[Round 4 v3 复测](../benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md)、[混合排除后复测](../benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/report.md) 与 [上一轮复测](../benchmarks/results/v3-architecture-20261218-shadow-fix/report.md)。这仍是历史开发集回归，没有公开 CI 结果。
 
 ## 回退开关

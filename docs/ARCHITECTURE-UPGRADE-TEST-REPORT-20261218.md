@@ -76,6 +76,12 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 - 已刷新 `deliveries.json` 的 8 票 delivery_version/unverified/rollback_switch/remaining_risk，并在 [test_architecture_ablation.py](../tests/test_architecture_ablation.py) 现有 delivery-summary 测试里加 6 条新鲜度断言（测试条数仍 29）。该报告是 **development 公开合成 12 题**，不是独立留出，仍不能关闭 #14；没有真实付费调用。
 - 验证：`test_architecture_ablation.py` 29 passed；无临时输入全量默认 **937 passed, 25 skipped**（94.89s），14 个架构升级测试文件收集仍为 410 条（测试函数数不变）。本轮未重跑带 4 份临时输入的全量。
 
+## Round 10 #14 复算回归与独立留出预注册草案（5caff97）
+
+- 新增 `test_committed_round9_report_summary_recompute`：从已提交的 [ablation-report.json](../benchmarks/results/architecture-ablation-public-20261218/ablation-report.json) 读回并断言 `report == evaluate_fixture(BASE)`、`verify_report` 为 True、report_digest `cdb1bf3d…`；delivery-summary 等于重算且 summary_digest `6c9f35b2…`；timings 每臂 360 样本/总计 20 次完整复算、`p50_ms≤p95_ms≤max_ms`；provenance 的两项 digest 与报告一致。
+- 新增 [独立留出预注册协议（草案，未执行）](ARCHITECTURE-UPGRADE-HOLDOUT-PROTOCOL-20261218.md)：独立保管者、八个 STRATA、建议 n≥96 每层≥12、冻结代码/语料/评分器/候选预算、B−A 主对照与精确 McNemar、安全/数据泄漏阻断外调、题面/金标不公开。**尚未冻结题集或产生留出结果，不能关闭 #14**。
+- 验证：`test_architecture_ablation.py` **30 passed**；14 个架构升级测试文件收集 **411** 条（410+1）；无临时输入全量 **938 passed, 25 skipped**（98.14s）。
+
 ## 逐票测试计数
 
 | 票 | 测试文件 | 条数 | 覆盖重点 |
@@ -88,7 +94,7 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 | #11 | [test_subquestion_review.py](../tests/test_subquestion_review.py)、[test_subquestion_review_integration.py](../tests/test_subquestion_review_integration.py) | 59 + 11 | 逐子问隔离与聚合；shadow trace、默认等价、异常回退；安全终止在 JSON/SSE 两入口零库/零模型读取 |
 | #12 | [test_multihop_ablation.py](../tests/test_multihop_ablation.py) | 68 | 两/三跳、撤稿中间段、同预算、降级；key→pid、逐跳覆盖、三臂 runner；Trial channels 先入 ledger 与 app helper；Round 5 fusion 输入/贡献 ids/overlap 与实际返回顺序；Round 6 本地 SnapshotGraph 的直达/一跳、排序、revision fail-closed、sag 集成与 backend 拒绝；Round 8 #29 GraphUnavailable 边界/异常传播与 #30 elapsed_ms 固定时钟回归 |
 | #13 | [test_source_contract.py](../tests/test_source_contract.py)、[test_source_contract_api.py](../tests/test_source_contract_api.py) | 9 + 4 | 幂等导入、同版本追溯、回滚；管理员 API、jobs 绕过门禁 |
-| #14 | [test_architecture_ablation.py](../tests/test_architecture_ablation.py) | 29 | 五类拒绝、四臂输入一致性、回执对账、安全门洞修复、精确 McNemar |
+| #14 | [test_architecture_ablation.py](../tests/test_architecture_ablation.py) | 30 | 五类拒绝、四臂输入一致性、回执对账、安全门洞修复、精确 McNemar；Round 10 已提交报告/摘要复算 |
 
 ## 必须保留的未验证声明
 
