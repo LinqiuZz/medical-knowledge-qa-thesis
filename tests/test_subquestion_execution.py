@@ -1001,3 +1001,78 @@ def test_order_and_trace_ownership_across_modes_and_both_endpoints(client, monke
         assert _trace_shape(plain) == _trace_shape(streamed)
         assert _gateway_attempts() == 0
     assert len(set(json.dumps(shape, ensure_ascii=False, sort_keys=True) for shape in shapes.values())) == 1
+
+
+def test_finite_max_attempts_boundary_bounds_parallel_without_claiming_equivalence(
+    client, monkeypatch
+):
+    """Under a tight shared max_attempts cap, parallel speculative probing may
+    exhaust the budget before the settlement rerun, while never exceeding the
+    hard request attempt cap."""
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    monkeypatch.setenv("HEARTQA_MODEL_MAX_ATTEMPTS", "3")
+    calls = []
+    lock = threading.Lock()
+
+    def handler(request):
+        with lock:
+            calls.append(request)
+        return httpx.Response(200, json={"answer": "ok"})
+
+    def fake(current, recall, *, reviewer, compound=False):
+        text = current.question
+        limit = current.limit
+        try:
+            gateway.post(
+                "qwen",
+                URL,
+                client=_client(handler),
+                json={
+                    "model": "synthetic",
+                    "messages": [{"role": "user", "content": text}],
+                    "documents": [str(limit)],
+                },
+            )
+        except ModelCallStopped:
+            return _result(status="insufficient")
+        if "T波" in text:
+            if limit < 2:
+                return _result(status="insufficient")
+            claims = [
+                {"text": f"comparison-{limit}-{i}", "citations": [f"comparison-{limit}-{i}"]}
+                for i in ("a", "b")
+            ]
+        else:
+            claims = [{"text": "P", "citations": ["p.shared"]}]
+        return _result(claims=claims)
+
+    monkeypatch.setattr(qa, "_answer_one", fake)
+    monkeypatch.setattr(qa, "assemble", _shallow_assemble)
+    probe_question = "P波是什么？QRS波群是什么？T波是什么？"
+
+    # Serial needs 3 attempts -> all 3 subquestions answered within cap=3.
+    monkeypatch.delenv(ENV, raising=False)
+    calls.clear()
+    serial = _ask(client, probe_question, limit=3)
+    assert serial["status"] == "answered"
+    assert len(calls) == 3
+    serial_snap = serial["trace"]["model_budget"]
+    assert serial_snap["counts"]["attempts"] == 3
+    assert serial_snap["stop_counts"] == {}
+    assert reconcile(serial_snap) == serial_snap["counts"]
+
+    # Parallel uses 3 attempts for initial probes (third probed with limit=1);
+    # the settlement rerun for subquestion 3 is stopped by budget_exhausted.
+    # Hard invariant: total attempts strictly <= max_attempts (3).
+    monkeypatch.setenv(ENV, "1")
+    calls.clear()
+    parallel = _ask(client, probe_question, limit=3)
+    assert parallel["status"] == "partial"
+    assert parallel["subanswers"][2]["status"] == "insufficient"
+    assert len(calls) == 3
+    parallel_snap = parallel["trace"]["model_budget"]
+    assert parallel_snap["counts"]["attempts"] == 3
+    assert parallel_snap["stop_counts"] == {"budget_exhausted": 1}
+    assert parallel_snap["remaining_attempts"] == 0
+    assert parallel_snap["reserved_attempts"] == 0
+    assert reconcile(parallel_snap) == parallel_snap["counts"]
