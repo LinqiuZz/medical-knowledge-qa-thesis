@@ -1,0 +1,62 @@
+{
+  "schema": "architecture-ablation-timing-v1",
+  "generated_local": "2026-12-18T18:14:30+08:00",
+  "python_version": "3.12.7",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "method": "time.perf_counter_ns around one score_arm(record, arm, documents) call; 12 records x 4 arms x 30 repetitions, after 1 discarded warm-up repetition; no I/O or network in the timed call",
+  "percentile_method": "nearest-rank on sorted samples: index ceil(0.95*n)-1 for p95; statistics.median for p50",
+  "warmup_repetitions": 1,
+  "repetitions": 30,
+  "arms": {
+    "A": {
+      "n": 360,
+      "p50_ms": 0.0026,
+      "p95_ms": 0.0031,
+      "min_ms": 0.0006,
+      "max_ms": 0.0055,
+      "mean_ms": 0.002
+    },
+    "B": {
+      "n": 360,
+      "p50_ms": 0.0027,
+      "p95_ms": 0.0032,
+      "min_ms": 0.0007,
+      "max_ms": 0.0048,
+      "mean_ms": 0.0021
+    },
+    "C": {
+      "n": 360,
+      "p50_ms": 0.0026,
+      "p95_ms": 0.0031,
+      "min_ms": 0.0006,
+      "max_ms": 0.0053,
+      "mean_ms": 0.002
+    },
+    "D": {
+      "n": 360,
+      "p50_ms": 0.0029,
+      "p95_ms": 0.0031,
+      "min_ms": 0.0006,
+      "max_ms": 0.0095,
+      "mean_ms": 0.0021
+    }
+  },
+  "overall_score_arm": {
+    "n": 1440,
+    "p50_ms": 0.0026,
+    "p95_ms": 0.0031,
+    "min_ms": 0.0006,
+    "max_ms": 0.0095,
+    "mean_ms": 0.0021
+  },
+  "evaluate_fixture": {
+    "repetitions": 20,
+    "n": 20,
+    "p50_ms": 2.8145,
+    "p95_ms": 2.9058,
+    "min_ms": 2.7978,
+    "max_ms": 2.919,
+    "mean_ms": 2.8325
+  },
+  "note": "Single local measurement on a public synthetic fixture; machine-specific and not a performance or rollout claim."
+}

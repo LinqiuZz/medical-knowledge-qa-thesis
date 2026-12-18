@@ -67,6 +67,15 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 - 时延更正：同一冻结输入重跑的新 artifact SHA-256 `441c450c1e5081c180d826f0897db6a905a339b69463cd299be1ca1cb084c882` 取代旧 `710753…`；两份 JSON 共 116 个差异全是时延字段（100 逐题 ms + 16 个 P50/P95/clean 汇总），去掉时延后的规范 SHA-256 相同、非时延差异为 0。旧值不能乘 1000；仅 Round 6 snapshot-graph 报告受此 runner 时延错误影响。详见 [Round 8 更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md) 与 [故障注入 before/after](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/fault-injection-after-review.json)。
 - 边界不变：图谱臂仍是本地 SnapshotGraph 复算，不是真实 Neo4j 验证或新冻结题集；#12/#14/#29/#30 均保持 open，待维护者验收。
 
+## Round 9 #14 公开合成验收报告与交付摘要刷新（511fd04）
+
+#14 的 Tests 要求汇总 #6–#13 的交付版本、未验证项、回退开关与剩余风险，并交付可复算验收报告。复核发现此前没有保存该报告，且 `deliveries.json` 仍是 Round 2 的过时状态（例如仍写 #9 “流式生成未记账”、#12 “无新实跑四臂成绩”）。本轮补齐：
+
+- [report.md](../benchmarks/results/architecture-ablation-public-20261218/report.md)：四臂 strict_ok A 7、B 10、C 9、D 12（n=12）；分组胜负、violations 错误计数、五组完整配对与双侧精确 McNemar（B−A 4/1，p=0.375；D−A 5/0，p=0.0625）；OfflineGateway attempts=23/completed=23/logical=40/reused=17，`actual_cost=null`（无真实调用/无账单）；本地描述性 P50/P95（score_arm 每臂 360 样本 0.0026–0.0029/0.0031–0.0032 ms；evaluate_fixture 20 次 2.8145/2.9058 ms）；以及不切默认的上线建议。
+- [ablation-report.json](../benchmarks/results/architecture-ablation-public-20261218/ablation-report.json) 的 sealed report_digest `cdb1bf3d…`，fixture_digest `d3ab80a…`；[delivery-summary.json](../benchmarks/results/architecture-ablation-public-20261218/delivery-summary.json) 的 summary_digest `6c9f35b2…`（8 票 complete），[timings.json](../benchmarks/results/architecture-ablation-public-20261218/timings.json) 与 [provenance.json](../benchmarks/results/architecture-ablation-public-20261218/provenance.json) 记录方法、sha256 与边界。
+- 已刷新 `deliveries.json` 的 8 票 delivery_version/unverified/rollback_switch/remaining_risk，并在 [test_architecture_ablation.py](../tests/test_architecture_ablation.py) 现有 delivery-summary 测试里加 6 条新鲜度断言（测试条数仍 29）。该报告是 **development 公开合成 12 题**，不是独立留出，仍不能关闭 #14；没有真实付费调用。
+- 验证：`test_architecture_ablation.py` 29 passed；无临时输入全量默认 **937 passed, 25 skipped**（94.89s），14 个架构升级测试文件收集仍为 410 条（测试函数数不变）。本轮未重跑带 4 份临时输入的全量。
+
 ## 逐票测试计数
 
 | 票 | 测试文件 | 条数 | 覆盖重点 |

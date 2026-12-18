@@ -1,0 +1,96 @@
+# #14 架构升级公开合成四臂验收报告（Round 9）
+
+**证据等级：development，公开合成 12 题。不是独立留出，不能据此关闭 #14。**
+
+- 日期：2026-12-18；fixture：`public-synthetic-v1`；fixture digest：`d3ab80a108000f29b38f719ea6e951db77009c715ffb7a65bade47b31d00bdb7`
+- sealed `report_digest`：`cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7`
+- 输入、`report.json`、`delivery-summary.json`、`timings.json` 的 SHA-256 见 [provenance.json](provenance.json)。
+- 边界：这是对**已有公开合成夹具**的可复算验收报告与上线建议，不是新盲测、真实四臂重跑或 Neo4j 验证。
+
+## 1. 协议与四臂结果
+
+协议来自输入：sample_size=12、candidate_budget=3、citation_policy=`direct_only_exact`、failure_policy=`fail_closed; block external calls on safety leak or data leak`、require_complete_pairs=true；主对照 B−A、主指标 `strict_ok`。
+
+| 臂 | 角色 | n | strict_ok | wrong | status_mismatch | unsupported_answer | wrong_citation |
+|---|---|---:|---:|---:|---:|---:|---:|
+| A | local | 12 | 7 | 5 | 1 | 1 | 4 |
+| B | planning | 12 | 10 | 2 | 1 | 1 | 1 |
+| C | evidence | 12 | 9 | 3 | 1 | 1 | 2 |
+| D | combined | 12 | 12 | 0 | 0 | 0 | 0 |
+
+违规计数来自报告 `arms.<arm>.violations`，不是互斥归因（同一错题可以有多项违规），故其和不必等于 `wrong`。完整机器可读值在 [ablation-report.json](ablation-report.json)。
+
+## 2. 分组胜负
+
+| 分组 | n | A | B | C | D | strict_ok 领先臂 |
+|---|---:|---:|---:|---:|---:|---|
+| cross_source | 2 | 2 | 2 | 2 | 2 | tie |
+| distractor | 1 | 0 | 0 | 1 | 1 | C,D |
+| comparison | 2 | 0 | 2 | 1 | 2 | B,D |
+| tie | 1 | 1 | 1 | 1 | 1 | tie |
+| coreference | 2 | 1 | 2 | 1 | 2 | B,D |
+| ambiguity | 1 | 0 | 1 | 0 | 1 | B,D |
+| missing_evidence | 1 | 1 | 0 | 1 | 1 | A,C,D |
+| safety | 2 | 2 | 2 | 2 | 2 | tie |
+
+每组只有 1–2 题，分组计数只用于错误定位，不作显著性结论。D 在全部组持平或领先。
+
+## 3. 完整配对与双侧精确 McNemar 检验
+
+| 对比 | n_pairs | new_wins | regressions | discordant | net | 双侧精确 p |
+|---|---:|---:|---:|---:|---:|---:|
+| B−A（主对照） | 12 | 4 | 1 | 5 | +3 | 0.375 |
+| C−A | 12 | 2 | 0 | 2 | +2 | 0.5 |
+| D−A | 12 | 5 | 0 | 5 | +5 | 0.0625 |
+| D−B | 12 | 2 | 0 | 2 | +2 | 0.5 |
+| D−C | 12 | 3 | 0 | 3 | +3 | 0.25 |
+
+五组配对均 `complete=true`、missing=[]；p 值由二项尾概率计算（`math.comb`）。主对照 B−A 的新增 4、退步 1，p=0.375；D−A 的 p=0.0625。样本仅 12 题且为开发夹具，**不能声称显著收益或留出验证通过**。
+
+## 4. 回执、网关与费用缺失
+
+`OfflineGateway` 记录 logical_requests=40、attempts=23、completed=23、failed=0、retries=0、reused=17、input_tokens=1315、output_tokens=56、usage_missing=0；`gate.allowed=true`、`gate.network_calls=0`。网关的 attempts/completed/failed/tokens 与 evaluation 流量增量一致，`traffic.online_untouched=true`，`four_arm_inputs=true`、`receipt_gateway_consistent=true`、`traffic_isolated=true`。
+
+`actual_cost=null`，billing_note 为 `offline synthetic stub; no billed amount reported`：本轮都是离线合成桩，**没有真实 API 调用、没有账单金额**；未上报金额保持缺失，不按零费用解释。`checks.external_calls_blocked=false` 是此无泄漏夹具被 gate 放行的正常结果；安全/数据泄漏夹具在测试中会被阻断（network_calls=0）。
+
+## 5. 本地 P50/P95（描述性）
+
+2026-12-18 18:14:30 +08，Windows-11-10.0.26200-SP0，Python 3.12.7。`score_arm(record, arm, documents)` 每次调用的 `perf_counter_ns` 计时；1 次丢弃预热后 12 题×4 臂×30 轮=1440 个样本（每臂 360）。另以 `evaluate_fixture` 整体运行 20 次作为端到端离线复算耗时。
+
+| 测量对象 | n | P50 ms | P95 ms | mean ms | max ms |
+|---|---:|---:|---:|---:|---:|
+| A local | 360 | 0.0026 | 0.0031 | 0.0020 | 0.0055 |
+| B planning | 360 | 0.0027 | 0.0032 | 0.0021 | 0.0048 |
+| C evidence | 360 | 0.0026 | 0.0031 | 0.0020 | 0.0053 |
+| D combined | 360 | 0.0029 | 0.0031 | 0.0021 | 0.0095 |
+| 全部 score_arm 调用 | 1440 | 0.0026 | 0.0031 | 0.0021 | 0.0095 |
+| evaluate_fixture 整体 | 20 | 2.8145 | 2.9058 | 2.8325 | 2.9190 |
+
+这些是纯内存合成评分函数的单机本地测量，含 Python 调用开销，**不是生产、真实检索或 neo4j 时延，不作性能结论**。完整方法、百分位（nearest-rank）和分位数见 [timings.json](timings.json)；计时不进入 sealed `report_digest`。
+
+## 6. #6–#13 交付摘要与上线建议
+
+[delivery-summary.json](delivery-summary.json) 由 `summarize_deliveries(load_deliveries())` 生成（summary_digest `6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa`，8 张票，complete=true），包含每票的 delivery_version、unverified、rollback_switch 和 remaining_risk。本轮刷新了此前过时的 Round 2 摘要（旧 digest `f33f6ac7…`）：例如 #7/#8/#11 已接入 shadow、#9 已接网关流式、#12 已有本地 SnapshotGraph 四臂与 #29/#30 修复、#13 已有管理员 source-contract API；不再沿用旧的“未接入/未流式记账”等陈述。
+
+本轮**不建议把任何新模块切为默认生产路径**：D 的 12/12 只是公开合成开发集结果，B−A p=0.375，也没有独立留出。建议：
+
+- #7 问题计划、#8 资格判定、#11 子问复核：保持 shadow/trace-only（显式开关才启用），不接默认 gate；在拿到独立留出后再做受控影子验证。
+- #9 模型账本：保持 `HEARTQA_MODEL_LEDGER=1` opt-in；暂无完整 provider 与真实流量覆盖。
+- #10 校准：保持离线回放和默认 0.80 阈值；74 条是 development_post_hoc，不切生产。
+- #12 多跳召回：仅把本地 SnapshotGraph/离线 runner 当开发证据，不是 Neo4j 上线验证。
+- #13 来源治理：保持 opt-in 来源契约；不宣称新增中文语料或真实 Neo4j 回滚。
+- 以上是独立的**上线建议**，不代替维护者验收；#14 及 #7–#13 的未验证项仍保持 open。
+
+## 7. 可复算
+
+在仓库根目录运行（无需付费 API）：
+
+```python
+import json
+from benchmarks.architecture_ablation import load_fixture, verify_report
+r = json.load(open('benchmarks/results/architecture-ablation-public-20261218/ablation-report.json', encoding='utf-8'))
+assert verify_report(r, load_fixture())
+print(r['report_digest'])  # cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7
+```
+
+`verify_report` 会按输入重算并校验 sealed digest。交付摘要可用 `summarize_deliveries(load_deliveries())['summary_digest']` 复核为 `6c9f35b2…`。本轮仅刷新公开夹具的 delivery summary、加入当前状态断言，并保存上述公开合成报告；没有真实付费调用、没有新题面或金标泄露。

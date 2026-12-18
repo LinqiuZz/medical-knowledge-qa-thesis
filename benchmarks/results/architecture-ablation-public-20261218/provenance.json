@@ -1,0 +1,57 @@
+{
+  "schema": "architecture-upgrade-14-public-acceptance-provenance-v1",
+  "generated_local": "2026-12-18T18:14:30+08:00",
+  "as_of": "2026-12-18",
+  "code_commit": "511fd045e386eba5cd6d103fc549fe4dbe50f8df",
+  "branch": "codex/architecture-upgrade-20261218-round6",
+  "scope": "#14 acceptance report over the existing public synthetic fixture; not an independent holdout",
+  "inputs": {
+    "fixture": {
+      "path": "benchmarks/fixtures/architecture_ablation/public_fixture.json",
+      "bytes": 41121,
+      "sha256": "a1e87f934e2fd6ffbbc32bfc12e0aec4ff74901ee00e06a02e2d645714e1250c",
+      "fixture_digest": "d3ab80a108000f29b38f719ea6e951db77009c715ffb7a65bade47b31d00bdb7"
+    },
+    "deliveries": {
+      "path": "benchmarks/fixtures/architecture_ablation/deliveries.json",
+      "bytes": 6225,
+      "sha256": "19f545fbe547a1facdba5ed4a8671b1519cffa563a0fd337529ec703dd04e44b",
+      "summary_digest": "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa"
+    }
+  },
+  "artifacts": {
+    "ablation-report.json": {
+      "bytes": 5679,
+      "sha256": "e074ab6336d57a391074b0b52616e1fb223c374235dae9438074f5c9e18cc899",
+      "report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7"
+    },
+    "delivery-summary.json": {
+      "bytes": 6232,
+      "sha256": "1e45834568af59068d50c2bd50a3d6d68d537032a5e8ee596319d572ed4f85b0",
+      "summary_digest": "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa"
+    },
+    "timings.json": {
+      "bytes": 1681,
+      "sha256": "df622751263e0bd8ee2af1473e31ed60a926882347adeda989ffc1343b8d2384"
+    },
+    "report.md": {
+      "bytes": 6900,
+      "sha256": "e8298e456995bcd83049f3b2d1124149faa53b13a81772826c7e44dce354bbe3"
+    }
+  },
+  "supersedes": {
+    "stale_delivery_summary_digest": "f33f6ac7ec9d0271992a87d9f202ff7ca44cb8efee4f280d9489f7c16f515f36",
+    "reason": "previous delivery summary described Round 2 status; refreshed after Round 8 shadow/ledger/snapshot/API deliverables"
+  },
+  "measurement": {
+    "python_version": "3.12.7",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "unit": "ms",
+    "timings_json_sha256": "df622751263e0bd8ee2af1473e31ed60a926882347adeda989ffc1343b8d2384"
+  },
+  "reproduce": "from benchmarks.architecture_ablation import load_fixture, verify_report; import json; r=json.load(open('benchmarks/results/architecture-ablation-public-20261218/ablation-report.json',encoding='utf-8')); assert verify_report(r, load_fixture()); print(r['report_digest'])",
+  "notes": [
+    "Timing measurements are single-machine and descriptive, not a performance claim; they are not part of the sealed report digest.",
+    "No paid API calls, no independent holdout, no new question text or gold; #14 remains open."
+  ]
+}
