@@ -17,18 +17,25 @@
 
 - 仓库/分支：`E:\r3-work\r21`，`feat/21-offline-paired-acceptance`。
 - 基线 `55d2ae7` → 候选 `ca2cd13`：8 个提交，23 files，+6852/−33；
-  `git merge-base --is-ancestor` 为真。
-- 执行时 HEAD `06864021f05c32af8ef34f96ff0cb869cb36c6bc`；工作树干净，
-  `git diff --check 55d2ae7..HEAD` 退出 0。候选之后只有验收文件：
+  `git merge-base --is-ancestor` 为真。候选 → 执行 HEAD `08fe6bc` 合计 6 files、+3467；
+  `git diff --shortstat 55d2ae7..HEAD` 为 29 files、+10319/−33。
+- 执行时 HEAD `08fe6bc4d5da08a3ad89bf58cd21874e406b0531`；工作树干净，
+  `git diff --check 55d2ae7..HEAD` 退出 0。候选之后**只允许** 6 个验收文件（`ACCEPTANCE_FILES`）：
   `benchmarks/r3_acceptance.py`、`benchmarks/r3_budget_probe.py`、
-  `benchmarks/fixtures/r3-acceptance-20261218.json`、`tests/test_r3_acceptance.py`
-  （4 files，+2149）；未改 `app/`、旧题、评分器或历史证据。
-- 验收提交：`a54fbca7c7ede28429990e8979e4036d1113dc6d`（runner/fixture/tests）和
-  `06864021f05c32af8ef34f96ff0cb869cb36c6bc`（local96 影子统计口径修正）。
-- 验收脚本 `benchmarks/r3_acceptance.py` SHA-256 `53e1accabcc805e10152717e20a060ff089abea32239b2ee1a3dcfc9f5be2f61`；
+  `benchmarks/fixtures/r3-acceptance-20261218.json`、`tests/test_r3_acceptance.py`、
+  `docs/R3-ACCEPTANCE-20261218.md`、`benchmarks/results/r3-acceptance-20261218/summary.json`；
+  `post_candidate_acceptance_only` 对该 6 文件为 true，超出白名单（如 `app/...`、旧文档）为 false；
+  未改 `app/`、旧题、评分器或历史证据。
+- 验收提交：`a54fbca7c7ede28429990e8979e4036d1113dc6d`（runner/fixture/tests）→
+  `06864021f05c32af8ef34f96ff0cb869cb36c6bc`（local96 shadow 统计）→
+  `f13fe8dfe9ddb3abef9ec4b819c8ced8ab1934e4`（首版 docs/summary）→
+  `08fe6bc4d5da08a3ad89bf58cd21874e406b0531`（CRLF 冻结哈希 + 六文件白名单的独立重放修复）。
+- 验收脚本 `benchmarks/r3_acceptance.py` SHA-256 `474369892e131e5d0a8abed95fe59a084a8c7302ad752593ba806e7d5632910a`；
   `benchmarks/r3_budget_probe.py` `df647ff69c370a187356417b92ef8da526994d7100bca8bd7e779203251750de`；
   夹具 `0a8daa82bfe5d3e3a2e1d5b16b2cdc2a7b1c21a88acc1d047301fc64af147c11`；
-  单元测试 `7b5177ac539e0fadd1d39f547fe76660483fc10eec24b9712815cec1bff9d4f2`。
+  单元测试 `d1bf9259a7342955ecb893f75e0effe1b776c949a61f9d29e36b779907d0c580`。
+  以上文本文件 SHA-256 均按 `sha256_text_file` 的 CRLF→LF 归一化（Git blob 字节）口径；
+  summary 的 `freeze.text_hash_normalization` 记录同一口径。
 - 环境：CPython 3.12.7 / Windows 11 / SQLite 3.45.3；fastapi 0.138.0、starlette 1.10.0、
   httpx 0.28.1、langgraph 1.2.10、pydantic 2.13.4、pytest 9.2.0、uvicorn 0.49.0、
   cryptography 51.0.1、numpy 2.4.4。
@@ -36,9 +43,10 @@
   `HEARTQA_EVIDENCE_QUALIFY=shadow`、`HEARTQA_SUBQUESTION_REVIEW=shadow`、
   `HEARTQA_MODEL_LEDGER=1`。两次运行都清空云凭据（及 `NEO4J_*`/`LANGFUSE_*`/`LANGCHAIN_*`/`LANGSMITH_*`），
   `HTTP(S)_PROXY`/`ALL_PROXY` 指向 `127.0.0.1:9`，`NO_PROXY` 仅 loopback。
-- 语料与种子：core 种子 DB 为临时新建，SHA-256 `33c9485df9388e9723e215c9da406db748517c7e6110fc615f25489440043627`；
-  `data/{knowledge,wiki-extra,ecg-atlas,cardio}.json` 的 SHA-256 分别为
-  `42618cbf…`, `a4379a6a…`, `d70fe1e1…`, `b4138be6…`（完整值在 summary 的 `freeze.corpus`）。
+- 语料与种子：core 种子 DB 为临时新建，**本次观测值** SHA-256 `46d5ed0fdb0902ed7d05d9e173281b07d10136abf82460da5b84946f1083829d`；
+  `store.create()` 的 uuid4 使每次新建的种子 DB 哈希不同，该值只是观测/诊断，**不作相等门，也不称为冻结值**。
+  `data/{knowledge,wiki-extra,ecg-atlas,cardio}.json` 的 LF 归一化 SHA-256 分别为
+  `52f3da46…`, `90f335d9…`, `3fd6290f…`, `c11525d8…`（完整值在 summary 的 `freeze.corpus`）。
 - 受控材料校验：`e2-prep-1217/teaching.sqlite3` SHA-256 `4524a8ee…`；
   `e2-blind-1217/public/manifest.json` `c88e9d5d…`；R2 `local.seal.rows` 与 `local.jsonl` 一致
   （`ec4be3af…`），`attempts=0`。只在内存中解密（明文 SHA 与 manifest 一致），临时 DB 拷贝用完即删；
@@ -50,7 +58,7 @@
 
 ## 验证
 
-在 clean 的 `0686402` 上执行（venv 的 Python 3.12.7）：
+在 clean 的 `08fe6bc` 上执行（venv 的 Python 3.12.7）：
 
 ```powershell
 cd E:\r3-work\r21
@@ -62,7 +70,7 @@ git diff --check
 ```
 
 实测结果：acceptance runner `PASS`，**273/273 checks**（`failed_checks=[]`，退出 0）；
-新增辅助单测 **11 passed**；全量 **958 passed, 22 skipped in 94.15s**（退出 0）；
+新增辅助单测 **11 passed**；全量 **958 passed, 22 skipped in 105.99s**（退出 0）；
 `git diff --check` 退出 0。脱敏后的完整机器结果在同目录的
 [summary.json](../benchmarks/results/r3-acceptance-20261218/summary.json)（已移除临时 `workdir`）。
 
@@ -73,6 +81,20 @@ runner 流程：临时建 core 种子 DB → 建 #16 baseline archive（先确�
 `plan_contract`、`qualification_shadow`、`qualification_shadow_summary`、
 `subquestion_review`、`model_budget`，之后对完整 JSON 算摘要；不删除其它字段。
 历史复算的 `without_ms` 只删 `ms`/`*_ms`，不做 shadow 清理。
+
+### 独立重放修复与 CRLF 复验
+
+第一轮在 `f13fe8d` 的独立重放只有 272/273，原因是两处验收工件可重复性缺陷，**不是产品行为回归**：
+（1）`post_candidate_acceptance_only` 的白名单原来只有 4 个 runner 文件，未含随后提交的 docs/summary，
+导致最终 HEAD 报 unexpected；现在 `ACCEPTANCE_FILES` 是恰含 6 个验收产物的冻结白名单，白名单外（如 `app/`、旧文件）
+仍判 false。（2）Windows 默认 `core.autocrlf=true` 的 checkout 会把文本写成 CRLF，原先对 LF 字节算的
+`FIXTURE_SHA256` 断言会失败；现在 `load_fixture` 和 `sha256_text_file` 先把 `\r\n` 归一成 `\n`。
+
+在 `08fe6bc` 的 **fresh clone**（`git clone --no-hardlinks`、`core.autocrlf=true`；fixture/脚本/测试等 6 个文本均实际为 CRLF）上：
+`pytest -q tests/test_r3_acceptance.py` 为 11 passed，acceptance runner 为 273/273 PASS 退出 0；
+`freeze.worktree_clean=true`、`post_candidate_files` 6 个、`post_candidate_acceptance_only=true`、
+`unexpected_post_candidate_files=[]`，且 fresh clone 与工作区的 `freeze.files`/`freeze.corpus` 哈希集逐项相等。
+因此不再依赖手工把文件改回 LF。
 
 ## 结果
 
@@ -141,7 +163,7 @@ off 中对应的 shadow 字段全部不存在。
 在临时 candidate 副本中补回两件冻结 fixture（`benchmarks/independent_v3.jsonl`、
 `benchmarks/results/independent-v3/old19-recheck.json`，来自只读 `e2-prep-1217/control/`），
 以新的 `teaching.sqlite3` 副本重跑 `python -m benchmarks.v3_regression --source-db ... --output ...`
-（14.46s，退出 0）。结果与冻结文件在只忽略计时后**四个 JSON 完全相等**：
+（13.61s，退出 0）。结果与冻结文件在只忽略计时后**四个 JSON 完全相等**：
 
 - retrieval100 100/100；v3 BM25 60/100；v3 SAG2 85/100；链条 H+T 25/25；安全 S 5/5；
   old19 18/19（N05 status=clinical）；wrong=0、有数据的 calls=0、failures=0。
@@ -151,8 +173,8 @@ off 中对应的 shadow 字段全部不存在。
   首失阶段 `{planning:28, segmentation_or_mentions:4, eligibility:33, pass:22, citation:4, negative:5}`；
   safety 组 4/4。off 与 on 的 rows/summary 与历史（只去 ms）完全相等，on 与 off 也相等；
   off/on 每次 replay 的真实 gateway attempts 都是 0，`logical_calls=0`。
-- 同一轮 P50/P95 延迟（ms）：历史 42.47/104.24；off 40.15/101.10；on 62.80/191.38。
-  计时波动大，仅作观察，不作验收阈值。
+- 当次运行观测的 P50/P95 延迟（ms）：历史 42.47/104.24；off 48.29/127.99；on 72.03/221.70。
+  **P50/P95 随运行波动，是观测值而非门禁**（fresh clone 复验为 off 44.51/109.16、on 68.99/209.83），未用于判定 PASS/FAIL。
 - local96 on 的 shadow 覆盖：`plan_contract=92`、`qualification_shadow=88`、
   `qualification_shadow_summary=88`、`subquestion_review=96`、`model_budget=96`；
   node_counts 合计 `{plan:92, qualification:116, review:116, assemble:92, citation_check:116}`；
@@ -161,11 +183,11 @@ off 中对应的 shadow 字段全部不存在。
   `review_strict_pass_true=6`、`review_status_changed=14`、`review_reviewable_requests=23`、
   `review_simulated_receipts=23`。这些是本层预演数字，`applied=0`、`calls=0`、
   `extra_requests=0`、`ledger_delta_nonzero=0`，实际 96 条结果未变；
-  `strict_pass_conflict=0`、隐私关键词扫描泄漏 `0`。
+  `strict_pass_conflict=0`；`question`/`answer` 在 `subquestion_review` JSON 中的子串启发式扫描命中 0（只是启发式，不是形式化不泄漏证明）。
 
 ### 全量测试
 
-`python -m pytest -q`：**958 passed, 22 skipped, 94.15s**。其中新增的
+`python -m pytest -q`：**958 passed, 22 skipped, 105.99s**。其中新增的
 [test_r3_acceptance.py](../tests/test_r3_acceptance.py) 为 11 passed。
 22 个 skipped 维持不变，属于本环境未安装/未启用可选组件的测试。
 
@@ -178,15 +200,16 @@ off 中对应的 shadow 字段全部不存在。
   ONNX/可选依赖（22 skipped）、真实 UI 与 CI 均未在本轮验证。
 - #17 账本自 #17 才引入，候选 off（字段全无）与 on 才有对照；基线 #16 没有 ledger，
   预算探针只在 candidate 上做。
-- 开启 shadow 会增加本地计算：这一轮 local96 的 P95 从 off 101.10 ms 到 on 191.38 ms
-  （P50 40.15→62.80）。单次 replay 的计时波动较大，不构成性能门禁；后续若要上线需另行性能测试。
+- 开启 shadow 会增加本地计算：这一轮 local96 的 P95 从 off 127.99 ms 到 on 221.70 ms
+  （P50 48.29→72.03），fresh clone 也为 off 109.16→on 209.83。P50/P95 只是当次观测值，非门，波动大，后续若要上线需另行性能测试。
 - shadow 的 `status_changed=14`、`simulated_receipts=23` 是 #20 的确定性本地预演/收据
   （默认 `simulate_decision` 保持原结论），不是实际改判或外呼；实际结果已由 row 对照证明未变。
 - 安全问只剩 `screen`，其 shadow 为 skipped 且 node_counts 全 0 是预期路径，不是漏记。
+- **独立重放**第一轮 272/273 的失败来自验收工件的白名单与换行口径，不是产品回归；已在 `08fe6bc` 修复，并在 clean HEAD 和 fresh CRLF clone 两次 273/273 复验。
 
 ## 结论
 
-**PASS（273/273 checks）**。在基线 `55d2ae7…`、候选 `ca2cd13…`、验收执行头 `0686402…` 上，
+**PASS（273/273 checks）**。在基线 `55d2ae7…`、候选 `ca2cd13…`、验收执行头 `08fe6bc…` 上，
 关闭 shadow 与基线归一化完全等价，开启（#17/#18/#19/#20）只新增 shadow trace，两个入口与
 直接 workflow 一致；历史 v3 回归与 R2 本地 96 复算逐项复现且无新增通过/退步，
 真实外呼 0，全量 958 passed / 22 skipped。就 #21 离线配对验收范围，接受该候选。
