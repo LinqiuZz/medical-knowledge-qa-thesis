@@ -95,6 +95,12 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 - [协议 §6](ARCHITECTURE-UPGRADE-HOLDOUT-PROTOCOL-20261218.md) 同步字段契约。**这只是字段完整性/一致性门，不证明保管人诚实；没有真实 holdout_registration、冻结题集、留出结果。**
 - 验证：`test_architecture_ablation.py` 30→**48 passed**；15 个架构升级测试文件收集 **424→442** 条；无临时输入全量 **951→969 passed, 25 skipped**（138.74s）。
 
+## Round 13 #14 交付摘要/provenance 新鲜度修正（code `a1d106b`，无新测试函数）
+
+- Round 9 `deliveries.json` 的 #8 仍声称“未做固定规划离线配对回放”，与 Round 11 的 [qualification_replay.py](../benchmarks/qualification_replay.py) 矛盾。只刷新 #8 ticket 的 delivery_version/unverified/remaining_risk，其他 7 票文字不动；重算 [delivery-summary.json](../benchmarks/results/architecture-ablation-public-20261218/delivery-summary.json) 后 summary_digest `6c9f35b2…` → `29d7e9c579b4e0778c85e3bfd739f4402197ba04f74f559f9f5ee1031471db63`（8票 complete）。
+- 同步 [report.md](../benchmarks/results/architecture-ablation-public-20261218/report.md) 的 digest/描述和 [provenance.json](../benchmarks/results/architecture-ablation-public-20261218/provenance.json) 的 deliveries/delivery-summary/report.md bytes+sha256、旧摘要 superseded 记录，以及生成时 `511fd04` 到已合并 main `41180af`（tree `6211aa3…`）的 `repository_state` 链接。**sealed ablation-report.json/report_digest 没变。**
+- 扩展 Round 9 复算测试的断言：新 summary_digest、#8 的 qualification_replay/lost_coverage 文字、每个 artifact 与 input 的 bytes+sha256、main commit/tree 链接（测试函数数仍 48）。15 个架构升级测试文件收集仍 **442** 条；无临时输入全量 **969 passed, 25 skipped**（140.12s）。仍无真实 holdout，不能关闭 #14。
+
 ## 逐票测试计数
 
 | 票 | 测试文件 | 条数 | 覆盖重点 |

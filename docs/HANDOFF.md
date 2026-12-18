@@ -149,3 +149,5 @@ GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1]
 > 继续《基于本地知识图谱与检索增强的医疗常识问答系统设计与实现》。先核对 main、本地工作区及 docs/HANDOFF.md。复跑实际 Bolt 集成和浏览器主流程。预热 Ollama，用 python -m benchmarks.dsh probe、compare、timeout 复验可选 DSH，保留逐子问误拒、工具列表和耗时。用新的留出题衡量复核表现。有 JEV_API_KEY（Moark，或旧 TYPESAFE_API_KEY）时单独运行 Jev 评测，引用有标注且真实返回的选路样本。拉取远端后正常推送，私有配置和运行数据留在本机。LoRA 追加训练暂缓。
 
 更新：Round 12（code `063a7dc`）新增 #14 的 `validate_holdout_registration` / `holdout_binding_digest` 机器可读预注册门，`evidence_class` 不再接受仅改布尔值，必须完整登记与 fixture 摘要绑定否则 fail-closed 为 development。`test_architecture_ablation.py` 30→48；15 个架构文件 **442** 条；无临时输入全量 **969 passed, 25 skipped**（138.74s）。**没有真实 holdout_registration/留出数据，仍不能关闭 #14。**
+
+更新：Round 13（code `a1d106b`）刷新了过期的 #8 delivery summary（补 Round 11 合成回放/lost_coverage gate）并重算 summary_digest 为 `29d7e9c5…`；report.md/provenance 的摘要、bytes/sha256 与 main `41180af` 链接已同步，sealed ablation report_digest `cdb1bf3d…` 未动。测试函数数仍48，15文件442，全量969 passed/25 skipped（140.12s）。仍无真实留出，不能关闭 #14。
