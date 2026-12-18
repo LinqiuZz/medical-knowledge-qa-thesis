@@ -1,7 +1,8 @@
 import copy
 import json
 import re
-from contextlib import nullcontext
+import sys
+from contextlib import contextmanager, nullcontext
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -79,6 +80,26 @@ def _with_ledger(events, ledger, *, binding=None):
         yield event
 
 
+@contextmanager
+def _open_ledger(q, triage_result):
+    """Open the optional model ledger while keeping terminal safety triage available on config errors."""
+    try:
+        cm = model_budget.answer_ledger(q)
+        ledger = cm.__enter__()
+    except ValueError:
+        if not triage_result.terminal:
+            raise
+        yield None
+        return
+    try:
+        yield ledger
+    except BaseException:
+        if not cm.__exit__(*sys.exc_info()):
+            raise
+    else:
+        cm.__exit__(None, None, None)
+
+
 def _events(q, graph, actor, choices, trace_metadata=None):
     if choices:
         yield {"type": "result", "data": _choose_topic(q, choices)}
@@ -86,7 +107,7 @@ def _events(q, graph, actor, choices, trace_metadata=None):
     triage_result = safety.ensure_triage(q)
     with observability.trace(trace_metadata) as span:
         yield {"type": "stage", "stage": "retrieval"}
-        with model_budget.answer_ledger(q) as ledger:
+        with _open_ledger(q, triage_result) as ledger:
             identity = (
                 ledger.bind(user=actor.name if actor else None)
                 if ledger is not None
@@ -184,7 +205,7 @@ def compare(
     trace_metadata = _trace_metadata(request)
     if triage_result.terminal:
         result = {}
-        with model_budget.answer_ledger(q) as ledger:
+        with _open_ledger(q, triage_result) as ledger:
             identity = (
                 ledger.bind(user=actor.name if actor else None)
                 if ledger is not None

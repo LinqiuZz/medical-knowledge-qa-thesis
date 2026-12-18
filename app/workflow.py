@@ -2,8 +2,9 @@
 
 import os
 import re
+import sys
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from contextvars import copy_context
 from dataclasses import dataclass
 from time import perf_counter
@@ -812,9 +813,29 @@ class UnboundReference(ValueError):
     """Discard the entire offline replay when a proposed dependency fails."""
 
 
+@contextmanager
+def _open_ledger(q, triage_result):
+    """Open the optional model ledger while keeping terminal safety triage available on config errors."""
+    try:
+        cm = model_budget.answer_ledger(q)
+        ledger = cm.__enter__()
+    except ValueError:
+        if not triage_result.terminal:
+            raise
+        yield None
+        return
+    try:
+        yield ledger
+    except BaseException:
+        if not cm.__exit__(*sys.exc_info()):
+            raise
+    else:
+        cm.__exit__(None, None, None)
+
+
 def answer(q, recall: Recall, observer=None, *, offline_plan=None):
     triage_result = safety.ensure_triage(q)
-    with model_budget.answer_ledger(q) as ledger:
+    with _open_ledger(q, triage_result) as ledger:
         if ledger is not None and triage_result.terminal:
             reason = (
                 "safety_blocked"

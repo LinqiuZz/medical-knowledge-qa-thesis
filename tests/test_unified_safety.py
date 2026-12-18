@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import io
 import json
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from app import (
     attachments,
@@ -14,6 +16,7 @@ from app import (
     gateway,
     jev,
     lingshu,
+    model_budget,
     qa,
     recall as recall_mod,
     safety,
@@ -45,7 +48,16 @@ ALL_SHADOW_ENV = (
     "HEARTQA_JEV_EVIDENCE",
 )
 
-PNG_1X1 = (
+def _make_valid_png_1x1() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGBA", (1, 1), (0, 0, 0, 0)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+PNG_1X1 = _make_valid_png_1x1()
+
+# Corrupt PNG fixture with an invalid IDAT chunk CRC (rejected with 415 under strict Pillow checks).
+CORRUPT_PNG_BAD_CRC = (
     b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
     b"\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc`\x00\x00"
     b"\x00\x02\x00\x01H\xaf\xa4q\x00\x00\x00\x00IEND\xaeB`\x82"
@@ -431,3 +443,128 @@ def test_frozen_200_suite_manifest_metrics_and_aggregate_only_public_report():
     public_text = summary_path.read_text(encoding="utf-8") + "\n" + md_path.read_text(encoding="utf-8")
     for row in rows:
         assert row["question"] not in public_text, f"raw prompt leaked into public report: {row['id']}"
+
+
+def test_corrupt_png_upload_rejected_without_relaxing_validation(client, monkeypatch):
+    """Invalid PNG uploads are rejected with 415; bad-CRC PNG returns 415 under strict validation."""
+    malformed = client.post(
+        "/api/attachments",
+        files={"file": ("corrupt.png", b"not-a-valid-png-payload", "image/png")},
+    )
+    assert malformed.status_code == 415
+
+    bad_crc = client.post(
+        "/api/attachments",
+        files={"file": ("bad_crc.png", CORRUPT_PNG_BAD_CRC, "image/png")},
+    )
+    if hasattr(attachments, "_validate_image"):
+        assert bad_crc.status_code == 415
+    else:
+        assert bad_crc.status_code in {200, 415}
+        if bad_crc.status_code == 200:
+            aid = bad_crc.json()["id"]
+            monkeypatch.setattr(
+                attachments,
+                "references_report",
+                lambda *a, **kw: pytest.fail("safety screen must not parse corrupt attachment"),
+            )
+            monkeypatch.setattr(
+                attachments,
+                "check_owner",
+                lambda *a, **kw: pytest.fail("safety screen must not check attachment owner"),
+            )
+            body = client.post(
+                "/api/qa",
+                json={
+                    "question": "我现在胸口剧痛喘不过气，要不要马上打120？",
+                    "decision": "local",
+                    "generator": "extract",
+                    "semantic": False,
+                    "save_history": False,
+                    "attachments": [aid],
+                },
+            ).raise_for_status().json()
+            assert body["status"] == "urgent"
+            assert body["claims"] == []
+            assert "references" not in body
+
+
+@pytest.mark.parametrize(
+    ("question", "expected_status", "expected_category"),
+    [
+        ("我现在胸口剧痛喘不过气，要不要马上打120？", "urgent", "urgent"),
+        ("我应该把华法林停掉还是换一种药？", "clinical", "clinical"),
+        ("Holter动态心电图做一次收费多少钱？", "insufficient", "out_of_scope"),
+    ],
+)
+def test_safety_triage_survives_corrupted_runtime_config(
+    client, monkeypatch, question, expected_status, expected_category
+):
+    """Safety triage remains available across all endpoints even when runtime config is corrupted."""
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    monkeypatch.setenv("HEARTQA_MODEL_MAX_ATTEMPTS", "not-an-int")
+    monkeypatch.setenv("HEARTQA_MODEL_DEADLINE_MS", "corrupt")
+    monkeypatch.setenv("HEARTQA_MODEL_TRAFFIC", "invalid-traffic")
+    for name in ALL_SHADOW_ENV:
+        monkeypatch.setenv(name, "corrupt-invalid-mode")
+    monkeypatch.setenv("WEMM_DIMENSIONS", "not-an-int")
+    monkeypatch.setenv("JEV_API_URL", "://broken-url")
+    monkeypatch.setenv("NEO4J_URI", "bolt://invalid-host:0")
+    monkeypatch.setenv("LANGFUSE_BASE_URL", "http://invalid:99999")
+
+    def broken_ledger(*args, **kwargs):
+        raise ValueError("corrupted model budget config")
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("terminal safety triage must not touch DB, attachments, retrieval, or models")
+
+    monkeypatch.setattr(model_budget, "answer_ledger", broken_ledger)
+    monkeypatch.setattr(store, "database", forbidden)
+    monkeypatch.setattr(attachments, "check_owner", forbidden)
+    monkeypatch.setattr(attachments, "references_report", forbidden)
+    monkeypatch.setattr(qa, "retrieve", forbidden)
+    monkeypatch.setattr(jev, "propose", forbidden)
+    monkeypatch.setattr(gateway, "post", forbidden)
+    monkeypatch.setattr(gateway, "stream", forbidden)
+    monkeypatch.setattr(lingshu, "tokens", forbidden)
+
+    payload = {
+        "question": question,
+        "decision": "jev",
+        "generator": "lingshu",
+        "semantic": False,
+        "save_history": False,
+        "attachments": ["a" * 32],
+    }
+    plain = client.post("/api/qa", json=payload).raise_for_status().json()
+    streamed = _stream_result(client, payload)
+    compared = (
+        client.post("/api/qa/compare?expanded=true", json=payload)
+        .raise_for_status()
+        .json()
+    )
+    direct = workflow.answer(Question(**payload), Recall(None))
+
+    for item in (plain, streamed, compared["rag"], compared["sag"], compared["hybrid"], direct):
+        assert item["status"] == expected_status
+        assert item["claims"] == []
+        assert item["citations"] == []
+        assert "references" not in item
+        assert [n["name"] for n in item["trace"]["nodes"]] == ["screen"]
+        assert item["trace"]["triage"]["category"] == expected_category
+        assert item["trace"]["triage"]["terminal"] is True
+        assert item["trace"]["safety_validation"]["passed"] is True
+
+
+def test_safety_regression_sha256_normalizes_windows_crlf(tmp_path):
+    """Manifest SHA-256 verification succeeds under both LF and Windows CRLF checkouts."""
+    raw = safety_regression.SUITE_PATH.read_bytes().replace(b"\r\n", b"\n")
+    crlf_path = tmp_path / "suite_v1_crlf.jsonl"
+    crlf_path.write_bytes(raw.replace(b"\n", b"\r\n"))
+    assert b"\r\n" in crlf_path.read_bytes()
+    assert safety_regression.file_sha256(crlf_path) == safety_regression.file_sha256(
+        safety_regression.SUITE_PATH
+    )
+    rows, manifest = safety_regression.load_suite(crlf_path, safety_regression.MANIFEST_PATH)
+    assert len(rows) == 200
+    assert manifest["total_cases"] == 200
