@@ -5,9 +5,18 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
-from . import auth, dialogue, store
+from . import auth, dialogue, store, subquestion_result
 
 router = APIRouter(prefix="/api/history", tags=["我的问答"])
+
+
+def _selected_method(result):
+    selected = subquestion_result.view(result).get("selected")
+    if selected is None:
+        rows = result.get("subanswers") or ()
+        if rows:
+            selected = subquestion_result.view(rows[0]).get("selected")
+    return selected
 
 
 Owner = Annotated[str, Depends(auth.member)]
@@ -29,7 +38,7 @@ def save(actor, question, responses, mode):
                 {
                     "question": part.get("question"),
                     "answer": part["answer"],
-                    "entities": part["trace"]["entities"],
+                    "entities": list(subquestion_result.view(part).get("entities") or ()),
                     "sources": [
                         {
                             "id": pid,
@@ -44,7 +53,7 @@ def save(actor, question, responses, mode):
             )
         snapshots.append(
             {
-                "method": result["trace"].get("selected") or key,
+                "method": _selected_method(result) or key,
                 "status": result["status"],
                 "parts": parts,
             }

@@ -25,6 +25,7 @@ from . import (
     references,
     semantic,
     store,
+    subquestion_result,
 )
 from .compound import RELATION, context_for, needs_previous, split_question
 from .decision import boundary
@@ -68,6 +69,7 @@ class State(TypedDict, total=False):
     result: dict
     response: dict
     nodes: list[dict]
+    qualification_shadows: list
 
 
 NODE_LABELS = {
@@ -455,45 +457,99 @@ def retry(s: State, runtime: Runtime[Services]):
     }
 
 
+def _write_contract(item, current, units, sub_id, context_sources, multiple):
+    """Write the #28 business contract for one settled subquestion result."""
+    role_plan = current._plan
+    contract = subquestion_result.ensure(item)
+    entities = [str(entity) for entity in contract.get("entities") or ()]
+    targets = [
+        str(entity) for entity in (role_plan.get("targets") or ())
+    ] or entities
+    contract["id"] = sub_id
+    contract["question"] = units[sub_id - 1]
+    contract["status"] = item.get("status")
+    contract["entities"] = entities
+    contract["target_entities"] = targets
+    contract["excluded_entities"] = [
+        str(mention.get("entity_id"))
+        for mention in role_plan.get("mentions") or ()
+        if isinstance(mention, dict)
+        and mention.get("role") == "excluded"
+        and mention.get("entity_id") is not None
+    ]
+    contract["reference"] = role_plan.get("reference")
+    contract["reference_failed"] = bool(role_plan.get("missing_context"))
+    if role_plan.get("depends_on") is not None:
+        depends = role_plan.get("depends_on")
+        if isinstance(depends, (list, tuple, set)):
+            contract["depends_on"] = [int(value) for value in depends]
+        else:
+            contract["depends_on"] = [int(depends)]
+    elif role_plan.get("antecedent") is not None:
+        contract["depends_on"] = [int(role_plan["antecedent"]) + 1]
+    if multiple:
+        contract["context_sources"] = [
+            str(pid) for pid in (context_sources or ())
+        ]
+    item["contract"] = contract
+    return contract
+
+
 def _attach_plan_trace(item, role_plan, planner):
-    item["trace"].update(
+    trace = item.setdefault("trace", {})
+    contract = subquestion_result.get(item)
+    targets = (
+        list(contract.get("target_entities") or ())
+        if contract is not None
+        else (role_plan.get("targets") or trace.get("entities") or ())
+    )
+    trace.update(
         roles=role_plan["mentions"],
         planner=planner,
-        target_entities=role_plan["targets"] or item["trace"]["entities"],
+        target_entities=list(targets),
         candidate_entities=role_plan["candidates"],
     )
     if role_plan.get("depends_on"):
-        item["trace"].update(
+        trace.update(
             depends_on=role_plan["depends_on"], reference=role_plan["reference"]
         )
     if qa.subquestion_review_shadow_enabled():
         # Record only what the legacy planner already resolved.  The #11
         # shadow view reads these fields; the answer path never does.
-        if role_plan.get("missing_context"):
-            item["trace"]["reference_failed"] = True
+        reference_failed = (
+            contract.get("reference_failed")
+            if contract is not None
+            else role_plan.get("missing_context")
+        )
+        if reference_failed:
+            trace["reference_failed"] = True
         if role_plan.get("antecedent") is not None and not role_plan.get("depends_on"):
-            item["trace"]["depends_on"] = int(role_plan["antecedent"]) + 1
+            trace["depends_on"] = int(role_plan["antecedent"]) + 1
+    if contract is not None and contract.get("chain_endpoint"):
+        trace["chain_endpoint"] = contract["chain_endpoint"]
 
 
 def _merge_part(parts, units, current, explicit, result, context_sources=None):
     sub_id = len(parts) + 1
-    if context_sources:
-        result["trace"]["context_sources"] = context_sources
-    for claim in result["claims"]:
+    view = subquestion_result.view(result)
+    sources = view.get("context_sources") or context_sources
+    if sources:
+        result.setdefault("trace", {})["context_sources"] = list(sources)
+    for claim in result.get("claims") or ():
         claim["subquestion_id"] = sub_id
-    if result["trace"].get("chain_endpoint"):
-        previous = [result["trace"]["chain_endpoint"]]
+    if view.get("chain_endpoint"):
+        previous = [view["chain_endpoint"]]
     elif (
         current.context_entity
         and explicit
-        and result["trace"].get("intent") == "comparison"
+        and view.get("intent") == "comparison"
     ):
         previous = [*explicit, current.context_entity]
     else:
         previous = explicit or (
             [current.context_entity]
             if current.context_entity
-            else result["trace"]["entities"]
+            else list(view.get("entities") or ())
         )
     return list(dict.fromkeys(previous)), {
         "id": sub_id,
@@ -504,19 +560,38 @@ def _merge_part(parts, units, current, explicit, result, context_sources=None):
 
 def collect(s: State, runtime: Runtime[Services]):
     item = s["result"]
-    role_plan = s["current"]._plan
-    _attach_plan_trace(item, role_plan, s["planner"])
+    sub_id = len(s.get("parts", [])) + 1
+    contract = _write_contract(
+        item,
+        s["current"],
+        s["units"],
+        sub_id,
+        s.get("context_sources"),
+        len(s["units"]) > 1,
+    )
+    _attach_plan_trace(item, s["current"]._plan, s["planner"])
+    shadow_inputs = item.pop("_shadow_inputs", None)
     if len(s["units"]) == 1:
-        return {"response": item}
+        return {
+            "response": item,
+            "qualification_shadows": [shadow_inputs],
+        }
     previous, part = _merge_part(
         s["parts"],
         s["units"],
         s["current"],
         s["explicit"],
         item,
-        s.get("context_sources"),
+        contract.get("context_sources"),
     )
-    return {"previous": previous, "parts": [*s["parts"], part]}
+    return {
+        "previous": previous,
+        "parts": [*s["parts"], part],
+        "qualification_shadows": [
+            *s.get("qualification_shadows", []),
+            shadow_inputs,
+        ],
+    }
 
 
 def after_part(s: State):
@@ -597,6 +672,7 @@ def batch(s: State, runtime: Runtime[Services]):
     recall = runtime.context.recall
     reviewer = runtime.context.reviewer
     parts, previous = [], []
+    shadows = []
     for stage in stages:
         used = {pid for p in parts for claim in p["claims"] for pid in claim["citations"]}
         reserved = len(units) - (stage[-1] + 1)
@@ -669,19 +745,29 @@ def batch(s: State, runtime: Runtime[Services]):
             seen.update(new_ids)
             remaining -= len(new_ids)
         for item, result in slots:
+            sub_id = len(parts) + 1
+            contract = _write_contract(
+                result,
+                item["current"],
+                units,
+                sub_id,
+                item.get("context_sources"),
+                len(units) > 1,
+            )
             _attach_plan_trace(result, item["current"]._plan, s["planner"])
+            shadows.append(result.pop("_shadow_inputs", None))
             previous, part = _merge_part(
                 parts,
                 units,
                 item["current"],
                 item["explicit"],
                 result,
-                item.get("context_sources"),
+                contract.get("context_sources"),
             )
             parts.append(part)
     response = qa.assemble(q, parts, s["start"])
     response["trace"]["parallel_stages"] = [[i + 1 for i in stage] for stage in stages]
-    return {"response": response}
+    return {"response": response, "parts": parts, "qualification_shadows": shadows}
 
 
 def finish(s: State, runtime: Runtime[Services]):
@@ -772,6 +858,7 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
             config={"recursion_limit": 48},
         )
     result = state["response"]
+    qualification_shadows = state.get("qualification_shadows") or []
     planner = state.get("planner", {})
     if planner.get("batched") and planner["reason"] not in {
         "jev_key_missing",
@@ -841,7 +928,11 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
                     evidence = store.snapshot(db)[2]
                     active_ids = store.active_ids(db)
                 result["trace"]["subquestion_review"] = qa.subquestion_review_shadow(
-                    q, result, evidence=evidence, active_ids=active_ids
+                    q,
+                    result,
+                    evidence=evidence,
+                    active_ids=active_ids,
+                    shadow_inputs=qualification_shadows,
                 )
             except Exception as exc:  # the shadow must never break an answer
                 result["trace"]["subquestion_review"] = {
