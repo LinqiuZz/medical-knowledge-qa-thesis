@@ -2,6 +2,10 @@
 
 仓库已公开，克隆与只读浏览无需授权凭据；贡献与仓库治理见 [参与贡献](../CONTRIBUTING.md) 与 [仓库管理规范](REPOSITORY_MANAGEMENT.md)。
 
+## 2026-12-18　#38 实验可信度审计与数据隔离
+
+[审计与纠偏报告](../benchmarks/results/eval-integrity-20261218/report.md) 与 [评测清单](../benchmarks/manifests/eval_manifests.json) 已落盘；旧结果只读保留。路由/段落/JEV/LoRA 四任务按样本 ID、规范题面、模板、证据段落、来源族 5 维审计训练与评测交集；`atlas-cases`、`atlas-holdout`、`architecture-probes`、`cardio-heldout`、`passage-heldout`、`bridge-hard`、`mixed-zh`、`textbook-hard`、`hpo-hard`、`independent-*` 与 LoRA 12 题均登记为 `development_regression`，不得再称独立留出。JEV `jev-calibration-20261218` 的 v1 规划输入曾读取 `gold_unit`（已移除）；74 题为 A 失败错题子集，严禁外推全量净收益，默认策略保持 `baseline-0.80`。`jev_calibration_e2.py` 升级为 v2：规划输入只取非金标运行字段，缺失项显式 `not_replayable`，执行与评分隔离；合成数据验证未读取金标路径可独立跑完。历史原始材料缺失的项已标为未核验，待按来源/模板分组重新冻结新的留出集。
+
 ## 2026-12-18　架构升级工单与派发
 
 2026-12-18 经 GitHub API 回读：9 张架构升级工单原均为 open，沿用 PR #5 的 Summary → Results → Tests 三节，共 29 条验收复选框；正文含脱敏摘要、依赖边界与验收条件。R2 基线已通过 #6 的 PR #22 合入 `main`，其余票的后续状态见[架构升级交付记录](ARCHITECTURE-UPGRADE-PROGRESS-20261218.md)。下表“依赖”取自各票的“依赖与边界”，波次是按依赖归并的派发建议（同波可并行），不是 issue 原文。
