@@ -1,0 +1,37 @@
+{
+  "inventory": {
+    "sources": 2011,
+    "entities": 2338,
+    "passages": 2055,
+    "relations": 2303
+  },
+  "source": {
+    "hp.obo": [
+      "https://raw.githubusercontent.com/obophenotype/human-phenotype-ontology/c4d36cbb9e567363432f784ae04ef71436c1d9f9/hp.obo",
+      "af1b95a96840e915d9560005d736443c106d3fc6274f1e88b4536e8089ea53b4"
+    ],
+    "zh.tsv": [
+      "https://raw.githubusercontent.com/obophenotype/hpo-translations/f2ac721931906eafbffc95adfc1d5ef034bb752b/babelon/hp-zh.babelon.tsv",
+      "64a30d5f065e1180fa6a30c192dd84aa403cd1b44f2b24ee883fcde948b1ca53"
+    ]
+  },
+  "release": "2026-12-09",
+  "distinct_urls": 1958,
+  "unique_definitions": 1958,
+  "matched_chinese_labels": 1958,
+  "asserted_is_a": 2179,
+  "branches": {
+    "HP:0001871": 532,
+    "HP:0001626": 1066,
+    "HP:0002086": 459
+  },
+  "multi_parent": 212,
+  "index_only": 304,
+  "excluded": {
+    "no_aligned_label": 333,
+    "short_missing_or_malformed": 651
+  },
+  "old_bridges": 12,
+  "graph_checked": true,
+  "fts_checked": true
+}

@@ -5,8 +5,18 @@ __pycache__/
 .venv/
 runtime/
 .env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.p12
+*.pfx
+*.key
+*.local.ps1
 *.sqlite3*
 models/
 
-config.local.ps1
 *.log
+
+node_modules/
+frontend/dist/

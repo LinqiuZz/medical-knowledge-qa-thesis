@@ -1,0 +1,1964 @@
+[
+  {
+    "source": "msd_ecg",
+    "title": "Electrocardiography",
+    "publisher": "MSD Manual · Professional Edition",
+    "url": "https://www.msdmanuals.com/professional/cardiovascular-disorders/cardiovascular-tests-and-procedures/electrocardiography",
+    "entities": [
+      {
+        "id": "LIMB",
+        "name": "肢体导联",
+        "kind": "测量概念",
+        "aliases": [
+          "肢导联",
+          "limb leads"
+        ]
+      },
+      {
+        "id": "LEAD",
+        "name": "导联",
+        "kind": "测量概念",
+        "aliases": [
+          "十二导联",
+          "12导联",
+          "ECG lead"
+        ]
+      },
+      {
+        "id": "CHEST",
+        "name": "胸前导联",
+        "kind": "测量概念",
+        "aliases": [
+          "胸导联",
+          "precordial leads"
+        ]
+      },
+      {
+        "id": "QW",
+        "name": "Q波",
+        "kind": "波形",
+        "aliases": [
+          "Q wave"
+        ]
+      },
+      {
+        "id": "QRS",
+        "name": "QRS波群",
+        "kind": "波形",
+        "aliases": [
+          "QRS",
+          "QRS complex"
+        ]
+      },
+      {
+        "id": "RW",
+        "name": "R波",
+        "kind": "波形",
+        "aliases": [
+          "R wave"
+        ]
+      },
+      {
+        "id": "SW",
+        "name": "S波",
+        "kind": "波形",
+        "aliases": [
+          "S wave"
+        ]
+      },
+      {
+        "id": "VENT",
+        "name": "心室",
+        "kind": "心脏结构",
+        "aliases": [
+          "ventricles",
+          "ventricle"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Standard ECG · frontal plane",
+        "excerpt": "frontal leads I, II, and III",
+        "summary": "十二导联中的六个肢体导联是 I、II、III、aVR、aVL 和 aVF，从额面观察心脏电活动。",
+        "terms": [
+          "肢体导联",
+          "额面",
+          "观察平面",
+          "aVR",
+          "aVL",
+          "aVF"
+        ],
+        "entities": [
+          "LIMB",
+          "LEAD"
+        ],
+        "relations": [
+          {
+            "subject": "LEAD",
+            "predicate": "包括",
+            "object": "LIMB"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Standard ECG · horizontal plane",
+        "excerpt": "precordial leads V1, V2, V3",
+        "summary": "十二导联中的六个胸前导联为 V1 至 V6，从水平面观察心脏电活动。",
+        "terms": [
+          "胸前导联",
+          "水平面",
+          "观察平面",
+          "V1",
+          "V6"
+        ],
+        "entities": [
+          "CHEST",
+          "LEAD"
+        ],
+        "relations": [
+          {
+            "subject": "LEAD",
+            "predicate": "包括",
+            "object": "CHEST"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "QRS complex · Q wave",
+        "excerpt": "initial downward deflection",
+        "summary": "Q 波是 QRS 波群中位于 R 波之前的初始向下偏转。",
+        "terms": [
+          "Q波",
+          "方向",
+          "向下",
+          "QRS"
+        ],
+        "entities": [
+          "QW",
+          "QRS"
+        ],
+        "relations": [
+          {
+            "subject": "QW",
+            "predicate": "所属波群",
+            "object": "QRS"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "QRS complex · R wave",
+        "excerpt": "first upward deflection",
+        "summary": "R 波是 QRS 波群中第一次向上偏转的波。",
+        "terms": [
+          "R波",
+          "方向",
+          "向上",
+          "QRS"
+        ],
+        "entities": [
+          "RW",
+          "QRS"
+        ],
+        "relations": [
+          {
+            "subject": "RW",
+            "predicate": "所属波群",
+            "object": "QRS"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "QRS complex · S wave",
+        "excerpt": "second downward deflection",
+        "summary": "S 波是 QRS 波群中 R 波之后向下偏转的波。",
+        "terms": [
+          "S波",
+          "方向",
+          "向下",
+          "QRS"
+        ],
+        "entities": [
+          "SW",
+          "QRS"
+        ],
+        "relations": [
+          {
+            "subject": "SW",
+            "predicate": "所属波群",
+            "object": "QRS"
+          }
+        ]
+      },
+      {
+        "kind": "context",
+        "section": "QRS complex",
+        "excerpt": "represents ventricular depolarization",
+        "summary": "QRS 波群反映心室除极，即心室肌的电激动。",
+        "terms": [
+          "QRS",
+          "除极",
+          "去极化",
+          "心室"
+        ],
+        "entities": [
+          "QRS",
+          "VENT"
+        ],
+        "relations": [
+          {
+            "subject": "QRS",
+            "predicate": "反映除极",
+            "object": "VENT"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "lit_t",
+    "title": "T wave",
+    "publisher": "Life in the Fast Lane · ECG Library",
+    "url": "https://litfl.com/t-wave-ecg-library/",
+    "entities": [
+      {
+        "id": "TW",
+        "name": "T波",
+        "kind": "波形",
+        "aliases": [
+          "T wave"
+        ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": [
+          "ECG",
+          "EKG"
+        ]
+      },
+      {
+        "id": "VENT",
+        "name": "心室",
+        "kind": "心脏结构",
+        "aliases": [
+          "ventricles",
+          "ventricle"
+        ]
+      },
+      {
+        "id": "QRS",
+        "name": "QRS波群",
+        "kind": "波形",
+        "aliases": [
+          "QRS",
+          "QRS complex"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "T wave · introduction",
+        "excerpt": "It represents ventricular repolarisation.",
+        "summary": "T 波是心电图中反映心室复极的波形，通常出现在 QRS 波群之后。",
+        "terms": [
+          "T波",
+          "复极",
+          "心室",
+          "波形",
+          "T"
+        ],
+        "entities": [
+          "TW",
+          "ECG",
+          "VENT",
+          "QRS"
+        ],
+        "relations": [
+          {
+            "subject": "ECG",
+            "predicate": "包含波形",
+            "object": "TW"
+          },
+          {
+            "subject": "TW",
+            "predicate": "反映电活动的部位",
+            "object": "VENT"
+          },
+          {
+            "subject": "TW",
+            "predicate": "通常位于其后",
+            "object": "QRS"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "lit_pr",
+    "title": "PR Interval",
+    "publisher": "Life in the Fast Lane · ECG Library",
+    "url": "https://litfl.com/pr-interval-ecg-library/",
+    "entities": [
+      {
+        "id": "PR",
+        "name": "PR间期",
+        "kind": "测量指标",
+        "aliases": [
+          "PR interval",
+          "PR"
+        ]
+      },
+      {
+        "id": "PW",
+        "name": "P波",
+        "kind": "波形",
+        "aliases": [
+          "P wave"
+        ]
+      },
+      {
+        "id": "QRS",
+        "name": "QRS波群",
+        "kind": "波形",
+        "aliases": [
+          "QRS",
+          "QRS complex"
+        ]
+      },
+      {
+        "id": "AV_NODE",
+        "name": "房室结",
+        "kind": "心脏结构",
+        "aliases": [
+          "AV node",
+          "atrioventricular node"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "PR Interval · definition",
+        "excerpt": "from the onset of the P wave to the start of the QRS complex",
+        "summary": "PR 间期从 P 波起点开始，到 QRS 波群起点结束，反映包括房室结在内的传导过程。",
+        "terms": [
+          "PR间期",
+          "PR",
+          "起点",
+          "终点",
+          "传导",
+          "房室结"
+        ],
+        "entities": [
+          "PR",
+          "PW",
+          "QRS",
+          "AV_NODE"
+        ],
+        "relations": [
+          {
+            "subject": "PR",
+            "predicate": "起点位于",
+            "object": "PW"
+          },
+          {
+            "subject": "PR",
+            "predicate": "终点位于",
+            "object": "QRS"
+          },
+          {
+            "subject": "PR",
+            "predicate": "反映经过该结构的传导",
+            "object": "AV_NODE"
+          }
+        ],
+        "misconception": "PR 间期的终点取 QRS 波群开始处，不能一概取 R 波峰。"
+      }
+    ]
+  },
+  {
+    "source": "lit_st",
+    "title": "The ST Segment",
+    "publisher": "Life in the Fast Lane · ECG Library",
+    "url": "https://litfl.com/st-segment-ecg-library/",
+    "entities": [
+      {
+        "id": "ST",
+        "name": "ST段",
+        "kind": "测量指标",
+        "aliases": [
+          "ST segment"
+        ]
+      },
+      {
+        "id": "JP",
+        "name": "J点",
+        "kind": "测量指标",
+        "aliases": [
+          "J point",
+          "J点位置"
+        ]
+      },
+      {
+        "id": "TW",
+        "name": "T波",
+        "kind": "波形",
+        "aliases": [
+          "T wave"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "ST Segment · definition",
+        "excerpt": "(the J point) and the beginning of the T wave",
+        "summary": "ST 段从 J 点开始，到 T 波起点结束，位于心室除极和复极之间。",
+        "terms": [
+          "ST段",
+          "起点",
+          "终点",
+          "J点",
+          "T波"
+        ],
+        "entities": [
+          "ST",
+          "JP",
+          "TW"
+        ],
+        "relations": [
+          {
+            "subject": "ST",
+            "predicate": "起点位于",
+            "object": "JP"
+          },
+          {
+            "subject": "ST",
+            "predicate": "终点位于",
+            "object": "TW"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "lit_j",
+    "title": "J point",
+    "publisher": "Life in the Fast Lane · ECG Library",
+    "url": "https://litfl.com/j-point-ecg-library/",
+    "entities": [
+      {
+        "id": "JP",
+        "name": "J点",
+        "kind": "测量指标",
+        "aliases": [
+          "J point",
+          "J点位置"
+        ]
+      },
+      {
+        "id": "QRS",
+        "name": "QRS波群",
+        "kind": "波形",
+        "aliases": [
+          "QRS",
+          "QRS complex"
+        ]
+      },
+      {
+        "id": "ST",
+        "name": "ST段",
+        "kind": "测量指标",
+        "aliases": [
+          "ST segment"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "J point · definition",
+        "excerpt": "where the QRS complex joins the ST segment",
+        "summary": "J 点是 QRS 波群终点与 ST 段起点的交界处。",
+        "terms": [
+          "J点",
+          "交界",
+          "位置",
+          "分界",
+          "QRS",
+          "ST段"
+        ],
+        "entities": [
+          "JP",
+          "QRS",
+          "ST"
+        ],
+        "relations": [
+          {
+            "subject": "JP",
+            "predicate": "标志结束",
+            "object": "QRS"
+          },
+          {
+            "subject": "JP",
+            "predicate": "标志开始",
+            "object": "ST"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "lit_qt",
+    "title": "QT Interval",
+    "publisher": "Life in the Fast Lane · ECG Library",
+    "url": "https://litfl.com/qt-interval-ecg-library/",
+    "entities": [
+      {
+        "id": "QTC",
+        "name": "校正QT间期",
+        "kind": "测量指标",
+        "aliases": [
+          "QTc",
+          "QTc间期",
+          "校正QT",
+          "校正后的QT间期"
+        ]
+      },
+      {
+        "id": "QT",
+        "name": "QT间期",
+        "kind": "测量指标",
+        "aliases": [
+          "QT interval",
+          "QT"
+        ]
+      },
+      {
+        "id": "HR",
+        "name": "心率",
+        "kind": "测量指标",
+        "aliases": [
+          "heart rate",
+          "HR"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Corrected QT interval (QTc)",
+        "excerpt": "The corrected QT interval (QTc) estimates the QT interval at a standard heart rate",
+        "summary": "QTc 是按心率校正后的 QT 间期，便于比较不同心率下的 QT 数值。",
+        "terms": [
+          "校正QT间期",
+          "QTc",
+          "校正",
+          "心率",
+          "QT"
+        ],
+        "entities": [
+          "QTC",
+          "QT",
+          "HR"
+        ],
+        "relations": [
+          {
+            "subject": "QTC",
+            "predicate": "校正的原始间期",
+            "object": "QT"
+          },
+          {
+            "subject": "QTC",
+            "predicate": "校正依据",
+            "object": "HR"
+          }
+        ],
+        "misconception": "QT 是直接测量的间期，QTc 是经过心率校正的估计值。"
+      }
+    ]
+  },
+  {
+    "source": "aha_arr",
+    "title": "What is an Arrhythmia?",
+    "publisher": "美国心脏协会（AHA）",
+    "url": "https://www.heart.org/en/health-topics/arrhythmia/about-arrhythmia",
+    "entities": [
+      {
+        "id": "ARR",
+        "name": "心律失常",
+        "kind": "心律术语",
+        "aliases": [
+          "心律不齐",
+          "arrhythmia"
+        ]
+      },
+      {
+        "id": "HR",
+        "name": "心率",
+        "kind": "测量指标",
+        "aliases": [
+          "heart rate",
+          "HR"
+        ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": [
+          "ECG",
+          "EKG"
+        ]
+      },
+      {
+        "id": "HIS",
+        "name": "希氏束",
+        "kind": "心脏结构",
+        "aliases": [
+          "房室束",
+          "His束",
+          "bundle of His"
+        ]
+      },
+      {
+        "id": "AV_NODE",
+        "name": "房室结",
+        "kind": "心脏结构",
+        "aliases": [
+          "AV node",
+          "atrioventricular node"
+        ]
+      },
+      {
+        "id": "PURK",
+        "name": "浦肯野纤维",
+        "kind": "心脏结构",
+        "aliases": [
+          "浦氏纤维",
+          "Purkinje fibers",
+          "浦肯野氏纤维"
+        ]
+      },
+      {
+        "id": "VENT",
+        "name": "心室",
+        "kind": "心脏结构",
+        "aliases": [
+          "ventricles",
+          "ventricle"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "What is an Arrhythmia?",
+        "excerpt": "problem in the rate or rhythm",
+        "summary": "心律失常是心跳的频率或节律发生异常，可以表现为过快、过慢或节律不规则。",
+        "terms": [
+          "心律失常",
+          "心率",
+          "心跳",
+          "节律",
+          "过快",
+          "过慢",
+          "不规则"
+        ],
+        "entities": [
+          "ARR",
+          "HR",
+          "ECG"
+        ],
+        "relations": [
+          {
+            "subject": "ARR",
+            "predicate": "可能影响",
+            "object": "HR"
+          },
+          {
+            "subject": "ECG",
+            "predicate": "可帮助发现",
+            "object": "ARR"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Normal electrical sequence · bundle of His",
+        "excerpt": "down the bundle of His from the AV node",
+        "summary": "希氏束是传导通路的一部分，接收来自房室结的电信号，并沿后续通路传向浦肯野纤维。",
+        "terms": [
+          "希氏束",
+          "房室束",
+          "传导",
+          "电信号",
+          "通路"
+        ],
+        "entities": [
+          "HIS",
+          "AV_NODE",
+          "PURK"
+        ],
+        "relations": [
+          {
+            "subject": "AV_NODE",
+            "predicate": "下游传导结构",
+            "object": "HIS"
+          },
+          {
+            "subject": "HIS",
+            "predicate": "经后续通路传至",
+            "object": "PURK"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Normal electrical sequence · Purkinje fibers",
+        "excerpt": "through the Purkinje fibers",
+        "summary": "浦肯野纤维参与传递电信号，使心室肌收缩。",
+        "terms": [
+          "浦肯野纤维",
+          "浦氏纤维",
+          "电信号",
+          "收缩",
+          "作用"
+        ],
+        "entities": [
+          "PURK",
+          "VENT"
+        ],
+        "relations": [
+          {
+            "subject": "PURK",
+            "predicate": "传递信号促使其收缩",
+            "object": "VENT"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "nhlbi_beat",
+    "title": "How the Heart Beats",
+    "publisher": "美国国家心肺血液研究所（NHLBI）",
+    "url": "https://www.nhlbi.nih.gov/health/heart/heart-beats",
+    "entities": [
+      {
+        "id": "HR",
+        "name": "心率",
+        "kind": "测量指标",
+        "aliases": [
+          "heart rate",
+          "HR"
+        ]
+      },
+      {
+        "id": "CCS",
+        "name": "心脏传导系统",
+        "kind": "心脏结构",
+        "aliases": [
+          "心脏电传导系统",
+          "cardiac conduction system"
+        ]
+      },
+      {
+        "id": "SA_NODE",
+        "name": "窦房结",
+        "kind": "心脏结构",
+        "aliases": [
+          "窦性起搏点",
+          "SA node"
+        ]
+      },
+      {
+        "id": "AV_NODE",
+        "name": "房室结",
+        "kind": "心脏结构",
+        "aliases": [
+          "AV node",
+          "atrioventricular node"
+        ]
+      },
+      {
+        "id": "ATRIA",
+        "name": "心房",
+        "kind": "心脏结构",
+        "aliases": [
+          "atria",
+          "atrium"
+        ]
+      },
+      {
+        "id": "VENT",
+        "name": "心室",
+        "kind": "心脏结构",
+        "aliases": [
+          "ventricles",
+          "ventricle"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Your pulse",
+        "excerpt": "the rate your heart beats",
+        "summary": "心率是心脏跳动的频率，通常以每分钟心跳次数表示。",
+        "terms": [
+          "心率",
+          "每分钟",
+          "心跳",
+          "频率",
+          "HR"
+        ],
+        "entities": [
+          "HR"
+        ],
+        "relations": []
+      },
+      {
+        "kind": "definition",
+        "section": "The electrical system",
+        "excerpt": "cardiac conduction system",
+        "summary": "心脏传导系统通过传递电信号调节心跳的频率和节律。正常起搏信号始于窦房结。",
+        "terms": [
+          "心脏传导系统",
+          "节律",
+          "起搏",
+          "电信号",
+          "作用"
+        ],
+        "entities": [
+          "CCS",
+          "SA_NODE",
+          "HR"
+        ],
+        "relations": [
+          {
+            "subject": "CCS",
+            "predicate": "正常起搏信号起自",
+            "object": "SA_NODE"
+          },
+          {
+            "subject": "CCS",
+            "predicate": "调节",
+            "object": "HR"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Electrical signals · atrioventricular node",
+        "excerpt": "Here the signal slows down slightly",
+        "summary": "房室结位于心房与心室之间。电信号经过房室结时传导稍有减慢，给心室留出充盈时间。",
+        "terms": [
+          "房室结",
+          "位置",
+          "减慢",
+          "传导",
+          "充盈",
+          "作用"
+        ],
+        "entities": [
+          "AV_NODE",
+          "ATRIA",
+          "VENT"
+        ],
+        "relations": [
+          {
+            "subject": "AV_NODE",
+            "predicate": "传导延缓有助于充盈",
+            "object": "VENT"
+          }
+        ]
+      },
+      {
+        "kind": "context",
+        "section": "Electrical signals · sinoatrial node",
+        "excerpt": "sinoatrial (SA) node in the right atrium",
+        "summary": "窦房结位于右心房，正常起搏信号从这里开始，再经心房传到房室结。",
+        "terms": [
+          "窦房结",
+          "位置",
+          "右心房",
+          "传导"
+        ],
+        "entities": [
+          "SA_NODE",
+          "ATRIA",
+          "AV_NODE"
+        ],
+        "relations": [
+          {
+            "subject": "SA_NODE",
+            "predicate": "所在心腔",
+            "object": "ATRIA"
+          },
+          {
+            "subject": "SA_NODE",
+            "predicate": "经心房传至",
+            "object": "AV_NODE"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "nhlbi_chambers",
+    "title": "What the Heart Looks Like",
+    "publisher": "美国国家心肺血液研究所（NHLBI）",
+    "url": "https://www.nhlbi.nih.gov/health/heart/anatomy",
+    "entities": [
+      {
+        "id": "ATRIA",
+        "name": "心房",
+        "kind": "心脏结构",
+        "aliases": [
+          "atria",
+          "atrium"
+        ]
+      },
+      {
+        "id": "VENT",
+        "name": "心室",
+        "kind": "心脏结构",
+        "aliases": [
+          "ventricles",
+          "ventricle"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Chambers · atria",
+        "excerpt": "two upper chambers of your heart",
+        "summary": "心房是心脏上方的两个心腔，接收流回心脏的血液，再将血液送入心室。",
+        "terms": [
+          "心房",
+          "上方",
+          "接收",
+          "血液",
+          "位置",
+          "功能",
+          "作用"
+        ],
+        "entities": [
+          "ATRIA",
+          "VENT"
+        ],
+        "relations": [
+          {
+            "subject": "ATRIA",
+            "predicate": "血液流向",
+            "object": "VENT"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Chambers · ventricles",
+        "excerpt": "The ventricles pump blood out of the heart",
+        "summary": "心室是心脏下方的两个心腔，接收来自心房的血液，把血液泵向肺和身体其他部位。",
+        "terms": [
+          "心室",
+          "下方",
+          "泵血",
+          "血液",
+          "位置",
+          "功能",
+          "作用"
+        ],
+        "entities": [
+          "VENT",
+          "ATRIA"
+        ],
+        "relations": [
+          {
+            "subject": "VENT",
+            "predicate": "接收血液来自",
+            "object": "ATRIA"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "aha_af",
+    "title": "What is Atrial Fibrillation?",
+    "publisher": "美国心脏协会（AHA）",
+    "url": "https://www.heart.org/en/health-topics/atrial-fibrillation/what-is-atrial-fibrillation-afib-or-af",
+    "entities": [
+      {
+        "id": "AFIB",
+        "name": "心房颤动",
+        "kind": "心律术语",
+        "aliases": [
+          "房颤",
+          "AF",
+          "AFib",
+          "atrial fibrillation"
+        ]
+      },
+      {
+        "id": "ARR",
+        "name": "心律失常",
+        "kind": "心律术语",
+        "aliases": [
+          "心律不齐",
+          "arrhythmia"
+        ]
+      },
+      {
+        "id": "ATRIA",
+        "name": "心房",
+        "kind": "心脏结构",
+        "aliases": [
+          "atria",
+          "atrium"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "What is Atrial Fibrillation? · AFib",
+        "excerpt": "In AFib, the upper chambers of the heart, or the atria, beat irregularly.",
+        "summary": "心房颤动简称房颤（AFib 或 AF），是一种心律失常，心房出现不规则的颤动。",
+        "terms": [
+          "心房颤动",
+          "AFib",
+          "AF",
+          "不规则",
+          "心房"
+        ],
+        "entities": [
+          "AFIB",
+          "ARR",
+          "ATRIA"
+        ],
+        "relations": [
+          {
+            "subject": "AFIB",
+            "predicate": "属于",
+            "object": "ARR"
+          },
+          {
+            "subject": "AFIB",
+            "predicate": "发生部位",
+            "object": "ATRIA"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "nhlbi_ectopic",
+    "title": "Arrhythmias · Types",
+    "publisher": "美国国家心肺血液研究所（NHLBI）",
+    "url": "https://www.nhlbi.nih.gov/health/arrhythmias/types",
+    "entities": [
+      {
+        "id": "PREM",
+        "name": "期前收缩",
+        "kind": "心律术语",
+        "aliases": [
+          "早搏",
+          "早期搏动",
+          "premature beat"
+        ]
+      },
+      {
+        "id": "ARR",
+        "name": "心律失常",
+        "kind": "心律术语",
+        "aliases": [
+          "心律不齐",
+          "arrhythmia"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Premature or extra heartbeat",
+        "excerpt": "A premature or extra heartbeat happens when the signal to beat comes too early.",
+        "summary": "期前收缩俗称早搏，是心脏提前收到电信号而出现的一次提早搏动，属于心律失常。",
+        "terms": [
+          "期前收缩",
+          "早搏",
+          "提前",
+          "搏动"
+        ],
+        "entities": [
+          "PREM",
+          "ARR"
+        ],
+        "relations": [
+          {
+            "subject": "PREM",
+            "predicate": "属于",
+            "object": "ARR"
+          }
+        ],
+        "misconception": "有些人感觉像漏跳一次，实际可能先出现了提前的搏动。"
+      }
+    ]
+  },
+  {
+    "source": "aha_pac",
+    "title": "Premature Contractions – PACs and PVCs",
+    "publisher": "美国心脏协会（AHA）",
+    "url": "https://www.heart.org/en/health-topics/arrhythmia/about-arrhythmia/premature-contractions-pacs-and-pvcs",
+    "entities": [
+      {
+        "id": "PAC",
+        "name": "房性期前收缩",
+        "kind": "心律术语",
+        "aliases": [
+          "房早",
+          "房性早搏",
+          "PAC",
+          "PACs"
+        ]
+      },
+      {
+        "id": "ATRIA",
+        "name": "心房",
+        "kind": "心脏结构",
+        "aliases": [
+          "atria",
+          "atrium"
+        ]
+      },
+      {
+        "id": "PREM",
+        "name": "期前收缩",
+        "kind": "心律术语",
+        "aliases": [
+          "早搏",
+          "早期搏动",
+          "premature beat"
+        ]
+      },
+      {
+        "id": "PVC",
+        "name": "室性期前收缩",
+        "kind": "心律术语",
+        "aliases": [
+          "室早",
+          "室性早搏",
+          "PVC",
+          "PVCs"
+        ]
+      },
+      {
+        "id": "VENT",
+        "name": "心室",
+        "kind": "心脏结构",
+        "aliases": [
+          "ventricles",
+          "ventricle"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Types of premature contractions · PACs",
+        "excerpt": "upper chambers are premature atrial contractions, or PACs",
+        "summary": "房性期前收缩（房早、PAC）是起源于心房的早搏。",
+        "terms": [
+          "房性期前收缩",
+          "PAC",
+          "房早",
+          "起源",
+          "早搏"
+        ],
+        "entities": [
+          "PAC",
+          "ATRIA",
+          "PREM"
+        ],
+        "relations": [
+          {
+            "subject": "PAC",
+            "predicate": "起源于",
+            "object": "ATRIA"
+          },
+          {
+            "subject": "PAC",
+            "predicate": "属于",
+            "object": "PREM"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Types of premature contractions · PVCs",
+        "excerpt": "Those that start in the lower chambers are premature ventricular contractions, or PVCs.",
+        "summary": "室性期前收缩（室早、PVC）是起源于心室的早搏。",
+        "terms": [
+          "室性期前收缩",
+          "PVC",
+          "室早",
+          "起源",
+          "早搏"
+        ],
+        "entities": [
+          "PVC",
+          "VENT",
+          "PREM"
+        ],
+        "relations": [
+          {
+            "subject": "PVC",
+            "predicate": "起源于",
+            "object": "VENT"
+          },
+          {
+            "subject": "PVC",
+            "predicate": "属于",
+            "object": "PREM"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "aha_fast",
+    "title": "Tachycardia: Fast Heart Rate",
+    "publisher": "美国心脏协会（AHA）",
+    "url": "https://www.heart.org/en/health-topics/arrhythmia/about-arrhythmia/tachycardia--fast-heart-rate",
+    "entities": [
+      {
+        "id": "TACHY",
+        "name": "心动过速",
+        "kind": "心律术语",
+        "aliases": [
+          "tachycardia"
+        ]
+      },
+      {
+        "id": "HR",
+        "name": "心率",
+        "kind": "测量指标",
+        "aliases": [
+          "heart rate",
+          "HR"
+        ]
+      },
+      {
+        "id": "STACH",
+        "name": "窦性心动过速",
+        "kind": "心律术语",
+        "aliases": [
+          "窦速",
+          "sinus tachycardia"
+        ]
+      },
+      {
+        "id": "SA_NODE",
+        "name": "窦房结",
+        "kind": "心脏结构",
+        "aliases": [
+          "窦性起搏点",
+          "SA node"
+        ]
+      },
+      {
+        "id": "VT",
+        "name": "室性心动过速",
+        "kind": "心律术语",
+        "aliases": [
+          "室速",
+          "VT",
+          "ventricular tachycardia"
+        ]
+      },
+      {
+        "id": "VENT",
+        "name": "心室",
+        "kind": "心脏结构",
+        "aliases": [
+          "ventricles",
+          "ventricle"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Tachycardia · introduction",
+        "excerpt": "Tachycardia: Fast Heart Rate",
+        "summary": "心动过速指静息时心率过快，判断时还要考虑年龄和身体状况。",
+        "terms": [
+          "心动过速",
+          "频率",
+          "过快",
+          "心率"
+        ],
+        "entities": [
+          "TACHY",
+          "HR"
+        ],
+        "relations": [
+          {
+            "subject": "TACHY",
+            "predicate": "描述快慢",
+            "object": "HR"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Key points · sinus tachycardia",
+        "excerpt": "Sinus tachycardia starts from the heart’s natural pacemaker",
+        "summary": "窦性心动过速简称窦速，是起源于窦房结的心动过速。",
+        "terms": [
+          "窦性心动过速",
+          "窦速",
+          "起源",
+          "起搏点"
+        ],
+        "entities": [
+          "STACH",
+          "SA_NODE",
+          "TACHY"
+        ],
+        "relations": [
+          {
+            "subject": "STACH",
+            "predicate": "起源于",
+            "object": "SA_NODE"
+          },
+          {
+            "subject": "STACH",
+            "predicate": "属于",
+            "object": "TACHY"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Key points · VT",
+        "excerpt": "Ventricular tachycardia (VT) begins in the heart’s lower chambers",
+        "summary": "室性心动过速（室速、VT）是起源于心室的心动过速。",
+        "terms": [
+          "室性心动过速",
+          "VT",
+          "室速",
+          "起源",
+          "心室"
+        ],
+        "entities": [
+          "VT",
+          "VENT",
+          "TACHY"
+        ],
+        "relations": [
+          {
+            "subject": "VT",
+            "predicate": "起源于",
+            "object": "VENT"
+          },
+          {
+            "subject": "VT",
+            "predicate": "属于",
+            "object": "TACHY"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "aha_slow",
+    "title": "Bradycardia: Slow Heart Rate",
+    "publisher": "美国心脏协会（AHA）",
+    "url": "https://www.heart.org/en/health-topics/arrhythmia/about-arrhythmia/bradycardia--slow-heart-rate",
+    "entities": [
+      {
+        "id": "BRADY",
+        "name": "心动过缓",
+        "kind": "心律术语",
+        "aliases": [
+          "bradycardia"
+        ]
+      },
+      {
+        "id": "HR",
+        "name": "心率",
+        "kind": "测量指标",
+        "aliases": [
+          "heart rate",
+          "HR"
+        ]
+      },
+      {
+        "id": "SBRAD",
+        "name": "窦性心动过缓",
+        "kind": "心律术语",
+        "aliases": [
+          "窦缓",
+          "sinus bradycardia"
+        ]
+      },
+      {
+        "id": "SA_NODE",
+        "name": "窦房结",
+        "kind": "心脏结构",
+        "aliases": [
+          "窦性起搏点",
+          "SA node"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Bradycardia · introduction",
+        "excerpt": "Bradycardia: Slow Heart Rate",
+        "summary": "心动过缓指心率偏慢，睡眠时心率也可能减慢。",
+        "terms": [
+          "心动过缓",
+          "频率",
+          "偏慢",
+          "心率"
+        ],
+        "entities": [
+          "BRADY",
+          "HR"
+        ],
+        "relations": [
+          {
+            "subject": "BRADY",
+            "predicate": "描述快慢",
+            "object": "HR"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "Sinus bradycardia",
+        "excerpt": "This is when the slowed rhythm comes from the sinus node of the heart.",
+        "summary": "窦性心动过缓简称窦缓，指起搏信号来自窦房结、心率偏慢的心动过缓。",
+        "terms": [
+          "窦性心动过缓",
+          "窦缓",
+          "起源",
+          "起搏点"
+        ],
+        "entities": [
+          "SBRAD",
+          "SA_NODE",
+          "BRADY"
+        ],
+        "relations": [
+          {
+            "subject": "SBRAD",
+            "predicate": "起源于",
+            "object": "SA_NODE"
+          },
+          {
+            "subject": "SBRAD",
+            "predicate": "属于",
+            "object": "BRADY"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "nhs_ecg",
+    "title": "Electrocardiogram (ECG)",
+    "publisher": "英国国家医疗服务体系（NHS）",
+    "url": "https://www.nhs.uk/tests-and-treatments/electrocardiogram/",
+    "entities": [
+      {
+        "id": "REST",
+        "name": "常规心电图",
+        "kind": "检查",
+        "aliases": [
+          "普通心电图",
+          "静息心电图"
+        ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": [
+          "ECG",
+          "EKG"
+        ]
+      },
+      {
+        "id": "ELECT",
+        "name": "电极片",
+        "kind": "记录器材",
+        "aliases": [
+          "心电电极",
+          "心电图电极",
+          "电极贴片",
+          "electrode"
+        ]
+      },
+      {
+        "id": "EXER",
+        "name": "运动心电图",
+        "kind": "检查",
+        "aliases": [
+          "运动负荷心电图",
+          "运动心电试验",
+          "exercise ECG"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "How a resting ECG is done",
+        "excerpt": "lie still for a few minutes",
+        "summary": "常规心电图也称静息心电图，通常在安静平卧时通过体表电极片记录心脏电信号。",
+        "terms": [
+          "常规心电图",
+          "平卧",
+          "安静",
+          "静息"
+        ],
+        "entities": [
+          "REST",
+          "ECG",
+          "ELECT"
+        ],
+        "relations": [
+          {
+            "subject": "REST",
+            "predicate": "检查类型",
+            "object": "ECG"
+          },
+          {
+            "subject": "REST",
+            "predicate": "使用",
+            "object": "ELECT"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "How an exercise ECG is done",
+        "excerpt": "walk on a treadmill or cycle on an exercise bike",
+        "summary": "运动心电图是在运动负荷下记录心脏电活动的检查，常用跑步机或功率自行车。",
+        "terms": [
+          "运动心电图",
+          "跑步机",
+          "自行车",
+          "运动负荷"
+        ],
+        "entities": [
+          "EXER",
+          "ECG",
+          "ELECT"
+        ],
+        "relations": [
+          {
+            "subject": "EXER",
+            "predicate": "检查类型",
+            "object": "ECG"
+          },
+          {
+            "subject": "EXER",
+            "predicate": "使用",
+            "object": "ELECT"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_elect",
+    "title": "Electrocardiogram",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/ency/article/003868.htm",
+    "entities": [
+      {
+        "id": "ELECT",
+        "name": "电极片",
+        "kind": "记录器材",
+        "aliases": [
+          "心电电极",
+          "心电图电极",
+          "电极贴片",
+          "electrode"
+        ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": [
+          "ECG",
+          "EKG"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "How the Test is Performed",
+        "excerpt": "small patches called electrodes",
+        "summary": "心电图检查用的电极片是贴在皮肤上的小贴片，用于采集心脏电信号。",
+        "terms": [
+          "电极片",
+          "贴片",
+          "传感器",
+          "采集",
+          "作用"
+        ],
+        "entities": [
+          "ELECT",
+          "ECG"
+        ],
+        "relations": [
+          {
+            "subject": "ELECT",
+            "predicate": "用于检查",
+            "object": "ECG"
+          }
+        ],
+        "misconception": "常规心电图检查记录心脏自身的电活动，仪器不会向身体通电。"
+      }
+    ]
+  },
+  {
+    "source": "med_diary",
+    "title": "Holter monitor (24h)",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/ency/article/003877.htm",
+    "entities": [
+      {
+        "id": "DIARY",
+        "name": "活动日记",
+        "kind": "记录",
+        "aliases": [
+          "活动记录",
+          "症状日记"
+        ]
+      },
+      {
+        "id": "AMB",
+        "name": "动态心电图",
+        "kind": "检查",
+        "aliases": [
+          "Holter",
+          "动态心电监测"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "How the Test is Performed · diary",
+        "excerpt": "Keep a diary of what activities you do while wearing the monitor, and how you feel.",
+        "summary": "活动日记是佩戴动态心电图期间对活动和感受的记录，便于与同一时段的心电结果对照。",
+        "terms": [
+          "活动日记",
+          "日记",
+          "记录内容",
+          "活动",
+          "感受"
+        ],
+        "entities": [
+          "DIARY",
+          "AMB"
+        ],
+        "relations": [
+          {
+            "subject": "DIARY",
+            "predicate": "配合检查",
+            "object": "AMB"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "med_event",
+    "title": "Cardiac event monitors",
+    "publisher": "美国国家医学图书馆 MedlinePlus",
+    "url": "https://medlineplus.gov/ency/article/007700.htm",
+    "entities": [
+      {
+        "id": "EVENT",
+        "name": "心脏事件记录仪",
+        "kind": "记录器材",
+        "aliases": [
+          "事件记录仪",
+          "心脏事件监测仪",
+          "cardiac event monitor"
+        ]
+      },
+      {
+        "id": "HR",
+        "name": "心率",
+        "kind": "测量指标",
+        "aliases": [
+          "heart rate",
+          "HR"
+        ]
+      },
+      {
+        "id": "LOOP",
+        "name": "外置循环事件记录仪",
+        "kind": "记录器材",
+        "aliases": [
+          "循环记忆记录仪",
+          "loop memory monitor"
+        ]
+      },
+      {
+        "id": "ELECT",
+        "name": "电极片",
+        "kind": "记录器材",
+        "aliases": [
+          "心电电极",
+          "心电图电极",
+          "电极贴片",
+          "electrode"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Cardiac event monitors",
+        "excerpt": "The device records your heart rate and rhythm.",
+        "summary": "心脏事件记录仪用来记录心脏电活动，可记录心率与心律。部分设备可在症状出现时手动触发。",
+        "terms": [
+          "心脏事件记录仪",
+          "事件记录仪",
+          "触发",
+          "心率",
+          "心律"
+        ],
+        "entities": [
+          "EVENT",
+          "HR"
+        ],
+        "relations": [
+          {
+            "subject": "EVENT",
+            "predicate": "可记录",
+            "object": "HR"
+          }
+        ]
+      },
+      {
+        "kind": "definition",
+        "section": "How the Test is Performed · Loop memory monitor",
+        "excerpt": "The electrodes remain attached to your chest",
+        "summary": "外置循环事件记录仪是一种心脏事件记录仪，通过电极片连续采集，触发后可保存事件前后的心电片段。",
+        "terms": [
+          "外置循环事件记录仪",
+          "循环记忆",
+          "触发",
+          "保存"
+        ],
+        "entities": [
+          "LOOP",
+          "EVENT",
+          "ELECT"
+        ],
+        "relations": [
+          {
+            "subject": "LOOP",
+            "predicate": "属于",
+            "object": "EVENT"
+          },
+          {
+            "subject": "LOOP",
+            "predicate": "使用",
+            "object": "ELECT"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "lit_rate",
+    "title": "ECG Rate Interpretation",
+    "publisher": "Life in the Fast Lane · ECG Library",
+    "url": "https://litfl.com/ecg-rate-interpretation/",
+    "entities": [
+      {
+        "id": "RR",
+        "name": "RR间期",
+        "kind": "测量指标",
+        "aliases": [
+          "R-R间期",
+          "R-R interval",
+          "RR interval",
+          "RR"
+        ]
+      },
+      {
+        "id": "RW",
+        "name": "R波",
+        "kind": "波形",
+        "aliases": [
+          "R wave"
+        ]
+      },
+      {
+        "id": "HR",
+        "name": "心率",
+        "kind": "测量指标",
+        "aliases": [
+          "heart rate",
+          "HR"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Large square method · regular rhythms",
+        "excerpt": "R-R interval (space between two consecutive R waves = one beat)",
+        "summary": "RR 间期表示心电图上相邻两次 R 波之间的时间，可用于估算规则心律下的心率。",
+        "terms": [
+          "RR间期",
+          "RR",
+          "R-R",
+          "相邻",
+          "间隔"
+        ],
+        "entities": [
+          "RR",
+          "RW",
+          "HR"
+        ],
+        "relations": [
+          {
+            "subject": "RR",
+            "predicate": "测量相邻波峰",
+            "object": "RW"
+          },
+          {
+            "subject": "RR",
+            "predicate": "用于估算",
+            "object": "HR"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "lit_sinus",
+    "title": "Normal Sinus Rhythm",
+    "publisher": "Life in the Fast Lane · ECG Library",
+    "url": "https://litfl.com/normal-sinus-rhythm-ecg-library/",
+    "entities": [
+      {
+        "id": "SR",
+        "name": "窦性心律",
+        "kind": "模型标签",
+        "aliases": [
+          "SR"
+        ]
+      },
+      {
+        "id": "SA_NODE",
+        "name": "窦房结",
+        "kind": "心脏结构",
+        "aliases": [
+          "窦性起搏点",
+          "SA node"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "context",
+        "section": "Overview of normal sinus rhythm",
+        "excerpt": "Pacemaking impulses arise from the sino-atrial node",
+        "summary": "窦性心律的起搏信号源自窦房结。",
+        "terms": [
+          "窦性心律",
+          "起搏信号",
+          "窦房结"
+        ],
+        "entities": [
+          "SA_NODE",
+          "SR"
+        ],
+        "relations": [
+          {
+            "subject": "SA_NODE",
+            "predicate": "是窦性心律的起搏点",
+            "object": "SR"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "source": "lit_p",
+    "title": "P wave",
+    "publisher": "Life in the Fast Lane · ECG Library",
+    "url": "https://litfl.com/p-wave-ecg-library/",
+    "entities": [
+      {
+        "id": "PW",
+        "name": "P波",
+        "kind": "波形",
+        "aliases": [
+          "P wave"
+        ]
+      },
+      {
+        "id": "ATRIA",
+        "name": "心房",
+        "kind": "心脏结构",
+        "aliases": [
+          "atria",
+          "atrium"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "context",
+        "section": "P wave · ECG features",
+        "excerpt": "It represents atrial depolarisation",
+        "summary": "P 波反映心房除极，即心房肌的电激动。",
+        "terms": [
+          "P波",
+          "除极",
+          "去极化",
+          "心房"
+        ],
+        "entities": [
+          "PW",
+          "ATRIA"
+        ],
+        "relations": [
+          {
+            "subject": "PW",
+            "predicate": "反映除极",
+            "object": "ATRIA"
+          }
+        ]
+      }
+    ]
+  }
+]

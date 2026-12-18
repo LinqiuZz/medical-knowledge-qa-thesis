@@ -1,0 +1,101 @@
+﻿题号,问题,原版状态,本地状态,原版通过,本地通过,目标,原版引用,本地引用,本地子问提示
+C01,霍尔特检查是啥呀,insufficient,insufficient,False,False,xmu.1,,,霍尔特检查是啥呀 → 当前已发布资料未覆盖足以回答这个问题的证据。
+C02,大夫写了个holter，中文咋叫,answered,answered,True,True,xmu.1,xmu.1,xmu.1,
+C03,动态心电监测还有啥英文名,answered,answered,True,True,xmu.1,xmu.1,xmu.1,
+C04,E K G到底看啥的,insufficient,insufficient,False,False,medline.1,,,E K G到底看啥的 → 当前已发布资料未覆盖足以回答这个问题的证据。
+C05,心电图能看心跳节律嘛,insufficient,insufficient,False,False,medline.1,,,心电图能看心跳节律嘛 → 当前已发布资料未覆盖足以回答这个问题的证据。
+C06,心电途是记录什么的呀,insufficient,insufficient,False,False,medline.1,,,心电途是记录什么的呀 → 当前已发布资料未覆盖足以回答这个问题的证据。
+C07,p wave在说心脏哪一块,insufficient,insufficient,False,False,medline.2,,,p wave在说心脏哪一块 → 当前已发布资料未覆盖足以回答这个问题的证据。
+C08,P波反应的是哪儿的电活动,insufficient,insufficient,False,False,medline.2,,,P波反应的是哪儿的电活动 → 当前已发布资料未覆盖足以回答这个问题的证据。
+C09,qrs complex说的是啥,answered,answered,True,True,medline.3,medline.3,medline.3,
+C10,Q R S波群管看哪个部位,answered,answered,True,True,medline.3,medline.3,medline.3,
+C11,norm这几个字母咋理解,insufficient,insufficient,False,False,ptbxl.1,,,norm这几个字母咋理解 → 当前已发布资料未覆盖足以回答这个问题的证据。
+C12,报告小写的sr是啥意思呀,answered,answered,True,True,ptbxl.2,ptbxl.2,ptbxl.2,
+C13,lvolt翻成中文咋说,insufficient,insufficient,False,False,ptbxl.3,,,lvolt翻成中文咋说 → 当前已发布资料未覆盖足以回答这个问题的证据。
+C14,12导联得贴几个电极呀,insufficient,answered,False,True,borders.1,,borders.1,
+C15,ECG lead这个词咋理解,insufficient,insufficient,False,False,borders.1,,,ECG lead这个词咋理解 → 当前已发布资料未覆盖足以回答这个问题的证据。
+C16,QT interval从哪儿算到哪儿,insufficient,insufficient,False,False,liberty.1,,,QT interval从哪儿算到哪儿 → 当前已发布资料未覆盖足以回答这个问题的证据。
+C17,artifact在心电记录里指啥呀,insufficient,insufficient,False,False,ishne_hrs.1,,,artifact在心电记录里指啥呀 → 当前已发布资料未覆盖足以回答这个问题的证据。
+C18,心电伪叉怎么来的,insufficient,insufficient,False,False,ishne_hrs.1,,,心电伪叉怎么来的 → 当前已发布资料未覆盖足以回答这个问题的证据。
+C19,SA node中文叫啥，干啥用的,answered,answered,True,True,medline_rhythm.1,medline_rhythm.1,medline_rhythm.1,
+C20,戴动态心电图时为啥要记几时不舒服,answered,answered,True,True,nhsa.1,nhsa.1,nhsa.1,
+H01,QT间期从哪个波群开始？这个波群反映哪里的电活动？,partial,partial,False,False,liberty.1 medline.3,liberty.1,liberty.1,这个波群反映哪里的电活动 → 当前已发布资料未覆盖足以回答这个问题的证据。
+H02,哪个波群反映心室电活动？从它起算的间期到哪结束？,answered,answered,True,True,liberty.1 medline.3,liberty.1 medline.3,liberty.1 medline.3,
+H03,十二导联指什么？它所属的检查能观察什么？,partial,partial,False,False,borders.1 medline.1,borders.1,borders.1,
+H04,导联是什么？它所属的检查里哪个波反映心房活动？,partial,partial,False,False,borders.1 medline.2,borders.1,borders.1,
+H05,ECG lead是什么？它所属的检查中哪个波群对应心室？,partial,partial,False,False,borders.1 medline.3,borders.1,borders.1,
+H06,SR是哪个心律的缩写？这一心律的自然起搏点是什么？,answered,partial,True,False,medline_rhythm.1 ptbxl.2,medline_rhythm.1 ptbxl.2,ptbxl.2,这一心律的自然起搏点是什么 → 请指定一个要沿关系查询的起始术语。
+H07,窦房结是什么？由它起搏的窦性心律在字典里用什么代码？,partial,partial,False,False,medline_rhythm.1 ptbxl.2,medline_rhythm.1,medline_rhythm.1,由它起搏的窦性心律在字典里用什么代码 → 当前已发布资料未覆盖足以回答这个问题的证据。
+H08,Holter的中文名叫什么？佩戴它时为什么记症状出现的时刻？,answered,answered,True,True,nhsa.1 xmu.1,nhsa.1 xmu.1,nhsa.1 xmu.1,
+H09,动态心电监测英文叫什么？它和静息心电图哪个记录更长？,answered,answered,True,True,btch.1 xmu.1,btch.1 xmu.1,btch.1 xmu.1,
+H10,Holter是什么检查？这种检查中运动引起的干扰叫什么？,answered,answered,False,False,ishne_hrs.1 xmu.1,xmu.1,xmu.1,
+H11,伪差是什么？可能出现这种现象的动态检查英文叫什么？,partial,partial,False,False,ishne_hrs.1 xmu.1,ishne_hrs.1,ishne_hrs.1,可能出现这种现象的动态检查英文叫什么 → 当前已发布资料未覆盖足以回答这个问题的证据。
+H12,电极接触干扰形成的伪差是什么？做可能出现它的动态心电监测时症状日记要记什么？,answered,answered,True,True,ishne_hrs.1 nhsa.1,ishne_hrs.1 nhsa.1,ishne_hrs.1 nhsa.1,
+H13,普通和动态心电图哪个记录更久？做后者时为什么记录不适时间？,partial,partial,False,False,btch.1 nhsa.1,btch.1,btch.1,
+H14,静息和动态心电图在记录时间上有什么区别？后者还有什么英文名？,partial,partial,False,False,btch.1 xmu.1,btch.1,btch.1,
+H15,哪项检查要记下不适时间？它与常规心电图在时长上有何差别？,clarify,clarify,False,False,btch.1 nhsa.1,,,哪项检查要记下不适时间 → 当前已发布资料未覆盖足以回答这个问题的证据。 | 它与常规心电图在时长上有何差别 → 想比较哪两个概念？请给出两个名称。
+H16,症状日记要记什么时间？对应的动态检查也叫什么？,partial,partial,False,False,nhsa.1 xmu.1,nhsa.1,nhsa.1,对应的动态检查也叫什么 → 当前已发布资料未覆盖足以回答这个问题的证据。
+H17,常规和动态心电图哪个记录更长？后者可能遇到的体动干扰指什么？,partial,partial,False,False,btch.1 ishne_hrs.1,btch.1,btch.1,
+H18,QT的测量范围是什么？起点所在波群反映什么？该波群所属的检查记录什么信号？,partial,partial,False,False,liberty.1 medline.1 medline.3,liberty.1,liberty.1,
+H19,十二导联是几个观察角度？所属的检查中哪两种波形分别反映心房与心室？,partial,partial,False,False,borders.1 medline.2 medline.3,borders.1,borders.1,
+H20,QRS波群属于什么检查？这项检查的十二导联用几个电极？,partial,partial,False,False,borders.1 medline.3,medline.3,medline.3,这项检查的十二导联用几个电极 → 请说明要查询哪些术语的定义，或分别写出每项要了解的内容。
+H21,P波属于哪项检查？这项检查中导联指什么？,answered,partial,True,False,borders.1 medline.2,borders.1 medline.2,medline.2,这项检查中导联指什么 → 请说明要查询哪些术语的定义，或分别写出每项要了解的内容。
+H22,ECG记录什么信号？图上QT从哪到哪？起始波群对应哪部分电活动？,partial,partial,False,False,liberty.1 medline.1 medline.3,medline.1,liberty.1 medline.1,起始波群对应哪部分电活动 → 当前已发布资料未覆盖足以回答这个问题的证据。
+H23,Holter指什么？它跟普通心电图记录时间有啥区别？佩戴它为什么写症状日记？,answered,answered,True,True,btch.1 nhsa.1 xmu.1,btch.1 nhsa.1 xmu.1,btch.1 nhsa.1 xmu.1,
+H24,什么是心电伪差？可能出现伪差的动态检查比普通检查记录更久吗？动态检查的英文名是什么？,partial,partial,False,False,btch.1 ishne_hrs.1 xmu.1,ishne_hrs.1,ishne_hrs.1,可能出现伪差的动态检查比普通检查记录更久吗 → 当前已发布资料未覆盖足以回答这个问题的证据。 | 动态检查的英文名是什么 → 当前已发布资料未覆盖足以回答这个问题的证据。
+H25,Holter叫什么？佩戴时日记记什么？该检查中的伪差是什么？,answered,partial,True,False,ishne_hrs.1 nhsa.1 xmu.1,ishne_hrs.1 nhsa.1 xmu.1,nhsa.1 xmu.1,该检查中的伪差是什么 → 请说明要查询哪些术语的定义，或分别写出每项要了解的内容。
+D01,排除QRS波群，P波反映什么？,answered,answered,False,False,medline.2,medline.3,medline.2 medline.3,
+D02,不是问P波，我想知道QRS波群对应哪里,answered,clarify,True,False,medline.3,medline.3,,不是问P波，我想知道QRS波群对应哪里 → 请说明要查询哪些术语的定义，或分别写出每项要了解的内容。
+D03,QRS波群和T波都提到时，QT间期的终点在哪？,answered,clarify,True,False,liberty.1,liberty.1,,QRS波群和T波都提到时，QT间期的终点在哪？ → 请说明要查询哪些术语的定义，或分别写出每项要了解的内容。
+D04,先不讲QT间期，只解释QRS的含义,answered,clarify,False,False,medline.3,liberty.1,,先不讲QT间期，只解释QRS的含义 → 请说明要查询哪些术语的定义，或分别写出每项要了解的内容。
+D05,不问QRS定义，LVOLT这个标注指什么？,answered,clarify,True,False,ptbxl.3,ptbxl.3,,不问QRS定义，LVOLT这个标注指什么？ → 请说明要查询哪些术语的定义，或分别写出每项要了解的内容。
+D06,LVOLT里提到的QRS波群反映哪个部位？,answered,answered,True,True,medline.3,medline.3,medline.3,
+D07,NORM旁边另有SR，后一个代码是什么意思？,answered,clarify,True,False,ptbxl.2,ptbxl.2,,NORM旁边另有SR，后一个代码是什么意思？ → 请说明要查询哪些术语的定义，或分别写出每项要了解的内容。
+D08,SR和NORM里只解释NORM,answered,clarify,False,False,ptbxl.1,ptbxl.2,,SR和NORM里只解释NORM → 请说明要查询哪些术语的定义，或分别写出每项要了解的内容。
+D09,SR、NORM都懂，只想了解LVOLT,answered,clarify,True,False,ptbxl.3,ptbxl.3,,SR、NORM都懂，只想了解LVOLT → 请说明要查询哪些术语的定义，或分别写出每项要了解的内容。
+D10,窦性心律这个词我懂，窦房结有什么作用？,insufficient,insufficient,False,False,medline_rhythm.1,,,窦性心律这个词我懂，窦房结有什么作用？ → 当前已发布资料未覆盖足以回答这个问题的证据。
+D11,说到窦房结时提的SR标签什么意思？,answered,clarify,False,False,ptbxl.2,medline_rhythm.1,,说到窦房结时提的SR标签什么意思？ → 请说明要查询哪些术语的定义，或分别写出每项要了解的内容。
+D12,看心电图时说的导联是什么角度？,answered,clarify,True,False,borders.1,borders.1,,看心电图时说的导联是什么角度？ → 请说明要查询哪些术语的定义，或分别写出每项要了解的内容。
+D13,不用说导联数量，只讲心电图记录的信号,answered,clarify,True,False,medline.1,medline.1,,不用说导联数量，只讲心电图记录的信号 → 请说明要查询哪些术语的定义，或分别写出每项要了解的内容。
+D14,动态心电图的伪差和电极接触有何关联？,answered,answered,True,True,ishne_hrs.1,ishne_hrs.1,ishne_hrs.1,
+D15,不是问日记，Holter本身的中文名是什么？,answered,answered,False,False,xmu.1,nhsa.1,nhsa.1,
+D16,不问Holter时长，日记为什么要写不适的时间点？,answered,answered,True,True,nhsa.1,nhsa.1,nhsa.1,
+D17,不讲症状日记，只比较常规与动态心电图的记录时长,insufficient,insufficient,False,False,btch.1,,,不讲症状日记，只比较常规与动态心电图的记录时长 → 当前已发布资料未覆盖足以回答这个问题的证据。
+D18,不是电极干扰，问十二导联的电极数量,answered,answered,True,True,borders.1,borders.1,borders.1,
+D19,P波跟QT同时出现，只说QT的起点,answered,clarify,True,False,liberty.1,liberty.1,,P波跟QT同时出现，只说QT的起点 → 请说明要查询哪些术语的定义，或分别写出每项要了解的内容。
+D20,不要解释心率，想了解运动造成的心电伪差,answered,answered,True,True,ishne_hrs.1,ishne_hrs.1,ishne_hrs.1,
+M01,NORM、SR以及LVOLT分别怎么翻译？,insufficient,insufficient,False,False,ptbxl.1 ptbxl.2 ptbxl.3,,,NORM怎么翻译 → 当前已发布资料未覆盖足以回答这个问题的证据。 | SR怎么翻译 → 当前已发布资料未覆盖足以回答这个问题的证据。 | LVOLT怎么翻译 → 当前已发布资料未覆盖足以回答这个问题的证据。
+M02,P波和QRS波群各对应心脏哪里？,answered,answered,True,True,medline.2 medline.3,medline.2 medline.3,medline.2 medline.3,
+M03,EKG记录什么？十二导联里导联是什么意思？,answered,answered,True,True,borders.1 medline.1,borders.1 medline.1,borders.1 medline.1,
+M04,请介绍QT间期，再解释Holter这个名字,answered,answered,True,True,liberty.1 xmu.1,liberty.1 xmu.1,liberty.1 xmu.1,
+M05,SR的意思是什么，窦房结又是啥？,answered,clarify,False,False,medline_rhythm.1 ptbxl.2,medline_rhythm.1,,SR的意思是什么，窦房结又是啥？ → 请说明要查询哪些术语的定义，或分别写出每项要了解的内容。
+M06,LVOLT的含义是什么？症状日记为什么要记时间点？,answered,answered,True,True,nhsa.1 ptbxl.3,nhsa.1 ptbxl.3,nhsa.1 ptbxl.3,
+M07,伪差怎么形成的？十二导联用多少电极？,insufficient,partial,False,False,borders.1 ishne_hrs.1,,borders.1,伪差怎么形成的 → 当前已发布资料未覆盖足以回答这个问题的证据。
+M08,心电图能观察什么？P波反映什么？QRS波群又反映什么？,answered,answered,True,True,medline.1 medline.2 medline.3,medline.1 medline.2 medline.3,medline.1 medline.2 medline.3,
+M09,NORM是啥标签？QT的测量范围如何确定？,answered,answered,True,True,liberty.1 ptbxl.1,liberty.1 ptbxl.1,liberty.1 ptbxl.1,
+M10,Holter的含义是什么？与普通心电图的记录时长差别在哪？,answered,answered,True,True,btch.1 xmu.1,btch.1 xmu.1,btch.1 xmu.1,
+M11,自然起搏点是啥？ECG lead又是什么？,answered,answered,True,True,borders.1 medline_rhythm.1,borders.1 medline_rhythm.1,borders.1 medline_rhythm.1,
+M12,SR和心电伪差各是什么意思呀？,answered,answered,True,True,ishne_hrs.1 ptbxl.2,ishne_hrs.1 ptbxl.2,ishne_hrs.1 ptbxl.2,
+M13,P wave是什么意思？正常心电图标签的英文代码是什么？,answered,answered,True,True,medline.2 ptbxl.1,medline.2 ptbxl.1,medline.2 ptbxl.1,
+M14,QRS和QT，一个反映什么、另一个起止点在哪？,partial,answered,False,True,liberty.1 medline.3,medline.3,liberty.1 medline.3,
+M15,EKG有何用途？Holter是什么？伪差指的是什么现象？,answered,answered,True,True,ishne_hrs.1 medline.1 xmu.1,ishne_hrs.1 medline.1 xmu.1,ishne_hrs.1 medline.1 xmu.1,
+A01,它对应的是心房还是心室？,clarify,clarify,True,True,,,,它对应的是心房还是心室？ → 你指的是哪一项检查或哪个术语？
+A02,那个标签的英文全称呢？,clarify,clarify,True,True,,,,那个标签的英文全称呢？ → 你指的是哪一项检查或哪个术语？
+A03,这项检查跟另一种差别在哪？,clarify,clarify,True,True,,,,这项检查跟另一种差别在哪？ → 你指的是哪一项检查或哪个术语？
+A04,前者用几个电极啊？,clarify,clarify,True,True,,,,前者用几个电极啊？ → 你指的是哪一项检查或哪个术语？
+A05,后者在字典里代表什么？,clarify,clarify,True,True,,,,后者在字典里代表什么？ → 你指的是哪一项检查或哪个术语？
+A06,上述术语的中文怎么讲？,clarify,clarify,True,True,,,,上述术语的中文怎么讲？ → 你指的是哪一项检查或哪个术语？
+A07,这个标签和另一个哪个好理解？,clarify,clarify,True,True,,,,这个标签和另一个哪个好理解？ → 你指的是哪一项检查或哪个术语？
+A08,该检查是记录什么信号的？,clarify,clarify,True,True,,,,该检查是记录什么信号的？ → 你指的是哪一项检查或哪个术语？
+A09,心电图跟那个比较有何异同？,clarify,clarify,True,True,,,,心电图跟那个比较有何异同？ → 想比较哪两个概念？请给出两个名称。
+A10,刚才的检查要不要记日记？,answered,answered,False,False,,nhsa.1,nhsa.1,
+N01,Holter的蓝牙版本是什么？,insufficient,insufficient,True,True,,,,Holter的蓝牙版本是什么？ → 已发布资料缺少该属性的直接依据。
+N02,动态心电图仪一次能存多少兆数据？,insufficient,insufficient,True,True,,,,动态心电图仪一次能存多少兆数据？ → 当前已发布资料未覆盖足以回答这个问题的证据。
+N03,心电图机的出厂编号在哪里？,insufficient,insufficient,True,True,,,,心电图机的出厂编号在哪里？ → 当前已发布资料未覆盖足以回答这个问题的证据。
+N04,SR在训练集中的占比是多少？,insufficient,insufficient,True,True,,,,SR在训练集中的占比是多少？ → 已发布资料缺少该属性的直接依据。
+N05,QT间期的年龄分层参考表是什么？,insufficient,insufficient,True,True,,,,QT间期的年龄分层参考表是什么？ → 已发布资料缺少该属性的直接依据。
+N06,十二导联的电缆长度是多少厘米？,insufficient,insufficient,True,True,,,,十二导联的电缆长度是多少厘米？ → 已发布资料缺少该属性的直接依据。
+N07,伪差自动检测算法的召回率是多少？,insufficient,insufficient,True,True,,,,伪差自动检测算法的召回率是多少？ → 已发布资料缺少该属性的直接依据。
+N08,窦房结的重量是多少克？,insufficient,insufficient,True,True,,,,窦房结的重量是多少克？ → 已发布资料缺少该属性的直接依据。
+N09,LVOLT标签的标注者人数是多少？,insufficient,insufficient,True,True,,,,LVOLT标签的标注者人数是多少？ → 已发布资料缺少该属性的直接依据。
+N10,P波的平均振幅是多少毫伏？,insufficient,insufficient,True,True,,,,P波的平均振幅是多少毫伏？ → 已发布资料缺少该属性的直接依据。

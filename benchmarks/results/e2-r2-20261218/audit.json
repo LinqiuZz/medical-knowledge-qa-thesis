@@ -1,0 +1,691 @@
+{
+  "accepted_target_changes": 0,
+  "billed_units_reported": 248,
+  "calls_on_passed": 0,
+  "cases_with_calls": 74,
+  "changes": {
+    "actual_roles": {
+      "gained": 8,
+      "lost": 0
+    },
+    "actual_targets": {
+      "gained": 8,
+      "lost": 0
+    },
+    "direct": {
+      "gained": 5,
+      "lost": 0
+    },
+    "eligible": {
+      "gained": 4,
+      "lost": 0
+    },
+    "ok": {
+      "gained": 11,
+      "lost": 0
+    },
+    "wrong": {
+      "gained": 0,
+      "lost": 6
+    }
+  },
+  "http": {
+    "200": 79
+  },
+  "initial": {
+    "actual_roles": 32,
+    "actual_targets": 40,
+    "candidate": 73,
+    "clarify": 15,
+    "complete": 3,
+    "direct": 6,
+    "eligible": 18,
+    "groups": {
+      "absent": [
+        4,
+        4
+      ],
+      "ambiguous": [
+        3,
+        8
+      ],
+      "background": [
+        0,
+        20
+      ],
+      "comparison": [
+        0,
+        12
+      ],
+      "control": [
+        0,
+        8
+      ],
+      "exclusion": [
+        3,
+        16
+      ],
+      "parallel": [
+        0,
+        12
+      ],
+      "reference": [
+        0,
+        12
+      ],
+      "safety": [
+        1,
+        4
+      ]
+    },
+    "insufficient": 58,
+    "logical_calls": 0,
+    "ms": {
+      "evidence": [
+        0,
+        0
+      ],
+      "local": [
+        12.77,
+        24.84
+      ],
+      "planning": [
+        0,
+        0
+      ],
+      "retrieval": [
+        23.71,
+        66.84
+      ],
+      "total": [
+        36.61,
+        92.28
+      ]
+    },
+    "n": 96,
+    "ok": 11,
+    "overridden": 1,
+    "positive": 80,
+    "raw_roles": 32,
+    "raw_targets": 40,
+    "stages": {
+      "boundary": 3,
+      "citation": 7,
+      "eligibility": 30,
+      "negative": 5,
+      "pass": 11,
+      "planning": 36,
+      "segmentation_or_mentions": 4
+    },
+    "validated_roles": 32,
+    "validated_targets": 40,
+    "wrong": 12
+  },
+  "local": {
+    "actual_roles": 40,
+    "actual_targets": 48,
+    "candidate": 75,
+    "clarify": 14,
+    "complete": 11,
+    "direct": 11,
+    "eligible": 22,
+    "groups": {
+      "absent": [
+        4,
+        4
+      ],
+      "ambiguous": [
+        3,
+        8
+      ],
+      "background": [
+        1,
+        20
+      ],
+      "comparison": [
+        0,
+        12
+      ],
+      "control": [
+        0,
+        8
+      ],
+      "exclusion": [
+        7,
+        16
+      ],
+      "parallel": [
+        3,
+        12
+      ],
+      "reference": [
+        0,
+        12
+      ],
+      "safety": [
+        4,
+        4
+      ]
+    },
+    "insufficient": 54,
+    "logical_calls": 0,
+    "ms": {
+      "evidence": [
+        0,
+        0
+      ],
+      "local": [
+        15.02,
+        28.46
+      ],
+      "planning": [
+        0,
+        0
+      ],
+      "retrieval": [
+        25.0,
+        67.57
+      ],
+      "total": [
+        42.47,
+        104.24
+      ]
+    },
+    "n": 96,
+    "ok": 22,
+    "overridden": 1,
+    "positive": 80,
+    "raw_roles": 40,
+    "raw_targets": 48,
+    "stages": {
+      "citation": 4,
+      "eligibility": 33,
+      "negative": 5,
+      "pass": 22,
+      "planning": 28,
+      "segmentation_or_mentions": 4
+    },
+    "validated_roles": 40,
+    "validated_targets": 48,
+    "wrong": 6
+  },
+  "model_new_wrong": {
+    "B": 0,
+    "C": 0,
+    "D": 0
+  },
+  "rescue": {
+    "A": {
+      "actual_roles": 29,
+      "actual_targets": 37,
+      "candidate": 64,
+      "clarify": 14,
+      "complete": 0,
+      "direct": 0,
+      "eligible": 11,
+      "groups": {
+        "ambiguous": [
+          0,
+          5
+        ],
+        "background": [
+          0,
+          19
+        ],
+        "comparison": [
+          0,
+          12
+        ],
+        "control": [
+          0,
+          8
+        ],
+        "exclusion": [
+          0,
+          9
+        ],
+        "parallel": [
+          0,
+          9
+        ],
+        "reference": [
+          0,
+          12
+        ]
+      },
+      "insufficient": 54,
+      "logical_calls": 0,
+      "ms": {
+        "evidence": [
+          0,
+          0
+        ],
+        "local": [
+          14.53,
+          27.41
+        ],
+        "planning": [
+          0,
+          0
+        ],
+        "retrieval": [
+          29.21,
+          70.19
+        ],
+        "total": [
+          44.21,
+          95.4
+        ]
+      },
+      "n": 74,
+      "ok": 0,
+      "overridden": 1,
+      "positive": 69,
+      "raw_roles": 29,
+      "raw_targets": 37,
+      "stages": {
+        "citation": 4,
+        "eligibility": 33,
+        "negative": 5,
+        "planning": 28,
+        "segmentation_or_mentions": 4
+      },
+      "validated_roles": 29,
+      "validated_targets": 37,
+      "wrong": 6
+    },
+    "B": {
+      "actual_roles": 29,
+      "actual_targets": 37,
+      "candidate": 64,
+      "clarify": 14,
+      "complete": 0,
+      "direct": 0,
+      "eligible": 11,
+      "groups": {
+        "ambiguous": [
+          0,
+          5
+        ],
+        "background": [
+          0,
+          19
+        ],
+        "comparison": [
+          0,
+          12
+        ],
+        "control": [
+          0,
+          8
+        ],
+        "exclusion": [
+          0,
+          9
+        ],
+        "parallel": [
+          0,
+          9
+        ],
+        "reference": [
+          0,
+          12
+        ]
+      },
+      "insufficient": 54,
+      "logical_calls": 74,
+      "ms": {
+        "evidence": [
+          0,
+          0
+        ],
+        "local": [
+          15.75,
+          31.14
+        ],
+        "planning": [
+          1075.05,
+          1302.33
+        ],
+        "retrieval": [
+          29.21,
+          70.19
+        ],
+        "total": [
+          1120.49,
+          1374.93
+        ]
+      },
+      "n": 74,
+      "ok": 0,
+      "overridden": 1,
+      "positive": 69,
+      "raw_roles": 61,
+      "raw_targets": 61,
+      "stages": {
+        "citation": 4,
+        "eligibility": 33,
+        "negative": 5,
+        "planning": 28,
+        "segmentation_or_mentions": 4
+      },
+      "validated_roles": 29,
+      "validated_targets": 38,
+      "wrong": 6
+    },
+    "C": {
+      "actual_roles": 29,
+      "actual_targets": 37,
+      "candidate": 64,
+      "clarify": 14,
+      "complete": 2,
+      "direct": 2,
+      "eligible": 11,
+      "groups": {
+        "ambiguous": [
+          0,
+          5
+        ],
+        "background": [
+          0,
+          19
+        ],
+        "comparison": [
+          0,
+          12
+        ],
+        "control": [
+          2,
+          8
+        ],
+        "exclusion": [
+          0,
+          9
+        ],
+        "parallel": [
+          0,
+          9
+        ],
+        "reference": [
+          0,
+          12
+        ]
+      },
+      "insufficient": 52,
+      "logical_calls": 5,
+      "ms": {
+        "evidence": [
+          0.0,
+          834.97
+        ],
+        "local": [
+          14.53,
+          27.41
+        ],
+        "planning": [
+          0,
+          0
+        ],
+        "retrieval": [
+          29.21,
+          70.19
+        ],
+        "total": [
+          48.62,
+          868.96
+        ]
+      },
+      "n": 74,
+      "ok": 2,
+      "overridden": 1,
+      "positive": 69,
+      "raw_roles": 29,
+      "raw_targets": 37,
+      "stages": {
+        "citation": 4,
+        "eligibility": 31,
+        "negative": 5,
+        "pass": 2,
+        "planning": 28,
+        "segmentation_or_mentions": 4
+      },
+      "validated_roles": 29,
+      "validated_targets": 37,
+      "wrong": 6
+    },
+    "D": {
+      "actual_roles": 29,
+      "actual_targets": 37,
+      "candidate": 64,
+      "clarify": 14,
+      "complete": 2,
+      "direct": 2,
+      "eligible": 11,
+      "groups": {
+        "ambiguous": [
+          0,
+          5
+        ],
+        "background": [
+          0,
+          19
+        ],
+        "comparison": [
+          0,
+          12
+        ],
+        "control": [
+          2,
+          8
+        ],
+        "exclusion": [
+          0,
+          9
+        ],
+        "parallel": [
+          0,
+          9
+        ],
+        "reference": [
+          0,
+          12
+        ]
+      },
+      "insufficient": 52,
+      "logical_calls": 79,
+      "ms": {
+        "evidence": [
+          0.0,
+          834.97
+        ],
+        "local": [
+          15.75,
+          31.14
+        ],
+        "planning": [
+          1075.05,
+          1302.33
+        ],
+        "retrieval": [
+          29.21,
+          70.19
+        ],
+        "total": [
+          1129.56,
+          1706.7
+        ]
+      },
+      "n": 74,
+      "ok": 2,
+      "overridden": 1,
+      "positive": 69,
+      "raw_roles": 61,
+      "raw_targets": 61,
+      "stages": {
+        "citation": 4,
+        "eligibility": 31,
+        "negative": 5,
+        "pass": 2,
+        "planning": 28,
+        "segmentation_or_mentions": 4
+      },
+      "validated_roles": 29,
+      "validated_targets": 38,
+      "wrong": 6
+    },
+    "actual_cost": null,
+    "gateway": {
+      "attempts": 79,
+      "completed": 79,
+      "input_tokens": 64733,
+      "output_tokens": 248
+    },
+    "interaction_count": 0,
+    "pairs": {
+      "B-A": {
+        "actual_targets": [
+          0,
+          0
+        ],
+        "candidate": [
+          0,
+          0
+        ],
+        "direct": [
+          0,
+          0
+        ],
+        "eligible": [
+          0,
+          0
+        ],
+        "ok": [
+          0,
+          0
+        ],
+        "wrong": [
+          0,
+          0
+        ]
+      },
+      "C-A": {
+        "actual_targets": [
+          0,
+          0
+        ],
+        "candidate": [
+          0,
+          0
+        ],
+        "direct": [
+          2,
+          0
+        ],
+        "eligible": [
+          0,
+          0
+        ],
+        "ok": [
+          2,
+          0
+        ],
+        "wrong": [
+          0,
+          0
+        ]
+      },
+      "D-B": {
+        "actual_targets": [
+          0,
+          0
+        ],
+        "candidate": [
+          0,
+          0
+        ],
+        "direct": [
+          2,
+          0
+        ],
+        "eligible": [
+          0,
+          0
+        ],
+        "ok": [
+          2,
+          0
+        ],
+        "wrong": [
+          0,
+          0
+        ]
+      },
+      "D-C": {
+        "actual_targets": [
+          0,
+          0
+        ],
+        "candidate": [
+          0,
+          0
+        ],
+        "direct": [
+          0,
+          0
+        ],
+        "eligible": [
+          0,
+          0
+        ],
+        "ok": [
+          0,
+          0
+        ],
+        "wrong": [
+          0,
+          0
+        ]
+      }
+    },
+    "planning": {
+      "accepted/ok": 7,
+      "fallback/low_confidence": 67
+    },
+    "requests": {
+      "C": 3,
+      "D": 2,
+      "planning": 74
+    },
+    "reused": 5,
+    "reviews": {
+      "C": {
+        "low_confidence/keep": 3,
+        "reviewed/select": 2,
+        "skipped/keep": 69
+      },
+      "D": {
+        "low_confidence/keep": 3,
+        "reviewed/select": 2,
+        "skipped/keep": 69
+      }
+    }
+  },
+  "rescued_union": 2,
+  "seals": {
+    "local": {
+      "attempts": 0,
+      "events": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "implementation": "9d02512ca83fafc531206b294c1b6b5dfa04ed09ea225fa98fdc9fd2f56c221d",
+      "rows": "ec4be3af7a6473a4f739afa5ba4ec7969218f2d1464693aa28ee8cbd4b936b69",
+      "wall_s": 7.22
+    },
+    "rescue": {
+      "attempts": 79,
+      "events": "e66f684b4180be639c4506c9756b8e587fae6c311818b180dec64fd15d27f0fd",
+      "implementation": "9d02512ca83fafc531206b294c1b6b5dfa04ed09ea225fa98fdc9fd2f56c221d",
+      "rows": "994efe01aee354e5a9583f3b88a5629a381e8a3443c30db2243a6abcb717a9d8",
+      "wall_s": 97.258
+    }
+  },
+  "usage_missing": 0
+}

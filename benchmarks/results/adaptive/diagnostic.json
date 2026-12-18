@@ -1,0 +1,128 @@
+[
+  {
+    "id": "J21",
+    "diagnostic": "original",
+    "chain": {
+      "steps": 3,
+      "proven": 2,
+      "complete": false
+    },
+    "complete": false,
+    "actual": [],
+    "final": [
+      "hpo_0004974:1",
+      "zh_coa:1",
+      "hpo_0001680:1",
+      "hpo_0031054:1",
+      "hpo_0012305:1",
+      "hpo_0031053:1",
+      "hpo_0005151:1",
+      "hpo_0011647:1",
+      "hpo_0011646:1",
+      "hpo_0031645:1",
+      "hpo_0005112:1",
+      "hpo_0031313:1",
+      "hpo_0033311:1",
+      "hpo_0031711:1",
+      "hpo_0005295:1",
+      "book_openrnmt2e:4"
+    ]
+  },
+  {
+    "id": "J21",
+    "diagnostic": "suffix-only",
+    "chain": {
+      "steps": 3,
+      "proven": 3,
+      "complete": true
+    },
+    "complete": true,
+    "actual": [
+      "hpo_0004974:1",
+      "zh_coa:1",
+      "zh_cad:1",
+      "med_cad:2"
+    ],
+    "final": [
+      "hpo_0004974:1",
+      "zh_coa:1",
+      "zh_cad:1",
+      "med_cad:2",
+      "hpo_0001680:1",
+      "hpo_0031054:1",
+      "hpo_0012305:1",
+      "hpo_0031053:1",
+      "hpo_0005151:1",
+      "hpo_0011647:1",
+      "hpo_0011646:1",
+      "hpo_0031645:1",
+      "hpo_0005112:1",
+      "hpo_0031313:1",
+      "hpo_0033311:1",
+      "hpo_0031711:1"
+    ]
+  },
+  {
+    "id": "J23",
+    "diagnostic": "original",
+    "chain": {
+      "steps": 3,
+      "proven": 2,
+      "complete": false
+    },
+    "complete": false,
+    "actual": [],
+    "final": [
+      "hpo_0011622:1",
+      "zh_septal:2",
+      "hpo_0001629:1",
+      "book_openrnnhp:9",
+      "hpo_0011682:1",
+      "hpo_0011683:1",
+      "hpo_0011684:1",
+      "hpo_0011624:1",
+      "hpo_0011625:1",
+      "hpo_0011653:1",
+      "hpo_0011654:1",
+      "hpo_0011621:1",
+      "hpo_0011681:1",
+      "hpo_0011623:1",
+      "hpo_0011651:1",
+      "hpo_0001684:1"
+    ]
+  },
+  {
+    "id": "J23",
+    "diagnostic": "suffix-only",
+    "chain": {
+      "steps": 3,
+      "proven": 3,
+      "complete": true
+    },
+    "complete": true,
+    "actual": [
+      "hpo_0011622:1",
+      "zh_septal:2",
+      "nhlbi_chambers:2",
+      "nhlbi_chambers:1"
+    ],
+    "final": [
+      "hpo_0011622:1",
+      "zh_septal:2",
+      "nhlbi_chambers:2",
+      "nhlbi_chambers:1",
+      "hpo_0001629:1",
+      "book_openrnnhp:9",
+      "hpo_0011682:1",
+      "hpo_0011683:1",
+      "hpo_0011684:1",
+      "hpo_0011624:1",
+      "hpo_0011625:1",
+      "hpo_0011653:1",
+      "hpo_0011654:1",
+      "hpo_0011621:1",
+      "hpo_0011681:1",
+      "hpo_0011623:1"
+    ]
+  }
+]

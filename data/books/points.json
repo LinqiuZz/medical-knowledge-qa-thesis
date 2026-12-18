@@ -1,0 +1,1505 @@
+{
+  "entities": {
+    "TVENA": {
+      "id": "TVENA",
+      "name": "腔静脉",
+      "kind": "解剖结构",
+      "aliases": [
+        "vena cava"
+      ]
+    },
+    "TSTRIP": {
+      "id": "TSTRIP",
+      "name": "心律条",
+      "kind": "医学术语",
+      "aliases": [
+        "心电节律条",
+        "rhythm strip"
+      ]
+    },
+    "TECG": {
+      "id": "TECG",
+      "name": "十二导联心电图",
+      "kind": "医学术语",
+      "aliases": [
+        "12导联心电图",
+        "12-lead electrocardiogram"
+      ]
+    },
+    "TTEL": {
+      "id": "TTEL",
+      "name": "遥测心电监护",
+      "kind": "医学术语",
+      "aliases": [
+        "心电遥测",
+        "telemetry"
+      ]
+    },
+    "TPP": {
+      "id": "TPP",
+      "name": "PP间期",
+      "kind": "测量指标",
+      "aliases": [
+        "P-P间期",
+        "P-P interval"
+      ]
+    },
+    "TBASE": {
+      "id": "TBASE",
+      "name": "等电位线",
+      "kind": "医学术语",
+      "aliases": [
+        "isoelectric line"
+      ]
+    },
+    "TMED": {
+      "id": "TMED",
+      "name": "纵隔",
+      "kind": "解剖结构",
+      "aliases": [
+        "mediastinum"
+      ]
+    },
+    "TCYCLE": {
+      "id": "TCYCLE",
+      "name": "心动周期",
+      "kind": "医学术语",
+      "aliases": [
+        "cardiac cycle"
+      ]
+    },
+    "TCO": {
+      "id": "TCO",
+      "name": "心输出量",
+      "kind": "测量指标",
+      "aliases": [
+        "心排血量",
+        "心排出量",
+        "cardiac output"
+      ]
+    },
+    "TSV": {
+      "id": "TSV",
+      "name": "每搏输出量",
+      "kind": "测量指标",
+      "aliases": [
+        "每搏量",
+        "搏出量",
+        "stroke volume"
+      ]
+    },
+    "TPRE": {
+      "id": "TPRE",
+      "name": "前负荷",
+      "kind": "测量指标",
+      "aliases": [
+        "心脏前负荷",
+        "preload"
+      ]
+    },
+    "TCON": {
+      "id": "TCON",
+      "name": "心肌收缩力",
+      "kind": "测量指标",
+      "aliases": [
+        "contractility"
+      ]
+    },
+    "TAFT": {
+      "id": "TAFT",
+      "name": "后负荷",
+      "kind": "测量指标",
+      "aliases": [
+        "心脏后负荷",
+        "afterload"
+      ]
+    },
+    "TEF": {
+      "id": "TEF",
+      "name": "射血分数",
+      "kind": "测量指标",
+      "aliases": [
+        "左心室射血分数",
+        "LVEF",
+        "ejection fraction"
+      ]
+    },
+    "TART": {
+      "id": "TART",
+      "name": "动脉",
+      "kind": "解剖结构",
+      "aliases": [
+        "arteries",
+        "artery"
+      ]
+    },
+    "TCAP": {
+      "id": "TCAP",
+      "name": "毛细血管",
+      "kind": "解剖结构",
+      "aliases": [
+        "capillaries",
+        "capillary"
+      ]
+    },
+    "TVEIN": {
+      "id": "TVEIN",
+      "name": "静脉",
+      "kind": "解剖结构",
+      "aliases": [
+        "vein",
+        "veins"
+      ]
+    },
+    "TKOR": {
+      "id": "TKOR",
+      "name": "柯氏音",
+      "kind": "医学术语",
+      "aliases": [
+        "Korotkoff"
+      ]
+    },
+    "TCUFF": {
+      "id": "TCUFF",
+      "name": "血压袖带",
+      "kind": "医学术语",
+      "aliases": [
+        "blood pressure cuff"
+      ]
+    },
+    "TSTETH": {
+      "id": "TSTETH",
+      "name": "听诊器",
+      "kind": "医学术语",
+      "aliases": [
+        "stethoscope"
+      ]
+    },
+    "TTURB": {
+      "id": "TTURB",
+      "name": "血流湍流",
+      "kind": "医学术语",
+      "aliases": [
+        "湍流",
+        "turbulent blood flow",
+        "turbulence"
+      ]
+    },
+    "TBRUIT": {
+      "id": "TBRUIT",
+      "name": "颈动脉杂音",
+      "kind": "医学术语",
+      "aliases": [
+        "bruits",
+        "bruit"
+      ]
+    },
+    "TREFILL": {
+      "id": "TREFILL",
+      "name": "毛细血管再充盈",
+      "kind": "医学术语",
+      "aliases": [
+        "毛细血管再充盈时间",
+        "capillary refill"
+      ]
+    },
+    "TPERF": {
+      "id": "TPERF",
+      "name": "组织灌注",
+      "kind": "医学术语",
+      "aliases": [
+        "perfusion"
+      ]
+    },
+    "TSYSC": {
+      "id": "TSYSC",
+      "name": "体循环",
+      "kind": "医学术语",
+      "aliases": [
+        "systemic circuit",
+        "systemic circulation"
+      ]
+    },
+    "TPULC": {
+      "id": "TPULC",
+      "name": "肺循环",
+      "kind": "医学术语",
+      "aliases": [
+        "pulmonary circuit",
+        "pulmonary circulation"
+      ]
+    },
+    "TBLOOD": {
+      "id": "TBLOOD",
+      "name": "血液",
+      "kind": "医学术语",
+      "aliases": [
+        "blood"
+      ]
+    },
+    "TBC": {
+      "id": "TBC",
+      "name": "血细胞",
+      "kind": "医学术语",
+      "aliases": [
+        "formed elements",
+        "blood cells"
+      ]
+    },
+    "TBM": {
+      "id": "TBM",
+      "name": "红骨髓",
+      "kind": "解剖结构",
+      "aliases": [
+        "red bone marrow"
+      ]
+    },
+    "TRBC": {
+      "id": "TRBC",
+      "name": "红细胞",
+      "kind": "医学术语",
+      "aliases": [
+        "red blood cells",
+        "erythrocytes"
+      ]
+    },
+    "TWBC": {
+      "id": "TWBC",
+      "name": "白细胞",
+      "kind": "医学术语",
+      "aliases": [
+        "white blood cells",
+        "leukocytes"
+      ]
+    },
+    "TPLT": {
+      "id": "TPLT",
+      "name": "血小板",
+      "kind": "医学术语",
+      "aliases": [
+        "platelets",
+        "thrombocytes"
+      ]
+    },
+    "THB": {
+      "id": "THB",
+      "name": "血红蛋白",
+      "kind": "医学术语",
+      "aliases": [
+        "hemoglobin"
+      ]
+    },
+    "TCL": {
+      "id": "TCL",
+      "name": "凝血",
+      "kind": "医学术语",
+      "aliases": [
+        "clotting",
+        "clot"
+      ]
+    },
+    "TIM": {
+      "id": "TIM",
+      "name": "免疫防御",
+      "kind": "医学术语",
+      "aliases": [
+        "immune"
+      ]
+    },
+    "TGAS": {
+      "id": "TGAS",
+      "name": "气体交换",
+      "kind": "医学术语",
+      "aliases": [
+        "gas exchange"
+      ]
+    },
+    "TALV": {
+      "id": "TALV",
+      "name": "肺泡",
+      "kind": "解剖结构",
+      "aliases": [
+        "alveoli",
+        "alveolar"
+      ]
+    },
+    "TAIR": {
+      "id": "TAIR",
+      "name": "肺通气",
+      "kind": "医学术语",
+      "aliases": [
+        "ventilation"
+      ]
+    },
+    "TO2": {
+      "id": "TO2",
+      "name": "氧气",
+      "kind": "医学术语",
+      "aliases": [
+        "oxygen"
+      ]
+    },
+    "TCO2": {
+      "id": "TCO2",
+      "name": "二氧化碳",
+      "kind": "医学术语",
+      "aliases": [
+        "carbon dioxide"
+      ]
+    },
+    "TABG": {
+      "id": "TABG",
+      "name": "动脉血气分析",
+      "kind": "医学术语",
+      "aliases": [
+        "动脉血气",
+        "arterial blood gas"
+      ]
+    },
+    "THYP": {
+      "id": "THYP",
+      "name": "组织缺氧",
+      "kind": "医学术语",
+      "aliases": [
+        "hypoxia"
+      ]
+    },
+    "TK": {
+      "id": "TK",
+      "name": "钾离子",
+      "kind": "医学术语",
+      "aliases": [
+        "血钾",
+        "potassium"
+      ]
+    },
+    "TLOWK": {
+      "id": "TLOWK",
+      "name": "低钾血症",
+      "kind": "医学术语",
+      "aliases": [
+        "hypokalemia"
+      ]
+    },
+    "TFET": {
+      "id": "TFET",
+      "name": "胎儿循环",
+      "kind": "医学术语",
+      "aliases": [
+        "fetal circulation"
+      ]
+    },
+    "TFO": {
+      "id": "TFO",
+      "name": "卵圆孔",
+      "kind": "解剖结构",
+      "aliases": [
+        "foramen ovale"
+      ]
+    },
+    "TDA": {
+      "id": "TDA",
+      "name": "动脉导管",
+      "kind": "解剖结构",
+      "aliases": [
+        "ductus arteriosus"
+      ]
+    },
+    "TDV": {
+      "id": "TDV",
+      "name": "静脉导管",
+      "kind": "解剖结构",
+      "aliases": [
+        "ductus venosus"
+      ]
+    },
+    "TNEO": {
+      "id": "TNEO",
+      "name": "新生儿",
+      "kind": "医学术语",
+      "aliases": [
+        "newborn",
+        "neonate",
+        "neonatal"
+      ]
+    },
+    "TCHD": {
+      "id": "TCHD",
+      "name": "先天性心脏病",
+      "kind": "医学术语",
+      "aliases": [
+        "先天性心脏缺陷",
+        "先心病",
+        "congenital heart defects"
+      ]
+    }
+  },
+  "points": [
+    {
+      "kind": "context",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 5,
+      "subject": "HEART",
+      "links": [
+        [
+          "包含上方的",
+          "ATRIA"
+        ],
+        [
+          "包含下方的",
+          "VENT"
+        ]
+      ],
+      "summary": "心脏上方的两个腔室称为心房，下方的两个腔室称为心室。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 6,
+      "subject": "TVENA",
+      "links": [
+        [
+          "回流至",
+          "RA"
+        ]
+      ],
+      "summary": "上、下腔静脉把含氧较少的血液送回右心房。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 21,
+      "subject": "SA_NODE",
+      "links": [
+        [
+          "位于",
+          "RA"
+        ],
+        [
+          "属于",
+          "CCS"
+        ]
+      ],
+      "summary": "窦房结位于右心房上部，是心脏传导系统中的天然起搏点。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 22,
+      "subject": "AV_NODE",
+      "links": [
+        [
+          "位于",
+          "RA"
+        ],
+        [
+          "接收来自",
+          "SA_NODE"
+        ]
+      ],
+      "summary": "房室结位于右心房下部，参与将来自窦房结的电信号传向心室。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 23,
+      "subject": "HIS",
+      "links": [
+        [
+          "接收来自",
+          "AV_NODE"
+        ],
+        [
+          "传向",
+          "LBB"
+        ],
+        [
+          "传向",
+          "RBB"
+        ]
+      ],
+      "summary": "希氏束位于心室之间的间隔处，把来自房室结的电信号传给左、右束支。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 24,
+      "subject": "LBB",
+      "links": [
+        [
+          "分支来源",
+          "HIS"
+        ],
+        [
+          "传向",
+          "LV"
+        ]
+      ],
+      "summary": "左束支从希氏束分出，把电信号传向左心室。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 25,
+      "subject": "RBB",
+      "links": [
+        [
+          "分支来源",
+          "HIS"
+        ],
+        [
+          "传向",
+          "RV"
+        ]
+      ],
+      "summary": "右束支从希氏束分出，把电信号传向右心室。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 26,
+      "subject": "PURK",
+      "links": [
+        [
+          "传导电信号引起收缩",
+          "VENT"
+        ]
+      ],
+      "summary": "浦肯野纤维组成传导网络，传递引起心室收缩和射血的电信号。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 28,
+      "subject": "ECG",
+      "links": [
+        [
+          "使用",
+          "ELECT"
+        ],
+        [
+          "记录电活动",
+          "HEART"
+        ]
+      ],
+      "summary": "心电图通过体表电极和导联记录心脏的电活动。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 29,
+      "subject": "TSTRIP",
+      "links": [
+        [
+          "记录来自",
+          "LEAD"
+        ]
+      ],
+      "summary": "纸质心律条通常展示一个或两个导联的连续心电活动。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 32,
+      "subject": "TECG",
+      "links": [
+        [
+          "使用",
+          "LEAD"
+        ]
+      ],
+      "summary": "十二导联心电图从十二个不同的观察角度记录心脏电活动。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 40,
+      "subject": "TTEL",
+      "links": [
+        [
+          "监测节律",
+          "HEART"
+        ]
+      ],
+      "summary": "遥测心电监护利用便携设备连续监测心律。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 41,
+      "subject": "ARTIFACT",
+      "links": [
+        [
+          "影响自动判读",
+          "ECG"
+        ]
+      ],
+      "summary": "心电伪差可能使监护仪或心电记录上的自动心律名称出错。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 43,
+      "subject": "PW",
+      "links": [
+        [
+          "反映去极化",
+          "ATRIA"
+        ],
+        [
+          "对照",
+          "QRS"
+        ]
+      ],
+      "summary": "P波反映心房去极化，QRS波群反映心室去极化。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 44,
+      "subject": "TPP",
+      "links": [
+        [
+          "反映相邻搏动间隔",
+          "ATRIA"
+        ],
+        [
+          "对照",
+          "RR"
+        ]
+      ],
+      "summary": "PP间期反映相邻心房搏动之间的时间，RR间期反映相邻心室搏动之间的时间。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 45,
+      "subject": "TBASE",
+      "links": [
+        [
+          "作为测量基准",
+          "ECG"
+        ]
+      ],
+      "summary": "等电位线是心电记录上的水平参考线，可辅助测量间期。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnas",
+      "chapter": "ch7basicecg",
+      "seq": 46,
+      "subject": "PR",
+      "links": [
+        [
+          "起点为起始处",
+          "PW"
+        ],
+        [
+          "终点为起始处",
+          "QRS"
+        ]
+      ],
+      "summary": "PR间期从P波起点量到QRS波群起点。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnha",
+      "chapter": "ch5cardio",
+      "seq": 5,
+      "subject": "TMED",
+      "links": [
+        [
+          "容纳",
+          "HEART"
+        ]
+      ],
+      "summary": "心脏位于胸腔内的纵隔。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnha",
+      "chapter": "ch5cardio",
+      "seq": 8,
+      "subject": "COR",
+      "links": [
+        [
+          "供应",
+          "HEART"
+        ]
+      ],
+      "summary": "左右冠状动脉分别为心脏不同区域供血。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnha",
+      "chapter": "ch5cardio",
+      "seq": 9,
+      "subject": "CCS",
+      "links": [
+        [
+          "包含",
+          "SA_NODE"
+        ],
+        [
+          "包含",
+          "AV_NODE"
+        ]
+      ],
+      "summary": "窦房结和房室结都属于心脏传导系统。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnha",
+      "chapter": "ch5cardio",
+      "seq": 14,
+      "subject": "TCYCLE",
+      "links": [
+        [
+          "包含",
+          "SYS"
+        ],
+        [
+          "包含",
+          "DIA"
+        ]
+      ],
+      "summary": "心动周期从心房收缩开始，到心室舒张结束。收缩期泵血，舒张期心腔充盈。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnha",
+      "chapter": "ch5cardio",
+      "seq": 17,
+      "subject": "TCO",
+      "links": [
+        [
+          "计算因子",
+          "HR"
+        ],
+        [
+          "计算因子",
+          "TSV"
+        ]
+      ],
+      "summary": "心输出量是每分钟一侧心室泵出的血量，等于心率乘以每搏输出量。每搏输出量指每次搏动泵出的血量。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnha",
+      "chapter": "ch5cardio",
+      "seq": 22,
+      "subject": "TSV",
+      "links": [
+        [
+          "受以下因素影响",
+          "TPRE"
+        ],
+        [
+          "受以下因素影响",
+          "TCON"
+        ],
+        [
+          "受以下因素影响",
+          "TAFT"
+        ]
+      ],
+      "summary": "影响每搏输出量的主要因素包括前负荷、心肌收缩力和后负荷。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnha",
+      "chapter": "ch5cardio",
+      "seq": 23,
+      "subject": "TPRE",
+      "links": [
+        [
+          "反映牵伸",
+          "MYO"
+        ],
+        [
+          "观察时相末期",
+          "DIA"
+        ]
+      ],
+      "summary": "前负荷反映心室舒张末期、收缩前心肌纤维被拉伸的程度。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnha",
+      "chapter": "ch5cardio",
+      "seq": 24,
+      "subject": "TCON",
+      "links": [
+        [
+          "影响",
+          "TSV"
+        ]
+      ],
+      "summary": "心肌收缩力指心肌收缩产生的力量，它会影响每搏输出量。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnha",
+      "chapter": "ch5cardio",
+      "seq": 27,
+      "subject": "TAFT",
+      "links": [
+        [
+          "影响射血",
+          "VENT"
+        ]
+      ],
+      "summary": "后负荷反映心室射血时需要克服的血管系统阻力所带来的负担。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnha",
+      "chapter": "ch5cardio",
+      "seq": 29,
+      "subject": "TCAP",
+      "links": [
+        [
+          "参与交换",
+          "TO2"
+        ]
+      ],
+      "summary": "毛细血管是微小的血流通道，组织与血液在此交换氧、营养物质和代谢废物。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnha",
+      "chapter": "ch5cardio",
+      "seq": 30,
+      "subject": "TVEIN",
+      "links": [
+        [
+          "回流至",
+          "HEART"
+        ]
+      ],
+      "summary": "静脉接收来自小静脉的血液，把血液送回心脏。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnha",
+      "chapter": "ch5cardio",
+      "seq": 31,
+      "subject": "TVEIN",
+      "links": [
+        [
+          "储存",
+          "TBLOOD"
+        ]
+      ],
+      "summary": "体循环静脉除了把血液送回心脏，还能容纳较多血液，起储血作用。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnha",
+      "chapter": "ch5cardio",
+      "seq": 118,
+      "subject": "TEF",
+      "links": [
+        [
+          "可通过测量",
+          "ECHO"
+        ],
+        [
+          "描述射血比例",
+          "LV"
+        ]
+      ],
+      "summary": "超声心动图可测量射血分数。以左心室为例，它表示每次收缩泵出的血量占收缩前室内血量的比例。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnha",
+      "chapter": "ch5cardio",
+      "seq": 166,
+      "subject": "HP_0002634",
+      "links": [
+        [
+          "累及",
+          "TART"
+        ]
+      ],
+      "summary": "动脉硬化涉及动脉壁增厚、变硬和弹性下降。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnns2e",
+      "chapter": "ch3bloodpressure",
+      "seq": 2,
+      "subject": "BP",
+      "links": [
+        [
+          "作用于管壁",
+          "TART"
+        ],
+        [
+          "包括",
+          "SBP"
+        ],
+        [
+          "包括",
+          "DBP"
+        ]
+      ],
+      "summary": "血压反映血液对动脉壁的压力，通常记录收缩压与舒张压两个读数。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnns2e",
+      "chapter": "ch3bloodpressure",
+      "seq": 3,
+      "subject": "TCUFF",
+      "links": [
+        [
+          "用于测量",
+          "BP"
+        ],
+        [
+          "配合使用",
+          "TSTETH"
+        ]
+      ],
+      "summary": "手动测量血压时，血压袖带通常与听诊器配合使用。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnns2e",
+      "chapter": "ch3bloodpressure",
+      "seq": 6,
+      "subject": "TKOR",
+      "links": [
+        [
+          "使用器械听取",
+          "TSTETH"
+        ],
+        [
+          "用于测量",
+          "BP"
+        ]
+      ],
+      "summary": "柯氏音是手动测量血压时用听诊器听取的声音，测量还要配合血压袖带。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnns2e",
+      "chapter": "ch9cardio",
+      "seq": 22,
+      "subject": "SOUND1",
+      "links": [
+        [
+          "标志开始",
+          "SYS"
+        ],
+        [
+          "对照",
+          "SOUND2"
+        ]
+      ],
+      "summary": "第一心音与房室瓣关闭有关，标志心室收缩期开始。第二心音与半月瓣关闭有关，标志心室舒张期开始。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnns2e",
+      "chapter": "ch9cardio",
+      "seq": 24,
+      "subject": "HP_0030148",
+      "links": [
+        [
+          "反映",
+          "TTURB"
+        ]
+      ],
+      "summary": "心脏杂音可表现为吹风样声音，与血流湍流有关。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnns2e",
+      "chapter": "ch9cardio",
+      "seq": 27,
+      "subject": "TBRUIT",
+      "links": [
+        [
+          "反映",
+          "TTURB"
+        ]
+      ],
+      "summary": "颈动脉杂音是听诊颈动脉时可能听到的血管内湍流声。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnns2e",
+      "chapter": "ch9cardio",
+      "seq": 31,
+      "subject": "TREFILL",
+      "links": [
+        [
+          "用于观察",
+          "TPERF"
+        ]
+      ],
+      "summary": "毛细血管再充盈检查可帮助观察组织灌注，即流到组织的血流情况。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnmt2e",
+      "chapter": "ch9cardio",
+      "seq": 7,
+      "subject": "TART",
+      "links": [
+        [
+          "送出血液自",
+          "HEART"
+        ]
+      ],
+      "summary": "动脉负责把血液从心脏输送出去，体循环动脉把血液送往身体各处。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnmt2e",
+      "chapter": "ch9cardio",
+      "seq": 8,
+      "subject": "TCAP",
+      "links": [
+        [
+          "参与交换",
+          "TO2"
+        ]
+      ],
+      "summary": "毛细血管是为组织细胞供应血液的微小通道，氧与营养物质在这里进行交换。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnmt2e",
+      "chapter": "ch9cardio",
+      "seq": 9,
+      "subject": "TVENA",
+      "links": [
+        [
+          "属于",
+          "TVEIN"
+        ],
+        [
+          "连接",
+          "HEART"
+        ]
+      ],
+      "summary": "上腔静脉和下腔静脉属于静脉，都与心脏相连。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnmt2e",
+      "chapter": "ch9cardio",
+      "seq": 10,
+      "subject": "COR",
+      "links": [
+        [
+          "分支来源",
+          "AORTA"
+        ],
+        [
+          "供血",
+          "MYO"
+        ]
+      ],
+      "summary": "冠状动脉从主动脉分出，为心肌输送含氧血液。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnmt2e",
+      "chapter": "ch9cardio",
+      "seq": 12,
+      "subject": "TPULC",
+      "links": [
+        [
+          "与之相连",
+          "TSYSC"
+        ]
+      ],
+      "summary": "人体的血液循环包含两个彼此相连的回路，即肺循环和体循环。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnmt2e",
+      "chapter": "ch9cardio",
+      "seq": 14,
+      "subject": "TSYSC",
+      "links": [
+        [
+          "起自",
+          "LV"
+        ],
+        [
+          "经由",
+          "AORTA"
+        ]
+      ],
+      "summary": "体循环将富含氧的血液从左心室经主动脉送入全身各处的动脉。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnmt2e",
+      "chapter": "ch10blood",
+      "seq": 8,
+      "subject": "TBLOOD",
+      "links": [
+        [
+          "含有",
+          "TBC"
+        ]
+      ],
+      "summary": "血液由血浆和有形成分组成，后者包括红细胞、白细胞和血小板。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnmt2e",
+      "chapter": "ch10blood",
+      "seq": 12,
+      "subject": "TBM",
+      "links": [
+        [
+          "生成",
+          "TBC"
+        ]
+      ],
+      "summary": "红骨髓是形成血液有形成分的主要场所。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnmt2e",
+      "chapter": "ch10blood",
+      "seq": 14,
+      "subject": "TRBC",
+      "links": [
+        [
+          "含有",
+          "THB"
+        ],
+        [
+          "运输",
+          "TO2"
+        ]
+      ],
+      "summary": "红细胞富含血红蛋白，参与肺和组织之间的氧气及二氧化碳运输。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnmt2e",
+      "chapter": "ch10blood",
+      "seq": 17,
+      "subject": "TWBC",
+      "links": [
+        [
+          "参与",
+          "TIM"
+        ]
+      ],
+      "summary": "白细胞参与免疫防御，帮助机体抵御入侵的微生物。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnmt2e",
+      "chapter": "ch10blood",
+      "seq": 18,
+      "subject": "TPLT",
+      "links": [
+        [
+          "参与",
+          "TCL"
+        ]
+      ],
+      "summary": "血小板参与血凝块的形成，在止血过程中发挥作用。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnnf2e",
+      "chapter": "ptviii",
+      "seq": 4,
+      "subject": "TGAS",
+      "links": [
+        [
+          "发生于",
+          "TALV"
+        ],
+        [
+          "涉及",
+          "TCAP"
+        ]
+      ],
+      "summary": "气体交换指氧气和二氧化碳在肺泡与肺毛细血管之间的交换。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnnf2e",
+      "chapter": "ptviii",
+      "seq": 5,
+      "subject": "TAIR",
+      "links": [
+        [
+          "发生于",
+          "LUNG"
+        ]
+      ],
+      "summary": "肺通气指空气进出肺的机械运动，为气体交换提供条件。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnnf2e",
+      "chapter": "ptviii",
+      "seq": 10,
+      "subject": "THB",
+      "links": [
+        [
+          "结合",
+          "TO2"
+        ]
+      ],
+      "summary": "血红蛋白是红细胞中能够结合氧的蛋白质。血液中的氧大部分结合在红细胞内的血红蛋白上，少部分溶解在血液中。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnnf2e",
+      "chapter": "ptviii",
+      "seq": 11,
+      "subject": "TO2",
+      "links": [
+        [
+          "释放自",
+          "THB"
+        ]
+      ],
+      "summary": "含氧血液到达组织时，氧气从血红蛋白上释放。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnnf2e",
+      "chapter": "ptviii",
+      "seq": 12,
+      "subject": "OX",
+      "links": [
+        [
+          "评估氧合涉及",
+          "THB"
+        ]
+      ],
+      "summary": "脉搏血氧测定用于评估氧合情况，这与血液中大多数氧由血红蛋白运输有关。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnnf2e",
+      "chapter": "ptviii",
+      "seq": 14,
+      "subject": "TABG",
+      "links": [
+        [
+          "测量",
+          "TO2"
+        ],
+        [
+          "测量",
+          "TCO2"
+        ]
+      ],
+      "summary": "动脉血气分析可以测量动脉血液中的氧气和二氧化碳情况。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnnf2e",
+      "chapter": "ptviii",
+      "seq": 15,
+      "subject": "THYP",
+      "links": [
+        [
+          "对照",
+          "HP_0012418"
+        ]
+      ],
+      "summary": "组织缺氧指组织氧合不足，低氧血症指血液中的氧水平偏低。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnnf2e",
+      "chapter": "ptxv",
+      "seq": 37,
+      "subject": "TK",
+      "links": [
+        [
+          "维持正常功能",
+          "HEART"
+        ],
+        [
+          "参与收缩",
+          "MYO"
+        ]
+      ],
+      "summary": "钾离子参与维持正常心脏功能和心肌收缩，也与神经和其他肌肉的功能有关。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnnf2e",
+      "chapter": "ptxv",
+      "seq": 40,
+      "subject": "TLOWK",
+      "links": [
+        [
+          "涉及水平下降",
+          "TK"
+        ]
+      ],
+      "summary": "低钾血症指血液中的钾水平降低。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnnhp",
+      "chapter": "ch17",
+      "seq": 3,
+      "subject": "TFET",
+      "links": [
+        [
+          "分流通路",
+          "TDV"
+        ],
+        [
+          "分流通路",
+          "TFO"
+        ],
+        [
+          "分流通路",
+          "TDA"
+        ]
+      ],
+      "summary": "胎儿循环有三条分流通路。静脉导管连接脐静脉与下腔静脉，卵圆孔让血液从右心房流向左心房，动脉导管连接肺动脉干与主动脉。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnnhp",
+      "chapter": "ch17",
+      "seq": 4,
+      "subject": "TNEO",
+      "links": [
+        [
+          "出生时开始脱离",
+          "TFET"
+        ]
+      ],
+      "summary": "新生儿第一次呼吸标志着从胎儿循环向出生后循环的过渡开始。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnnhp",
+      "chapter": "ch17",
+      "seq": 6,
+      "subject": "TSV",
+      "links": [
+        [
+          "影响",
+          "TCO"
+        ]
+      ],
+      "summary": "每搏输出量是每个心动周期心室射出的血量，通常以毫升每搏表示。它与心率相乘得到心输出量。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnnhp",
+      "chapter": "ch17",
+      "seq": 12,
+      "subject": "TCO",
+      "links": [
+        [
+          "在新生儿期依赖",
+          "HR"
+        ]
+      ],
+      "summary": "新生儿的心输出量对心率变化较为敏感，与每搏输出量的调节能力有限有关。"
+    },
+    {
+      "kind": "definition",
+      "book": "openrnnhp",
+      "chapter": "ch17",
+      "seq": 13,
+      "subject": "TCHD",
+      "links": [
+        [
+          "可累及",
+          "HEART"
+        ]
+      ],
+      "summary": "先天性心脏病指出生时已存在的心脏或血管结构异常，可影响血流。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnnhp",
+      "chapter": "ch17",
+      "seq": 17,
+      "subject": "HP_0001643",
+      "links": [
+        [
+          "涉及未闭合",
+          "TDA"
+        ]
+      ],
+      "summary": "动脉导管未闭指胎儿期的动脉导管在出生后没有如期闭合。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnnhp",
+      "chapter": "ch17",
+      "seq": 19,
+      "subject": "HP_0001631",
+      "links": [
+        [
+          "存在间隔缺口",
+          "ATRIA"
+        ]
+      ],
+      "summary": "房间隔缺损指左右心房之间的间隔存在缺口。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnnhp",
+      "chapter": "ch17",
+      "seq": 20,
+      "subject": "HP_0001655",
+      "links": [
+        [
+          "涉及未闭合",
+          "TFO"
+        ]
+      ],
+      "summary": "卵圆孔未闭指胎儿期连接左右心房的卵圆孔在出生后未能闭合。"
+    },
+    {
+      "kind": "context",
+      "book": "openrnnhp",
+      "chapter": "ch17",
+      "seq": 22,
+      "subject": "HP_0001629",
+      "links": [
+        [
+          "存在间隔缺口",
+          "VENT"
+        ]
+      ],
+      "summary": "室间隔缺损指左右心室之间的间隔存在缺口。"
+    }
+  ]
+}

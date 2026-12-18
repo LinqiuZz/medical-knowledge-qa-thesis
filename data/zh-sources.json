@@ -1,0 +1,738 @@
+{
+  "checked": "2026-12-15",
+  "blocks": "h1,h2,h3,h4,p,li,figcaption",
+  "pages": {
+    "zh_ts": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/tricuspid-stenosis",
+      "title": "三尖瓣狭窄 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "02cca652670306506a68fbddc7859c00aaafecca54809da7c257a0519e260e12",
+      "blocks": [
+        {
+          "block": 3,
+          "sha256": "720ba24b1122e003a50669834c50db3b56be7a56a6ede2a505852d168ce964c3"
+        }
+      ]
+    },
+    "zh_pr": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/pulmonary-regurgitation",
+      "title": "肺动脉瓣反流 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "165c0a6bcb85d72c16ae79519a9127cb7d22661f1900a4e24f3de69956f36310",
+      "blocks": [
+        {
+          "block": 4,
+          "sha256": "c554d94dc7a27fe3a4124282073c9053fc9cd582a1497417aef4880d6363e169"
+        }
+      ]
+    },
+    "zh_ps": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/pulmonary-stenosis",
+      "title": "肺动脉瓣狭窄 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "62fb69eeffedf06af911dff79d6a98c39abac824af2453d00791e5c83d745548",
+      "blocks": [
+        {
+          "block": 3,
+          "sha256": "fdc55415fb6285ccfc00b2e981bfb283e8713e00504fbaf0e7d9cedcdfb95688"
+        }
+      ]
+    },
+    "zh_ar": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/aortic-regurgitation",
+      "title": "主动脉瓣返流 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "08d6591471fb4ac585e3a62837f7729b67420866d6e872bbba2b6c87830997c0",
+      "blocks": [
+        {
+          "block": 4,
+          "sha256": "9a73f71c5e6f1a3c03aff754b4984cdd1a226a5877f0e32459d893e4afadf9a3"
+        }
+      ]
+    },
+    "zh_mvp": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/mitral-valve-prolapse-mvp",
+      "title": "（MVP）二尖瓣脱垂 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "fdc273bb948e64546a29ddec597aa883b2cb4c749432923efacad0078e2de467",
+      "blocks": [
+        {
+          "block": 3,
+          "sha256": "d42813f0b803f8d44282f98c581044ed909df8db32c7e94c901885fa218f9e9d"
+        }
+      ]
+    },
+    "zh_ta": {
+      "url": "https://www.msdmanuals.cn/professional/pediatrics/congenital-cardiovascular-anomalies/tricuspid-atresia",
+      "title": "三尖瓣闭锁 - 儿科学 - MSD诊疗手册专业版",
+      "html_sha256": "96cb627cdfd913d15355c2db110f2b4020a36d2ef1876f4473550f1fb85a8689",
+      "blocks": [
+        {
+          "block": 3,
+          "sha256": "b11e69c0310ad114aecb0a1bbe4a3f5fa1e30d26df284c26bf24712576983ec7"
+        }
+      ]
+    },
+    "zh_defects": {
+      "url": "https://www.msdmanuals.cn/home/children-s-health-issues/birth-defects-of-the-heart/overview-of-heart-defects",
+      "title": "心脏缺陷概述 - 儿童健康 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "5d8256f905a2c20cda98710ef3d9e766eb7a7673bfd4e497909ce071ba1e4840",
+      "blocks": [
+        {
+          "block": 21,
+          "sha256": "50ade2fab0edea61b1f659a232e2e64db261d1d63928aa85d533f925dafdadf4"
+        },
+        {
+          "block": 35,
+          "sha256": "5cdab161b532926ea3700de25d6091e4ee43338f70cc22951cf025a7ebb37196"
+        },
+        {
+          "block": 38,
+          "sha256": "484563be8a412fa90944babcd30bceb49770b7052df197cdd4284d4b1fb2643f"
+        }
+      ]
+    },
+    "zh_coa": {
+      "url": "https://www.msdmanuals.cn/professional/pediatrics/congenital-cardiovascular-anomalies/coarctation-of-the-aorta",
+      "title": "主动脉缩窄 - 儿科学 - MSD诊疗手册专业版",
+      "html_sha256": "7a850e4b5ae7d0d479defc1a5df405f6b1e3c12b32d31eca930a9b7eee73ebea",
+      "blocks": [
+        {
+          "block": 3,
+          "sha256": "185de070a757f7197b8551f0ca6fa3d4093501a55bf2f933fa31f02851deb19b"
+        }
+      ]
+    },
+    "zh_pda": {
+      "url": "https://www.msdmanuals.cn/professional/pediatrics/congenital-cardiovascular-anomalies/patent-ductus-arteriosus-pda",
+      "title": "动脉导管未闭（PDA） - 儿科学 - MSD诊疗手册专业版",
+      "html_sha256": "91637d4af8fade3e69f517ba0c65fbd20fa6dedb5fc6576c951fc1ff86f16955",
+      "blocks": [
+        {
+          "block": 4,
+          "sha256": "ca920ce53a565cd1449470c35ae2cf273801414d591c4c13309b676f471fa421"
+        }
+      ]
+    },
+    "zh_asd": {
+      "url": "https://www.msdmanuals.cn/professional/pediatrics/congenital-cardiovascular-anomalies/atrial-septal-defect-asd",
+      "title": "房间隔缺损（ASD） - 儿科学 - MSD诊疗手册专业版",
+      "html_sha256": "79985dd158f9ab1191f18d7b7ce9eb7653032018d3ea2e78cfd74a6a4141f3ae",
+      "blocks": [
+        {
+          "block": 3,
+          "sha256": "99db63e3d60ce77ee3662c337aed53b1d38ba8ca67d037703dd3da385a996325"
+        }
+      ]
+    },
+    "zh_septal": {
+      "url": "https://www.msdmanuals.cn/home/children-s-health-issues/birth-defects-of-the-heart/atrial-and-ventricular-septal-defects",
+      "title": "房间隔及室间隔缺损 - 儿童健康 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "365ea43055714010bc2f7299f618edbf96de80f1311b00203e06818cb5c3277a",
+      "blocks": [
+        {
+          "block": 21,
+          "sha256": "86420c88bbc1ea6b0eac40590b9f3195a39782315e5dc9133e71928403214442"
+        },
+        {
+          "block": 22,
+          "sha256": "7a1a80154dab0eeb52e73f1e073108201c17b21dc8627c8b0923df4a2796d027"
+        }
+      ]
+    },
+    "zh_ms": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/mitral-stenosis",
+      "title": "二尖瓣狭窄 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "cb6ce681c615e439ee32ff22a28d53c4a937de34e55df4bd9766af399eeca9ed",
+      "blocks": [
+        {
+          "block": 3,
+          "sha256": "fe24519fedf2b57b5c4f2f063d9c919c8564459febcda9d272b31b5e52469ba5"
+        }
+      ]
+    },
+    "zh_mr": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/mitral-regurgitation",
+      "title": "二尖瓣返流 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "c1c1cbdb8c20c15e969dfea045b36cedf4c8955b015bb9d985f45c42774739c9",
+      "blocks": [
+        {
+          "block": 4,
+          "sha256": "81da7fff58fafa57879b4981e96a03581269d961a8203e7e3e656005fbd45ca8"
+        }
+      ]
+    },
+    "zh_vhd": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/overview-of-cardiac-valvular-disorders",
+      "title": "心脏瓣膜疾病概述 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "a08cdb4a59ce02d95808dd025297fc865f12362511cd8201eda261c5e2500bec",
+      "blocks": [
+        {
+          "block": 22,
+          "sha256": "8b8d91b2bb1859dd4b12d8749301d8030c62ccd08c3344f53a7200b94f300fa6"
+        },
+        {
+          "block": 26,
+          "sha256": "b85eb8bbe07630e5e19144dba9d6564758b44e927a0f779ad44c00622f994d98"
+        }
+      ]
+    },
+    "zh_as": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/valvular-disorders/aortic-stenosis",
+      "title": "主动脉瓣狭窄 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "2e3bf2629e26f05cab6cc1497bf972a798510d227e3138ac75bf1bc529c8a986",
+      "blocks": [
+        {
+          "block": 3,
+          "sha256": "44781140864f91b7a8f15eae730bedd36b43106b3738cfd69aa4f98c05643c68"
+        }
+      ]
+    },
+    "zh_valves": {
+      "url": "https://www.msdmanuals.cn/home/quick-facts-heart-and-blood-vessel-disorders/heart-valve-disorders/overview-of-heart-valve-disorders",
+      "title": "小知识:心脏瓣膜病概述 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "57265e2ebcc4a9561b323f395bfdab0c8015f0da36746ccafe6eca700a64855b",
+      "blocks": [
+        {
+          "block": 13,
+          "sha256": "90e04a9f5cdf79fdac242d4885345c9f2f1472efb7a9455f04047a4015b59550"
+        },
+        {
+          "block": 17,
+          "sha256": "18557b37e49e9a4a57ce97d6ca4b3d3760f06b22174a410dc1adb992ccf6e340"
+        },
+        {
+          "block": 15,
+          "sha256": "16280e5e2687d46e35691593c94e174ce2a21a7209628ee3b691e69324bed300"
+        },
+        {
+          "block": 19,
+          "sha256": "5e1d03ed74c0716607c294bbb372e0b81eadfb409393914d88ce6b393b592a6a"
+        }
+      ]
+    },
+    "zh_heart": {
+      "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/biology-of-the-heart-and-blood-vessels/biology-of-the-heart",
+      "title": "心脏生物学 - 心脏和血管疾病 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "fd3d40680d3d7982ff515556f9d3e39c0fe7dbf78708e2f15cf307c36a59fa94",
+      "blocks": [
+        {
+          "block": 30,
+          "sha256": "b0dad313fe752b3e75ba6740f2f6a901e82fa795f9d28a2e8c3023b703353544"
+        },
+        {
+          "block": 31,
+          "sha256": "e960001e93f19b3e07aad57db1d1761b5454e5c469bed4335941820c86fec5cd"
+        }
+      ]
+    },
+    "zh_chambers": {
+      "url": "https://www.msdmanuals.cn/home/quick-facts-heart-and-blood-vessel-disorders/biology-of-the-heart-and-blood-vessels/biology-of-the-heart",
+      "title": "小知识:心脏生物学 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "9293a4072ae6401ec0308085790d56475fdf664cf49aa980819ee18145a4ac7b",
+      "blocks": [
+        {
+          "block": 38,
+          "sha256": "c4aa3f09025c63164511c4e75e5d2edfd8e049e821ab258313e5dcc489791bc5"
+        },
+        {
+          "block": 38,
+          "sha256": "c4aa3f09025c63164511c4e75e5d2edfd8e049e821ab258313e5dcc489791bc5"
+        }
+      ]
+    },
+    "zh_sounds": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/approach-to-the-cardiac-patient/cardiac-auscultation",
+      "title": "心脏听诊 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "18b89ece6688b2d2e66ce65a93dfcb259fd6dbf381939620621e37352eeb2a55",
+      "blocks": [
+        {
+          "block": 46,
+          "sha256": "8227a00ad386aca01a3fd49d58facec383a9cbdbfe6b3030695becd543d51c8f"
+        },
+        {
+          "block": 59,
+          "sha256": "18e7409a04ab6b523d4d6478452b4fdb27ef7111aa542f4e9c922bdc7e2257af"
+        }
+      ]
+    },
+    "zh_pressure": {
+      "url": "https://www.who.int/zh/news-room/fact-sheets/detail/hypertension",
+      "title": "高血压",
+      "html_sha256": "02c79af576467a43f093b113926d61fb4ab9f0389a17410a1dd436e006937cea",
+      "blocks": [
+        {
+          "block": 274,
+          "sha256": "c4803e0552ee5b6695acb571614cd0fb95fa793abb231e81ac2d64b3564d6a1a"
+        }
+      ]
+    },
+    "zh_htn": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/hypertension/hypertension",
+      "title": "高血压 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "28b0425266a001448289f28c82e59628987d99bc936ead1fdae331cf1890e31b",
+      "blocks": [
+        {
+          "block": 168,
+          "sha256": "92b1e878befdea5dc8bec141431041156b624eff604d74944f9c8af3fb53269d"
+        },
+        {
+          "block": 171,
+          "sha256": "9bffb3aec8beea5247f627c4355110d8933bd9e5eafd8e2bd748372753fe84fa"
+        },
+        {
+          "block": 173,
+          "sha256": "2140adbd68013c1bf35c61c71f2cc5fc7525b50050e265b1258abcc4ee619dfc"
+        }
+      ]
+    },
+    "zh_abpm": {
+      "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/diagnosis-of-heart-and-blood-vessel-disorders/medical-history-and-physical-examination-for-heart-and-blood-vessel-disorders",
+      "title": "针对心脏和血管疾病询问病史和进行体格检查 - 心脏和血管疾病 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "5951fdd536643cbf2244b0028742259681b528abf332162f8c53604bb2bce07e",
+      "blocks": [
+        {
+          "block": 57,
+          "sha256": "4acbd24ff2126bfffd1e6bd4ec1adcb84b4f56443dcf7a3431da2a4a1092b6c3"
+        },
+        {
+          "block": 57,
+          "sha256": "4acbd24ff2126bfffd1e6bd4ec1adcb84b4f56443dcf7a3431da2a4a1092b6c3"
+        }
+      ]
+    },
+    "zh_jinan": {
+      "url": "https://qsy.jinan.gov.cn/colqsy10933/art/2025/art_qsy10933_qsy54542.html",
+      "title": "济南市人民政府机关门诊部心电图室检查项目及注意事项",
+      "html_sha256": "291873dcb8944636c35feac2a636431f34812a1df473e1351474f035284a7643",
+      "blocks": [
+        {
+          "block": 34,
+          "sha256": "14d1dfab39f30ea6739aa0c381ea017df37b7397ec5b7b52734b0511a683a56f"
+        }
+      ]
+    },
+    "zh_cycle": {
+      "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/heart-failure/overview-of-heart-failure",
+      "title": "心力衰竭概述 - 心脏和血管疾病 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "9346109b8ea2f9fd8bd54f39fe866bf76f19525f03c0b4215c8a95209dca3b0a",
+      "blocks": [
+        {
+          "block": 36,
+          "sha256": "99416a976e74757bfa3ac39558f280b65f01ea69b67607e91edb9a354210e0ac"
+        },
+        {
+          "block": 36,
+          "sha256": "99416a976e74757bfa3ac39558f280b65f01ea69b67607e91edb9a354210e0ac"
+        }
+      ]
+    },
+    "zh_cad": {
+      "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/coronary-artery-disease/overview-of-coronary-artery-disease-cad",
+      "title": "冠状动脉疾病 (CAD) 概述 - 心脏和血管疾病 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "9667f5d97d2d49d46793993d1be022fc25d1a663a1ceff091feba7dcaa4a907f",
+      "blocks": [
+        {
+          "block": 14,
+          "sha256": "93d55cc09666c79b7b61a5ab303a1d66d74a9916ef592b036c26eb99bab749a2"
+        }
+      ]
+    },
+    "zh_cor": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/coronary-artery-disease/overview-of-coronary-artery-disease",
+      "title": "冠状动脉疾病概述 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "7caa77e403a3ae93f9047ca06a0eaabb6022211e48c67d43162eafc6c7183f22",
+      "blocks": [
+        {
+          "block": 87,
+          "sha256": "07b9d2933cc43d2128ff3db47eb7a7dc3345660a252423d339328a0ad95a7568"
+        }
+      ]
+    },
+    "zh_qdu_cor": {
+      "url": "https://xxg.qdu.edu.cn/info/1030/1327.htm",
+      "title": "健康科普专栏十|| 一文了解冠状动脉CT血管造影(冠脉CTA)-青岛大学附属心血管病医院",
+      "html_sha256": "bd421f316ac3af7381265b678f6e84c4002660ea5e5a6bf82a26babf571c3602",
+      "blocks": [
+        {
+          "block": 54,
+          "sha256": "4b7f9e1e444fdcdb4065f2b386ba288300c092e6ec2a162e50832fb8b7b12338"
+        },
+        {
+          "block": 58,
+          "sha256": "494589c53896c14b3176a90f475a3aa622652af6c332ca05d89fac41f47d5321"
+        }
+      ]
+    },
+    "zh_btch_ct": {
+      "url": "https://www.btch.edu.cn/xxdt/mtbd/973ca12c16e74f848b00eee29f168a13.htm",
+      "title": "《生命时报》刊登周博达、薛亚军医师科普：冠脉CTA 报告里的“潜台词”-媒体报道-清华大学附属北京清华长庚医院",
+      "html_sha256": "36b7600aa0c06078b883ec981cb7a6455efa38d175d69ddd61558f9d55ea19bc",
+      "blocks": [
+        {
+          "block": 195,
+          "sha256": "16184e8bfe8b74019f8f7ad6a6b23bfbb8dc5212b8ccbb35bc601fdaef2ef5c6"
+        }
+      ]
+    },
+    "zh_qdu_cag": {
+      "url": "https://xxg.qdu.edu.cn/info/1030/1190.htm",
+      "title": "健康科普专栏二十六|| 心脏血管狭窄，是做冠脉CTA还是冠脉造影？-青岛大学附属心血管病医院",
+      "html_sha256": "3fab21e4a1a88381f7373edd29f8ee9efa05acb509a1f891bb2e3ea115965e43",
+      "blocks": [
+        {
+          "block": 58,
+          "sha256": "e85bb58e79bb366da8640d4fa6268e0f768609701297a29ef925945811ed67e5"
+        },
+        {
+          "block": 55,
+          "sha256": "cf2e82aa42e55206f32f1734df677036dd5ede227d7c47c6bca9ad26134857e3"
+        }
+      ]
+    },
+    "zh_myo": {
+      "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/pericardial-disease-and-myocarditis/myocarditis",
+      "title": "心肌炎 - 心脏和血管疾病 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "f1c70eca5b1cbe24a901703644fe377463f9509cba7d95e91f1d7a61b50d176d",
+      "blocks": [
+        {
+          "block": 3,
+          "sha256": "321529ad82c2e97aa0a2ac2430b265a912b09d5d81b8bb9b977a4572789222fc"
+        }
+      ]
+    },
+    "zh_sac": {
+      "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/pericardial-disease-and-myocarditis/overview-of-pericardial-disease",
+      "title": "心包疾病概述 - 心脏和血管疾病 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "1d5672b0a1f99786136d9c09293e68367b23faf2a235a9c928d5c0cdad736332",
+      "blocks": [
+        {
+          "block": 3,
+          "sha256": "706394c2fe5b3ec1f6b78d448613ede72808f4b7ac72396d60980d8000408bd8"
+        }
+      ]
+    },
+    "zh_pericard": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/myocarditis-and-pericarditis/pericarditis",
+      "title": "心包炎 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "f5e1e65ce080ad9b6e0b354b583a7aa131a55336d675194fd395063038356dab",
+      "blocks": [
+        {
+          "block": 3,
+          "sha256": "5e2b2bc4cb3e35ed7b5a55bba643ac402dbba3059ebddf5c9d8778cd63290428"
+        }
+      ]
+    },
+    "zh_lung": {
+      "url": "https://www.msdmanuals.cn/home/lung-and-airway-disorders/biology-of-the-lungs-and-airways/overview-of-the-respiratory-system",
+      "title": "呼吸系统概述 - 肺及气道疾病 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "5b85729ff04efc981ef3e31df9f255bc9b26622fcd380ba81bebbd2aa3e9de38",
+      "blocks": [
+        {
+          "block": 4,
+          "sha256": "d2558766c4cd5741ca3d5fa232791827875456b4f8f6aeb190c78b55cddbbf81"
+        }
+      ]
+    },
+    "zh_gas": {
+      "url": "https://www.msdmanuals.cn/home/lung-and-airway-disorders/biology-of-the-lungs-and-airways/exchanging-oxygen-and-carbon-dioxide",
+      "title": "氧气和二氧化碳的交换 - 肺及气道疾病 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "c70384082d5bb20549d692cca750b1a0c873a73aa477fbd12b3b3369ddffa291",
+      "blocks": [
+        {
+          "block": 5,
+          "sha256": "e6a780937969a425d72a4cf6883e2e93238d161bf428f7db9bae7c175c02aa3d"
+        },
+        {
+          "block": 5,
+          "sha256": "e6a780937969a425d72a4cf6883e2e93238d161bf428f7db9bae7c175c02aa3d"
+        }
+      ]
+    },
+    "zh_palp": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/symptoms-of-cardiovascular-disorders/palpitations",
+      "title": "心悸 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "2806484671a8ddd968dbebc7ead2ba5e05cdf18653d5f33c2845c9ce9ef57133",
+      "blocks": [
+        {
+          "block": 10,
+          "sha256": "d8a176933eb18cc48bb69044449ef5ff779352bd91500c6a7a330836b76fa213"
+        }
+      ]
+    },
+    "zh_flutter": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/specific-cardiac-arrhythmias/atrial-flutter",
+      "title": "心房扑动 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "16eba7545191ad68d967eec5c73e49358d964b786a64d6da35f0fdb40dc62c9e",
+      "blocks": [
+        {
+          "block": 3,
+          "sha256": "deb4f35ce25354198188cd4d16ecaa6062cc1694ed3f91d7f9dd3bda9bb4f371"
+        }
+      ]
+    },
+    "zh_atrial": {
+      "url": "https://www.msdmanuals.cn/home/quick-facts-heart-and-blood-vessel-disorders/abnormal-heart-rhythms/atrial-fibrillation-and-atrial-flutter",
+      "title": "小知识:心房颤动和心房扑动 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "fd5bc1d5d4df93a18daeb0d39b18c5f7516acd9d5cdde229b0cc780d0a1a6df4",
+      "blocks": [
+        {
+          "block": 13,
+          "sha256": "86768d9872168dbbf38feac3c861163578f9e52cba19350963a03b6e27aa033f"
+        },
+        {
+          "block": 14,
+          "sha256": "6348adc0f6d3d23a730037e0de7de2bbefe4dce4fd51be64de7de68197e5fc22"
+        }
+      ]
+    },
+    "zh_avb": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/specific-cardiac-arrhythmias/atrioventricular-block",
+      "title": "房室传导阻滞 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "01268123e0597bb5b767688bd50d803d27087c3bff254abebc1e662a9d2ab7cf",
+      "blocks": [
+        {
+          "block": 4,
+          "sha256": "ff6a15c20f30d1584c25dea83489101b608dac1625d379dd870f2c54cb525fea"
+        },
+        {
+          "block": 32,
+          "sha256": "ba3d484ad73b1fe1ff014b8e1bb641062c41e75994cbb7c906a44b6cf4881caa"
+        },
+        {
+          "block": 27,
+          "sha256": "2c4eb45febd644f495a9d4126901187cef803faa93724ce1d91e7f77d14f4537"
+        }
+      ]
+    },
+    "zh_sss": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/specific-cardiac-arrhythmias/sick-sinus-syndrome",
+      "title": "病态窦房结综合征 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "c84b20bb8710a34d6429e69ebae32a43174f005ad68430bbfcedc74f1572ae2d",
+      "blocks": [
+        {
+          "block": 4,
+          "sha256": "c82ca3f95ddc43254059efe559dd2e3ba9bcd0f974a179b0d4f29b3b728487ee"
+        }
+      ]
+    },
+    "zh_pacer": {
+      "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/abnormal-heart-rhythms/overview-of-abnormal-heart-rhythms",
+      "title": "异常心律概述 - 心脏和血管疾病 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "71e9f7e89e7326237dd34b3b9f2a4095add99c5e3f4094e8e68b1ef70469682a",
+      "blocks": [
+        {
+          "block": 105,
+          "sha256": "5210866de4a7906b7d52223c3060c270e763ff98ea6079fa5957f83c17bf07b1"
+        }
+      ]
+    },
+    "zh_icd": {
+      "url": "https://www.msdmanuals.cn//professional/cardiovascular-disorders/overview-of-arrhythmias-and-conduction-disorders/cardiac-pacemakers",
+      "title": "心脏起搏器 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "ec0173cffb7a7ab2a524ec24946802e2d9b98db1a83a4fa37c81ba9af7bc340a",
+      "blocks": [
+        {
+          "block": 5,
+          "sha256": "33e76de1f9077b1a340415802bd62f4bc9f5ff1cfd48a7edb48171231fdf0906"
+        }
+      ]
+    },
+    "zh_conduction": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/overview-of-arrhythmias-and-conduction-disorders/overview-of-arrhythmias",
+      "title": "心律失常概述 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "2da26e1a5bf86d3a8c0c2f6ef9fc8fe7955edba86a56713915a145f1f39aa211",
+      "blocks": [
+        {
+          "block": 13,
+          "sha256": "8540efadc44d803deac117b87e01fab58c30ee804485a9a87c4bc2e1aef3770d"
+        },
+        {
+          "block": 15,
+          "sha256": "2ee8a0afe2a2c2cfae5a6aae73f791b2b579962e1088230011d136c200b1c08b"
+        }
+      ]
+    },
+    "zh_bundle": {
+      "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/abnormal-heart-rhythms/bundle-branch-block",
+      "title": "束支传导阻滞 - 心脏和血管疾病 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "40f06a37bfc0900a8e2cbe32f0c61a59114c11add774a15e4eae0d835ad31c03",
+      "blocks": [
+        {
+          "block": 8,
+          "sha256": "bf5e34670341220edd66036599da130f37aab4fd9ea341fb591e37a8448a4ebe"
+        },
+        {
+          "block": 8,
+          "sha256": "bf5e34670341220edd66036599da130f37aab4fd9ea341fb591e37a8448a4ebe"
+        }
+      ]
+    },
+    "zh_block": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/specific-cardiac-arrhythmias/bundle-branch-block-and-fascicular-block",
+      "title": "束支传导阻滞和分支传导阻滞 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "baf90377e2ecb25b3cf309d422a27de087992e84cfffabcf190c632fb4b0faa5",
+      "blocks": [
+        {
+          "block": 11,
+          "sha256": "e6f6451bcfb931707a04df1a1d0f5b62a116d9134f3573b03c0e9c6736c7cdf1"
+        }
+      ]
+    },
+    "zh_vt": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/specific-cardiac-arrhythmias/ventricular-tachycardia-vt",
+      "title": "室性心动过速（VT） - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "d66d72c09800baac341154fda12976b01accdc1ea284a37dffc7de79d77c312b",
+      "blocks": [
+        {
+          "block": 3,
+          "sha256": "4da6be9aa4fb91a026014e271724f924d3e96cb413e09b3e27834ee7d1700cb5"
+        }
+      ]
+    },
+    "zh_psvt": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/specific-cardiac-arrhythmias/reentrant-paroxysmal-supraventricular-tachycardias-psvt",
+      "title": "折返性（阵发性）室上性心动过速 (PSVT) - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "f127d9cb1cf58b16bcf41b59715607186660de59cc0d410471bcccc4133225c0",
+      "blocks": [
+        {
+          "block": 4,
+          "sha256": "1c12282f0f61671da96277f6164fcf9bfad0ee1e7aad5a41d8471785a2e4bd0a"
+        },
+        {
+          "block": 4,
+          "sha256": "1c12282f0f61671da96277f6164fcf9bfad0ee1e7aad5a41d8471785a2e4bd0a"
+        },
+        {
+          "block": 4,
+          "sha256": "1c12282f0f61671da96277f6164fcf9bfad0ee1e7aad5a41d8471785a2e4bd0a"
+        }
+      ]
+    },
+    "zh_ilr": {
+      "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/diagnosis-of-heart-and-blood-vessel-disorders/ambulatory-electrocardiography-holter-and-event-monitors",
+      "title": "动态心电图（Holter 和事件监测仪） - 心脏和血管疾病 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "b75a85049b786d43a5f47be8b87c7daf5b4f1be4353f8d759dbfbee5ad128e8e",
+      "blocks": [
+        {
+          "block": 13,
+          "sha256": "810543f046d802d42f39eb073d3a2d37689fa8f4a0e313bdfb0e82ef63863453"
+        },
+        {
+          "block": 12,
+          "sha256": "e0c8c6747c3ed50de3f07e7776c6ce1d65bdc45d6f420c9de3318e5b6f54d1e7"
+        }
+      ]
+    },
+    "zh_ecg": {
+      "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/diagnosis-of-heart-and-blood-vessel-disorders/electrocardiography",
+      "title": "心电图 - 心脏和血管疾病 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "c28fee607dcb33db29bc3c81d95a79c19be8df21f8de74fc2c9b44654e1f9052",
+      "blocks": [
+        {
+          "block": 4,
+          "sha256": "38d1c3d2b25d8e03edc48ec7e6087b5888edfaf5d1424a7a725dfdfc553d1b80"
+        }
+      ]
+    },
+    "zh_patch": {
+      "url": "https://www.msdmanuals.cn/home/quick-facts-heart-and-blood-vessel-disorders/diagnosis-of-heart-and-blood-vessel-disorders/electrocardiography",
+      "title": "小知识:心电图 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "98c1e79ac3a4026fb58e4880ee8eb7a6e0ac70d1c4c1f9228a91e588db298234",
+      "blocks": [
+        {
+          "block": 29,
+          "sha256": "91598b03e39a39b2de993c9058a9f326f95c93a5318dfd136508d0461d22fd15"
+        }
+      ]
+    },
+    "zh_tread": {
+      "url": "https://xxg.qdu.edu.cn/info/1079/1900.htm",
+      "title": "跑步机上的心脏体检：解密平板运动试验-青岛大学附属心血管病医院",
+      "html_sha256": "fa140e39148c994dabe10c67224751e4e07f1db3bca8981e2c6fe3732332e580",
+      "blocks": [
+        {
+          "block": 57,
+          "sha256": "3ad350724a898227f14d644aec26ec549b92d06699025d15efce2b56dc026db2"
+        },
+        {
+          "block": 70,
+          "sha256": "aa9d26ddb7d53a11d5848736843fa4bf0ad0c926e702899efd92a538bd52e244"
+        }
+      ]
+    },
+    "zh_tread_setup": {
+      "url": "https://www.btch.edu.cn/xxdt/jkxj_xxdt/7df80d25c829480fa0d2e31058326dcb.htm",
+      "title": "【科普】胸口闷、走路喘？这个“运动考试”能揪出心脏隐患-健康宣教-清华大学附属北京清华长庚医院",
+      "html_sha256": "5cbdc2c0c6c42853d3e09de2f74618c0e6a888f91e92c5689c980601e9b8e288",
+      "blocks": [
+        {
+          "block": 206,
+          "sha256": "51696e6bfb27ae016b449ccbc08711678a5dfda552672030f63bdf284a2059ef"
+        }
+      ]
+    },
+    "zh_spect": {
+      "url": "https://www.btch.edu.cn/ksdh/yjb/hyxk/jkjy_hyxk/04d739b073b24a3eb495554a3a5de4e4.htm",
+      "title": "查心的“火眼金睛”，心肌灌注显像流程与注意事项-健康教育-清华大学附属北京清华长庚医院核医学科",
+      "html_sha256": "5544c8972dbd984bcecb3c7aa25104d3aa60fc2a7e4a64fe86899664951ffeff",
+      "blocks": [
+        {
+          "block": 13,
+          "sha256": "34121594d9e1ab781eadf1a4b27726e63f071f48cc615d8ffddf936623ff9e31"
+        },
+        {
+          "block": 37,
+          "sha256": "654c10b4eeee389e53532194f37ff3778116d9bda2f63b761e9e8bb3d1c08b6d"
+        }
+      ]
+    },
+    "zh_echo": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/cardiovascular-tests-and-procedures/echocardiography",
+      "title": "超声心动图检查 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "082f3e74ab310409e454bd1855e55877b7f3a276600211a77819edd8b127ccea",
+      "blocks": [
+        {
+          "block": 54,
+          "sha256": "8f119949b4e469faf295be187efaddb89c5cdc2c51bf45e60138a5a4a49cc8d0"
+        },
+        {
+          "block": 56,
+          "sha256": "02b7f9d8100d557f93f876a922c582e29c296a40eb99f5c52cb1285389ca8837"
+        },
+        {
+          "block": 57,
+          "sha256": "941aa5909c6c6b1f28bd80b7cb6ca1fe95ff7504f12221d628b8d3a7c21fb050"
+        }
+      ]
+    },
+    "zh_ultrasound": {
+      "url": "https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/diagnosis-of-heart-and-blood-vessel-disorders/echocardiography",
+      "title": "超声心动图 - 心脏和血管疾病 - 《默沙东诊疗手册大众版》",
+      "html_sha256": "1386cad55c03452c44177127306e9589ef68960ce2643957afb43b63bef2624e",
+      "blocks": [
+        {
+          "block": 3,
+          "sha256": "e57297e496addd8f02c8d41b378c52696eec06a1ac922d675e39e24952403585"
+        }
+      ]
+    },
+    "zh_us": {
+      "url": "https://www.msdmanuals.cn/professional/special-subjects/principles-of-radiologic-imaging/ultrasound",
+      "title": "超声检查 - 特殊问题 - MSD诊疗手册专业版",
+      "html_sha256": "daa93a39d46a583611d212d7b8cbbbb7b847f5ec6ff6e09f2bed6b9d3328fff1",
+      "blocks": [
+        {
+          "block": 7,
+          "sha256": "43d4c46aa921ba2a172696335887535cdfab22438d258f4d426f9e8dc2263166"
+        }
+      ]
+    },
+    "zh_stress": {
+      "url": "https://www.msdmanuals.cn/professional/cardiovascular-disorders/cardiovascular-tests-and-procedures/cardiac-stress-testing",
+      "title": "心脏负荷试验 - 心脏病学 - MSD诊疗手册专业版",
+      "html_sha256": "50d53454a5d13415f06accf3a6ab72a4a99b1a144b881b3a4d2c78c70127b413",
+      "blocks": [
+        {
+          "block": 6,
+          "sha256": "e1e29ff346fd55b9c8a073714e2de389a06cd2b3d6d24e9bdfbf916ce9856d4b"
+        }
+      ]
+    }
+  }
+}

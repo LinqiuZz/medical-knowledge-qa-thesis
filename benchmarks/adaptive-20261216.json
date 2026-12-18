@@ -1,0 +1,710 @@
+[
+  {
+    "id": "J01",
+    "question": "舒张期主要充盈的心腔，来血的上游心腔是什么？",
+    "hops": 2,
+    "anchor": "DIA",
+    "steps": [
+      {
+        "from": "DIA",
+        "predicate": "主要充盈心腔",
+        "to": "VENT",
+        "support": "zh_cycle:2"
+      },
+      {
+        "from": "VENT",
+        "predicate": "接收血液来自",
+        "to": "ATRIA",
+        "support": "nhlbi_chambers:2"
+      }
+    ],
+    "terminal": "nhlbi_chambers:1",
+    "expected": [
+      "zh_cycle:2",
+      "nhlbi_chambers:2",
+      "nhlbi_chambers:1"
+    ]
+  },
+  {
+    "id": "J02",
+    "question": "窦房结源性电生理异常的上一级表型，可能影响的指标是什么？",
+    "hops": 2,
+    "anchor": "HP_0011702",
+    "steps": [
+      {
+        "from": "HP_0011702",
+        "predicate": "直接上位表型",
+        "to": "ARR",
+        "support": "hpo_0011702:1"
+      },
+      {
+        "from": "ARR",
+        "predicate": "可能影响",
+        "to": "HR",
+        "support": "aha_arr:1"
+      }
+    ],
+    "terminal": "nhlbi_beat:1",
+    "expected": [
+      "hpo_0011702:1",
+      "aha_arr:1",
+      "nhlbi_beat:1"
+    ]
+  },
+  {
+    "id": "J03",
+    "question": "心内电生理检查评估的心律问题，其直接上位表型叫什么？",
+    "hops": 2,
+    "anchor": "EPS",
+    "steps": [
+      {
+        "from": "EPS",
+        "predicate": "用于评估",
+        "to": "ARR",
+        "support": "med_eps:1"
+      },
+      {
+        "from": "ARR",
+        "predicate": "直接上位表型",
+        "to": "HP_0030956",
+        "support": "hpo_0011675:1"
+      }
+    ],
+    "terminal": "hpo_0030956:1",
+    "expected": [
+      "med_eps:1",
+      "hpo_0011675:1",
+      "hpo_0030956:1"
+    ]
+  },
+  {
+    "id": "J04",
+    "question": "室间隔缺损所分隔的心腔，接收血液来自的心腔是什么？",
+    "hops": 2,
+    "anchor": "HP_0001629",
+    "steps": [
+      {
+        "from": "HP_0001629",
+        "predicate": "分隔的心腔",
+        "to": "VENT",
+        "support": "zh_septal:2"
+      },
+      {
+        "from": "VENT",
+        "predicate": "接收血液来自",
+        "to": "ATRIA",
+        "support": "nhlbi_chambers:2"
+      }
+    ],
+    "terminal": "nhlbi_chambers:1",
+    "expected": [
+      "zh_septal:2",
+      "nhlbi_chambers:2",
+      "nhlbi_chambers:1"
+    ]
+  },
+  {
+    "id": "J05",
+    "question": "肺动脉瓣狭窄涉及的瓣膜，其瓣前心腔是什么？",
+    "hops": 2,
+    "anchor": "HP_0001642",
+    "steps": [
+      {
+        "from": "HP_0001642",
+        "predicate": "涉及瓣膜",
+        "to": "PV",
+        "support": "zh_ps:1"
+      },
+      {
+        "from": "PV",
+        "predicate": "瓣前心腔",
+        "to": "RV",
+        "support": "zh_valves:3"
+      }
+    ],
+    "terminal": "zh_heart:1",
+    "expected": [
+      "zh_ps:1",
+      "zh_valves:3",
+      "zh_heart:1"
+    ]
+  },
+  {
+    "id": "J06",
+    "question": "第二房间隔缺损的直接上位表型，增加负荷的上部心腔是什么？",
+    "hops": 2,
+    "anchor": "HP_0001684",
+    "steps": [
+      {
+        "from": "HP_0001684",
+        "predicate": "直接上位表型",
+        "to": "HP_0001631",
+        "support": "hpo_0001684:1"
+      },
+      {
+        "from": "HP_0001631",
+        "predicate": "增加负荷的上腔",
+        "to": "RA",
+        "support": "zh_asd:1"
+      }
+    ],
+    "terminal": "zh_chambers:1",
+    "expected": [
+      "hpo_0001684:1",
+      "zh_asd:1",
+      "zh_chambers:1"
+    ]
+  },
+  {
+    "id": "J07",
+    "question": "阵发性室性心动过速的上一级表型起源于的心腔是什么？",
+    "hops": 2,
+    "anchor": "HP_0004751",
+    "steps": [
+      {
+        "from": "HP_0004751",
+        "predicate": "直接上位表型",
+        "to": "VT",
+        "support": "hpo_0004751:1"
+      },
+      {
+        "from": "VT",
+        "predicate": "起源于",
+        "to": "VENT",
+        "support": "aha_fast:3"
+      }
+    ],
+    "terminal": "nhlbi_chambers:2",
+    "expected": [
+      "hpo_0004751:1",
+      "aha_fast:3",
+      "nhlbi_chambers:2"
+    ]
+  },
+  {
+    "id": "J08",
+    "question": "永久性心房颤动的直接父类所属的心律问题是什么？",
+    "hops": 2,
+    "anchor": "HP_0004754",
+    "steps": [
+      {
+        "from": "HP_0004754",
+        "predicate": "直接上位表型",
+        "to": "AFIB",
+        "support": "hpo_0004754:1"
+      },
+      {
+        "from": "AFIB",
+        "predicate": "属于",
+        "to": "ARR",
+        "support": "aha_af:1"
+      }
+    ],
+    "terminal": "aha_arr:1",
+    "expected": [
+      "hpo_0004754:1",
+      "aha_af:1",
+      "aha_arr:1"
+    ]
+  },
+  {
+    "id": "J09",
+    "question": "左后分支传导阻滞的上一级表型中，受阻的分支是什么？",
+    "hops": 2,
+    "anchor": "HP_0005172",
+    "steps": [
+      {
+        "from": "HP_0005172",
+        "predicate": "直接上位表型",
+        "to": "HP_0011713",
+        "support": "hpo_0005172:1"
+      },
+      {
+        "from": "HP_0011713",
+        "predicate": "受阻分支",
+        "to": "LBB",
+        "support": "zh_block:1"
+      }
+    ],
+    "terminal": "zh_bundle:1",
+    "expected": [
+      "hpo_0005172:1",
+      "zh_block:1",
+      "zh_bundle:1"
+    ]
+  },
+  {
+    "id": "J10",
+    "question": "足月儿动脉导管未闭的直接上位表型，连接的体循环动脉是什么？",
+    "hops": 2,
+    "anchor": "HP_0011648",
+    "steps": [
+      {
+        "from": "HP_0011648",
+        "predicate": "直接上位表型",
+        "to": "HP_0001643",
+        "support": "hpo_0011648:1"
+      },
+      {
+        "from": "HP_0001643",
+        "predicate": "连接体循环动脉",
+        "to": "AORTA",
+        "support": "zh_pda:1"
+      }
+    ],
+    "terminal": "med_as:2",
+    "expected": [
+      "hpo_0011648:1",
+      "zh_pda:1",
+      "med_as:2"
+    ]
+  },
+  {
+    "id": "J11",
+    "question": "二度房室传导阻滞的上一级表型中，记录心律的检查是什么？",
+    "hops": 2,
+    "anchor": "HP_0011706",
+    "steps": [
+      {
+        "from": "HP_0011706",
+        "predicate": "直接上位表型",
+        "to": "HP_0001678",
+        "support": "hpo_0011706:1"
+      },
+      {
+        "from": "HP_0001678",
+        "predicate": "记录心律的检查",
+        "to": "ECG",
+        "support": "zh_avb:1"
+      }
+    ],
+    "terminal": "medline:1",
+    "expected": [
+      "hpo_0011706:1",
+      "zh_avb:1",
+      "medline:1"
+    ]
+  },
+  {
+    "id": "J12",
+    "question": "三尖瓣狭窄涉及的瓣膜，血流通过前的心腔是什么？",
+    "hops": 2,
+    "anchor": "HP_0010446",
+    "steps": [
+      {
+        "from": "HP_0010446",
+        "predicate": "涉及瓣膜",
+        "to": "TV",
+        "support": "zh_ts:1"
+      },
+      {
+        "from": "TV",
+        "predicate": "瓣前心腔",
+        "to": "RA",
+        "support": "zh_valves:1"
+      }
+    ],
+    "terminal": "zh_chambers:1",
+    "expected": [
+      "zh_ts:1",
+      "zh_valves:1",
+      "zh_chambers:1"
+    ]
+  },
+  {
+    "id": "J13",
+    "question": "运动心电图使用的贴片常用于的检查可观察的指标是什么？",
+    "hops": 3,
+    "anchor": "EXER",
+    "steps": [
+      {
+        "from": "EXER",
+        "predicate": "使用",
+        "to": "ELECT",
+        "support": "nhs_ecg:2"
+      },
+      {
+        "from": "ELECT",
+        "predicate": "用于检查",
+        "to": "ECG",
+        "support": "med_elect:1"
+      },
+      {
+        "from": "ECG",
+        "predicate": "可观察",
+        "to": "HR",
+        "support": "medline:1"
+      }
+    ],
+    "terminal": "nhlbi_beat:1",
+    "expected": [
+      "nhs_ecg:2",
+      "med_elect:1",
+      "medline:1",
+      "nhlbi_beat:1"
+    ]
+  },
+  {
+    "id": "J14",
+    "question": "运动负荷试验配合的检查所记录电活动的器官中，承担体循环泵血的心腔是什么？",
+    "hops": 3,
+    "anchor": "EXT",
+    "steps": [
+      {
+        "from": "EXT",
+        "predicate": "配合检查",
+        "to": "ECG",
+        "support": "med_exercise:1"
+      },
+      {
+        "from": "ECG",
+        "predicate": "记录器官",
+        "to": "HEART",
+        "support": "zh_ecg:1"
+      },
+      {
+        "from": "HEART",
+        "predicate": "主要体循环泵",
+        "to": "LV",
+        "support": "zh_gas:2"
+      }
+    ],
+    "terminal": "zh_heart:2",
+    "expected": [
+      "med_exercise:1",
+      "zh_ecg:1",
+      "zh_gas:2",
+      "zh_heart:2"
+    ]
+  },
+  {
+    "id": "J15",
+    "question": "心脏中承担体循环泵血的心腔射血进入的动脉，分出的供心血管是什么？",
+    "hops": 3,
+    "anchor": "HEART",
+    "steps": [
+      {
+        "from": "HEART",
+        "predicate": "主要体循环泵",
+        "to": "LV",
+        "support": "zh_gas:2"
+      },
+      {
+        "from": "LV",
+        "predicate": "泵入动脉",
+        "to": "AORTA",
+        "support": "zh_heart:2"
+      },
+      {
+        "from": "AORTA",
+        "predicate": "分出冠脉",
+        "to": "COR",
+        "support": "zh_cad:1"
+      }
+    ],
+    "terminal": "med_cad:2",
+    "expected": [
+      "zh_gas:2",
+      "zh_heart:2",
+      "zh_cad:1",
+      "med_cad:2"
+    ]
+  },
+  {
+    "id": "J16",
+    "question": "房间隔缺损增加负荷的上部心腔所属类别，血液流向的心腔是什么？",
+    "hops": 3,
+    "anchor": "HP_0001631",
+    "steps": [
+      {
+        "from": "HP_0001631",
+        "predicate": "增加负荷的上腔",
+        "to": "RA",
+        "support": "zh_asd:1"
+      },
+      {
+        "from": "RA",
+        "predicate": "属于",
+        "to": "ATRIA",
+        "support": "zh_chambers:1"
+      },
+      {
+        "from": "ATRIA",
+        "predicate": "血液流向",
+        "to": "VENT",
+        "support": "nhlbi_chambers:1"
+      }
+    ],
+    "terminal": "nhlbi_chambers:2",
+    "expected": [
+      "zh_asd:1",
+      "zh_chambers:1",
+      "nhlbi_chambers:1",
+      "nhlbi_chambers:2"
+    ]
+  },
+  {
+    "id": "J17",
+    "question": "二尖瓣脱垂涉及的瓣膜，其瓣后心腔泵入的动脉是什么？",
+    "hops": 3,
+    "anchor": "HP_0001634",
+    "steps": [
+      {
+        "from": "HP_0001634",
+        "predicate": "涉及瓣膜",
+        "to": "MV",
+        "support": "zh_mvp:1"
+      },
+      {
+        "from": "MV",
+        "predicate": "瓣后心腔",
+        "to": "LV",
+        "support": "zh_valves:2"
+      },
+      {
+        "from": "LV",
+        "predicate": "泵入动脉",
+        "to": "AORTA",
+        "support": "zh_heart:2"
+      }
+    ],
+    "terminal": "med_as:2",
+    "expected": [
+      "zh_mvp:1",
+      "zh_valves:2",
+      "zh_heart:2",
+      "med_as:2"
+    ]
+  },
+  {
+    "id": "J18",
+    "question": "缩窄性心包炎的直接父类累及的组织，包裹的器官是什么？",
+    "hops": 3,
+    "anchor": "HP_0002563",
+    "steps": [
+      {
+        "from": "HP_0002563",
+        "predicate": "直接上位表型",
+        "to": "HP_0001701",
+        "support": "hpo_0002563:1"
+      },
+      {
+        "from": "HP_0001701",
+        "predicate": "累及组织",
+        "to": "SAC",
+        "support": "zh_pericard:1"
+      },
+      {
+        "from": "SAC",
+        "predicate": "包裹器官",
+        "to": "HEART",
+        "support": "zh_sac:1"
+      }
+    ],
+    "terminal": "zh_gas:2",
+    "expected": [
+      "hpo_0002563:1",
+      "zh_pericard:1",
+      "zh_sac:1",
+      "zh_gas:2"
+    ]
+  },
+  {
+    "id": "J19",
+    "question": "阵发性房颤的直接上位表型所属的心律问题可能影响的指标是什么？",
+    "hops": 3,
+    "anchor": "HP_0004757",
+    "steps": [
+      {
+        "from": "HP_0004757",
+        "predicate": "直接上位表型",
+        "to": "AFIB",
+        "support": "hpo_0004757:1"
+      },
+      {
+        "from": "AFIB",
+        "predicate": "属于",
+        "to": "ARR",
+        "support": "aha_af:1"
+      },
+      {
+        "from": "ARR",
+        "predicate": "可能影响",
+        "to": "HR",
+        "support": "aha_arr:1"
+      }
+    ],
+    "terminal": "nhlbi_beat:1",
+    "expected": [
+      "hpo_0004757:1",
+      "aha_af:1",
+      "aha_arr:1",
+      "nhlbi_beat:1"
+    ]
+  },
+  {
+    "id": "J20",
+    "question": "黏液瘤样二尖瓣退行性变的上一级表型涉及的瓣膜，其瓣前心腔是什么？",
+    "hops": 3,
+    "anchor": "HP_0004764",
+    "steps": [
+      {
+        "from": "HP_0004764",
+        "predicate": "直接上位表型",
+        "to": "HP_0001634",
+        "support": "hpo_0004764:1"
+      },
+      {
+        "from": "HP_0001634",
+        "predicate": "涉及瓣膜",
+        "to": "MV",
+        "support": "zh_mvp:1"
+      },
+      {
+        "from": "MV",
+        "predicate": "瓣前心腔",
+        "to": "LA",
+        "support": "zh_valves:2"
+      }
+    ],
+    "terminal": "zh_chambers:2",
+    "expected": [
+      "hpo_0004764:1",
+      "zh_mvp:1",
+      "zh_valves:2",
+      "zh_chambers:2"
+    ]
+  },
+  {
+    "id": "J21",
+    "question": "腹主动脉缩窄的直接父类涉及的血管，分出的供心血管是什么？",
+    "hops": 3,
+    "anchor": "HP_0004974",
+    "steps": [
+      {
+        "from": "HP_0004974",
+        "predicate": "直接上位表型",
+        "to": "HP_0001680",
+        "support": "hpo_0004974:1"
+      },
+      {
+        "from": "HP_0001680",
+        "predicate": "涉及血管",
+        "to": "AORTA",
+        "support": "zh_coa:1"
+      },
+      {
+        "from": "AORTA",
+        "predicate": "分出冠脉",
+        "to": "COR",
+        "support": "zh_cad:1"
+      }
+    ],
+    "terminal": "med_cad:2",
+    "expected": [
+      "hpo_0004974:1",
+      "zh_coa:1",
+      "zh_cad:1",
+      "med_cad:2"
+    ]
+  },
+  {
+    "id": "J22",
+    "question": "肺动脉反流涉及的瓣膜，其瓣前心腔射血进入的动脉是什么？",
+    "hops": 3,
+    "anchor": "HP_0010444",
+    "steps": [
+      {
+        "from": "HP_0010444",
+        "predicate": "涉及瓣膜",
+        "to": "PV",
+        "support": "zh_pr:1"
+      },
+      {
+        "from": "PV",
+        "predicate": "瓣前心腔",
+        "to": "RV",
+        "support": "zh_valves:3"
+      },
+      {
+        "from": "RV",
+        "predicate": "泵入动脉",
+        "to": "PULM",
+        "support": "zh_heart:1"
+      }
+    ],
+    "terminal": "zh_defects:2",
+    "expected": [
+      "zh_pr:1",
+      "zh_valves:3",
+      "zh_heart:1",
+      "zh_defects:2"
+    ]
+  },
+  {
+    "id": "J23",
+    "question": "入口型室间隔缺损的上一级表型所分隔的心腔，来血的上游心腔是什么？",
+    "hops": 3,
+    "anchor": "HP_0011622",
+    "steps": [
+      {
+        "from": "HP_0011622",
+        "predicate": "直接上位表型",
+        "to": "HP_0001629",
+        "support": "hpo_0011622:1"
+      },
+      {
+        "from": "HP_0001629",
+        "predicate": "分隔的心腔",
+        "to": "VENT",
+        "support": "zh_septal:2"
+      },
+      {
+        "from": "VENT",
+        "predicate": "接收血液来自",
+        "to": "ATRIA",
+        "support": "nhlbi_chambers:2"
+      }
+    ],
+    "terminal": "nhlbi_chambers:1",
+    "expected": [
+      "hpo_0011622:1",
+      "zh_septal:2",
+      "nhlbi_chambers:2",
+      "nhlbi_chambers:1"
+    ]
+  },
+  {
+    "id": "J24",
+    "question": "默比茨I型房室传导阻滞往上查两级，记录心律的检查是什么？",
+    "hops": 3,
+    "anchor": "HP_0011707",
+    "steps": [
+      {
+        "from": "HP_0011707",
+        "predicate": "直接上位表型",
+        "to": "HP_0011706",
+        "support": "hpo_0011707:1"
+      },
+      {
+        "from": "HP_0011706",
+        "predicate": "直接上位表型",
+        "to": "HP_0001678",
+        "support": "hpo_0011706:1"
+      },
+      {
+        "from": "HP_0001678",
+        "predicate": "记录心律的检查",
+        "to": "ECG",
+        "support": "zh_avb:1"
+      }
+    ],
+    "terminal": "medline:1",
+    "expected": [
+      "hpo_0011707:1",
+      "hpo_0011706:1",
+      "zh_avb:1",
+      "medline:1"
+    ]
+  }
+]

@@ -1,0 +1,1222 @@
+{
+  "name": "heartqa-independent-multihop-20261216",
+  "label": "独立多跳检索对照题（2026-12-16）",
+  "frozen_at": "2026-12-16",
+  "question_count": 36,
+  "construction": "从当前已发布的完整教学库中选取可被来源段落证实的二跳或三跳关系链。题面由关系链的起点术语和关系表达生成；每条链的题面、全部支持段落与终点释义在冻结前检查。没有修改问答规则、检索算法或知识库，也没有根据运行结果改题。",
+  "scope": "题集为工程人员依据本地教学资料新编，未经过独立医学审稿或外部盲标；可用于本系统的工程对照，不能推断医学正确率或开放场景泛化能力。",
+  "questions": [
+    {
+      "id": "N01",
+      "question": "从心房颤动查其所属类别的直接上位表型是什么？",
+      "anchor": "AFIB",
+      "anchor_name": "心房颤动",
+      "intermediate_names": [
+        "心律失常"
+      ],
+      "target_name": "心血管系统电生理异常",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "AFIB",
+          "predicate": "属于",
+          "to": "ARR",
+          "support": "aha_af:1"
+        },
+        {
+          "from": "ARR",
+          "predicate": "直接上位表型",
+          "to": "HP_0030956",
+          "support": "hpo_0011675:1"
+        }
+      ],
+      "terminal": "hpo_0030956:1",
+      "expected": [
+        "aha_af:1",
+        "hpo_0011675:1",
+        "hpo_0030956:1"
+      ]
+    },
+    {
+      "id": "N02",
+      "question": "从房室结查其上游传导结构的所属类别是什么？",
+      "anchor": "AV_NODE",
+      "anchor_name": "房室结",
+      "intermediate_names": [
+        "窦房结"
+      ],
+      "target_name": "心脏传导系统",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "AV_NODE",
+          "predicate": "接收来自",
+          "to": "SA_NODE",
+          "support": "book_openrnas:4"
+        },
+        {
+          "from": "SA_NODE",
+          "predicate": "属于",
+          "to": "CCS",
+          "support": "book_openrnas:3"
+        }
+      ],
+      "terminal": "nhlbi_beat:2",
+      "expected": [
+        "book_openrnas:4",
+        "book_openrnas:3",
+        "nhlbi_beat:2"
+      ]
+    },
+    {
+      "id": "N03",
+      "question": "从心动过速向上查两层，归入哪种表型？",
+      "anchor": "TACHY",
+      "anchor_name": "心动过速",
+      "intermediate_names": [
+        "心律失常"
+      ],
+      "target_name": "心血管系统电生理异常",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "TACHY",
+          "predicate": "直接上位表型",
+          "to": "ARR",
+          "support": "hpo_0001649:1"
+        },
+        {
+          "from": "ARR",
+          "predicate": "直接上位表型",
+          "to": "HP_0030956",
+          "support": "hpo_0011675:1"
+        }
+      ],
+      "terminal": "hpo_0030956:1",
+      "expected": [
+        "hpo_0001649:1",
+        "hpo_0011675:1",
+        "hpo_0030956:1"
+      ]
+    },
+    {
+      "id": "N04",
+      "question": "从窦性心动过速查其发源的结构的所属类别是什么？",
+      "anchor": "STACH",
+      "anchor_name": "窦性心动过速",
+      "intermediate_names": [
+        "窦房结"
+      ],
+      "target_name": "心脏传导系统",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "STACH",
+          "predicate": "起源于",
+          "to": "SA_NODE",
+          "support": "aha_fast:2"
+        },
+        {
+          "from": "SA_NODE",
+          "predicate": "属于",
+          "to": "CCS",
+          "support": "book_openrnas:3"
+        }
+      ],
+      "terminal": "nhlbi_beat:2",
+      "expected": [
+        "aha_fast:2",
+        "book_openrnas:3",
+        "nhlbi_beat:2"
+      ]
+    },
+    {
+      "id": "N05",
+      "question": "从室性心动过速查其所属类别的直接上位表型是什么？",
+      "anchor": "VT",
+      "anchor_name": "室性心动过速",
+      "intermediate_names": [
+        "心动过速"
+      ],
+      "target_name": "心律失常",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "VT",
+          "predicate": "属于",
+          "to": "TACHY",
+          "support": "aha_fast:3"
+        },
+        {
+          "from": "TACHY",
+          "predicate": "直接上位表型",
+          "to": "ARR",
+          "support": "hpo_0001649:1"
+        }
+      ],
+      "terminal": "aha_arr:1",
+      "expected": [
+        "aha_fast:3",
+        "hpo_0001649:1",
+        "aha_arr:1"
+      ]
+    },
+    {
+      "id": "N06",
+      "question": "从房性期前收缩向上查两层，归入哪种表型？",
+      "anchor": "PAC",
+      "anchor_name": "房性期前收缩",
+      "intermediate_names": [
+        "室上性心律失常"
+      ],
+      "target_name": "心律失常",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "PAC",
+          "predicate": "直接上位表型",
+          "to": "HP_0005115",
+          "support": "hpo_0006699:1"
+        },
+        {
+          "from": "HP_0005115",
+          "predicate": "直接上位表型",
+          "to": "ARR",
+          "support": "hpo_0005115:1"
+        }
+      ],
+      "terminal": "aha_arr:1",
+      "expected": [
+        "hpo_0006699:1",
+        "hpo_0005115:1",
+        "aha_arr:1"
+      ]
+    },
+    {
+      "id": "N07",
+      "question": "从期前收缩查其所属类别的直接上位表型是什么？",
+      "anchor": "PREM",
+      "anchor_name": "期前收缩",
+      "intermediate_names": [
+        "心律失常"
+      ],
+      "target_name": "心血管系统电生理异常",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "PREM",
+          "predicate": "属于",
+          "to": "ARR",
+          "support": "nhlbi_ectopic:1"
+        },
+        {
+          "from": "ARR",
+          "predicate": "直接上位表型",
+          "to": "HP_0030956",
+          "support": "hpo_0011675:1"
+        }
+      ],
+      "terminal": "hpo_0030956:1",
+      "expected": [
+        "nhlbi_ectopic:1",
+        "hpo_0011675:1",
+        "hpo_0030956:1"
+      ]
+    },
+    {
+      "id": "N08",
+      "question": "从心动过缓向上查两层，归入哪种表型？",
+      "anchor": "BRADY",
+      "anchor_name": "心动过缓",
+      "intermediate_names": [
+        "心律失常"
+      ],
+      "target_name": "心血管系统电生理异常",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "BRADY",
+          "predicate": "直接上位表型",
+          "to": "ARR",
+          "support": "hpo_0001662:1"
+        },
+        {
+          "from": "ARR",
+          "predicate": "直接上位表型",
+          "to": "HP_0030956",
+          "support": "hpo_0011675:1"
+        }
+      ],
+      "terminal": "hpo_0030956:1",
+      "expected": [
+        "hpo_0001662:1",
+        "hpo_0011675:1",
+        "hpo_0030956:1"
+      ]
+    },
+    {
+      "id": "N09",
+      "question": "从窦性心动过缓查其发源的结构的所属类别是什么？",
+      "anchor": "SBRAD",
+      "anchor_name": "窦性心动过缓",
+      "intermediate_names": [
+        "窦房结"
+      ],
+      "target_name": "心脏传导系统",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "SBRAD",
+          "predicate": "起源于",
+          "to": "SA_NODE",
+          "support": "aha_slow:2"
+        },
+        {
+          "from": "SA_NODE",
+          "predicate": "属于",
+          "to": "CCS",
+          "support": "book_openrnas:3"
+        }
+      ],
+      "terminal": "nhlbi_beat:2",
+      "expected": [
+        "aha_slow:2",
+        "book_openrnas:3",
+        "nhlbi_beat:2"
+      ]
+    },
+    {
+      "id": "N10",
+      "question": "从导联查其常用于的检查使用的设备是什么？",
+      "anchor": "LEAD",
+      "anchor_name": "导联",
+      "intermediate_names": [
+        "心电图"
+      ],
+      "target_name": "电极片",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "LEAD",
+          "predicate": "用于检查",
+          "to": "ECG",
+          "support": "borders:1"
+        },
+        {
+          "from": "ECG",
+          "predicate": "使用",
+          "to": "ELECT",
+          "support": "book_openrnas:9"
+        }
+      ],
+      "terminal": "med_elect:1",
+      "expected": [
+        "borders:1",
+        "book_openrnas:9",
+        "med_elect:1"
+      ]
+    },
+    {
+      "id": "N11",
+      "question": "从动脉硬化向上查两层，归入哪种表型？",
+      "anchor": "HP_0002634",
+      "anchor_name": "动脉硬化",
+      "intermediate_names": [
+        "全身动脉形态异常"
+      ],
+      "target_name": "血管形态异常",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "HP_0002634",
+          "predicate": "直接上位表型",
+          "to": "HP_0011004",
+          "support": "hpo_0002634:1"
+        },
+        {
+          "from": "HP_0011004",
+          "predicate": "直接上位表型",
+          "to": "HP_0033353",
+          "support": "hpo_0011004:1"
+        }
+      ],
+      "terminal": "hpo_0033353:1",
+      "expected": [
+        "hpo_0002634:1",
+        "hpo_0011004:1",
+        "hpo_0033353:1"
+      ]
+    },
+    {
+      "id": "N12",
+      "question": "从动脉导管未闭向上查两层，归入哪种表型？",
+      "anchor": "HP_0001643",
+      "anchor_name": "动脉导管未闭",
+      "intermediate_names": [
+        "先天性大动脉畸形"
+      ],
+      "target_name": "大血管形态异常",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "HP_0001643",
+          "predicate": "直接上位表型",
+          "to": "HP_0011603",
+          "support": "hpo_0001643:1"
+        },
+        {
+          "from": "HP_0011603",
+          "predicate": "直接上位表型",
+          "to": "HP_0030962",
+          "support": "hpo_0011603:1"
+        }
+      ],
+      "terminal": "hpo_0030962:1",
+      "expected": [
+        "hpo_0001643:1",
+        "hpo_0011603:1",
+        "hpo_0030962:1"
+      ]
+    },
+    {
+      "id": "N13",
+      "question": "从面部血管瘤向上查两层，归入哪种表型？",
+      "anchor": "HP_0000329",
+      "anchor_name": "面部血管瘤",
+      "intermediate_names": [
+        "血管瘤"
+      ],
+      "target_name": "血管肿瘤",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "HP_0000329",
+          "predicate": "直接上位表型",
+          "to": "HP_0001028",
+          "support": "hpo_0000329:1"
+        },
+        {
+          "from": "HP_0001028",
+          "predicate": "直接上位表型",
+          "to": "HP_0100742",
+          "support": "hpo_0001028:1"
+        }
+      ],
+      "terminal": "hpo_0100742:1",
+      "expected": [
+        "hpo_0000329:1",
+        "hpo_0001028:1",
+        "hpo_0100742:1"
+      ]
+    },
+    {
+      "id": "N14",
+      "question": "从结膜毛细血管扩张向上查两层，归入哪种表型？",
+      "anchor": "HP_0000524",
+      "anchor_name": "结膜毛细血管扩张",
+      "intermediate_names": [
+        "粘膜毛细血管扩张"
+      ],
+      "target_name": "毛细血管扩张",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "HP_0000524",
+          "predicate": "直接上位表型",
+          "to": "HP_0100579",
+          "support": "hpo_0000524:1"
+        },
+        {
+          "from": "HP_0100579",
+          "predicate": "直接上位表型",
+          "to": "HP_0001009",
+          "support": "hpo_0100579:1"
+        }
+      ],
+      "terminal": "hpo_0001009:1",
+      "expected": [
+        "hpo_0000524:1",
+        "hpo_0100579:1",
+        "hpo_0001009:1"
+      ]
+    },
+    {
+      "id": "N15",
+      "question": "从高血压向上查两层，归入哪种表型？",
+      "anchor": "HTN",
+      "anchor_name": "高血压",
+      "intermediate_names": [
+        "血压升高"
+      ],
+      "target_name": "全身血压异常",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "HTN",
+          "predicate": "直接上位表型",
+          "to": "HP_0032263",
+          "support": "hpo_0000822:1"
+        },
+        {
+          "from": "HP_0032263",
+          "predicate": "直接上位表型",
+          "to": "HP_0030972",
+          "support": "hpo_0032263:1"
+        }
+      ],
+      "terminal": "hpo_0030972:1",
+      "expected": [
+        "hpo_0000822:1",
+        "hpo_0032263:1",
+        "hpo_0030972:1"
+      ]
+    },
+    {
+      "id": "N16",
+      "question": "从二叶主动脉瓣查其涉及的瓣膜的瓣前的心腔是什么？",
+      "anchor": "HP_0001647",
+      "anchor_name": "二叶主动脉瓣",
+      "intermediate_names": [
+        "主动脉瓣"
+      ],
+      "target_name": "左心室",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "HP_0001647",
+          "predicate": "涉及瓣膜",
+          "to": "AVALVE",
+          "support": "zh_defects:1"
+        },
+        {
+          "from": "AVALVE",
+          "predicate": "瓣前心腔",
+          "to": "LV",
+          "support": "zh_valves:4"
+        }
+      ],
+      "terminal": "zh_heart:2",
+      "expected": [
+        "zh_defects:1",
+        "zh_valves:4",
+        "zh_heart:2"
+      ]
+    },
+    {
+      "id": "N17",
+      "question": "从主动脉瓣反流查其涉及的瓣膜的瓣前的心腔是什么？",
+      "anchor": "HP_0001659",
+      "anchor_name": "主动脉瓣反流",
+      "intermediate_names": [
+        "主动脉瓣"
+      ],
+      "target_name": "左心室",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "HP_0001659",
+          "predicate": "涉及瓣膜",
+          "to": "AVALVE",
+          "support": "zh_ar:1"
+        },
+        {
+          "from": "AVALVE",
+          "predicate": "瓣前心腔",
+          "to": "LV",
+          "support": "zh_valves:4"
+        }
+      ],
+      "terminal": "zh_heart:2",
+      "expected": [
+        "zh_ar:1",
+        "zh_valves:4",
+        "zh_heart:2"
+      ]
+    },
+    {
+      "id": "N18",
+      "question": "从房室传导阻滞查其记录心律的检查使用的设备是什么？",
+      "anchor": "HP_0001678",
+      "anchor_name": "房室传导阻滞",
+      "intermediate_names": [
+        "心电图"
+      ],
+      "target_name": "电极片",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "HP_0001678",
+          "predicate": "记录心律的检查",
+          "to": "ECG",
+          "support": "zh_avb:1"
+        },
+        {
+          "from": "ECG",
+          "predicate": "使用",
+          "to": "ELECT",
+          "support": "book_openrnas:9"
+        }
+      ],
+      "terminal": "med_elect:1",
+      "expected": [
+        "zh_avb:1",
+        "book_openrnas:9",
+        "med_elect:1"
+      ]
+    },
+    {
+      "id": "N19",
+      "question": "从三度房室传导阻滞查其所属类别的直接上位表型是什么？",
+      "anchor": "HP_0001709",
+      "anchor_name": "三度房室传导阻滞",
+      "intermediate_names": [
+        "房室传导阻滞"
+      ],
+      "target_name": "房室传导异常",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "HP_0001709",
+          "predicate": "属于",
+          "to": "HP_0001678",
+          "support": "zh_avb:3"
+        },
+        {
+          "from": "HP_0001678",
+          "predicate": "直接上位表型",
+          "to": "HP_0005150",
+          "support": "hpo_0001678:1"
+        }
+      ],
+      "terminal": "hpo_0005150:1",
+      "expected": [
+        "zh_avb:3",
+        "hpo_0001678:1",
+        "hpo_0005150:1"
+      ]
+    },
+    {
+      "id": "N20",
+      "question": "从心悸查其记录心律的检查使用的设备是什么？",
+      "anchor": "HP_0001962",
+      "anchor_name": "心悸",
+      "intermediate_names": [
+        "心电图"
+      ],
+      "target_name": "电极片",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "HP_0001962",
+          "predicate": "记录心律的检查",
+          "to": "ECG",
+          "support": "zh_palp:1"
+        },
+        {
+          "from": "ECG",
+          "predicate": "使用",
+          "to": "ELECT",
+          "support": "book_openrnas:9"
+        }
+      ],
+      "terminal": "med_elect:1",
+      "expected": [
+        "zh_palp:1",
+        "book_openrnas:9",
+        "med_elect:1"
+      ]
+    },
+    {
+      "id": "N21",
+      "question": "从心房扑动查其所属类别的直接上位表型是什么？",
+      "anchor": "HP_0004749",
+      "anchor_name": "心房扑动",
+      "intermediate_names": [
+        "心律失常"
+      ],
+      "target_name": "心血管系统电生理异常",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "HP_0004749",
+          "predicate": "属于",
+          "to": "ARR",
+          "support": "zh_atrial:1"
+        },
+        {
+          "from": "ARR",
+          "predicate": "直接上位表型",
+          "to": "HP_0030956",
+          "support": "hpo_0011675:1"
+        }
+      ],
+      "terminal": "hpo_0030956:1",
+      "expected": [
+        "zh_atrial:1",
+        "hpo_0011675:1",
+        "hpo_0030956:1"
+      ]
+    },
+    {
+      "id": "N22",
+      "question": "从阵发性室上性心动过速查其记录心律的检查使用的设备是什么？",
+      "anchor": "HP_0004763",
+      "anchor_name": "阵发性室上性心动过速",
+      "intermediate_names": [
+        "心电图"
+      ],
+      "target_name": "电极片",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "HP_0004763",
+          "predicate": "记录心律的检查",
+          "to": "ECG",
+          "support": "zh_psvt:3"
+        },
+        {
+          "from": "ECG",
+          "predicate": "使用",
+          "to": "ELECT",
+          "support": "book_openrnas:9"
+        }
+      ],
+      "terminal": "med_elect:1",
+      "expected": [
+        "zh_psvt:3",
+        "book_openrnas:9",
+        "med_elect:1"
+      ]
+    },
+    {
+      "id": "N23",
+      "question": "从完全性心脏传导阻滞伴宽QRS波群查其直接上位表型的所属类别是什么？",
+      "anchor": "HP_0005170",
+      "anchor_name": "完全性心脏传导阻滞伴宽QRS波群",
+      "intermediate_names": [
+        "三度房室传导阻滞"
+      ],
+      "target_name": "房室传导阻滞",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "HP_0005170",
+          "predicate": "直接上位表型",
+          "to": "HP_0001709",
+          "support": "hpo_0005170:1"
+        },
+        {
+          "from": "HP_0001709",
+          "predicate": "属于",
+          "to": "HP_0001678",
+          "support": "zh_avb:3"
+        }
+      ],
+      "terminal": "hpo_0001678:1",
+      "expected": [
+        "hpo_0005170:1",
+        "zh_avb:3",
+        "hpo_0001678:1"
+      ]
+    },
+    {
+      "id": "N24",
+      "question": "从完全性心脏传导阻滞伴窄QRS波群查其直接上位表型的所属类别是什么？",
+      "anchor": "HP_0005178",
+      "anchor_name": "完全性心脏传导阻滞伴窄QRS波群",
+      "intermediate_names": [
+        "三度房室传导阻滞"
+      ],
+      "target_name": "房室传导阻滞",
+      "hops": 2,
+      "steps": [
+        {
+          "from": "HP_0005178",
+          "predicate": "直接上位表型",
+          "to": "HP_0001709",
+          "support": "hpo_0005178:1"
+        },
+        {
+          "from": "HP_0001709",
+          "predicate": "属于",
+          "to": "HP_0001678",
+          "support": "zh_avb:3"
+        }
+      ],
+      "terminal": "hpo_0001678:1",
+      "expected": [
+        "hpo_0005178:1",
+        "zh_avb:3",
+        "hpo_0001678:1"
+      ]
+    },
+    {
+      "id": "N25",
+      "question": "从面部毛细血管瘤向上查三层，归入哪种表型？",
+      "anchor": "HP_0000996",
+      "anchor_name": "面部毛细血管瘤",
+      "intermediate_names": [
+        "面部血管瘤",
+        "血管瘤"
+      ],
+      "target_name": "血管肿瘤",
+      "hops": 3,
+      "steps": [
+        {
+          "from": "HP_0000996",
+          "predicate": "直接上位表型",
+          "to": "HP_0000329",
+          "support": "hpo_0000996:1"
+        },
+        {
+          "from": "HP_0000329",
+          "predicate": "直接上位表型",
+          "to": "HP_0001028",
+          "support": "hpo_0000329:1"
+        },
+        {
+          "from": "HP_0001028",
+          "predicate": "直接上位表型",
+          "to": "HP_0100742",
+          "support": "hpo_0001028:1"
+        }
+      ],
+      "terminal": "hpo_0100742:1",
+      "expected": [
+        "hpo_0000996:1",
+        "hpo_0000329:1",
+        "hpo_0001028:1",
+        "hpo_0100742:1"
+      ]
+    },
+    {
+      "id": "N26",
+      "question": "从法洛四联症向上查三层，归入哪种表型？",
+      "anchor": "HP_0001636",
+      "anchor_name": "法洛四联症",
+      "intermediate_names": [
+        "圆锥动脉干缺损",
+        "心室大动脉连接异常"
+      ],
+      "target_name": "心脏节段连接异常",
+      "hops": 3,
+      "steps": [
+        {
+          "from": "HP_0001636",
+          "predicate": "直接上位表型",
+          "to": "HP_0001710",
+          "support": "hpo_0001636:1"
+        },
+        {
+          "from": "HP_0001710",
+          "predicate": "直接上位表型",
+          "to": "HP_0011563",
+          "support": "hpo_0001710:1"
+        },
+        {
+          "from": "HP_0011563",
+          "predicate": "直接上位表型",
+          "to": "HP_0011545",
+          "support": "hpo_0011563:1"
+        }
+      ],
+      "terminal": "hpo_0011545:1",
+      "expected": [
+        "hpo_0001636:1",
+        "hpo_0001710:1",
+        "hpo_0011563:1",
+        "hpo_0011545:1"
+      ]
+    },
+    {
+      "id": "N27",
+      "question": "从圆锥动脉干缺损向上查三层，归入哪种表型？",
+      "anchor": "HP_0001710",
+      "anchor_name": "圆锥动脉干缺损",
+      "intermediate_names": [
+        "先天性大动脉畸形",
+        "大血管形态异常"
+      ],
+      "target_name": "血管形态异常",
+      "hops": 3,
+      "steps": [
+        {
+          "from": "HP_0001710",
+          "predicate": "直接上位表型",
+          "to": "HP_0011603",
+          "support": "hpo_0001710:1"
+        },
+        {
+          "from": "HP_0011603",
+          "predicate": "直接上位表型",
+          "to": "HP_0030962",
+          "support": "hpo_0011603:1"
+        },
+        {
+          "from": "HP_0030962",
+          "predicate": "直接上位表型",
+          "to": "HP_0033353",
+          "support": "hpo_0030962:1"
+        }
+      ],
+      "terminal": "hpo_0033353:1",
+      "expected": [
+        "hpo_0001710:1",
+        "hpo_0011603:1",
+        "hpo_0030962:1",
+        "hpo_0033353:1"
+      ]
+    },
+    {
+      "id": "N28",
+      "question": "从动脉干向上查三层，归入哪种表型？",
+      "anchor": "HP_0001660",
+      "anchor_name": "动脉干",
+      "intermediate_names": [
+        "先天性大动脉畸形",
+        "大血管形态异常"
+      ],
+      "target_name": "血管形态异常",
+      "hops": 3,
+      "steps": [
+        {
+          "from": "HP_0001660",
+          "predicate": "直接上位表型",
+          "to": "HP_0011603",
+          "support": "hpo_0001660:1"
+        },
+        {
+          "from": "HP_0011603",
+          "predicate": "直接上位表型",
+          "to": "HP_0030962",
+          "support": "hpo_0011603:1"
+        },
+        {
+          "from": "HP_0030962",
+          "predicate": "直接上位表型",
+          "to": "HP_0033353",
+          "support": "hpo_0030962:1"
+        }
+      ],
+      "terminal": "hpo_0033353:1",
+      "expected": [
+        "hpo_0001660:1",
+        "hpo_0011603:1",
+        "hpo_0030962:1",
+        "hpo_0033353:1"
+      ]
+    },
+    {
+      "id": "N29",
+      "question": "从大动脉转位向上查三层，归入哪种表型？",
+      "anchor": "HP_0001669",
+      "anchor_name": "大动脉转位",
+      "intermediate_names": [
+        "先天性大动脉畸形",
+        "大血管形态异常"
+      ],
+      "target_name": "血管形态异常",
+      "hops": 3,
+      "steps": [
+        {
+          "from": "HP_0001669",
+          "predicate": "直接上位表型",
+          "to": "HP_0011603",
+          "support": "hpo_0001669:1"
+        },
+        {
+          "from": "HP_0011603",
+          "predicate": "直接上位表型",
+          "to": "HP_0030962",
+          "support": "hpo_0011603:1"
+        },
+        {
+          "from": "HP_0030962",
+          "predicate": "直接上位表型",
+          "to": "HP_0033353",
+          "support": "hpo_0030962:1"
+        }
+      ],
+      "terminal": "hpo_0033353:1",
+      "expected": [
+        "hpo_0001669:1",
+        "hpo_0011603:1",
+        "hpo_0030962:1",
+        "hpo_0033353:1"
+      ]
+    },
+    {
+      "id": "N30",
+      "question": "从冠状动脉粥样硬化向上查三层，归入哪种表型？",
+      "anchor": "HP_0001677",
+      "anchor_name": "冠状动脉粥样硬化",
+      "intermediate_names": [
+        "动脉粥样硬化",
+        "动脉硬化"
+      ],
+      "target_name": "全身动脉形态异常",
+      "hops": 3,
+      "steps": [
+        {
+          "from": "HP_0001677",
+          "predicate": "直接上位表型",
+          "to": "HP_0002621",
+          "support": "hpo_0001677:1"
+        },
+        {
+          "from": "HP_0002621",
+          "predicate": "直接上位表型",
+          "to": "HP_0002634",
+          "support": "hpo_0002621:1"
+        },
+        {
+          "from": "HP_0002634",
+          "predicate": "直接上位表型",
+          "to": "HP_0011004",
+          "support": "hpo_0002634:1"
+        }
+      ],
+      "terminal": "hpo_0011004:1",
+      "expected": [
+        "hpo_0001677:1",
+        "hpo_0002621:1",
+        "hpo_0002634:1",
+        "hpo_0011004:1"
+      ]
+    },
+    {
+      "id": "N31",
+      "question": "从动脉粥样硬化向上查三层，归入哪种表型？",
+      "anchor": "HP_0002621",
+      "anchor_name": "动脉粥样硬化",
+      "intermediate_names": [
+        "动脉硬化",
+        "全身动脉形态异常"
+      ],
+      "target_name": "血管形态异常",
+      "hops": 3,
+      "steps": [
+        {
+          "from": "HP_0002621",
+          "predicate": "直接上位表型",
+          "to": "HP_0002634",
+          "support": "hpo_0002621:1"
+        },
+        {
+          "from": "HP_0002634",
+          "predicate": "直接上位表型",
+          "to": "HP_0011004",
+          "support": "hpo_0002634:1"
+        },
+        {
+          "from": "HP_0011004",
+          "predicate": "直接上位表型",
+          "to": "HP_0033353",
+          "support": "hpo_0011004:1"
+        }
+      ],
+      "terminal": "hpo_0033353:1",
+      "expected": [
+        "hpo_0002621:1",
+        "hpo_0002634:1",
+        "hpo_0011004:1",
+        "hpo_0033353:1"
+      ]
+    },
+    {
+      "id": "N32",
+      "question": "从房性心律不齐向上查三层，归入哪种表型？",
+      "anchor": "HP_0001692",
+      "anchor_name": "房性心律不齐",
+      "intermediate_names": [
+        "室上性心律失常",
+        "心律失常"
+      ],
+      "target_name": "心血管系统电生理异常",
+      "hops": 3,
+      "steps": [
+        {
+          "from": "HP_0001692",
+          "predicate": "直接上位表型",
+          "to": "HP_0005115",
+          "support": "hpo_0001692:1"
+        },
+        {
+          "from": "HP_0005115",
+          "predicate": "直接上位表型",
+          "to": "ARR",
+          "support": "hpo_0005115:1"
+        },
+        {
+          "from": "ARR",
+          "predicate": "直接上位表型",
+          "to": "HP_0030956",
+          "support": "hpo_0011675:1"
+        }
+      ],
+      "terminal": "hpo_0030956:1",
+      "expected": [
+        "hpo_0001692:1",
+        "hpo_0005115:1",
+        "hpo_0011675:1",
+        "hpo_0030956:1"
+      ]
+    },
+    {
+      "id": "N33",
+      "question": "从一度房室传导阻滞查其所属类别的直接上位表型的直接上位表型是什么？",
+      "anchor": "HP_0011705",
+      "anchor_name": "一度房室传导阻滞",
+      "intermediate_names": [
+        "房室传导阻滞",
+        "房室传导异常"
+      ],
+      "target_name": "心脏传导异常",
+      "hops": 3,
+      "steps": [
+        {
+          "from": "HP_0011705",
+          "predicate": "属于",
+          "to": "HP_0001678",
+          "support": "zh_avb:2"
+        },
+        {
+          "from": "HP_0001678",
+          "predicate": "直接上位表型",
+          "to": "HP_0005150",
+          "support": "hpo_0001678:1"
+        },
+        {
+          "from": "HP_0005150",
+          "predicate": "直接上位表型",
+          "to": "HP_0031546",
+          "support": "hpo_0005150:1"
+        }
+      ],
+      "terminal": "hpo_0031546:1",
+      "expected": [
+        "zh_avb:2",
+        "hpo_0001678:1",
+        "hpo_0005150:1",
+        "hpo_0031546:1"
+      ]
+    },
+    {
+      "id": "N34",
+      "question": "从房室折返性心动过速查其所属类别的直接上位表型的直接上位表型是什么？",
+      "anchor": "HP_0011717",
+      "anchor_name": "房室折返性心动过速",
+      "intermediate_names": [
+        "阵发性室上性心动过速",
+        "室上性心动过速"
+      ],
+      "target_name": "心动过速",
+      "hops": 3,
+      "steps": [
+        {
+          "from": "HP_0011717",
+          "predicate": "属于",
+          "to": "HP_0004763",
+          "support": "zh_psvt:2"
+        },
+        {
+          "from": "HP_0004763",
+          "predicate": "直接上位表型",
+          "to": "HP_0004755",
+          "support": "hpo_0004763:1"
+        },
+        {
+          "from": "HP_0004755",
+          "predicate": "直接上位表型",
+          "to": "TACHY",
+          "support": "hpo_0004755:1"
+        }
+      ],
+      "terminal": "aha_fast:1",
+      "expected": [
+        "zh_psvt:2",
+        "hpo_0004763:1",
+        "hpo_0004755:1",
+        "aha_fast:1"
+      ]
+    },
+    {
+      "id": "N35",
+      "question": "从典型心房扑动查其直接上位表型的记录心律的检查使用的设备是什么？",
+      "anchor": "HP_0031671",
+      "anchor_name": "典型心房扑动",
+      "intermediate_names": [
+        "心房扑动",
+        "心电图"
+      ],
+      "target_name": "电极片",
+      "hops": 3,
+      "steps": [
+        {
+          "from": "HP_0031671",
+          "predicate": "直接上位表型",
+          "to": "HP_0004749",
+          "support": "hpo_0031671:1"
+        },
+        {
+          "from": "HP_0004749",
+          "predicate": "记录心律的检查",
+          "to": "ECG",
+          "support": "zh_flutter:1"
+        },
+        {
+          "from": "ECG",
+          "predicate": "使用",
+          "to": "ELECT",
+          "support": "book_openrnas:9"
+        }
+      ],
+      "terminal": "med_elect:1",
+      "expected": [
+        "hpo_0031671:1",
+        "zh_flutter:1",
+        "book_openrnas:9",
+        "med_elect:1"
+      ]
+    },
+    {
+      "id": "N36",
+      "question": "从逆转型心房扑动查其直接上位表型的记录心律的检查使用的设备是什么？",
+      "anchor": "HP_0031672",
+      "anchor_name": "逆转型心房扑动",
+      "intermediate_names": [
+        "心房扑动",
+        "心电图"
+      ],
+      "target_name": "电极片",
+      "hops": 3,
+      "steps": [
+        {
+          "from": "HP_0031672",
+          "predicate": "直接上位表型",
+          "to": "HP_0004749",
+          "support": "hpo_0031672:1"
+        },
+        {
+          "from": "HP_0004749",
+          "predicate": "记录心律的检查",
+          "to": "ECG",
+          "support": "zh_flutter:1"
+        },
+        {
+          "from": "ECG",
+          "predicate": "使用",
+          "to": "ELECT",
+          "support": "book_openrnas:9"
+        }
+      ],
+      "terminal": "med_elect:1",
+      "expected": [
+        "hpo_0031672:1",
+        "zh_flutter:1",
+        "book_openrnas:9",
+        "med_elect:1"
+      ]
+    }
+  ]
+}
