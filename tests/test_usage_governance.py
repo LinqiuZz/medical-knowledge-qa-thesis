@@ -6,6 +6,7 @@ import json
 import os
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from types import SimpleNamespace
 
@@ -361,7 +362,337 @@ def test_cancel_after_window_rollover_does_not_refund_new_window():
     assert report["categories"]["cloud"]["window_used"] == 1
     assert report["identities"]["user"]["window_used"] == 1
     assert report["service"]["active"] == 1
+    assert report["counts"]["refunded"] == 0
     fresh.release()
+    assert governor.report()["service"]["active"] == 0
+
+    # Cancelling an already-expired reservation before any new-window traffic
+    # arrives must also avoid counting a phantom refund.
+    stale2 = governor.admit("cloud", identity=("user", "alice"))
+    now[0] = 222.0
+    stale2.cancel()
+    stale2.release()
+    report = governor.report()
+    assert report["service"]["window_used"] == 0
+    assert report["service"]["active"] == 0
+    assert report["counts"]["refunded"] == 0
+
+
+@pytest.mark.parametrize("rollover", [False, True])
+def test_cross_window_first_attempt_enforces_new_window_and_reconciles_gateway(
+    monkeypatch, rollover
+):
+    """Reproduces PR #52 P1: a reservation from an expired window cannot
+    bypass the new window's quota on its first send, while same-window
+    reservations still work without double charging."""
+    now = [100.0]
+    cap = Limits(1, 2)
+    governor = usage_governance.Governor(
+        make_config(
+            window_seconds=60.0,
+            wait_seconds=0.0,
+            service=cap,
+            categories={"cloud": cap},
+            identities={"user": cap},
+        ),
+        clock=lambda: now[0],
+    )
+    gate = gateway.Gateway(2)
+    monkeypatch.setattr(gateway, "transport", gate)
+    ready = threading.Event()
+    resume = threading.Event()
+    calls: list[tuple[str, object]] = []
+    retry_afters: list[int] = []
+    orig_admit = governor.admit
+
+    def paused_first_admit(*args, **kwargs):
+        lease = orig_admit(*args, **kwargs)
+        if not ready.is_set():
+            ready.set()
+            assert resume.wait(5.0)
+        return lease
+
+    governor.admit = paused_first_admit
+    client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(
+                200,
+                json={"answer": "ok", "usage": {"prompt_tokens": 2, "completion_tokens": 1}},
+                request=request,
+            )
+        )
+    )
+    ledger = Ledger(clock=lambda: now[0], question="cross-window", user="alice")
+
+    def run_attempt(tag: str):
+        with (
+            governor_scope(governor),
+            usage_governance.identity_scope("user", "alice"),
+            ledger_scope(ledger),
+        ):
+            try:
+                gateway.post(
+                    "lingshu",
+                    URL,
+                    client=client,
+                    json={"model": "m", "tag": tag},
+                )
+                calls.append((tag, now[0]))
+            except QuotaExceeded as exc:
+                calls.append((tag, "denied"))
+                retry_afters.append(exc.retry_after)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        fut = pool.submit(run_attempt, "A")
+        assert ready.wait(5.0)
+        now[0] = 161.0 if rollover else 101.0
+        run_attempt("B")
+        resume.set()
+        fut.result(timeout=5.0)
+
+    report = governor.report()
+    provider = gate.report()["providers"]["lingshu"]
+    if rollover:
+        assert calls == [("B", 161.0), ("A", "denied")]
+        assert retry_afters == [60]
+    else:
+        assert calls == [("B", "denied"), ("A", 101.0)]
+        assert retry_afters == [59]
+    assert provider["attempts"] == 1
+    assert provider["completed"] == 1
+    assert provider["quota_denied"] == 1
+    assert provider["active"] == 0
+    assert [
+        report["service"]["window_used"],
+        report["categories"]["cloud"]["window_used"],
+        report["identities"]["user"]["window_used"],
+    ] == [1, 1, 1]
+    assert report["service"]["active"] == 0
+    assert report["categories"]["cloud"]["active"] == 0
+    assert report["identities"]["user"]["active"] == 0
+    reconciled = usage_governance.reconcile_usage(
+        gate.report(), ledger.snapshot(), report
+    )
+    assert reconciled["gateway"] == {"attempts": 1, "success": 1, "failure": 0}
+    assert reconciled["ledger"] == reconciled["gateway"]
+    assert reconciled["governance"] == reconciled["gateway"]
+
+
+def test_cross_window_first_attempt_charges_once_when_new_window_has_capacity():
+    now = [100.0]
+    cap = Limits(1, 2)
+    governor = usage_governance.Governor(
+        make_config(
+            window_seconds=60.0,
+            wait_seconds=0.0,
+            service=cap,
+            categories={"cloud": cap},
+            identities={"user": cap},
+        ),
+        clock=lambda: now[0],
+    )
+    lease_a = governor.admit("cloud", identity=("user", "alice"))
+    # Roll into a brand-new window with nobody else having sent yet.
+    now[0] = 161.0
+    assert lease_a.start_attempt() == 1
+    lease_a.complete(success=True, usage={"total_tokens": 5})
+    lease_a.release()
+
+    report = governor.report()
+    assert report["service"]["window_used"] == 1
+    assert report["categories"]["cloud"]["window_used"] == 1
+    assert report["identities"]["user"]["window_used"] == 1
+    assert report["service"]["active"] == 0
+
+    # A second caller in the same fresh window must now be denied.
+    now[0] = 162.0
+    with pytest.raises(QuotaExceeded) as caught:
+        governor.admit("cloud", identity=("user", "alice"))
+    assert caught.value.reason == "user_quota"
+    assert caught.value.retry_after == 59
+
+
+def test_cross_window_staggered_buckets_avoid_double_charge_and_partial_deduction():
+    # Subcase 1: identity window is still valid while category/service roll over
+    # with remaining capacity -> identity must not be double-charged.
+    now = [100.0]
+    governor = usage_governance.Governor(
+        make_config(
+            window_seconds=60.0,
+            wait_seconds=0.0,
+            service=Limits(3, 4),
+            categories={"cloud": Limits(3, 4), "shadow": Limits(3, 4)},
+            identities={"user": Limits(1, 4)},
+        ),
+        clock=lambda: now[0],
+    )
+    # Seed category/service windows at t=100 (until=160) via alice.
+    use_once(governor, "cloud", identity=("user", "alice"))
+    # Bob admits at t=130 -> bob's identity window is [130, 190), while
+    # cloud/service remain [100, 160).
+    now[0] = 130.0
+    bob_lease = governor.admit("cloud", identity=("user", "bob"))
+    # At t=165, cloud & service roll to [165, 225) while bob is still in [130, 190).
+    now[0] = 165.0
+    assert bob_lease.start_attempt() == 1
+    bob_lease.complete(success=True, usage={"total_tokens": 3})
+    bob_lease.release()
+    report = governor.report()
+    assert report["identities"]["user"]["window_used"] == 1  # bob not double-charged
+    assert report["categories"]["cloud"]["window_used"] == 1
+    assert report["service"]["window_used"] == 1
+    assert report["service"]["active"] == 0
+
+    # Subcase 2: identity still valid, category rolled over (has capacity),
+    # service rolled over (EXHAUSTED by shadow) -> deny with service_quota,
+    # zero partial deduction on category, refund only bob's still-valid identity.
+    now[0] = 100.0
+    gov2 = usage_governance.Governor(
+        make_config(
+            window_seconds=60.0,
+            wait_seconds=0.0,
+            service=Limits(2, 4),
+            categories={"cloud": Limits(2, 4), "shadow": Limits(2, 4)},
+            identities={"user": Limits(1, 4)},
+        ),
+        clock=lambda: now[0],
+    )
+    use_once(gov2, "cloud", identity=("user", "alice"))
+    now[0] = 130.0
+    bob_lease2 = gov2.admit("cloud", identity=("user", "bob"))
+    now[0] = 165.0
+    # Exhaust the new service window [165, 225) using shadow (cloud stays 0).
+    use_once(gov2, "shadow", identity=("user", "carol"))
+    use_once(gov2, "shadow", identity=("user", "dave"))
+    with pytest.raises(QuotaExceeded) as caught:
+        bob_lease2.start_attempt()
+    assert caught.value.reason == "service_quota"
+    assert caught.value.retry_after == 60
+    bob_lease2.release()
+    bob_lease2.release()  # idempotent: no double-refund or negative active
+    r2 = gov2.report()
+    assert r2["categories"]["cloud"]["window_used"] == 0  # no partial deduction
+    assert r2["service"]["window_used"] == 2  # untouched by bob's release
+    assert r2["service"]["active"] == 0
+    assert r2["categories"]["cloud"]["active"] == 0
+    # Bob's still-valid identity reservation in [130, 190) was refunded cleanly.
+    bob_key = gov2.identity_key(("user", "bob"))[2]
+    assert gov2._identity_windows[bob_key].used == 0
+
+    # Subcase 3: all three rolled over; identity & category have capacity (2)
+    # while service is full (1) -> deny with zero partial deduction on identity/category.
+    now[0] = 100.0
+    gov3 = usage_governance.Governor(
+        make_config(
+            window_seconds=60.0,
+            wait_seconds=0.0,
+            service=Limits(1, 4),
+            categories={"cloud": Limits(2, 4), "shadow": Limits(2, 4)},
+            identities={"user": Limits(2, 4)},
+        ),
+        clock=lambda: now[0],
+    )
+    stale3 = gov3.admit("cloud", identity=("user", "alice"))
+    now[0] = 165.0
+    use_once(gov3, "shadow", identity=("user", "bob"))
+    with pytest.raises(QuotaExceeded) as caught:
+        stale3.start_attempt()
+    assert caught.value.reason == "service_quota"
+    assert caught.value.retry_after == 60
+    stale3.release()
+    r3 = gov3.report()
+    alice_key = gov3.identity_key(("user", "alice"))[2]
+    assert gov3._identity_windows[alice_key].used == 0
+    assert r3["categories"]["cloud"]["window_used"] == 0
+    assert r3["service"]["window_used"] == 1
+    assert r3["service"]["active"] == 0
+
+
+def test_cross_window_retry_and_concurrent_rollover_race():
+    # Part 1: cross-window retry on an already-started lease.
+    now = [100.0]
+    governor = usage_governance.Governor(
+        make_config(
+            window_seconds=60.0,
+            wait_seconds=0.0,
+            service=Limits(2, 4),
+            categories={"cloud": Limits(2, 4), "shadow": Limits(2, 4)},
+            identities={"user": Limits(2, 4)},
+        ),
+        clock=lambda: now[0],
+    )
+    lease = governor.admit("cloud", identity=("user", "alice"))
+    assert lease.start_attempt() == 1
+    now[0] = 161.0
+    # Second attempt in new window succeeds and charges once.
+    assert lease.start_attempt() == 2
+    assert governor.report()["service"]["window_used"] == 1
+    # Exhaust remaining service slot via shadow, then retry must deny cleanly
+    # with zero partial deduction on alice's identity or cloud category.
+    use_once(governor, "shadow", identity=("user", "bob"))
+    with pytest.raises(QuotaExceeded) as caught:
+        lease.start_attempt()
+    assert caught.value.reason == "service_quota"
+    assert caught.value.retry_after == 60
+    lease.release()
+    report = governor.report()
+    assert report["categories"]["cloud"]["window_used"] == 1
+    assert report["service"]["window_used"] == 2
+    assert report["service"]["active"] == 0
+
+    # Part 2: concurrent race of multiple pre-rollover leases waking together
+    # in a new window with only 1 slot left -> exactly 1 succeeds, others deny.
+    now[0] = 100.0
+    race_cap = Limits(2, 4)
+    race_gov = usage_governance.Governor(
+        make_config(
+            window_seconds=60.0,
+            wait_seconds=0.0,
+            service=race_cap,
+            categories={"cloud": race_cap},
+            identities={"user": race_cap},
+        ),
+        clock=lambda: now[0],
+    )
+    stale_leases = [
+        race_gov.admit("cloud", identity=("user", "alice")),
+        race_gov.admit("cloud", identity=("user", "alice")),
+    ]
+    now[0] = 161.0
+    # Occupy 1 of 2 slots in the fresh window [161, 221).
+    use_once(race_gov, "cloud", identity=("user", "alice"))
+    barrier = threading.Barrier(2)
+    outcomes: list[str] = []
+    out_lock = threading.Lock()
+
+    def race_worker(item):
+        barrier.wait(timeout=5.0)
+        try:
+            item.start_attempt()
+            item.complete(success=True, usage={"total_tokens": 1})
+            with out_lock:
+                outcomes.append("sent")
+        except QuotaExceeded:
+            with out_lock:
+                outcomes.append("denied")
+        finally:
+            item.release()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futs = [pool.submit(race_worker, item) for item in stale_leases]
+        for fut in futs:
+            fut.result(timeout=5.0)
+
+    assert sorted(outcomes) == ["denied", "sent"]
+    race_report = race_gov.report()
+    assert race_report["service"]["window_used"] == 2
+    assert race_report["categories"]["cloud"]["window_used"] == 2
+    assert race_report["identities"]["user"]["window_used"] == 2
+    assert race_report["service"]["active"] == 0
+    assert race_report["categories"]["cloud"]["active"] == 0
+    assert race_report["identities"]["user"]["active"] == 0
+    assert race_report["counts"]["attempts"] == 2
+    assert race_report["counts"]["denied"] == 1
 
 
 def test_gateway_ledger_and_sanitized_log_reconcile_with_unknown_cost(monkeypatch):

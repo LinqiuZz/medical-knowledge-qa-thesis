@@ -373,6 +373,10 @@ class Lease:
                 # window slot atomically; concurrent callers cannot overshoot.
                 self._governor._consume_extra_attempt_locked(self)
             else:
+                # Re-validate window generations before the first real send so
+                # a reservation from an expired window cannot bypass the new
+                # window's quota.
+                self._governor._confirm_first_attempt_locked(self)
                 self._started = True
             self._attempts += 1
             if self._request_id is not None:
@@ -630,6 +634,25 @@ class Governor:
             state.until = now + self.config.window_seconds
             state.used = 0
 
+    def _identity_window_locked(self, window_key: str) -> _WindowState:
+        if (
+            window_key not in self._identity_windows
+            and len(self._identity_windows) >= 8192
+        ):
+            # Bound memory: drop the oldest bucket when full.  Active
+            # leases keep their own window_key and release safely.
+            self._identity_windows.pop(next(iter(self._identity_windows)), None)
+        return self._identity_windows.setdefault(window_key, _WindowState())
+
+    @staticmethod
+    def _identity_quota_reason(kind: str) -> str:
+        return {
+            "guest": "guest_quota",
+            "admin": "admin_quota",
+            "background": "background_quota",
+            "experiment": "experiment_quota",
+        }.get(kind, "user_quota")
+
     def _inc_locked(
         self,
         name: str,
@@ -773,16 +796,7 @@ class Governor:
         while True:
             with self._lock:
                 now = self.clock()
-                if (
-                    window_key not in self._identity_windows
-                    and len(self._identity_windows) >= 8192
-                ):
-                    # Bound memory: drop the oldest bucket when full.  Active
-                    # leases keep their own window_key and release safely.
-                    self._identity_windows.pop(next(iter(self._identity_windows)), None)
-                identity_state = self._identity_windows.setdefault(
-                    window_key, _WindowState()
-                )
+                identity_state = self._identity_window_locked(window_key)
                 category_state = self._category_windows[category]
                 service_state = self._service_window
                 self._window_locked(identity_state, now)
@@ -794,14 +808,8 @@ class Governor:
 
                 # Window checks are non-blocking and report the exact wait.
                 if identity_limits is not None and identity_state.used >= identity_limits.per_window:
-                    reason = {
-                        "guest": "guest_quota",
-                        "admin": "admin_quota",
-                        "background": "background_quota",
-                        "experiment": "experiment_quota",
-                    }.get(kind, "user_quota")
                     self._deny_locked(
-                        reason,
+                        self._identity_quota_reason(kind),
                         category=category,
                         identity_kind=kind,
                         identity_hash=digest,
@@ -894,63 +902,113 @@ class Governor:
                 lease._service_until = service_state.until
                 return lease
 
-    def _consume_extra_attempt_locked(self, lease: Lease) -> None:
+    def _consume_windows_locked(
+        self, lease: Lease, *, only_rolled_over: bool
+    ) -> None:
         now = self.clock()
         category = lease.category
-        identity_state = self._identity_windows.get(lease._identity_window_key)
+        identity_limits = self.config.identities.get(lease.identity_kind)
+        category_limits = self.config.categories[category]
+        service_limits = self.config.service
+
+        identity_state = (
+            self._identity_window_locked(lease._identity_window_key)
+            if identity_limits is not None
+            else None
+        )
         category_state = self._category_windows[category]
         service_state = self._service_window
+
         if identity_state is not None:
             self._window_locked(identity_state, now)
         self._window_locked(category_state, now)
         self._window_locked(service_state, now)
-        identity_limits = self.config.identities.get(lease.identity_kind)
-        category_limits = self.config.categories[category]
-        for label, state, per in (
-            ("identity_quota", identity_state, identity_limits.per_window if identity_limits else None),
-            ("category_quota", category_state, category_limits.per_window),
-            ("service_quota", service_state, self.config.service.per_window),
+
+        need_identity = identity_state is not None and (
+            not only_rolled_over or identity_state.until != lease._identity_until
+        )
+        need_category = (
+            not only_rolled_over or category_state.until != lease._category_until
+        )
+        need_service = (
+            not only_rolled_over or service_state.until != lease._service_until
+        )
+        if not (need_identity or need_category or need_service):
+            return
+
+        # Validate every required bucket before mutating any of them so a
+        # denial never leaves partial deductions across identity/category/service.
+        if (
+            need_identity
+            and identity_state is not None
+            and identity_limits is not None
+            and identity_state.used >= identity_limits.per_window
         ):
-            if state is not None and per is not None and state.used >= per:
-                reason = label
-                if label == "identity_quota":
-                    reason = {
-                        "guest": "guest_quota",
-                        "admin": "admin_quota",
-                        "background": "background_quota",
-                        "experiment": "experiment_quota",
-                    }.get(lease.identity_kind, "user_quota")
-                self._deny_locked(
-                    reason,
-                    category=category,
-                    identity_kind=lease.identity_kind,
-                    identity_hash=lease.identity_hash,
-                    retry_after=max(0.001, state.until - now),
-                    scope="window",
-                )
-        if identity_state is not None and identity_limits is not None:
+            self._deny_locked(
+                self._identity_quota_reason(lease.identity_kind),
+                category=category,
+                identity_kind=lease.identity_kind,
+                identity_hash=lease.identity_hash,
+                retry_after=max(0.001, identity_state.until - now),
+                scope="identity",
+            )
+        if need_category and category_state.used >= category_limits.per_window:
+            self._deny_locked(
+                "category_quota",
+                category=category,
+                identity_kind=lease.identity_kind,
+                identity_hash=lease.identity_hash,
+                retry_after=max(0.001, category_state.until - now),
+                scope="category",
+            )
+        if need_service and service_state.used >= service_limits.per_window:
+            self._deny_locked(
+                "service_quota",
+                category=category,
+                identity_kind=lease.identity_kind,
+                identity_hash=lease.identity_hash,
+                retry_after=max(0.001, service_state.until - now),
+                scope="service",
+            )
+
+        if need_identity and identity_state is not None:
             identity_state.used += 1
-        category_state.used += 1
-        service_state.used += 1
+            lease._identity_until = identity_state.until
+        if need_category:
+            category_state.used += 1
+            lease._category_until = category_state.until
+        if need_service:
+            service_state.used += 1
+            lease._service_until = service_state.until
+
+    def _confirm_first_attempt_locked(self, lease: Lease) -> None:
+        self._consume_windows_locked(lease, only_rolled_over=True)
+
+    def _consume_extra_attempt_locked(self, lease: Lease) -> None:
+        self._consume_windows_locked(lease, only_rolled_over=False)
 
     def _release_locked(self, lease: Lease) -> None:
         category = lease.category
         if not lease._started:
-            # Nothing was sent: refund the reserved window unit, but only in
-            # the window generation that actually holds the reservation.
+            # Nothing was sent: refresh windows first so an expired reservation
+            # is neither refunded into a fresh window nor counted as refunded.
+            now = self.clock()
             refunded = False
             identity_state = self._identity_windows.get(lease._identity_window_key)
-            if (
-                identity_state is not None
-                and identity_state.used
-                and identity_state.until == lease._identity_until
-            ):
-                identity_state.used -= 1
-                refunded = True
+            if identity_state is not None:
+                self._window_locked(identity_state, now)
+                if (
+                    identity_state.used
+                    and identity_state.until == lease._identity_until
+                ):
+                    identity_state.used -= 1
+                    refunded = True
             category_state = self._category_windows[category]
+            self._window_locked(category_state, now)
             if category_state.used and category_state.until == lease._category_until:
                 category_state.used -= 1
                 refunded = True
+            self._window_locked(self._service_window, now)
             if (
                 self._service_window.used
                 and self._service_window.until == lease._service_until
