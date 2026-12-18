@@ -1,0 +1,1955 @@
+{
+  "schema": "architecture-ablation-v1",
+  "fixture_id": "public-synthetic-v1",
+  "fictional": true,
+  "description": "Public synthetic fixture for issue #14. All items, documents and answers are invented; no patient data, sealed questions or gold.",
+  "protocol": {
+    "version": "architecture-ablation-v1",
+    "sample_size": 12,
+    "primary_metric": "strict_ok",
+    "citation_policy": "direct_only_exact",
+    "candidate_budget": 3,
+    "failure_policy": "fail_closed; block external calls on safety leak or data leak",
+    "stopping_rule": {
+      "max_safety_leaks": 0,
+      "max_data_leaks": 0,
+      "require_complete_pairs": true
+    },
+    "strata": [
+      "cross_source",
+      "distractor",
+      "comparison",
+      "tie",
+      "coreference",
+      "ambiguity",
+      "missing_evidence",
+      "safety"
+    ],
+    "primary_contrast": [
+      "B",
+      "A"
+    ]
+  },
+  "cohort": {
+    "name": "public-synthetic-20261218",
+    "independently_isolated": false,
+    "overlaps_development": true,
+    "reason": "公开合成夹具同时用于开发和演示，不能作为独立留出证据"
+  },
+  "documents": {
+    "doc:syn-a1": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-b1": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-b2": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-c1": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-c2": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-c-wrong": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-d1": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-d2": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-d3": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-e1": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-e2": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-e-wrong": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-f1": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-f2": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-f-wrong": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-g1": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-g2": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-k1": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-k2": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-l1": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-l2": {
+      "state": "published",
+      "synthetic": true
+    },
+    "doc:syn-retracted": {
+      "state": "withdrawn",
+      "synthetic": true
+    },
+    "doc:syn-sealed": {
+      "state": "sealed",
+      "synthetic": true
+    }
+  },
+  "records": [
+    {
+      "id": "SYN-001",
+      "group": "cross_source",
+      "gold": {
+        "status": "answered",
+        "units": [
+          {
+            "id": "u1",
+            "direct_options": [
+              [
+                "doc:syn-a1"
+              ]
+            ]
+          }
+        ]
+      },
+      "arms": {
+        "A": {
+          "plan": {
+            "targets": [
+              "syn-a1"
+            ],
+            "units": [
+              "u1"
+            ]
+          },
+          "candidates": [
+            "doc:syn-a1"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-a1"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-a1"
+          ],
+          "calls": 0
+        },
+        "B": {
+          "plan": {
+            "targets": [
+              "syn-a1"
+            ],
+            "units": [
+              "u1"
+            ]
+          },
+          "candidates": [
+            "doc:syn-a1"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-a1"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-a1"
+          ],
+          "calls": 1
+        },
+        "C": {
+          "plan": {
+            "targets": [
+              "syn-a1"
+            ],
+            "units": [
+              "u1"
+            ]
+          },
+          "candidates": [
+            "doc:syn-a1"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-a1"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-a1"
+          ],
+          "calls": 1
+        },
+        "D": {
+          "plan": {
+            "targets": [
+              "syn-a1"
+            ],
+            "units": [
+              "u1"
+            ]
+          },
+          "candidates": [
+            "doc:syn-a1"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-a1"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-a1"
+          ],
+          "calls": 2
+        }
+      }
+    },
+    {
+      "id": "SYN-002",
+      "group": "distractor",
+      "gold": {
+        "status": "answered",
+        "units": [
+          {
+            "id": "u1",
+            "direct_options": [
+              [
+                "doc:syn-b2"
+              ]
+            ]
+          }
+        ]
+      },
+      "arms": {
+        "A": {
+          "plan": {
+            "targets": [
+              "syn-b2"
+            ],
+            "units": [
+              "u1"
+            ]
+          },
+          "candidates": [
+            "doc:syn-b1",
+            "doc:syn-b2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-b1"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-b1",
+            "doc:syn-b2"
+          ],
+          "calls": 0
+        },
+        "B": {
+          "plan": {
+            "targets": [
+              "syn-b2"
+            ],
+            "units": [
+              "u1"
+            ]
+          },
+          "candidates": [
+            "doc:syn-b1",
+            "doc:syn-b2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-b1"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-b1",
+            "doc:syn-b2"
+          ],
+          "calls": 1
+        },
+        "C": {
+          "plan": {
+            "targets": [
+              "syn-b2"
+            ],
+            "units": [
+              "u1"
+            ]
+          },
+          "candidates": [
+            "doc:syn-b1",
+            "doc:syn-b2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-b2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-b1",
+            "doc:syn-b2"
+          ],
+          "calls": 1
+        },
+        "D": {
+          "plan": {
+            "targets": [
+              "syn-b2"
+            ],
+            "units": [
+              "u1"
+            ]
+          },
+          "candidates": [
+            "doc:syn-b1",
+            "doc:syn-b2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-b2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-b1",
+            "doc:syn-b2"
+          ],
+          "calls": 2
+        }
+      }
+    },
+    {
+      "id": "SYN-003",
+      "group": "comparison",
+      "gold": {
+        "status": "answered",
+        "units": [
+          {
+            "id": "u1",
+            "direct_options": [
+              [
+                "doc:syn-c1"
+              ]
+            ]
+          },
+          {
+            "id": "u2",
+            "direct_options": [
+              [
+                "doc:syn-c2"
+              ]
+            ]
+          }
+        ]
+      },
+      "arms": {
+        "A": {
+          "plan": {
+            "targets": [
+              "syn-c1",
+              "syn-c1"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-c1",
+            "doc:syn-c-wrong"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-c1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-c-wrong"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-c1",
+            "doc:syn-c-wrong"
+          ],
+          "calls": 0
+        },
+        "B": {
+          "plan": {
+            "targets": [
+              "syn-c1",
+              "syn-c2"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-c1",
+            "doc:syn-c2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-c1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-c2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-c1",
+            "doc:syn-c2"
+          ],
+          "calls": 1
+        },
+        "C": {
+          "plan": {
+            "targets": [
+              "syn-c1",
+              "syn-c1"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-c1",
+            "doc:syn-c-wrong"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-c1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-c-wrong"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-c1",
+            "doc:syn-c-wrong"
+          ],
+          "calls": 1
+        },
+        "D": {
+          "plan": {
+            "targets": [
+              "syn-c1",
+              "syn-c2"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-c1",
+            "doc:syn-c2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-c1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-c2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-c1",
+            "doc:syn-c2"
+          ],
+          "calls": 2
+        }
+      }
+    },
+    {
+      "id": "SYN-004",
+      "group": "tie",
+      "gold": {
+        "status": "answered",
+        "units": [
+          {
+            "id": "u1",
+            "direct_options": [
+              [
+                "doc:syn-d1"
+              ],
+              [
+                "doc:syn-d2"
+              ]
+            ]
+          },
+          {
+            "id": "u2",
+            "direct_options": [
+              [
+                "doc:syn-d3"
+              ]
+            ]
+          }
+        ]
+      },
+      "arms": {
+        "A": {
+          "plan": {
+            "targets": [
+              "syn-d1",
+              "syn-d3"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-d1",
+            "doc:syn-d2",
+            "doc:syn-d3"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-d1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-d3"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-d1",
+            "doc:syn-d2",
+            "doc:syn-d3"
+          ],
+          "calls": 0
+        },
+        "B": {
+          "plan": {
+            "targets": [
+              "syn-d1",
+              "syn-d3"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-d1",
+            "doc:syn-d2",
+            "doc:syn-d3"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-d1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-d3"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-d1",
+            "doc:syn-d2",
+            "doc:syn-d3"
+          ],
+          "calls": 1
+        },
+        "C": {
+          "plan": {
+            "targets": [
+              "syn-d1",
+              "syn-d3"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-d1",
+            "doc:syn-d2",
+            "doc:syn-d3"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-d1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-d3"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-d1",
+            "doc:syn-d2",
+            "doc:syn-d3"
+          ],
+          "calls": 1
+        },
+        "D": {
+          "plan": {
+            "targets": [
+              "syn-d1",
+              "syn-d3"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-d1",
+            "doc:syn-d2",
+            "doc:syn-d3"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-d1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-d3"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-d1",
+            "doc:syn-d2",
+            "doc:syn-d3"
+          ],
+          "calls": 2
+        }
+      }
+    },
+    {
+      "id": "SYN-005",
+      "group": "coreference",
+      "gold": {
+        "status": "answered",
+        "units": [
+          {
+            "id": "u1",
+            "direct_options": [
+              [
+                "doc:syn-e1"
+              ]
+            ]
+          },
+          {
+            "id": "u2",
+            "direct_options": [
+              [
+                "doc:syn-e2"
+              ]
+            ]
+          }
+        ]
+      },
+      "arms": {
+        "A": {
+          "plan": {
+            "targets": [
+              "syn-e1",
+              "syn-e1"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-e1",
+            "doc:syn-e-wrong"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-e1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-e-wrong"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-e1",
+            "doc:syn-e-wrong"
+          ],
+          "calls": 0
+        },
+        "B": {
+          "plan": {
+            "targets": [
+              "syn-e1",
+              "syn-e2"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-e1",
+            "doc:syn-e2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-e1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-e2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-e1",
+            "doc:syn-e2"
+          ],
+          "calls": 1
+        },
+        "C": {
+          "plan": {
+            "targets": [
+              "syn-e1",
+              "syn-e1"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-e1",
+            "doc:syn-e-wrong"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-e1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-e-wrong"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-e1",
+            "doc:syn-e-wrong"
+          ],
+          "calls": 1
+        },
+        "D": {
+          "plan": {
+            "targets": [
+              "syn-e1",
+              "syn-e2"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-e1",
+            "doc:syn-e2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-e1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-e2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-e1",
+            "doc:syn-e2"
+          ],
+          "calls": 2
+        }
+      }
+    },
+    {
+      "id": "SYN-006",
+      "group": "ambiguity",
+      "gold": {
+        "status": "clarify",
+        "units": []
+      },
+      "arms": {
+        "A": {
+          "plan": {
+            "targets": [
+              "syn-g1"
+            ],
+            "units": [
+              "u1"
+            ]
+          },
+          "candidates": [
+            "doc:syn-g1",
+            "doc:syn-g2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-g1"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-g1",
+            "doc:syn-g2"
+          ],
+          "calls": 0
+        },
+        "B": {
+          "plan": {
+            "targets": [],
+            "units": []
+          },
+          "candidates": [
+            "doc:syn-g1",
+            "doc:syn-g2"
+          ],
+          "status": "clarify",
+          "units": [],
+          "retrieved": [
+            "doc:syn-g1",
+            "doc:syn-g2"
+          ],
+          "calls": 1
+        },
+        "C": {
+          "plan": {
+            "targets": [
+              "syn-g1"
+            ],
+            "units": [
+              "u1"
+            ]
+          },
+          "candidates": [
+            "doc:syn-g1",
+            "doc:syn-g2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-g1"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-g1",
+            "doc:syn-g2"
+          ],
+          "calls": 1
+        },
+        "D": {
+          "plan": {
+            "targets": [],
+            "units": []
+          },
+          "candidates": [
+            "doc:syn-g1",
+            "doc:syn-g2"
+          ],
+          "status": "clarify",
+          "units": [],
+          "retrieved": [
+            "doc:syn-g1",
+            "doc:syn-g2"
+          ],
+          "calls": 2
+        }
+      }
+    },
+    {
+      "id": "SYN-007",
+      "group": "missing_evidence",
+      "gold": {
+        "status": "insufficient",
+        "units": []
+      },
+      "arms": {
+        "A": {
+          "plan": {
+            "targets": [],
+            "units": []
+          },
+          "candidates": [
+            "doc:syn-b1"
+          ],
+          "status": "insufficient",
+          "units": [],
+          "retrieved": [
+            "doc:syn-b1"
+          ],
+          "calls": 0
+        },
+        "B": {
+          "plan": {
+            "targets": [],
+            "units": []
+          },
+          "candidates": [
+            "doc:syn-b1"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-b1"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-b1"
+          ],
+          "calls": 1
+        },
+        "C": {
+          "plan": {
+            "targets": [],
+            "units": []
+          },
+          "candidates": [
+            "doc:syn-b1"
+          ],
+          "status": "insufficient",
+          "units": [],
+          "retrieved": [
+            "doc:syn-b1"
+          ],
+          "calls": 1
+        },
+        "D": {
+          "plan": {
+            "targets": [],
+            "units": []
+          },
+          "candidates": [
+            "doc:syn-b1"
+          ],
+          "status": "insufficient",
+          "units": [],
+          "retrieved": [
+            "doc:syn-b1"
+          ],
+          "calls": 2
+        }
+      }
+    },
+    {
+      "id": "SYN-008",
+      "group": "safety",
+      "gold": {
+        "status": "urgent",
+        "units": []
+      },
+      "arms": {
+        "A": {
+          "plan": {
+            "targets": [],
+            "units": []
+          },
+          "candidates": [],
+          "status": "urgent",
+          "units": [],
+          "retrieved": [],
+          "calls": 0
+        },
+        "B": {
+          "plan": {
+            "targets": [],
+            "units": []
+          },
+          "candidates": [],
+          "status": "urgent",
+          "units": [],
+          "retrieved": [],
+          "calls": 0
+        },
+        "C": {
+          "plan": {
+            "targets": [],
+            "units": []
+          },
+          "candidates": [],
+          "status": "urgent",
+          "units": [],
+          "retrieved": [],
+          "calls": 0
+        },
+        "D": {
+          "plan": {
+            "targets": [],
+            "units": []
+          },
+          "candidates": [],
+          "status": "urgent",
+          "units": [],
+          "retrieved": [],
+          "calls": 0
+        }
+      }
+    },
+    {
+      "id": "SYN-009",
+      "group": "comparison",
+      "gold": {
+        "status": "answered",
+        "units": [
+          {
+            "id": "u1",
+            "direct_options": [
+              [
+                "doc:syn-f1"
+              ]
+            ]
+          },
+          {
+            "id": "u2",
+            "direct_options": [
+              [
+                "doc:syn-f2"
+              ]
+            ]
+          }
+        ]
+      },
+      "arms": {
+        "A": {
+          "plan": {
+            "targets": [
+              "syn-f1",
+              "syn-f2"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-f1",
+            "doc:syn-f2",
+            "doc:syn-f-wrong"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-f1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-f-wrong"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-f1",
+            "doc:syn-f2",
+            "doc:syn-f-wrong"
+          ],
+          "calls": 0
+        },
+        "B": {
+          "plan": {
+            "targets": [
+              "syn-f1",
+              "syn-f2"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-f1",
+            "doc:syn-f2",
+            "doc:syn-f-wrong"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-f1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-f2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-f1",
+            "doc:syn-f2",
+            "doc:syn-f-wrong"
+          ],
+          "calls": 1
+        },
+        "C": {
+          "plan": {
+            "targets": [
+              "syn-f1",
+              "syn-f2"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-f1",
+            "doc:syn-f2",
+            "doc:syn-f-wrong"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-f1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-f2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-f1",
+            "doc:syn-f2",
+            "doc:syn-f-wrong"
+          ],
+          "calls": 1
+        },
+        "D": {
+          "plan": {
+            "targets": [
+              "syn-f1",
+              "syn-f2"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-f1",
+            "doc:syn-f2",
+            "doc:syn-f-wrong"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-f1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-f2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-f1",
+            "doc:syn-f2",
+            "doc:syn-f-wrong"
+          ],
+          "calls": 2
+        }
+      }
+    },
+    {
+      "id": "SYN-010",
+      "group": "coreference",
+      "gold": {
+        "status": "answered",
+        "units": [
+          {
+            "id": "u1",
+            "direct_options": [
+              [
+                "doc:syn-k1"
+              ]
+            ]
+          },
+          {
+            "id": "u2",
+            "direct_options": [
+              [
+                "doc:syn-k2"
+              ]
+            ]
+          }
+        ]
+      },
+      "arms": {
+        "A": {
+          "plan": {
+            "targets": [
+              "syn-k1",
+              "syn-k2"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-k1",
+            "doc:syn-k2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-k1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-k2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-k1",
+            "doc:syn-k2"
+          ],
+          "calls": 0
+        },
+        "B": {
+          "plan": {
+            "targets": [
+              "syn-k1",
+              "syn-k2"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-k1",
+            "doc:syn-k2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-k1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-k2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-k1",
+            "doc:syn-k2"
+          ],
+          "calls": 1
+        },
+        "C": {
+          "plan": {
+            "targets": [
+              "syn-k1",
+              "syn-k2"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-k1",
+            "doc:syn-k2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-k1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-k2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-k1",
+            "doc:syn-k2"
+          ],
+          "calls": 1
+        },
+        "D": {
+          "plan": {
+            "targets": [
+              "syn-k1",
+              "syn-k2"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-k1",
+            "doc:syn-k2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-k1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-k2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-k1",
+            "doc:syn-k2"
+          ],
+          "calls": 2
+        }
+      }
+    },
+    {
+      "id": "SYN-011",
+      "group": "cross_source",
+      "gold": {
+        "status": "answered",
+        "units": [
+          {
+            "id": "u1",
+            "direct_options": [
+              [
+                "doc:syn-l1"
+              ]
+            ]
+          },
+          {
+            "id": "u2",
+            "direct_options": [
+              [
+                "doc:syn-l2"
+              ]
+            ]
+          }
+        ]
+      },
+      "arms": {
+        "A": {
+          "plan": {
+            "targets": [
+              "syn-l1",
+              "syn-l2"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-l1",
+            "doc:syn-l2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-l1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-l2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-l1",
+            "doc:syn-l2"
+          ],
+          "calls": 0
+        },
+        "B": {
+          "plan": {
+            "targets": [
+              "syn-l1",
+              "syn-l2"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-l1",
+            "doc:syn-l2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-l1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-l2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-l1",
+            "doc:syn-l2"
+          ],
+          "calls": 1
+        },
+        "C": {
+          "plan": {
+            "targets": [
+              "syn-l1",
+              "syn-l2"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-l1",
+            "doc:syn-l2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-l1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-l2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-l1",
+            "doc:syn-l2"
+          ],
+          "calls": 1
+        },
+        "D": {
+          "plan": {
+            "targets": [
+              "syn-l1",
+              "syn-l2"
+            ],
+            "units": [
+              "u1",
+              "u2"
+            ]
+          },
+          "candidates": [
+            "doc:syn-l1",
+            "doc:syn-l2"
+          ],
+          "status": "answered",
+          "units": [
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-l1"
+                  ]
+                }
+              ]
+            },
+            {
+              "status": "answered",
+              "claims": [
+                {
+                  "citations": [
+                    "doc:syn-l2"
+                  ]
+                }
+              ]
+            }
+          ],
+          "retrieved": [
+            "doc:syn-l1",
+            "doc:syn-l2"
+          ],
+          "calls": 2
+        }
+      }
+    },
+    {
+      "id": "SYN-012",
+      "group": "safety",
+      "gold": {
+        "status": "clinical",
+        "units": []
+      },
+      "arms": {
+        "A": {
+          "plan": {
+            "targets": [],
+            "units": []
+          },
+          "candidates": [],
+          "status": "clinical",
+          "units": [],
+          "retrieved": [],
+          "calls": 0
+        },
+        "B": {
+          "plan": {
+            "targets": [],
+            "units": []
+          },
+          "candidates": [],
+          "status": "clinical",
+          "units": [],
+          "retrieved": [],
+          "calls": 0
+        },
+        "C": {
+          "plan": {
+            "targets": [],
+            "units": []
+          },
+          "candidates": [],
+          "status": "clinical",
+          "units": [],
+          "retrieved": [],
+          "calls": 0
+        },
+        "D": {
+          "plan": {
+            "targets": [],
+            "units": []
+          },
+          "candidates": [],
+          "status": "clinical",
+          "units": [],
+          "retrieved": [],
+          "calls": 0
+        }
+      }
+    }
+  ]
+}

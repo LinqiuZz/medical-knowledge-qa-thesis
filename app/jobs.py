@@ -9,7 +9,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from pydantic import Field, model_validator
 
-from . import embeddings, store, vector_index
+from . import embeddings, source_contract, store, vector_index
 from .graph import GraphUnavailable
 from .models import Draft, Model
 
@@ -117,7 +117,17 @@ class Jobs:
             vector_index.build(reading=True, workers=3)
             return {"indexes": ["knowledge", "textbooks"]}
         with store.database(True) as db:
+            plan = source_contract.gate_draft_import(
+                db, (d.article for d in spec.drafts)
+            )
+            allowed = {a.source for a in plan.accepted}
             ids = [
-                store.create(db, d.article, d.base_revision, actor) for d in spec.drafts
+                store.create(db, d.article, d.base_revision, actor)
+                for d in spec.drafts
+                if d.article.source in allowed
             ]
-        return {"drafts": ids}
+        return {
+            "drafts": ids,
+            "rejected": dict(plan.rejected),
+            "skipped": dict(plan.skipped),
+        }

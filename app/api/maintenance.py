@@ -1,9 +1,158 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from typing import Literal
 
-from .. import auth, gateway, jobs, publication, store
-from ..models import Article, Draft, Review
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import Field
+
+from .. import auth, gateway, jobs, publication, source_contract, store
+from ..models import Article, Draft, Model, Review
 
 router = APIRouter()
+
+
+class ContractLocation(Model):
+    passage: int = Field(ge=1, le=200)
+    chapter: str = Field(min_length=1, max_length=160)
+    page: str = Field(min_length=1, max_length=160)
+    locator: str = Field(min_length=1, max_length=1600)
+
+
+class ContractDeclaration(Model):
+    source_type: str = Field(min_length=1, max_length=60)
+    license_scope: str = Field(min_length=1, max_length=1600)
+    publication_allowed: bool = True
+    edition: str = Field(min_length=1, max_length=160)
+    responsible: str = Field(min_length=1, max_length=160)
+    locations: list[ContractLocation] = Field(default_factory=list, max_length=200)
+
+
+class ContractRequest(Model):
+    article: Article
+    declaration: ContractDeclaration
+
+
+class ContractDecision(Model):
+    decision: Literal["approved", "rejected"]
+    note: str = Field(default="", max_length=1600)
+
+
+class ContractImport(Model):
+    articles: list[Article] = Field(min_length=1, max_length=20)
+
+
+def _contract_declaration(article: Article, data: ContractDeclaration):
+    return source_contract.make_declaration(
+        article,
+        source_type=data.source_type,
+        license_scope=data.license_scope,
+        publication_allowed=data.publication_allowed,
+        edition=data.edition,
+        responsible=data.responsible,
+        locations=[item.model_dump() for item in data.locations],
+        review_status="pending",
+    )
+
+
+@router.post("/api/admin/source-contracts/preflight", tags=["维护"])
+def preflight_contract(body: ContractRequest, actor: str = Depends(auth.admin)):
+    declaration = _contract_declaration(body.article, body.declaration)
+    # Reuse an already registered declaration for the same exact digest so an
+    # approved version reports ready; otherwise show the pending candidate.
+    with store.database() as db:
+        declaration = (
+            source_contract.contract(
+                db, body.article.source, declaration.content_digest
+            )
+            or declaration
+        )
+    reasons = source_contract.preflight(body.article, declaration)
+    return {
+        "source": body.article.source,
+        "digest": declaration.content_digest,
+        "reasons": list(reasons),
+        "ready": not reasons,
+    }
+
+
+@router.post("/api/admin/source-contracts", status_code=201, tags=["维护"])
+def register_contract(body: ContractRequest, actor: str = Depends(auth.admin)):
+    article = body.article
+    declaration = _contract_declaration(article, body.declaration)
+    # Every metadata check except the review state must pass before a pending
+    # contract can be registered.  Review is a separate, audited admin action.
+    blocking = [
+        reason
+        for reason in source_contract.preflight(article, declaration)
+        if reason != "unreviewed"
+    ]
+    if blocking:
+        raise HTTPException(409, "来源契约预检未通过：" + "、".join(blocking))
+    with store.database(True) as db:
+        current = source_contract.contract(
+            db, article.source, declaration.content_digest
+        )
+        if current is not None and current.review_status == "approved":
+            # Re-registering the exact already-approved content must not erase
+            # its reviewer or downgrade it to pending.
+            return {
+                "source": article.source,
+                "digest": declaration.content_digest,
+                "review_status": current.review_status,
+                "reviewer": current.reviewer,
+            }
+        source_contract.register(db, declaration)
+        store.log(
+            db,
+            actor,
+            "source_contract_register",
+            f"{article.source}:{declaration.content_digest}",
+        )
+    return {
+        "source": article.source,
+        "digest": declaration.content_digest,
+        "review_status": declaration.review_status,
+        "reviewer": declaration.reviewer,
+    }
+
+
+@router.post("/api/admin/source-contracts/import", tags=["维护"])
+def import_contract(
+    body: ContractImport, request: Request, actor: str = Depends(auth.admin)
+):
+    with store.database(True) as db:
+        result = source_contract.apply_batch(db, body.articles, actor)
+    if result["created"]:
+        request.app.state.jobs.refresh()
+    return result
+
+
+@router.post(
+    "/api/admin/source-contracts/{source}/{digest}/review", tags=["维护"]
+)
+def review_contract(
+    source: str,
+    digest: str,
+    body: ContractDecision,
+    actor: str = Depends(auth.admin),
+):
+    with store.database(True) as db:
+        if source_contract.contract(db, source, digest) is None:
+            raise HTTPException(404, "来源契约不存在")
+        updated = source_contract.review(
+            db, source, digest, body.decision, actor, body.note
+        )
+    return {
+        "source": source,
+        "digest": digest,
+        "review_status": updated.review_status,
+        "reviewer": updated.reviewer,
+    }
+
+
+@router.get("/api/admin/knowledge/availability", tags=["维护"])
+def knowledge_availability(request: Request, actor: str = Depends(auth.admin)):
+    with store.database() as db:
+        return source_contract.index_availability(db, request.app.state.graph)
+
 
 
 @router.post("/api/revisions", status_code=201, tags=["维护"])
@@ -115,6 +264,13 @@ def withdraw(rid: str, request: Request, actor: str = Depends(auth.admin)):
     if publication.withdraw(rid, actor):
         request.app.state.jobs.refresh()
     return {"revision": rid, "state": "withdrawn"}
+
+
+@router.post("/api/revisions/{rid}/rollback", tags=["维护"])
+def rollback(rid: str, request: Request, actor: str = Depends(auth.admin)):
+    if publication.rollback(rid, actor, request.app.state.graph):
+        request.app.state.jobs.refresh()
+    return {"revision": rid, "state": "published"}
 
 
 @router.post("/api/admin/graph/sync", tags=["维护"])

@@ -4,7 +4,7 @@ import re
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-from . import chain, entity_roles, store
+from . import chain, entity_roles, qualification_adapter, store
 from .focus import FUNCTION_EVIDENCE
 from .planning import Gap, parse
 from .recall import collect
@@ -95,6 +95,28 @@ def retrieve(q, recall, trace):
     budget = q.candidate_limit
     wanted = set(ids)
     question = norm(q.question)
+
+    # Issue #8: opt-in, diagnostics only.  The adapter reads the candidates
+    # and published snapshot; it cannot filter, reorder or change eligibility.
+    if qualification_adapter.shadow_enabled():
+        try:
+            with store.database() as db:
+                trace["qualification_shadow"] = qualification_adapter.shadow_record(
+                    db,
+                    query,
+                    q.question,
+                    candidates,
+                    articles=articles,
+                    catalogue=catalogue,
+                    evidence=evidence,
+                    budget=budget,
+                )
+        except Exception as error:
+            # A diagnostic must never affect the legacy answer path.
+            trace["qualification_shadow"] = {
+                "status": "error",
+                "error": type(error).__name__,
+            }
 
     if plan:
         expansion = trace.get("expansion", {})

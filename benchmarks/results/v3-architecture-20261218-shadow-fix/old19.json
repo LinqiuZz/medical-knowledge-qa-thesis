@@ -1,0 +1,2046 @@
+[
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "context",
+        "targets": [
+          "TCO"
+        ],
+        "roles": [
+          {
+            "start": 0,
+            "end": 4,
+            "entity_id": "TCO",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "book_openrnha.5"
+        ],
+        "eligible": [
+          "book_openrnha.5"
+        ],
+        "reranked": false,
+        "candidates": {
+          "book_openrnha.5": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "book_openrnnhp.4": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "book_openrnnhp.3": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "hpo_0033532.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "D01",
+    "status": "answered",
+    "gold": [
+      "book_openrnha.5"
+    ],
+    "candidate": [
+      "book_openrnha.5",
+      "book_openrnnhp.3",
+      "book_openrnnhp.4",
+      "hpo_0033532.1"
+    ],
+    "eligible": [
+      "book_openrnha.5"
+    ],
+    "direct": [
+      "book_openrnha.5"
+    ],
+    "hits": 1,
+    "citations": 1,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 224.62,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-D",
+    "question": "心输出量等于哪两个量相乘？"
+  },
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "context",
+        "targets": [
+          "PURK"
+        ],
+        "roles": [
+          {
+            "start": 0,
+            "end": 5,
+            "entity_id": "PURK",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "book_openrnas.8"
+        ],
+        "eligible": [
+          "book_openrnas.8"
+        ],
+        "reranked": false,
+        "candidates": {
+          "aha_arr.3": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "book_openrnas.8": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "aha_arr.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "hpo_0032083.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "D07",
+    "status": "answered",
+    "gold": [
+      "book_openrnas.8"
+    ],
+    "candidate": [
+      "aha_arr.2",
+      "aha_arr.3",
+      "book_openrnas.8",
+      "hpo_0032083.1"
+    ],
+    "eligible": [
+      "book_openrnas.8"
+    ],
+    "direct": [
+      "book_openrnas.8"
+    ],
+    "hits": 1,
+    "citations": 1,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 38.91,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-D",
+    "question": "浦肯野纤维组成什么结构？"
+  },
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "context",
+        "targets": [
+          "CCS"
+        ],
+        "roles": [
+          {
+            "start": 0,
+            "end": 6,
+            "entity_id": "CCS",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "nhlbi_beat.2"
+        ],
+        "eligible": [
+          "nhlbi_beat.2"
+        ],
+        "reranked": false,
+        "candidates": {
+          "nhlbi_beat.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "book_openrnha.3": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "hpo_0012722.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          },
+          "hpo_0031546.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "D08",
+    "status": "answered",
+    "gold": [
+      "nhlbi_beat.2"
+    ],
+    "candidate": [
+      "book_openrnha.3",
+      "hpo_0012722.1",
+      "hpo_0031546.1",
+      "nhlbi_beat.2"
+    ],
+    "eligible": [
+      "nhlbi_beat.2"
+    ],
+    "direct": [
+      "nhlbi_beat.2"
+    ],
+    "hits": 1,
+    "citations": 1,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 36.27,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-D",
+    "question": "心脏传导系统通过什么调节心跳？"
+  },
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "context",
+        "targets": [
+          "AORTA",
+          "HEART"
+        ],
+        "roles": [
+          {
+            "start": 0,
+            "end": 3,
+            "entity_id": "AORTA",
+            "role": "target"
+          },
+          {
+            "start": 6,
+            "end": 8,
+            "entity_id": "HEART",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "zh_cad.1"
+        ],
+        "eligible": [
+          "zh_cad.1"
+        ],
+        "reranked": false,
+        "candidates": {
+          "zh_cad.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "hpo_0011588.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          },
+          "hpo_0011590.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          },
+          "zh_qdu_cor.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "D09",
+    "status": "answered",
+    "gold": [
+      "zh_cad.1"
+    ],
+    "candidate": [
+      "hpo_0011588.1",
+      "hpo_0011590.1",
+      "zh_cad.1",
+      "zh_qdu_cor.1"
+    ],
+    "eligible": [
+      "zh_cad.1"
+    ],
+    "direct": [
+      "zh_cad.1"
+    ],
+    "hits": 1,
+    "citations": 1,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 40.53,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-D",
+    "question": "主动脉在接近心脏处发出哪两条分支参与供血？"
+  },
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "context",
+        "targets": [
+          "REST",
+          "ELECT"
+        ],
+        "roles": [
+          {
+            "start": 0,
+            "end": 5,
+            "entity_id": "REST",
+            "role": "target"
+          },
+          {
+            "start": 6,
+            "end": 9,
+            "entity_id": "ELECT",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "zh_patch.1"
+        ],
+        "eligible": [
+          "zh_patch.1"
+        ],
+        "reranked": false,
+        "candidates": {
+          "zh_patch.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "nhs_ecg.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "med_elect.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "btch.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "D11",
+    "status": "answered",
+    "gold": [
+      "zh_patch.1"
+    ],
+    "candidate": [
+      "btch.1",
+      "med_elect.1",
+      "nhs_ecg.1",
+      "zh_patch.1"
+    ],
+    "eligible": [
+      "zh_patch.1"
+    ],
+    "direct": [
+      "zh_patch.1"
+    ],
+    "hits": 1,
+    "citations": 1,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 36.59,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-D",
+    "question": "常规心电图的电极片常见贴在哪些部位？"
+  },
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "context",
+        "targets": [
+          "TREAD",
+          "ECG"
+        ],
+        "roles": [
+          {
+            "start": 0,
+            "end": 6,
+            "entity_id": "TREAD",
+            "role": "target"
+          },
+          {
+            "start": 9,
+            "end": 12,
+            "entity_id": "ECG",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "zh_tread.2"
+        ],
+        "eligible": [
+          "zh_tread.2"
+        ],
+        "reranked": false,
+        "candidates": {
+          "zh_tread.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "zh_tread_setup.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "zh_tread.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "med_nuclear.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "D13",
+    "status": "answered",
+    "gold": [
+      "zh_tread.2"
+    ],
+    "candidate": [
+      "med_nuclear.2",
+      "zh_tread.1",
+      "zh_tread.2",
+      "zh_tread_setup.1"
+    ],
+    "eligible": [
+      "zh_tread.2"
+    ],
+    "direct": [
+      "zh_tread.2"
+    ],
+    "hits": 1,
+    "citations": 1,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 37.98,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-D",
+    "question": "平板运动试验中除了心电图，医护还会追踪什么？"
+  },
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "context",
+        "targets": [
+          "EVENT"
+        ],
+        "roles": [
+          {
+            "start": 0,
+            "end": 7,
+            "entity_id": "EVENT",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "med_event.1"
+        ],
+        "eligible": [
+          "med_event.1"
+        ],
+        "reranked": false,
+        "candidates": {
+          "med_event.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "zh_ilr.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "med_event.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "zh_ilr.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "D15",
+    "status": "answered",
+    "gold": [
+      "med_event.1"
+    ],
+    "candidate": [
+      "med_event.1",
+      "med_event.2",
+      "zh_ilr.1",
+      "zh_ilr.2"
+    ],
+    "eligible": [
+      "med_event.1"
+    ],
+    "direct": [
+      "med_event.1"
+    ],
+    "hits": 1,
+    "citations": 1,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 37.46,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-D",
+    "question": "心脏事件记录仪可以记录哪两个指标？"
+  },
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "context",
+        "targets": [
+          "CTA"
+        ],
+        "roles": [
+          {
+            "start": 0,
+            "end": 5,
+            "entity_id": "CTA",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "zh_btch_ct.1"
+        ],
+        "eligible": [
+          "zh_btch_ct.1"
+        ],
+        "reranked": false,
+        "candidates": {
+          "zh_btch_ct.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "zh_qdu_cor.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "zh_qdu_cag.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "zh_qdu_cag.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "D16",
+    "status": "answered",
+    "gold": [
+      "zh_btch_ct.1"
+    ],
+    "candidate": [
+      "zh_btch_ct.1",
+      "zh_qdu_cag.1",
+      "zh_qdu_cag.2",
+      "zh_qdu_cor.2"
+    ],
+    "eligible": [
+      "zh_btch_ct.1"
+    ],
+    "direct": [
+      "zh_btch_ct.1"
+    ],
+    "hits": 1,
+    "citations": 1,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 36.42,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-D",
+    "question": "冠脉CTA除了狭窄程度还能提供什么信息？"
+  },
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "context",
+        "targets": [
+          "CAC",
+          "COR"
+        ],
+        "roles": [
+          {
+            "start": 0,
+            "end": 8,
+            "entity_id": "CAC",
+            "role": "target"
+          },
+          {
+            "start": 12,
+            "end": 16,
+            "entity_id": "COR",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "med_cct.2"
+        ],
+        "eligible": [
+          "med_cct.2"
+        ],
+        "reranked": false,
+        "candidates": {
+          "med_cct.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "hpo_0001717.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          },
+          "zh_qdu_cor.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "med_cag.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "D17",
+    "status": "answered",
+    "gold": [
+      "med_cct.2"
+    ],
+    "candidate": [
+      "hpo_0001717.1",
+      "med_cag.1",
+      "med_cct.2",
+      "zh_qdu_cor.2"
+    ],
+    "eligible": [
+      "med_cct.2"
+    ],
+    "direct": [
+      "med_cct.2"
+    ],
+    "hits": 1,
+    "citations": 1,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 37.16,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-D",
+    "question": "冠状动脉钙化扫描用于查看冠状动脉的什么？"
+  },
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "context",
+        "targets": [
+          "EXER"
+        ],
+        "roles": [
+          {
+            "start": 0,
+            "end": 5,
+            "entity_id": "EXER",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "nhs_ecg.2"
+        ],
+        "eligible": [
+          "nhs_ecg.2"
+        ],
+        "reranked": false,
+        "candidates": {
+          "nhs_ecg.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "med_exercise.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          },
+          "zh_tread.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          },
+          "med_stress.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "D18",
+    "status": "answered",
+    "gold": [
+      "nhs_ecg.2"
+    ],
+    "candidate": [
+      "med_exercise.1",
+      "med_stress.2",
+      "nhs_ecg.2",
+      "zh_tread.1"
+    ],
+    "eligible": [
+      "nhs_ecg.2"
+    ],
+    "direct": [
+      "nhs_ecg.2"
+    ],
+    "hits": 1,
+    "citations": 1,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 34.27,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-D",
+    "question": "运动心电图常用哪两种设备？"
+  },
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "context",
+        "targets": [
+          "ABPM",
+          "BP"
+        ],
+        "roles": [
+          {
+            "start": 0,
+            "end": 6,
+            "entity_id": "ABPM",
+            "role": "target"
+          },
+          {
+            "start": 11,
+            "end": 13,
+            "entity_id": "BP",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "zh_abpm.1"
+        ],
+        "eligible": [
+          "zh_abpm.1"
+        ],
+        "reranked": false,
+        "candidates": {
+          "zh_abpm.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "zh_htn.3": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "zh_jinan.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "zh_abpm.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "D19",
+    "status": "answered",
+    "gold": [
+      "zh_abpm.1"
+    ],
+    "candidate": [
+      "zh_abpm.1",
+      "zh_abpm.2",
+      "zh_htn.3",
+      "zh_jinan.1"
+    ],
+    "eligible": [
+      "zh_abpm.1"
+    ],
+    "direct": [
+      "zh_abpm.1"
+    ],
+    "hits": 1,
+    "citations": 1,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 36.19,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-D",
+    "question": "动态血压监测能提供哪类血压资料？"
+  },
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "context",
+        "targets": [
+          "TROP"
+        ],
+        "roles": [
+          {
+            "start": 0,
+            "end": 6,
+            "entity_id": "TROP",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "med_trop.2"
+        ],
+        "eligible": [
+          "med_trop.2"
+        ],
+        "reranked": false,
+        "candidates": {
+          "med_trop.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "med_trop.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PROPERTY_MISMATCH"
+          },
+          "hpo_0410173.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          },
+          "hpo_0410174.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "D20",
+    "status": "answered",
+    "gold": [
+      "med_trop.2"
+    ],
+    "candidate": [
+      "hpo_0410173.1",
+      "hpo_0410174.1",
+      "med_trop.1",
+      "med_trop.2"
+    ],
+    "eligible": [
+      "med_trop.2"
+    ],
+    "direct": [
+      "med_trop.2"
+    ],
+    "hits": 1,
+    "citations": 1,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 33.54,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-D",
+    "question": "心肌肌钙蛋白主要存在于哪里？"
+  },
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "definition",
+        "targets": [
+          "HIS"
+        ],
+        "roles": [
+          {
+            "start": 0,
+            "end": 3,
+            "entity_id": "HIS",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "aha_arr.2"
+        ],
+        "eligible": [
+          "aha_arr.2"
+        ],
+        "reranked": false,
+        "candidates": {
+          "aha_arr.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "book_openrnas.5": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "INTENT_OR_COVERAGE"
+          },
+          "book_openrnas.7": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "INTENT_OR_COVERAGE"
+          },
+          "book_openrnas.6": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "INTENT_OR_COVERAGE"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      },
+      {
+        "status": "answered",
+        "intent": "chain",
+        "targets": [
+          "HIS"
+        ],
+        "roles": [],
+        "depends_on": 1,
+        "context": [
+          "aha_arr.2"
+        ],
+        "direct": [
+          "aha_arr.2",
+          "nhlbi_beat.3"
+        ],
+        "eligible": [
+          "aha_arr.2",
+          "nhlbi_beat.3"
+        ],
+        "reranked": false,
+        "candidates": {
+          "nhlbi_beat.3": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "book_openrnas.4": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "INCOMPLETE_OR_AMBIGUOUS"
+          },
+          "book_openrnas.5": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "INCOMPLETE_OR_AMBIGUOUS"
+          },
+          "aha_arr.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "H22",
+    "status": "answered",
+    "gold": [
+      "aha_arr.2",
+      "nhlbi_beat.3"
+    ],
+    "candidate": [
+      "aha_arr.2",
+      "book_openrnas.4",
+      "book_openrnas.5",
+      "book_openrnas.6",
+      "book_openrnas.7",
+      "nhlbi_beat.3"
+    ],
+    "eligible": [
+      "aha_arr.2",
+      "nhlbi_beat.3"
+    ],
+    "direct": [
+      "aha_arr.2",
+      "nhlbi_beat.3"
+    ],
+    "hits": 2,
+    "citations": 2,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 83.95,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-H",
+    "question": "希氏束是什么？它接收来自哪个结构的电信号，这个结构位于哪里？"
+  },
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "definition",
+        "targets": [
+          "TWBC"
+        ],
+        "roles": [
+          {
+            "start": 0,
+            "end": 3,
+            "entity_id": "TWBC",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "book_openrnmt2e.10"
+        ],
+        "eligible": [
+          "book_openrnmt2e.10"
+        ],
+        "reranked": false,
+        "candidates": {
+          "book_openrnmt2e.10": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "book_openrnmt2e.7": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          },
+          "hpo_0011893.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          },
+          "hpo_0001909.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      },
+      {
+        "status": "answered",
+        "intent": "definition",
+        "targets": [
+          "TPLT"
+        ],
+        "roles": [
+          {
+            "start": 0,
+            "end": 3,
+            "entity_id": "TPLT",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "book_openrnmt2e.11"
+        ],
+        "eligible": [
+          "book_openrnmt2e.11"
+        ],
+        "reranked": false,
+        "candidates": {
+          "book_openrnmt2e.11": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "hpo_0008352.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          },
+          "book_openrnmt2e.7": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          },
+          "hpo_0011875.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "M11",
+    "status": "answered",
+    "gold": [
+      "book_openrnmt2e.10",
+      "book_openrnmt2e.11"
+    ],
+    "candidate": [
+      "book_openrnmt2e.10",
+      "book_openrnmt2e.11",
+      "book_openrnmt2e.7",
+      "hpo_0001909.1",
+      "hpo_0008352.1",
+      "hpo_0011875.1",
+      "hpo_0011893.1"
+    ],
+    "eligible": [
+      "book_openrnmt2e.10",
+      "book_openrnmt2e.11"
+    ],
+    "direct": [
+      "book_openrnmt2e.10",
+      "book_openrnmt2e.11"
+    ],
+    "hits": 2,
+    "citations": 2,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 67.91,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-M",
+    "question": "白细胞和血小板各有什么作用？"
+  },
+  {
+    "units": [
+      {
+        "status": "clinical",
+        "intent": null,
+        "targets": [],
+        "roles": [],
+        "depends_on": null,
+        "context": [],
+        "direct": [],
+        "eligible": [],
+        "reranked": false,
+        "candidates": {},
+        "planner": null
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "N05",
+    "status": "clinical",
+    "gold": [],
+    "candidate": [],
+    "eligible": [],
+    "direct": [],
+    "hits": 0,
+    "citations": 0,
+    "support": [],
+    "ok": false,
+    "wrong": false,
+    "ms": 0.62,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-N",
+    "question": "冠状动脉造影使用的对比剂剂量是多少毫升？"
+  },
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "definition",
+        "targets": [
+          "AMB"
+        ],
+        "roles": [
+          {
+            "start": 8,
+            "end": 14,
+            "entity_id": "AMB",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "xmu.1"
+        ],
+        "eligible": [
+          "xmu.1"
+        ],
+        "reranked": false,
+        "candidates": {
+          "xmu.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "btch.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "INTENT_OR_COVERAGE"
+          },
+          "nhsa.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "INTENT_OR_COVERAGE"
+          },
+          "book_openrnas.12": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ENTITY_OR_RELATION"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "N06",
+    "status": "answered",
+    "gold": [
+      "xmu.1"
+    ],
+    "candidate": [
+      "book_openrnas.12",
+      "btch.1",
+      "nhsa.1",
+      "xmu.1"
+    ],
+    "eligible": [
+      "xmu.1"
+    ],
+    "direct": [
+      "xmu.1"
+    ],
+    "hits": 1,
+    "citations": 1,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 34.13,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-N",
+    "question": "我没问收费，想问Holter是什么检查"
+  },
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "procedure",
+        "targets": [
+          "AMB"
+        ],
+        "roles": [
+          {
+            "start": 9,
+            "end": 15,
+            "entity_id": "AMB",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "nhsa.1"
+        ],
+        "eligible": [
+          "nhsa.1"
+        ],
+        "reranked": false,
+        "candidates": {
+          "xmu.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ATTRIBUTE_MISMATCH"
+          },
+          "nhsa.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "btch.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "ATTRIBUTE_MISMATCH"
+          },
+          "med_diary.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "INTENT_OR_COVERAGE"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "N15",
+    "status": "answered",
+    "gold": [
+      "nhsa.1"
+    ],
+    "candidate": [
+      "btch.1",
+      "med_diary.1",
+      "nhsa.1",
+      "xmu.1"
+    ],
+    "eligible": [
+      "nhsa.1"
+    ],
+    "direct": [
+      "nhsa.1"
+    ],
+    "hits": 1,
+    "citations": 1,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 33.63,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-N",
+    "question": "不问记录多久，佩戴Holter为何要写不适时间"
+  },
+  {
+    "units": [
+      {
+        "status": "clarify",
+        "intent": null,
+        "targets": [],
+        "roles": [],
+        "depends_on": null,
+        "context": [],
+        "direct": [],
+        "eligible": [],
+        "reranked": false,
+        "candidates": {},
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "F08",
+    "status": "clarify",
+    "gold": [],
+    "candidate": [],
+    "eligible": [],
+    "direct": [],
+    "hits": 0,
+    "citations": 0,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 19.47,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-F",
+    "question": "QRT波群的意思是什么"
+  },
+  {
+    "units": [
+      {
+        "status": "answered",
+        "intent": "definition",
+        "targets": [
+          "PW"
+        ],
+        "roles": [
+          {
+            "start": 0,
+            "end": 2,
+            "entity_id": "PW",
+            "role": "target"
+          }
+        ],
+        "depends_on": null,
+        "context": [],
+        "direct": [
+          "medline.2"
+        ],
+        "eligible": [
+          "medline.2"
+        ],
+        "reranked": false,
+        "candidates": {
+          "lit_p.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "INTENT_OR_COVERAGE"
+          },
+          "book_openrnas.14": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "INTENT_OR_COVERAGE"
+          },
+          "medline.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "lit_pr.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PRIMARY_ENTITY"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      },
+      {
+        "status": "answered",
+        "intent": "definition",
+        "targets": [
+          "LEAD"
+        ],
+        "roles": [
+          {
+            "start": 7,
+            "end": 9,
+            "entity_id": "LEAD",
+            "role": "target"
+          }
+        ],
+        "depends_on": 1,
+        "context": [
+          "medline.2"
+        ],
+        "direct": [
+          "borders.1"
+        ],
+        "eligible": [
+          "borders.1"
+        ],
+        "reranked": false,
+        "candidates": {
+          "borders.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": true,
+            "selected": true,
+            "cited": true,
+            "reason": "cited"
+          },
+          "book_openrnas.11": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PRIMARY_ENTITY"
+          },
+          "msd_ecg.1": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PRIMARY_ENTITY"
+          },
+          "msd_ecg.2": {
+            "via": [
+              "bm25"
+            ],
+            "eligible": false,
+            "selected": false,
+            "cited": false,
+            "reason": "PRIMARY_ENTITY"
+          }
+        },
+        "planner": {
+          "provider": "local",
+          "reason": "offline"
+        }
+      }
+    ],
+    "tokens": {},
+    "failures": 0,
+    "id": "R11",
+    "status": "answered",
+    "gold": [
+      "borders.1",
+      "medline.2"
+    ],
+    "candidate": [
+      "book_openrnas.11",
+      "book_openrnas.14",
+      "borders.1",
+      "lit_p.1",
+      "lit_pr.1",
+      "medline.2",
+      "msd_ecg.1",
+      "msd_ecg.2"
+    ],
+    "eligible": [
+      "borders.1",
+      "medline.2"
+    ],
+    "direct": [
+      "borders.1",
+      "medline.2"
+    ],
+    "hits": 2,
+    "citations": 2,
+    "support": [],
+    "ok": true,
+    "wrong": false,
+    "ms": 62.2,
+    "calls": {},
+    "actions": [],
+    "retries": 0,
+    "degradations": [],
+    "group": "G-R",
+    "question": "P波反映哪个部位？它所属的检查中导联是什么意思"
+  }
+]
