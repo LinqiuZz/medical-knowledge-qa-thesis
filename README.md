@@ -38,7 +38,7 @@
 
 [运行与答辩手册](START_HERE.md) · [Word 说明书](docs/thesis.docx) · [PDF 说明书](docs/thesis.pdf) · [整机验收](benchmarks/results/acceptance/report.md)
 
-**架构升级（Draft PR #23）**　[交付记录](docs/ARCHITECTURE-UPGRADE-PROGRESS-20261218.md) · [测试记录](docs/ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md) · [混合排除修正后 v3 复测](benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/report.md) · [审查复核复测](benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/review-retest-20261218.md)
+**架构升级（Draft PR #23）**　[交付记录](docs/ARCHITECTURE-UPGRADE-PROGRESS-20261218.md) · [测试记录](docs/ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md) · [混合排除修正后 v3 复测](benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/report.md) · [审查复核复测](benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/review-retest-20261218.md) · [Round 4 #12 Trial 账本修正后 v3 复测](benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md)
 
 本仓库提供“心知”浏览器工作台及 FastAPI 服务。LangGraph 编排单问、复合问答与检索重试。SQLite 保存资料版本并用 FTS5/BM25 做段落检索，Neo4j 提供带出处的图谱检索。首期内容为心电科普，支持从公开波形或自行导入的 12 导联数据开始，查看模型候选标签、进入 Wiki，再追问并打开来源段落。
 

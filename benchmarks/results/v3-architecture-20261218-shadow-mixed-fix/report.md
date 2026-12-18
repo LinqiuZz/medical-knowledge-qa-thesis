@@ -1,5 +1,7 @@
 # v3 离线回归复测（混合排除严格校验修正后）
 
+> 后续 Round 4 #12 Trial 召回账本修正（`16eb6bc`）后的复测见 [新复测](../v3-architecture-20261218-trial-ledger-fix/report.md)；本文保留 `0ebc70a` 当轮原记录，不覆盖。
+
 2026-12-18 16:05:33–16:05:45（Asia/Shanghai）在 [Draft PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的代码提交 [0ebc70a](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/commit/0ebc70a5474f69df36c0eeceb90e387a14a9dc23) 上运行，默认 shadow 开关未设置。这是同一历史开发集的离线回归复测，不是新的独立盲测，也没有重跑 E2 的 96 题四臂实验。
 
 ## 元数据与边界

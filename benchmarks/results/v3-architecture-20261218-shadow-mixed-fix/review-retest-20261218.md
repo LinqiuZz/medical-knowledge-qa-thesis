@@ -1,5 +1,7 @@
 # PR #23 独立复核复测（混合排除严格校验修正后）
 
+> 本文是 `0ebc70a`/`374` 测试当轮的原记录。后续 Round 4 #12 召回账本修正（`16eb6bc`，375 测试）见 [测试记录](../../../docs/ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md) 与 [Round 4 v3 复测](../v3-architecture-20261218-trial-ledger-fix/report.md)。
+
 2026-12-18，代码提交 [`0ebc70a`](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/commit/0ebc70a5474f69df36c0eeceb90e387a14a9dc23)。本文件补记上一轮 [7fc4c93 复核修复复测](../v3-architecture-20261218-shadow-fix/review-retest-20261218.md) 之后发现并修复的混合排除句问题；前一份报告保留原记录，不覆盖。这里只保存脱敏聚合计数与已公开的契约反例，不含逐题输入、回答、引用或数据库逐行内容。
 
 ## 新发现与修复
