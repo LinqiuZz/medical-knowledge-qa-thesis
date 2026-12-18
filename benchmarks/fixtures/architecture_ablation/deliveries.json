@@ -1,0 +1,112 @@
+{
+  "schema": "architecture-ablation-deliveries-v1",
+  "as_of": "2026-12-18",
+  "note": "Filled 2026-12-18 from the implemented #6-#13 acceptance records; public-safe, no question text, gold or private receipts.",
+  "tickets": [
+    {
+      "issue": 6,
+      "title": "整理可复现的 R2 基线，固定安全分流和离线回归",
+      "delivery_version": "2026-12-18 worktree (1b3ecaa + R2): docs/R2-BASELINE.md, tests/test_r2_baseline.py; v3 回归复跑 benchmarks/results/v3-architecture-20261218/report.md",
+      "unverified": [
+        "E2 96 题四臂评测未重跑（本轮只做 v3 历史回归）",
+        "公开 CI 未运行"
+      ],
+      "rollback_switch": "默认问答路径与安全分流不变；R2 清单只做文档/测试",
+      "remaining_risk": [
+        "R2 实现与评测仍在本地工作树，尚未提交到 GitHub"
+      ]
+    },
+    {
+      "issue": 7,
+      "title": "统一问题理解与检索目标，保留主语、排除项和指代来源",
+      "delivery_version": "app/plan_contract.py（独立契约，默认未接入 workflow）",
+      "unverified": [
+        "未接入 workflow/parse 默认路径",
+        "未在 R2 全量题上做配对回退数字"
+      ],
+      "rollback_switch": "调用方继续使用原 planning/entity_roles；新契约为独立模块，默认不启用",
+      "remaining_risk": [
+        "规则式有限语法，非完整中文解析；未接入前不能算端到端收益"
+      ]
+    },
+    {
+      "issue": 8,
+      "title": "拆分候选召回与证据资格，校验主语、属性和限定条件",
+      "delivery_version": "app/qualification.py（独立资格接口，默认未接入 retrieval）",
+      "unverified": [
+        "未接入 retrieval/retrieve 默认过滤",
+        "未做固定规划下的离线配对回放损失表"
+      ],
+      "rollback_switch": "默认继续用原 properties/retrieval 过滤；新资格接口独立调用",
+      "remaining_risk": [
+        "规则偏保守，可能误拒或增至 semantic_uncertain；无模型放大"
+      ]
+    },
+    {
+      "issue": 9,
+      "title": "统一模型调用预算、去重与脱敏追踪",
+      "delivery_version": "app/model_budget.py + gateway.post Ledger 分支 + workflow HEARTQA_MODEL_LEDGER=1 开关",
+      "unverified": [
+        "gateway.stream/Lingshu 未接 Ledger",
+        "仅模拟故障，未在真实付费流量验证"
+      ],
+      "rollback_switch": "不设 HEARTQA_MODEL_LEDGER 时 gateway.post/workflow 走原路径",
+      "remaining_risk": [
+        "逐用户隔离需调用方显式绑定 user token；流式生成未记账"
+      ]
+    },
+    {
+      "issue": 10,
+      "title": "离线校准 JEV 角色、澄清和回指置信度",
+      "delivery_version": "benchmarks/jev_calibration.py（离线校准，默认 0.80 策略未改）",
+      "unverified": [
+        "未在真实留出回执验证；仅合成夹具",
+        "未切换生产阈值"
+      ],
+      "rollback_switch": "默认只做离线回放；推荐不变时保持原整题 0.80 策略",
+      "remaining_risk": [
+        "holdout_validated 由调用方声明，模块不能证明数据独立"
+      ]
+    },
+    {
+      "issue": 11,
+      "title": "把 JEV 证据复核下放到子问，校验直接引用与支撑路径",
+      "delivery_version": "app/subquestion_review.py（独立子问复核组件，默认未接入 workflow/qa）",
+      "unverified": [
+        "未接入 workflow/qa 默认路径与真实 SSE 端点",
+        "端到端开/关对照未跑"
+      ],
+      "rollback_switch": "enabled=False 时 legacy pass-through，与固定基线等价",
+      "remaining_risk": [
+        "调用方须提供路径/候选 schema；纯函数，无网络客户端"
+      ]
+    },
+    {
+      "issue": 12,
+      "title": "独立优化 RAG、图谱与 SAG2 的多跳候选召回",
+      "delivery_version": "benchmarks/multihop_ablation.py + app/recall.py trace.recall_ledger; v3 回归复跑已确认链题 25/25",
+      "unverified": [
+        "无新实跑四臂成绩（本轮 v3 回归只验证历史链题 25/25）",
+        "未在当前环境重跑同预算四臂"
+      ],
+      "rollback_switch": "仅新增 trace 字段；原召回路径与开关默认不变，降级单列不计原臂成功",
+      "remaining_risk": [
+        "结构审计不判计划语义；fusion 账本仅计数"
+      ]
+    },
+    {
+      "issue": 13,
+      "title": "扩充中文专业证据，统一来源版本、图谱关系与索引发布",
+      "delivery_version": "app/source_contract.py + store/publication/vector_index 增量（来源契约 opt-in）",
+      "unverified": [
+        "无 HTTP/UI 治理入口",
+        "无真实 Neo4j 回滚测试；回滚后需重建向量索引",
+        "未新增中文专业语料"
+      ],
+      "rollback_switch": "无契约旧来源保持原逻辑；新语料独立版本，可 publication.rollback 回退",
+      "remaining_risk": [
+        "治理为 opt-in，不追溯已发布来源；回滚不自动重建向量索引"
+      ]
+    }
+  ]
+}

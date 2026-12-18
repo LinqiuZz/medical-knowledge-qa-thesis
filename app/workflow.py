@@ -2,6 +2,7 @@
 
 import os
 import re
+from contextlib import nullcontext
 from dataclasses import dataclass
 from time import perf_counter
 from typing import TypedDict
@@ -16,6 +17,7 @@ from . import (
     chain,
     entity_roles,
     jev,
+    model_budget,
     observability,
     qa,
     references,
@@ -311,14 +313,25 @@ def prepare(s: State, runtime: Runtime[Services]):
 
 
 def retrieve(s: State, runtime: Runtime[Services]):
-    return {
-        "result": qa._answer_one(
-            s["current"],
-            runtime.context.recall,
-            reviewer=runtime.context.reviewer,
-            compound=len(s["units"]) > 1,
-        )
-    }
+    with _bind_subquestion(s["current"], len(s.get("parts", []))):
+        return {
+            "result": qa._answer_one(
+                s["current"],
+                runtime.context.recall,
+                reviewer=runtime.context.reviewer,
+                compound=len(s["units"]) > 1,
+            )
+        }
+
+
+def _bind_subquestion(current, index):
+    """Scope one subquestion so equal payloads across subquestions never reuse."""
+    ledger = model_budget.current()
+    if ledger is None:
+        return nullcontext()
+    return ledger.bind(
+        subquestion={"index": index, "text": current.question}
+    )
 
 
 def next_retrieval(s: State):
@@ -351,12 +364,13 @@ def retry(s: State, runtime: Runtime[Services]):
         update={"mode": other, "decision": "jev" if jev else "local"}
     )
     try:
-        candidate = qa._answer_one(
-            second,
-            runtime.context.recall,
-            reviewer=runtime.context.reviewer,
-            compound=len(s["units"]) > 1,
-        )
+        with _bind_subquestion(s["current"], len(s.get("parts", []))):
+            candidate = qa._answer_one(
+                second,
+                runtime.context.recall,
+                reviewer=runtime.context.reviewer,
+                compound=len(s["units"]) > 1,
+            )
     except HTTPException as exc:
         if other not in {"sag", "hybrid"} or not isinstance(
             exc.__cause__, GraphUnavailable
@@ -484,6 +498,21 @@ class UnboundReference(ValueError):
 
 
 def answer(q, recall: Recall, observer=None, *, offline_plan=None):
+    with model_budget.answer_ledger(q) as ledger:
+        if ledger is not None:
+            guard = boundary(q.question)
+            if guard and guard[0] in {"urgent", "clinical"}:
+                ledger.block("safety_blocked")
+                ledger.record_refusal("safety_blocked")
+        result = _answer(q, recall, observer, offline_plan=offline_plan)
+        if ledger is not None:
+            result["trace"]["model_budget"] = ledger.snapshot()
+    if ledger is not None:
+        ledger.attach(observer)
+    return result
+
+
+def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
     start = perf_counter()
     references = None
     attachment_meta = {}

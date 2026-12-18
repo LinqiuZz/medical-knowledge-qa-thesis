@@ -14,6 +14,7 @@ from . import chain, rerank, sag2, store, vector_index
 from .decision import decide_rerank, route
 from .graph import GraphUnavailable, KnowledgeGraph
 from .planning import Gap
+from .recall_ledger import build_recall_ledger
 from .terms import norm
 
 
@@ -246,6 +247,9 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             q, ids, intent, evidence, lexical, graphrows, recall.graph
         )
         trace["retrieval_ms"] = round((perf_counter() - retrieval_start) * 1000, 3)
+        trace["recall_ledger"] = build_recall_ledger(
+            trace, requested=q.mode, budget=budget
+        )
         if candidates is None:
             return Gap("clarify", "请补充具体的检查或术语名称。")
         return Candidates(
@@ -328,4 +332,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
         }
     candidates = [evidence[pid] for pid in candidates if pid in evidence]
     trace["retrieval_ms"] = round((perf_counter() - retrieval_start) * 1000, 3)
+    trace["recall_ledger"] = build_recall_ledger(
+        trace, requested=q.mode, budget=budget
+    )
     return Candidates(candidates, ranking, paths)
