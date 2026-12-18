@@ -1,6 +1,6 @@
 import json
 import re
-from contextlib import nullcontext
+from contextlib import closing, nullcontext
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -49,20 +49,21 @@ def _with_ledger(events, ledger, *, binding=None):
     next() runs inside a fresh same-context scope instead.
     """
     if ledger is None:
-        yield from events
+        with closing(events):
+            yield from events
         return
-    iterator = iter(events)
-    while True:
-        with model_budget.ledger_scope(ledger):
-            try:
-                if binding:
-                    with ledger.bind(**binding):
+    with closing(events) as iterator:
+        while True:
+            with model_budget.ledger_scope(ledger):
+                try:
+                    if binding:
+                        with ledger.bind(**binding):
+                            event = next(iterator)
+                    else:
                         event = next(iterator)
-                else:
-                    event = next(iterator)
-            except StopIteration:
-                return
-        yield event
+                except StopIteration:
+                    return
+            yield event
 
 
 def _events(q, graph, actor, choices, trace_metadata=None):
@@ -80,12 +81,15 @@ def _events(q, graph, actor, choices, trace_metadata=None):
             with identity:
                 result = answer(q, Recall(graph), observer=span)
         try:
-            for event in _with_ledger(
-                lingshu.generate(q, result),
-                ledger,
-                binding={"user": actor.name if actor else None},
-            ):
-                yield event
+            with closing(
+                _with_ledger(
+                    lingshu.generate(q, result),
+                    ledger,
+                    binding={"user": actor.name if actor else None},
+                )
+            ) as stream_events:
+                for event in stream_events:
+                    yield event
         finally:
             if ledger is not None:
                 result.setdefault("trace", {})["model_budget"] = ledger.snapshot()
@@ -101,9 +105,12 @@ def qa(q: Question, request: Request, actor: auth.OptionalActor):
     """默认 auto + jev。设置 decision=local、semantic=false、generator=extract 使用本地问答。"""
     q, choices = _prepare(q, actor)
     trace_metadata = _trace_metadata(request)
-    for event in _events(q, request.app.state.graph, actor, choices, trace_metadata):
-        if event["type"] == "result":
-            return event["data"]
+    with closing(
+        _events(q, request.app.state.graph, actor, choices, trace_metadata)
+    ) as stream_events:
+        for event in stream_events:
+            if event["type"] == "result":
+                return event["data"]
     raise HTTPException(503, "问答未完成")
 
 
@@ -118,10 +125,11 @@ def stream(q: Question, request: Request, actor: auth.OptionalActor):
 
     def send():
         try:
-            for event in _events(
-                q, request.app.state.graph, actor, choices, trace_metadata
-            ):
-                yield encode(event)
+            with closing(
+                _events(q, request.app.state.graph, actor, choices, trace_metadata)
+            ) as stream_events:
+                for event in stream_events:
+                    yield encode(event)
         except HTTPException as exc:
             yield encode(
                 {
@@ -180,8 +188,9 @@ def compare(
                 with observability.trace(trace_metadata) as span:
                     item = answer(item_q, recall, observer=span)
                     if q.generator == "lingshu":
-                        for _ in lingshu.generate(q, item):
-                            pass
+                        with closing(lingshu.generate(q, item)) as stream_events:
+                            for _ in stream_events:
+                                pass
                     if ledger is not None:
                         item.setdefault("trace", {})["model_budget"] = ledger.snapshot()
                         ledger.attach(span)

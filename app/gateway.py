@@ -1,13 +1,16 @@
 """Bounded HTTP transport for the four hosted models. Never retain payloads or keys."""
 
+import ipaddress
 import math
 import os
+import re
 import threading
 import time
 from collections import Counter, OrderedDict
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
+from urllib.parse import urlparse
 
 import httpx
 from fastapi import HTTPException
@@ -44,6 +47,73 @@ def setting(name, default, minimum=1, maximum=100000):
 
 INDEX_RETRIES = 4
 _index_retry = ContextVar("index_retry", default=False)
+_send_guard = ContextVar("gateway_send_guard", default=None)
+
+_HOST_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+
+
+def sanitize_service_label(raw_url: str) -> str:
+    """Return only a validated host (and non-default port), never credentials/path/query."""
+    if not isinstance(raw_url, str) or not raw_url.strip():
+        return "unverified-host"
+    try:
+        parsed = urlparse(raw_url.strip())
+    except ValueError:
+        return "unverified-host"
+    scheme = (parsed.scheme or "").lower()
+    if scheme not in {"http", "https"}:
+        return "unverified-host"
+    hostname = parsed.hostname
+    if not hostname:
+        return "unverified-host"
+    try:
+        port = parsed.port
+    except ValueError:
+        return "unverified-host"
+    if port is not None and not (1 <= port <= 65535):
+        return "unverified-host"
+    host = hostname.lower()
+    try:
+        ip = ipaddress.ip_address(host)
+        host_display = f"[{ip.compressed}]" if ip.version == 6 else ip.compressed
+    except ValueError:
+        labels = host.rstrip(".").split(".")
+        if len(host) > 253 or not labels or not all(_HOST_LABEL.fullmatch(part) for part in labels):
+            return "unverified-host"
+        host_display = ".".join(labels)
+    default_port = 80 if scheme == "http" else 443
+    display = (
+        f"{host_display}:{port}"
+        if port is not None and port != default_port
+        else host_display
+    )
+    if host == "api.moark.com" or host.endswith(".moark.com"):
+        return f"Moark ({display})"
+    return display
+
+
+@contextmanager
+def send_guard(check):
+    """Install a pre-send authorization/cancellation check for outbound calls."""
+    previous = _send_guard.get()
+
+    def combined():
+        if previous is not None:
+            previous()
+        if check is not None:
+            check()
+
+    marker = _send_guard.set(combined)
+    try:
+        yield
+    finally:
+        _send_guard.reset(marker)
+
+
+def check_send_guard():
+    guard = _send_guard.get()
+    if guard is not None:
+        guard()
 
 
 @contextmanager
@@ -125,11 +195,13 @@ class Gateway:
     @contextmanager
     def attempt(self, provider, *, retry=False, before_send=None):
         counts = self.stats[provider]
+        check_send_guard()
         if not self.slots.acquire(timeout=1):
             with self.lock:
                 counts["busy"] += 1
             raise httpx.PoolTimeout("Model gateway busy")
         try:
+            check_send_guard()
             if before_send is not None:
                 before_send()
             scope = budget.get()
@@ -203,6 +275,9 @@ def _options(provider, timeout=None, max_seconds=None):
 
 def _abandon_reason(exc):
     """Stable, content-free stop reason for a failure before any send."""
+    custom = getattr(exc, "abandon_reason", None)
+    if isinstance(custom, str) and custom:
+        return custom
     if isinstance(exc, model_budget.ModelCallStopped):
         return exc.reason
     if isinstance(exc, httpx.PoolTimeout):
@@ -213,6 +288,7 @@ def _abandon_reason(exc):
 
 
 def post(provider, url, *, client=None, timeout=None, **options):
+    check_send_guard()
     options["timeout"] = _options(provider, timeout)
     ledger = model_budget.current()
     if ledger is not None:
@@ -220,11 +296,13 @@ def post(provider, url, *, client=None, timeout=None, **options):
         key = ledger.http_request_key(provider=provider, url=url, payload=payload)
         model = payload.get("model") if isinstance(payload, dict) else None
         with ledger.serialized(key):
+            check_send_guard()
             admission = ledger.admit(key, provider=provider, model=model)
             if admission.reused:
                 return admission.response
 
             def before_send():
+                check_send_guard()
                 remaining = ledger.check_send()
                 if remaining is not None:
                     options["timeout"] = _options(
@@ -237,6 +315,7 @@ def post(provider, url, *, client=None, timeout=None, **options):
                 with transport.attempt(
                     provider, retry=_index_retry.get(), before_send=before_send
                 ) as usage:
+                    check_send_guard()
                     ledger.attempt_started(admission)
                     started = True
                     response = (client or httpx).post(url, **options)
@@ -254,6 +333,7 @@ def post(provider, url, *, client=None, timeout=None, **options):
                     ledger.attempt_failed(admission, exc)
                 raise
     with transport.attempt(provider, retry=_index_retry.get()) as usage:
+        check_send_guard()
         response = (client or httpx).post(url, **options)
         response.raise_for_status()
         body = response.json()
@@ -264,12 +344,14 @@ def post(provider, url, *, client=None, timeout=None, **options):
 
 def stream(provider, url, decode, **options):
     """Never replay a stream after the first emitted token."""
+    check_send_guard()
     options["timeout"] = _options(provider)
     ledger = model_budget.current()
     if ledger is not None:
         yield from _stream_with_ledger(ledger, provider, url, decode, options)
         return
     for attempt in range(POLICIES[provider].retries + 1):
+        check_send_guard()
         started = False
         try:
             with (
@@ -292,6 +374,7 @@ def stream(provider, url, decode, **options):
             ):
                 raise
             time.sleep(1)
+            check_send_guard()
 
 
 def _stream_with_ledger(ledger, provider, url, decode, options):
@@ -302,12 +385,14 @@ def _stream_with_ledger(ledger, provider, url, decode, options):
         provider=provider, url=url, payload=payload, stream=True
     )
     with ledger.serialized(key):
+        check_send_guard()
         admission = ledger.admit(key, provider=provider, model=model)
         if admission.reused:
             yield from admission.response or ()
             return
         collected = []
         for attempt in range(POLICIES[provider].retries + 1):
+            check_send_guard()
             if attempt > 0:
                 ledger.reserve_attempt(admission)
             begun = False
@@ -315,6 +400,7 @@ def _stream_with_ledger(ledger, provider, url, decode, options):
             recorded = False
 
             def before_send():
+                check_send_guard()
                 remaining = ledger.check_send()
                 if remaining is not None:
                     options["timeout"] = _options(provider, max_seconds=remaining)
@@ -323,6 +409,7 @@ def _stream_with_ledger(ledger, provider, url, decode, options):
                 with transport.attempt(
                     provider, retry=attempt > 0, before_send=before_send
                 ) as usage:
+                    check_send_guard()
                     ledger.attempt_started(admission)
                     begun = True
                     with httpx.stream("POST", url, **options) as response:
@@ -354,6 +441,7 @@ def _stream_with_ledger(ledger, provider, url, decode, options):
                 ):
                     raise
                 time.sleep(1)
+                check_send_guard()
             except BaseException as exc:
                 if not begun:
                     ledger.abandon(admission, reason=_abandon_reason(exc))
