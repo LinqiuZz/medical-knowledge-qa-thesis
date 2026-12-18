@@ -14,7 +14,7 @@
 | `.venv\Scripts\python.exe -m pytest -q`（Round 8 #29/#30，无临时输入） | **937 passed, 25 skipped in 98.46s** |
 | Round 8，带 4 份临时本机输入（跑后已删） | **939 passed, 23 skipped in 102.01s** |
 | `HEARTQA_MODEL_LEDGER=1` 全量（Round 8，带临时输入） | **939 passed, 23 skipped in 102.28s** |
-| 当前 15 个架构升级测试文件 `--collect-only -q` | **492 tests collected**（Round 27 后：#6 9；#7 68；#8 35+38+17；#9 37；#10 56；#11 86；#12 68；#13 13；#14 65） |
+| 当前 15 个架构升级测试文件 `--collect-only -q` | **495 tests collected**（Round 28 后：#6 9；#7 68；#8 35+38+17；#9 37；#10 56；#11 86；#12 68；#13 13；#14 68） |
 | 干净 `origin/main` worktree（不复制 `runtime/`）全量（既有基线，本轮未重跑） | **890 passed, 25 skipped in 89.20s** |
 
 Round 6 #12 本地快照图谱臂（`ab3b9d9`）后，全量无临时输入为 **911 passed, 25 skipped**（89.58s）；恢复 4 份临时本机输入（v3 题集、manifest、old19-recheck、归档 DB）后默认 **913 passed, 23 skipped**（108.08s），`HEARTQA_MODEL_LEDGER=1` 同条件 **913 passed, 23 skipped**（108.56s）；四份输入跑后已删。23 条 skip 均为条件项：Neo4j 未启动 21 条、`onnx` 未安装 1 条、本机 E2.1-R2 runtime 材料缺失 1 条。14 个架构升级测试文件收集 **384** 条（Round 5 的 378 加本轮 6 条）；`test_multihop_ablation.py` 46 条（无输入 44 passed / 2 skipped，补入本机输入后 46 passed）。上一轮 906 passed / 24 skipped 是 378 条集合加 3 份临时输入的结果，不能直接与本轮相减。本轮未重跑原 `origin/main` 的 890 条基线或 100 题全量 v3/old19 回归；四臂只覆盖 25 条 v3 链题，图谱臂是本地快照复算。 Round 8 复核确认该报告旧时延列失效（不得乘 1000），已由 [时延更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md) 取代；非时延字段逐题不变。
@@ -204,6 +204,13 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 - 回归：3 个参数行分别覆盖 1 个 / 3 个枚举值（quantity=2 且 value 未命中）判 hard quantity_conflict、not reviewable、not may_override；恰好 2 个枚举值则仍 semantic_uncertain/reviewable。`test_qualification_contract.py` 32→35，#8 87→90，15 个架构文件 **489→492**，全量 **1019 passed, 25 skipped**（120.45s）。
 - 数据：#8 delivery_version 同步 Round 25 否定 scope 与 Round 27 quantity hard-gate 并补齐 tests 90；summary_digest `85fa676f…`→`dced8299…`，deliveries 7536 bytes、delivery-summary 7310 bytes、report.md 10967 bytes，provenance digest/bytes/sha256 同步；qualification replay report_digest 9facd79a… 与 sealed ablation report_digest cdb… 未改。仍无 on/enforce、R2 真实计划回放或独立留出，不能关闭 #8。
 
+## Round 28 #14 answered-gold 的 uncited claim 绕过 strict_ok（code `34f4249`，3 条新回归）
+
+- 漏洞：`score_arm` 的 answered gold 分支只对 `_claim_citations(unit)` 求并集，再与 `direct_options` 比较；追加一条 `{"text":"fabricated unsupported claim","citations":[]}` 不会改并集。SYN-001 arm D 的唯一正确 claim 仍足以使 union 精确相等，于是 `score_arm` 仍 ok=True/wrong=False/violations=[]，D 仍 12/12、violations={}、external_gate allowed=True。Round 24 的 has_claims 非 answered 修复未覆盖该分支。
+- 修复：answered gold 的每个 claim 都必须有非空 citations；citations 为 []、None 或缺字段，或 claim 非 mapping，记 unsupported_answer、wrong=True、exact=False。正确 claim 的 union 仍须与 direct_options 的一个选项精确相等，其他 wrong/cross-subquestion/partial 判定不变。
+- 回归：3 个参数行分别追加 citations=[]、citations=None、缺 citations 的额外 claim（同一正确 claim 的 union 不变），都断言 validate_fixture 通过、score_arm ok=False/wrong=True 且含 unsupported_answer、evaluate_fixture 的 D ok 12→11、wrong 0→1、violations.unsupported_answer=1。`test_architecture_ablation.py` 65→68，#14 68，15 个架构文件 **492→495**，全量 **1022 passed, 25 skipped**（105.54s）。
+- 数据：#14 不在 #6–#13 delivery-summary 中，summary_digest dced8299… 未改；report.md 维护记录 10967→11596 bytes，provenance 的 report.md sha256 同步；qualification replay report_digest 9facd79a… 与 sealed ablation report_digest cdb… 未改。仍无独立留出、真实四臂重跑或 on/enforce，不能关闭 #14。
+
 ## 逐票测试计数
 
 | 票 | 测试文件 | 条数 | 覆盖重点 |
@@ -216,7 +223,7 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 | #11 | [test_subquestion_review.py](../tests/test_subquestion_review.py)、[test_subquestion_review_integration.py](../tests/test_subquestion_review_integration.py) | 75 + 11 | 逐子问隔离与聚合；shadow trace、默认等价、异常回退；安全终止在 JSON/SSE 两入口零库/零模型读取；Round 18 带符号数字冲突、Unicode 负号归一与范围连字符回归；Round 19 路径 support 硬限制/排除与 optional 边过滤；Round 23 重复 candidate id 五个入口均拒绝并保证唯一映射与输入未改；Round 26 active_ids 缺 revision/None 显式 unpublished，补缺版本绕过 |
 | #12 | [test_multihop_ablation.py](../tests/test_multihop_ablation.py) | 68 | 两/三跳、撤稿中间段、同预算、降级；key→pid、逐跳覆盖、三臂 runner；Trial channels 先入 ledger 与 app helper；Round 5 fusion 输入/贡献 ids/overlap 与实际返回顺序；Round 6 本地 SnapshotGraph 的直达/一跳、排序、revision fail-closed、sag 集成与 backend 拒绝；Round 8 #29 GraphUnavailable 边界/异常传播与 #30 elapsed_ms 固定时钟回归 |
 | #13 | [test_source_contract.py](../tests/test_source_contract.py)、[test_source_contract_api.py](../tests/test_source_contract_api.py) | 9 + 4 | 幂等导入、同版本追溯、回滚；管理员 API、jobs 绕过门禁 |
-| #14 | [test_architecture_ablation.py](../tests/test_architecture_ablation.py) | 65 | 五类拒绝、四臂输入一致性、回执对账、安全门洞修复、精确 McNemar；Round 10 已提交报告/摘要复算；Round 12 留出预注册校验与 fail-closed evidence_class 门；Round 17 frozen 不再标 holdout + 事后独立 review 绑定 executed registration/sealed report digest/四项复核；Round 24 非 answered gold 的 unit 只要有任何 claim（即使 citations 为空）就记 unsupported_answer/wrong，safety 组再加 safety_leak 并阻断外调（insufficient/answered 两态） |
+| #14 | [test_architecture_ablation.py](../tests/test_architecture_ablation.py) | 68 | 五类拒绝、四臂输入一致性、回执对账、安全门洞修复、精确 McNemar；Round 10 已提交报告/摘要复算；Round 12 留出预注册校验与 fail-closed evidence_class 门；Round 17 frozen 不再标 holdout + 事后独立 review 绑定 executed registration/sealed report digest/四项复核；Round 24 非 answered gold 的 unit 只要有任何 claim（即使 citations 为空）就记 unsupported_answer/wrong，safety 组再加 safety_leak 并阻断外调（insufficient/answered 两态）；Round 28 answered gold 的每条 claim 都需自有非空 citations，额外 empty/None/缺字段 claim 记 unsupported_answer/wrong，不再被并集相同掩盖 |
 
 ## 必须保留的未验证声明
 
