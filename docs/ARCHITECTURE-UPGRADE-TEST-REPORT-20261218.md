@@ -14,7 +14,7 @@
 | `.venv\Scripts\python.exe -m pytest -q`（Round 8 #29/#30，无临时输入） | **937 passed, 25 skipped in 98.46s** |
 | Round 8，带 4 份临时本机输入（跑后已删） | **939 passed, 23 skipped in 102.01s** |
 | `HEARTQA_MODEL_LEDGER=1` 全量（Round 8，带临时输入） | **939 passed, 23 skipped in 102.28s** |
-| 当前 15 个架构升级测试文件 `--collect-only -q` | **445 tests collected**（Round 15 后：#6 9；#7 66；#8 27+38+13；#9 37；#10 56；#11 70；#12 68；#13 13；#14 48） |
+| 当前 15 个架构升级测试文件 `--collect-only -q` | **447 tests collected**（Round 16 后：#6 9；#7 68；#8 27+38+13；#9 37；#10 56；#11 70；#12 68；#13 13；#14 48） |
 | 干净 `origin/main` worktree（不复制 `runtime/`）全量（既有基线，本轮未重跑） | **890 passed, 25 skipped in 89.20s** |
 
 Round 6 #12 本地快照图谱臂（`ab3b9d9`）后，全量无临时输入为 **911 passed, 25 skipped**（89.58s）；恢复 4 份临时本机输入（v3 题集、manifest、old19-recheck、归档 DB）后默认 **913 passed, 23 skipped**（108.08s），`HEARTQA_MODEL_LEDGER=1` 同条件 **913 passed, 23 skipped**（108.56s）；四份输入跑后已删。23 条 skip 均为条件项：Neo4j 未启动 21 条、`onnx` 未安装 1 条、本机 E2.1-R2 runtime 材料缺失 1 条。14 个架构升级测试文件收集 **384** 条（Round 5 的 378 加本轮 6 条）；`test_multihop_ablation.py` 46 条（无输入 44 passed / 2 skipped，补入本机输入后 46 passed）。上一轮 906 passed / 24 skipped 是 378 条集合加 3 份临时输入的结果，不能直接与本轮相减。本轮未重跑原 `origin/main` 的 890 条基线或 100 题全量 v3/old19 回归；四臂只覆盖 25 条 v3 链题，图谱臂是本地快照复算。 Round 8 复核确认该报告旧时延列失效（不得乘 1000），已由 [时延更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md) 取代；非时延字段逐题不变。
@@ -117,12 +117,19 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 - 交付摘要同步：仅刷新 `deliveries.json`/`delivery-summary.json` 的 #9 claim（移除过期的逐 token deadline 未覆盖限制，tests 34→37），summary_digest `29d7e9c5…`→`4a06ec75…`；同步 report.md 与 provenance 的 LF-normalized bytes/sha256（delivery-summary 6814 bytes、deliveries 7040 bytes）。sealed `ablation-report.json`/report_digest `cdb1bf3d…` 未改；`test_architecture_ablation.py` 仍48（增加新 claim 断言）。
 - 仍未验证：没有真实长流或付费流量、全 provider/索引/embedding 覆盖；#9 仍未 on/enforce、默认 traffic/语料版本未切，不能关闭。
 
+## Round 16 #7 prior-state targets 一致性（code `207c0e9`，2 条新回归）
+
+- 漏洞：`validate` 对 eligible `PriorState.targets` 原样信任。同一计划上一子问的 `validated=["AFIB"]` 时，传 `status=answered`、非空 `direct_evidence`、`targets=["SAN"]` 仍会进入 `antecedent_inherited`；`pointer=first` 甚至可从错配 prior 选出一个候选，prior 可变声明可以压过 StageDiff。
+- 修复：在状态、直接证据、pointer、发布目录与排除检查通过后，继承前要求 `prior.targets` 与该 `antecedent` 已算出的 `diffs[antecedent].validated` 完整相等（顺序一致）。不等则拒绝继承并记 `Override(stage=validated, reason=antecedent_state_mismatch, before==after)`；`actual` 不替代 `validated`，状态/direct_evidence 仍只能由调用方声明。
+- 回归：`test_plan_contract.py` 46→48：普通回指错配 blocked；`pointer=first` 也不能从错配 prior 中选取唯一候选。既有合法继承、`antecedent_ambiguous`/`not_published` 优先级与 shadow adapter 20 条仍通过；15 个架构测试文件收集 **447** 条；无临时输入全量 **974 passed, 25 skipped**（77.64s）。
+- 仍未做 enforce、R2 全量配对回退或新盲测；只修计划合同内的 prior 一致性，不证明真实回答状态。不能关闭 #7。
+
 ## 逐票测试计数
 
 | 票 | 测试文件 | 条数 | 覆盖重点 |
 |---|---|---:|---|
 | #6 | [test_r2_baseline.py](../tests/test_r2_baseline.py) | 9 | 无密钥普通/流式问答、四类安全题零检索/零外调、历史叙述不误拦 |
-| #7 | [test_plan_contract.py](../tests/test_plan_contract.py)、[test_plan_contract_adapter.py](../tests/test_plan_contract_adapter.py) | 46 + 20 | 跨度、前后置背景、排除、回指；shadow 对齐/默认等价/异常回退；属性排除与整实体排除对照 |
+| #7 | [test_plan_contract.py](../tests/test_plan_contract.py)、[test_plan_contract_adapter.py](../tests/test_plan_contract_adapter.py) | 48 + 20 | 跨度、前后置背景、排除、回指；shadow 对齐/默认等价/异常回退；属性排除与整实体排除对照；Round 16 prior.targets 与 validated 一致性拒绝错配继承 |
 | #8 | [test_qualification_contract.py](../tests/test_qualification_contract.py)、[test_qualification_adapter.py](../tests/test_qualification_adapter.py)、[test_qualification_replay.py](../tests/test_qualification_replay.py) | 27 + 38 + 13 | 谓词/数量/否定/多父级/下架；保守映射、shadow 不改变结果；Round 11 离线固定计划配对回放 |
 | #9 | [test_model_budget.py](../tests/test_model_budget.py) | 37 | 六分账、去重、停止策略；API 流式 ledger、共享预算、no_receipt、缺钥 refusal；Round 7 流式 402 stop/resume、429 Retry-After 冷却、ConnectTimeout 重试与 ReadTimeout no_receipt；Round 15 逐 token/成功收尾前总 deadline 检查与 deadline_exceeded 停止 |
 | #10 | [test_jev_calibration.py](../tests/test_jev_calibration.py)、[test_jev_calibration_e2.py](../tests/test_jev_calibration_e2.py) | 47 + 9 | 三类阈值、三阶段分母、门禁、禁网回放；74 条开发集 converter |

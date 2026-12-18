@@ -157,3 +157,5 @@ GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1]
 更新：Round 14（code `b3019ab`）对照代码纠正了留出协议对请求身份的过度声明：当前离线 payload base 只有 model/template/params/corpus/item/stage，evidence 再加 plan_digest/有序 candidates，不含独立 user identity/subquestion_id/model_version；未来真实外调用前须扩层并验证。测试补字段集断言，函数数仍48，15 文件442，全量969 passed/25 skipped（118.65s）。仍无真实 holdout，不能关闭 #14。
 
 更新：Round 15（code `82481ea`）补齐 #9 流式总 deadline：Ledger.check_stream_deadline() 在每个 decoded token 前与 attempt_succeeded 前用注入 clock 检查，到期 attempt_failed 记 deadline_exceeded/stop、不重试不记成功；Lingshu fallback 不再泛化为 connection。test_model_budget.py 34→37，15 文件 442→445，全量 972 passed/25 skipped（86.49s）；#9 delivery summary 同步刷新，summary_digest 4a06ec75…，sealed report_digest 未改。仍无真实长流/付费流量/全 provider 覆盖，不能关闭 #9。
+
+更新：Round 16（code `207c0e9`）#7 增加 prior-state/StageDiff 一致性门：eligible PriorState.targets 必须等于该 antecedent 的 validated，否则拒绝继承并记 antecedent_state_mismatch；补2条错配回归（含 pointer=first），test_plan_contract.py 46→48，15文件447，全量974 passed/25 skipped（77.64s）。仍无 enforce 或 R2 配对回退，不能关闭 #7。
