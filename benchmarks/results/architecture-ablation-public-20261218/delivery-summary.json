@@ -57,7 +57,7 @@
     {
       "issue": 10,
       "title": "离线校准 JEV 角色、澄清和回指置信度",
-      "delivery_version": "benchmarks/jev_calibration.py + jev_calibration_e2.py; 74 条 E2 开发错题、95 unit；evidence_class=development_post_hoc，tests 56.",
+      "delivery_version": "benchmarks/jev_calibration.py + jev_calibration_e2.py; 74 条 E2 开发错题、95 unit；evidence_class=development_post_hoc，Round 31 malformed extra answer-key prefixes (unitX/roleX_0/refZ) fall back invalid_structure instead of raising ValueError; tests 59.",
       "unverified": [
         "独立留出集未验证；仅 development_post_hoc 的 74 条 E2 开发集",
         "未切换生产阈值（默认 0.80 未改），未取得下游 candidate actual outcomes"
@@ -82,7 +82,7 @@
     {
       "issue": 12,
       "title": "独立优化 RAG、图谱与 SAG2 的多跳候选召回",
-      "delivery_version": "Round 6 ab3b9d9 本地 SnapshotGraph 四臂 + Round 8 8a0a2f2 (#29/#30 修复) + 更正证据; test_multihop_ablation.py 68 条.",
+      "delivery_version": "Round 6 ab3b9d9 本地 SnapshotGraph 四臂 + Round 8 8a0a2f2 (#29/#30 修复) + 更正证据; test_multihop_ablation.py Round 31 semantic=True hybrid/fusion 把仅由向量命中的候选归到 vector（不误记 lexical），并让 recall ledger fusion 标 vector 来源；69 条.",
       "unverified": [
         "无真实 Neo4j 验证（graph 是 local_snapshot 本地复算，非 live_neo4j）",
         "未新增冻结多跳题集或独立盲测；旧 Round 6 时延列已作废"
@@ -95,7 +95,7 @@
     {
       "issue": 13,
       "title": "扩充中文专业证据，统一来源版本、图谱关系与索引发布",
-      "delivery_version": "app/source_contract.py + admin source-contract API (preflight/register/review/import/rollback) + store/publication/vector_index; tests 13.",
+      "delivery_version": "app/source_contract.py + admin source-contract API (preflight/register/review/import/rollback) + store/publication/vector_index; Round 31 a duplicated source in one batch rejects all its versions before publication; tests 15.",
       "unverified": [
         "未新增中文专业语料；无 UI/provenance HTTP；无真实 Neo4j 回滚测试",
         "旧来源不强制契约（opt-in）；回滚后不自动重建向量索引"
@@ -106,5 +106,5 @@
       ]
     }
   ],
-  "summary_digest": "71ad7a9464b168b69b8771a261fd6ded209978d57a1ef023ad28024d2e4fde2c"
+  "summary_digest": "c5d46d5b94301fe501de83d4871884ed89179e8f591db32c4d8edbd06807374b"
 }

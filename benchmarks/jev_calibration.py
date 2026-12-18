@@ -269,12 +269,18 @@ def _mention_tuple(mention):
 
 
 def _unit_of_key(key):
-    if key.startswith("role"):
-        return int(key[4:].split("_", 1)[0])
-    if key.startswith("unit"):
-        return int(key[4:])
-    if key.startswith("ref"):
-        return int(key[3:])
+    try:
+        if key.startswith("role"):
+            return int(key[4:].split("_", 1)[0])
+        if key.startswith("unit"):
+            return int(key[4:])
+        if key.startswith("ref"):
+            return int(key[3:])
+    except ValueError:
+        # This value is diagnostic context for an unexpected answer key.  A
+        # malformed prefix must be reported as invalid_structure, not crash the
+        # decoder before err() can record it.
+        return None
     return None
 
 

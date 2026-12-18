@@ -401,6 +401,9 @@ def test_three_stage_report_and_measured_actual_targets():
         (lambda s: s["receipt"]["answers"]["role0_0"].__setitem__("confidence", -0.01), "invalid_confidence"),
         (lambda s: s["receipt"]["answers"]["role0_0"].__setitem__("confidence", 1.01), "invalid_confidence"),
         (lambda s: s["receipt"]["answers"]["role0_0"].pop("confidence"), "missing_field"),
+        (lambda s: s["receipt"]["answers"].__setitem__("unitX", {"type": "choice", "choice": "resolve", "confidence": 0.99}), "invalid_structure"),
+        (lambda s: s["receipt"]["answers"].__setitem__("roleX_0", {"type": "choice", "choice": "target", "confidence": 0.99}), "invalid_structure"),
+        (lambda s: s["receipt"]["answers"].__setitem__("refZ", {"type": "choice", "choice": "none", "confidence": 0.99}), "invalid_structure"),
     ],
 )
 def test_hard_reject_structural_bad_receipt_even_with_zero_thresholds(mutate, reason):

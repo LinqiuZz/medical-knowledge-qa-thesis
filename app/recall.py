@@ -296,11 +296,26 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             "graph": len(graphrows),
             "shared": len(set(original_lexical) & {r["id"] for r in graphrows}),
         }
+        fusion_inputs = {"lexical": list(lexical), "graph": [r["id"] for r in graphrows]}
+        if vector_hits:
+            chain_trace = trace.get("context_chain") or {}
+            non_vector = {
+                *original_lexical,
+                *(chain_trace.get("target_hits") or []),
+                *(chain_trace.get("support") or []),
+                *(trace.get("focus_definition") or []),
+            }
+            # ``lexical`` was merged with vector hits above.  Attribute a hit
+            # only contributed by vector to that channel rather than calling it
+            # lexical; an id present in both channels keeps both contributors.
+            vector_only = set(vector_hits) - non_vector
+            fusion_inputs = {
+                "lexical": [pid for pid in lexical if pid not in vector_only],
+                "vector": list(vector_hits),
+                "graph": [r["id"] for r in graphrows],
+            }
         trace["fusion"].update(
-            fusion_provenance(
-                {"lexical": list(lexical), "graph": [r["id"] for r in graphrows]},
-                candidates,
-            )
+            fusion_provenance(fusion_inputs, candidates)
         )
     policy = q.rerank
     if policy is None:

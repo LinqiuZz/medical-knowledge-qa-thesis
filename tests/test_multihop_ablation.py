@@ -875,6 +875,65 @@ def test_trial_rerank_keeps_rrf_ids_separate_from_final_order():
     assert cards
 
 
+def test_production_fusion_attributes_vector_only_hits_to_vector(monkeypatch):
+    from app import vector_index, workflow
+    from app.models import Question
+    from app.recall import Recall
+    from benchmarks.retrieval import frozen, frozen_database
+
+    class StubGraph:
+        def retrieve(self, ids, articles, budget):
+            return []
+
+    with frozen_database() as (_articles, cards):
+        cases = frozen()
+        probe = workflow.answer(
+            Question(
+                question=cases[0]["question"],
+                decision="local",
+                mode="rag",
+                generator="extract",
+                semantic=False,
+                rerank=False,
+                save_history=False,
+                candidate_limit=4,
+            ),
+            Recall(None),
+        )
+        bm25 = probe["trace"]["retrieved_by"]["bm25"]
+        vector_id = next(pid for pid in cards if pid not in set(bm25))
+        meta = {"status": "ready", "indexed": len(cards), "total": len(cards)}
+        monkeypatch.setattr(
+            vector_index, "search", lambda text, evidence, budget: ([vector_id], meta)
+        )
+        result = workflow.answer(
+            Question(
+                question=cases[0]["question"],
+                decision="local",
+                mode="fusion",
+                generator="extract",
+                semantic=True,
+                rerank=False,
+                save_history=False,
+                candidate_limit=4,
+            ),
+            Recall(StubGraph()),
+        )
+    trace = result["trace"]
+    fusion = trace["fusion"]
+    assert trace["retrieved_by"]["vector"] == [vector_id]
+    assert vector_id not in trace["retrieved_by"]["bm25"]
+    assert vector_id in trace["final_candidates"]
+    assert fusion["inputs"]["vector"] == [vector_id]
+    assert vector_id not in fusion["inputs"]["lexical"]
+    assert fusion["contributors"][vector_id] == ["vector"]
+    assert fusion["contributor_ids"]["vector"] == [vector_id]
+    assert vector_id not in fusion["contributor_ids"]["lexical"]
+    ledger = trace["recall_ledger"]
+    entry = next(entry for entry in ledger["entries"] if entry["stage"] == "fusion")
+    assert entry["sources"] == ["lexical", "vector", "graph"]
+    assert entry["detail"]["contributor_ids"] == fusion["contributor_ids"]
+    assert entry["detail"]["inputs"] == fusion["inputs"]
 def _snapshot_article(source, passages):
     from app.models import Article
 

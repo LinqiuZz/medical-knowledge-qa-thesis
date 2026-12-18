@@ -14,9 +14,9 @@
     },
     "deliveries": {
       "path": "benchmarks/fixtures/architecture_ablation/deliveries.json",
-      "bytes": 7755,
-      "sha256": "bb7c767d9df83dba1bdf6c3d0b221db098d327ffeaa23a385752ab98b3b33629",
-      "summary_digest": "71ad7a9464b168b69b8771a261fd6ded209978d57a1ef023ad28024d2e4fde2c"
+      "bytes": 8121,
+      "sha256": "3f417b260acc9ccff42eb10c0b71ee5863f6a897cd3ca9102ca051da985d9a98",
+      "summary_digest": "c5d46d5b94301fe501de83d4871884ed89179e8f591db32c4d8edbd06807374b"
     }
   },
   "artifacts": {
@@ -26,17 +26,17 @@
       "report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7"
     },
     "delivery-summary.json": {
-      "bytes": 7529,
-      "sha256": "ab5b14612063a813d6e74280e0d3c115b0c6d59dc0c0506dbcccd12809a04842",
-      "summary_digest": "71ad7a9464b168b69b8771a261fd6ded209978d57a1ef023ad28024d2e4fde2c"
+      "bytes": 7895,
+      "sha256": "47fb2d63c50c0389fb4ec28de1254ffe0033acf1d6419f5756d5b693fa0bfa53",
+      "summary_digest": "c5d46d5b94301fe501de83d4871884ed89179e8f591db32c4d8edbd06807374b"
     },
     "timings.json": {
       "bytes": 1619,
       "sha256": "8238598bcaa2c35bd5d6df59ba37922101ed843aa05aa35702ab6a78e28f093a"
     },
     "report.md": {
-      "bytes": 13340,
-      "sha256": "f41c7a3f9527f3f4dda47cb813fef67cbcc53006298ef593ab72d08b466652dd"
+      "bytes": 15123,
+      "sha256": "d03347db15e108c186258c45741f1dbfc46e0854201f3dcc89286d3addb1f2f3"
     }
   },
   "supersedes": {
@@ -59,7 +59,9 @@
     "round27_delivery_summary_digest": "dced8299b00bb0c59357840d044fd9b757489e7fe7c67de3782759e39156d2fa",
     "round29_reason": "Round 29 fixes #9 buffered gateway.post recording success after the total deadline; #9 delivery tests 37→39 and text now records the post-response JSON deadline check; sealed ablation report unchanged.",
     "round29_delivery_summary_digest": "c61ce16aeb5c630c1c2cc4fe524b25221fb32ca6a8861709b803dd47672b4056",
-    "round30_reason": "Round 30 makes #9 invalid numeric max-attempts/deadline and invalid traffic env values fail closed instead of silently disabling limits or coercing to online; #9 delivery tests 39→44; sealed ablation report unchanged."
+    "round30_reason": "Round 30 makes #9 invalid numeric max-attempts/deadline and invalid traffic env values fail closed instead of silently disabling limits or coercing to online; #9 delivery tests 39→44; sealed ablation report unchanged.",
+    "round30_delivery_summary_digest": "71ad7a9464b168b69b8771a261fd6ded209978d57a1ef023ad28024d2e4fde2c",
+    "round31_reason": "Round 31 fixes #10 malformed extra answer-key prefixes crashing decode_receipt instead of invalid_structure fallback, #12 semantic production fusion mislabelling vector-only hits as lexical, and #13 duplicate source batch partially publishing first version; #10 tests 56→59, #12 68→69, #13 13→15; sealed ablation report unchanged."
   },
   "measurement": {
     "python_version": "3.12.7",
