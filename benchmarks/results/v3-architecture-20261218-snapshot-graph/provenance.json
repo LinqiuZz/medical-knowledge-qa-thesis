@@ -1,0 +1,219 @@
+{
+  "schema": "architecture-upgrade-v3-four-arm-snapshot-provenance-v1",
+  "result_kind": "historical_development_set_local_four_arm_ablation",
+  "formal_public_benchmark": false,
+  "run_local_start": "2026-12-18T17:17:25+08:00",
+  "run_local_end": "2026-12-18T17:17:32+08:00",
+  "timezone": "Asia/Shanghai",
+  "code_commit": "ab3b9d967e577807fcdd6266d812fedfab525598",
+  "branch": "codex/architecture-upgrade-20261218",
+  "worktree": "runtime/arch-work",
+  "executor": "local DeepSeek Harness coding agent",
+  "command": "python -m benchmarks.multihop_runner --source-db E:/毕设/runtime/backups/knowledge-20261216T015547Z-a01e1e9e.sqlite3 --graph-backend snapshot --output E:/毕设/runtime/round6-four-arm-snapshot.json",
+  "artifact": {
+    "path": "v3-four-arm.json",
+    "bytes": 744936,
+    "sha256": "710753752f075bc583fae5080eb554650c9eef45d08a0580cc935f1af51ae8e9"
+  },
+  "change": "Benchmark-only SnapshotGraph replays current KnowledgeGraph.retrieve semantics from the same frozen Article rows, selected through the explicit graph_backend=snapshot option; the default graph arm remains unverified without Neo4j and this is not a live Neo4j or production verification.",
+  "runtime": {
+    "python_version": "3.12.7",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "installed_packages_file": "environment.json"
+  },
+  "config": {
+    "budget": 4,
+    "graph_backend": "snapshot",
+    "live_neo4j": false,
+    "shadow_switches": "unset (default behavior)",
+    "api_keys": "cleared by run_four_arm_v3; no *_API_KEY present",
+    "model": null,
+    "random_seed": "not used; deterministic retrieval path"
+  },
+  "inputs": {
+    "manifest": "lock.json",
+    "suite_sha256": "4f10f074d36b943310b4f2cb7e793d6b9d36c4822521208772848923af39ff64",
+    "snapshot_sha256": "4a060d2b6f7b82a2eb0a0e6f9fe01df200581ebd987d2173e1ab5087c0e05f8f",
+    "snapshot_db_sha256": "4bf5dac803c36f2d21b73d4532ce352b178d01f80e3f80eda42c7b22b233c944",
+    "files_hashed": 121,
+    "private_inputs_hashed": [
+      "benchmarks/independent_v3.jsonl",
+      "benchmarks/results/independent-v3/old19-recheck.json"
+    ],
+    "private_inputs_committed": false,
+    "reproducibility": "Private question text and legacy audit fixtures are not committed; this is a local development-set ablation, not a formal public benchmark reproducible from a clean clone.",
+    "source_db_archive": "E:/毕设/runtime/backups/knowledge-20261216T015547Z-a01e1e9e.sqlite3",
+    "source_db_note": "The live E:/毕设/runtime/knowledge.sqlite3 SHA-256 is ff172f7cdf8d7fbbd63568c16578af8d4175e0e0792207556e72f8fe61b8c8cd at Round 6 time; used the archived snapshot whose hash equals the Round 4/5 lock so input is identical.",
+    "graph_projection": {
+      "revision_count": 2073,
+      "passage_count": 2207,
+      "fact_count": 2506
+    }
+  },
+  "measured": {
+    "status": "offline_only",
+    "missing_arms": [],
+    "same_budget": true,
+    "missing_budget_rows": 0,
+    "budget": 4,
+    "evaluated_cases": 25,
+    "arms": {
+      "bm25": {
+        "n": 25,
+        "candidate_hits": 20,
+        "candidate_total": 84,
+        "candidate_recall": 0.2381,
+        "path_complete": 0,
+        "path_complete_rows": 0,
+        "strict_pass": 0,
+        "strict_pass_rows": 0,
+        "p50_ms": 0.03,
+        "p95_ms": 0.04,
+        "degradations": 0,
+        "upstream_target_errors": 0,
+        "hop_coverage": [
+          0.6,
+          0.04,
+          0
+        ],
+        "hop_coverage_n": [
+          25,
+          25,
+          10
+        ]
+      },
+      "graph": {
+        "n": 25,
+        "candidate_hits": 26,
+        "candidate_total": 84,
+        "candidate_recall": 0.3095,
+        "path_complete": 0,
+        "path_complete_rows": 0,
+        "strict_pass": 0,
+        "strict_pass_rows": 0,
+        "p50_ms": 0.03,
+        "p95_ms": 0.03,
+        "degradations": 0,
+        "upstream_target_errors": 0,
+        "hop_coverage": [
+          1,
+          0.04,
+          0
+        ],
+        "hop_coverage_n": [
+          25,
+          25,
+          10
+        ]
+      },
+      "sag2": {
+        "n": 25,
+        "candidate_hits": 24,
+        "candidate_total": 84,
+        "candidate_recall": 0.2857,
+        "path_complete": 0.04,
+        "path_complete_rows": 1,
+        "strict_pass": 0.04,
+        "strict_pass_rows": 1,
+        "p50_ms": 0.05,
+        "p95_ms": 0.12,
+        "degradations": 0,
+        "upstream_target_errors": 0,
+        "hop_coverage": [
+          0.6,
+          0.12,
+          0
+        ],
+        "hop_coverage_n": [
+          25,
+          25,
+          10
+        ]
+      },
+      "sag2_lookup": {
+        "n": 25,
+        "candidate_hits": 84,
+        "candidate_total": 84,
+        "candidate_recall": 1,
+        "path_complete": 1,
+        "path_complete_rows": 25,
+        "strict_pass": 1,
+        "strict_pass_rows": 25,
+        "p50_ms": 0.05,
+        "p95_ms": 0.11,
+        "degradations": 0,
+        "upstream_target_errors": 0,
+        "hop_coverage": [
+          1,
+          1,
+          1
+        ],
+        "hop_coverage_n": [
+          25,
+          25,
+          10
+        ]
+      }
+    },
+    "paid_api_calls": 0,
+    "gateway_attempts": 0,
+    "graph_trace": {
+      "selected": [
+        "sag"
+      ],
+      "fallback": [
+        null
+      ],
+      "degraded_ledger_rows": 0
+    }
+  },
+  "tests": {
+    "architecture_files": 14,
+    "architecture_collected": 384,
+    "round6_added": 6,
+    "multihop_file": {
+      "collected": 46,
+      "passed": 44,
+      "skipped": 2,
+      "skipped_reason": "two tests require local private inputs absent in the public checkout"
+    },
+    "full_default_without_temporary_inputs": {
+      "passed": 911,
+      "skipped": 25,
+      "seconds": 89.58
+    },
+    "full_default_with_inputs": {
+      "passed": 913,
+      "skipped": 23,
+      "seconds": 108.08,
+      "temporary_inputs": 4
+    },
+    "full_model_ledger_with_inputs": {
+      "passed": 913,
+      "skipped": 23,
+      "seconds": 108.56,
+      "temporary_inputs": 4
+    },
+    "temporary_inputs_removed": 4
+  },
+  "lock": {
+    "files_hashed": 121,
+    "changed_from_round5": [
+      "benchmarks/multihop_runner.py"
+    ],
+    "added": [
+      "benchmarks/snapshot_graph.py"
+    ]
+  },
+  "comparison": {
+    "prior_round_report": "../v3-architecture-20261218-fusion-provenance/report.md",
+    "previous_graph_arm": "unverified; NEO4J_URI not configured",
+    "non_graph_arms_match_previous_documented_strict_pass": true,
+    "previous_documented_non_graph_strict_pass": {
+      "bm25": "0/25",
+      "sag2": "1/25",
+      "sag2_lookup": "25/25"
+    },
+    "boundary": "Graph arm is a local snapshot replay; this does not establish live Neo4j equivalence or a new frozen test set."
+  }
+}
