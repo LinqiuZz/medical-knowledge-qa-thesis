@@ -726,7 +726,11 @@ def _clause_reasons(
         elif not value and not after.strip(" ，,。；;：:是我方它这那"):
             local.add("semantic_uncertain")
 
-        if constraint.quantity is not None and not local:
+        # A missing value is only semantic_uncertain, but an explicit count
+        # contradiction is still HARD.  Gating the count check on an empty
+        # `local` set let that soft failure hide the hard quantity conflict
+        # and kept the candidate reviewable.
+        if constraint.quantity is not None:
             if _count_enumerated(after) != constraint.quantity:
                 local.add("quantity_conflict")
 

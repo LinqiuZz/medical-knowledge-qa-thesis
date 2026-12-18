@@ -211,6 +211,31 @@ def test_quantity_must_match_the_same_clause_exactly(summary, quantity, expected
         assert verdict.hard and not verdict.reviewable
 
 
+@pytest.mark.parametrize(
+    ("summary", "expected"),
+    [
+        ("甲酶抑制丙酶。", "quantity_conflict"),
+        ("甲酶抑制丙酶、丁酶和戊酶。", "quantity_conflict"),
+        ("甲酶抑制丙酶和丁酶。", "semantic_uncertain"),
+    ],
+)
+def test_quantity_conflict_cannot_be_hidden_by_a_soft_value_mismatch(summary, expected):
+    # Asking for value 乙酶 makes value absent -> semantic_uncertain.  That soft
+    # failure must not suppress an independent hard count mismatch; only the
+    # row whose actual count equals the requested quantity stays reviewable.
+    verdict, _ = reason_of(
+        summary, Constraint(predicate="抑制", value="乙酶", quantity=2)
+    )
+    assert verdict.reason == expected
+    assert verdict.eligible is False
+    if expected == "quantity_conflict":
+        assert verdict.hard and not verdict.reviewable
+        assert not may_override_with_semantic_review(verdict.reason)
+    else:
+        assert not verdict.hard and verdict.reviewable
+        assert may_override_with_semantic_review(verdict.reason)
+
+
 def test_negation_conflict_and_requested_negation():
     positive = question(Constraint(predicate="抑制", value="乙酶"))
     negative = question(Constraint(predicate="抑制", value="乙酶", negated=True))
