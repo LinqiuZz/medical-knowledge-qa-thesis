@@ -197,6 +197,8 @@ def test_replay_fails_closed_when_result_drops_budget_or_count(monkeypatch, chan
         (lambda f: f["records"][0].__setitem__("baseline_eligible_ids", ["nope"]), "baseline_unknown_candidate"),
         (lambda f: f["records"][0].__setitem__("gold_eligible_ids", ["nope"]), "gold_unknown_candidate"),
         (lambda f: f["records"][0].__setitem__("candidate_budget", 1), "candidate_budget"),
+        (lambda f: f["records"][0].__setitem__("candidate_budget", True), "candidate_budget"),
+        (lambda f: f["records"][0].__setitem__("candidate_budget", False), "candidate_budget"),
         (lambda f: f.__setitem__("fictional", False), "fixture_must_be_fictional"),
         (lambda f: f["records"][0]["candidates"][0].__setitem__("summary", " "), "summary_missing"),
     ],

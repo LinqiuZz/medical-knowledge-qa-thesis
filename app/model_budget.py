@@ -339,6 +339,8 @@ class Ledger:
         if traffic not in TRAFFIC:
             raise ValueError("traffic must be online or offline")
         if deadline is not None:
+            if isinstance(deadline, bool) or not isinstance(deadline, (int, float)):
+                raise ValueError("deadline must be a finite number or None")
             deadline = float(deadline)
             if not math.isfinite(deadline):
                 raise ValueError("deadline must be finite")

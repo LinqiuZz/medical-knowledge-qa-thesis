@@ -90,7 +90,7 @@ def validate_fixture(fixture: Mapping[str, Any]) -> None:
         _check(isinstance(candidates, list) and bool(candidates), "candidates_missing", rid)
         ids = _candidate_ids(record)
         budget = record.get("candidate_budget")
-        _check(isinstance(budget, int) and budget >= len(ids), "candidate_budget", rid)
+        _check(type(budget) is int and budget >= len(ids), "candidate_budget", rid)
         for candidate in candidates:
             _check(isinstance(candidate.get("summary"), str) and bool(candidate["summary"].strip()), "summary_missing", rid)
             _check(isinstance(candidate.get("entities"), list), "entities_missing", rid)

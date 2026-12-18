@@ -413,12 +413,22 @@ def _iter_sentences(text: str) -> Iterable[tuple[str, int, int]]:
 
 def _iter_clauses(sentence: str, base: int) -> Iterable[tuple[str, int, int]]:
     # Preserve valid ASCII thousands separators inside numeric tokens (e.g.
-    # 1,000 or 1,234,567.5) while still splitting on ordinary clause commas.
-    protected = _numeric_spans(sentence)
+    # 1,000 or 1,234,567.5) and numeric ratios (e.g. 3:2) while still splitting
+    # on ordinary clause commas and colons.
+    normalized = _normalize_numeric_text(sentence)
+    protected = _numeric_spans(normalized)
     start = 0
     for match in _CLAUSE_STOP.finditer(sentence):
         if match.group() == "," and any(
             span_start < match.start() < span_end for span_start, span_end in protected
+        ):
+            continue
+        if (
+            match.group() in {":", "："}
+            and match.start() > 0
+            and match.end() < len(normalized)
+            and normalized[match.start() - 1].isdigit()
+            and normalized[match.end()].isdigit()
         ):
             continue
         piece = _trimmed(sentence, start, match.start())

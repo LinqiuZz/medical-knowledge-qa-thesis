@@ -206,7 +206,7 @@ def preflight(article: Article, declaration: SourceDeclaration) -> tuple[str, ..
     by_ordinal: dict[int, PassageLocation] = {}
     for location in declaration.locations:
         ordinal = location.passage
-        if not isinstance(ordinal, int) or not 1 <= ordinal <= total:
+        if type(ordinal) is not int or not 1 <= ordinal <= total:
             reject("invalid_provenance")
             continue
         if ordinal in by_ordinal:
@@ -528,7 +528,7 @@ def trace_relation(con: sqlite3.Connection, pid: str, index: int = 0) -> dict:
     """Resolve a relation to the same-version passage that directly supports it."""
     row, article, number, declaration, location = _locate(con, pid)
     relations = article.passages[number - 1].relations
-    if not isinstance(index, int) or not 0 <= index < len(relations):
+    if type(index) is not int or not 0 <= index < len(relations):
         raise CitationUnavailable(pid)
     relation = relations[index].model_dump()
     result = trace_citation(con, pid)

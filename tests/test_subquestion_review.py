@@ -986,6 +986,35 @@ def test_numeric_check_keeps_asymmetric_boundary_of_claim_numbers_only():
         ("\uff0d\uff17mg", "-7mg", "answered"),
         ("5-7mg", "7mg", "answered"),
         ("5-7mg", "-7mg", "insufficient"),
+        ("5mg-7mg", "7mg", "answered"),
+        ("5mg-7mg", "-7mg", "insufficient"),
+        ("5mg\u22127mg", "7mg", "answered"),
+        ("5mg\u22127mg", "-7mg", "insufficient"),
+        ("5次-7次", "7次", "answered"),
+        ("5次-7次", "-7次", "insufficient"),
+        ("-0.5mV", "-0.5mV", "answered"),
+        ("-0.5mV", "0.5mV", "insufficient"),
+        ("第1次测得-0.5mV", "-0.5mV", "answered"),
+        ("第1次测得-0.5mV", "0.5mV", "insufficient"),
+        ("-10℃至-5℃", "-5℃", "answered"),
+        ("-10℃至-5℃", "5℃", "insufficient"),
+        ("-10--5", "-5", "answered"),
+        ("-10--5", "5", "insufficient"),
+        ("-10~-5", "-5", "answered"),
+        ("-10~-5", "5", "insufficient"),
+        ("0.12s-0.20s", "0.20s", "answered"),
+        ("0.12s-0.20s", "-0.20s", "insufficient"),
+        ("3:2", "3:2", "answered"),
+        ("13:20", "3:2", "insufficient"),
+        ("1.5%", "1.5%", "answered"),
+        ("1.5%", "5%", "insufficient"),
+        ("4×10^9/L-10×10^9/L", "10^9/L", "answered"),
+        ("5mm²-7mm²", "7mm²", "answered"),
+        ("5mm²-7mm²", "-7mm²", "insufficient"),
+        ("5m²-7m²", "7m²", "answered"),
+        ("5m²-7m²", "-7m²", "insufficient"),
+        ("10³-10⁴", "10⁴", "answered"),
+        ("10³-10⁴", "-10⁴", "insufficient"),
         ("1,000mg", "1000mg", "answered"),
         ("14mg", "4mg", "insufficient"),
         ("14", "4", "insufficient"),
@@ -1014,3 +1043,12 @@ def test_disabled_aggregate_has_the_same_shape_including_mis_citation_count():
     reviewed_on = sr.review_subquestions([deepcopy(part)], citation_budget=4)
     assert reviewed_off["mis_citation_count"] == 0
     assert set(reviewed_off) == set(reviewed_on)
+
+
+@pytest.mark.parametrize("bad_bool", [True, False])
+def test_subquestion_review_rejects_bool_budgets_and_max_options(bad_bool):
+    part = one_answer("s1", "p1")
+    with pytest.raises(ValueError, match="citation_budget"):
+        sr.aggregate([deepcopy(part)], citation_budget=bad_bool)
+    with pytest.raises(ValueError, match="max_options"):
+        sr.reviewable_candidate_ids(part, max_options=bad_bool)

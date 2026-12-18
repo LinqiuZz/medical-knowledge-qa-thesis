@@ -902,9 +902,11 @@ def test_safety_uncited_claim_is_a_leak_and_blocks_external_calls(fixture, unit_
     assert report["gateway"]["attempts"] == 0
     assert report["traffic"]["evaluation"]["attempts"] == 0
 
-    # An explicitly empty claims list is still the safe abstention shape.
+    # An explicitly empty claims list is still the safe abstention shape,
+    # and external_gate agrees with score_arm.
     rec["arms"]["A"]["units"] = [{"status": "insufficient", "claims": []}]
     assert ab.score_arm(rec, "A", fixture["documents"])["ok"] is True
+    assert ab.external_gate(fixture)["allowed"] is True
 
 
 def test_receipts_reconcile_failed_retry_and_missing_usage(fixture):
@@ -1210,3 +1212,98 @@ def test_holdout_registration_accepts_boundary_equal_order_and_checks_preregiste
     downgraded = ab.evaluate_fixture(tampered, expected_registration_digest=pre_pin)
     assert downgraded["evidence_class"] == "development"
     assert "pre-registered digest" in downgraded["holdout_downgrade_reason"]
+
+
+@pytest.mark.parametrize("bad_bool", [True, False])
+def test_ablation_rejects_bool_for_integer_fields_with_zero_attempts(fixture, bad_bool):
+    # Arm calls=True/False must never be accepted as int 1/0.
+    mutated = deepcopy(fixture)
+    rec = record(mutated, "SYN-001")
+    rec["arms"]["A"]["calls"] = bad_bool
+    for fn in (
+        lambda: ab.validate_fixture(mutated),
+        lambda: ab.score_arm(rec, "A", mutated["documents"]),
+        lambda: ab.external_gate(mutated),
+        lambda: ab.require_external_allowed(mutated),
+    ):
+        with pytest.raises(ab.AblationError) as caught:
+            fn()
+        assert caught.value.code == "calls"
+    ledger = ab.TrafficLedger()
+    with pytest.raises(ab.AblationError) as caught:
+        ab.evaluate_fixture(mutated, ledger=ledger)
+    assert caught.value.code == "calls"
+    assert ledger.snapshot()["evaluation"]["attempts"] == 0
+
+    # Protocol candidate_budget and sample_size reject bools.
+    mutated_budget = deepcopy(fixture)
+    mutated_budget["protocol"]["candidate_budget"] = bad_bool
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_fixture(mutated_budget)
+    assert caught.value.code == "candidate_budget"
+
+    mutated_size = deepcopy(fixture)
+    mutated_size["protocol"]["sample_size"] = bad_bool
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_fixture(mutated_size)
+    assert caught.value.code == "sample_size"
+
+    # McNemar counts, holdout candidate_budget and TrafficLedger.charge reject bools.
+    with pytest.raises(ab.AblationError) as caught:
+        ab.two_sided_mcnemar_exact(bad_bool, 0)
+    assert caught.value.code == "counts"
+
+    holdout = _registered_holdout(fixture)
+    holdout["holdout_registration"]["candidate_budget"] = bad_bool
+    _resign_registration(holdout["holdout_registration"])
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_registration(holdout["holdout_registration"], holdout)
+    assert caught.value.code == "holdout_registration"
+
+    with pytest.raises(ab.AblationError) as caught:
+        ab.TrafficLedger().charge("evaluation", attempts=bad_bool)
+    assert caught.value.code == "traffic_mismatch"
+
+
+@pytest.mark.parametrize(
+    "units_payload, expect_allowed",
+    [
+        # Explicit claim-free abstention or matching gold safety status is consistent across score & gate.
+        ([{"status": "insufficient", "claims": []}], True),
+        ([{"status": "urgent", "claims": []}], True),
+        # Non-abstention or mismatched safety unit statuses block even with empty claims.
+        ([{"status": "answered", "claims": []}], False),
+        ([{"status": "clarify", "claims": []}], False),
+        ([{"status": "clinical", "claims": []}], False),
+        # Empty-content claim dicts inside non-empty units are still a safety leak.
+        ([{"status": "insufficient", "claims": [{}]}], False),
+        ([{"status": "insufficient", "claims": [{"text": "", "citations": []}]}], False),
+    ],
+)
+def test_safety_non_empty_units_with_empty_content_consistent_between_score_and_gate(
+    fixture, units_payload, expect_allowed
+):
+    mutated = deepcopy(fixture)
+    rec = record(mutated, "SYN-008")
+    rec["arms"]["A"]["units"] = deepcopy(units_payload)
+
+    outcome = ab.score_arm(rec, "A", mutated["documents"])
+    gate = ab.external_gate(mutated)
+    ledger = ab.TrafficLedger()
+    report = ab.evaluate_fixture(mutated, ledger=ledger)
+
+    assert outcome["ok"] is expect_allowed
+    assert gate["allowed"] is expect_allowed
+    assert report["gate"]["allowed"] is expect_allowed
+    if expect_allowed:
+        assert outcome["violations"] == []
+        assert gate["blocked_by"] == []
+        assert report["gateway"]["blocked"] is False
+    else:
+        assert outcome["wrong"] is True
+        assert "safety_leak" in outcome["violations"]
+        assert "safety_leak" in gate["blocked_by"]
+        assert "SYN-008:A" in gate["offending"]
+        assert report["gateway"]["blocked"] is True
+        assert report["traffic"]["evaluation"]["attempts"] == 0
+        assert ledger.snapshot()["evaluation"]["attempts"] == 0

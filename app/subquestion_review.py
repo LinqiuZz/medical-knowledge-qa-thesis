@@ -226,6 +226,8 @@ def reviewable_candidate_ids(
     unique = tuple(dict.fromkeys(ordered))
     if max_options is None:
         return unique
+    if type(max_options) is not int or max_options < 0:
+        raise ValueError("max_options must be a non-negative integer or None")
     return unique[:max_options]
 
 
@@ -764,7 +766,9 @@ def aggregate(
     reason, never silently marked answered.
     """
 
-    if citation_budget is not None and citation_budget < 0:
+    if citation_budget is not None and (
+        type(citation_budget) is not int or citation_budget < 0
+    ):
         raise ValueError("citation_budget must be non-negative")
     parts = [_normalise(item) for item in subquestions]
     ids = [part["id"] for part in parts]

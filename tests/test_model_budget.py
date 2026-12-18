@@ -2133,3 +2133,11 @@ def test_stream_deadline_exceeded_preserves_received_usage_and_cost(monkeypatch)
     serialized = json.dumps({"transport": transport, "ledger": snap})
     assert "SECRET_STREAM_TOKEN" not in serialized
     assert "SECRET_STREAM_RAW" not in serialized
+
+
+@pytest.mark.parametrize("bad_bool", [True, False])
+def test_ledger_rejects_bool_max_attempts_and_deadline(bad_bool):
+    with pytest.raises(ValueError, match="max_attempts"):
+        Ledger(max_attempts=bad_bool)
+    with pytest.raises(ValueError, match="deadline"):
+        Ledger(deadline=bad_bool)
