@@ -159,3 +159,5 @@ GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1]
 更新：Round 15（code `82481ea`）补齐 #9 流式总 deadline：Ledger.check_stream_deadline() 在每个 decoded token 前与 attempt_succeeded 前用注入 clock 检查，到期 attempt_failed 记 deadline_exceeded/stop、不重试不记成功；Lingshu fallback 不再泛化为 connection。test_model_budget.py 34→37，15 文件 442→445，全量 972 passed/25 skipped（86.49s）；#9 delivery summary 同步刷新，summary_digest 4a06ec75…，sealed report_digest 未改。仍无真实长流/付费流量/全 provider 覆盖，不能关闭 #9。
 
 更新：Round 16（code `207c0e9`）#7 增加 prior-state/StageDiff 一致性门：eligible PriorState.targets 必须等于该 antecedent 的 validated，否则拒绝继承并记 antecedent_state_mismatch；补2条错配回归（含 pointer=first），test_plan_contract.py 46→48，15文件447，全量974 passed/25 skipped（77.64s）。仍无 enforce 或 R2 配对回退，不能关闭 #7。
+
+更新：Round 17（code `4806db4`）#14 留出预登记只有 `status=executed` 才可标 holdout；新增 `validate_holdout_result_review` 绑定 registration/executed_at/report_digest/独立 reviewer/四项检查/自摘要。test_architecture_ablation.py 48→63（15条回归），15文件462，全量989 passed/25 skipped（122.52s）。无真实 executed 登记或独立 review，不能关闭 #14。

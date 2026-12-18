@@ -1,6 +1,6 @@
 # #14 独立留出评测预注册协议（草案，尚未执行）
 
-状态：2026-12-18 草案，**未冻结数据集、未登记实际样本、未产生留出结果**。 Round 12 新增机器可读的预注册校验门，Round 14 澄清当前离线 canonical 请求信封并不含独立 user identity、子问 ID 或模型版本字段；没有任何真实登记对象或留出数据。本文件只补齐工单 #14 所说“可先写协议”的入口，不能据此关闭 #14，也不构成上线批准。现行可复算的 12 题结果仍是 [公开合成开发集报告](../benchmarks/results/architecture-ablation-public-20261218/report.md)。
+状态：2026-12-18 草案，**未冻结数据集、未登记实际样本、未产生留出结果**。 Round 12 新增机器可读的预注册校验门，Round 14 澄清当前离线 canonical 请求信封并不含独立 user identity、子问 ID 或模型版本字段；Round 17 收回 frozen 预登记的 holdout 标签并加事后独立复核门。没有任何真实登记对象或留出数据。本文件只补齐工单 #14 所说“可先写协议”的入口，不能据此关闭 #14，也不构成上线批准。现行可复算的 12 题结果仍是 [公开合成开发集报告](../benchmarks/results/architecture-ablation-public-20261218/report.md)。
 
 ## 1. 目的、边界与证据等级
 
@@ -46,12 +46,20 @@
 - 独立保管与隔离：`independent_custodian` 必须有 `id/role/conflict_of_interest`、`independent_of_implementation=true`、`attestation_digest`、`attested_at`；`dataset` 必须有 `n`、与真实记录分组一致且合计等于 `n` 的八层 `per_stratum`、`question_hash_digest`、`gold_digest`、`manifest_digest`、`private_boundary=custodian_only`，以及 `overlap_review` 的 `normalized_question_hash_checked`、`gold_span_overlap_checked`、`no_overlap=true`、独立 `manual_reviewer_id` 和 `reviewed_at`。
 - 冻结输入：40 位十六进制 `code_commit`；`corpus_digest`、`index_digest`、`graph_digest`；`model_id/model_version/model_digest`；`threshold_name/threshold_value/threshold_digest`；`question_order_digest`、`arm_order_digest`；`scorer_version/scorer_digest`；`environment_digest`、`run_command`。
 - 摘要绑定：`registration_digest=digest(去掉 registration_digest 的登记对象)`；`dataset.fixture_digest=holdout_binding_digest(fixture)`（去掉 `holdout_registration` 后的 fixture 规范化 SHA-256）。冻结后改任一 fixture 字段都会失效。
-- Fail-closed：`evidence_class` 只有两个隔离布尔均为真**并且**完整登记通过、与 fixture 绑定时才返回 `holdout`；否则返回 `development` 并带 limitation。校验器只检查字段完整与摘要一致，不证明保管人声明为真；仍需独立复核者核对原始题集、隔离审查与保管人。
+- Fail-closed：`evidence_class` 只有两个隔离布尔均为真、完整登记通过并与 fixture 绑定，且登记为 `status==executed`（带合法 `executed_at`）时才返回 `holdout`；否则返回 `development` 并带 limitation。校验器只检查字段完整与摘要一致，不证明保管人声明为真；仍需独立复核者核对原始题集、隔离审查与保管人。
 - 边界（Round 14）：当前 `request_input` payload 没有独立 user identity/子问 ID/model_version；即使登记字段通过，也不能据此声称真实多租户请求已隔离。该缺口属于未来正式外调前的扩层工作，当前合成 `development` 报告不受影响。
 
-## 7. 当前执行状态
+## 7. Round 17：执行状态与事后独立复核门（仍为合成校验器）
+
+- `evidence_class` 现在只对 `status==executed`（因此必须有 `executed_at≥frozen_at`）且登记完整绑定 fixture 的隔离队列返回 `holdout`；合法但只是 `frozen` 的预登记一律 `development`，报告带 limitation。
+- `validate_holdout_result_review(review, registration, *, fixture=None, report_digest=None)` 是结果后的结构门：registration 必须 executed 且有效；`review.registration_digest` / `executed_at` 对得上；`report_digest` 绑定已封签报告；`reviewed_at≥executed_at`；reviewer 不能是保管人且声明独立于实现与保管人；`checks` 必须恰为 `overlap_isolation_rechecked/four_arm_input_consistency/receipt_gateway_consistency/leak_scan` 全 true；`evidence_class=holdout`；`review_digest` 自检。返回值是 review digest 及已检查项。
+- 此门不产生独立复核，也不证明 review 的声明为真；review 为独立 sidecar 对象，用 sealed report digest 绑定而不是写进 fixture（避免破坏预注册 fixture digest）。没有真实 executed 登记、封签报告或 reviewer 签署；测试是合成夹具。
+
+
+## 8. 当前执行状态
 
 - 独立留出题集：未收集、未冻结；无新题数、样本或结果可报告。
 - 已做：公开合成 12 题开发集验收报告、四臂与 McNemar 复算、delivery summary 与回退说明；均不是本协议的留出结果。
 - 下一步：由独立保管者冻结题集与配置 -> 在公开摘要下执行 -> 独立复算/复核 -> 维护者决定是否验收 #14；在此之前 #14 保持 open。
 - 已做（Round 12）：完成上述机器可读预注册校验门和负例测试；**没有实际登记对象、冻结题集或留出结果**。
+- 已做（Round 17）：executed-only 的 holdout 分类与 `validate_holdout_result_review` 结构门；测试 48→63，仍无真实 executed 登记、独立复核或留出结果。

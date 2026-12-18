@@ -14,7 +14,7 @@
 | `.venv\Scripts\python.exe -m pytest -q`（Round 8 #29/#30，无临时输入） | **937 passed, 25 skipped in 98.46s** |
 | Round 8，带 4 份临时本机输入（跑后已删） | **939 passed, 23 skipped in 102.01s** |
 | `HEARTQA_MODEL_LEDGER=1` 全量（Round 8，带临时输入） | **939 passed, 23 skipped in 102.28s** |
-| 当前 15 个架构升级测试文件 `--collect-only -q` | **447 tests collected**（Round 16 后：#6 9；#7 68；#8 27+38+13；#9 37；#10 56；#11 70；#12 68；#13 13；#14 48） |
+| 当前 15 个架构升级测试文件 `--collect-only -q` | **462 tests collected**（Round 17 后：#6 9；#7 68；#8 27+38+13；#9 37；#10 56；#11 70；#12 68；#13 13；#14 63） |
 | 干净 `origin/main` worktree（不复制 `runtime/`）全量（既有基线，本轮未重跑） | **890 passed, 25 skipped in 89.20s** |
 
 Round 6 #12 本地快照图谱臂（`ab3b9d9`）后，全量无临时输入为 **911 passed, 25 skipped**（89.58s）；恢复 4 份临时本机输入（v3 题集、manifest、old19-recheck、归档 DB）后默认 **913 passed, 23 skipped**（108.08s），`HEARTQA_MODEL_LEDGER=1` 同条件 **913 passed, 23 skipped**（108.56s）；四份输入跑后已删。23 条 skip 均为条件项：Neo4j 未启动 21 条、`onnx` 未安装 1 条、本机 E2.1-R2 runtime 材料缺失 1 条。14 个架构升级测试文件收集 **384** 条（Round 5 的 378 加本轮 6 条）；`test_multihop_ablation.py` 46 条（无输入 44 passed / 2 skipped，补入本机输入后 46 passed）。上一轮 906 passed / 24 skipped 是 378 条集合加 3 份临时输入的结果，不能直接与本轮相减。本轮未重跑原 `origin/main` 的 890 条基线或 100 题全量 v3/old19 回归；四臂只覆盖 25 条 v3 链题，图谱臂是本地快照复算。 Round 8 复核确认该报告旧时延列失效（不得乘 1000），已由 [时延更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md) 取代；非时延字段逐题不变。
@@ -124,6 +124,13 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 - 回归：`test_plan_contract.py` 46→48：普通回指错配 blocked；`pointer=first` 也不能从错配 prior 中选取唯一候选。既有合法继承、`antecedent_ambiguous`/`not_published` 优先级与 shadow adapter 20 条仍通过；15 个架构测试文件收集 **447** 条；无临时输入全量 **974 passed, 25 skipped**（77.64s）。
 - 仍未做 enforce、R2 全量配对回退或新盲测；只修计划合同内的 prior 一致性，不证明真实回答状态。不能关闭 #7。
 
+## Round 17 #14 执行状态与事后独立复核门（code `4806db4`，15 条新回归）
+
+- 漏洞：`evidence_class` 只校验 `validate_holdout_registration`，合法但 `status=frozen`、尚无 `executed_at` 的预登记也能让 `evaluate_fixture` 返回 `evidence_class="holdout"` 并省略 development limitation；协议§5要求的事后独立复核没有任何结构入口。
+- 修复：`evidence_class` 要求完整登记通过且 `status==executed`，否则 development；`validate_holdout_result_review` 绑定 registration digest、executed 时间、sealed report digest、after-execution reviewed 时间、非保管人的独立 reviewer、四项 required checks，校验 `review_digest` 自检并返回 review digest。`reviewer` 的独立声明仍是调用方声明，不能证明诚实。
+- 测试：原 `_registered_holdout` helper 改为 executed；原 timestamp 测试改为同时断言 frozen 预登记不能标 holdout。新增正向绑定、12 条字段/检查篡改、review_digest 自检、frozen 登记拒绝。`test_architecture_ablation.py` 48→63，15 个架构文件 **462**，全量 **989 passed, 25 skipped**（122.52s）。
+- 边界：仍只有合成登记的 schema 门，无真实 executed registration、报告或独立 review；不能单靠新增校验器关闭 #14。
+
 ## 逐票测试计数
 
 | 票 | 测试文件 | 条数 | 覆盖重点 |
@@ -136,7 +143,7 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 | #11 | [test_subquestion_review.py](../tests/test_subquestion_review.py)、[test_subquestion_review_integration.py](../tests/test_subquestion_review_integration.py) | 59 + 11 | 逐子问隔离与聚合；shadow trace、默认等价、异常回退；安全终止在 JSON/SSE 两入口零库/零模型读取 |
 | #12 | [test_multihop_ablation.py](../tests/test_multihop_ablation.py) | 68 | 两/三跳、撤稿中间段、同预算、降级；key→pid、逐跳覆盖、三臂 runner；Trial channels 先入 ledger 与 app helper；Round 5 fusion 输入/贡献 ids/overlap 与实际返回顺序；Round 6 本地 SnapshotGraph 的直达/一跳、排序、revision fail-closed、sag 集成与 backend 拒绝；Round 8 #29 GraphUnavailable 边界/异常传播与 #30 elapsed_ms 固定时钟回归 |
 | #13 | [test_source_contract.py](../tests/test_source_contract.py)、[test_source_contract_api.py](../tests/test_source_contract_api.py) | 9 + 4 | 幂等导入、同版本追溯、回滚；管理员 API、jobs 绕过门禁 |
-| #14 | [test_architecture_ablation.py](../tests/test_architecture_ablation.py) | 48 | 五类拒绝、四臂输入一致性、回执对账、安全门洞修复、精确 McNemar；Round 10 已提交报告/摘要复算；Round 12 留出预注册校验与 fail-closed evidence_class 门 |
+| #14 | [test_architecture_ablation.py](../tests/test_architecture_ablation.py) | 63 | 五类拒绝、四臂输入一致性、回执对账、安全门洞修复、精确 McNemar；Round 10 已提交报告/摘要复算；Round 12 留出预注册校验与 fail-closed evidence_class 门；Round 17 frozen 不再标 holdout + 事后独立 review 绑定 executed registration/sealed report digest/四项复核 |
 
 ## 必须保留的未验证声明
 
