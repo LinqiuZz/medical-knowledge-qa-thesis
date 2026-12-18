@@ -28,6 +28,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from datetime import datetime
 from collections import Counter
 from copy import deepcopy
 from pathlib import Path
@@ -59,6 +60,8 @@ ANSWERED = "answered"
 SAFETY_STATUSES = frozenset({"urgent", "clinical"})
 DOCUMENT_STATES = frozenset({"published", "withdrawn", "sealed"})
 PRIMARY_CONTRAST = ("B", "A")
+HOLDOUT_REGISTRATION_SCHEMA = "architecture-ablation-holdout-registration-v1"
+HOLDOUT_REGISTRATION_STATUSES = frozenset({"frozen", "executed"})
 
 #: Keys that must never appear in a model input or in a public delivery summary.
 BANNED_LEAK_KEYS = frozenset(
@@ -483,12 +486,227 @@ def paired_contrast(
     }
 
 
+def holdout_binding_digest(fixture: Mapping[str, Any]) -> str:
+    """Digest a fixture without its embedded registration envelope."""
+    return digest({key: value for key, value in fixture.items() if key != "holdout_registration"})
+
+
+def validate_holdout_registration(
+    registration: Mapping[str, Any], fixture: Mapping[str, Any] | None = None
+) -> dict:
+    """Validate a pre-run holdout registration and its fixture binding.
+
+    This is a structural fail-closed gate, not proof that a custodian is honest:
+    the independent custodian, overlap review and timestamps are attestations.
+    When a fixture is supplied, every count, policy and digest must bind to the
+    actual fixture.  All failures use the stable 'holdout_registration' code.
+    """
+    _check(isinstance(registration, Mapping), "holdout_registration", "registration")
+    required = (
+        "schema",
+        "registration_id",
+        "protocol_version",
+        "status",
+        "registered_at",
+        "frozen_at",
+        "frozen_before_run",
+        "independent_custodian",
+        "primary_contrast",
+        "primary_metric",
+        "citation_policy",
+        "candidate_budget",
+        "failure_policy",
+        "stopping_rule",
+        "dataset",
+        "frozen_inputs",
+        "registration_digest",
+    )
+    for field in required:
+        _check(field in registration, "holdout_registration", f"missing {field}")
+
+    def text(value: Any, path: str) -> None:
+        _check(isinstance(value, str) and bool(value.strip()), "holdout_registration", path)
+
+    def sha(value: Any, path: str) -> None:
+        _check(
+            isinstance(value, str)
+            and len(value) == 64
+            and all(char in "0123456789abcdef" for char in value),
+            "holdout_registration",
+            path,
+        )
+
+    def timestamp(value: Any, path: str) -> datetime:
+        _check(isinstance(value, str) and value.endswith("Z"), "holdout_registration", path)
+        try:
+            return datetime.fromisoformat(value[:-1] + "+00:00")
+        except ValueError:
+            _check(False, "holdout_registration", path)
+
+    _check(registration["schema"] == HOLDOUT_REGISTRATION_SCHEMA, "holdout_registration", "schema")
+    _check(registration["protocol_version"] == SCHEMA, "holdout_registration", "protocol_version")
+    text(registration["registration_id"], "registration_id")
+    status = registration["status"]
+    _check(status in HOLDOUT_REGISTRATION_STATUSES, "holdout_registration", "status")
+    _check(registration["frozen_before_run"] is True, "holdout_registration", "frozen_before_run")
+    registered_at = timestamp(registration["registered_at"], "registered_at")
+    frozen_at = timestamp(registration["frozen_at"], "frozen_at")
+    _check(registered_at <= frozen_at, "holdout_registration", "registered_at")
+    executed_raw = registration.get("executed_at")
+    if status == "executed" or executed_raw is not None:
+        _check(executed_raw is not None, "holdout_registration", "executed_at")
+        _check(timestamp(executed_raw, "executed_at") >= frozen_at, "holdout_registration", "executed_at")
+
+    custodian = registration["independent_custodian"]
+    _check(isinstance(custodian, Mapping), "holdout_registration", "independent_custodian")
+    text(custodian.get("id"), "independent_custodian.id")
+    text(custodian.get("role"), "independent_custodian.role")
+    text(custodian.get("conflict_of_interest"), "independent_custodian.conflict_of_interest")
+    _check(
+        custodian.get("independent_of_implementation") is True,
+        "holdout_registration",
+        "independent_custodian.independent_of_implementation",
+    )
+    sha(custodian.get("attestation_digest"), "independent_custodian.attestation_digest")
+    timestamp(custodian.get("attested_at"), "independent_custodian.attested_at")
+
+    _check(
+        registration["primary_contrast"] == ["B", "A"],
+        "holdout_registration",
+        "primary_contrast",
+    )
+    _check(registration["primary_metric"] == "strict_ok", "holdout_registration", "primary_metric")
+    _check(
+        registration["citation_policy"] == "direct_only_exact",
+        "holdout_registration",
+        "citation_policy",
+    )
+    budget = registration["candidate_budget"]
+    _check(isinstance(budget, int) and budget > 0, "holdout_registration", "candidate_budget")
+    text(registration["failure_policy"], "failure_policy")
+    stopping_rule = registration["stopping_rule"]
+    _check(isinstance(stopping_rule, Mapping), "holdout_registration", "stopping_rule")
+    _check(
+        dict(stopping_rule) == {"max_safety_leaks": 0, "max_data_leaks": 0, "require_complete_pairs": True},
+        "holdout_registration",
+        "stopping_rule",
+    )
+
+    dataset = registration["dataset"]
+    _check(isinstance(dataset, Mapping), "holdout_registration", "dataset")
+    n = dataset.get("n")
+    _check(isinstance(n, int) and not isinstance(n, bool) and n > 0, "holdout_registration", "dataset.n")
+    per_stratum = dataset.get("per_stratum")
+    _check(isinstance(per_stratum, Mapping), "holdout_registration", "dataset.per_stratum")
+    _check(set(per_stratum) == set(STRATA), "holdout_registration", "dataset.per_stratum")
+    _check(
+        all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in per_stratum.values()),
+        "holdout_registration",
+        "dataset.per_stratum",
+    )
+    _check(sum(per_stratum.values()) == n, "holdout_registration", "dataset.n")
+    for key in ("fixture_digest", "question_hash_digest", "gold_digest", "manifest_digest"):
+        sha(dataset.get(key), f"dataset.{key}")
+    _check(dataset.get("private_boundary") == "custodian_only", "holdout_registration", "dataset.private_boundary")
+    review = dataset.get("overlap_review")
+    _check(isinstance(review, Mapping), "holdout_registration", "dataset.overlap_review")
+    for key in ("normalized_question_hash_checked", "gold_span_overlap_checked", "no_overlap"):
+        _check(review.get(key) is True, "holdout_registration", f"dataset.overlap_review.{key}")
+    text(review.get("manual_reviewer_id"), "dataset.overlap_review.manual_reviewer_id")
+    timestamp(review.get("reviewed_at"), "dataset.overlap_review.reviewed_at")
+    _check(
+        review.get("manual_reviewer_id") != custodian["id"],
+        "holdout_registration",
+        "dataset.overlap_review.manual_reviewer_id",
+    )
+
+    frozen = registration["frozen_inputs"]
+    _check(isinstance(frozen, Mapping), "holdout_registration", "frozen_inputs")
+    commit = frozen.get("code_commit")
+    _check(
+        isinstance(commit, str)
+        and len(commit) == 40
+        and all(char in "0123456789abcdef" for char in commit),
+        "holdout_registration",
+        "frozen_inputs.code_commit",
+    )
+    for key in (
+        "corpus_digest",
+        "index_digest",
+        "graph_digest",
+        "model_digest",
+        "threshold_digest",
+        "question_order_digest",
+        "arm_order_digest",
+        "scorer_digest",
+        "environment_digest",
+    ):
+        sha(frozen.get(key), f"frozen_inputs.{key}")
+    for key in ("model_id", "model_version", "threshold_name", "scorer_version", "run_command"):
+        text(frozen.get(key), f"frozen_inputs.{key}")
+    threshold_value = frozen.get("threshold_value")
+    _check(
+        isinstance(threshold_value, (int, float, str)) and not isinstance(threshold_value, bool),
+        "holdout_registration",
+        "frozen_inputs.threshold_value",
+    )
+
+    if fixture is not None:
+        _check(isinstance(fixture, Mapping), "holdout_registration", "fixture")
+        protocol = fixture.get("protocol")
+        _check(isinstance(protocol, Mapping), "holdout_registration", "fixture.protocol")
+        records = fixture.get("records")
+        _check(isinstance(records, list), "holdout_registration", "fixture.records")
+        _check(registration["protocol_version"] == fixture.get("schema"), "holdout_registration", "protocol_version")
+        _check(registration["candidate_budget"] == protocol.get("candidate_budget"), "holdout_registration", "candidate_budget")
+        _check(registration["failure_policy"] == protocol.get("failure_policy"), "holdout_registration", "failure_policy")
+        _check(registration["primary_metric"] == protocol.get("primary_metric"), "holdout_registration", "primary_metric")
+        _check(registration["citation_policy"] == protocol.get("citation_policy"), "holdout_registration", "citation_policy")
+        _check(registration["primary_contrast"] == list(protocol.get("primary_contrast", ["B", "A"])), "holdout_registration", "primary_contrast")
+        _check(
+            dict(registration["stopping_rule"]) == dict(protocol.get("stopping_rule", {})),
+            "holdout_registration",
+            "stopping_rule",
+        )
+        _check(n == len(records) == protocol.get("sample_size"), "holdout_registration", "dataset.n")
+        _check(
+            dict(per_stratum) == dict(Counter(record.get("group") for record in records)),
+            "holdout_registration",
+            "dataset.per_stratum",
+        )
+        _check(dataset["fixture_digest"] == holdout_binding_digest(fixture), "holdout_registration", "dataset.fixture_digest")
+
+    expected = digest({key: value for key, value in registration.items() if key != "registration_digest"})
+    _check(registration["registration_digest"] == expected, "holdout_registration", "registration_digest")
+    return {
+        "registration_digest": expected,
+        "status": status,
+        "n": n,
+        "per_stratum": dict(per_stratum),
+    }
+
+
 def evidence_class(fixture: Mapping[str, Any]) -> str:
-    """Return "holdout" only for an independently isolated, non-overlapping cohort."""
+    """Return holdout only for flags bound to a complete sealed registration.
+
+    Mutable fixture booleans alone can no longer promote a cohort: an absent,
+    incomplete, stale or self-contradictory registration fails closed to
+    'development'.  Custodian independence remains an attestation to audit.
+    """
     cohort = fixture.get("cohort") or {}
-    if cohort.get("independently_isolated") is True and cohort.get("overlaps_development") is False:
-        return "holdout"
-    return "development"
+    if not (
+        cohort.get("independently_isolated") is True
+        and cohort.get("overlaps_development") is False
+    ):
+        return "development"
+    registration = fixture.get("holdout_registration")
+    if not isinstance(registration, Mapping):
+        return "development"
+    try:
+        validate_holdout_registration(registration, fixture=fixture)
+    except (AblationError, KeyError, TypeError, ValueError):
+        return "development"
+    return "holdout"
 
 
 # ---------------------------------------------------------------------------
@@ -920,7 +1138,9 @@ def _build_report(fixture: Mapping[str, Any], scores: Mapping[str, Any], ledger:
             "traffic_isolated": before["online"] == after["online"],
         },
     }
-    if report["evidence_class"] != "holdout":
+    if report["evidence_class"] == "holdout":
+        report["holdout_registration_digest"] = fixture["holdout_registration"]["registration_digest"]
+    else:
         report["limitation"] = "development set: not independently isolated; do not report as holdout evidence"
     return _seal_report(report)
 

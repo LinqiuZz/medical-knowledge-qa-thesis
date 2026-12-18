@@ -22,6 +22,80 @@ def record(fixture, rid):
     return next(item for item in fixture["records"] if item["id"] == rid)
 
 
+def _registered_holdout(fixture):
+    """Build a synthetic registration fixture; all ids/digests are test-only."""
+    holdout = deepcopy(fixture)
+    holdout["cohort"].update(
+        independently_isolated=True,
+        overlaps_development=False,
+        reason="synthetic registration-gate test; not a real holdout",
+    )
+    per_stratum = {
+        group: sum(record["group"] == group for record in holdout["records"])
+        for group in ab.STRATA
+    }
+    registration = {
+        "schema": ab.HOLDOUT_REGISTRATION_SCHEMA,
+        "registration_id": "synthetic-registration-gate-test",
+        "protocol_version": ab.SCHEMA,
+        "status": "frozen",
+        "registered_at": "2026-12-18T08:00:00Z",
+        "frozen_at": "2026-12-18T09:00:00Z",
+        "frozen_before_run": True,
+        "independent_custodian": {
+            "id": "custodian-test",
+            "role": "independent custodian (test attestation only)",
+            "independent_of_implementation": True,
+            "conflict_of_interest": "none declared (test only)",
+            "attestation_digest": "a" * 64,
+            "attested_at": "2026-12-18T09:30:00Z",
+        },
+        "primary_contrast": ["B", "A"],
+        "primary_metric": "strict_ok",
+        "citation_policy": "direct_only_exact",
+        "candidate_budget": holdout["protocol"]["candidate_budget"],
+        "failure_policy": holdout["protocol"]["failure_policy"],
+        "stopping_rule": deepcopy(holdout["protocol"]["stopping_rule"]),
+        "dataset": {
+            "n": len(holdout["records"]),
+            "per_stratum": per_stratum,
+            "fixture_digest": ab.holdout_binding_digest(holdout),
+            "question_hash_digest": "b" * 64,
+            "gold_digest": "c" * 64,
+            "manifest_digest": "d" * 64,
+            "private_boundary": "custodian_only",
+            "overlap_review": {
+                "normalized_question_hash_checked": True,
+                "gold_span_overlap_checked": True,
+                "no_overlap": True,
+                "manual_reviewer_id": "reviewer-test",
+                "reviewed_at": "2026-12-18T08:30:00Z",
+            },
+        },
+        "frozen_inputs": {
+            "code_commit": "0" * 40,
+            "corpus_digest": "1" * 64,
+            "index_digest": "2" * 64,
+            "graph_digest": "3" * 64,
+            "model_id": "offline-test-model",
+            "model_version": "test-v1",
+            "model_digest": "4" * 64,
+            "threshold_name": "test-threshold",
+            "threshold_value": 0.5,
+            "threshold_digest": "5" * 64,
+            "question_order_digest": "6" * 64,
+            "arm_order_digest": "7" * 64,
+            "scorer_version": "test-scorer-v1",
+            "scorer_digest": "8" * 64,
+            "environment_digest": "9" * 64,
+            "run_command": "python -m benchmarks.architecture_ablation",
+        },
+    }
+    registration["registration_digest"] = ab.digest(registration)
+    holdout["holdout_registration"] = registration
+    return holdout
+
+
 def test_public_fixture_validates_and_scores_expected_arms(fixture):
     info = ab.verify_arm_inputs(fixture)
     assert info == {
@@ -319,22 +393,147 @@ def test_offline_report_is_reproducible_and_never_opens_a_socket(fixture, monkey
     assert second["report_digest"] == first["report_digest"]
 
 
-def test_development_label_requires_independent_isolation(fixture):
+def test_holdout_label_requires_independent_isolation_and_bound_registration(fixture):
     assert ab.evidence_class(fixture) == "development"
     assert "limitation" in ab.evaluate_fixture(fixture)
-    holdout = deepcopy(fixture)
-    holdout["cohort"].update(
+    unregistered = deepcopy(fixture)
+    unregistered["cohort"].update(
         independently_isolated=True,
         overlaps_development=False,
         reason="synthetic simulation of an independently isolated cohort",
     )
+    # Editable booleans alone no longer promote evidence to holdout.
+    assert ab.evidence_class(unregistered) == "development"
+    unregistered_report = ab.evaluate_fixture(unregistered)
+    assert unregistered_report["evidence_class"] == "development"
+    assert "limitation" in unregistered_report
+
+    holdout = _registered_holdout(fixture)
+    info = ab.validate_holdout_registration(holdout["holdout_registration"], holdout)
+    assert info["registration_digest"] == holdout["holdout_registration"]["registration_digest"]
+    assert info["n"] == 12
+    assert ab.evidence_class(holdout) == "holdout"
     sealed = ab.evaluate_fixture(holdout)
     assert sealed["evidence_class"] == "holdout"
     assert "limitation" not in sealed
-    holdout["cohort"]["overlaps_development"] = True
+    assert sealed["holdout_registration_digest"] == info["registration_digest"]
+    assert ab.verify_report(sealed, holdout) is True
+
+    overlap = deepcopy(holdout)
+    overlap["cohort"]["overlaps_development"] = True
+    assert ab.evidence_class(overlap) == "development"
+    isolated = deepcopy(holdout)
+    isolated["cohort"]["independently_isolated"] = False
+    assert ab.evidence_class(isolated) == "development"
+    missing = deepcopy(holdout)
+    del missing["holdout_registration"]
+    assert ab.evidence_class(missing) == "development"
+
+
+@pytest.mark.parametrize(
+    "mutate, path",
+    [
+        (lambda holdout, reg: reg.__setitem__("schema", "wrong-schema"), "schema"),
+        (lambda holdout, reg: reg.__setitem__("primary_metric", "accuracy"), "primary_metric"),
+        (lambda holdout, reg: reg.__setitem__("candidate_budget", 99), "candidate_budget"),
+        (lambda holdout, reg: reg.__setitem__("status", "unfrozen"), "status"),
+        (lambda holdout, reg: reg.__setitem__("frozen_before_run", False), "frozen_before_run"),
+        (lambda holdout, reg: reg["dataset"].__setitem__("n", 11), "dataset.n"),
+        (
+            lambda holdout, reg: reg["dataset"]["per_stratum"].pop("safety"),
+            "dataset.per_stratum",
+        ),
+        (
+            lambda holdout, reg: reg["dataset"]["overlap_review"].__setitem__("no_overlap", False),
+            "dataset.overlap_review.no_overlap",
+        ),
+        (
+            lambda holdout, reg: reg["dataset"]["overlap_review"].__setitem__(
+                "manual_reviewer_id", "custodian-test"
+            ),
+            "dataset.overlap_review.manual_reviewer_id",
+        ),
+        (
+            lambda holdout, reg: reg["stopping_rule"].__setitem__("max_safety_leaks", 1),
+            "stopping_rule",
+        ),
+        (
+            lambda holdout, reg: reg["frozen_inputs"].__setitem__("code_commit", "abc"),
+            "frozen_inputs.code_commit",
+        ),
+        (
+            lambda holdout, reg: reg["frozen_inputs"].__setitem__("model_digest", "not-a-digest"),
+            "frozen_inputs.model_digest",
+        ),
+        (
+            lambda holdout, reg: reg["frozen_inputs"].__setitem__("threshold_digest", "0" * 64),
+            "registration_digest",
+        ),
+        (
+            lambda holdout, reg: reg["dataset"].__setitem__("fixture_digest", "0" * 64),
+            "dataset.fixture_digest",
+        ),
+        (
+            lambda holdout, reg: reg.__setitem__("registered_at", "2026-12-18T10:30:00Z"),
+            "registered_at",
+        ),
+    ],
+)
+def test_holdout_registration_rejects_incomplete_or_unbound_fields(fixture, mutate, path):
+    holdout = _registered_holdout(fixture)
+    mutate(holdout, holdout["holdout_registration"])
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_registration(holdout["holdout_registration"], holdout)
+    assert caught.value.code == "holdout_registration"
+    assert path in caught.value.detail
     assert ab.evidence_class(holdout) == "development"
-    holdout["cohort"]["overlaps_development"] = False
-    holdout["cohort"]["independently_isolated"] = False
+
+
+def test_holdout_registration_is_invalidated_by_post_freeze_fixture_mutation(fixture):
+    holdout = _registered_holdout(fixture)
+    assert ab.evidence_class(holdout) == "holdout"
+    holdout["description"] += " changed after freeze"
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_registration(holdout["holdout_registration"], holdout)
+    assert caught.value.code == "holdout_registration"
+    assert "dataset.fixture_digest" in caught.value.detail
+    assert ab.evidence_class(holdout) == "development"
+
+
+def test_holdout_registration_requires_executed_timestamp_after_freeze(fixture):
+    holdout = _registered_holdout(fixture)
+    registration = holdout["holdout_registration"]
+    registration["status"] = "executed"
+    registration["registration_digest"] = ab.digest(
+        {key: value for key, value in registration.items() if key != "registration_digest"}
+    )
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_registration(registration, holdout)
+    assert caught.value.code == "holdout_registration"
+    assert caught.value.detail == "executed_at"
+    registration["executed_at"] = "2026-12-18T08:59:59Z"
+    registration["registration_digest"] = ab.digest(
+        {key: value for key, value in registration.items() if key != "registration_digest"}
+    )
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_registration(registration, holdout)
+    assert caught.value.code == "holdout_registration"
+    assert caught.value.detail == "executed_at"
+    registration["executed_at"] = "2026-12-18T11:00:00Z"
+    registration["registration_digest"] = ab.digest(
+        {key: value for key, value in registration.items() if key != "registration_digest"}
+    )
+    assert ab.validate_holdout_registration(registration, holdout)["status"] == "executed"
+    assert ab.evidence_class(holdout) == "holdout"
+
+
+def test_holdout_registration_digest_is_self_checked(fixture):
+    holdout = _registered_holdout(fixture)
+    holdout["holdout_registration"]["registration_digest"] = "f" * 64
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_registration(holdout["holdout_registration"], holdout)
+    assert caught.value.code == "holdout_registration"
+    assert caught.value.detail == "registration_digest"
     assert ab.evidence_class(holdout) == "development"
 
 
