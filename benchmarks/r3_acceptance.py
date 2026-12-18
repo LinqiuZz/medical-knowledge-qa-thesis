@@ -61,6 +61,16 @@ CORE_DATA = (
 TEACHING_DB_SHA256 = "4524a8ee6487fbeddbc9dacd07005e8e5649378970173edbe827000c6419d384"
 P2_MANIFEST_SHA256 = "c88e9d5db7db10bb2c7c4f33c288677cf7b41e3b2fe88ff65e69621575a0b392"
 CLOUD_PREFIXES = ("HEARTQA_", "NEO4J_", "LANGFUSE_", "LANGCHAIN_", "LANGSMITH_")
+ACCEPTANCE_FILES = frozenset(
+    {
+        "benchmarks/r3_acceptance.py",
+        "benchmarks/r3_budget_probe.py",
+        "benchmarks/fixtures/r3-acceptance-20261218.json",
+        "tests/test_r3_acceptance.py",
+        "docs/R3-ACCEPTANCE-20261218.md",
+        "benchmarks/results/r3-acceptance-20261218/summary.json",
+    }
+)
 
 
 def sha256_bytes(data):
@@ -69,6 +79,21 @@ def sha256_bytes(data):
 
 def sha256_file(path):
     return sha256_bytes(Path(path).read_bytes())
+
+
+def lf_bytes(data):
+    """Return the LF-normalized bytes used to compare text across checkouts."""
+    return data.replace(b"\r\n", b"\n")
+
+
+def sha256_text_file(path):
+    """Digest a text file by its Git-blob-style LF content (CRLF checkout safe)."""
+    return sha256_bytes(lf_bytes(Path(path).read_bytes()))
+
+
+def acceptance_paths_only(paths):
+    """Only the six frozen #21 acceptance artifacts may follow the candidate."""
+    return all(path in ACCEPTANCE_FILES for path in paths)
 
 
 def digest_json(value):
@@ -199,8 +224,9 @@ def git(*args):
     ).stdout
 
 
-def load_fixture():
-    raw = FIXTURE.read_bytes()
+def load_fixture(path=None):
+    target = Path(path) if path is not None else FIXTURE
+    raw = lf_bytes(target.read_bytes())
     if sha256_bytes(raw) != FIXTURE_SHA256:
         raise SystemExit("acceptance fixture digest changed")
     return json.loads(raw.decode("utf-8"))
@@ -228,12 +254,6 @@ def collect_freeze(baseline, candidate):
         errors="replace",
     )
     post = git("diff", "--name-only", f"{candidate}..HEAD").splitlines()
-    known = {
-        "benchmarks/r3_acceptance.py",
-        "benchmarks/r3_budget_probe.py",
-        "benchmarks/fixtures/r3-acceptance-20261218.json",
-        "tests/test_r3_acceptance.py",
-    }
     versions = {}
     for name in (
         "fastapi",
@@ -251,7 +271,7 @@ def collect_freeze(baseline, candidate):
         except importlib.metadata.PackageNotFoundError:
             versions[name] = None
     corpus = {
-        name: sha256_file(ROOT / "data" / name)
+        name: sha256_text_file(ROOT / "data" / name)
         for name in CORE_DATA
         if (ROOT / "data" / name).exists()
     }
@@ -264,7 +284,11 @@ def collect_freeze(baseline, candidate):
         "baseline_is_ancestor": ancestor,
         "head_is_candidate": head == candidate,
         "post_candidate_files": post,
-        "post_candidate_acceptance_only": all(path in known for path in post),
+        "post_candidate_acceptance_only": acceptance_paths_only(post),
+        "acceptance_files_allowlist": sorted(ACCEPTANCE_FILES),
+        "unexpected_post_candidate_files": sorted(
+            path for path in post if path not in ACCEPTANCE_FILES
+        ),
         "diff_check_exit": diff.returncode,
         "diff_check_output": diff.stdout + diff.stderr,
         "diff_shortstat": git("diff", "--shortstat", f"{baseline}..HEAD").strip(),
@@ -276,13 +300,14 @@ def collect_freeze(baseline, candidate):
         "config": {"off": {}, "on": SHADOWS},
         "corpus": corpus,
         "fixture_sha256": FIXTURE_SHA256,
+        "text_hash_normalization": "LF (CRLF -> LF), matching LF Git blob bytes",
         "files": {
-            "benchmarks/r3_acceptance.py": sha256_file(ROOT / "benchmarks/r3_acceptance.py"),
-            "benchmarks/r3_budget_probe.py": sha256_file(ROOT / "benchmarks/r3_budget_probe.py"),
-            "benchmarks/fixtures/r3-acceptance-20261218.json": sha256_file(FIXTURE),
-            "tests/test_r3_acceptance.py": sha256_file(ROOT / "tests/test_r3_acceptance.py"),
-            "requirements.txt": sha256_file(ROOT / "requirements.txt"),
-            "pytest.ini": sha256_file(ROOT / "pytest.ini"),
+            "benchmarks/r3_acceptance.py": sha256_text_file(ROOT / "benchmarks/r3_acceptance.py"),
+            "benchmarks/r3_budget_probe.py": sha256_text_file(ROOT / "benchmarks/r3_budget_probe.py"),
+            "benchmarks/fixtures/r3-acceptance-20261218.json": sha256_text_file(FIXTURE),
+            "tests/test_r3_acceptance.py": sha256_text_file(ROOT / "tests/test_r3_acceptance.py"),
+            "requirements.txt": sha256_text_file(ROOT / "requirements.txt"),
+            "pytest.ini": sha256_text_file(ROOT / "pytest.ini"),
         },
     }
 

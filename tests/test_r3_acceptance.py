@@ -8,9 +8,15 @@ from pathlib import Path
 from benchmarks import r3_acceptance as acc
 
 
-def test_fixture_is_frozen_public_and_covers_both_paths():
+def test_fixture_is_frozen_public_and_covers_both_paths(tmp_path):
     fixture = acc.load_fixture()
-    assert acc.sha256_file(acc.FIXTURE) == acc.FIXTURE_SHA256
+    assert acc.sha256_text_file(acc.FIXTURE) == acc.FIXTURE_SHA256
+    crlf = tmp_path / "fixture-crlf.json"
+    data = acc.FIXTURE.read_bytes().replace(b"\r\n", b"\n")
+    crlf.write_bytes(data.replace(b"\n", b"\r\n"))
+    assert b"\r\n" in crlf.read_bytes()
+    assert acc.sha256_text_file(crlf) == acc.FIXTURE_SHA256
+    assert acc.load_fixture(crlf) == fixture
     assert fixture["schema"] == "r3-acceptance-fixture.v1"
     assert [case["id"] for case in fixture["cases"]] == [
         "single-answer",
@@ -141,7 +147,22 @@ def test_missing_runtime_root_lists_missing_files(tmp_path):
 
 
 def test_test_file_and_fixture_hashes_are_recorded():
-    assert acc.sha256_file(Path(acc.__file__)) == acc.sha256_file(
+    assert acc.sha256_text_file(Path(acc.__file__)) == acc.sha256_text_file(
         acc.ROOT / "benchmarks" / "r3_acceptance.py"
     )
     assert (acc.ROOT / "benchmarks" / "r3_budget_probe.py").is_file()
+    assert set(acc.ACCEPTANCE_FILES) == {
+        "benchmarks/r3_acceptance.py",
+        "benchmarks/r3_budget_probe.py",
+        "benchmarks/fixtures/r3-acceptance-20261218.json",
+        "tests/test_r3_acceptance.py",
+        "docs/R3-ACCEPTANCE-20261218.md",
+        "benchmarks/results/r3-acceptance-20261218/summary.json",
+    }
+    assert acc.acceptance_paths_only(sorted(acc.ACCEPTANCE_FILES))
+    assert acc.acceptance_paths_only([])
+    assert not acc.acceptance_paths_only(["app/workflow.py"])
+    assert not acc.acceptance_paths_only(["docs/R2-BASELINE.md"])
+    assert not acc.acceptance_paths_only(
+        sorted(acc.ACCEPTANCE_FILES) + ["app/workflow.py"]
+    )
