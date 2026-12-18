@@ -63,6 +63,6 @@ def health(request: Request):
                 "enabled": rerank.enabled(),
                 "adaptive": rerank.enabled() and decision.adaptive_enabled(),
             },
-            "vectors": vector_index.coverage(cards),
+            "vectors": vector_index.availability(cards),
         },
     }

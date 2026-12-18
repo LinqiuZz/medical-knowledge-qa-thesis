@@ -40,6 +40,8 @@
 
 [运行与答辩手册](START_HERE.md) · [Word 说明书](docs/thesis.docx) · [PDF 说明书](docs/thesis.pdf) · [整机验收](benchmarks/results/acceptance/report.md)
 
+**架构升级（Draft PR #23）**　[交付记录](docs/ARCHITECTURE-UPGRADE-PROGRESS-20261218.md) · [测试记录](docs/ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md) · [混合排除修正后 v3 复测](benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/report.md) · [审查复核复测](benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/review-retest-20261218.md) · [Round 4 #12 Trial 账本修正后 v3 复测](benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md) · [Round 5 #12 fusion 贡献 ids 后 v3 复测](benchmarks/results/v3-architecture-20261218-fusion-provenance/report.md)
+
 [贡献指南](CONTRIBUTING.md) · [仓库管理规范](docs/REPOSITORY_MANAGEMENT.md) · [技术交接](docs/HANDOFF.md)
 
 > 本仓库是公开的毕业设计仓库。可选的云服务密钥和数据库密码只在本机配置：复制 [config.example.ps1](config.example.ps1) 为已被 `.gitignore` 忽略的 `config.local.ps1`（或在进程环境变量中设置），`start.ps1` 启动时读取。请勿提交 API Key、访问令牌、数据库密码、个人数据、运行数据库、备份或本地大模型基座。CI 会在 PR/push 的提交范围及每周全历史运行 secret-scan；单次扫描通过不代表整个历史绝无凭据。
