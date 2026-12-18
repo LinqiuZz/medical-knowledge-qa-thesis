@@ -535,10 +535,11 @@ def answer(q, recall: Recall, observer=None, *, offline_plan=None):
 
 def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
     start = perf_counter()
+    guard = boundary(q.question)
     references = None
     attachment_meta = {}
     attachment_ms = None
-    if q.attachments and not boundary(q.question):
+    if q.attachments and not guard:
         attachment_start = perf_counter()
         references, attachment_meta = attachments.references_report(
             q.attachments,
@@ -603,19 +604,33 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
         elapsed_ms=round((perf_counter() - start) * 1000, 2),
     )
     if qa.subquestion_review_shadow_enabled():
-        try:
-            with store.database() as db:
-                evidence = store.snapshot(db)[2]
-                active_ids = store.active_ids(db)
-            result["trace"]["subquestion_review"] = qa.subquestion_review_shadow(
-                q, result, evidence=evidence, active_ids=active_ids
-            )
-        except Exception as exc:  # the shadow must never break an answer
+        if guard and guard[0] in {"urgent", "clinical"}:
+            # The screen node deliberately ends the graph before planning or
+            # retrieval.  The #11 shadow must not reopen the database after
+            # that short circuit just to project a placeholder review.
             result["trace"]["subquestion_review"] = {
                 "mode": "shadow",
-                "status": "error",
-                "stage": "trace",
-                "reason": type(exc).__name__,
-                "detail": str(exc)[:240],
+                "status": "skipped",
+                "stage": "safety",
+                "reason": "safety_screen",
+                "safety": guard[0],
+                "applied": False,
+                "extra_requests": 0,
             }
+        else:
+            try:
+                with store.database() as db:
+                    evidence = store.snapshot(db)[2]
+                    active_ids = store.active_ids(db)
+                result["trace"]["subquestion_review"] = qa.subquestion_review_shadow(
+                    q, result, evidence=evidence, active_ids=active_ids
+                )
+            except Exception as exc:  # the shadow must never break an answer
+                result["trace"]["subquestion_review"] = {
+                    "mode": "shadow",
+                    "status": "error",
+                    "stage": "trace",
+                    "reason": type(exc).__name__,
+                    "detail": str(exc)[:240],
+                }
     return result

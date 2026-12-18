@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import os
 
 import pytest
+from fastapi.testclient import TestClient
 
-from app import qa, qualification_adapter, store, workflow
+from app import gateway, qa, qualification_adapter, store, workflow
 from app import subquestion_review as review
+from app.main import create_app
 from app.models import Question
 from app.recall import Recall
 
@@ -249,3 +252,141 @@ def test_shadow_marks_an_unresolved_reference_without_changing_the_gap():
     assert payload["projected_status"] == "insufficient"
     assert [part.get("reference_failed") for part in payload["subanswers"]] == [False, True]
     assert payload["coverage"]["complete"] is False
+
+
+@pytest.mark.parametrize(
+    ("question", "safety"),
+    [
+        ("我应该换一种药吗？", "clinical"),
+        ("父亲刚才晕倒了，我要不要叫救护车？", "urgent"),
+    ],
+)
+def test_safety_screen_skips_review_shadow_without_knowledge_base_reads(
+    core_store, monkeypatch, question, safety
+):
+    # The screen node ends the graph before planning or retrieval.  Turning
+    # all three shadows on must not reopen the knowledge base afterwards.
+    monkeypatch.setenv(SHADOW_ENV, "shadow")
+    monkeypatch.setenv("HEARTQA_EVIDENCE_QUALIFY", "shadow")
+    monkeypatch.setenv("HEARTQA_PLAN_CONTRACT", "shadow")
+    reads = []
+    original_database = store.database
+    original_snapshot = store.snapshot
+    original_active_ids = store.active_ids
+
+    def database(*args, **kwargs):
+        reads.append("database")
+        return original_database(*args, **kwargs)
+
+    def snapshot(*args, **kwargs):
+        reads.append("snapshot")
+        return original_snapshot(*args, **kwargs)
+
+    def active_ids(*args, **kwargs):
+        reads.append("active_ids")
+        return original_active_ids(*args, **kwargs)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("safety shadow must not build a review from knowledge-base data")
+
+    monkeypatch.setattr(store, "database", database)
+    monkeypatch.setattr(store, "snapshot", snapshot)
+    monkeypatch.setattr(store, "active_ids", active_ids)
+    monkeypatch.setattr(qa, "subquestion_review_shadow", forbidden)
+    result = _ask(question)
+
+    assert result["status"] == safety
+    assert [node["name"] for node in result["trace"]["nodes"]] == ["screen"]
+    assert reads == []
+    assert result["trace"]["subquestion_review"] == {
+        "mode": "shadow",
+        "status": "skipped",
+        "stage": "safety",
+        "reason": "safety_screen",
+        "safety": safety,
+        "applied": False,
+        "extra_requests": 0,
+    }
+
+
+def _stream_result(response):
+    assert response.status_code == 200
+    lines = [line for line in response.iter_lines() if line]
+    return json.loads(lines[-1].removeprefix("data: "))["data"]
+
+
+@pytest.mark.parametrize(
+    ("question", "safety"),
+    [
+        ("我应该换一种药吗？", "clinical"),
+        ("父亲刚才晕倒了，我要不要叫救护车？", "urgent"),
+    ],
+)
+def test_safety_screen_skips_all_shadows_on_both_api_endpoints(
+    core_store, monkeypatch, question, safety
+):
+    # The graph ends at screen.  Neither HTTP shape may reopen the store,
+    # call a model, or project an insufficient review for these terminal nodes.
+    monkeypatch.setenv(SHADOW_ENV, "shadow")
+    monkeypatch.setenv("HEARTQA_EVIDENCE_QUALIFY", "shadow")
+    monkeypatch.setenv("HEARTQA_PLAN_CONTRACT", "shadow")
+    monkeypatch.setattr(gateway, "transport", gateway.Gateway(2))
+    reads = []
+    original_database = store.database
+    original_snapshot = store.snapshot
+    original_active_ids = store.active_ids
+
+    def database(*args, **kwargs):
+        reads.append("database")
+        return original_database(*args, **kwargs)
+
+    def snapshot(*args, **kwargs):
+        reads.append("snapshot")
+        return original_snapshot(*args, **kwargs)
+
+    def active_ids(*args, **kwargs):
+        reads.append("active_ids")
+        return original_active_ids(*args, **kwargs)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("safety shadow must not build a review from knowledge-base data")
+
+    monkeypatch.setattr(store, "database", database)
+    monkeypatch.setattr(store, "snapshot", snapshot)
+    monkeypatch.setattr(store, "active_ids", active_ids)
+    monkeypatch.setattr(qa, "subquestion_review_shadow", forbidden)
+    payload = {
+        "question": question,
+        "decision": "local",
+        "generator": "extract",
+        "semantic": False,
+        "save_history": False,
+    }
+    expected = {
+        "mode": "shadow",
+        "status": "skipped",
+        "stage": "safety",
+        "reason": "safety_screen",
+        "safety": safety,
+        "applied": False,
+        "extra_requests": 0,
+    }
+
+    with TestClient(create_app()) as client:
+        reads.clear()
+        for path in ("/api/qa", "/api/qa/stream"):
+            response = client.post(path, json=payload)
+            assert response.status_code == 200
+            result = _stream_result(response) if path.endswith("/stream") else response.json()
+            assert result["status"] == safety
+            assert result["claims"] == []
+            assert result["citations"] == []
+            assert [node["name"] for node in result["trace"]["nodes"]] == ["screen"]
+            assert result["trace"]["subquestion_review"] == expected
+            assert "projected_status" not in result["trace"]["subquestion_review"]
+            assert reads == []
+            attempts = {
+                name: counts.get("attempts", 0)
+                for name, counts in gateway.transport.report()["providers"].items()
+            }
+            assert not any(attempts.values()), attempts

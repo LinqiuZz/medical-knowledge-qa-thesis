@@ -32,6 +32,10 @@ AMBIGUOUS = {
     "TACHY_A": entry("心动过速甲", "心动过速"),
     "TACHY_B": entry("心动过速乙", "心动过速"),
 }
+ATTRIBUTE_CATALOGUE = {
+    **CATALOGUE,
+    "AMB": entry("动态心电图", "动态心电图", "Holter", kind="检查"),
+}
 
 
 def check_offsets(plan: QuestionPlan) -> None:
@@ -294,6 +298,48 @@ def test_actual_override_is_explicit_and_guarded():
             CATALOGUE,
             actual={0: ["SAN"]},
             actual_reasons={0: "x"},
+        )
+
+
+def test_attribute_scoped_exclusion_does_not_exclude_whole_entity():
+    question = "不问Holter时长，日记为什么要写不适的时间点？"
+    plan = build(question, ATTRIBUTE_CATALOGUE)
+    sub = plan.subquestions[0]
+    assert [m.surface for m in sub.mentions] == ["Holter"]
+    assert sub.mentions[0].role == "attribute_excluded"
+    assert sub.targets == []
+    assert sub.exclusions[0].exclusion_scope == "attribute"
+    assert sub.exclusions[0].entity_ids == ["AMB"]
+    check_offsets(plan)
+
+    report = validate(
+        plan,
+        ATTRIBUTE_CATALOGUE,
+        actual={0: ["AMB"]},
+        actual_reasons={0: "shadow:legacy_retrieval_entities"},
+    )
+    diff = report.diffs[0]
+    assert diff.raw == diff.validated == []
+    assert diff.actual == ["AMB"]
+    assert diff.overrides[-1].stage == "actual"
+    assert diff.overrides[-1].reason == "shadow:legacy_retrieval_entities"
+    assert report.changed() == [diff]
+
+
+def test_whole_entity_exclusion_is_still_rejected_as_actual_target():
+    question = "不问Holter，日记为什么要写不适的时间点？"
+    plan = build(question, ATTRIBUTE_CATALOGUE)
+    sub = plan.subquestions[0]
+    assert [m.surface for m in sub.mentions] == ["Holter"]
+    assert sub.mentions[0].role == "excluded"
+    assert sub.exclusions[0].exclusion_scope == "entity"
+    check_offsets(plan)
+    with pytest.raises(PlanContractError, match="actual target is explicitly excluded"):
+        validate(
+            plan,
+            ATTRIBUTE_CATALOGUE,
+            actual={0: ["AMB"]},
+            actual_reasons={0: "shadow:legacy_retrieval_entities"},
         )
 
 

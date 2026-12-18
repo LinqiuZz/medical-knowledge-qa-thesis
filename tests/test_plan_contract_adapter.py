@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
+from fastapi.testclient import TestClient
 
 from app import entity_roles, gateway, plan_adapter, store, workflow
+from app.main import create_app
 from app.compound import split_question
 from app.models import Question
 from app.recall import Recall
@@ -343,3 +347,74 @@ def test_shadow_trace_exception_falls_back_and_is_recorded(service, monkeypatch)
     record = shadow["trace"]["plan_contract"]
     assert record["status"] == "error" and record["stage"] == "trace"
     assert "trace boom" in record["detail"]
+
+
+def test_attribute_exclusion_is_recorded_as_an_actual_override(service, monkeypatch):
+    question = "不问Holter时长，日记为什么要写不适的时间点？"
+    baseline = ask(question)
+    assert baseline["status"] == "answered"
+    monkeypatch.setenv("HEARTQA_PLAN_CONTRACT", "shadow")
+    result = ask(question)
+
+    record = result["trace"]["plan_contract"]
+    assert record["status"] == "ok"
+    mention = record["plan"]["subquestions"][0]["mentions"][0]
+    assert mention["surface"] == "Holter"
+    assert mention["role"] == "attribute_excluded"
+    qualifier = record["plan"]["subquestions"][0]["qualifiers"][0]
+    assert qualifier["exclusion_scope"] == "attribute"
+    diff = record["report"]["diffs"][0]
+    assert diff["validated"] == [] and diff["actual"] == ["AMB"]
+    assert diff["overrides"][-1]["reason"] == "shadow:legacy_retrieval_entities"
+    assert record["changed"] == [0]
+    assert stable(result) == stable(baseline)
+
+
+def test_whole_entity_exclusion_still_records_a_plan_contract_error(
+    service, monkeypatch
+):
+    question = "不问Holter，日记为什么要写不适的时间点？"
+    baseline = ask(question)
+    assert baseline["status"] == "answered"
+    monkeypatch.setenv("HEARTQA_PLAN_CONTRACT", "shadow")
+    result = ask(question)
+    record = result["trace"]["plan_contract"]
+    assert record["status"] == "error"
+    assert record["stage"] == "report"
+    assert record["reason"] == "PlanContractError"
+    assert "actual target is explicitly excluded" in record["detail"]
+    mention = record["plan"]["subquestions"][0]["mentions"][0]
+    assert mention["role"] == "excluded"
+    assert stable(result) == stable(baseline)
+
+
+def test_d16_plan_contract_is_ok_over_json_and_stream(service, monkeypatch):
+    question = "不问Holter时长，日记为什么要写不适的时间点？"
+    baseline = ask(question)
+    assert baseline["status"] == "answered"
+    monkeypatch.setenv("HEARTQA_PLAN_CONTRACT", "shadow")
+    monkeypatch.setenv("HEARTQA_EVIDENCE_QUALIFY", "shadow")
+    monkeypatch.setenv("HEARTQA_SUBQUESTION_REVIEW", "shadow")
+    payload = {
+        "question": question,
+        "decision": "local",
+        "generator": "extract",
+        "semantic": False,
+        "save_history": False,
+    }
+    with TestClient(create_app()) as client:
+        for path in ("/api/qa", "/api/qa/stream"):
+            response = client.post(path, json=payload)
+            assert response.status_code == 200
+            if path.endswith("/stream"):
+                lines = [line for line in response.iter_lines() if line]
+                body = json.loads(lines[-1].removeprefix("data: "))["data"]
+            else:
+                body = response.json()
+            record = body["trace"]["plan_contract"]
+            assert record["status"] == "ok"
+            assert record["report"]["diffs"][0]["validated"] == []
+            assert record["report"]["diffs"][0]["actual"] == ["AMB"]
+            mention = record["plan"]["subquestions"][0]["mentions"][0]
+            assert mention["role"] == "attribute_excluded"
+            assert stable(body) == stable(baseline)

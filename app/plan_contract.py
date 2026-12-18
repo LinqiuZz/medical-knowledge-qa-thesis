@@ -23,6 +23,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .roles import ATTRIBUTE_TAIL
 from .terms import norm as normalize_text
 from .terms import spans as catalogue_spans
 
@@ -35,7 +36,9 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-Role = Literal["target", "comparison", "context", "excluded", "unknown"]
+Role = Literal[
+    "target", "comparison", "context", "excluded", "attribute_excluded", "unknown"
+]
 QualifierKind = Literal["condition", "exclusion", "background"]
 Intent = Literal["comparison", "definition", "ask"]
 Stage = Literal["validated", "actual"]
@@ -68,6 +71,8 @@ class Qualifier(_Model):
     end: int = Field(ge=0)
     clause: int = Field(ge=0)
     entity_ids: list[str] = Field(default_factory=list)
+    # An exclusion can name a whole entity or only one of its attributes.
+    exclusion_scope: Literal["entity", "attribute"] | None = None
 
 
 class Subquestion(_Model):
@@ -429,7 +434,12 @@ def _build_subquestion(
         if kind == "exclusion":
             q_start, q_end = exclusion_ranges[clause.index]
             if q_start <= abs_start and abs_end <= q_end:
-                role: Role = "excluded"
+                if ATTRIBUTE_TAIL.search(question[abs_end:q_end]):
+                    # “不问Holter时长” excludes the duration attribute, not
+                    # the Holter entity (same rule as app.roles soft context).
+                    role: Role = "attribute_excluded"
+                else:
+                    role = "excluded"
             elif entity_id is None:
                 role = "unknown"
             elif comparison:
@@ -495,6 +505,15 @@ def _build_subquestion(
                             and m.start >= q_start
                             and m.end <= q_end
                         ]
+                    ),
+                    exclusion_scope=(
+                        "attribute"
+                        if any(
+                            m.clause == clause.index
+                            and m.role == "attribute_excluded"
+                            for m in mentions
+                        )
+                        else "entity"
                     ),
                 )
             )
