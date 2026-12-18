@@ -1,6 +1,6 @@
 # 架构升级测试记录（2026-12-18 更新）
 
-环境：Windows，`.venv` Python 3.12.7；基于 `main` 的 R2 基线 `e406126`（PR #22）和 [PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级分支（架构代码 `bd7412a`；独立审查后的修复 `7fc4c93`；混合排除严格性修正 `0ebc70a`；合同回归补充 `0ff5adf`；#12 召回账本修正 `16eb6bc`；#12 fusion 贡献 ids 与最终顺序修正 `81f668d`、#12 本地快照图谱四臂 `ab3b9d9`）。全部测试无云端密钥、无付费模型调用；新增验收只使用合成/公开夹具或本机脱敏汇总。PR #23 已由维护者 squash-merge 为 `e74361d`；PR #24 已由维护者合并为 main `41180af`（Round 6–9，合并时 head `8e954ae`）；PR #24 合并后 Round 10 的两个提交从 main 重放到 [Draft PR #31](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/31)（`4c55b02` → `e21b93f`），本次 Round 11 只纠正合并后的过期状态文字与 SHA，不改代码。
+环境：Windows，`.venv` Python 3.12.7；基于 `main` 的 R2 基线 `e406126`（PR #22）和 [PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级分支（架构代码 `bd7412a`；独立审查后的修复 `7fc4c93`；混合排除严格性修正 `0ebc70a`；合同回归补充 `0ff5adf`；#12 召回账本修正 `16eb6bc`；#12 fusion 贡献 ids 与最终顺序修正 `81f668d`、#12 本地快照图谱四臂 `ab3b9d9`）。全部测试无云端密钥、无付费模型调用；新增验收只使用合成/公开夹具或本机脱敏汇总。PR #23 已由维护者 squash-merge 为 `e74361d`；PR #24 已由维护者合并为 main `41180af`（Round 6–9，合并时 head `8e954ae`）；PR #24 合并后 Round 10 的两个提交从 main 重放到 [Draft PR #31](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/31)（`4c55b02` → `e21b93f`），本次 Round 11 另含合并后的状态文字/SHA 更正与 #8 固定计划离线资格配对回放。
 
 ## 全量结果
 
@@ -82,13 +82,19 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 - 新增 [独立留出预注册协议（草案，未执行）](ARCHITECTURE-UPGRADE-HOLDOUT-PROTOCOL-20261218.md)：独立保管者、八个 STRATA、建议 n≥96 每层≥12、冻结代码/语料/评分器/候选预算、B−A 主对照与精确 McNemar、安全/数据泄漏阻断外调、题面/金标不公开。**尚未冻结题集或产生留出结果，不能关闭 #14**。
 - 验证：`test_architecture_ablation.py` **30 passed**；14 个架构升级测试文件收集 **411** 条（410+1）；无临时输入全量 **938 passed, 25 skipped**（98.14s）。
 
+## Round 11 #8 固定计划离线资格配对回放（code `410f1d3`，公开合成，未上线）
+
+- 新增只读的 [qualification_replay.py](../benchmarks/qualification_replay.py)、[公开合成夹具](../benchmarks/fixtures/qualification_replay/public_fixture.json)、[report.json](../benchmarks/results/qualification-replay-public-20261218/report.json) 与 [report.md](../benchmarks/results/qualification-replay-public-20261218/report.md)。11 题/14 候选逐题逐段有 reason/hard/reviewable 和精确 span；输入 `Subquestion`、`PublishedSnapshot`、候选顺序与 budget 不变。报告 digest `5ce85acd404ab929abcdc835e673bc3ffbcc26b5960f3dc3d8048e8cca324555`。
+- 配对结果：基线→资格判定 strict_ok 3/11→10/11，new_wins 8、regressions 1；段级 new_coverage 2、new_wrong 0、removed_wrong 8、lost_coverage 1。离线 gate 被 `lost_coverage` 阻断（QR-009 同义改写被判 semantic_uncertain），`production_switch_allowed=false`。基线标签是 fixture 手写，不是生产旧路径实测；这不是 R2 真实计划回放、不是独立留出、不会接 on/enforce。
+- 新增 `test_qualification_replay.py` **13 passed**（确定性摘要/精确 span/硬性理由/配对指标/gate/校验器/CLI）；架构升级测试 411→**424** 条（15 个文件）。无临时输入全量 **951 passed, 25 skipped**（97.80s）。
+
 ## 逐票测试计数
 
 | 票 | 测试文件 | 条数 | 覆盖重点 |
 |---|---|---:|---|
 | #6 | [test_r2_baseline.py](../tests/test_r2_baseline.py) | 9 | 无密钥普通/流式问答、四类安全题零检索/零外调、历史叙述不误拦 |
 | #7 | [test_plan_contract.py](../tests/test_plan_contract.py)、[test_plan_contract_adapter.py](../tests/test_plan_contract_adapter.py) | 46 + 20 | 跨度、前后置背景、排除、回指；shadow 对齐/默认等价/异常回退；属性排除与整实体排除对照 |
-| #8 | [test_qualification_contract.py](../tests/test_qualification_contract.py)、[test_qualification_adapter.py](../tests/test_qualification_adapter.py) | 27 + 38 | 谓词/数量/否定/多父级/下架；保守映射、shadow 不改变结果 |
+| #8 | [test_qualification_contract.py](../tests/test_qualification_contract.py)、[test_qualification_adapter.py](../tests/test_qualification_adapter.py)、[test_qualification_replay.py](../tests/test_qualification_replay.py) | 27 + 38 + 13 | 谓词/数量/否定/多父级/下架；保守映射、shadow 不改变结果；Round 11 离线固定计划配对回放 |
 | #9 | [test_model_budget.py](../tests/test_model_budget.py) | 34 | 六分账、去重、停止策略；API 流式 ledger、共享预算、no_receipt、缺钥 refusal；Round 7 流式 402 stop/resume、429 Retry-After 冷却、ConnectTimeout 重试与 ReadTimeout no_receipt |
 | #10 | [test_jev_calibration.py](../tests/test_jev_calibration.py)、[test_jev_calibration_e2.py](../tests/test_jev_calibration_e2.py) | 47 + 9 | 三类阈值、三阶段分母、门禁、禁网回放；74 条开发集 converter |
 | #11 | [test_subquestion_review.py](../tests/test_subquestion_review.py)、[test_subquestion_review_integration.py](../tests/test_subquestion_review_integration.py) | 59 + 11 | 逐子问隔离与聚合；shadow trace、默认等价、异常回退；安全终止在 JSON/SSE 两入口零库/零模型读取 |
