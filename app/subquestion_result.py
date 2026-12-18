@@ -41,6 +41,7 @@ def blank(status: str | None = None) -> dict[str, Any]:
         "support_paths": [],
         "candidate_ids": [],
         "chain": False,
+        "chain_complete": None,
         "gap": None,
         "selected": None,
     }
@@ -141,6 +142,20 @@ def legacy(part: Mapping[str, Any]) -> dict[str, Any]:
         support_paths=[dict(edge) for edge in trace.get("paths") or () if isinstance(edge, Mapping)],
         candidate_ids=_candidate_ids_from_trace(trace),
         chain=bool(trace.get("chain")),
+        chain_complete=(
+            trace["chain"].get("complete")
+            if isinstance(trace.get("chain"), Mapping)
+            else None
+        ),
+        excluded_entities=_ids(
+            [
+                mention.get("entity_id")
+                for mention in (trace.get("roles") or ())
+                if isinstance(mention, Mapping)
+                and mention.get("role") == "excluded"
+                and mention.get("entity_id") is not None
+            ]
+        ),
         gap=trace.get("gap"),
         selected=trace.get("selected"),
     )

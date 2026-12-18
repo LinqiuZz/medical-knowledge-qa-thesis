@@ -1,9 +1,11 @@
 """Acceptance tests for the opt-in subquestion evidence review from issue #11."""
 
 from copy import deepcopy
+from types import SimpleNamespace
 
 import pytest
 
+from app import review_assembly as ra
 from app import subquestion_review as sr
 
 
@@ -822,3 +824,585 @@ def test_disabled_aggregate_has_the_same_shape_including_mis_citation_count():
     reviewed_on = sr.review_subquestions([deepcopy(part)], citation_budget=4)
     assert reviewed_off["mis_citation_count"] == 0
     assert set(reviewed_off) == set(reviewed_on)
+
+
+# ---------------------------------------------------------------------------
+# #20 integration: qualification/plan shadow -> #11 review -> shadow assembly
+# ---------------------------------------------------------------------------
+
+
+def _ra_verdict(
+    cid,
+    *,
+    role="support",
+    conclusion="reviewable",
+    reason="semantic_uncertain",
+    hard=False,
+    reviewable=True,
+    revision=None,
+):
+    return {
+        "candidate_id": cid,
+        "revision": revision or cid,
+        "role": role,
+        "conclusion": conclusion,
+        "reason": reason,
+        "hard": hard,
+        "reviewable": reviewable,
+        "eligible": conclusion == "eligible",
+    }
+
+
+def _ra_qual(*verdicts, status="ok", reason=None):
+    qual = {"status": status, "subquestion_id": "1", "verdicts": list(verdicts)}
+    if reason is not None:
+        qual["reason"] = reason
+    return qual
+
+
+def _ra_plan_one(target="A"):
+    return {
+        "status": "ok",
+        "subquestion_ids": ["1"],
+        "structure": [
+            {
+                "index": 0,
+                "intent": "definition",
+                "targets": [target],
+                "antecedent": None,
+                "qualifiers": [],
+            }
+        ],
+        "report": {"diffs": [{"index": 0, "validated": [target], "overrides": []}]},
+    }
+
+
+def _ra_evidence(*ids, entities=("A",)):
+    return {
+        cid: {
+            "summary": f"{cid} 的说明。",
+            "entities": list(entities),
+            "revision": cid,
+        }
+        for cid in ids
+    }
+
+
+def _ra_q(text="A 的阈值是多少？"):
+    return SimpleNamespace(question=text, limit=4)
+
+
+def _ra_result(qual, claims, *, status="answered", trace_extra=None):
+    trace = {"qualification_shadow": qual}
+    if trace_extra:
+        trace.update(trace_extra)
+    return {"status": status, "claims": claims, "trace": trace}
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["", "Shadow", "SHADOW", " shadow", "shadow ", "on", "1", "enforce"],
+)
+def test_review_assembly_switch_requires_exactly_lowercase_shadow(value):
+    assert not ra.shadow_enabled({ra.ENV: value})
+    assert ra.shadow_enabled({ra.ENV: "shadow"})
+
+
+@pytest.mark.parametrize(
+    "hard, role, expected_limit",
+    [
+        (None, "support", None),
+        ("withdrawn", "support", "unpublished"),
+        ("subject_conflict", "background", "subject_conflict"),
+    ],
+)
+def test_review_assembly_same_select_hits_reviewable_or_is_hard_limited(
+    hard, role, expected_limit
+):
+    if hard is None:
+        second = _ra_verdict("c2")
+    else:
+        second = _ra_verdict(
+            "c2",
+            role=role,
+            conclusion="rejected",
+            reason=hard,
+            hard=True,
+            reviewable=False,
+        )
+    verdicts = [
+        _ra_verdict(
+            "c1", role="direct", conclusion="eligible", reason="supported",
+            hard=False, reviewable=False,
+        ),
+        second,
+        _ra_verdict("c3"),
+    ]
+    claims = [{"text": "A 的阈值为 5。", "citations": ["c1"]}]
+    result = _ra_result(_ra_qual(*verdicts), claims)
+    snapshot = deepcopy(result)
+    evidence = {
+        "c1": {"summary": "A 的阈值为 5。", "entities": ["A"], "revision": "c1"},
+        "c2": {"summary": "A 的阈值为 7。", "entities": ["A"], "revision": "c2"},
+        "c3": {"summary": "A 的阈值为 6。", "entities": ["A"], "revision": "c3"},
+    }
+    record = ra.run_shadow(
+        _ra_q(),
+        result,
+        plan_contract=_ra_plan_one(),
+        evidence=evidence,
+        active_ids={"c1", "c2", "c3"},
+        decisions={"1": {"action": "select", "candidate_id": "c2"}},
+    )
+    assert result == snapshot, "the formal result must not be mutated"
+    sub = record["subquestions"][0]
+    review = sub["review"]
+    candidates = {item["candidate_id"]: item for item in sub["candidates"]}
+    if expected_limit is None:
+        assert record["status"] == "ok"
+        assert sub["status"] == "answered"
+        assert review["status"] == "reviewed"
+        assert review["action"] == "select"
+        assert review["selected"] == "c2"
+        assert sub["direct_citations"] == ["c2"]
+        assert candidates["c2"]["role"] == "direct"
+        assert candidates["c3"]["role"] == "support"  # provisional role restored
+        assert candidates["c3"]["selected"] is False
+    else:
+        assert review["status"] == "invalid"
+        assert review["reason"] == "hard_limit"
+        assert review["action"] == "keep"
+        assert review["selected"] is None
+        assert expected_limit in review["hard_limits"]
+        assert sub["direct_citations"] == ["c1"]
+        assert candidates["c2"]["role"] != "direct"
+        assert "c2" not in sub["direct_citations"]
+
+
+def test_review_assembly_stale_revision_is_a_hard_limit():
+    verdicts = [
+        _ra_verdict(
+            "p1", role="direct", conclusion="eligible", reason="supported",
+            hard=False, reviewable=False, revision="old-revision",
+        )
+    ]
+    result = _ra_result(
+        _ra_qual(*verdicts),
+        [{"text": "A 的阈值为 5。", "citations": ["p1"]}],
+    )
+    record = ra.run_shadow(
+        _ra_q(),
+        result,
+        plan_contract=_ra_plan_one(),
+        evidence={
+            "p1": {
+                "summary": "A 的阈值为 5。",
+                "entities": ["A"],
+                "revision": "old-revision",
+            }
+        },
+        active_ids={"current-revision"},
+    )
+    sub = record["subquestions"][0]
+    assert sub["status"] == "insufficient"
+    assert sub["reason"] == "unpublished"
+    assert sub["direct_citations"] == []
+
+
+@pytest.mark.parametrize(
+    "include_second, expected_status, expected_reason",
+    [(False, "insufficient", "comparison_missing_side"), (True, "answered", None)],
+)
+def test_review_assembly_comparison_reads_entities_from_skipped_qualification(
+    include_second, expected_status, expected_reason
+):
+    claims = [{"text": "A 是左侧结构。", "citations": ["pa"]}]
+    if include_second:
+        claims.append({"text": "B 是右侧结构。", "citations": ["pb"]})
+    qual = _ra_qual(status="skipped", reason="multiple_targets")
+    trace_extra = {
+        "filter": {"candidates": [{"id": "pa"}, {"id": "pb"}]},
+    }
+    result = _ra_result(qual, claims, trace_extra=trace_extra)
+    plan = {
+        "status": "ok",
+        "subquestion_ids": ["1"],
+        "structure": [
+            {
+                "index": 0,
+                "intent": "comparison",
+                "targets": ["A", "B"],
+                "antecedent": None,
+                "qualifiers": [],
+            }
+        ],
+        "report": {"diffs": [{"index": 0, "validated": ["A", "B"], "overrides": []}]},
+    }
+    evidence = {
+        "pa": {"summary": "A 是左侧结构。", "entities": ["A"], "revision": "ra"},
+        "pb": {"summary": "B 是右侧结构。", "entities": ["B"], "revision": "rb"},
+    }
+    record = ra.run_shadow(
+        _ra_q("比较 A 与 B。"),
+        result,
+        plan_contract=plan,
+        evidence=evidence,
+        active_ids={"ra", "rb"},
+    )
+    sub = record["subquestions"][0]
+    assert sub["qualification"]["fallback"] == "legacy_filter"
+    assert sub["qualification"]["status"] == "skipped"
+    assert sub["status"] == expected_status
+    assert sub["reason"] == expected_reason
+    if include_second:
+        assert record["strict_pass"] is True
+        assert record["differences"]["status_changed"] is False
+    else:
+        assert record["differences"]["reason_counts"]["comparison_missing_side"] == 1
+        assert sub["direct_citations"] == []
+
+
+def test_review_assembly_invalid_antecedent_blocks_an_otherwise_selected_answer():
+    first_qual = _ra_qual()
+    second_qual = _ra_qual(
+        _ra_verdict(
+            "p4", role="direct", conclusion="eligible", reason="supported",
+            hard=False, reviewable=False,
+        ),
+        _ra_verdict("p5"),
+    )
+    rows = [
+        {
+            "id": "1",
+            "question": "A 是什么？",
+            "status": "insufficient",
+            "claims": [],
+            "trace": {"qualification_shadow": first_qual},
+        },
+        {
+            "id": "2",
+            "question": "B 是什么？",
+            "status": "answered",
+            "claims": [{"text": "B 的阈值为 5。", "citations": ["p4"]}],
+            "trace": {"qualification_shadow": second_qual},
+        },
+    ]
+    result = {"status": "partial", "subanswers": rows}
+    plan = {
+        "status": "ok",
+        "subquestion_ids": ["1", "2"],
+        "structure": [
+            {"index": 0, "intent": "definition", "targets": ["A"], "antecedent": None},
+            {"index": 1, "intent": "definition", "targets": ["B"], "antecedent": 0},
+        ],
+        "report": {
+            "diffs": [
+                {"index": 0, "validated": ["A"], "overrides": []},
+                {"index": 1, "validated": ["B"], "overrides": []},
+            ]
+        },
+    }
+    evidence = {
+        "p4": {"summary": "B 的阈值为 5。", "entities": ["B"], "revision": "p4"},
+        "p5": {"summary": "B 的阈值为 6。", "entities": ["B"], "revision": "p5"},
+    }
+    record = ra.run_shadow(
+        _ra_q("A 是什么？B 是什么？"),
+        result,
+        plan_contract=plan,
+        evidence=evidence,
+        active_ids={"p4", "p5"},
+        decisions={"2": {"action": "select", "candidate_id": "p5"}},
+    )
+    second = record["subquestions"][1]
+    assert second["depends_on"] == ["1"]
+    assert second["review"]["action"] == "select"
+    assert second["status"] == "insufficient"
+    assert second["reason"] == "dependency_unanswered"
+    assert second["direct_citations"] == []
+    assert record["projected_status"] == "insufficient"
+    assert record["differences"]["reason_counts"]["dependency_unanswered"] == 1
+
+
+def test_review_assembly_cross_subquestion_citation_is_visible():
+    row1 = {
+        "id": "1",
+        "question": "A 是什么？",
+        "status": "answered",
+        "claims": [{"text": "B 的阈值为 5。", "citations": ["p2"]}],
+        "trace": {
+            "qualification_shadow": _ra_qual(
+                _ra_verdict(
+                    "p1", role="direct", conclusion="eligible", reason="supported",
+                    hard=False, reviewable=False,
+                )
+            )
+        },
+    }
+    row2 = {
+        "id": "2",
+        "question": "B 是什么？",
+        "status": "answered",
+        "claims": [{"text": "B 的阈值为 5。", "citations": ["p2"]}],
+        "trace": {
+            "qualification_shadow": _ra_qual(
+                _ra_verdict(
+                    "p2", role="direct", conclusion="eligible", reason="supported",
+                    hard=False, reviewable=False,
+                )
+            )
+        },
+    }
+    plan = {
+        "status": "ok",
+        "subquestion_ids": ["1", "2"],
+        "structure": [
+            {"index": 0, "intent": "definition", "targets": ["A"], "antecedent": None},
+            {"index": 1, "intent": "definition", "targets": ["B"], "antecedent": None},
+        ],
+        "report": {
+            "diffs": [
+                {"index": 0, "validated": ["A"], "overrides": []},
+                {"index": 1, "validated": ["B"], "overrides": []},
+            ]
+        },
+    }
+    record = ra.run_shadow(
+        _ra_q("A 是什么？B 是什么？"),
+        {"status": "answered", "subanswers": [row1, row2]},
+        plan_contract=plan,
+        evidence={
+            "p1": {"summary": "A 是什么。", "entities": ["A"], "revision": "p1"},
+            "p2": {"summary": "B 的阈值为 5。", "entities": ["B"], "revision": "p2"},
+        },
+        active_ids={"p1", "p2"},
+    )
+    assert record["subquestions"][0]["status"] == "insufficient"
+    assert record["subquestions"][0]["reason"] == "cross_subquestion_citation"
+    assert record["subquestions"][0]["direct_citations"] == []
+    assert record["subquestions"][1]["status"] == "answered"
+    assert record["differences"]["mis_citation_reason_counts"] == {
+        "cross_subquestion_citation": 1
+    }
+    assert record["projected_status"] == "partial"
+
+
+def test_review_assembly_duplicate_citation_is_deduplicated():
+    result = _ra_result(
+        _ra_qual(
+            _ra_verdict(
+                "p1", role="direct", conclusion="eligible", reason="supported",
+                hard=False, reviewable=False,
+            )
+        ),
+        [{"text": "A 的阈值为 5。", "citations": ["p1", "p1"]}],
+    )
+    record = ra.run_shadow(
+        _ra_q(),
+        result,
+        plan_contract=_ra_plan_one(),
+        evidence={
+            "p1": {"summary": "A 的阈值为 5。", "entities": ["A"], "revision": "p1"}
+        },
+        active_ids={"p1"},
+    )
+    sub = record["subquestions"][0]
+    assert sub["status"] == "answered"
+    assert sub["direct_citations"] == ["p1"]
+    assert record["differences"]["projected_direct_citation_count"] == 1
+    assert record["differences"]["mis_citation_count"] == 0
+
+
+def test_review_assembly_missing_hop_blocks_even_an_answered_shadow():
+    result = _ra_result(
+        _ra_qual(status="skipped", reason="unsupported_chain_plan"),
+        [{"text": "D 是链的终点。", "citations": ["d1"]}],
+        trace_extra={
+            "chain": {"steps": 2, "proven": 1, "complete": False},
+            "filter": {"candidates": [{"id": "d1"}]},
+        },
+    )
+    plan = _ra_plan_one("D")
+    record = ra.run_shadow(
+        _ra_q("A 到 D 的链是什么？"),
+        result,
+        plan_contract=plan,
+        evidence={
+            "d1": {"summary": "D 是链的终点。", "entities": ["D"], "revision": "d1"}
+        },
+        active_ids={"d1"},
+    )
+    sub = record["subquestions"][0]
+    assert sub["status"] == "insufficient"
+    assert sub["reason"] == "missing_hop"
+    assert sub["direct_citations"] == []
+    assert record["differences"]["status_changed"] is True
+    assert record["differences"]["reason_counts"]["missing_hop"] == 1
+
+
+def test_review_assembly_complete_support_chain_preserves_the_answer():
+    result = _ra_result(
+        _ra_qual(status="skipped", reason="unsupported_chain_plan"),
+        [{"text": "D 是链的终点。", "citations": ["d1"]}],
+        trace_extra={
+            "chain": {"steps": 1, "proven": 1, "complete": True},
+            "filter": {"candidates": [{"id": "d1"}, {"id": "e1"}]},
+            "paths": [{"from": "A", "to": "D", "support": "e1"}],
+        },
+    )
+    record = ra.run_shadow(
+        _ra_q("A 到 D 的链是什么？"),
+        result,
+        plan_contract=_ra_plan_one("D"),
+        evidence={
+            "d1": {"summary": "D 是链的终点。", "entities": ["D"], "revision": "d1"},
+            "e1": {"summary": "A 连接到 D。", "entities": ["A"], "revision": "e1"},
+        },
+        active_ids={"d1", "e1"},
+    )
+    sub = record["subquestions"][0]
+    assert sub["status"] == "answered"
+    assert sub["support_citations"] == ["e1"]
+    assert sub["direct_citations"] == ["d1"]
+
+
+def test_review_assembly_missing_qualification_never_guesses_from_the_legacy_answer():
+    result = _ra_result(None, [{"text": "A 的阈值为 5。", "citations": ["p1"]}])
+    record = ra.run_shadow(
+        _ra_q(), result, plan_contract=_ra_plan_one(),
+        evidence={"p1": {"summary": "A 的阈值为 5。", "entities": ["A"], "revision": "p1"}},
+        active_ids={"p1"},
+    )
+    sub = record["subquestions"][0]
+    assert sub["status"] == "insufficient"
+    assert sub["reason"] == "qualification_missing"
+    assert sub["direct_citations"] == []
+    assert sub["candidate_count"] == 0
+    assert record["projected_status"] == "insufficient"
+
+
+def test_review_assembly_plan_missing_skips_without_touching_the_result():
+    result = _ra_result(
+        _ra_qual(
+            _ra_verdict(
+                "p1", role="direct", conclusion="eligible", reason="supported",
+                hard=False, reviewable=False,
+            )
+        ),
+        [{"text": "A 的阈值为 5。", "citations": ["p1"]}],
+    )
+    snapshot = deepcopy(result)
+    record = ra.run_shadow(_ra_q("A 的阈值是多少？"), result, plan_contract=None)
+    assert record["status"] == "skipped"
+    assert record["reason"] == "plan_shadow_missing"
+    assert record["node_counts"] == {name: 0 for name in ra.NODE_ORDER}
+    assert record["ledger"]["present"] is False
+    assert result == snapshot
+
+
+def test_review_assembly_record_is_sanitized_and_json_serializable():
+    result = _ra_result(
+        _ra_qual(
+            _ra_verdict(
+                "p1", role="direct", conclusion="eligible", reason="supported",
+                hard=False, reviewable=False,
+            )
+        ),
+        [{"text": "A 的阈值为 5。", "citations": ["p1"]}],
+    )
+    record = ra.run_shadow(
+        _ra_q("A 的阈值是多少？"),
+        result,
+        plan_contract=_ra_plan_one(),
+        evidence={
+            "p1": {"summary": "A 的阈值为 5。", "entities": ["A"], "revision": "p1"}
+        },
+        active_ids={"p1"},
+    )
+    import json
+
+    dumped = json.dumps(record, ensure_ascii=False)
+    assert "A 的阈值为 5。" not in dumped
+    assert "A 的阈值是多少？" not in dumped
+    assert "p1 的说明" not in dumped
+    assert record["schema"] == ra.SCHEMA
+    assert record["applied"] is False
+    assert record["calls"] == 0
+    assert record["extra_requests"] == 0
+
+def test_review_assembly_abstain_is_kept_as_an_insufficient_projection():
+    verdicts = [
+        _ra_verdict(
+            "p1", role="direct", conclusion="eligible", reason="supported",
+            hard=False, reviewable=False,
+        ),
+        _ra_verdict("p2"),
+    ]
+    result = _ra_result(
+        _ra_qual(*verdicts),
+        [{"text": "A 的阈值为 5。", "citations": ["p1"]}],
+    )
+    record = ra.run_shadow(
+        _ra_q(),
+        result,
+        plan_contract=_ra_plan_one(),
+        evidence={
+            "p1": {"summary": "A 的阈值为 5。", "entities": ["A"], "revision": "p1"},
+            "p2": {"summary": "A 的阈值为 6。", "entities": ["A"], "revision": "p2"},
+        },
+        active_ids={"p1", "p2"},
+        decisions={"1": {"action": "abstain"}},
+    )
+    sub = record["subquestions"][0]
+    assert sub["review"]["status"] == "reviewed"
+    assert sub["review"]["action"] == "abstain"
+    assert sub["status"] == "insufficient"
+    assert sub["reason"] == "review_abstain"
+    assert sub["direct_citations"] == []
+    assert record["projected_status"] == "insufficient"
+
+
+def test_review_assembly_explicit_qualification_shadows_override_public_trace():
+    verdict = _ra_verdict(
+        "c1",
+        role="direct",
+        conclusion="reviewable",
+        reason="semantic_uncertain",
+        hard=False,
+        reviewable=True,
+    )
+    side_channel = _ra_qual(verdict)
+    result = _ra_result(
+        _ra_qual(),
+        [{"text": "A 的阈值为 5。", "citations": ["c1"]}],
+    )
+    evidence = {
+        "c1": {"summary": "A 的阈值为 5。", "entities": ["A"], "revision": "c1"}
+    }
+    record = ra.run_shadow(
+        _ra_q(),
+        result,
+        plan_contract=_ra_plan_one(),
+        evidence=evidence,
+        active_ids={"c1"},
+        qualification_shadows=[{"qualification": side_channel}],
+    )
+    sub = record["subquestions"][0]
+    assert sub["qualification"]["status"] == "ok"
+    assert sub["qualification"]["reviewable_candidates"] == 1
+    assert sub["candidates"][0]["candidate_id"] == "c1"
+    assert sub["candidates"][0]["reviewable"] is True
+    assert sub["review"]["option_count"] == 1
+
+    explicit_empty = ra.run_shadow(
+        _ra_q(),
+        result,
+        plan_contract=_ra_plan_one(),
+        evidence=evidence,
+        active_ids={"c1"},
+        qualification_shadows=[{}],
+    )
+    missing = explicit_empty["subquestions"][0]
+    assert missing["qualification"]["status"] == "missing"
+    assert missing["status"] == "insufficient"
+    assert missing["reason"] == "qualification_missing"

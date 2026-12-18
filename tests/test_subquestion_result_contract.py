@@ -10,7 +10,15 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from app import entity_roles, qa, qualification_adapter, store, subquestion_result, workflow
+from app import (
+    entity_roles,
+    qa,
+    qualification_adapter,
+    review_assembly,
+    store,
+    subquestion_result,
+    workflow,
+)
 from app.api import questions as questions_api
 from app.main import create_app
 from app.models import Question
@@ -317,11 +325,26 @@ def test_default_all_shadows_and_both_api_shapes_agree(core_store, monkeypatch):
 
 
 def test_qualification_side_channel_ignores_public_trace(core_store, monkeypatch):
-    question = "P波和QRS波群是什么？"
+    question = S4
     baseline = _ask(question)
     reviewable = baseline["subanswers"][0]["claims"][0]["citations"][0]
 
-    def fake_shadow(db, query, question_text, candidates, **kwargs):
+    def fake_shadow(query, question_text, candidates, **kwargs):
+        reviewable_only = str(kwargs.get("subquestion_id")) == "1"
+        verdicts = (
+            [
+                {
+                    "candidate_id": reviewable,
+                    "role": "direct",
+                    "conclusion": "reviewable",
+                    "reason": "semantic_uncertain",
+                    "hard": False,
+                    "reviewable": True,
+                }
+            ]
+            if reviewable_only
+            else []
+        )
         return {
             "status": "ok",
             "mode": "shadow",
@@ -329,39 +352,45 @@ def test_qualification_side_channel_ignores_public_trace(core_store, monkeypatch
             "target": "PW",
             "main_reason": "semantic_uncertain",
             "eligible_ids": [],
-            "reviewable_ids": [reviewable],
-            "reason_counts": {"semantic_uncertain": 1},
+            "reviewable_ids": [reviewable] if verdicts else [],
+            "reason_counts": {"semantic_uncertain": 1 if verdicts else 0},
             "candidate_count": len(candidates),
             "candidate_budget": kwargs.get("budget"),
-            "verdicts": [],
+            "verdicts": verdicts,
         }
 
+    monkeypatch.setenv("HEARTQA_PLAN_CONTRACT", "shadow")
     monkeypatch.setenv("HEARTQA_EVIDENCE_QUALIFY", "shadow")
     monkeypatch.setattr(qualification_adapter, "shadow_record", fake_shadow)
     monkeypatch.setenv(SHADOW_ENV, "shadow")
 
-    original_review = qa.subquestion_review_shadow
+    original_review = review_assembly.run_shadow
+    seen = {}
 
-    def polluted_review(q, result, **kwargs):
-        for part in result.get("subanswers") or [result]:
+    def polluted_review(*args, **kwargs):
+        result_arg = args[1] if len(args) > 1 else kwargs.get("result")
+        seen["qualification_shadows"] = kwargs.get("qualification_shadows")
+        for part in result_arg.get("subanswers") or [result_arg]:
             trace = part.setdefault("trace", {})
             trace["qualification_shadow"] = {
                 "status": "ok",
                 "reviewable_ids": [],
                 "verdicts": [],
             }
-        return original_review(q, result, **kwargs)
+        return original_review(*args, **kwargs)
 
-    monkeypatch.setattr(qa, "subquestion_review_shadow", polluted_review)
+    monkeypatch.setattr(review_assembly, "run_shadow", polluted_review)
     result = _ask(question)
 
-    assert result["trace"]["subquestion_review"]["reviewable_requests"] == 1
-    assert result["trace"]["subquestion_review"]["subanswers"][0]["review"]["option_count"] == 1
+    record = result["trace"]["subquestion_review"]
+    assert record["reviewable_requests"] == 1
+    assert record["subquestions"][0]["review"]["option_count"] == 1
+    assert seen["qualification_shadows"], "workflow must pass the explicit side channel"
+    assert seen["qualification_shadows"][0]["qualification"]["reviewable_ids"] == [reviewable]
     assert "_shadow_inputs" not in result
     assert "qualification_shadows" not in result
     for part in result.get("subanswers") or [result]:
         assert "_shadow_inputs" not in part
-
 
 def test_history_semantics_survive_trace_redaction(core_store, monkeypatch):
     with TestClient(create_app()) as client:

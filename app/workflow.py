@@ -20,6 +20,7 @@ from . import (
     observability,
     qa,
     references,
+    review_assembly,
     semantic,
     store,
     subquestion_result,
@@ -171,14 +172,20 @@ def plan(s: State, runtime: Runtime[Services]):
         audit = {k: log[k] for k in ("version", "status", "reason", "calls", "elapsed_ms")}
     contract_shadow = None
     if os.getenv("HEARTQA_PLAN_CONTRACT") == "shadow":
+        # Import and run only for the explicitly enabled server-side shadow.
         from . import plan_adapter
 
-        contract_shadow = plan_adapter.build_shadow(
-            q.question,
-            catalogue,
-            units,
-            [list(item.get("targets") or []) for item in plans],
-        )
+        try:
+            contract_shadow = plan_adapter.build_shadow(
+                q.question,
+                catalogue,
+                units,
+                [list(item.get("targets") or []) for item in plans],
+            )
+        except Exception as exc:  # noqa: BLE001 - never break the legacy answer
+            contract_shadow = plan_adapter.failure_record(
+                "build", exc, question=q.question
+            )
     update = {
         "units": units,
         "plans": plans,
@@ -228,6 +235,10 @@ def _prepare_unit(
         if context and q.reply_to:
             ambiguous = False
     role_plan = {**plans[index], "planner": planner}
+    # Stable subquestion id: the same 1-based id later used by claim
+    # subquestion_id and the #18 plan report.  Shadow qualification binds to
+    # this already existing plan id instead of inventing a trace-only key.
+    role_plan["subquestion_id"] = index + 1
     excluded = entity_roles.excluded_entities(role_plan)
     explicit = [entity for entity in explicit if entity not in excluded]
     if not index and len(units) == 1 and not q.reply_to:
@@ -391,7 +402,12 @@ def retry(s: State, runtime: Runtime[Services]):
 
 
 def _write_contract(item, current, units, sub_id, context_sources, multiple):
-    """Write the #28 business contract for one settled subquestion result."""
+    """Write the #28 business contract for one settled subquestion result.
+
+    The contract -- not the public trace -- is what follow-up planning,
+    assembly and the review shadow read.  The serial ``collect`` node and
+    the parallel ``batch`` node both settle it through this helper.
+    """
     role_plan = current._plan
     contract = subquestion_result.ensure(item)
     entities = [str(entity) for entity in contract.get("entities") or ()]
@@ -439,6 +455,8 @@ def collect(s: State, runtime: Runtime[Services]):
         s.get("context_sources"),
         len(s["units"]) > 1,
     )
+    # Business fields are settled above.  Everything attached by the shared
+    # module below is the optional diagnostic projection on the trace.
     subquestion_execution.attach_plan_trace(item, s["current"]._plan, s["planner"])
     shadow_inputs = item.pop("_shadow_inputs", None)
     if len(s["units"]) == 1:
@@ -556,7 +574,7 @@ def batch(s: State, runtime: Runtime[Services]):
                 units,
                 sub_id,
                 item.get("context_sources"),
-                len(units) > 1,
+                True,
             )
             subquestion_execution.attach_plan_trace(
                 result, item["current"]._plan, s["planner"]
@@ -575,7 +593,7 @@ def batch(s: State, runtime: Runtime[Services]):
     response["trace"]["parallel_stages"] = [
         [index + 1 for index in stage] for stage in stages
     ]
-    return {"response": response, "parts": parts, "qualification_shadows": shadows}
+    return {"response": response, "qualification_shadows": shadows}
 
 
 def after_part(s: State):
@@ -694,20 +712,57 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
         result["trace"]["semantic_planning"] = audit
         result["trace"].setdefault("retrieval_api_calls", {})["jev_planning"] = audit["calls"]
     if state.get("contract_shadow") is not None:
+        # The draft in state still has text; trace_shadow returns a sanitized
+        # public record (IDs/hashes/counts/diffs only).  Errors stay in trace.
         from . import plan_adapter
 
         try:
-            result["trace"]["plan_contract"] = plan_adapter.trace_shadow(
+            contract = plan_adapter.trace_shadow(
                 state["contract_shadow"], result, state.get("catalogue") or {}
             )
-        except Exception as exc:  # the shadow must never break an answer
-            result["trace"]["plan_contract"] = {
-                "mode": "shadow",
-                "status": "error",
-                "stage": "trace",
-                "reason": type(exc).__name__,
-                "detail": str(exc)[:240],
-            }
+        except Exception as exc:  # noqa: BLE001 - old answer must still return
+            contract = plan_adapter.failure_record(
+                "trace", exc, question=q.question
+            )
+        result["trace"]["plan_contract"] = contract
+    if os.getenv("HEARTQA_EVIDENCE_QUALIFY") == "shadow":
+        from . import qualification_adapter
+
+        try:
+            shadow_summary = qualification_adapter.aggregate(result)
+            if shadow_summary is not None:
+                result["trace"]["qualification_shadow_summary"] = shadow_summary
+        except Exception as exc:  # noqa: BLE001 - old answer must still return
+            result["trace"]["qualification_shadow_summary"] = (
+                qualification_adapter.failure_record(
+                    "aggregate", exc, question=q.question
+                )
+            )
+    # Issue #20: default-off chain over the #18 plan record and the #19
+    # qualification records already present in this result.  It reads the
+    # published snapshot once more and writes only its own sanitized trace
+    # key; the formal answer, citations, claims, state and node list above
+    # are never touched.
+    if review_assembly.shadow_enabled():
+        if guard and guard[0] in {"urgent", "clinical"}:
+            # #23 safety termination: the screen node ended the graph before
+            # planning or retrieval.  Never reopen the knowledge base for a
+            # shadow projection of these terminal requests.
+            result["trace"]["subquestion_review"] = review_assembly.safety_record(
+                q.question if isinstance(q.question, str) else None, guard[0]
+            )
+        else:
+            try:
+                result["trace"]["subquestion_review"] = review_assembly.run_shadow(
+                    q,
+                    result,
+                    plan_contract=result["trace"].get("plan_contract"),
+                    qualification_shadows=qualification_shadows,
+                )
+            except Exception as exc:  # noqa: BLE001 - the shadow must not break an answer
+                result["trace"]["subquestion_review"] = review_assembly.failure_record(
+                    "trace", exc, question=q.question
+                )
     if references is not None:
         result["references"] = references
         result["trace"]["attachments"] = {
@@ -722,38 +777,5 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
         nodes=state.get("nodes", []),
         elapsed_ms=round((perf_counter() - start) * 1000, 2),
     )
-    if qa.subquestion_review_shadow_enabled():
-        if guard and guard[0] in {"urgent", "clinical"}:
-            # The screen node deliberately ends the graph before planning or
-            # retrieval.  The #11 shadow must not reopen the database after
-            # that short circuit just to project a placeholder review.
-            result["trace"]["subquestion_review"] = {
-                "mode": "shadow",
-                "status": "skipped",
-                "stage": "safety",
-                "reason": "safety_screen",
-                "safety": guard[0],
-                "applied": False,
-                "extra_requests": 0,
-            }
-        else:
-            try:
-                with store.database() as db:
-                    evidence = store.snapshot(db)[2]
-                    active_ids = store.active_ids(db)
-                result["trace"]["subquestion_review"] = qa.subquestion_review_shadow(
-                    q,
-                    result,
-                    evidence=evidence,
-                    active_ids=active_ids,
-                    shadow_inputs=qualification_shadows,
-                )
-            except Exception as exc:  # the shadow must never break an answer
-                result["trace"]["subquestion_review"] = {
-                    "mode": "shadow",
-                    "status": "error",
-                    "stage": "trace",
-                    "reason": type(exc).__name__,
-                    "detail": str(exc)[:240],
-                }
+
     return result
