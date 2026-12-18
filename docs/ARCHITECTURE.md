@@ -85,9 +85,21 @@ LangGraph 节点在真实执行期间分别建立 `node.screen`、`node.plan`、
 
 ## 知识库统一发布一致性边界与恢复顺序（#36）
 
-- **统一协调入口**：单篇发布（`publication.publish`）、批量来源契约导入（`publication.publish_batch`）、下架（`publication.withdraw`）与回滚（`publication.rollback`）共用进程互斥锁 `_changes`、发布前快照备份（`backup.snapshot`）、图谱前置预备（`_stage_graph`）、SQLite 单事务原子切换与异步向量刷新隔离（`trigger_refresh`）。
-- **跨存储一致性边界**：
-  - **SQLite + FTS5**：在同一 `BEGIN IMMEDIATE` 事务中原子切换 `revision.state` 与 `lex` 全文索引；失败整批回滚，读者不会看到半发布或跨版本混读。
-  - **Neo4j（可选）**：启用时在 SQLite 切换读路径前同步目标 revision 及历史缺失活跃版本，并复核 `synced_revisions` 覆盖完整预期活跃集；Neo4j 读路径始终以 SQLite 当前 `published` 集合为硬过滤条件，因此 SQLite 提交失败时图谱中未提交的 staged revision 对读者不可见。未配置 `NEO4J_URI` 时自动跳过图谱同步，`GET /api/admin/knowledge/availability` 返回 `neo4j.state="unavailable"`（`reason="not_configured"`），本地 RAG/SAG2 与 Wiki 正常运行。
-  - **向量索引（异步内容寻址）**：在 SQLite 提交后由后台 `Jobs` 异步刷新；若刷新入队或构建失败，不回滚已提交的 SQLite/FTS/图谱，记录 `vector_refresh_failed` 审计日志，且 `availability` 与问答 `trace.vectors` 显式标记 `partial`/`stale`，旧版段落被活跃发布集过滤不会混读。
-- **幂等与恢复顺序**：批量导入对相同内容摘要返回 `skipped: already_published` 且不递增版本（单篇 `/api/revisions/{rid}/publish` 对同一 `rid` 重放幂等）；任一阶段失败可按「确认 SQLite 备份与活跃快照 → 执行 `POST /api/admin/graph/sync` 或重放发布 → 触发 `POST /api/admin/jobs {"kind":"vectors"}` → 核对 `/api/admin/knowledge/availability` 四索引 `ready`」顺序幂等恢复；服务重启时 `lifespan` 自动尝试同步图谱并触发向量增量刷新。
+- **统一协调入口与严格执行顺序**：单篇发布（`publication.publish`）、批量来源契约导入（`publication.publish_batch`）、下架（`publication.withdraw`）与回滚（`publication.rollback`）共用进程互斥锁 `_changes`，严格按以下顺序执行：
+  1. **只读校验预检**：校验来源契约审批、版本基线、实体目录冲突（批内冲突与输入顺序无关）、重复来源及相同内容摘要去重（已契约来源相同内容不递增有效版本；未通过项不触发备份与写库）。
+  2. **发布前快照备份**：在写事务外执行 `backup.snapshot()`，生成经 `PRAGMA integrity_check` 校验且撤销 `session` 的独立 SQLite 快照；备份失败立即中止，旧版本完全不变。
+  3. **新版本图谱预备与索引核对**：启用 Neo4j 时，在切换读路径前执行 `_stage_graph()`，同步本次目标版本及历史缺失的活跃版本，并调用 `synced_revisions` 核对预期活跃版本集完整落库；同步或核对失败返回 `503` 且不切换 SQLite。
+  4. **切换读路径（SQLite + FTS5 单事务原子提交）**：在 `BEGIN IMMEDIATE` 事务中复核活跃发布集合、内容与契约审核状态（冲突返回 `409`），同事务原子更新 `revision.state`、`passage` 与 `lex` 全文索引并写审计日志；任一写入失败整批回滚，未提交的图谱 staged revision 因不在 SQLite `published` 集合内对所有读路径不可见。
+  5. **异步向量刷新隔离**：SQLite 提交完成后在锁外调用 `trigger_refresh()` 入队后台 `Jobs` 向量刷新；刷新入队或构建失败不回滚已提交的 SQLite/FTS/图谱，写入 `vector_refresh_failed` 审计日志，并由状态接口显式暴露降级。
+- **跨存储一致性保证边界**：
+  - **SQLite + FTS5（强一致原子切换）**：`revision.state` 与 `lex` 始终在同一 SQLite 事务内切换，进程内 `store.snapshot` 按 `(库路径, 非草稿版本状态)` 缓存并即时失效，读写并发期间不会出现半发布或跨版本混读。
+  - **Neo4j（可选，版本作用域硬过滤）**：所有图谱读路径（`retrieve`、`neighborhood`）均先验证 SQLite 当前 `published` 版本集合已全部同步并按 `rev IN $revs` 硬过滤，读后再次核对活跃版本集合（变更返回 `409`）。未配置 `NEO4J_URI` 时自动跳过图谱同步，`GET /api/admin/knowledge/availability` 返回 `neo4j.state="unavailable"`（`reason="not_configured"`），本地 RAG/SAG2、Wiki 与本地关系探索正常运行。
+  - **向量索引（异步内容寻址，不跨版本混读）**：`vector_index` 以当前活跃 `cards` 的内容哈希集合过滤查询矩阵，旧版或已撤回段落即使暂存于磁盘也不会被召回；刷新未完成或失败期间，`/api/admin/knowledge/availability` 与问答 `trace.vectors` 显式报告 `partial`/`stale`（未配置向量模型时为 `disabled`）。
+  - **撤回失效范围**：`POST /api/revisions/{rid}/withdraw` 提交后，被撤回来源的正文与 FTS、`GET /api/evidence/{pid}`、`GET /api/wiki` 与 `/api/wiki/{entity}`（含共享实体的段落/关系/关联项）、`GET /api/graph/{entity}`、`GET /api/explore/{entity}`、`source_contract.trace_citation`/`trace_relation`/`scoring_units`、问答（`rag`/`sag`/`semantic`/`compare`）、进程快照缓存、向量矩阵缓存及历史追问（`dialogue.topics`/`reply_to`）立即失效，不再被新回答使用。
+- **失败恢复顺序**：
+  1. 确认当前 SQLite 活跃版本与 `backups/` 快照完好（`GET /api/admin/sources`、`GET /api/admin/knowledge/availability`）。
+  2. 若备份/图谱/SQLite 阶段失败或发布过程中断，旧版本保持可读；服务重启时 `lifespan` 自动执行 `store.init()`、图谱全量活跃版本补齐与异步向量刷新。
+  3. 人工恢复按顺序执行：补齐图谱（`POST /api/admin/graph/sync` 或重放幂等导入 `POST /api/admin/source-contracts/import` / `POST /api/revisions/{rid}/publish`）→ 触发向量重建（`POST /api/admin/jobs {"kind":"vectors"}`）→ 核对 `GET /api/admin/knowledge/availability` 四类索引均恢复 `ready`（未启用 Neo4j/向量时为对应 `unavailable`/`disabled`）。
+- **回退步骤**：
+  - **在线版本回滚（优先）**：调用 `POST /api/revisions/{rid}/rollback`（经由 `publication.rollback`），复用相同的「校验 → 备份 → 图谱预备与核对 → SQLite+FTS 单事务切回旧版本 → 异步向量刷新」流程；重复回滚幂等且不重复触发备份与刷新。
+  - **离线快照恢复（数据库异常时）**：停止服务 → 执行 `python -m app.backup --restore <BACKUP_SQLITE> <NEW_DB>`（校验完整性、撤销全部 `session`、按已发布版本重建 `lex` 全文索引并记录 `restore` 审计）→ 将 `ECG_DB` 指向 `<NEW_DB>` 启动服务（`lifespan` 自动同步 Neo4j 并刷新向量）→ 调用 `GET /api/admin/knowledge/availability` 验收。

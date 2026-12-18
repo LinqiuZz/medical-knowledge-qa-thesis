@@ -142,7 +142,21 @@ def validate_publication(con, rid, other=None):
     article = Article.model_validate_json(row["article"])
     # Opt-in source governance: only sources with a registered declaration are
     # gated, so legacy teaching seeds keep their historical publication flow.
-    source_contract.enforce_publication(con, rid, article)
+    contract = source_contract.enforce_publication(con, rid, article)
+    if contract is not None:
+        current_row = con.execute(
+            "SELECT id,article FROM revision WHERE source=? AND state='published'",
+            (article.source,),
+        ).fetchone()
+        if (
+            current_row is not None
+            and current_row["id"] != rid
+            and source_contract.article_digest(
+                Article.model_validate_json(current_row["article"])
+            )
+            == source_contract.article_digest(article)
+        ):
+            raise HTTPException(409, "当前已发布版本与该草稿内容一致，无需重复发布")
     if other is None:
         other = catalogue(
             {k: a for k, a in published(con).items() if a.source != row["source"]}

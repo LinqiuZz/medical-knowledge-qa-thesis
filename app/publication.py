@@ -109,34 +109,35 @@ def publish_batch(articles, actor, graph, *, jobs=None):
             heads = set(active_articles)
             before_publication = source_contract.library_digest(active_articles)
             plan = source_contract.preflight_batch(db, items)
-            if not plan.accepted:
-                if plan.rejected:
-                    with store.database(True) as wdb:
-                        summary = ",".join(
-                            f"{src}:{'+'.join(reasons)}"
-                            for src, reasons in sorted(plan.rejected.items())
-                        )
-                        store.log(wdb, actor, "batch_publish_rejected", summary[:240])
-                return {
-                    "batch_id": None,
-                    "created": [],
-                    "skipped": dict(plan.skipped),
-                    "rejected": {k: list(v) for k, v in plan.rejected.items()},
-                    "publication_before": before_publication,
-                    "publication": before_publication,
-                    "vector_refresh": "skipped",
+            if plan.accepted:
+                staged_rids = {article.source: uuid4().hex for article in plan.accepted}
+                staged_articles = {
+                    staged_rids[article.source]: article for article in plan.accepted
                 }
-            staged_rids = {article.source: uuid4().hex for article in plan.accepted}
-            staged_articles = {
-                staged_rids[article.source]: article for article in plan.accepted
+                replaced_sources = {article.source for article in plan.accepted}
+                retained = {
+                    k: a
+                    for k, a in active_articles.items()
+                    if a.source not in replaced_sources
+                }
+                expected_active = {**retained, **staged_articles}
+        if not plan.accepted:
+            if plan.rejected:
+                with store.database(True) as wdb:
+                    summary = ",".join(
+                        f"{src}:{'+'.join(reasons)}"
+                        for src, reasons in sorted(plan.rejected.items())
+                    )
+                    store.log(wdb, actor, "batch_publish_rejected", summary[:240])
+            return {
+                "batch_id": None,
+                "created": [],
+                "skipped": dict(plan.skipped),
+                "rejected": {k: list(v) for k, v in plan.rejected.items()},
+                "publication_before": before_publication,
+                "publication": before_publication,
+                "vector_refresh": "skipped",
             }
-            replaced_sources = {article.source for article in plan.accepted}
-            retained = {
-                k: a
-                for k, a in active_articles.items()
-                if a.source not in replaced_sources
-            }
-            expected_active = {**retained, **staged_articles}
         backup.snapshot()
         _stage_graph(graph, staged_articles, expected_active=expected_active)
         batch_id = uuid4().hex

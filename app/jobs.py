@@ -28,9 +28,17 @@ class JobSpec(Model):
 
 
 def synchronize(graph):
+    from . import publication
+
     with store.database() as db:
         articles = store.published(db)
     graph.sync(articles)
+    if publication._can_verify_graph_revisions(graph):
+        target_ids = list(articles)
+        synced = set(graph.synced_revisions(target_ids))
+        missing = sorted(set(target_ids) - synced)
+        if missing:
+            raise GraphUnavailable("图谱同步后缺少目标资料版本：" + ",".join(missing))
     return {"synchronized_revisions": len(articles)}
 
 

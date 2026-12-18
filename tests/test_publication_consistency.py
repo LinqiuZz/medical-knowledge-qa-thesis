@@ -593,6 +593,22 @@ def test_failure_injection_backup_graph_sqlite_and_synthetic_vector_recovery(
         assert avail_ready["neo4j"]["state"] == "ready"
         assert avail_ready["vector"]["status"] == "ready"
 
+    # When stored vectors exist on disk for retired revisions only (0 active cards match),
+    # both availability() and search() explicitly report "stale" (not "not_indexed").
+    orphan_card = {
+        "orphan.1": {
+            "title": "未索引新版本",
+            "section": "第9章",
+            "summary": "尚未写入向量的全新段落",
+            "terms": ["未索引"],
+            "excerpt": "全新内容",
+        }
+    }
+    hits, meta = vector_index.search("未索引", orphan_card, 5)
+    assert hits == []
+    assert meta["status"] == "stale"
+    assert vector_index.availability(orphan_card)["status"] == "stale"
+
 
 def test_restart_recovery_restores_stale_graph_and_vectors(tmp_path, monkeypatch):
     monkeypatch.setenv("ECG_DB", str(tmp_path / "restart.sqlite3"))
@@ -874,6 +890,833 @@ def test_http_single_vs_batch_parity_shared_entity_withdrawal_and_graph_sync(
         assert synced.json()["vector_refresh"] == "failed"
     finally:
         client.app.state.jobs.refresh = orig_refresh
+
+
+def _enable_synthetic_embeddings(monkeypatch, *, fail_embed=None):
+    monkeypatch.setenv("WEMM_API_KEY", "synthetic-offline-key")
+    monkeypatch.setattr(embeddings, "dimensions", lambda: 4)
+
+    def _embed(texts, **kw):
+        if fail_embed is not None and fail_embed():
+            raise embeddings.EmbeddingError("simulated_embedding_failure")
+        return [np.array([1.0, 0.0, 0.0, 0.0], dtype="<f4") for _ in texts]
+
+    monkeypatch.setattr(embeddings, "embed_texts", _embed)
+    monkeypatch.setattr(embeddings, "reading_batch", _embed)
+
+
+def _wait_job(client, headers, jid, timeout=5.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        res = client.get(f"/api/admin/jobs/{jid}", headers=headers)
+        assert res.status_code == 200
+        row = res.json()
+        if row["state"] in ("succeeded", "failed"):
+            return row
+        time.sleep(0.02)
+    pytest.fail(f"job {jid} timed out")
+
+
+def _active_source_map(client, headers) -> dict[str, dict]:
+    res = client.get("/api/admin/sources", headers=headers)
+    assert res.status_code == 200
+    return {row["source"]: row for row in res.json()}
+
+
+def test_admin_api_ordering_and_fault_injection_backup_graph_sqlite_vector(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "faults.sqlite3"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "core")
+    for name in (
+        "NEO4J_URI",
+        "JEV_API_KEY",
+        "TYPESAFE_API_KEY",
+        "WEMM_API_KEY",
+        "LINGSHU_API_KEY",
+        "QWEN_RERANK_API_KEY",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    for name in (
+        "HEARTQA_LOGIN_PER_MINUTE",
+        "HEARTQA_REGISTER_PER_MINUTE",
+        "HEARTQA_GUEST_PER_MINUTE",
+    ):
+        monkeypatch.setenv(name, "1000")
+
+    embed_broken = {"on": False}
+    _enable_synthetic_embeddings(monkeypatch, fail_embed=lambda: embed_broken["on"])
+    monkeypatch.setattr(vector_index.time, "sleep", lambda _: None)
+
+    graph = FakeGraph()
+    app = create_app(graph_factory=lambda: graph)
+    with TestClient(app, raise_server_exceptions=False) as c:
+        password = uuid4().hex
+        auth.set_admin("editor", password)
+        headers = {
+            "Authorization": "Bearer "
+            + c.post(
+                "/api/auth/login", json={"username": "editor", "password": password}
+            ).json()["access_token"]
+        }
+
+        # Publish v1 via Admin API and verify exact step ordering:
+        # backup -> stage_graph -> verify_graph -> sqlite_switch -> async_vector_refresh.
+        v1 = _article("api_fault", "af", "v1")
+        v2 = _article("api_fault", "af", "v2")
+        for item in (v1, v2):
+            reg = c.post(
+                "/api/admin/source-contracts",
+                headers=headers,
+                json=_contract_payload(item),
+            )
+            assert reg.status_code == 201
+            dig = reg.json()["digest"]
+            rev = c.post(
+                f"/api/admin/source-contracts/{item.source}/{dig}/review",
+                headers=headers,
+                json={"decision": "approved", "note": "故障演练审批"},
+            )
+            assert rev.status_code == 200
+
+        order: list[str] = []
+        orig_snapshot = backup.snapshot
+        orig_sync = graph.sync
+        orig_synced = graph.synced_revisions
+        orig_apply = source_contract.apply_batch
+        orig_refresh = c.app.state.jobs.refresh
+
+        def traced_snapshot():
+            order.append("backup")
+            return orig_snapshot()
+
+        def traced_sync(batch):
+            order.append("stage_graph")
+            return orig_sync(batch)
+
+        def traced_synced(revs):
+            if order and order[-1] == "stage_graph":
+                order.append("verify_graph")
+            return orig_synced(revs)
+
+        def traced_apply(*args, **kwargs):
+            order.append("sqlite_switch")
+            return orig_apply(*args, **kwargs)
+
+        def traced_refresh():
+            order.append("vector_refresh")
+            return orig_refresh()
+
+        with monkeypatch.context() as m:
+            m.setattr(backup, "snapshot", traced_snapshot)
+            m.setattr(graph, "sync", traced_sync)
+            m.setattr(graph, "synced_revisions", traced_synced)
+            m.setattr(source_contract, "apply_batch", traced_apply)
+            m.setattr(c.app.state.jobs, "refresh", traced_refresh)
+            pub1 = c.post(
+                "/api/admin/source-contracts/import",
+                headers=headers,
+                json={"articles": [v1.model_dump(mode="json")]},
+            )
+        assert pub1.status_code == 200
+        rid1 = pub1.json()["created"][0]
+        assert order == [
+            "backup",
+            "stage_graph",
+            "verify_graph",
+            "sqlite_switch",
+            "vector_refresh",
+        ]
+        # Wait for initial vector build to complete so all 4 indices are ready at v1.
+        job_id = c.post(
+            "/api/admin/jobs", headers=headers, json={"kind": "vectors"}
+        ).json()["id"]
+        assert _wait_job(c, headers, job_id)["state"] == "succeeded"
+
+        avail_v1 = c.get("/api/admin/knowledge/availability", headers=headers).json()
+        assert avail_v1["sqlite"]["state"] == "ready"
+        assert avail_v1["fts"]["state"] == "ready"
+        assert avail_v1["neo4j"]["state"] == "ready"
+        assert avail_v1["vector"]["status"] == "ready"
+        digest_v1 = avail_v1["publication"]
+
+        def assert_v1_clean():
+            sources = _active_source_map(c, headers)
+            assert sources["api_fault"]["id"] == rid1
+            assert sources["api_fault"]["version"] == 1
+            avail = c.get("/api/admin/knowledge/availability", headers=headers).json()
+            assert avail["publication"] == digest_v1
+            assert avail["sqlite"]["state"] == "ready"
+            assert avail["fts"]["state"] == "ready"
+            assert avail["neo4j"]["state"] == "ready"
+            assert avail["vector"]["status"] == "ready"
+            assert c.get(f"/api/evidence/{rid1}.1").status_code == 200
+            wiki_res = c.get("/api/wiki/P36_af_A")
+            assert wiki_res.status_code == 200
+            assert wiki_res.json()["versions"] == [rid1]
+            graph_res = c.get("/api/graph/P36_af_A")
+            assert graph_res.status_code == 200
+            assert graph_res.json()["versions"] == [rid1]
+            for mode in ("rag", "sag"):
+                qa_res = c.post(
+                    "/api/qa",
+                    json={"question": "发布甲af是什么？", "mode": mode, "decision": "local"},
+                )
+                assert qa_res.status_code == 200
+                body = qa_res.json()
+                assert body["status"] == "answered"
+                assert [cit["id"] for cit in body["citations"]] == [f"{rid1}.1"]
+                assert "tokafv1" in body["answer"]
+
+        assert_v1_clean()
+
+        # Fault 1: Backup failure via Admin API -> HTTP 500, no graph sync, v1 intact.
+        graph.sync_calls.clear()
+        with monkeypatch.context() as m:
+            m.setattr(
+                backup, "snapshot", lambda: (_ for _ in ()).throw(OSError("disk full"))
+            )
+            r_backup = c.post(
+                "/api/admin/source-contracts/import",
+                headers=headers,
+                json={"articles": [v2.model_dump(mode="json")]},
+            )
+        assert r_backup.status_code == 500
+        assert graph.sync_calls == []
+        assert_v1_clean()
+
+        # Fault 2a: Graph sync failure via Admin API -> HTTP 503, v1 intact.
+        graph.fail_sync = GraphUnavailable("neo4j offline")
+        r_graph = c.post(
+            "/api/admin/source-contracts/import",
+            headers=headers,
+            json={"articles": [v2.model_dump(mode="json")]},
+        )
+        assert r_graph.status_code == 503
+        graph.fail_sync = None
+        assert_v1_clean()
+
+        # Fault 2b: Graph post-sync verification missing revision -> HTTP 503, v1 intact.
+        graph.drop_after_sync = True
+        r_verify = c.post(
+            "/api/admin/source-contracts/import",
+            headers=headers,
+            json={"articles": [v2.model_dump(mode="json")]},
+        )
+        assert r_verify.status_code == 503
+        graph.drop_after_sync = False
+        assert_v1_clean()
+
+        # Fault 3: SQLite commit failure via Admin API -> HTTP 500, atomic rollback to v1
+        # even though Neo4j already received the staged v2 revision.
+        staged_before = set(graph.revisions)
+
+        def fail_sqlite_apply(con, articles, actor, *, _staged_rids=None, _plan=None):
+            orig_apply(con, articles, actor, _staged_rids=_staged_rids, _plan=_plan)
+            raise sqlite3.OperationalError("simulated sqlite commit failure")
+
+        with monkeypatch.context() as m:
+            m.setattr(source_contract, "apply_batch", fail_sqlite_apply)
+            r_sqlite = c.post(
+                "/api/admin/source-contracts/import",
+                headers=headers,
+                json={"articles": [v2.model_dump(mode="json")]},
+            )
+        assert r_sqlite.status_code == 500
+        # Orphaned staged revision exists in FakeGraph, yet every read path stays strictly at v1.
+        assert len(set(graph.revisions) - staged_before) == 1
+        assert_v1_clean()
+
+        # Fault 4a: Vector refresh enqueue failure via Admin API -> HTTP 200 with
+        # vector_refresh="failed", SQLite/FTS/Graph committed at v2, vector explicitly partial.
+        with monkeypatch.context() as m:
+            m.setattr(
+                c.app.state.jobs,
+                "refresh",
+                lambda: (_ for _ in ()).throw(RuntimeError("vector queue down")),
+            )
+            r_vec = c.post(
+                "/api/admin/source-contracts/import",
+                headers=headers,
+                json={"articles": [v2.model_dump(mode="json")]},
+            )
+        assert r_vec.status_code == 200
+        vec_body = r_vec.json()
+        assert len(vec_body["created"]) == 1
+        rid2 = vec_body["created"][0]
+        assert vec_body["vector_refresh"] == "failed"
+
+        sources_v2 = _active_source_map(c, headers)
+        assert sources_v2["api_fault"]["id"] == rid2
+        assert sources_v2["api_fault"]["version"] == 2
+
+        avail_deg = c.get("/api/admin/knowledge/availability", headers=headers).json()
+        assert avail_deg["sqlite"]["state"] == "ready"
+        assert avail_deg["fts"]["state"] == "ready"
+        assert avail_deg["neo4j"]["state"] == "ready"
+        assert avail_deg["vector"]["status"] in ("partial", "stale")
+
+        audit_actions = [
+            row["action"]
+            for row in c.get("/api/admin/audit?limit=10", headers=headers).json()
+        ]
+        assert "vector_refresh_failed" in audit_actions
+        assert "batch_publish" in audit_actions
+
+        # Semantic QA while vector index is partial/stale never returns retired v1!
+        qa_deg = c.post(
+            "/api/qa",
+            json={
+                "question": "发布甲af是什么？",
+                "mode": "rag",
+                "decision": "local",
+                "semantic": True,
+            },
+        )
+        assert qa_deg.status_code == 200
+        qa_deg_body = qa_deg.json()
+        assert qa_deg_body["status"] == "answered"
+        assert all(cit["revision"] == rid2 for cit in qa_deg_body["citations"])
+        assert qa_deg_body["trace"]["vectors"]["status"] in ("partial", "stale")
+
+        # Fault 4b: Background vector job fails due to embedding error -> explicit failed state,
+        # availability remains partial; then embedding recovers and job retry brings all 4 ready.
+        embed_broken["on"] = True
+        bad_job = c.post(
+            "/api/admin/jobs", headers=headers, json={"kind": "vectors"}
+        ).json()["id"]
+        bad_res = _wait_job(c, headers, bad_job)
+        assert bad_res["state"] == "failed"
+        assert bad_res["error"] == "embedding_failed"
+        avail_still_deg = c.get(
+            "/api/admin/knowledge/availability", headers=headers
+        ).json()
+        assert avail_still_deg["vector"]["status"] in ("partial", "stale")
+
+        embed_broken["on"] = False
+        good_job = c.post(
+            "/api/admin/jobs", headers=headers, json={"kind": "vectors"}
+        ).json()["id"]
+        assert _wait_job(c, headers, good_job)["state"] == "succeeded"
+
+        avail_rec = c.get("/api/admin/knowledge/availability", headers=headers).json()
+        assert avail_rec["sqlite"]["state"] == "ready"
+        assert avail_rec["fts"]["state"] == "ready"
+        assert avail_rec["neo4j"]["state"] == "ready"
+        assert avail_rec["vector"]["status"] == "ready"
+
+
+def test_admin_api_midflight_interruption_and_restart_recovery(tmp_path, monkeypatch):
+    db_path = tmp_path / "midflight.sqlite3"
+    monkeypatch.setenv("ECG_DB", str(db_path))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "core")
+    for name in (
+        "NEO4J_URI",
+        "JEV_API_KEY",
+        "TYPESAFE_API_KEY",
+        "WEMM_API_KEY",
+        "LINGSHU_API_KEY",
+        "QWEN_RERANK_API_KEY",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    for name in (
+        "HEARTQA_LOGIN_PER_MINUTE",
+        "HEARTQA_REGISTER_PER_MINUTE",
+        "HEARTQA_GUEST_PER_MINUTE",
+    ):
+        monkeypatch.setenv(name, "1000")
+    _enable_synthetic_embeddings(monkeypatch)
+
+    v1 = _article("mid_src", "mf", "v1")
+    v2 = _article("mid_src", "mf", "v2")
+    shared_graph = FakeGraph()
+    password = uuid4().hex
+
+    # Phase 1: Boot process #1, publish v1, then crash mid-flight during v2 AFTER
+    # _stage_graph wrote v2 to Neo4j and BEFORE SQLite committed.
+    with TestClient(
+        create_app(graph_factory=lambda: shared_graph), raise_server_exceptions=False
+    ) as c1:
+        auth.set_admin("editor", password)
+        h1 = {
+            "Authorization": "Bearer "
+            + c1.post(
+                "/api/auth/login", json={"username": "editor", "password": password}
+            ).json()["access_token"]
+        }
+        for item in (v1, v2):
+            reg = c1.post(
+                "/api/admin/source-contracts", headers=h1, json=_contract_payload(item)
+            )
+            dig = reg.json()["digest"]
+            c1.post(
+                f"/api/admin/source-contracts/{item.source}/{dig}/review",
+                headers=h1,
+                json={"decision": "approved", "note": "重启演练"},
+            )
+        r1 = c1.post(
+            "/api/admin/source-contracts/import",
+            headers=h1,
+            json={"articles": [v1.model_dump(mode="json")]},
+        )
+        assert r1.status_code == 200
+        rid1 = r1.json()["created"][0]
+        j1 = c1.post("/api/admin/jobs", headers=h1, json={"kind": "vectors"}).json()[
+            "id"
+        ]
+        assert _wait_job(c1, h1, j1)["state"] == "succeeded"
+
+        # Simulate mid-flight interruption after _stage_graph before SQLite commit.
+        with monkeypatch.context() as m:
+            m.setattr(
+                source_contract,
+                "apply_batch",
+                lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("process killed")),
+            )
+            crashed = c1.post(
+                "/api/admin/source-contracts/import",
+                headers=h1,
+                json={"articles": [v2.model_dump(mode="json")]},
+            )
+        assert crashed.status_code == 500
+        assert len(shared_graph.revisions) > len(_active_source_map(c1, h1))
+
+    # Phase 2: Restart process #2 against same DB + Neo4j (which still holds orphan v2).
+    # Verify v1 stays strictly authoritative, orphan v2 never leaks, then retry v2
+    # while intentionally interrupting post-commit vector refresh and wiping Neo4j.
+    with TestClient(
+        create_app(graph_factory=lambda: shared_graph), raise_server_exceptions=False
+    ) as c2:
+        h2 = {
+            "Authorization": "Bearer "
+            + c2.post(
+                "/api/auth/login", json={"username": "editor", "password": password}
+            ).json()["access_token"]
+        }
+        assert _active_source_map(c2, h2)["mid_src"]["id"] == rid1
+        avail2 = c2.get("/api/admin/knowledge/availability", headers=h2).json()
+        assert avail2["sqlite"]["state"] == "ready"
+        assert avail2["fts"]["state"] == "ready"
+        assert avail2["neo4j"]["state"] == "ready"
+        assert avail2["vector"]["status"] == "ready"
+        qa_v1 = c2.post(
+            "/api/qa",
+            json={"question": "发布甲mf是什么？", "mode": "sag", "decision": "local"},
+        ).json()
+        assert qa_v1["status"] == "answered"
+        assert [cit["id"] for cit in qa_v1["citations"]] == [f"{rid1}.1"]
+
+        # Retry v2, interrupting vector refresh right after SQLite commit.
+        with monkeypatch.context() as m:
+            m.setattr(
+                c2.app.state.jobs,
+                "refresh",
+                lambda: (_ for _ in ()).throw(RuntimeError("crash before vector job")),
+            )
+            r2 = c2.post(
+                "/api/admin/source-contracts/import",
+                headers=h2,
+                json={"articles": [v2.model_dump(mode="json")]},
+            )
+        assert r2.status_code == 200
+        rid2 = r2.json()["created"][0]
+        assert r2.json()["vector_refresh"] == "failed"
+
+        # Also simulate Neo4j losing rid2 before restart to test explicit stale/degraded reads.
+        shared_graph.revisions.pop(rid2, None)
+        avail_stale = c2.get("/api/admin/knowledge/availability", headers=h2).json()
+        assert avail_stale["neo4j"]["state"] == "stale"
+        assert rid2 in avail_stale["neo4j"]["missing"]
+        assert avail_stale["vector"]["status"] in ("partial", "stale")
+        # Manual SAG explicitly refuses stale graph with 503; auto degrades cleanly to local v2.
+        assert (
+            c2.post(
+                "/api/qa",
+                json={"question": "发布甲mf是什么？", "mode": "sag", "decision": "local"},
+            ).status_code
+            == 503
+        )
+        auto_deg = c2.post(
+            "/api/qa",
+            json={"question": "发布甲mf是什么？", "mode": "auto", "decision": "local"},
+        ).json()
+        assert auto_deg["status"] == "answered"
+        assert [cit["id"] for cit in auto_deg["citations"]] == [f"{rid2}.1"]
+        exp_deg = c2.get("/api/explore/P36_mf_A?depth=1&limit=10").json()
+        assert exp_deg["source"] == "sqlite"
+        assert all(e["revision"] == rid2 for e in exp_deg["edges"])
+
+    # Phase 3: Restart process #3 -> lifespan auto-syncs Neo4j and rebuilds vectors!
+    with TestClient(create_app(graph_factory=lambda: shared_graph)) as c3:
+        h3 = {
+            "Authorization": "Bearer "
+            + c3.post(
+                "/api/auth/login", json={"username": "editor", "password": password}
+            ).json()["access_token"]
+        }
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            avail3 = c3.get("/api/admin/knowledge/availability", headers=h3).json()
+            if (
+                avail3["neo4j"]["state"] == "ready"
+                and avail3["vector"]["status"] == "ready"
+            ):
+                break
+            time.sleep(0.05)
+        assert avail3["sqlite"]["state"] == "ready"
+        assert avail3["fts"]["state"] == "ready"
+        assert avail3["neo4j"]["state"] == "ready"
+        assert avail3["vector"]["status"] == "ready"
+        assert _active_source_map(c3, h3)["mid_src"]["id"] == rid2
+        qa_rec = c3.post(
+            "/api/qa",
+            json={
+                "question": "发布甲mf是什么？",
+                "mode": "sag",
+                "decision": "local",
+                "semantic": True,
+            },
+        ).json()
+        assert qa_rec["status"] == "answered"
+        assert [cit["id"] for cit in qa_rec["citations"]] == [f"{rid2}.1"]
+
+
+def test_admin_api_batch_replay_idempotency_and_single_article_parity(
+    client, admin, tmp_path
+):
+    graph = _seed_fake_graph()
+    client.app.state.graph = graph
+
+    a = _article("idem_a", "ia", "v1")
+    b = _article("idem_b", "ib", "v1")
+    for item in (a, b):
+        reg = client.post(
+            "/api/admin/source-contracts", headers=admin, json=_contract_payload(item)
+        )
+        assert reg.status_code == 201
+        dig = reg.json()["digest"]
+        assert (
+            client.post(
+                f"/api/admin/source-contracts/{item.source}/{dig}/review",
+                headers=admin,
+                json={"decision": "approved", "note": "幂等验证"},
+            ).status_code
+            == 200
+        )
+
+    batch_payload = {"articles": [a.model_dump(mode="json"), b.model_dump(mode="json")]}
+    first = client.post(
+        "/api/admin/source-contracts/import", headers=admin, json=batch_payload
+    )
+    assert first.status_code == 200
+    fbody = first.json()
+    assert len(fbody["created"]) == 2
+    assert fbody["skipped"] == {}
+    assert fbody["rejected"] == {}
+    assert fbody["publication"] != fbody["publication_before"]
+
+    backups_before = list((tmp_path / "backups").glob("*.sqlite3"))
+    sync_calls_before = len(graph.sync_calls)
+    sources_before = _active_source_map(client, admin)
+    with store.database() as db:
+        rev_count_before = db.execute("SELECT count(*) FROM revision").fetchone()[0]
+
+    # Replay exact same multi-article batch -> strictly idempotent, no version bump.
+    replay = client.post(
+        "/api/admin/source-contracts/import", headers=admin, json=batch_payload
+    )
+    assert replay.status_code == 200
+    rbody = replay.json()
+    assert rbody["batch_id"] is None
+    assert rbody["created"] == []
+    assert rbody["skipped"] == {
+        "idem_a": "already_published",
+        "idem_b": "already_published",
+    }
+    assert rbody["rejected"] == {}
+    assert rbody["publication_before"] == rbody["publication"] == fbody["publication"]
+    assert rbody["vector_refresh"] == "skipped"
+    assert list((tmp_path / "backups").glob("*.sqlite3")) == backups_before
+    assert len(graph.sync_calls) == sync_calls_before
+    assert _active_source_map(client, admin) == sources_before
+    with store.database() as db:
+        assert db.execute("SELECT count(*) FROM revision").fetchone()[0] == rev_count_before
+
+    # Single-article parity: submitting a new draft with identical content for a
+    # contracted source is rejected with 409 and does NOT bump effective revision.
+    active_a = sources_before["idem_a"]["id"]
+    dup_draft = client.post(
+        "/api/revisions",
+        headers=admin,
+        json={"article": a.model_dump(mode="json"), "base_revision": active_a},
+    )
+    assert dup_draft.status_code == 201
+    dup_rid = dup_draft.json()["revision"]
+    dup_pub = client.post(f"/api/revisions/{dup_rid}/publish", headers=admin)
+    assert dup_pub.status_code == 409
+    assert _active_source_map(client, admin)["idem_a"]["id"] == active_a
+    assert _active_source_map(client, admin)["idem_a"]["version"] == 1
+    assert list((tmp_path / "backups").glob("*.sqlite3")) == backups_before
+    assert len(graph.sync_calls) == sync_calls_before
+
+    # /api/admin/graph/sync verifies synced_revisions and fails closed with 503 if incomplete.
+    graph.revisions.pop(active_a)
+    graph.drop_after_sync = True
+    assert client.post("/api/admin/graph/sync", headers=admin).status_code == 503
+    graph.drop_after_sync = False
+    assert client.post("/api/admin/graph/sync", headers=admin).status_code == 200
+    assert (
+        client.get("/api/admin/knowledge/availability", headers=admin).json()["neo4j"][
+            "state"
+        ]
+        == "ready"
+    )
+
+
+def test_admin_api_concurrent_http_reads_interleaved_with_publication(client, admin):
+    graph = _seed_fake_graph()
+    client.app.state.graph = graph
+
+    v1 = _article("conc_http", "ch", "v1")
+    v2 = _article("conc_http", "ch", "v2")
+    for item in (v1, v2):
+        reg = client.post(
+            "/api/admin/source-contracts", headers=admin, json=_contract_payload(item)
+        )
+        dig = reg.json()["digest"]
+        client.post(
+            f"/api/admin/source-contracts/{item.source}/{dig}/review",
+            headers=admin,
+            json={"decision": "approved", "note": "并发验证"},
+        )
+    r1 = client.post(
+        "/api/admin/source-contracts/import",
+        headers=admin,
+        json={"articles": [v1.model_dump(mode="json")]},
+    )
+    assert r1.status_code == 200
+    rid1 = r1.json()["created"][0]
+
+    errors: list[Exception] = []
+    stop = threading.Event()
+    observed = {"reads": 0}
+
+    def reader():
+        try:
+            while not stop.is_set():
+                qa_res = client.post(
+                    "/api/qa",
+                    json={
+                        "question": "发布甲ch是什么？",
+                        "mode": "rag",
+                        "decision": "local",
+                    },
+                )
+                assert qa_res.status_code == 200
+                body = qa_res.json()
+                assert body["status"] in ("answered", "insufficient")
+                if body["status"] == "answered":
+                    revs = {c["revision"] for c in body["citations"]}
+                    assert len(revs) == 1
+                    assert not ("tokchv1" in body["answer"] and "tokchv2" in body["answer"])
+
+                wiki_res = client.get("/api/wiki/P36_ch_A")
+                assert wiki_res.status_code in (200, 404)
+                if wiki_res.status_code == 200:
+                    w = wiki_res.json()
+                    assert len(w["versions"]) == 1
+                    ver = w["versions"][0]
+                    assert all(c["revision"] == ver for c in w["citations"])
+                    assert all(r["revision"] == ver for r in w["relations"])
+
+                exp_res = client.get("/api/explore/P36_ch_A?depth=1&limit=10")
+                assert exp_res.status_code in (200, 404, 409)
+                if exp_res.status_code == 200:
+                    edge_revs = {e["revision"] for e in exp_res.json()["edges"]}
+                    assert len(edge_revs) <= 1
+
+                g_res = client.get("/api/graph/P36_ch_A")
+                assert g_res.status_code in (200, 404, 409)
+                if g_res.status_code == 200:
+                    gb = g_res.json()
+                    assert len(gb["versions"]) == 1
+                    assert all(e["revision"] == gb["versions"][0] for e in gb["edges"])
+
+                observed["reads"] += 1
+        except Exception as exc:  # pragma: no cover
+            errors.append(exc)
+
+    threads = [threading.Thread(target=reader) for _ in range(3)]
+    for t in threads:
+        t.start()
+    try:
+        r2 = client.post(
+            "/api/admin/source-contracts/import",
+            headers=admin,
+            json={"articles": [v2.model_dump(mode="json")]},
+        )
+        assert r2.status_code == 200
+        rid2 = r2.json()["created"][0]
+        assert (
+            client.post(f"/api/revisions/{rid2}/withdraw", headers=admin).status_code
+            == 200
+        )
+        assert (
+            client.post(f"/api/revisions/{rid1}/rollback", headers=admin).status_code
+            == 200
+        )
+        assert (
+            client.post(f"/api/revisions/{rid2}/rollback", headers=admin).status_code
+            == 200
+        )
+        time.sleep(0.05)
+    finally:
+        stop.set()
+        for t in threads:
+            t.join(timeout=5)
+    assert errors == []
+    assert observed["reads"] > 0
+
+
+def test_admin_api_withdrawal_invalidates_graph_wiki_qa_vectors_and_dialogue_cache(
+    client, admin, monkeypatch
+):
+    _enable_synthetic_embeddings(monkeypatch)
+    graph = _seed_fake_graph()
+    client.app.state.graph = graph
+
+    item = _article("wd_full", "wf", "v1")
+    reg = client.post(
+        "/api/admin/source-contracts", headers=admin, json=_contract_payload(item)
+    )
+    dig = reg.json()["digest"]
+    client.post(
+        f"/api/admin/source-contracts/{item.source}/{dig}/review",
+        headers=admin,
+        json={"decision": "approved", "note": "撤回全链路验证"},
+    )
+    pub = client.post(
+        "/api/admin/source-contracts/import",
+        headers=admin,
+        json={"articles": [item.model_dump(mode="json")]},
+    )
+    assert pub.status_code == 200
+    rid = pub.json()["created"][0]
+    pid = f"{rid}.1"
+    vec_job = client.post(
+        "/api/admin/jobs", headers=admin, json={"kind": "vectors"}
+    ).json()["id"]
+    assert _wait_job(client, admin, vec_job)["state"] == "succeeded"
+
+    # Regular user asks and saves history before withdrawal.
+    user_pw = uuid4().hex
+    reg_u = client.post(
+        "/api/auth/register", json={"username": "learner", "password": user_pw}
+    )
+    assert reg_u.status_code == 201
+    user_h = {"Authorization": "Bearer " + reg_u.json()["access_token"]}
+
+    before_qa = client.post(
+        "/api/qa",
+        headers=user_h,
+        json={
+            "question": "发布甲wf是什么？",
+            "mode": "rag",
+            "decision": "local",
+            "semantic": True,
+            "save_history": True,
+        },
+    )
+    assert before_qa.status_code == 200
+    bqa = before_qa.json()
+    assert bqa["status"] == "answered"
+    assert [c["id"] for c in bqa["citations"]] == [pid]
+    turn_id = bqa["conversation"]["id"]
+
+    # Confirm pre-withdrawal visibility across Wiki search, Graph, Explore, Compare, Evidence.
+    assert any(
+        e["id"] == "P36_wf_A"
+        for e in client.get("/api/wiki", params={"q": "发布甲wf"}).json()
+    )
+    assert client.get("/api/graph/P36_wf_A").status_code == 200
+    cmp_before = client.post(
+        "/api/qa/compare",
+        json={"question": "发布甲wf是什么？", "decision": "local"},
+    )
+    assert cmp_before.status_code == 200
+    assert cmp_before.json()["rag"]["status"] == "answered"
+    assert cmp_before.json()["sag"]["status"] == "answered"
+
+    # Withdraw while deferring vector refresh to verify caches never serve stale vectors.
+    with monkeypatch.context() as m:
+        m.setattr(client.app.state.jobs, "refresh", lambda: None)
+        wd = client.post(f"/api/revisions/{rid}/withdraw", headers=admin)
+    assert wd.status_code == 200 and wd.json()["state"] == "withdrawn"
+
+    # Immediately invalidated across ALL surfaces even before async vector rebuild:
+    assert client.get(f"/api/evidence/{pid}").status_code == 404
+    assert all(
+        e["id"] != "P36_wf_A"
+        for e in client.get("/api/wiki", params={"q": "发布甲wf"}).json()
+    )
+    assert client.get("/api/wiki/P36_wf_A").status_code == 404
+    assert client.get("/api/graph/P36_wf_A").status_code == 404
+    assert client.get("/api/explore/P36_wf_A").status_code == 404
+
+    for mode, sem in (("rag", False), ("rag", True), ("sag", False)):
+        after_qa = client.post(
+            "/api/qa",
+            json={
+                "question": "发布甲wf是什么？",
+                "mode": mode,
+                "decision": "local",
+                "semantic": sem,
+            },
+        )
+        assert after_qa.status_code == 200
+        abody = after_qa.json()
+        assert abody["status"] != "answered"
+        assert all(c["id"] != pid for c in abody["citations"])
+
+    cmp_after = client.post(
+        "/api/qa/compare",
+        json={"question": "发布甲wf是什么？", "decision": "local"},
+    )
+    assert cmp_after.status_code == 200
+    assert cmp_after.json()["rag"]["status"] != "answered"
+    assert cmp_after.json()["sag"]["status"] != "answered"
+
+    # Saved dialogue history marks withdrawn citations unavailable and blocks follow-up.
+    hist = client.get(f"/api/history/{turn_id}", headers=user_h)
+    assert hist.status_code == 200
+    hbody = hist.json()
+    assert hbody["topics"] == []
+    assert hbody["responses"][0]["parts"][0]["sources"][0]["state"] == "unavailable"
+    followup = client.post(
+        "/api/qa",
+        headers=user_h,
+        json={"question": "它是什么？", "reply_to": turn_id, "mode": "rag"},
+    )
+    assert followup.status_code == 409
+
+    with store.database() as db:
+        with pytest.raises(source_contract.CitationUnavailable):
+            source_contract.trace_citation(db, pid)
+        with pytest.raises(source_contract.CitationUnavailable):
+            source_contract.trace_relation(db, pid, 0)
+        with pytest.raises(source_contract.CitationUnavailable):
+            source_contract.scoring_units(db, [pid])
+
+    # Rebuild vector index -> clean 4/4 ready state and still unanswerable.
+    rec_job = client.post(
+        "/api/admin/jobs", headers=admin, json={"kind": "vectors"}
+    ).json()["id"]
+    assert _wait_job(client, admin, rec_job)["state"] == "succeeded"
+    avail = client.get("/api/admin/knowledge/availability", headers=admin).json()
+    assert avail["sqlite"]["state"] == "ready"
+    assert avail["fts"]["state"] == "ready"
+    assert avail["neo4j"]["state"] == "ready"
+    assert avail["vector"]["status"] == "ready"
 
 
 def test_live_neo4j_batch_publication_and_availability(tmp_path, monkeypatch):

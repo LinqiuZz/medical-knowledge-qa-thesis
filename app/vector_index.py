@@ -122,8 +122,8 @@ def availability(cards=None):
     return {**info, "status": state}
 
 
-def _stored_vector_count():
-    filename = path()
+def _stored_vector_count(reading=False):
+    filename = path(reading)
     if not filename.exists():
         return 0
     try:
@@ -178,39 +178,41 @@ def build(progress=None, reading=False, workers=1):
     else:
         cards = active()
     bodies = {key(body): body for body in map(text, cards.values())}
-    with closing(connect(reading)) as con:
-        known = {
-            r[0]
-            for r in con.execute(
-                "SELECT hash FROM vectors WHERE length(value)=?",
-                (embeddings.dimensions() * 4,),
-            )
-        }
-        missing = [k for k in bodies if k not in known]
-        size = 64 if reading else embeddings.BATCH_SIZE
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            for start in range(0, len(missing), size * workers):
-                futures = []
-                for offset in range(
-                    start, min(start + size * workers, len(missing)), size
-                ):
-                    batch = {k: bodies[k] for k in missing[offset : offset + size]}
-                    futures.append(pool.submit(_batch, batch, reading))
-                for idx, future in enumerate(futures):
-                    rows = future.result()
-                    with con:
-                        con.executemany(
-                            "INSERT OR REPLACE INTO vectors VALUES(?,?)", rows
-                        )
-                    if progress:
-                        progress(start + idx * size + len(rows), len(missing))
-        # Only currently published content is searchable, even during an update.
-        with con:
-            con.executemany(
-                "DELETE FROM vectors WHERE hash=?",
-                ((k,) for k in known - bodies.keys()),
-            )
-    _matrix.cache_clear()
+    try:
+        with closing(connect(reading)) as con:
+            known = {
+                r[0]
+                for r in con.execute(
+                    "SELECT hash FROM vectors WHERE length(value)=?",
+                    (embeddings.dimensions() * 4,),
+                )
+            }
+            missing = [k for k in bodies if k not in known]
+            size = 64 if reading else embeddings.BATCH_SIZE
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                for start in range(0, len(missing), size * workers):
+                    futures = []
+                    for offset in range(
+                        start, min(start + size * workers, len(missing)), size
+                    ):
+                        batch = {k: bodies[k] for k in missing[offset : offset + size]}
+                        futures.append(pool.submit(_batch, batch, reading))
+                    for idx, future in enumerate(futures):
+                        rows = future.result()
+                        with con:
+                            con.executemany(
+                                "INSERT OR REPLACE INTO vectors VALUES(?,?)", rows
+                            )
+                        if progress:
+                            progress(start + idx * size + len(rows), len(missing))
+            # Only currently published content is searchable, even during an update.
+            with con:
+                con.executemany(
+                    "DELETE FROM vectors WHERE hash=?",
+                    ((k,) for k in known - bodies.keys()),
+                )
+    finally:
+        _matrix.cache_clear()
 
 
 @lru_cache(maxsize=2)
@@ -245,7 +247,8 @@ def search(question, cards, limit, reading=False):
         ids, matrix = _matrix(path(reading), path(reading).stat().st_mtime_ns, items)
         info["indexed"] = len(ids)
         if not ids:
-            return [], {**info, "status": "not_indexed"}
+            state = "stale" if _stored_vector_count(reading) else "not_indexed"
+            return [], {**info, "status": state}
         vec = embeddings.unit(embeddings.embed_texts([question])[0])
         if vec is None or vec.size != matrix.shape[1]:
             raise embeddings.EmbeddingError("invalid_query")
