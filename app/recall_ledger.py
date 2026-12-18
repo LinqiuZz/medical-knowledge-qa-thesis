@@ -179,7 +179,14 @@ def build_recall_ledger(trace, *, requested=None, budget=None, settings=None):
             "graph": fusion.get("graph"),
             "shared": fusion.get("shared"),
         }
-        for key in ("vector", "contributors", "contributor_ids", "inputs"):
+        for key in (
+            "vector",
+            "contributors",
+            "contributor_ids",
+            "inputs",
+            "raw_hits",
+            "round1_survived",
+        ):
             if key in fusion:
                 fusion_detail[key] = fusion[key]
         add(

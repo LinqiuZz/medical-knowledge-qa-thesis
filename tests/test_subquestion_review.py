@@ -950,6 +950,37 @@ def test_numeric_check_keeps_asymmetric_boundary_of_claim_numbers_only():
     assert result["status"] == "answered"
 
 
+@pytest.mark.parametrize(
+    "raw,val,expected_status",
+    [
+        ("5-7", "-7", "insufficient"),
+        ("5-7", "7", "answered"),
+        ("5\u22127", "-7", "insufficient"),
+        ("5\u22127", "7", "answered"),
+        ("1,000", "1", "insufficient"),
+        ("1,000", "1000", "answered"),
+        ("1,000", "1,000", "answered"),
+        ("-7", "-7", "answered"),
+        ("-7", "7", "insufficient"),
+        ("\uff0d\uff17", "7", "insufficient"),
+        ("\uff0d\uff17", "-7", "answered"),
+        ("\uff0d\uff17", "\u22127", "answered"),
+        ("5 7", "57", "insufficient"),
+        ("5 7", "5", "answered"),
+        ("5 7", "7", "answered"),
+        ("14", "4", "insufficient"),
+        ("4", "14", "insufficient"),
+        ("4/14", "4", "answered"),
+        ("4/14", "14", "answered"),
+    ],
+)
+def test_unified_numeric_ranges_thousands_and_signs_in_review(raw, val, expected_status):
+    part = one_answer(text=f"甲酶有{raw}个亚基。")
+    part["claims"][0]["text"] = f"甲酶有{val}个亚基。"
+    result = sr.aggregate([part], citation_budget=4)
+    assert result["status"] == expected_status
+
+
 def test_disabled_aggregate_has_the_same_shape_including_mis_citation_count():
     part = one_answer("s1", "p1")
     off = sr.aggregate([deepcopy(part)], citation_budget=4, enabled=False)

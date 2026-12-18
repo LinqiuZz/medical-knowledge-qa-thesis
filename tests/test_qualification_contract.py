@@ -587,3 +587,75 @@ def test_earlier_hard_failure_suppresses_later_predicate_success():
     assert not verdict.eligible
     assert verdict.reason == "qualifier_conflict"
     assert verdict.hard and not verdict.reviewable
+
+
+@pytest.mark.parametrize(
+    "raw,value,expected_reason,expected_eligible",
+    [
+        ("5-7", "-7", "value_conflict", False),
+        ("5-7", "7", "supported", True),
+        ("5-7", "5", "supported", True),
+        ("5\u22127", "-7", "value_conflict", False),
+        ("5\u22127", "7", "supported", True),
+        ("1,000", "1", "value_conflict", False),
+        ("1,000", "1000", "supported", True),
+        ("1,000", "1,000", "supported", True),
+        ("1,234,567.50", "1234567.5", "supported", True),
+        ("1,234,567.50", "1", "value_conflict", False),
+        ("-7", "-7", "supported", True),
+        ("\u22127", "-7", "supported", True),
+        ("-7", "\u22127", "supported", True),
+        ("-7", "7", "value_conflict", False),
+        ("\uff0d\uff17", "7", "value_conflict", False),
+        ("\uff0d\uff17", "-7", "supported", True),
+        ("\uff0d\uff17", "\u22127", "supported", True),
+        ("5 7", "57", "value_conflict", False),
+        ("5 7", "5", "supported", True),
+        ("5 7", "7", "supported", True),
+        ("14", "4", "value_conflict", False),
+        ("4", "14", "value_conflict", False),
+        ("4/14", "4", "supported", True),
+        ("4/14", "14", "supported", True),
+        ("4/14", "414", "value_conflict", False),
+    ],
+)
+def test_numeric_ranges_thousands_and_signed_values_agree_with_subquestion_review(
+    raw, value, expected_reason, expected_eligible
+):
+    from app import subquestion_review as sr
+
+    text = f"甲酶有{raw}个亚基。"
+    verdict, _ = reason_of(text, Constraint(predicate="有", value=value))
+    assert verdict.eligible is expected_eligible
+    assert verdict.reason == expected_reason
+
+    part = {
+        "id": "s1",
+        "question": "甲酶有多少亚基？",
+        "target_entities": ["A"],
+        "candidates": [
+            {"id": "p1", "summary": text, "entities": ["A"], "revision": "r1"}
+        ],
+        "claims": [{"text": f"甲酶有{value}个亚基。", "citations": ["p1"]}],
+    }
+    agg = sr.aggregate([part], citation_budget=4)
+    assert agg["status"] == ("answered" if expected_eligible else "insufficient")
+
+
+def test_ordinary_ascii_comma_still_splits_clauses_without_splitting_thousands():
+    text = "甲酶有1,000个亚基,乙酶有2个亚基。"
+    supported, _ = reason_of(text, Constraint(predicate="有", value="1000"))
+    assert supported.eligible and supported.reason == "supported"
+
+    # The ordinary comma separates 甲酶's clause from 乙酶's clause: 2 must not
+    # match 甲酶 in the first clause, nor must 1,000 split into 1.
+    wrong_one, _ = reason_of(text, Constraint(predicate="有", value="1"))
+    assert not wrong_one.eligible and wrong_one.reason == "value_conflict"
+
+    cross_clause, _ = reason_of(text, Constraint(predicate="有", value="2"))
+    assert not cross_clause.eligible
+    assert cross_clause.reason in {"value_conflict", "cross_sentence", "subject_conflict"}
+
+    # Non-thousands comma with space must not merge 1 and 000 into 1000.
+    spaced, _ = reason_of("甲酶有1, 000个亚基。", Constraint(predicate="有", value="1000"))
+    assert not spaced.eligible and spaced.reason == "value_conflict"

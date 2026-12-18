@@ -66,9 +66,16 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any, Iterable, Mapping, Sequence
 
+from .numeric import (
+    NUMBER_TOKEN as _NUMERIC_TOKEN,
+    canonical_number as _canonical_number,
+    normalize_numeric_text as _normalize_numeric_text,
+    numeric_spans as _numeric_spans,
+    numeric_tokens as _numeric_tokens,
+    numeric_value as _numeric_value,
+)
 from .properties import _NEGATIVE, _normalize
 from .terms import norm
 
@@ -160,47 +167,28 @@ def may_override_with_semantic_review(reason: str) -> bool:
     return reason in REVIEWABLE_REASONS
 
 
+_INTER_DIGIT_COMMA = re.compile(r"(?<=\d)\s*[,，]\s*(?=\d)")
+_INTER_DIGIT_SPACE = re.compile(r"(?<=\d)\s+(?=[+\-]?\d)")
+
+
+def _protect_numeric_boundaries(raw: str) -> str:
+    """Keep non-thousands commas and spaces between numbers from merging under norm()."""
+    normalized = _normalize_numeric_text(raw)
+    spans = _numeric_spans(normalized)
+
+    def _replace_comma(match: re.Match[str]) -> str:
+        pos = match.start()
+        if any(start <= pos < end for start, end in spans):
+            return match.group(0)
+        return ";"
+
+    protected = _INTER_DIGIT_COMMA.sub(_replace_comma, normalized)
+    return _INTER_DIGIT_SPACE.sub(";", protected)
+
+
 def _text(value: object) -> str:
     """Same lexical normalization as the existing property checks."""
-    return _normalize(norm(str(value)))
-
-
-# A numeric value is a token, not an arbitrary substring of another number:
-# requesting 4 must neither match 14/40 nor 4.5, while 4.0 is the same
-# quantity.  The token pattern is the qualification-side counterpart of the
-# signed-number boundary handling in the subquestion reviewer.
-_NUMERIC_TOKEN = re.compile(
-    r"[+\-\u2212]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
-)
-
-
-def _canonical_number(token: str) -> str | None:
-    try:
-        number = Decimal(token.replace(",", "").replace("\u2212", "-"))
-    except InvalidOperation:
-        return None
-    if not number.is_finite():
-        return None
-    with localcontext() as context:
-        context.prec = max(len(number.as_tuple().digits), 28)
-        normalised = number.normalize()
-    if normalised == 0:
-        return "0"
-    return format(normalised, "f")
-
-
-def _numeric_value(value: str) -> str | None:
-    if _NUMERIC_TOKEN.fullmatch(value) is None:
-        return None
-    return _canonical_number(value)
-
-
-def _numeric_tokens(text: str) -> set[str]:
-    return {
-        number
-        for match in _NUMERIC_TOKEN.finditer(text)
-        if (number := _canonical_number(match.group())) is not None
-    }
+    return _normalize(norm(_protect_numeric_boundaries(str(value))))
 
 
 def _value_present(value: str, text: str) -> bool:
@@ -380,8 +368,15 @@ def _iter_sentences(text: str) -> Iterable[tuple[str, int, int]]:
 
 
 def _iter_clauses(sentence: str, base: int) -> Iterable[tuple[str, int, int]]:
+    # Preserve valid ASCII thousands separators inside numeric tokens (e.g.
+    # 1,000 or 1,234,567.5) while still splitting on ordinary clause commas.
+    protected = _numeric_spans(sentence)
     start = 0
     for match in _CLAUSE_STOP.finditer(sentence):
+        if match.group() == "," and any(
+            span_start < match.start() < span_end for span_start, span_end in protected
+        ):
+            continue
         piece = _trimmed(sentence, start, match.start())
         if piece is not None:
             yield piece[0], base + piece[1], base + piece[2]

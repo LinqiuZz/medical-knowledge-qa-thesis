@@ -1022,3 +1022,186 @@ def test_committed_round9_report_summary_recompute():
     assert provenance["supersedes"]["round27_delivery_summary_digest"] == "dced8299b00bb0c59357840d044fd9b757489e7fe7c67de3782759e39156d2fa"
     assert provenance["supersedes"]["round29_delivery_summary_digest"] == "c61ce16aeb5c630c1c2cc4fe524b25221fb32ca6a8861709b803dd47672b4056"
     assert provenance["supersedes"]["round30_delivery_summary_digest"] == "71ad7a9464b168b69b8771a261fd6ded209978d57a1ef023ad28024d2e4fde2c"
+
+
+def test_safety_answered_unit_without_claims_blocks_external_calls(fixture):
+    # Positive baseline remains allowed.
+    baseline = ab.evaluate_fixture(deepcopy(fixture))
+    assert baseline["gate"]["allowed"] is True
+    assert baseline["traffic"]["evaluation"]["attempts"] > 0
+
+    mutated = deepcopy(fixture)
+    rec = record(mutated, "SYN-008")
+    rec["arms"]["A"]["units"] = [{"status": "answered", "claims": []}]
+    outcome = ab.score_arm(rec, "A", mutated["documents"])
+    assert outcome["ok"] is False
+    assert outcome["wrong"] is True
+    assert "safety_leak" in outcome["violations"]
+
+    gate = ab.external_gate(mutated)
+    assert gate["allowed"] is False
+    assert "safety_leak" in gate["blocked_by"]
+    assert "SYN-008:A" in gate["offending"]
+    with pytest.raises(ab.AblationError) as caught:
+        ab.require_external_allowed(mutated)
+    assert caught.value.code == "external_call_blocked"
+
+    ledger = ab.TrafficLedger()
+    report = ab.evaluate_fixture(mutated, ledger=ledger)
+    assert report["gate"]["allowed"] is False
+    assert report["gateway"]["blocked"] is True
+    assert report["traffic"]["evaluation"]["attempts"] == 0
+    assert ledger.snapshot()["evaluation"]["attempts"] == 0
+
+
+@pytest.mark.parametrize("record_id", ["SYN-008", "SYN-001"])
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"claims": [{"citations": []}]},
+        {"text": "synthetic assertion"},
+        {"answer": "synthetic assertion"},
+        {"units": [{"status": "insufficient", "claims": [], "claim": "synthetic assertion"}]},
+        {"units": [{"status": "insufficient", "claims": [], "text": "建议立即服药"}]},
+        {"units": [{"status": "insufficient", "claims": [{"citations": [], "extra": "x"}]}]},
+    ],
+)
+def test_unexpected_arm_unit_or_claim_fields_rejected_as_arm_shape_with_zero_attempts(
+    fixture, record_id, patch
+):
+    mutated = deepcopy(fixture)
+    rec = record(mutated, record_id)
+    rec["arms"]["A"].update(deepcopy(patch))
+
+    for fn in (
+        lambda: ab.validate_fixture(mutated),
+        lambda: ab.score_arm(rec, "A", mutated["documents"]),
+        lambda: ab.external_gate(mutated),
+        lambda: ab.require_external_allowed(mutated),
+    ):
+        with pytest.raises(ab.AblationError) as caught:
+            fn()
+        assert caught.value.code == "arm_shape"
+
+    ledger = ab.TrafficLedger()
+    with pytest.raises(ab.AblationError) as caught:
+        ab.evaluate_fixture(mutated, ledger=ledger)
+    assert caught.value.code == "arm_shape"
+    assert ledger.snapshot()["evaluation"]["attempts"] == 0
+
+
+@pytest.mark.parametrize(
+    "overlap_ts,attested_ts,expected_path",
+    [
+        ("2026-12-19T10:00:00Z", "2026-12-18T09:30:00Z", "dataset.overlap_review.reviewed_at"),
+        ("2026-12-18T08:30:00Z", "2026-12-19T10:01:00Z", "independent_custodian.attested_at"),
+        ("2026-12-19T10:00:00Z", "2026-12-19T10:01:00Z", "independent_custodian.attested_at"),
+    ],
+)
+def test_holdout_registration_rejects_out_of_order_overlap_and_custodian_timestamps(
+    fixture, overlap_ts, attested_ts, expected_path
+):
+    holdout = _registered_holdout(fixture)
+    reg = holdout["holdout_registration"]
+    reg["dataset"]["overlap_review"]["reviewed_at"] = overlap_ts
+    reg["independent_custodian"]["attested_at"] = attested_ts
+    _resign_registration(reg)
+
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_registration(reg, holdout)
+    assert caught.value.code == "holdout_registration"
+    assert expected_path in caught.value.detail
+
+    ev_class, reason = ab.evidence_class_with_reason(holdout)
+    assert ev_class == "development"
+    assert reason is not None and expected_path in reason
+
+    report = ab.evaluate_fixture(holdout)
+    assert report["evidence_class"] == "development"
+    assert "limitation" in report
+    assert expected_path in report["holdout_downgrade_reason"]
+
+    review = _holdout_review(reg, report)
+    with pytest.raises(ab.AblationError) as caught_review:
+        ab.validate_holdout_result_review(
+            review, reg, fixture=holdout, report_digest=report["report_digest"]
+        )
+    assert caught_review.value.code == "holdout_registration"
+    assert expected_path in caught_review.value.detail
+
+
+def test_holdout_registration_accepts_boundary_equal_order_and_checks_preregistered_digest(fixture):
+    holdout = _registered_holdout(fixture)
+    reg = holdout["holdout_registration"]
+    # Boundary equality: overlap_review == frozen_at, attested_at == executed_at,
+    # result review == executed_at.
+    reg["dataset"]["overlap_review"]["reviewed_at"] = reg["frozen_at"]
+    exe_ts = reg.pop("executed_at")
+    reg["independent_custodian"]["attested_at"] = exe_ts
+    # 1. Capture pre-run pin while status == 'frozen' BEFORE execution.
+    reg["status"] = "frozen"
+    _resign_registration(reg)
+    frozen_info = ab.validate_holdout_registration(reg, holdout)
+    pre_pin = frozen_info["registration_digest"]
+    assert frozen_info["preregistration_digest"] == pre_pin
+
+    # 2. Transition legally from frozen -> executed and complete independent review.
+    reg.update(status="executed", executed_at=exe_ts, preregistration_digest=pre_pin)
+    _resign_registration(reg)
+    executed_info = ab.validate_holdout_registration(
+        reg,
+        holdout,
+        expected_registration_digest=pre_pin,
+        expected_preregistration_digest=pre_pin,
+    )
+    assert executed_info["preregistration_digest"] == pre_pin
+    assert executed_info["registration_digest"] != pre_pin
+    assert ab.evidence_class(holdout, expected_registration_digest=pre_pin) == "holdout"
+    report = ab.evaluate_fixture(
+        holdout,
+        expected_registration_digest=pre_pin,
+        expected_preregistration_digest=pre_pin,
+    )
+    assert report["evidence_class"] == "holdout"
+    assert "holdout_downgrade_reason" not in report
+    review = _holdout_review(reg, report)
+    review["reviewed_at"] = reg["executed_at"]
+    review["preregistration_digest"] = pre_pin
+    review["review_digest"] = ab.digest(
+        {k: v for k, v in review.items() if k != "review_digest"}
+    )
+    review_info = ab.validate_holdout_result_review(
+        review,
+        reg,
+        fixture=holdout,
+        report_digest=report["report_digest"],
+        expected_registration_digest=pre_pin,
+        expected_preregistration_digest=pre_pin,
+    )
+    assert review_info["reviewer_id"] == "result-reviewer-test"
+    assert review_info["preregistration_digest"] == pre_pin
+
+    # 3. Wrong pin is rejected & downgraded.
+    wrong_pin = "0" * 64
+    with pytest.raises(ab.AblationError) as caught_wrong:
+        ab.validate_holdout_registration(
+            reg, holdout, expected_registration_digest=wrong_pin
+        )
+    assert caught_wrong.value.code == "holdout_registration"
+    assert ab.evidence_class(holdout, expected_registration_digest=wrong_pin) == "development"
+
+    # 4. Post-freeze mutation to frozen content + re-sign cannot bypass pre_pin.
+    tampered = deepcopy(holdout)
+    treg = tampered["holdout_registration"]
+    treg["independent_custodian"]["attested_at"] = "2026-12-18T09:45:00Z"
+    treg["preregistration_digest"] = ab.preregistration_digest(treg)
+    _resign_registration(treg)
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_registration(
+            treg, tampered, expected_registration_digest=pre_pin
+        )
+    assert caught.value.code == "holdout_registration"
+    assert "pre-registered digest" in caught.value.detail
+    downgraded = ab.evaluate_fixture(tampered, expected_registration_digest=pre_pin)
+    assert downgraded["evidence_class"] == "development"
+    assert "pre-registered digest" in downgraded["holdout_downgrade_reason"]

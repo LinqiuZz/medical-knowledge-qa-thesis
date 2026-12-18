@@ -838,3 +838,31 @@ def test_replay_matches_production_ambiguous_resolve_guard():
     )
     assert production_ok is False and production_reason == "protected"
     assert replay_ok is False and run["reason"] == "protected"
+
+
+@pytest.mark.parametrize(
+    "bad_choice,expected_reason",
+    [
+        ("unit\u00b2", "unknown_option"),
+        ("unitabc", "unknown_option"),
+        ("unit" + "9" * 5000, "unknown_option"),
+        ("unit99", "unknown_option"),
+        ("unit1", "cyclic_reference"),
+    ],
+)
+def test_malformed_antecedent_choice_falls_back_without_aborting_batch(
+    bad_choice, expected_reason
+):
+    bad = antecedent_sample()
+    bad["id"] = "bad-ref-sample"
+    bad["receipt"]["answers"]["ref1"]["choice"] = bad_choice
+
+    good = role_sample()
+    good["id"] = "good-role-sample"
+
+    report = cal.evaluate([good, bad], lenient())
+    assert report["denominator"] == 2 and report["n"] == 2
+    by_id = {row["id"]: row for row in report["records"]}
+    assert by_id["good-role-sample"]["status"] == "accepted"
+    assert by_id["bad-ref-sample"]["status"] == "fallback"
+    assert by_id["bad-ref-sample"]["reason"] == expected_reason

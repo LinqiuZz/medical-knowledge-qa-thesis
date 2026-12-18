@@ -38,22 +38,20 @@ insufficient with reason ``review_abstain``.  Audit fields are under
 from __future__ import annotations
 
 import copy
-import re
 from collections.abc import Mapping
-from decimal import Decimal, localcontext
 from typing import Any
+
+from .numeric import (
+    NUMBER_TOKEN as _NUMBER,
+    canonical_number as _canonical_number,
+    numeric_tokens as _numbers,
+)
 
 ACTIONS = frozenset({"keep", "select", "abstain"})
 HARD_LIMITS = ("unpublished", "subject_conflict", "excluded", "numeric_conflict")
 DEFAULT_MAX_OPTIONS = 4
 DEFAULT_CITATION_BUDGET = 4
 
-_NUMBER = re.compile(
-    r"(?<![\d.])"
-    r"(?P<sign>[+\-\u2212])?"
-    r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
-    r"(?!\d)(?!\.\d)"
-)
 _MIS_CITATION_REASONS = frozenset(
     {
         "cross_subquestion_citation",
@@ -84,29 +82,6 @@ def _entities(value: Any) -> tuple[str, ...]:
 
 def _role(candidate: Mapping[str, Any]) -> str:
     return str(candidate.get("role") or "direct")
-
-
-def _canonical_number(token: str) -> str:
-    """Canonical plain-decimal text, so 5.0/5 and 1,000/1000 compare equal."""
-
-    value = Decimal(token.replace(",", "").replace("\u2212", "-"))
-    with localcontext() as context:
-        # Decimal.normalize() rounds to the context precision; keep every
-        # significant digit of the token instead of silently truncating it.
-        context.prec = max(len(value.as_tuple().digits), 28)
-        normalised = value.normalize()
-    if normalised == 0:
-        return "0"
-    return format(normalised, "f")
-
-
-def _numbers(text: Any) -> set[str]:
-    """Return canonical decimal strings; borders never split a number."""
-
-    return {
-        _canonical_number(match.group(0))
-        for match in _NUMBER.finditer(str(text or ""))
-    }
 
 
 def _candidate_index(candidates: Any) -> dict[str, Mapping[str, Any]]:

@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from swagger_ui_bundle import swagger_ui_path
 
-from . import auth, jobs, personal, store
+from . import auth, jobs, model_budget, personal, store
 from .api import (
     errors,
     evaluation,
@@ -24,6 +24,9 @@ from .graph import GraphUnavailable, KnowledgeGraph
 
 @asynccontextmanager
 async def lifespan(app):
+    # Fail fast at startup when HEARTQA_MODEL_LEDGER is enabled with invalid
+    # budget configuration instead of serving /health 200 and failing requests.
+    model_budget.load_env_config()
     store.init()
     # ``create_app`` normally installs the factory.  A nested/isolated ASGI
     # copy may deliberately start with a fresh State; fall back to the default

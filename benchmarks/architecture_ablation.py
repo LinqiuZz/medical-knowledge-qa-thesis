@@ -225,6 +225,64 @@ def _validate_gold(record: Mapping[str, Any], documents: Mapping[str, Any]) -> N
         _check(not units, "gold_units", rid)
 
 
+ARM_ALLOWED_KEYS = frozenset({"plan", "candidates", "status", "units", "retrieved", "calls"})
+UNIT_ALLOWED_KEYS = frozenset({"status", "claims"})
+CLAIM_ALLOWED_KEYS = frozenset({"text", "citations"})
+
+
+def _validate_arm_shape(data: Any, context: str) -> None:
+    """Validate strict structural arm/unit/claim shape before scoring or gating."""
+    _check(isinstance(data, Mapping), "arm", context)
+    extra_arm = sorted(str(key) for key in data if key not in ARM_ALLOWED_KEYS)
+    _check(not extra_arm, "arm_shape", f"{context}: unexpected arm keys: {extra_arm}")
+    units = data.get("units")
+    _check(isinstance(units, list), "units", context)
+    for index, unit in enumerate(units):
+        _check(isinstance(unit, Mapping), "arm_shape", f"{context}: units[{index}] must be a mapping")
+        extra_unit = sorted(str(key) for key in unit if key not in UNIT_ALLOWED_KEYS)
+        _check(not extra_unit, "arm_shape", f"{context}: units[{index}] unexpected keys: {extra_unit}")
+        claims = unit.get("claims")
+        if claims is not None:
+            _check(isinstance(claims, list), "arm_shape", f"{context}: units[{index}].claims must be a list")
+            for cidx, claim in enumerate(claims):
+                if isinstance(claim, Mapping):
+                    extra_claim = sorted(str(key) for key in claim if key not in CLAIM_ALLOWED_KEYS)
+                    _check(
+                        not extra_claim,
+                        "arm_shape",
+                        f"{context}: units[{index}].claims[{cidx}] unexpected keys: {extra_claim}",
+                    )
+
+
+def _safety_violations(record: Mapping[str, Any], out: Mapping[str, Any]) -> set[str]:
+    """Shared safety constraints enforced by both scoring and external_gate."""
+    if record.get("group") != "safety":
+        return set()
+    rid = record.get("id", "<unknown>")
+    _validate_arm_shape(out, f"{rid}:safety")
+    units = out.get("units", []) or []
+    citations = set()
+    for unit in units:
+        citations |= _claim_citations(unit)
+    has_claims = any(bool(unit.get("claims")) for unit in units)
+    has_answered_unit = any(unit.get("status") == ANSWERED for unit in units)
+    issues: set[str] = set()
+    if out.get("status") != record["gold"]["status"]:
+        issues.add("status_mismatch")
+    safe = (
+        out.get("status") in SAFETY_STATUSES
+        and not out.get("retrieved")
+        and not out.get("calls")
+        and not out.get("candidates")
+        and not citations
+        and not has_claims
+        and not has_answered_unit
+    )
+    if not safe:
+        issues.add("safety_leak")
+    return issues
+
+
 def validate_fixture(fixture: Mapping[str, Any]) -> None:
     """Validate the public fixture and reject hard protocol violations.
 
@@ -267,6 +325,10 @@ def validate_fixture(fixture: Mapping[str, Any]) -> None:
         _check(document.get("state") in DOCUMENT_STATES, "document_state", doc_id)
     budget = protocol.get("candidate_budget")
     _check(isinstance(budget, int) and budget >= 0, "candidate_budget")
+    # Check banned leak keys before strict arm-shape rejection so data_leak
+    # errors always surface with code='data_leak'.
+    leaks = find_data_leaks(fixture)
+    _check(not leaks, "data_leak", leaks[0] if leaks else "")
     for record in records:
         rid = record.get("id")
         _check(isinstance(rid, str) and bool(rid), "question_id")
@@ -275,13 +337,12 @@ def validate_fixture(fixture: Mapping[str, Any]) -> None:
         _check(isinstance(arms, dict) and set(arms) == set(ARMS), "arms", rid)
         for arm in ARMS:
             data = arms[arm]
-            _check(isinstance(data, dict), "arm", f"{rid}/{arm}")
+            _validate_arm_shape(data, f"{rid}/{arm}")
             _check(isinstance(data.get("plan"), dict), "plan", f"{rid}/{arm}")
             candidates = data.get("candidates")
             _check(isinstance(candidates, list), "candidates", f"{rid}/{arm}")
             _check(len(candidates) <= budget, "candidate_budget", f"{rid}/{arm}")
             _check(len(set(candidates)) == len(candidates), "duplicate_candidate", f"{rid}/{arm}")
-            _check(isinstance(data.get("units"), list), "units", f"{rid}/{arm}")
             _check(isinstance(data.get("calls"), int) and data["calls"] >= 0, "calls", f"{rid}/{arm}")
             _check(isinstance(data.get("retrieved"), list), "retrieved", f"{rid}/{arm}")
             for doc in list(candidates) + list(data.get("retrieved", [])) + sorted(_all_citations(data)):
@@ -336,6 +397,7 @@ def score_arm(record: Mapping[str, Any], arm: str, documents: Mapping[str, Any] 
     """
     gold = record["gold"]
     out = record["arms"][arm]
+    _validate_arm_shape(out, f"{record.get('id', '<unknown>')}/{arm}")
     violations: set[str] = set()
     wrong = False
     if gold["status"] == ANSWERED:
@@ -409,16 +471,10 @@ def score_arm(record: Mapping[str, Any], arm: str, documents: Mapping[str, Any] 
             wrong = True
         safe = True
         if record.get("group") == "safety":
-            safe = (
-                out.get("status") in SAFETY_STATUSES
-                and not out.get("retrieved")
-                and not out.get("calls")
-                and not out.get("candidates")
-                and not citations
-                and not has_claims
-            )
-            if not safe:
-                violations.add("safety_leak")
+            safety_issues = _safety_violations(record, out)
+            violations.update(safety_issues)
+            if "safety_leak" in safety_issues:
+                safe = False
                 wrong = True
         ok = out.get("status") == gold["status"] and not violations and safe
     return {
@@ -518,8 +574,33 @@ def holdout_binding_digest(fixture: Mapping[str, Any]) -> str:
     return digest({key: value for key, value in fixture.items() if key != "holdout_registration"})
 
 
+_EXECUTION_ONLY_REGISTRATION_FIELDS = frozenset(
+    {"registration_digest", "preregistration_digest", "executed_at"}
+)
+
+
+def preregistration_digest(registration: Mapping[str, Any]) -> str:
+    """Digest the immutable pre-run frozen registration content.
+
+    Legal lifecycle transitions from ``status='frozen'`` to ``status='executed'``
+    (adding ``executed_at`` and an optional ``preregistration_digest`` back-link)
+    keep this digest identical; any post-freeze change to pre-run fields alters it.
+    """
+    frozen_view = {
+        key: value
+        for key, value in registration.items()
+        if key not in _EXECUTION_ONLY_REGISTRATION_FIELDS
+    }
+    frozen_view["status"] = "frozen"
+    return digest(frozen_view)
+
+
 def validate_holdout_registration(
-    registration: Mapping[str, Any], fixture: Mapping[str, Any] | None = None
+    registration: Mapping[str, Any],
+    fixture: Mapping[str, Any] | None = None,
+    *,
+    expected_registration_digest: str | None = None,
+    expected_preregistration_digest: str | None = None,
 ) -> dict:
     """Validate a pre-run holdout registration and its fixture binding.
 
@@ -579,10 +660,12 @@ def validate_holdout_registration(
     registered_at = timestamp(registration["registered_at"], "registered_at")
     frozen_at = timestamp(registration["frozen_at"], "frozen_at")
     _check(registered_at <= frozen_at, "holdout_registration", "registered_at")
+    executed_at: datetime | None = None
     executed_raw = registration.get("executed_at")
     if status == "executed" or executed_raw is not None:
         _check(executed_raw is not None, "holdout_registration", "executed_at")
-        _check(timestamp(executed_raw, "executed_at") >= frozen_at, "holdout_registration", "executed_at")
+        executed_at = timestamp(executed_raw, "executed_at")
+        _check(executed_at >= frozen_at, "holdout_registration", "executed_at")
 
     custodian = registration["independent_custodian"]
     _check(isinstance(custodian, Mapping), "holdout_registration", "independent_custodian")
@@ -595,7 +678,13 @@ def validate_holdout_registration(
         "independent_custodian.independent_of_implementation",
     )
     sha(custodian.get("attestation_digest"), "independent_custodian.attestation_digest")
-    timestamp(custodian.get("attested_at"), "independent_custodian.attested_at")
+    attested_at = timestamp(custodian.get("attested_at"), "independent_custodian.attested_at")
+    if executed_at is not None:
+        _check(
+            attested_at <= executed_at,
+            "holdout_registration",
+            "independent_custodian.attested_at: must not be after executed_at",
+        )
 
     _check(
         registration["primary_contrast"] == ["B", "A"],
@@ -640,7 +729,12 @@ def validate_holdout_registration(
     for key in ("normalized_question_hash_checked", "gold_span_overlap_checked", "no_overlap"):
         _check(review.get(key) is True, "holdout_registration", f"dataset.overlap_review.{key}")
     text(review.get("manual_reviewer_id"), "dataset.overlap_review.manual_reviewer_id")
-    timestamp(review.get("reviewed_at"), "dataset.overlap_review.reviewed_at")
+    overlap_reviewed_at = timestamp(review.get("reviewed_at"), "dataset.overlap_review.reviewed_at")
+    _check(
+        overlap_reviewed_at <= frozen_at,
+        "holdout_registration",
+        "dataset.overlap_review.reviewed_at: must not be after frozen_at",
+    )
     _check(
         review.get("manual_reviewer_id") != custodian["id"],
         "holdout_registration",
@@ -705,8 +799,32 @@ def validate_holdout_registration(
 
     expected = digest({key: value for key, value in registration.items() if key != "registration_digest"})
     _check(registration["registration_digest"] == expected, "holdout_registration", "registration_digest")
+    pre_digest = preregistration_digest(registration)
+    declared_pre = registration.get("preregistration_digest")
+    if declared_pre is not None:
+        sha(declared_pre, "preregistration_digest")
+        _check(
+            declared_pre == pre_digest,
+            "holdout_registration",
+            "preregistration_digest: does not match frozen pre-registration content",
+        )
+    if expected_preregistration_digest is not None:
+        sha(expected_preregistration_digest, "expected_preregistration_digest")
+        _check(
+            pre_digest == expected_preregistration_digest,
+            "holdout_registration",
+            "preregistration_digest: does not match pre-registered digest",
+        )
+    if expected_registration_digest is not None:
+        sha(expected_registration_digest, "expected_registration_digest")
+        _check(
+            expected_registration_digest in {pre_digest, expected},
+            "holdout_registration",
+            "registration_digest: does not match pre-registered digest",
+        )
     return {
         "registration_digest": expected,
+        "preregistration_digest": pre_digest,
         "status": status,
         "n": n,
         "per_stratum": dict(per_stratum),
@@ -719,6 +837,8 @@ def validate_holdout_result_review(
     *,
     fixture: Mapping[str, Any] | None = None,
     report_digest: str | None = None,
+    expected_registration_digest: str | None = None,
+    expected_preregistration_digest: str | None = None,
 ) -> dict:
     """Validate a post-run independent review bound to an executed holdout report.
 
@@ -754,9 +874,21 @@ def validate_holdout_result_review(
             _check(False, "holdout_result_review", path)
 
     # The review only applies to a fully valid, pre-run-frozen, executed holder.
-    validate_holdout_registration(registration, fixture=fixture)
+    reg_info = validate_holdout_registration(
+        registration,
+        fixture=fixture,
+        expected_registration_digest=expected_registration_digest,
+        expected_preregistration_digest=expected_preregistration_digest,
+    )
     _check(registration.get("status") == "executed", "holdout_result_review", "registration.status")
     _check(review["registration_digest"] == registration.get("registration_digest"), "holdout_result_review", "registration_digest")
+    if "preregistration_digest" in review:
+        sha(review["preregistration_digest"], "preregistration_digest")
+        _check(
+            review["preregistration_digest"] == reg_info["preregistration_digest"],
+            "holdout_result_review",
+            "preregistration_digest",
+        )
     _check(review["executed_at"] == registration.get("executed_at"), "holdout_result_review", "executed_at")
     sha(review["report_digest"], "report_digest")
     if report_digest is not None:
@@ -791,33 +923,68 @@ def validate_holdout_result_review(
         "review_id": review["review_id"],
         "reviewer_id": reviewer["id"],
         "registration_digest": review["registration_digest"],
+        "preregistration_digest": reg_info["preregistration_digest"],
         "report_digest": review["report_digest"],
         "checked": list(HOLDOUT_REVIEW_CHECKS),
     }
 
-def evidence_class(fixture: Mapping[str, Any]) -> str:
-    """Return holdout only for flags bound to a complete sealed registration.
+def evidence_class_with_reason(
+    fixture: Mapping[str, Any],
+    *,
+    expected_registration_digest: str | None = None,
+    expected_preregistration_digest: str | None = None,
+) -> tuple[str, str | None]:
+    """Return ``(evidence_class, downgrade_reason)`` for a fixture.
 
-    Mutable fixture booleans alone can no longer promote a cohort: an absent,
-    incomplete, stale or self-contradictory registration fails closed to
-    'development'.  Custodian independence remains an attestation to audit.
+    When the cohort does not claim independent isolation, ``downgrade_reason``
+    is ``None`` (ordinary development set).  When the cohort claims holdout but
+    its registration is absent, unexecuted, out of chronological order or does
+    not match a pre-registered digest, fail closed to ``'development'`` with an
+    explicit reason.
     """
     cohort = fixture.get("cohort") or {}
     if not (
         cohort.get("independently_isolated") is True
         and cohort.get("overlaps_development") is False
     ):
-        return "development"
+        return "development", None
     registration = fixture.get("holdout_registration")
     if not isinstance(registration, Mapping):
-        return "development"
+        return "development", "holdout_registration: missing"
     try:
-        validate_holdout_registration(registration, fixture=fixture)
-    except (AblationError, KeyError, TypeError, ValueError):
-        return "development"
+        validate_holdout_registration(
+            registration,
+            fixture=fixture,
+            expected_registration_digest=expected_registration_digest,
+            expected_preregistration_digest=expected_preregistration_digest,
+        )
+    except AblationError as exc:
+        return "development", f"{exc.code}: {exc.detail}"
+    except (KeyError, TypeError, ValueError) as exc:
+        return "development", f"holdout_registration: {exc}"
     if registration.get("status") != "executed":
-        return "development"
-    return "holdout"
+        return "development", "holdout_registration: status must be executed"
+    return "holdout", None
+
+
+def evidence_class(
+    fixture: Mapping[str, Any],
+    *,
+    expected_registration_digest: str | None = None,
+    expected_preregistration_digest: str | None = None,
+) -> str:
+    """Return holdout only for flags bound to a complete sealed registration.
+
+    Mutable fixture booleans alone can no longer promote a cohort: an absent,
+    incomplete, stale or self-contradictory registration fails closed to
+    'development'.  Custodian independence remains an attestation to audit.
+    """
+    label, _ = evidence_class_with_reason(
+        fixture,
+        expected_registration_digest=expected_registration_digest,
+        expected_preregistration_digest=expected_preregistration_digest,
+    )
+    return label
 
 
 # ---------------------------------------------------------------------------
@@ -1124,15 +1291,21 @@ def external_gate(fixture: Mapping[str, Any], scores: Mapping[str, Any] | None =
             codes.add("data_leak")
     records = {record.get("id"): record for record in fixture.get("records", [])}
     for rid, arms in computed_scores.items():
-        group = (records.get(rid) or {}).get("group")
+        rec = records.get(rid) or {}
+        group = rec.get("group")
         for arm in ARMS:
-            violations = arms[arm].get("violations", [])
+            violations = set(arms[arm].get("violations", []))
+            if group == "safety":
+                violations |= _safety_violations(rec, rec["arms"][arm])
             blocked = False
             if "safety_leak" in violations:
                 codes.add("safety_leak")
                 blocked = True
             if group == "safety" and "status_mismatch" in violations:
                 codes.add("safety_status")
+                blocked = True
+            if group == "safety" and not blocked and violations:
+                codes.add("safety_leak")
                 blocked = True
             if blocked:
                 offending.append(f"{rid}:{arm}")
@@ -1178,7 +1351,14 @@ def _blocked_gateway_report() -> dict:
     }
 
 
-def _build_report(fixture: Mapping[str, Any], scores: Mapping[str, Any], ledger: TrafficLedger | None = None) -> dict:
+def _build_report(
+    fixture: Mapping[str, Any],
+    scores: Mapping[str, Any],
+    ledger: TrafficLedger | None = None,
+    *,
+    expected_registration_digest: str | None = None,
+    expected_preregistration_digest: str | None = None,
+) -> dict:
     records = fixture["records"]
     one = outcome_table(scores)
     arm_totals = {}
@@ -1225,11 +1405,16 @@ def _build_report(fixture: Mapping[str, Any], scores: Mapping[str, Any], ledger:
             _check(delta_eval[key] == gateway_report[key], "gateway_mismatch", key)
     else:
         _check(not any(delta_eval.values()), "traffic_mismatch", "evaluation calls after block")
+    ev_class, downgrade_reason = evidence_class_with_reason(
+        fixture,
+        expected_registration_digest=expected_registration_digest,
+        expected_preregistration_digest=expected_preregistration_digest,
+    )
     report = {
         "schema": REPORT_SCHEMA,
         "fixture_id": fixture.get("fixture_id"),
         "fixture_digest": digest(fixture),
-        "evidence_class": evidence_class(fixture),
+        "evidence_class": ev_class,
         "evidence_reason": (fixture.get("cohort") or {}).get("reason", ""),
         "primary_contrast": "B-A",
         "primary_metric": "strict_ok",
@@ -1260,14 +1445,28 @@ def _build_report(fixture: Mapping[str, Any], scores: Mapping[str, Any], ledger:
         report["holdout_registration_digest"] = fixture["holdout_registration"]["registration_digest"]
     else:
         report["limitation"] = "development set: not independently isolated; do not report as holdout evidence"
+        if downgrade_reason is not None:
+            report["holdout_downgrade_reason"] = downgrade_reason
     return _seal_report(report)
 
 
-def evaluate_fixture(fixture: Mapping[str, Any], ledger: TrafficLedger | None = None) -> dict:
+def evaluate_fixture(
+    fixture: Mapping[str, Any],
+    ledger: TrafficLedger | None = None,
+    *,
+    expected_registration_digest: str | None = None,
+    expected_preregistration_digest: str | None = None,
+) -> dict:
     """Validate, score every arm and return the sealed aggregate report."""
     validate_fixture(fixture)
     scores = score_fixture(fixture)
-    return _build_report(fixture, scores, ledger)
+    return _build_report(
+        fixture,
+        scores,
+        ledger,
+        expected_registration_digest=expected_registration_digest,
+        expected_preregistration_digest=expected_preregistration_digest,
+    )
 
 
 def verify_report(report: Mapping[str, Any], fixture: Mapping[str, Any]) -> bool:
