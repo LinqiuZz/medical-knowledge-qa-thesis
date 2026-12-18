@@ -1,6 +1,6 @@
 # 架构升级测试记录（2026-12-18 更新）
 
-环境：Windows，`.venv` Python 3.12.7；基于 `main` 的 R2 基线 `e406126`（PR #22）和 [Draft PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级分支（架构代码 `bd7412a`；独立审查后的修复 `7fc4c93`；混合排除严格性修正 `0ebc70a`；合同回归补充 `0ff5adf`；#12 召回账本修正 `16eb6bc`；#12 fusion 贡献 ids 与最终顺序修正 `81f668d`、#12 本地快照图谱四臂 `ab3b9d9`）。全部测试无云端密钥、无付费模型调用；新增验收只使用合成/公开夹具或本机脱敏汇总。PR #23 已由维护者 squash-merge 为 `e74361d`；Round 6 和本轮 Round 7 #9 的后续提交在从 main 出发的 [Draft PR #24](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/24)（Round 6 合并 `32bce5d`；本轮 `50d4619`）。
+环境：Windows，`.venv` Python 3.12.7；基于 `main` 的 R2 基线 `e406126`（PR #22）和 [PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级分支（架构代码 `bd7412a`；独立审查后的修复 `7fc4c93`；混合排除严格性修正 `0ebc70a`；合同回归补充 `0ff5adf`；#12 召回账本修正 `16eb6bc`；#12 fusion 贡献 ids 与最终顺序修正 `81f668d`、#12 本地快照图谱四臂 `ab3b9d9`）。全部测试无云端密钥、无付费模型调用；新增验收只使用合成/公开夹具或本机脱敏汇总。PR #23 已由维护者 squash-merge 为 `e74361d`；PR #24 已由维护者合并为 main `41180af`（Round 6–9，合并时 head `8e954ae`）；PR #24 合并后 Round 10 的两个提交从 main 重放到 [Draft PR #31](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/31)（`4c55b02` → `e21b93f`），本次 Round 11 只纠正合并后的过期状态文字与 SHA，不改代码。
 
 ## 全量结果
 
@@ -76,7 +76,7 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 - 已刷新 `deliveries.json` 的 8 票 delivery_version/unverified/rollback_switch/remaining_risk，并在 [test_architecture_ablation.py](../tests/test_architecture_ablation.py) 现有 delivery-summary 测试里加 6 条新鲜度断言（测试条数仍 29）。该报告是 **development 公开合成 12 题**，不是独立留出，仍不能关闭 #14；没有真实付费调用。
 - 验证：`test_architecture_ablation.py` 29 passed；无临时输入全量默认 **937 passed, 25 skipped**（94.89s），14 个架构升级测试文件收集仍为 410 条（测试函数数不变）。本轮未重跑带 4 份临时输入的全量。
 
-## Round 10 #14 复算回归与独立留出预注册草案（5caff97）
+## Round 10 #14 复算回归与独立留出预注册草案（main 重放 `4c55b02`，docs `e21b93f`）
 
 - 新增 `test_committed_round9_report_summary_recompute`：从已提交的 [ablation-report.json](../benchmarks/results/architecture-ablation-public-20261218/ablation-report.json) 读回并断言 `report == evaluate_fixture(BASE)`、`verify_report` 为 True、report_digest `cdb1bf3d…`；delivery-summary 等于重算且 summary_digest `6c9f35b2…`；timings 每臂 360 样本/总计 20 次完整复算、`p50_ms≤p95_ms≤max_ms`；provenance 的两项 digest 与报告一致。
 - 新增 [独立留出预注册协议（草案，未执行）](ARCHITECTURE-UPGRADE-HOLDOUT-PROTOCOL-20261218.md)：独立保管者、八个 STRATA、建议 n≥96 每层≥12、冻结代码/语料/评分器/候选预算、B−A 主对照与精确 McNemar、安全/数据泄漏阻断外调、题面/金标不公开。**尚未冻结题集或产生留出结果，不能关闭 #14**。

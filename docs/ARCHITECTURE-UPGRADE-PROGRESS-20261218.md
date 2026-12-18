@@ -1,8 +1,8 @@
 # 架构升级九票交付记录（2026-12-18）
 
-R2 基线已经通过 [PR #22](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/22) 合入 `main`（squash 提交 `e406126`）。下表记录 `e406126` 之上、提交到 [Draft PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级状态（架构代码 `bd7412a`，独立审查后的修复 `7fc4c93`、混合排除严格性修正 `0ebc70a`、合同回归补充 `0ff5adf`、#12 召回账本修正 `16eb6bc`、#12 fusion 贡献 ids 与最终顺序修正 `81f668d`、#12 本地快照图谱四臂补齐 `ab3b9d9`）；默认策略没有切换，新契约/资格/复核/校准/消融均保持独立、shadow 或 opt-in 路径。逐票审计报告与未公开复现材料只留在本机 `runtime/`，不提交。R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)。
+R2 基线已经通过 [PR #22](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/22) 合入 `main`（squash 提交 `e406126`）。下表记录 `e406126` 之上、提交到 [PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级状态（架构代码 `bd7412a`，独立审查后的修复 `7fc4c93`、混合排除严格性修正 `0ebc70a`、合同回归补充 `0ff5adf`、#12 召回账本修正 `16eb6bc`、#12 fusion 贡献 ids 与最终顺序修正 `81f668d`、#12 本地快照图谱四臂补齐 `ab3b9d9`）；默认策略没有切换，新契约/资格/复核/校准/消融均保持独立、shadow 或 opt-in 路径。逐票审计报告与未公开复现材料只留在本机 `runtime/`，不提交。R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)。
 
-> 状态（2026-12-18）：PR #23 已被维护者 squash-merge 为 `e74361d`；Round 6 两个提交在合并后推到旧分支，不在 #23 中。自 main `e74361d` 起的 Round 6 合并 `32bce5d` 与 Round 7 #9 覆盖 `50d4619` 位于 [Draft PR #24](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/24)，是当前交付载体。 Round 8 的 #29/#30 复核阻塞项修复在 `8a0a2f2`，含 [时延更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md)。
+> 状态（2026-12-18，Round 11 更新）：PR #23 已被维护者 squash-merge 为 `e74361d`；PR #24 已被维护者合并为 main `41180af`（含 Round 6–9 的树 `6211aa3`，合并时 head 为 `8e954ae`）。PR #24 合并后，Round 10 的改动已从 main 重放到 [Draft PR #31](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/31)：代码/测试提交 `4c55b02` → 初始 docs 提交 `e21b93f`（本次状态更正随后的 docs 提交）。Round 8 的 #29/#30 复核阻塞项修复在 `8a0a2f2`，含 [时延更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md)。
 
 ## 逐票交付
 
@@ -45,7 +45,9 @@ Round 8 #29/#30 独立复核修复（`8a0a2f2`）：owner 的 PR #24 复核新�
 
 Round 9 #14 公开合成验收报告与交付摘要刷新（`511fd04`）：补上 #14 工单要的“可复算验收报告”，保存 [report.md](../benchmarks/results/architecture-ablation-public-20261218/report.md)。证据仅为公开合成 12 题开发集（`evidence_class=development`），不是独立留出。四臂 strict_ok：A 7/12、B 10/12、C 9/12、D 12/12；主对照 B−A 新增 4、退步 1，双侧精确 McNemar p=0.375（12 对，complete）；D−A p=0.0625，不作显著或留出结论。分组 1–2 题只作描述。OfflineGateway logical_requests=40、attempts=23、completed=23、reused=17，actual_cost=null（离线合成桩，无真实调用、无账单）。本机测量的 P50/P95：每臂 `score_arm` 360 样本 0.0026–0.0029/0.0031–0.0032 ms，`evaluate_fixture` 20 次 2.8145/2.9058 ms，仅描述性，不作性能结论。另刷新 [deliveries.json](../benchmarks/fixtures/architecture_ablation/deliveries.json) 中过时的 Round 2 摘要（#7/#8/#11 shadow、#9 流式 ledger、#12 快照四臂/#29/#30 修复、#13 管理员 API）；[delivery-summary.json](../benchmarks/results/architecture-ablation-public-20261218/delivery-summary.json) 的 summary_digest 为 `6c9f35b2…`，取代旧 `f33f6ac7…`。报告同时汇总 #6–#13 的交付版本、未验证项、回退开关、剩余风险，并明确不建议默认切换任何新模块。29 条 #14 测试 passed；本轮无临时输入全量默认 **937 passed, 25 skipped**（94.89s）。仍无独立留出，不关闭 #14。
 
-Round 10 #14 复算回归与独立留出预注册草案（code `5caff97`）：新增 `test_committed_round9_report_summary_recompute`，读回已提交的 `ablation-report.json`/`delivery-summary.json`/`timings.json`/`provenance.json`，按 fixture 重算并校验 `report_digest` `cdb1bf3d…`、summary_digest `6c9f35b2…`、`p50_ms≤p95_ms≤max_ms` 与样本数 360/20。`test_architecture_ablation.py` 29→30 条，14 个架构升级测试文件收集 **411** 条；无临时输入全量 **938 passed, 25 skipped**（98.14s），未重跑带临时输入全量。另新增 [独立留出预注册协议（草案，未执行）](ARCHITECTURE-UPGRADE-HOLDOUT-PROTOCOL-20261218.md)：独立保管者、八层 n≥96 的建议目标、锁定代码/语料/评分器/预算、B−A 单主要检验、安全泄漏停外调、题面/金标不公开；当前没有冻结留出集或结果，仍不能关闭 #14。
+Round 10 #14 复算回归与独立留出预注册草案（code `4c55b02（main 重放；协议文档 `e21b93f`）`）：新增 `test_committed_round9_report_summary_recompute`，读回已提交的 `ablation-report.json`/`delivery-summary.json`/`timings.json`/`provenance.json`，按 fixture 重算并校验 `report_digest` `cdb1bf3d…`、summary_digest `6c9f35b2…`、`p50_ms≤p95_ms≤max_ms` 与样本数 360/20。`test_architecture_ablation.py` 29→30 条，14 个架构升级测试文件收集 **411** 条；无临时输入全量 **938 passed, 25 skipped**（98.14s），未重跑带临时输入全量。另新增 [独立留出预注册协议（草案，未执行）](ARCHITECTURE-UPGRADE-HOLDOUT-PROTOCOL-20261218.md)：独立保管者、八层 n≥96 的建议目标、锁定代码/语料/评分器/预算、B−A 单主要检验、安全泄漏停外调、题面/金标不公开；当前没有冻结留出集或结果，仍不能关闭 #14。
+
+Round 11 状态同步（docs-only）：纠正 PR #24 合并后仍称其为 Draft 的过期文字，并将 Round 10 SHA 从旧分支的 `5caff97` 改为 main 之上重放的 `4c55b02`（docs `e21b93f`）；不改历史 Round 6–9 的证据或任何代码。
 
 ## 必须保持的未验证项
 
