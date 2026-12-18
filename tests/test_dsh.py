@@ -568,6 +568,29 @@ def test_contract_failure_row_is_compatible_with_2_holdout_gate(client):
     assert _holdout_acceptable_7237(row) is False
 
 
+@pytest.mark.parametrize(
+    "field, mutate",
+    [
+        ("claims", _clear_top_claims),
+        ("answer", _append_answer),
+    ],
+    ids=["hm1_clear_top_claims", "hm1_append_answer"],
+)
+def test_hm1_mutated_copy_fails_contract_and_holdout_gate(client, field, mutate):
+    case = {
+        "id": "HM1",
+        "question": "P 波反映哪部分的电活动？另外，Holter 记录仪的防水等级是多少？",
+        "expected": ["medline.2", None],
+    }
+    row = check(_MutatingClient(client, mutate), case, "rag", "none")
+    assert row["ok"] is False
+    assert row["contract_ok"] is False
+    assert row["summary_ok"] is False
+    assert field in row["contract_failed_fields"]
+    assert row["category"] == "mixed"
+    assert _holdout_acceptable_7237(row) is False
+
+
 def test_holdout_gate_rejects_when_summary_ok_is_false():
     row = {
         "ok": False,
