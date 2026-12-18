@@ -14,7 +14,7 @@
 | `.venv\Scripts\python.exe -m pytest -q`（Round 8 #29/#30，无临时输入） | **937 passed, 25 skipped in 98.46s** |
 | Round 8，带 4 份临时本机输入（跑后已删） | **939 passed, 23 skipped in 102.01s** |
 | `HEARTQA_MODEL_LEDGER=1` 全量（Round 8，带临时输入） | **939 passed, 23 skipped in 102.28s** |
-| 当前 15 个架构升级测试文件 `--collect-only -q` | **480 tests collected**（Round 22 后：#6 9；#7 68；#8 29+38+17；#9 37；#10 56；#11 82；#12 68；#13 13；#14 63） |
+| 当前 15 个架构升级测试文件 `--collect-only -q` | **482 tests collected**（Round 23 后：#6 9；#7 68；#8 29+38+17；#9 37；#10 56；#11 84；#12 68；#13 13；#14 63） |
 | 干净 `origin/main` worktree（不复制 `runtime/`）全量（既有基线，本轮未重跑） | **890 passed, 25 skipped in 89.20s** |
 
 Round 6 #12 本地快照图谱臂（`ab3b9d9`）后，全量无临时输入为 **911 passed, 25 skipped**（89.58s）；恢复 4 份临时本机输入（v3 题集、manifest、old19-recheck、归档 DB）后默认 **913 passed, 23 skipped**（108.08s），`HEARTQA_MODEL_LEDGER=1` 同条件 **913 passed, 23 skipped**（108.56s）；四份输入跑后已删。23 条 skip 均为条件项：Neo4j 未启动 21 条、`onnx` 未安装 1 条、本机 E2.1-R2 runtime 材料缺失 1 条。14 个架构升级测试文件收集 **384** 条（Round 5 的 378 加本轮 6 条）；`test_multihop_ablation.py` 46 条（无输入 44 passed / 2 skipped，补入本机输入后 46 passed）。上一轮 906 passed / 24 skipped 是 378 条集合加 3 份临时输入的结果，不能直接与本轮相减。本轮未重跑原 `origin/main` 的 890 条基线或 100 题全量 v3/old19 回归；四臂只覆盖 25 条 v3 链题，图谱臂是本地快照复算。 Round 8 复核确认该报告旧时延列失效（不得乘 1000），已由 [时延更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md) 取代；非时延字段逐题不变。
@@ -167,6 +167,14 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 - 数据未变：qualification replay report_digest 仍 9facd79a…，summary_digest 仍 1df4275e…，sealed ablation report_digest 未改；仍无 R2 真实计划回放，不能关闭 #8。
 
 
+## Round 23 #11 重复 candidate id fail-closed（code `639a727`，2 条新回归）
+
+- 漏洞：一个子问内两个候选共用同一 id 时，`reviewable_candidate_ids` 按顺序校验并加入第一个好候选但 `build_request` / `review_subquestion` 的 dict comprehension 取最后一个候选作为摘要/文本，`_verify_subquestion` 又用 setdefault 取第一个核对硬限制。于是 select 会把 unpublished 的最后一个候选文本写为 answered claims，硬限制没有检查真正被引用的那个对象。
+- 修复：新增 `_candidate_index`，按 `str(candidate.id)` 唯一映射，重复即 `ValueError("duplicate candidate id: ...")`；接入 `_normalise`（覆盖 aggregate/review_subquestions）、reviewable pool、build_request、_verify_subquestion、review_subquestion。重复 id 在任何 review 入口 fail closed 且不改输入。
+- 回归：五个入口（reviewable/build_request/review_subquestion/aggregate/review_subquestions）均拒绝同 id 好/坏双胞胎；int 1 与 string "1" 也按字符串身份拒绝并确认输入未变。`test_subquestion_review.py` 71→73，#11 82→84，15 个架构文件 **480→482**，全量 **1009 passed, 25 skipped**（108.02s）。
+- 数据未变：qualification replay report_digest 仍 9facd79a…，summary_digest 仍 1df4275e…，sealed ablation report_digest 未改；仍无 on/enforce 或模型复核，不能关闭 #11。
+
+
 ## 逐票测试计数
 
 | 票 | 测试文件 | 条数 | 覆盖重点 |
@@ -176,7 +184,7 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 | #8 | [test_qualification_contract.py](../tests/test_qualification_contract.py)、[test_qualification_adapter.py](../tests/test_qualification_adapter.py)、[test_qualification_replay.py](../tests/test_qualification_replay.py) | 29 + 38 + 17 | 谓词/数量/否定/多父级/下架；保守映射、shadow 不改变结果；Round 11 离线固定计划配对回放；Round 20 绝对 gold FP/FN 阻断与两个变异夹具回归；Round 21 replay 预算/候选数回显合同 fail-closed；Round 22 数值 value 按完整数值 token（Decimal）比较，堵住 4⊂14/40/4.5 与 passive 子串绕过 |
 | #9 | [test_model_budget.py](../tests/test_model_budget.py) | 37 | 六分账、去重、停止策略；API 流式 ledger、共享预算、no_receipt、缺钥 refusal；Round 7 流式 402 stop/resume、429 Retry-After 冷却、ConnectTimeout 重试与 ReadTimeout no_receipt；Round 15 逐 token/成功收尾前总 deadline 检查与 deadline_exceeded 停止 |
 | #10 | [test_jev_calibration.py](../tests/test_jev_calibration.py)、[test_jev_calibration_e2.py](../tests/test_jev_calibration_e2.py) | 47 + 9 | 三类阈值、三阶段分母、门禁、禁网回放；74 条开发集 converter |
-| #11 | [test_subquestion_review.py](../tests/test_subquestion_review.py)、[test_subquestion_review_integration.py](../tests/test_subquestion_review_integration.py) | 71 + 11 | 逐子问隔离与聚合；shadow trace、默认等价、异常回退；安全终止在 JSON/SSE 两入口零库/零模型读取；Round 18 带符号数字冲突、Unicode 负号归一与范围连字符回归；Round 19 路径 support 硬限制/排除与 optional 边过滤 |
+| #11 | [test_subquestion_review.py](../tests/test_subquestion_review.py)、[test_subquestion_review_integration.py](../tests/test_subquestion_review_integration.py) | 73 + 11 | 逐子问隔离与聚合；shadow trace、默认等价、异常回退；安全终止在 JSON/SSE 两入口零库/零模型读取；Round 18 带符号数字冲突、Unicode 负号归一与范围连字符回归；Round 19 路径 support 硬限制/排除与 optional 边过滤；Round 23 重复 candidate id 五个入口均拒绝并保证唯一映射与输入未改 |
 | #12 | [test_multihop_ablation.py](../tests/test_multihop_ablation.py) | 68 | 两/三跳、撤稿中间段、同预算、降级；key→pid、逐跳覆盖、三臂 runner；Trial channels 先入 ledger 与 app helper；Round 5 fusion 输入/贡献 ids/overlap 与实际返回顺序；Round 6 本地 SnapshotGraph 的直达/一跳、排序、revision fail-closed、sag 集成与 backend 拒绝；Round 8 #29 GraphUnavailable 边界/异常传播与 #30 elapsed_ms 固定时钟回归 |
 | #13 | [test_source_contract.py](../tests/test_source_contract.py)、[test_source_contract_api.py](../tests/test_source_contract_api.py) | 9 + 4 | 幂等导入、同版本追溯、回滚；管理员 API、jobs 绕过门禁 |
 | #14 | [test_architecture_ablation.py](../tests/test_architecture_ablation.py) | 63 | 五类拒绝、四臂输入一致性、回执对账、安全门洞修复、精确 McNemar；Round 10 已提交报告/摘要复算；Round 12 留出预注册校验与 fail-closed evidence_class 门；Round 17 frozen 不再标 holdout + 事后独立 review 绑定 executed registration/sealed report digest/四项复核 |
