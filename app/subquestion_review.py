@@ -173,9 +173,10 @@ def hard_limit_reasons(
     """Return the hard limits of one candidate in a stable order.
 
     ``active_ids`` is the set of currently published revision ids (the same
-    value as ``store.active_ids``).  When provided, a candidate revision that
-    is not in the set is unpublished.  ``claim_text`` adds the numeric check
-    for the claim that would cite this candidate.
+    value as ``store.active_ids``).  When provided, a candidate with no
+    explicit revision (it cannot be matched to a published revision) or a
+    revision not in the set is unpublished.  ``claim_text`` adds the numeric
+    check for the claim that would cite this candidate.
     """
 
     found: set[str] = set()
@@ -188,7 +189,7 @@ def hard_limit_reasons(
         found.add("unpublished")
     if active_ids is not None:
         revision = candidate.get("revision")
-        if revision is not None and str(revision) not in {str(v) for v in active_ids}:
+        if revision is None or str(revision) not in {str(v) for v in active_ids}:
             found.add("unpublished")
 
     entities = _entities(candidate.get("entities"))

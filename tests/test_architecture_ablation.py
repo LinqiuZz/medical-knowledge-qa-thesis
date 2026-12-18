@@ -940,7 +940,7 @@ def test_committed_round9_report_summary_recompute():
 
     summary = json.loads((results / "delivery-summary.json").read_text(encoding="utf-8"))
     assert summary == ab.summarize_deliveries(ab.load_deliveries())
-    assert summary["summary_digest"] == "44b12fe70f5c483495ab4b4b2b1c9bece6afa6a5699d992ffae7d95d23940871"
+    assert summary["summary_digest"] == "85fa676fa6cfcd25705b3f42b0de8da97f2c01269909a53bb99f543795fdad84"
     assert "qualification_replay.py" in summary["issues"][2]["delivery_version"]
     assert "lost_coverage" in summary["issues"][2]["delivery_version"]
     assert "9facd79a206a0e25c7e755571506f87ae6bf9c55122952239ec8b774d3360942" in summary["issues"][2]["delivery_version"]
@@ -950,7 +950,8 @@ def test_committed_round9_report_summary_recompute():
     assert "Round 18" in summary["issues"][5]["delivery_version"]
     assert "Round 19" in summary["issues"][5]["delivery_version"]
     assert "Round 23" in summary["issues"][5]["delivery_version"]
-    assert "tests 84." in summary["issues"][5]["delivery_version"]
+    assert "Round 26" in summary["issues"][5]["delivery_version"]
+    assert "tests 86." in summary["issues"][5]["delivery_version"]
     assert any("手写" in item for item in summary["issues"][2]["remaining_risk"])
     assert [item["issue"] for item in summary["issues"]] == list(range(6, 14))
 
@@ -975,3 +976,4 @@ def test_committed_round9_report_summary_recompute():
     assert provenance["repository_state"]["merged_main_commit"] == "41180af528a327a76cf05a875554093a39d25674"
     assert provenance["repository_state"]["merged_main_tree"] == "6211aa3e5c18595cba928c949b4d5d40b0e70a78"
     assert provenance["inputs"]["deliveries"]["summary_digest"] == summary["summary_digest"]
+    assert provenance["supersedes"]["round24_delivery_summary_digest"] == "44b12fe70f5c483495ab4b4b2b1c9bece6afa6a5699d992ffae7d95d23940871"

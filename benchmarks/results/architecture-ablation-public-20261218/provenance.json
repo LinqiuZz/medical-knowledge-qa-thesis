@@ -14,9 +14,9 @@
     },
     "deliveries": {
       "path": "benchmarks/fixtures/architecture_ablation/deliveries.json",
-      "bytes": 7286,
-      "sha256": "59bb022d85d0d4469e82b857ae8e9c699e6f63e5f3461c28dec4e83e4686fcdb",
-      "summary_digest": "44b12fe70f5c483495ab4b4b2b1c9bece6afa6a5699d992ffae7d95d23940871"
+      "bytes": 7340,
+      "sha256": "dffd742b0bb765e556da8a4c48854e9b130fb56a1eb1948a92df5c6d12b40555",
+      "summary_digest": "85fa676fa6cfcd25705b3f42b0de8da97f2c01269909a53bb99f543795fdad84"
     }
   },
   "artifacts": {
@@ -26,17 +26,17 @@
       "report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7"
     },
     "delivery-summary.json": {
-      "bytes": 7060,
-      "sha256": "5243453ff763deb6713d4b41292e854676d4918e3d13c0df459177ba2a30b728",
-      "summary_digest": "44b12fe70f5c483495ab4b4b2b1c9bece6afa6a5699d992ffae7d95d23940871"
+      "bytes": 7114,
+      "sha256": "6c663bb92202bcebc323d946c74ed1eace0d0406ad6603447e38c6375b65af36",
+      "summary_digest": "85fa676fa6cfcd25705b3f42b0de8da97f2c01269909a53bb99f543795fdad84"
     },
     "timings.json": {
       "bytes": 1619,
       "sha256": "8238598bcaa2c35bd5d6df59ba37922101ed843aa05aa35702ab6a78e28f093a"
     },
     "report.md": {
-      "bytes": 9753,
-      "sha256": "e44fcbf3e8013a4205e3b585f27c4af0ef72ac236273f0550f922e43ecc5fab4"
+      "bytes": 10253,
+      "sha256": "f8df8fb3a48416412a7e1cb4fc785fa94408b3ac5e085bec69fcd474b8370eab"
     }
   },
   "supersedes": {
@@ -51,7 +51,9 @@
     "round19_delivery_summary_digest": "c98129c79791d4ab19a1e87ad89340828f2534ddecc5c988f5fb9832f4d64fe5",
     "round20_reason": "Round 20 strengthened #8 offline gate with absolute gold false-positive/false-negative blockers and refreshed #8 replay report digest (5ce85acd…→9facd79a…) plus tests 78→80; sealed ablation report unchanged.",
     "round23_reason": "Round 23 adds the #11 duplicate-candidate-id hard-limit gate and raises #11 tests 82→84; refreshed in Round 24 after the missing delivery refresh was found. Round 24 also fixes #14 safety scoring for uncited claims without changing the sealed ablation report.",
-    "round23_delivery_summary_digest": "1df4275e2ef8616d3648c3f2dd56da933705e794c118fe48e26d84da6f6fc984"
+    "round23_delivery_summary_digest": "1df4275e2ef8616d3648c3f2dd56da933705e794c118fe48e26d84da6f6fc984",
+    "round24_delivery_summary_digest": "44b12fe70f5c483495ab4b4b2b1c9bece6afa6a5699d992ffae7d95d23940871",
+    "round26_reason": "Round 26 adds the #11 missing-revision active_ids hard-limit gate and raises #11 delivery tests 84→86; sealed ablation report unchanged."
   },
   "measurement": {
     "python_version": "3.12.7",

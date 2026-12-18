@@ -472,6 +472,7 @@ def test_timeout_and_out_of_bounds_do_not_pollute_another_subquestion():
     [
         ("unpublished", {"published": False, "revision": "new"}, {"new"}),
         ("unpublished", {"revision": "old"}, {"new"}),
+        ("unpublished", {}, {"new"}),
         ("subject_conflict", {"subject_conflict": True, "revision": "new"}, {"new"}),
         ("excluded", {"excluded": True, "revision": "new"}, {"new"}),
         ("numeric_conflict", {"numeric_conflict": True, "revision": "new"}, {"new"}),
@@ -502,6 +503,25 @@ def test_jev_select_cannot_override_a_hard_limit(limit, bad_extra, active_ids):
     assert reviewed["status"] == "answered"
     assert reviewed["claims"] == sub["claims"]
     assert reviewed["direct_citations"] == ["good"]
+
+
+def test_active_ids_requires_an_explicit_published_revision():
+    part = one_answer()
+    assert "revision" not in part["candidates"][0]
+    assert sr.hard_limit_reasons(
+        part["candidates"][0], subquestion=part, active_ids={"r1"}
+    ) == ("unpublished",)
+    result = sr.aggregate([part], citation_budget=4, active_ids={"r1"})
+    state = result["subanswers"][0]
+    assert result["status"] == "insufficient"
+    assert result["strict_pass"] is False
+    assert state["reason"] == "unpublished"
+    assert state["claims"] == [] and state["direct_citations"] == []
+    explicit_none = deepcopy(part)
+    explicit_none["candidates"][0]["revision"] = None
+    assert sr.aggregate([explicit_none], citation_budget=4, active_ids={"r1"})[
+        "status"
+    ] == "insufficient"
 
 
 def test_duplicate_candidate_ids_are_rejected_by_all_review_entry_points():
@@ -777,7 +797,9 @@ def test_all_required_paths_pass_and_shared_edges_are_deduplicated():
 
 def test_optional_path_support_must_be_active():
     part = multi_path_sub(required_paths=[], include_bc=False)
+    part["candidates"][0]["revision"] = "r1"
     part["candidates"][1]["revision"] = "old"
+    part["candidates"][2]["revision"] = "r1"
     result = sr.aggregate([part], citation_budget=4, active_ids={"r1"})
     state = result["subanswers"][0]
     assert result["status"] == "answered"
