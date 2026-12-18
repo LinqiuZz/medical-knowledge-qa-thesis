@@ -4,6 +4,7 @@ import json
 import math
 import socket
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
 
@@ -569,3 +570,26 @@ def test_gateway_records_missing_usage_without_breaking_reconciliation(fixture):
     assert receipt["usage_missing"] is True
     assert gateway.report()["usage_missing"] == 1
     assert ab.verify_receipts(gateway.receipts, gateway.report()) is True
+
+def test_committed_round9_report_summary_recompute():
+    results = Path(__file__).resolve().parents[1] / "benchmarks/results/architecture-ablation-public-20261218"
+    report = json.loads((results / "ablation-report.json").read_text(encoding="utf-8"))
+    assert report["report_digest"] == "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7"
+    assert report["fixture_digest"] == ab.digest(BASE)
+    assert report == ab.evaluate_fixture(deepcopy(BASE))
+    assert ab.verify_report(report, deepcopy(BASE)) is True
+
+    summary = json.loads((results / "delivery-summary.json").read_text(encoding="utf-8"))
+    assert summary == ab.summarize_deliveries(ab.load_deliveries())
+    assert summary["summary_digest"] == "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa"
+    assert [item["issue"] for item in summary["issues"]] == list(range(6, 14))
+
+    timings = json.loads((results / "timings.json").read_text(encoding="utf-8"))
+    assert timings["repetitions"] == 30 and timings["warmup_repetitions"] == 1
+    assert {arm: timings["arms"][arm]["n"] for arm in ab.ARMS} == {arm: 360 for arm in ab.ARMS}
+    assert timings["evaluate_fixture"]["repetitions"] == 20
+    for item in [*timings["arms"].values(), timings["evaluate_fixture"]]:
+        assert 0 <= item["p50_ms"] <= item["p95_ms"] <= item["max_ms"]
+    provenance = json.loads((results / "provenance.json").read_text(encoding="utf-8"))
+    assert provenance["artifacts"]["ablation-report.json"]["report_digest"] == report["report_digest"]
+    assert provenance["artifacts"]["delivery-summary.json"]["summary_digest"] == summary["summary_digest"]
