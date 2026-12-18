@@ -12,11 +12,15 @@ node --test tests/browser/editor-and-evidence.test.cjs
 node --test tests/browser/attachments.test.cjs
 node --test tests/browser/request-lifecycle.test.mjs
 node --test tests/browser/request-lifecycle-browser.test.cjs
+node --test tests/browser/admin-state.test.mjs
+node --test tests/browser/admin-source-approval.test.cjs
 ```
 
 脚本会检测切换版本时的操作状态、审核记录归属、出处回包乱序和关闭出处弹窗后的状态。模拟图谱读取期间资料换版，验证 Wiki 会重新取当前资料。另走一遍公开心电图、术语与问答链路。需要对照旧版本时，把 HEARTQA_CHECKOUT 指向干净的旧版目录，仍从当前目录运行同一测试。
 
 `request-lifecycle.test.mjs` 不需要浏览器，直接验证 SSE 任意分片、CRLF/LF/CR、缺少终止事件、429 等待、过期 401 和取消/卸载清理。`request-lifecycle-browser.test.cjs` 用临时库和 Playwright 拦截流式响应，核对缺终止事件不会渲染成功，以及 429 等待提示和重试恢复。
+
+`admin-state.test.mjs` 是纯逻辑测试：核对来源原因码的可见标签与未知码回退、批次创建/拒绝/跳过计数、后台任务空结果、可回滚状态和批次 JSON/UUID 输入校验。`admin-source-approval.test.cjs` 使用临时 SQLite、随机管理员与 Playwright，依次覆盖：修订摘要与契约匹配、预检可读原因、登记与审核记录、混批计数与来源、真实失败的导入任务、轮询中断时保留旧列表、成功但缺批次结果时的空态、429 提交冷却、确认回滚与撤销确认不发请求、普通用户看不到也打不开维护页，首屏维护资料加载失败后的重试恢复，以及后端不支持来源契约或后台任务接口时的升级提示。
 
 `attachments.test.cjs` 使用隔离的临时库和附件目录，在问答页上传文本与图片，核对“附件参考”区、图片实际加载、提交后清空待发送附件以及页面没有横向溢出。不设置 `NEO4J_URI` 时只走本地文档模式。
 

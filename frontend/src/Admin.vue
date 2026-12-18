@@ -1,8 +1,12 @@
 <script setup>
 import { ref, shallowRef, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { Plus, RefreshCw, LogOut } from '@lucide/vue'
-import { api, signOut, normalizeTerm, labels, notice, fail, refresh } from './service.js'
+import { api, account, signOut, normalizeTerm, labels, notice, fail, refresh } from './service.js'
+import { createScope, isAbortError, withRetries } from './request.js'
+import { rollbackable } from './admin-state.js'
 import Draft from './Draft.vue'
+import AdminJobs from './AdminJobs.vue'
+import AdminSourceApproval from './AdminSourceApproval.vue'
 const busy = ref(false),
   note = ref(''),
   filter = ref(''),
@@ -10,7 +14,14 @@ const busy = ref(false),
 const dashboard = shallowRef(null),
   selection = shallowRef(null),
   loading = ref(false),
-  editor = ref()
+  editor = ref(),
+  bootLoading = ref(true),
+  dashboardError = ref('')
+const scope = createScope()
+const reloadChannel = scope.channel()
+const actionChannel = scope.channel()
+const editScopes = new Set()
+let editTicket = 0
 const sourceRows = computed(
   () =>
     dashboard.value?.sources.map((x) => ({
@@ -21,39 +32,91 @@ const sourceRows = computed(
 const filtered = computed(() => sourceRows.value.filter((x) => x.match.includes(normalizeTerm(filter.value))))
 const current = computed(() => selection.value?.current),
   draft = computed(() => current.value?.state === 'draft')
-let request = 0,
-  disposed = false
 onUnmounted(() => {
-  disposed = true
-  request++
+  for (const item of editScopes) item.dispose()
+  editScopes.clear()
+  scope.dispose()
 })
 function handle(e) {
+  if (isAbortError(e)) return
   if (e.status === 401) {
     dashboard.value = null
     selection.value = null
   }
   fail(e)
 }
-async function reload() {
-  const [sources, drafts, log, archive] = await Promise.all([
-    api('/api/admin/sources'),
-    api('/api/revisions?limit=200'),
-    api('/api/admin/audit'),
-    api('/api/admin/sources?withdrawn=true'),
-  ])
-  if (!disposed) dashboard.value = { sources, drafts, log, archive }
+async function reload(initial = false) {
+  const turn = reloadChannel.start()
+  try {
+    const [sources, drafts, log, archive] = await withRetries(
+      () =>
+        Promise.all([
+          api('/api/admin/sources', undefined, undefined, { signal: turn.signal }),
+          api('/api/revisions?limit=200', undefined, undefined, { signal: turn.signal }),
+          api('/api/admin/audit', undefined, undefined, { signal: turn.signal }),
+          api('/api/admin/sources?withdrawn=true', undefined, undefined, { signal: turn.signal }),
+        ]),
+      { attempts: 2, signal: turn.signal, base: 300 },
+    )
+    if (!turn.current()) return false
+    dashboard.value = { sources, drafts, log, archive }
+    dashboardError.value = ''
+    return true
+  } catch (e) {
+    if (isAbortError(e) || !turn.current()) return false
+    dashboardError.value =
+      e.status === 404 ? '当前后端暂不支持管理接口，请刷新或升级后端后重试。' : e.message || '维护资料加载失败。'
+    if (e.status === 401) {
+      dashboard.value = null
+      selection.value = null
+    }
+    throw e
+  } finally {
+    if (initial) bootLoading.value = false
+    turn.end()
+  }
 }
-onMounted(() => {
-  reload().catch(handle)
+onMounted(async () => {
+  try {
+    await reload(true)
+  } catch (e) {
+    if (e.status === 401) handle(e)
+  }
 })
+async function retryReload() {
+  bootLoading.value = true
+  dashboardError.value = ''
+  try {
+    await reload(true)
+  } catch (e) {
+    if (e.status === 401) handle(e)
+  } finally {
+    bootLoading.value = false
+  }
+}
+async function reloadAfterBackground() {
+  if (!dashboard.value) return
+  try {
+    await reload()
+  } catch (e) {
+    if (e.status === 401) handle(e)
+  }
+}
 async function edit(id) {
-  const ticket = ++request
+  // Older responses may still arrive; the ticket ignores them so the test of
+  // last-selection-wins stays independent from transport cancellation.
+  const editScope = createScope()
+  editScopes.add(editScope)
+  const turn = editScope.channel().start()
+  const ticket = ++editTicket
   loading.value = true
   selection.value = null
   note.value = ''
   dirty.value = false
   try {
-    const revision = id ? await api('/api/revisions/' + id) : null
+    const revision = id
+      ? await api('/api/revisions/' + id, undefined, undefined, { signal: turn.signal })
+      : null
     const article = revision?.article || {
       source: '',
       title: '',
@@ -64,36 +127,50 @@ async function edit(id) {
         { section: '', excerpt: '', summary: '', terms: [], entities: [], relations: [], kind: 'definition' },
       ],
     }
-    const history = id ? await api('/api/sources/' + article.source + '/history') : []
+    const history = id
+      ? await api('/api/sources/' + article.source + '/history', undefined, undefined, { signal: turn.signal })
+      : []
     const base = history.find((x) => x.state === 'published')?.id || null
-    const live = base ? (await api('/api/revisions/' + base)).article : null
-    if (ticket !== request) return
+    const live = base
+      ? (await api('/api/revisions/' + base, undefined, undefined, { signal: turn.signal })).article
+      : null
+    if (!turn.current() || ticket !== editTicket) return
     selection.value = { current: revision, article, history, base, live, id, ticket }
     loading.value = false
     await nextTick()
-    editor.value?.scrollIntoView({ block: 'nearest' })
+    if (turn.current() && ticket === editTicket) editor.value?.scrollIntoView({ block: 'nearest' })
   } catch (e) {
-    if (ticket === request) {
-      loading.value = false
-      handle(e)
-    }
+    if (!turn.current() || ticket !== editTicket || isAbortError(e)) return
+    loading.value = false
+    handle(e)
+  } finally {
+    turn.end()
+    editScope.dispose()
+    editScopes.delete(editScope)
   }
 }
 async function action(act, data) {
   if (busy.value) return
   const s = selection.value
   busy.value = true
+  const turn = actionChannel.start()
   try {
     if (act === 'sync') {
-      await api('/api/admin/graph/sync', {})
+      await api('/api/admin/graph/sync', {}, undefined, { signal: turn.signal })
+      if (!turn.current()) return
       await refresh()
-      return notice('已同步图谱')
+      if (turn.current()) notice('已同步图谱')
+      return
     }
     if (act === 'logout') {
       await signOut()
-      request++
+      editTicket++
+      for (const item of editScopes) item.dispose()
+      editScopes.clear()
+      reloadChannel.cancel()
       selection.value = null
       dashboard.value = null
+      dashboardError.value = ''
       filter.value = ''
       loading.value = false
       return
@@ -102,32 +179,46 @@ async function action(act, data) {
     let rid = s.id
     if (act === 'save') {
       if (s.id && data.source !== s.article.source) throw Error('修订不能改变来源编号，请用新增资料')
-      rid = (await api('/api/revisions', { base_revision: s.base, article: data })).revision
+      rid = (
+        await api('/api/revisions', { base_revision: s.base, article: data }, undefined, { signal: turn.signal })
+      ).revision
     } else if (['approved', 'rejected'].includes(act)) {
-      await api('/api/revisions/' + rid + '/review', { decision: act, note: note.value })
-    } else if (['publish', 'withdraw'].includes(act)) {
-      if (
-        !confirm(
-          '确认' +
-            (act === 'publish' ? '发布' : '下架') +
-            ' ' +
-            s.article.source +
-            ' v' +
-            s.current.version +
-            '？',
+      await api('/api/revisions/' + rid + '/review', { decision: act, note: note.value }, undefined, {
+        signal: turn.signal,
+      })
+    } else if (['publish', 'withdraw', 'rollback'].includes(act)) {
+      if (act === 'rollback') {
+        if (account.value?.role !== 'admin') throw Error('只有管理员可以回滚历史版本')
+        if (!rollbackable(s.current?.state)) throw Error('只有已下架或已被替代的历史版本可以回滚')
+        if (
+          !confirm(
+            '确认将 ' +
+              s.article.source +
+              ' 回滚到 v' +
+              s.current.version +
+              '（' +
+              (labels[s.current.state] || s.current.state) +
+              '）？\n回滚后当前发布内容会保留为历史版本。',
+          )
         )
+          return
+      } else if (
+        !confirm('确认' + (act === 'publish' ? '发布' : '下架') + ' ' + s.article.source + ' v' + s.current.version + '？')
       )
         return
-      await api('/api/revisions/' + rid + '/' + act, {})
+      await api('/api/revisions/' + rid + '/' + act, {}, undefined, { signal: turn.signal })
     } else return
+    if (!turn.current()) return
     await reload()
-    if (s === selection.value && !disposed) await edit(rid)
-    if (['publish', 'withdraw'].includes(act)) await refresh()
-    notice('操作已记录')
+    if (!turn.current()) return
+    if (s === selection.value) await edit(rid)
+    if (['publish', 'withdraw', 'rollback'].includes(act)) await refresh()
+    if (turn.current()) notice('操作已记录')
   } catch (e) {
-    handle(e)
+    if (turn.current() && !isAbortError(e)) handle(e)
   } finally {
     busy.value = false
+    turn.end()
   }
 }
 </script>
@@ -146,6 +237,11 @@ async function action(act, data) {
           <LogOut :size="15" />退出登录
         </button>
       </div>
+      <div v-if="dashboardError" role="alert" class="panel line danger">
+        <b>维护资料加载失败：</b>{{ dashboardError }}
+        <button type="button" @click="retryReload" :disabled="bootLoading">重试</button>
+      </div>
+      <AdminJobs @changed="reloadAfterBackground" />
       <div class="grid reverse" style="margin-top: 18px">
         <aside class="stack">
           <div class="panel">
@@ -255,12 +351,30 @@ async function action(act, data) {
               >
                 下架此版本
               </button>
+              <button
+                v-if="account?.role === 'admin' && rollbackable(current?.state)"
+                class="line"
+                data-action="rollback"
+                :disabled="busy || dirty"
+                @click="action('rollback')"
+              >
+                回滚到此历史版本
+              </button>
+              <p v-if="rollbackable(current?.state)" class="muted">
+                回滚会以这个已下架或被替代的历史版本替换当前发布内容，并保留当前版本为历史。需要确认后才会执行。
+              </p>
             </template>
             <template v-else
               ><h2>选择要维护的版本</h2>
               <p>新建资料或选择来源。可通过下方审计记录查看已下架资料。</p></template
             >
           </section>
+          <AdminSourceApproval
+            :article="selection?.article || null"
+            :digest="current?.digest || ''"
+            :version="current?.version || 0"
+            @changed="reloadAfterBackground"
+          />
           <section class="panel">
             <h3>最近操作</h3>
             <div class="list">
@@ -280,6 +394,13 @@ async function action(act, data) {
         </div>
       </div></template
     >
+    <div v-else-if="dashboardError" class="panel line" role="alert">
+      <h2>维护资料加载失败</h2>
+      <p>{{ dashboardError }}</p>
+      <button type="button" @click="retryReload" :disabled="bootLoading">
+        {{ bootLoading ? '正在重试…' : '重试' }}
+      </button>
+    </div>
     <div v-else class="loading">正在加载维护资料…</div>
   </div>
 </template>
