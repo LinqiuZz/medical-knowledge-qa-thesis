@@ -9,6 +9,7 @@
 - Round 13 维护更新：仅刷新 `delivery-summary.json` 中 #8 的过期描述（补 Round 11 离线合成回放与 lost_coverage gate）并重封 summary_digest；**sealed `ablation-report.json` / `report_digest` 未改**。
 - Round 15 维护更新：仅刷新 `delivery-summary.json` 中 #9 的过期逐 token deadline 限制与测试数（34→37），重封 summary_digest 为 `4a06ec75…`；**sealed `ablation-report.json` / `report_digest` 未改**。
 - Round 18 维护更新：仅刷新 `delivery-summary.json` 中 #11 的测试数与带符号数字 hard-limit 回归说明（70→79），重封 summary_digest 为 `586770eb…`；**sealed `ablation-report.json` / `report_digest` 未改**。
+- Round 19 维护更新：仅刷新 `delivery-summary.json` 中 #11 的路径支撑 hard-limit 门与测试数（79→82），重封 summary_digest 为 `c98129c7…`；**sealed `ablation-report.json` / `report_digest` 未改**。
 
 ## 1. 协议与四臂结果
 
@@ -73,7 +74,7 @@
 
 ## 6. #6–#13 交付摘要与上线建议
 
-[delivery-summary.json](delivery-summary.json) 由 `summarize_deliveries(load_deliveries())` 生成（summary_digest `586770eb5c79b81998a5d20c45eb6953cbd41fae17e5ad9cb51bb9b7cfb65978`，8 张票，complete=true），包含每票的 delivery_version、unverified、rollback_switch 和 remaining_risk。本轮刷新了此前过时的 Round 2 摘要（旧 digest `f33f6ac7…`）：例如 #7/#8/#11 已接入 shadow、#9 已接网关流式、#12 已有本地 SnapshotGraph 四臂与 #29/#30 修复、#13 已有管理员 source-contract API；不再沿用旧的“未接入/未流式记账”等陈述。 Round 13 再修正 #8 仍写“未做离线配对回放”的过期项：现在指向 Round 11 的公开合成 11 题回放（new_wrong=0，lost_coverage=1，gate 未通过）；Round 13 当时其余票保持 Round 8 交付文字。Round 15 再刷新 #9 的过期逐 token deadline 限制与 tests 34→37，并重封 summary_digest。Round 18 再刷新 #11 的测试数与带符号数字 hard-limit 说明（70→79），并重封 summary_digest。
+[delivery-summary.json](delivery-summary.json) 由 `summarize_deliveries(load_deliveries())` 生成（summary_digest `c98129c79791d4ab19a1e87ad89340828f2534ddecc5c988f5fb9832f4d64fe5`，8 张票，complete=true），包含每票的 delivery_version、unverified、rollback_switch 和 remaining_risk。本轮刷新了此前过时的 Round 2 摘要（旧 digest `f33f6ac7…`）：例如 #7/#8/#11 已接入 shadow、#9 已接网关流式、#12 已有本地 SnapshotGraph 四臂与 #29/#30 修复、#13 已有管理员 source-contract API；不再沿用旧的“未接入/未流式记账”等陈述。 Round 13 再修正 #8 仍写“未做离线配对回放”的过期项：现在指向 Round 11 的公开合成 11 题回放（new_wrong=0，lost_coverage=1，gate 未通过）；Round 13 当时其余票保持 Round 8 交付文字。Round 15 再刷新 #9 的过期逐 token deadline 限制与 tests 34→37，并重封 summary_digest。Round 18 再刷新 #11 的测试数与带符号数字 hard-limit 说明（70→79），并重封 summary_digest。Round 19 再刷新 #11 的路径支撑 hard-limit 与测试数（79→82），重封 summary_digest。
 
 本轮**不建议把任何新模块切为默认生产路径**：D 的 12/12 只是公开合成开发集结果，B−A p=0.375，也没有独立留出。建议：
 
@@ -96,4 +97,4 @@ assert verify_report(r, load_fixture())
 print(r['report_digest'])  # cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7
 ```
 
-`verify_report` 会按输入重算并校验 sealed digest。交付摘要可用 `summarize_deliveries(load_deliveries())['summary_digest']` 复核为 `586770eb…`。本轮仅刷新公开夹具的 delivery summary、加入当前状态断言，并保存上述公开合成报告；没有真实付费调用、没有新题面或金标泄露。 Round 15 同样只刷新 #9 的 delivery claim；Round 18 只刷新 #11 的 delivery claim；两次 sealed report_digest 均未改。
+`verify_report` 会按输入重算并校验 sealed digest。交付摘要可用 `summarize_deliveries(load_deliveries())['summary_digest']` 复核为 `c98129c7…`。本轮仅刷新公开夹具的 delivery summary、加入当前状态断言，并保存上述公开合成报告；没有真实付费调用、没有新题面或金标泄露。 Round 15 同样只刷新 #9 的 delivery claim；Round 18/19 也只刷新 #11 的 delivery claim；三次 sealed report_digest 均未改。

@@ -14,9 +14,9 @@
     },
     "deliveries": {
       "path": "benchmarks/fixtures/architecture_ablation/deliveries.json",
-      "bytes": 7080,
-      "sha256": "76549e4fbd781dbf1952e691b3451649572889345e7cf366304ae647693c13e6",
-      "summary_digest": "586770eb5c79b81998a5d20c45eb6953cbd41fae17e5ad9cb51bb9b7cfb65978"
+      "bytes": 7119,
+      "sha256": "29ae763fd9ee4f28d7e8e1704e4573a82ec246d358faf4d0e2b5c835975acb77",
+      "summary_digest": "c98129c79791d4ab19a1e87ad89340828f2534ddecc5c988f5fb9832f4d64fe5"
     }
   },
   "artifacts": {
@@ -26,17 +26,17 @@
       "report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7"
     },
     "delivery-summary.json": {
-      "bytes": 6854,
-      "sha256": "02ce155f9aec171f3ff80b156a8579b9231cad6920221fa7278b51efa17e3e72",
-      "summary_digest": "586770eb5c79b81998a5d20c45eb6953cbd41fae17e5ad9cb51bb9b7cfb65978"
+      "bytes": 6893,
+      "sha256": "1f37b86892f43492f227be19210b54a39e067a24f99fea5b00b4bec160ea64cd",
+      "summary_digest": "c98129c79791d4ab19a1e87ad89340828f2534ddecc5c988f5fb9832f4d64fe5"
     },
     "timings.json": {
       "bytes": 1619,
       "sha256": "8238598bcaa2c35bd5d6df59ba37922101ed843aa05aa35702ab6a78e28f093a"
     },
     "report.md": {
-      "bytes": 8189,
-      "sha256": "e529e49b14c446f5ac99b53806d6e6cb309622516a9a26d618e83baac9398dd2"
+      "bytes": 8527,
+      "sha256": "c37010798ae666138246babb2eaad38cd9385b7c7e3184555d0eb7d6a23e8d68"
     }
   },
   "supersedes": {
@@ -45,7 +45,9 @@
     "round9_delivery_summary_digest": "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa",
     "round13_reason": "Round 11 #8 qualification replay made the Round 9 #8 delivery text stale; only delivery summary/report.md/provenance refreshed.",
     "round15_delivery_summary_digest": "4a06ec75154fb7a6d215d1906e8d78790837e5d883a12417734a4b613105f214",
-    "round18_reason": "Round 18 only refreshed #11 delivery test count 70→79 after the signed-number hard-limit regression; sealed ablation report unchanged."
+    "round18_reason": "Round 18 only refreshed #11 delivery test count 70→79 after the signed-number hard-limit regression; sealed ablation report unchanged.",
+    "round18_delivery_summary_digest": "586770eb5c79b81998a5d20c45eb6953cbd41fae17e5ad9cb51bb9b7cfb65978",
+    "round19_reason": "Round 19 only refreshed #11 delivery path-support hard-limit gate and test count 79→82; sealed ablation report unchanged."
   },
   "measurement": {
     "python_version": "3.12.7",

@@ -732,6 +732,36 @@ def test_all_required_paths_pass_and_shared_edges_are_deduplicated():
     ]
 
 
+def test_optional_path_support_must_be_active():
+    part = multi_path_sub(required_paths=[], include_bc=False)
+    part["candidates"][1]["revision"] = "old"
+    result = sr.aggregate([part], citation_budget=4, active_ids={"r1"})
+    state = result["subanswers"][0]
+    assert result["status"] == "answered"
+    assert state["support_citations"] == []
+    assert state["support_paths"] == []
+
+
+def test_optional_path_support_honours_explicit_exclusion():
+    part = multi_path_sub(required_paths=[], include_bc=False)
+    part["excluded_entities"] = ["A"]
+    result = sr.aggregate([part], citation_budget=4)
+    state = result["subanswers"][0]
+    assert result["status"] == "answered"
+    assert state["support_citations"] == []
+    assert state["support_paths"] == []
+
+
+def test_required_path_support_honours_explicit_exclusion():
+    part = multi_path_sub(required_paths=[["A", "B"]], include_bc=False)
+    part["excluded_entities"] = ["A"]
+    result = sr.aggregate([part], citation_budget=4)
+    state = result["subanswers"][0]
+    assert state["status"] == "insufficient"
+    assert state["reason"] == "excluded"
+    assert state["support_citations"] == []
+
+
 def test_review_subquestions_classifies_cross_subquestion_citations_like_aggregate():
     s1 = one_answer("s1", "p1", entity="甲")
     s2 = one_answer("s2", "p2", entity="乙")

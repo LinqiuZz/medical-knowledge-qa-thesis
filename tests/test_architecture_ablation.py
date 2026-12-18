@@ -909,13 +909,14 @@ def test_committed_round9_report_summary_recompute():
 
     summary = json.loads((results / "delivery-summary.json").read_text(encoding="utf-8"))
     assert summary == ab.summarize_deliveries(ab.load_deliveries())
-    assert summary["summary_digest"] == "586770eb5c79b81998a5d20c45eb6953cbd41fae17e5ad9cb51bb9b7cfb65978"
+    assert summary["summary_digest"] == "c98129c79791d4ab19a1e87ad89340828f2534ddecc5c988f5fb9832f4d64fe5"
     assert "qualification_replay.py" in summary["issues"][2]["delivery_version"]
     assert "lost_coverage" in summary["issues"][2]["delivery_version"]
     assert "Round 15" in summary["issues"][3]["delivery_version"]
     assert "未做真实长流验证" in summary["issues"][3]["unverified"][0]
     assert "Round 18" in summary["issues"][5]["delivery_version"]
-    assert "tests 79." in summary["issues"][5]["delivery_version"]
+    assert "Round 19" in summary["issues"][5]["delivery_version"]
+    assert "tests 82." in summary["issues"][5]["delivery_version"]
     assert any("手写" in item for item in summary["issues"][2]["remaining_risk"])
     assert [item["issue"] for item in summary["issues"]] == list(range(6, 14))
 

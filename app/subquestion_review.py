@@ -295,6 +295,25 @@ def _required_paths(part: Mapping[str, Any]) -> list[tuple[str, ...]]:
     return paths
 
 
+def _path_hard_limit_reasons(
+    part: Mapping[str, Any],
+    candidate: Mapping[str, Any],
+    active_ids: Any,
+) -> tuple[str, ...]:
+    """Hard limits for path support that may legitimately name intermediate entities.
+
+    A path edge's support often describes an intermediate node rather than the
+    final target, so target_entity inference would reject normal chains.  Other
+    hard limits (including the subquestion's explicit exclusions) still apply.
+    """
+
+    return hard_limit_reasons(
+        candidate,
+        subquestion={"excluded_entities": part.get("excluded_entities") or ()},
+        active_ids=active_ids,
+    )
+
+
 def _check_paths(
     part: dict[str, Any],
     by_id: Mapping[str, Mapping[str, Any]],
@@ -306,14 +325,19 @@ def _check_paths(
     required_paths = _required_paths(part)
     if not required_paths:
         supports: set[str] = set()
+        valid_edges: list[Mapping[str, Any]] = []
         for edge in edges:
             support = edge.get("support")
             if support is None:
                 continue
             candidate = by_id.get(str(support))
-            if candidate is not None and _role(candidate) != "background":
-                supports.add(str(support))
-        part["support_paths"] = edges
+            if candidate is None or _role(candidate) == "background":
+                continue
+            if _path_hard_limit_reasons(part, candidate, active_ids):
+                continue
+            valid_edges.append(edge)
+            supports.add(str(support))
+        part["support_paths"] = valid_edges
         part["support_citations"] = sorted(supports)
         return []
 
@@ -349,7 +373,7 @@ def _check_paths(
                         part, None, support_id, "background_only", hop=[start, end]
                     )
                     continue
-                limits = hard_limit_reasons(candidate, active_ids=active_ids)
+                limits = _path_hard_limit_reasons(part, candidate, active_ids)
                 if limits:
                     invalid = _issue(
                         part, None, support_id, limits[0], hop=[start, end],
