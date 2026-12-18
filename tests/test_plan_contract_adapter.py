@@ -418,3 +418,28 @@ def test_d16_plan_contract_is_ok_over_json_and_stream(service, monkeypatch):
             mention = record["plan"]["subquestions"][0]["mentions"][0]
             assert mention["role"] == "attribute_excluded"
             assert stable(body) == stable(baseline)
+
+
+def test_mixed_clause_conflict_is_still_recorded_as_a_plan_contract_error():
+    catalogue = {
+        **CAT,
+        "AMB": {"name": "动态心电图", "aliases": ["Holter"], "kind": "检查"},
+    }
+    question = "不问房颤和Holter时长，日记为什么要写不适的时间点？"
+    units = split_question(entity_roles.normalize(question, catalogue), catalogue)
+    shadow = plan_adapter.build_shadow(question, catalogue, units)
+    assert shadow["status"] == "ok"
+    assert [m["role"] for m in shadow["plan"]["subquestions"][0]["mentions"]] == [
+        "excluded",
+        "attribute_excluded",
+    ]
+    assert shadow["plan"]["subquestions"][0]["qualifiers"][0]["exclusion_scope"] == (
+        "mixed"
+    )
+
+    response = {"status": "answered", "claims": [], "trace": {"entities": ["AFIB"]}}
+    record = plan_adapter.trace_shadow(shadow, response, catalogue)
+    assert record["status"] == "error"
+    assert record["stage"] == "report"
+    assert record["reason"] == "PlanContractError"
+    assert "actual target is explicitly excluded" in record["detail"]

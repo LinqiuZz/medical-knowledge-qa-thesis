@@ -72,7 +72,7 @@ class Qualifier(_Model):
     clause: int = Field(ge=0)
     entity_ids: list[str] = Field(default_factory=list)
     # An exclusion can name a whole entity or only one of its attributes.
-    exclusion_scope: Literal["entity", "attribute"] | None = None
+    exclusion_scope: Literal["entity", "attribute", "mixed"] | None = None
 
 
 class Subquestion(_Model):
@@ -434,9 +434,21 @@ def _build_subquestion(
         if kind == "exclusion":
             q_start, q_end = exclusion_ranges[clause.index]
             if q_start <= abs_start and abs_end <= q_end:
-                if ATTRIBUTE_TAIL.search(question[abs_end:q_end]):
+                next_start = min(
+                    (
+                        other_start
+                        for _, _, _, other_clause, other_start, _ in raw_mentions
+                        if other_clause.index == clause.index
+                        and other_start >= abs_end
+                    ),
+                    default=q_end,
+                )
+                tail = question[abs_end : min(q_end, next_start)]
+                if ATTRIBUTE_TAIL.search(tail):
                     # “不问Holter时长” excludes the duration attribute, not
-                    # the Holter entity (same rule as app.roles soft context).
+                    # the Holter entity.  Stop at the next mention so a
+                    # later attribute cannot reclassify an earlier entity:
+                    # “不问房颤和Holter时长” still excludes AFIB wholly.
                     role: Role = "attribute_excluded"
                 else:
                     role = "excluded"
@@ -489,6 +501,14 @@ def _build_subquestion(
     for clause, kind in zip(clauses, kinds, strict=True):
         if kind == "exclusion":
             q_start, q_end = exclusion_ranges[clause.index]
+            excluded_roles = {
+                m.role
+                for m in mentions
+                if m.clause == clause.index
+                and m.start >= q_start
+                and m.end <= q_end
+                and m.role in {"excluded", "attribute_excluded"}
+            }
             qualifiers.append(
                 Qualifier(
                     kind="exclusion",
@@ -507,12 +527,10 @@ def _build_subquestion(
                         ]
                     ),
                     exclusion_scope=(
-                        "attribute"
-                        if any(
-                            m.clause == clause.index
-                            and m.role == "attribute_excluded"
-                            for m in mentions
-                        )
+                        "mixed"
+                        if excluded_roles == {"excluded", "attribute_excluded"}
+                        else "attribute"
+                        if excluded_roles == {"attribute_excluded"}
                         else "entity"
                     ),
                 )

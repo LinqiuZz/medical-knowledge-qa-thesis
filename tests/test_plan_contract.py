@@ -343,6 +343,32 @@ def test_whole_entity_exclusion_is_still_rejected_as_actual_target():
         )
 
 
+def test_later_attribute_does_not_relax_an_earlier_whole_entity_exclusion():
+    question = "不问房颤和Holter时长，日记为什么要写不适的时间点？"
+    plan = build(question, ATTRIBUTE_CATALOGUE)
+    sub = plan.subquestions[0]
+    assert [m.surface for m in sub.mentions] == ["房颤", "Holter"]
+    assert [m.role for m in sub.mentions] == ["excluded", "attribute_excluded"]
+    assert sub.exclusions[0].exclusion_scope == "mixed"
+    check_offsets(plan)
+
+    with pytest.raises(PlanContractError, match="actual target is explicitly excluded"):
+        validate(
+            plan,
+            ATTRIBUTE_CATALOGUE,
+            actual={0: ["AFIB"]},
+            actual_reasons={0: "shadow:legacy_retrieval_entities"},
+        )
+    report = validate(
+        plan,
+        ATTRIBUTE_CATALOGUE,
+        actual={0: ["AMB"]},
+        actual_reasons={0: "shadow:legacy_retrieval_entities"},
+    )
+    assert report.diffs[0].validated == []
+    assert report.diffs[0].actual == ["AMB"]
+
+
 def test_validator_rejects_corrupt_slices_order_and_excluded_targets():
     compared = build("比较窦房结和房颤的区别", CATALOGUE)
     data = compared.model_dump()
