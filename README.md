@@ -192,6 +192,8 @@ Moark 的自动选路在一次请求中给出首选路径和备用方案。仅�
 
 独立多跳题集由工程人员从当前教学库编制，未经独立医学审稿或外部盲测。36 题的两跳/三跳对照、固定设置、严格匹配口径和已知局限见[独立多跳报告](benchmarks/results/independent/report.md)。
 
+链式问题的关系跨度与显式步数（如“向上查两级上位表型”“QT间期起点所在波群”）在 `app/chain.py` 统一解析，规划结果包含锚点、关系顺序、方向、跳数与失败原因；需要回退旧规划时设置环境变量 `ECG_CHAIN_PLAN=legacy`。详见 [#39 审计报告](benchmarks/results/multihop-plan-39-20261218/report.md)。
+
 ## 可选的逐子问证据复核
 
 两个问答端点都支持 reviewer，默认 none。设为 dsh 时由 DeepSeek Harness SDK 调用本机 Ollama 的 qwen3.5:4b，仅选取当前子问的候选编号。generator 仍默认 extract。服务故障、超时或编号不合规时，该子问返回 insufficient，不放行未经复核的答案。仅资料不足允许自动换路一次。拒答原因见单问或各子问的 trace.review，重试过程见 trace.attempts。
