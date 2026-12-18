@@ -21,6 +21,7 @@ from . import (
     observability,
     qa,
     references,
+    review_assembly,
     semantic,
     store,
 )
@@ -602,6 +603,22 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
                 qualification_adapter.failure_record(
                     "aggregate", exc, question=q.question
                 )
+            )
+    # Issue #20: default-off chain over the #18 plan record and the #19
+    # qualification records already present in this result.  It reads the
+    # published snapshot once more and writes only its own sanitized trace
+    # key; the formal answer, citations, claims, state and node list above
+    # are never touched.
+    if review_assembly.shadow_enabled():
+        try:
+            result["trace"]["subquestion_review"] = review_assembly.run_shadow(
+                q,
+                result,
+                plan_contract=result["trace"].get("plan_contract"),
+            )
+        except Exception as exc:  # noqa: BLE001 - the shadow must not break an answer
+            result["trace"]["subquestion_review"] = review_assembly.failure_record(
+                "trace", exc, question=q.question
             )
     if references is not None:
         result["references"] = references

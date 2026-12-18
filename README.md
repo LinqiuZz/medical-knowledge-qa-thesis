@@ -1,6 +1,6 @@
 # 基于本地知识图谱与检索增强的医疗常识问答系统设计与实现
 
-**检索优化交接**　[37 条证据损失诊断](benchmarks/results/retrieval100/diagnosis/report.md) · [100 题逐题对照](benchmarks/results/retrieval100/diagnosis/paired.csv) · [证据筛选明细](benchmarks/results/retrieval100/diagnosis/evidence-loss.csv) · [复现与后续任务](docs/HANDOFF.md) · [R2 基线与独立服务安装](docs/R2-BASELINE.md) · [QuestionPlan 影子对照](docs/PLAN-CONTRACT-SHADOW.md) · [证据资格影子对照](docs/QUALIFICATION-SHADOW.md)
+**检索优化交接**　[37 条证据损失诊断](benchmarks/results/retrieval100/diagnosis/report.md) · [100 题逐题对照](benchmarks/results/retrieval100/diagnosis/paired.csv) · [证据筛选明细](benchmarks/results/retrieval100/diagnosis/evidence-loss.csv) · [复现与后续任务](docs/HANDOFF.md) · [R2 基线与独立服务安装](docs/R2-BASELINE.md) · [QuestionPlan 影子对照](docs/PLAN-CONTRACT-SHADOW.md) · [证据资格影子对照](docs/QUALIFICATION-SHADOW.md) · [子问复核影子对照](docs/REVIEW-ASSEMBLY-SHADOW.md)
 
 [本地 Langfuse 部署、登录与入库核验](deploy/langfuse/README.md) · [问答追踪](http://127.0.0.1:3000/project/heartqa/traces) · [评测评分](http://127.0.0.1:3000/project/heartqa/scores) · [LangGraph 节点耗时](README.md#langfuse-节点追踪与评测看板)
 
