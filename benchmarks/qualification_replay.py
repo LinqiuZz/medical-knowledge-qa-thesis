@@ -159,6 +159,16 @@ def replay_record(record: Mapping[str, Any]) -> dict[str, Any]:
         "verdict_order_changed",
         record["id"],
     )
+    _check(
+        result.candidate_count == len(candidate_ids),
+        "candidate_count_changed",
+        record["id"],
+    )
+    _check(
+        result.candidate_budget == record["candidate_budget"],
+        "candidate_budget_changed",
+        record["id"],
+    )
     qualified = set(result.eligible_ids)
     rows: list[dict[str, Any]] = []
     all_eligible_traceable = True

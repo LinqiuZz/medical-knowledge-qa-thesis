@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import socket
+from dataclasses import replace
 
 import pytest
 
@@ -168,6 +169,25 @@ def test_absolute_false_negative_blocks_without_lost_coverage_or_fn_worsening():
         <= summary["metrics"]["baseline_false_negative"]
     )
     assert summary["offline_gate"]["blocked_by"] == ["qualified_false_negative"]
+
+
+@pytest.mark.parametrize(
+    "changes, code",
+    [
+        ({"candidate_budget": 999}, "candidate_budget_changed"),
+        ({"candidate_count": 0}, "candidate_count_changed"),
+    ],
+)
+def test_replay_fails_closed_when_result_drops_budget_or_count(monkeypatch, changes, code):
+    original = replay.qualify
+
+    def altered(*args, **kwargs):
+        return replace(original(*args, **kwargs), **changes)
+
+    monkeypatch.setattr(replay, "qualify", altered)
+    with pytest.raises(replay.ReplayError) as caught:
+        replay.evaluate_fixture(_base())
+    assert caught.value.code == code
 
 
 @pytest.mark.parametrize(
