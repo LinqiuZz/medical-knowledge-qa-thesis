@@ -48,6 +48,7 @@ python -m benchmarks.retrieval_snapshot compare --before .../baseline.json \
 - 两个提交的 manifest `protocol_sha256` 不同（基线 `972ae92d…`，优化后 `bb81ef9c…`）：同一提交内容在两个
   worktree 检出时 .md 的 CRLF/LF 不同（基线 worktree 检出 158 个 CRLF），`git diff e6feef0..5791638 --
   docs/RETRIEVAL-SNAPSHOT.md` 为空。原始字节哈希差异不影响协议内容；最终脚本与语料哈希一致。
+  结果提交在 §6 补齐测量记录后，当前文件字节哈希又与 manifest 不同：manifest 记录的是预注册 §1–§5 时点。
 - 该基线数据在优化代码已存在后采集，但使用的是 `e6feef0` 的优化前代码（独立的 detached worktree），
   session 早期先在 `80c3faf` 上做了探索性计时，再冻结协议；正式 baseline 是上表 commit。
 - 首轮 after 里 `withdrawn_scans` 在 qualification shadow 被跳过的问句上仍被为 `request_withdrawn_ids()`

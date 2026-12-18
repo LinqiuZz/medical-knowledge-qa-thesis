@@ -142,8 +142,8 @@ python -m benchmarks.retrieval_snapshot compare --before .../baseline.json \
 python -m pytest -q
 ```
 
-（实现提交后会把真实 commit SHA / Python / 依赖版本填在本文件第 6 节；测量结果见
-`benchmarks/results/retrieval-snapshot-20261218/report.md`。）
+测量记录见 §6；结果、逐格数据和限制见
+`benchmarks/results/retrieval-snapshot-20261218/report.md`。
 
 ## 5. 风险与回滚
 
@@ -156,3 +156,23 @@ python -m pytest -q
 - 关闭开关：`HEARTQA_REQUEST_SNAPSHOT=0` 立即退回逐次连接/快照/active_ids 的旧路径；
   其它行为不变。
 - 超出范围：不做跨请求缓存，不缓存模型输出，不改引用有效性判定。
+
+## 6. 测量记录（测量后补记，不参与 §3 的 protocol_sha256）
+
+- 预注册版本：§1–§5。两个 arm 的 manifest `protocol_sha256` 指向本文件当时的字节内容：
+  after worktree（LF）`bb81ef9c…`，基线 worktree（Windows 检出把 158 个换行变成 CRLF）
+  `972ae92d…`；`git diff e6feef0..5791638 -- docs/RETRIEVAL-SNAPSHOT.md` 为空。
+  本节和 §4 末尾的指针是测量后补记，因此当前文件字节哈希与 manifest 不同。
+- 优化前基线代码：`e6feef0`（计量+协议）；正式基线在该提交上仅加 benchmark 的
+  id-key 归一化修复，得 `3d7018073fdaf7deaaad359adc12b4ca27105707`。
+  此 commit 已推送为分支 `codex/40-retrieval-snapshot-baseline`，测量时工作树 clean。
+- 优化后测量代码：`5791638b3e0e8009afcee3fc3ff7d7f66c6ba51e`，测量时工作树 clean。
+- 环境：Python 3.12.7，Windows-11-10.0.26200-SP0，AMD64，32 logical CPUs；
+  fastapi 0.138.0、langgraph 1.2.10、pydantic 2.13.4、httpx 0.28.1、numpy 2.4.4、
+  pytest 9.2.0、starlette 1.10.0。未调用模型；`ECG_SEED_PROFILE=full`，临时 SQLite，
+  53 published；seed 30703，rounds 24，warmup 3；语料 sha256 `7807c8cf…cb11`、
+  题集 sha256 `5d559734…1f43`。
+- 主判据（warm+serial+shadow off，n=96/arm）：P95 84.310→31.759 ms（−62.33%，达标），
+  每请求读库连接 16.75→1.00（−94.03%，达标），shadow 额外 P95 +12.80%→+22.36%
+  （≤20% 目标**未达标**）。质量 38/38 digest、六个 facet 全部相等。
+- 失败项与限制（shadow 观察器 CPU 占比、黑盒范围、未做的 FTS/别名/向量评估）见报告。
