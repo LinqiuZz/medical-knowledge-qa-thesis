@@ -993,10 +993,16 @@ def test_round1_truncated_vector_hit_is_not_credited_as_round2_vector_contributo
         assert trace_t["retrieved_by"]["vector"] == v_hits
         assert fusion_t["raw_hits"]["vector"] == v_hits
         assert v_hits[-1] not in fusion_t["round1_survived"]["vector"]
+        assert v_hits[-1] in fusion_t["round1_truncated"]["vector"]
         assert v_hits[-1] not in fusion_t["inputs"]["vector"]
         assert v_hits[-1] in trace_t["final_candidates"]
         assert len(trace_t["final_candidates"]) <= 4
         assert fusion_t["contributors"][v_hits[-1]] == ["graph"]
+        ledger_t = trace_t["recall_ledger"]
+        fusion_entry_t = next(e for e in ledger_t["entries"] if e["stage"] == "fusion")
+        assert fusion_entry_t["detail"]["raw_hits"]["vector"] == v_hits
+        assert v_hits[-1] in fusion_entry_t["detail"]["round1_truncated"]["vector"]
+        assert fusion_entry_t["detail"]["contributors"][v_hits[-1]] == ["graph"]
 
         # Case 2: v_hits[0] survives round 1 AND is returned by graph ->
         # round-2 contributors include both ["vector", "graph"], and final

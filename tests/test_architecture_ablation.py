@@ -1063,7 +1063,10 @@ def test_safety_answered_unit_without_claims_blocks_external_calls(fixture):
         {"answer": "synthetic assertion"},
         {"units": [{"status": "insufficient", "claims": [], "claim": "synthetic assertion"}]},
         {"units": [{"status": "insufficient", "claims": [], "text": "建议立即服药"}]},
+        {"units": [{"status": "insufficient", "claims": ["synthetic assertion"]}]},
+        {"units": [{"status": "建议立即服药", "claims": []}]},
         {"units": [{"status": "insufficient", "claims": [{"citations": [], "extra": "x"}]}]},
+        {"plan": {"targets": [], "units": [], "text": "synthetic assertion"}},
     ],
 )
 def test_unexpected_arm_unit_or_claim_fields_rejected_as_arm_shape_with_zero_attempts(
@@ -1163,6 +1166,8 @@ def test_holdout_registration_accepts_boundary_equal_order_and_checks_preregiste
         expected_preregistration_digest=pre_pin,
     )
     assert report["evidence_class"] == "holdout"
+    assert report["holdout_preregistration_digest"] == pre_pin
+    assert report["holdout_registration_digest"] == executed_info["registration_digest"]
     assert "holdout_downgrade_reason" not in report
     review = _holdout_review(reg, report)
     review["reviewed_at"] = reg["executed_at"]

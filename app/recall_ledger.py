@@ -186,6 +186,7 @@ def build_recall_ledger(trace, *, requested=None, budget=None, settings=None):
             "inputs",
             "raw_hits",
             "round1_survived",
+            "round1_truncated",
         ):
             if key in fusion:
                 fusion_detail[key] = fusion[key]

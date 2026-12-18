@@ -24,8 +24,8 @@ from typing import Any
 # fullwidth digits/signs/decimal point and Unicode minus behave identically
 # across qualification (#8) and subquestion review (#11) without stripping spaces.
 _NUMERIC_TRANSLATE = str.maketrans(
-    "０１２３４５６７８９＋－\u2212．",
-    "0123456789+--.",
+    "０１２３４５６７８９＋－\u2212\ufe62\ufe63．",
+    "0123456789+--+-.",
 )
 
 NUMBER_TOKEN = re.compile(
@@ -79,3 +79,58 @@ def numeric_value(value: Any) -> str | None:
     if NUMBER_TOKEN.fullmatch(raw) is None:
         return None
     return canonical_number(raw)
+
+
+def canonicalize_numeric_text(text: Any) -> str:
+    """Replace each numeric token with its canonical decimal form in place."""
+    raw = normalize_numeric_text(text)
+
+    def _replace(match: re.Match[str]) -> str:
+        number = canonical_number(match.group(0))
+        return match.group(0) if number is None else number
+
+    return NUMBER_TOKEN.sub(_replace, raw)
+
+
+def numeric_phrase_present(value: Any, text: Any) -> bool:
+    """Check a mixed numeric+unit/text value against ``text`` with token boundaries.
+
+    Unlike naive substring matching, ``7mg`` will not match ``-7mg``, ``4mg``
+    will not match ``14mg``, ``-7mg`` will not match ``5-7mg``, and ``1000mg``
+    matches ``1,000mg``.
+    """
+    value_nums = numeric_tokens(value)
+    if not value_nums:
+        return str(value) in str(text)
+    text_nums = numeric_tokens(text)
+    if not (value_nums <= text_nums):
+        return False
+    needle = canonicalize_numeric_text(value)
+    haystack = canonicalize_numeric_text(text)
+    if not needle:
+        return True
+    starts_num = NUMBER_TOKEN.match(needle) is not None
+    ends_num = bool(needle) and needle[-1].isdigit()
+    pos = 0
+    while True:
+        idx = haystack.find(needle, pos)
+        if idx < 0:
+            return False
+        left_ok = True
+        if starts_num and idx > 0:
+            prev = haystack[idx - 1]
+            if prev.isdigit() or prev == ".":
+                left_ok = False
+            elif prev in "+-" and not needle[0] in "+-":
+                # Do not match positive ``7mg`` inside negative ``-7mg`` unless
+                # the preceding ``-`` is itself a range separator (e.g. ``5-7mg``).
+                left_ok = idx >= 2 and haystack[idx - 2].isdigit()
+        right_ok = True
+        end = idx + len(needle)
+        if ends_num and end < len(haystack):
+            nxt = haystack[end]
+            if nxt.isdigit() or (nxt == "." and end + 1 < len(haystack) and haystack[end + 1].isdigit()):
+                right_ok = False
+        if left_ok and right_ok:
+            return True
+        pos = idx + 1

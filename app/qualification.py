@@ -64,6 +64,7 @@ a contradiction.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping, Sequence
@@ -72,11 +73,12 @@ from .numeric import (
     NUMBER_TOKEN as _NUMERIC_TOKEN,
     canonical_number as _canonical_number,
     normalize_numeric_text as _normalize_numeric_text,
+    numeric_phrase_present as _numeric_phrase_present,
     numeric_spans as _numeric_spans,
     numeric_tokens as _numeric_tokens,
     numeric_value as _numeric_value,
 )
-from .properties import _NEGATIVE, _normalize
+from .properties import _EQUIVALENTS, _FILLERS, _NEGATIVE
 from .terms import norm
 
 __all__ = [
@@ -168,11 +170,12 @@ def may_override_with_semantic_review(reason: str) -> bool:
 
 
 _INTER_DIGIT_COMMA = re.compile(r"(?<=\d)\s*[,，]\s*(?=\d)")
-_INTER_DIGIT_SPACE = re.compile(r"(?<=\d)\s+(?=[+\-]?\d)")
+_INTER_NUMERIC_SPACE = re.compile(r"(?<=[\d.+\-])\s+(?=[\d.+\-])")
+_NUMERIC_EDGE_CHAR = frozenset("0123456789.+-")
 
 
 def _protect_numeric_boundaries(raw: str) -> str:
-    """Keep non-thousands commas and spaces between numbers from merging under norm()."""
+    """Keep non-thousands commas and spaces between numeric chars from merging."""
     normalized = _normalize_numeric_text(raw)
     spans = _numeric_spans(normalized)
 
@@ -183,20 +186,61 @@ def _protect_numeric_boundaries(raw: str) -> str:
         return ";"
 
     protected = _INTER_DIGIT_COMMA.sub(_replace_comma, normalized)
-    return _INTER_DIGIT_SPACE.sub(";", protected)
+    return _INTER_NUMERIC_SPACE.sub(";", protected)
+
+
+def _norm_preserving_other_numbers(text: str) -> str:
+    """Run ``norm()`` without letting NFKC expand superscripts/fractions into ASCII digits."""
+    if not any(unicodedata.category(ch) == "No" for ch in text):
+        return norm(text)
+    parts: list[str] = []
+    buf: list[str] = []
+    for ch in text:
+        if unicodedata.category(ch) == "No":
+            if buf:
+                parts.append(norm("".join(buf)))
+                buf.clear()
+            parts.append(ch)
+        else:
+            buf.append(ch)
+    if buf:
+        parts.append(norm("".join(buf)))
+    return "".join(parts)
+
+
+def _normalize_preserving_numeric_boundaries(text: str) -> str:
+    """Apply lexical normalization without gluing numbers separated by fillers."""
+    for before, after in _EQUIVALENTS:
+        text = text.replace(before, after)
+    spans = _numeric_spans(text)
+
+    def _replace_filler(match: re.Match[str]) -> str:
+        start, end = match.start(), match.end()
+        if match.group(0) == "," and any(s < start < e for s, e in spans):
+            return ""
+        prev_ch = text[start - 1] if start > 0 else ""
+        next_ch = text[end] if end < len(text) else ""
+        if prev_ch in _NUMERIC_EDGE_CHAR and next_ch in _NUMERIC_EDGE_CHAR:
+            return ";"
+        return ""
+
+    return _FILLERS.sub(_replace_filler, text)
 
 
 def _text(value: object) -> str:
     """Same lexical normalization as the existing property checks."""
-    return _normalize(norm(_protect_numeric_boundaries(str(value))))
+    protected = _protect_numeric_boundaries(str(value))
+    return _normalize_preserving_numeric_boundaries(
+        _norm_preserving_other_numbers(protected)
+    )
 
 
 def _value_present(value: str, text: str) -> bool:
-    """Whether a constraint value occurs as a whole numeric token or text."""
+    """Whether a constraint value occurs as a whole numeric token, unit phrase, or text."""
 
     numeric = _numeric_value(value)
     if numeric is None:
-        return value in text
+        return _numeric_phrase_present(value, text)
     return numeric in _numeric_tokens(text)
 
 

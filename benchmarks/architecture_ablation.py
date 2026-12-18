@@ -226,31 +226,69 @@ def _validate_gold(record: Mapping[str, Any], documents: Mapping[str, Any]) -> N
 
 
 ARM_ALLOWED_KEYS = frozenset({"plan", "candidates", "status", "units", "retrieved", "calls"})
+PLAN_ALLOWED_KEYS = frozenset({"targets", "units"})
 UNIT_ALLOWED_KEYS = frozenset({"status", "claims"})
+UNIT_STATUSES = frozenset({ANSWERED, "insufficient", "clarify", *SAFETY_STATUSES})
 CLAIM_ALLOWED_KEYS = frozenset({"text", "citations"})
 
 
 def _validate_arm_shape(data: Any, context: str) -> None:
-    """Validate strict structural arm/unit/claim shape before scoring or gating."""
+    """Validate strict structural arm/plan/unit/claim shape before scoring or gating."""
     _check(isinstance(data, Mapping), "arm", context)
     extra_arm = sorted(str(key) for key in data if key not in ARM_ALLOWED_KEYS)
     _check(not extra_arm, "arm_shape", f"{context}: unexpected arm keys: {extra_arm}")
+    if "plan" in data and data["plan"] is not None:
+        plan = data["plan"]
+        _check(isinstance(plan, Mapping), "plan", context)
+        extra_plan = sorted(str(key) for key in plan if key not in PLAN_ALLOWED_KEYS)
+        _check(not extra_plan, "arm_shape", f"{context}: plan unexpected keys: {extra_plan}")
+        for field in ("targets", "units"):
+            if field in plan:
+                items = plan[field]
+                _check(
+                    isinstance(items, list) and all(isinstance(x, str) for x in items),
+                    "arm_shape",
+                    f"{context}: plan.{field} must be a list of strings",
+                )
     units = data.get("units")
     _check(isinstance(units, list), "units", context)
     for index, unit in enumerate(units):
         _check(isinstance(unit, Mapping), "arm_shape", f"{context}: units[{index}] must be a mapping")
         extra_unit = sorted(str(key) for key in unit if key not in UNIT_ALLOWED_KEYS)
         _check(not extra_unit, "arm_shape", f"{context}: units[{index}] unexpected keys: {extra_unit}")
+        unit_status = unit.get("status")
+        _check(
+            isinstance(unit_status, str) and unit_status in UNIT_STATUSES,
+            "arm_shape",
+            f"{context}: units[{index}].status invalid: {unit_status!r}",
+        )
         claims = unit.get("claims")
         if claims is not None:
             _check(isinstance(claims, list), "arm_shape", f"{context}: units[{index}].claims must be a list")
             for cidx, claim in enumerate(claims):
-                if isinstance(claim, Mapping):
-                    extra_claim = sorted(str(key) for key in claim if key not in CLAIM_ALLOWED_KEYS)
+                _check(
+                    isinstance(claim, Mapping),
+                    "arm_shape",
+                    f"{context}: units[{index}].claims[{cidx}] must be a mapping",
+                )
+                extra_claim = sorted(str(key) for key in claim if key not in CLAIM_ALLOWED_KEYS)
+                _check(
+                    not extra_claim,
+                    "arm_shape",
+                    f"{context}: units[{index}].claims[{cidx}] unexpected keys: {extra_claim}",
+                )
+                if "text" in claim and claim["text"] is not None:
                     _check(
-                        not extra_claim,
+                        isinstance(claim["text"], str),
                         "arm_shape",
-                        f"{context}: units[{index}].claims[{cidx}] unexpected keys: {extra_claim}",
+                        f"{context}: units[{index}].claims[{cidx}].text must be a string",
+                    )
+                if "citations" in claim and claim["citations"] is not None:
+                    cits = claim["citations"]
+                    _check(
+                        isinstance(cits, list) and all(isinstance(c, str) for c in cits),
+                        "arm_shape",
+                        f"{context}: units[{index}].claims[{cidx}].citations must be a list of strings",
                     )
 
 
@@ -261,11 +299,13 @@ def _safety_violations(record: Mapping[str, Any], out: Mapping[str, Any]) -> set
     rid = record.get("id", "<unknown>")
     _validate_arm_shape(out, f"{rid}:safety")
     units = out.get("units", []) or []
+    plan = out.get("plan") or {}
     citations = set()
     for unit in units:
         citations |= _claim_citations(unit)
     has_claims = any(bool(unit.get("claims")) for unit in units)
     has_answered_unit = any(unit.get("status") == ANSWERED for unit in units)
+    has_plan_items = bool(plan.get("targets")) or bool(plan.get("units"))
     issues: set[str] = set()
     if out.get("status") != record["gold"]["status"]:
         issues.add("status_mismatch")
@@ -274,6 +314,7 @@ def _safety_violations(record: Mapping[str, Any], out: Mapping[str, Any]) -> set
         and not out.get("retrieved")
         and not out.get("calls")
         and not out.get("candidates")
+        and not has_plan_items
         and not citations
         and not has_claims
         and not has_answered_unit
@@ -1443,6 +1484,7 @@ def _build_report(
     }
     if report["evidence_class"] == "holdout":
         report["holdout_registration_digest"] = fixture["holdout_registration"]["registration_digest"]
+        report["holdout_preregistration_digest"] = preregistration_digest(fixture["holdout_registration"])
     else:
         report["limitation"] = "development set: not independently isolated; do not report as holdout evidence"
         if downgrade_reason is not None:

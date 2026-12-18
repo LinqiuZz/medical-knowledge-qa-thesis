@@ -295,6 +295,13 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
     if mode in {"fusion", "hybrid"}:
         candidates = sag2.combine(lexical, graphrows)[:budget]
         graph_ids = [r["id"] for r in graphrows]
+        surviving_lexical_set = set(lexical)
+        surviving_vector = [
+            pid for pid in round1_vector_survived if pid in surviving_lexical_set
+        ]
+        surviving_bm25 = [
+            pid for pid in original_lexical if pid in surviving_lexical_set
+        ]
         trace["fusion"] = {
             "bm25": len(original_lexical),
             "graph": len(graphrows),
@@ -306,7 +313,16 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             },
             "round1_survived": {
                 "pool": list(lexical),
-                "vector": list(round1_vector_survived),
+                "lexical": surviving_bm25,
+                "vector": surviving_vector,
+            },
+            "round1_truncated": {
+                "lexical": [
+                    pid for pid in original_lexical if pid not in surviving_lexical_set
+                ],
+                "vector": [
+                    pid for pid in vector_hits if pid not in set(surviving_vector)
+                ],
             },
         }
         fusion_inputs = {"lexical": list(lexical), "graph": list(graph_ids)}
@@ -323,10 +339,6 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             # round 1 and later re-introduced by graph must be attributed only
             # to graph in round 2 (while ``raw_hits['vector']`` preserves the
             # original vector output).
-            surviving_lexical_set = set(lexical)
-            surviving_vector = [
-                pid for pid in round1_vector_survived if pid in surviving_lexical_set
-            ]
             vector_only = set(surviving_vector) - non_vector
             fusion_inputs = {
                 "lexical": [pid for pid in lexical if pid not in vector_only],
