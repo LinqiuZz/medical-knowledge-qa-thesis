@@ -19,6 +19,7 @@ from time import perf_counter
 import httpx
 
 from .run import timing
+from .score_batches import batch_tags, new_run, verified_scores
 
 HERE = Path(__file__).resolve().parent
 CASES = HERE / "independent-20261216.json"
@@ -558,17 +559,16 @@ def _export_client(url):
 
 
 def _scores(row):
-    return {
+    scores = {
         "independent_complete": int(row["complete"]),
         "independent_evidence_recall": row["coverage"],
         "independent_citation_precision": row["precision"],
         "independent_request_p50_ms": statistics.median(row["ms"]),
-        "independent_retrieval_p50_ms": statistics.median(
-            [x for x in row["retrieval_ms"] if x is not None]
-        )
-        if any(x is not None for x in row["retrieval_ms"])
-        else 0.0,
     }
+    samples = [x for x in row["retrieval_ms"] if x is not None]
+    if samples:
+        scores["independent_retrieval_p50_ms"] = statistics.median(samples)
+    return scores
 
 
 def export_to_langfuse(report, url):
@@ -576,18 +576,20 @@ def export_to_langfuse(report, url):
     try:
         if not client.auth_check():
             raise RuntimeError("Langfuse 认证检查失败")
+        run_id = new_run()
         sent = {}
+        batches = {}
         for name, arm in report["arms"].items():
+            batch = batch_tags(run_id, report["dataset"]["digest"], name)
             for row in arm["questions"]:
                 with client.start_as_current_observation(
                     name="heartqa.independent-eval",
                     as_type="chain",
                     metadata={
                         "dataset": report["dataset"]["name"],
-                        "dataset_digest": report["dataset"]["digest"],
+                        **batch,
                         "case": row["id"],
                         "hops": row["hops"],
-                        "arm": name,
                         "mode": arm["mode"],
                         "semantic": arm["semantic"],
                         "status": row["status"],
@@ -599,24 +601,31 @@ def export_to_langfuse(report, url):
                         "generator": report["settings"]["generator"],
                     },
                 ) as root:
+                    batches[root.trace_id] = batch
                     sent[root.trace_id] = _scores(row)
                     for score_name, value in sent[root.trace_id].items():
                         client.create_score(
                             name=score_name,
                             value=value,
                             trace_id=root.trace_id,
+                            metadata=batch,
                             data_type="NUMERIC",
                             environment="offline-eval",
                         )
         client.flush()
+        if len(sent) != sum(len(arm["questions"]) for arm in report["arms"].values()):
+            raise RuntimeError("Langfuse 返回重复的 trace ID")
         pending = sent.copy()
         for delay in (1, 2, 4, 8):
             time.sleep(delay)
             for trace_id, expected in list(pending.items()):
                 scores = client.api.scores.get_many(
-                    trace_id=trace_id, environment="offline-eval", limit=50
+                    trace_id=trace_id,
+                    environment="offline-eval",
+                    fields="details",
+                    limit=50,
                 ).data
-                actual = {s.name: s.value for s in scores}
+                actual = verified_scores(scores, batches[trace_id])
                 observations = client.api.observations.get_many(
                     trace_id=trace_id, limit=5
                 ).data
@@ -630,9 +639,12 @@ def export_to_langfuse(report, url):
         if pending:
             raise RuntimeError(f"未核验的 Langfuse 记录：{len(pending)}")
         return {
+            "run_id": run_id,
             "traces": len(sent),
             "scores": sum(len(value) for value in sent.values()),
-            "names": list(SCORES),
+            "names": [
+                n for n in SCORES if any(n in values for values in sent.values())
+            ],
         }
     finally:
         client.shutdown()

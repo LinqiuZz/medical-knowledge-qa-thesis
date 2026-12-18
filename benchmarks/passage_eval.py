@@ -131,6 +131,7 @@ def trial(
     start = perf_counter()
     response = client.post(
         "/api/qa",
+        headers={"X-HeartQA-Benchmark": "passage-eval"},
         json={
             "question": case["question"],
             "mode": mode,

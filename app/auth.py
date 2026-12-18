@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from . import store
+from . import gateway, store
 from .models import ChangePassword, Login, Profile, Register
 
 router = APIRouter(prefix="/api/auth", tags=["账号"])
@@ -29,14 +29,22 @@ def set_admin(name, password):
         raise ValueError("管理员密码长度须为 12 至 256 字符")
     store.init()
     salt = secrets.token_bytes(16)
+    hashed = digest(password, salt)
     with store.database(True) as db:
-        row = db.execute("SELECT role FROM account WHERE name=?", (name,)).fetchone()
-        if row and row["role"] != "admin":
+        matches = db.execute(
+            "SELECT name,role FROM account WHERE name=? COLLATE NOCASE", (name,)
+        ).fetchall()
+        if any(row["role"] != "admin" for row in matches):
             raise ValueError("此名称已被普通用户使用，请选择其他管理员名称")
+        if matches:
+            if len(matches) > 1 and not any(row["name"] == name for row in matches):
+                raise ValueError("存在大小写不同的旧账号，请使用原始名称")
+            if len(matches) == 1:
+                name = matches[0]["name"]
         db.execute(
             """INSERT INTO account(name,salt,digest,role,created_at) VALUES(?,?,?,'admin',unixepoch())
             ON CONFLICT(name) DO UPDATE SET salt=excluded.salt,digest=excluded.digest""",
-            (name, salt, digest(password, salt)),
+            (name, salt, hashed),
         )
         db.execute("DELETE FROM session WHERE name=?", (name,))
         store.log(db, name, "set_password", name)
@@ -99,6 +107,7 @@ def optional(
         ).fetchone()
     if not row:
         raise unauthorized()
+    gateway.mark_authenticated()
     return Identity(row["name"], row["role"], key)
 
 
@@ -177,19 +186,26 @@ def register(body: Register, request: Request, response: Response, web: bool = F
 @router.post("/login")
 def login(body: Login, request: Request, response: Response, web: bool = False):
     with store.database() as db:
-        row = db.execute(
-            "SELECT salt,digest FROM account WHERE name=?", (body.username,)
-        ).fetchone()
+        matches = db.execute(
+            "SELECT name,salt,digest FROM account WHERE name=? COLLATE NOCASE",
+            (body.username,),
+        ).fetchall()
+    # A pre-existing case collision must never select a different identity.
+    row = (
+        matches[0]
+        if len(matches) == 1
+        else next((r for r in matches if r["name"] == body.username), None)
+    )
     candidate = digest(body.password, row["salt"] if row else bytes(16))
     if not row or not hmac.compare_digest(row["digest"], candidate):
         raise HTTPException(401, "登录信息无效")
     with store.database(True) as db:
         if not db.execute(
             "SELECT 1 FROM account WHERE name=? AND digest=?",
-            (body.username, candidate),
+            (row["name"], candidate),
         ).fetchone():
             raise unauthorized()
-        return issue(db, body.username, request, response, web)
+        return issue(db, row["name"], request, response, web)
 
 
 @router.get("/me")
@@ -219,21 +235,28 @@ def logout(response: Response, actor: Actor):
 
 @router.post("/password")
 def password(body: ChangePassword, response: Response, actor: Actor):
-    with store.database(True) as db:
+    with store.database() as db:
         row = db.execute(
             "SELECT salt,digest FROM account WHERE name=?", (actor.name,)
         ).fetchone()
-        if not hmac.compare_digest(
-            row["digest"], digest(body.current_password, row["salt"])
-        ):
-            raise HTTPException(400, "当前密码不正确")
-        if body.new_password == body.current_password:
-            raise HTTPException(400, "新密码不能与原密码相同")
-        salt = secrets.token_bytes(16)
-        db.execute(
-            "UPDATE account SET salt=?,digest=? WHERE name=?",
-            (salt, digest(body.new_password, salt), actor.name),
+    if not row:
+        raise unauthorized()
+    if not hmac.compare_digest(
+        row["digest"], digest(body.current_password, row["salt"])
+    ):
+        raise HTTPException(400, "当前密码不正确")
+    if body.new_password == body.current_password:
+        raise HTTPException(400, "新密码不能与原密码相同")
+    salt = secrets.token_bytes(16)
+    hashed = digest(body.new_password, salt)
+    with store.database(True) as db:
+        changed = db.execute(
+            """UPDATE account SET salt=?,digest=? WHERE name=? AND digest=?
+            AND EXISTS (SELECT 1 FROM session WHERE token=? AND name=? AND expires>unixepoch())""",
+            (salt, hashed, actor.name, row["digest"], actor.key, actor.name),
         )
+        if not changed.rowcount:
+            raise unauthorized()
         db.execute("DELETE FROM session WHERE name=?", (actor.name,))
     response.delete_cookie(COOKIE, path="/api")
     return {"status": "logged_out"}

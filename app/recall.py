@@ -10,7 +10,7 @@ from time import perf_counter
 
 from fastapi import HTTPException
 
-from . import rerank, sag2, store, vector_index
+from . import chain, rerank, sag2, store, vector_index
 from .decision import decide_rerank, route
 from .graph import GraphUnavailable, KnowledgeGraph
 from .planning import Gap
@@ -63,13 +63,12 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
         ):
             phrases = tuple(a for a in aliases if a.isascii() and " " in a)
         search_text += " " + " ".join(a for a in aliases if a not in phrases)
+    for ident in query.context:
+        search_text += " " + " ".join(catalogue[ident]["aliases"])
     retrieval_start = perf_counter()
     reused = trace["reused"] = []
     revisions = frozenset(articles)
-    comparison = (
-        tuple(ids) if intent == "comparison" and len(ids) > 1
-        and all(catalogue[i]["kind"] == "波形" for i in ids) else ()
-    )
+    comparison = tuple(ids) if intent == "comparison" and len(ids) > 1 else ()
     key = revisions, search_text, phrases, budget, comparison
     with store.database() as db:
         if set(articles) != store.active_ids(db):
@@ -83,6 +82,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             recall.lexical[key] = store.lexical(db, search_text, budget, phrases, comparison)
             lexical = recall.lexical[key]
     original_lexical = lexical
+    vector_hits = []
     semantic = (
         q.semantic
         if q.semantic is not None
@@ -100,10 +100,127 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
         hits, metadata = recall.vectors[vkey]
         trace["vectors"] = metadata
         if hits:
+            vector_hits = list(hits)
             with store.database() as db:
                 if set(articles) != store.active_ids(db):
                     return Gap("insufficient", "向量检索期间资料发生变化，请重新查询。")
             lexical = sag2.combine(lexical, [{"id": pid} for pid in hits])[:budget]
+    # A follow-up chain starts from the entity just discussed.  Resolve the
+    # next entity from the already-published relations, then do a second
+    # bounded lexical lookup restricted to that endpoint's own passages.  The
+    # relation paragraph and the endpoint definition are promoted inside the
+    # unchanged final candidate budget; this is a two-hop lookup, not a larger
+    # final candidate pool.
+    if (
+        query.path
+        and ids
+        and q.context_entity == ids[0]
+        and not (trial and trial.vector_only)
+    ):
+        all_cards = list(evidence.values())
+        _, edges, missing = chain.follow(query.path, ids[0], all_cards)
+        support = [
+            edge["support"]
+            for edge in edges
+            if edge.get("support") in evidence
+        ]
+        target = None
+        if edges:
+            last = edges[-1]
+            target = (
+                last["from"] if query.path.steps[-1].reverse else last["to"]
+            )
+        target_hits = []
+        if target in catalogue:
+            expanded = search_text + " " + " ".join(catalogue[target]["aliases"])
+            if expanded != search_text:
+                with store.database() as db:
+                    if set(articles) != store.active_ids(db):
+                        return Gap("insufficient", "检索期间资料发生变化，请重新查询。")
+                    ekey = (
+                        revisions,
+                        "chain",
+                        target,
+                        expanded,
+                        phrases,
+                        budget,
+                        comparison,
+                    )
+                    if ekey in recall.lexical:
+                        reused.append("bm25_chain")
+                        target_hits = recall.lexical[ekey]
+                    else:
+                        target_hits = store.lexical(
+                            db,
+                            expanded,
+                            budget,
+                            phrases,
+                            comparison,
+                            (target,),
+                        )
+                        recall.lexical[ekey] = target_hits
+        target_cards = [
+            pid
+            for pid in target_hits
+            if pid in evidence
+            and evidence[pid]["entities"][0] == target
+            and evidence[pid]["kind"] in ("definition", "context")
+        ]
+        # Definitions first, then contexts; BM25 order is preserved inside
+        # each kind.  Reserve one slot for the relation proof paragraph.
+        target_cards = [
+            pid
+            for pid in dict.fromkeys(
+                [*target_cards, *target_hits]
+            )
+            if pid in evidence
+            and evidence[pid]["entities"][0] == target
+            and evidence[pid]["kind"] in ("definition", "context")
+        ]
+        target_cards.sort(
+            key=lambda pid: (evidence[pid]["kind"] != "definition", target_hits.index(pid))
+        )
+        room = max(0, budget - len(support))
+        focus = [*target_cards[:room], *support]
+        focus = list(dict.fromkeys(focus))
+        if focus:
+            lexical = [
+                *focus,
+                *(pid for pid in lexical if pid not in focus),
+            ][:budget]
+        trace["context_chain"] = {
+            "target": target,
+            "support": support,
+            "expanded": bool(target_hits),
+            "target_hits": target_cards,
+            "missing": missing,
+        }
+    # A direct definition lookup should not lose the term's own definition to
+    # four incidental HPO neighbours in the lexical top-k.  Only reserve a slot
+    # when the primary definition is absent; ordering inside the budget and all
+    # later filtering are unchanged.
+    if (
+        len(ids) == 1
+        and intent == "definition"
+        and not query.path
+        and not (trial and trial.vector_only)
+    ):
+        present = {
+            evidence[pid]["entities"][0]
+            for pid in lexical
+            if pid in evidence
+        }
+        if ids[0] not in present:
+            focus = [
+                card["id"]
+                for card in evidence.values()
+                if card["entities"][0] == ids[0]
+                and card["kind"] == "definition"
+            ]
+            focus = [pid for pid in focus if pid not in lexical]
+            if focus:
+                lexical = [*focus, *lexical][:budget]
+                trace["focus_definition"] = focus
     ranking = {pid: i for i, pid in enumerate(lexical)}
     graphrows = []
     if trial and mode == "sag" and not trial.use_graph(q, ids, intent):
@@ -191,6 +308,24 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
     if mode in {"fusion", "hybrid", "sag2"}:
         ranking = {pid: i for i, pid in enumerate(candidates)}
     paths = {r["id"]: r["paths"] for r in graphrows}
+    if not trial:
+        followup = trace.get("context_chain") or {}
+        trace["reranked"] = bool(trace.get("rerank"))
+        trace["retrieved_by"] = {
+            "bm25": list(original_lexical),
+            "vector": list(vector_hits),
+            "graph": [r["id"] for r in graphrows],
+            "chain": list(
+                dict.fromkeys(
+                    [
+                        *followup.get("target_hits", []),
+                        *followup.get("support", []),
+                    ]
+                )
+            ),
+            "focus": list(trace.get("focus_definition", [])),
+            "fusion": list(candidates),
+        }
     candidates = [evidence[pid] for pid in candidates if pid in evidence]
     trace["retrieval_ms"] = round((perf_counter() - retrieval_start) * 1000, 3)
     return Candidates(candidates, ranking, paths)

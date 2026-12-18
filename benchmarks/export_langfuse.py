@@ -9,6 +9,8 @@ import time
 from pathlib import Path
 from statistics import median
 
+from .score_batches import batch_tags, new_run, verified_scores
+
 REPORT = Path(__file__).parent / "results/passages/run.json"
 SHA = "896831661ecd961f8210186ae5b810fcf5304eaf2fa2413f002978558a11e3d8"
 HPO_REPORT = Path(__file__).parent / "results/hpo/run.json"
@@ -68,6 +70,7 @@ def records(mode, budget, case=None, *, dataset="passages"):
     )
     if group is None:
         raise ValueError("Unsupported mode or budget for this dataset")
+    run_id = new_run()
     for row in group["rows"]:
         if case and row["case"] != case:
             continue
@@ -79,7 +82,7 @@ def records(mode, budget, case=None, *, dataset="passages"):
                     "case": row["case"],
                     "mode": mode,
                     "budget": budget,
-                    "arm": arm,
+                    **batch_tags(run_id, digest, arm),
                     "hops": row["hops"],
                     "report_sha": digest,
                     "dataset": dataset,
@@ -115,6 +118,11 @@ def records(mode, budget, case=None, *, dataset="passages"):
             }
 
 
+def _tags(record):
+    meta = record["metadata"]
+    return batch_tags(meta["run_id"], meta["dataset_digest"], meta["arm"])
+
+
 def emit(client, record):
     # Replay timing is not service latency. Export measured wall times as separate scores.
     meta = record["metadata"]
@@ -139,7 +147,12 @@ def emit(client, record):
                 pass
         for name, value in record["scores"].items():
             client.create_score(
-                trace_id=root.trace_id, name=name, data_type="NUMERIC", value=value
+                trace_id=root.trace_id,
+                name=name,
+                data_type="NUMERIC",
+                value=value,
+                metadata=_tags(record),
+                environment="offline-eval",
             )
         return root.trace_id
 
@@ -150,8 +163,10 @@ def verify(client, sent):
     for delay in (1, 2, 4, 8):
         time.sleep(delay)
         for tid, record in list(pending.items()):
-            scores = client.api.scores.get_many(trace_id=tid).data
-            actual = {s.name: s.value for s in scores}
+            scores = client.api.scores.get_many(
+                trace_id=tid, fields="details", environment="offline-eval"
+            ).data
+            actual = verified_scores(scores, _tags(record))
             spans = client.api.observations.get_many(trace_id=tid).data
             if (
                 all(actual.get(k) == v for k, v in record["scores"].items())

@@ -1,5 +1,7 @@
 """Request-scoped LangGraph orchestration for both FastAPI QA endpoints."""
 
+import os
+import re
 from dataclasses import dataclass
 from time import perf_counter
 from typing import TypedDict
@@ -9,7 +11,17 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langsmith import tracing_context
 
-from . import attachments, entity_roles, jev, observability, qa, store
+from . import (
+    attachments,
+    chain,
+    entity_roles,
+    jev,
+    observability,
+    qa,
+    references,
+    semantic,
+    store,
+)
 from .compound import context_for, split_question
 from .decision import boundary
 from .graph import GraphUnavailable
@@ -24,6 +36,7 @@ class Services:
     recall: Recall
     reviewer: EvidenceReview | None
     observer: object | None = None
+    offline_plan: object | None = None
 
 
 class State(TypedDict, total=False):
@@ -34,6 +47,7 @@ class State(TypedDict, total=False):
     ambiguous_units: list[int]
     plans: list[dict]
     planner: dict
+    planning_audit: dict
     previous: list[str]
     parts: list[dict]
     current: Question
@@ -140,10 +154,20 @@ def plan(s: State, runtime: Runtime[Services]):
             "response": qa._gap("clarify", "一次最多可核对八个子问，请分两次提问。")
         }
     plans, planner = jev.propose(q, units, catalogue, experiment.get())
+    audit = {}
+    if runtime.context.offline_plan is not None:
+        plans = runtime.context.offline_plan(q, units, plans, catalogue, ambiguous_units)
+    elif (os.getenv("HEARTQA_JEV_PLANNING") == "shadow"
+          and q.decision == "jev" and experiment.get() is None):
+        from .semantic_planning import review
+
+        _, log = review(q, units, plans, catalogue, ambiguous_units)
+        audit = {k: log[k] for k in ("version", "status", "reason", "calls", "elapsed_ms")}
     return {
         "units": units,
         "plans": plans,
         "planner": planner,
+        "planning_audit": audit,
         "ambiguous_units": ambiguous_units,
         "catalogue": catalogue,
         "previous": [],
@@ -185,15 +209,71 @@ def prepare(s: State, runtime: Runtime[Services]):
         ambiguous = not role_plan["targets"]
     with store.database() as db:
         evidence = store.snapshot(db)[2]
-    if index and not prior_ordinal:
+    chain_leading = False
+    if not explicit and len(s["previous"]) == 1 and s["previous"][0] not in excluded:
+        path = chain.plan(text, leading=True)
+        if (
+            path
+            and path.spans
+            and path.spans[0][0] == 0
+            and not entity_roles.DEICTIC.match(text)
+        ):
+            context = s["previous"][0]
+            ambiguous = False
+            chain_leading = True
+    if index and not (prior_ordinal or chain_leading or role_plan["named_term"]):
         history = s["parts"][: role_plan.get("antecedent", index) + 1]
         entity_roles.follow(role_plan, history, s["catalogue"], evidence)
         if role_plan.get("reference"):
             context = role_plan["reference"]
             ambiguous = False
-    elif context and not role_plan["targets"]:
+        elif not role_plan.get("missing_context") and not role_plan["ambiguous"]:
+            prior = history[-1]
+            direct = {pid for c in prior["claims"] for pid in c["citations"]}
+            prior_cards = [evidence[pid] for pid in direct if pid in evidence]
+            resolution = references.resolve(
+                text,
+                s["previous"],
+                prior["question"],
+                prior_cards,
+                s["catalogue"],
+                evidence,
+            )
+            if resolution.context and resolution.context not in excluded:
+                context = resolution.context
+                ambiguous = False
+                role_plan["context_sources"] = list(resolution.sources)
+            elif resolution.ambiguous:
+                context = None
+                ambiguous = True
+            elif re.match(r"^分别(?:反映|代表)", text):
+                relations = [
+                    (r, pid)
+                    for pid in direct
+                    if pid in evidence
+                    for r in evidence[pid]["relations"]
+                    if r["subject"] in s["previous"]
+                    and s["catalogue"].get(r["object"], {}).get("kind") == "波形"
+                ]
+                if relations:
+                    text = "这些波形" + text
+                parents = {r["subject"] for r, _ in relations}
+                ambiguous = len(parents) != 1
+                if not ambiguous:
+                    context = parents.pop()
+                    role_plan["context_sources"] = sorted({pid for _, pid in relations})
+                    role_plan["query"] = text
+    elif context and not chain_leading and not role_plan["targets"]:
         role_plan.update(reference=context, targets=[context])
-    entity_roles.inferred_target(role_plan, evidence)
+    if role_plan.get("_e2") and "antecedent" in role_plan and (
+        role_plan.get("depends_on") != role_plan["antecedent"] + 1
+        or not role_plan.get("context_sources")
+        or role_plan.get("missing_context")
+        or role_plan.get("ambiguous")
+    ):
+        raise UnboundReference()
+    if not chain.plan(role_plan["query"]) and not role_plan.get("_e2"):
+        entity_roles.inferred_target(role_plan, evidence)
     sources = role_plan.get("context_sources", [])
     ambiguous = ambiguous or role_plan["ambiguous"]
     used = {
@@ -332,11 +412,20 @@ def collect(s: State, runtime: Runtime[Services]):
     for claim in item["claims"]:
         claim["subquestion_id"] = sub_id
     current = s["current"]
-    previous = s["explicit"] or (
-        [current.context_entity]
-        if current.context_entity
-        else item["trace"]["entities"]
-    )
+    if item["trace"].get("chain_endpoint"):
+        previous = [item["trace"]["chain_endpoint"]]
+    elif (
+        current.context_entity
+        and s["explicit"]
+        and item["trace"].get("intent") == "comparison"
+    ):
+        previous = [*s["explicit"], current.context_entity]
+    else:
+        previous = s["explicit"] or (
+            [current.context_entity]
+            if current.context_entity
+            else item["trace"]["entities"]
+        )
     return {
         "previous": list(dict.fromkeys(previous)),
         "parts": [
@@ -390,7 +479,11 @@ def build():
 WORKFLOW = build()
 
 
-def answer(q, recall: Recall, observer=None):
+class UnboundReference(ValueError):
+    """Discard the entire offline replay when a proposed dependency fails."""
+
+
+def answer(q, recall: Recall, observer=None, *, offline_plan=None):
     start = perf_counter()
     references = None
     attachment_meta = {}
@@ -406,7 +499,7 @@ def answer(q, recall: Recall, observer=None):
     with tracing_context(enabled=False):
         state = WORKFLOW.invoke(
             {"question": q, "start": start},
-            context=Services(recall, for_request(q.reviewer), observer),
+            context=Services(recall, for_request(q.reviewer), observer, offline_plan),
             config={"recursion_limit": 48},
         )
     result = state["response"]
@@ -419,6 +512,17 @@ def answer(q, recall: Recall, observer=None):
             "retrieval_api_calls", {"jev_route": 0, "jev_rerank": 0, "qwen": 0}
         )
         totals["jev_route"] += 1
+    if (
+        os.getenv("HEARTQA_JEV_EVIDENCE") == "shadow"
+        and q.decision == "jev"
+        and experiment.get() is None
+    ):
+        audit = semantic.review(q, result)
+        result["trace"]["semantic_evidence"] = audit
+        result["trace"].setdefault("retrieval_api_calls", {})["jev_evidence"] = audit["calls"]
+    if audit := state.get("planning_audit"):
+        result["trace"]["semantic_planning"] = audit
+        result["trace"].setdefault("retrieval_api_calls", {})["jev_planning"] = audit["calls"]
     if references is not None:
         result["references"] = references
         result["trace"]["attachments"] = {

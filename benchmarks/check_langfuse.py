@@ -81,6 +81,11 @@ def main(dataset="passages"):
         "bridge-replay": (96, 238, 384),
     }[dataset]
     assert {s.trace_id.hex() for s in spans} == set(expected)
+    assert len({s["metadata"]["run_id"] for s in scores}) == 1
+    for score in scores:
+        meta = expected[score["traceId"]]["metadata"]
+        for key in ("run_id", "dataset_digest", "arm"):
+            assert score["metadata"][key] == meta[key]
     for tid, record in expected.items():
         group = [s for s in spans if s.trace_id.hex() == tid]
         (parent,) = [s for s in group if s.name == "heartqa.passage-replay"]

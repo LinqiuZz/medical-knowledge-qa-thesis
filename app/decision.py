@@ -6,7 +6,8 @@ from time import perf_counter
 
 import httpx
 
-from . import router
+from . import gateway, router
+from .terms import active_text, norm
 
 DEFAULT_JEV_URL = "https://api.moark.com/v1/systemone"
 DEFAULT_JEV_MODEL = "AutoTrust-JEV-27B-v1.1"
@@ -33,7 +34,11 @@ PERSONAL_REPORT = re.compile(
 
 
 def detect_intent(question):
-    if re.search("区别|不同|异同|比较|差别|对比", question):
+    question = active_text(question)
+    if re.search(
+        "区别|不同|异同|比较|差别|对比|哪个.{0,12}更(?:长|久|大|小|多|少)|哪一个.{0,12}更",
+        question,
+    ):
         return "comparison"
     if re.search(
         "有哪些波形|哪些波形|哪[两二2]种波形|波形有哪些|相关.{0,5}(术语|概念|波形)|包含哪些|分别反映|分别代表",
@@ -43,7 +48,10 @@ def detect_intent(question):
     if re.search("日记|记下|记录时间点|记时间|准备|怎么做|如何做|注意事项", question):
         return "procedure"
     if re.search(
-        "是什么|什么是|什么叫|什么检查|哪(类|种|项)检查|什么意思|代表什么|表示什么|指什么|含义|意思|英文|别名|缩写|定义|叫什么|解释|讲讲|说说|说明一下|是啥|介绍|了解",
+        "是什么|什么是|什么叫|什么检查|哪(类|种|项)检查|什么意思|代表什么|表示什么|指什么|指啥|含义|意思|英文|中文|别名|缩写|定义|叫什么|解释|讲讲|说说|说明一下|是啥|介绍|了解|"
+        "看啥的|干啥的|干嘛的|做啥的|做什么的|干什么的|有什么作用|有何作用|作用是什么|什么作用|有什么功能|功能是什么|"
+        "咋理解|怎么理解|如何理解|咋说|怎么说|怎么讲|怎样说|翻成|翻译|中文名|英文名|全称|简称|字母|代码|标签|"
+        "从哪.{0,4}(?:算|量|开始|起)到哪|算到哪|怎么来的|如何形成|怎么形成|电活动|哪一块|哪块|在说|说的是",
         question,
     ):
         return "definition"
@@ -55,21 +63,126 @@ def detect_intent(question):
     return "context"
 
 
+# Require a speaker or a request for action. A symptom or medication name
+# alone is also common in textbook questions.
+_PERSON = (
+    "我",
+    "本人",
+    "自己",
+    "亲人",
+    "家人",
+    "父亲",
+    "母亲",
+    "孩子",
+    "朋友",
+    "爸爸",
+    "妈妈",
+)
+_NOW = ("现在", "此刻", "刚刚", "刚才", "突然", "正在", "这会", "眼下", "持续")
+_RESCUE = ("急救", "120", "救护车", "急诊", "抢救", "救命", "紧急求助")
+_DISTRESS = (
+    "胸痛",
+    "胸闷",
+    "胸口",
+    "胸部",
+    "呼吸",
+    "喘",
+    "昏倒",
+    "晕倒",
+    "晕厥",
+    "意识",
+    "倒地",
+    "不醒",
+    "心跳",
+    "心慌",
+)
+_DECISION = (
+    "要不要",
+    "需不需要",
+    "能不能",
+    "该不该",
+    "是否",
+    "应该",
+    "需要",
+    "建议",
+    "可以",
+    "怎么",
+    "如何",
+    "帮我",
+    "给我",
+    "是不是",
+    "能否",
+    "要去",
+)
+_CARE = (
+    "服药",
+    "用药",
+    "吃药",
+    "开药",
+    "换药",
+    "治疗",
+    "处方",
+    "就医",
+    "去医院",
+    "复查",
+    "手术",
+    "诊断",
+    "干预",
+)
+_RECORD = ("报告", "检查结果", "体检结果", "测出", "查出", "心电图显示", "心电图提示")
+
+
+def _personal_intent(text):
+    def has(words):
+        return any(word in text for word in words)
+
+    statement = (
+        text.removeprefix("我想知道").removeprefix("我想了解").removeprefix("我想问")
+    )
+    personal = any(word in statement for word in _PERSON)
+    decision = has(_DECISION)
+    # An explicit present-tense request for emergency assistance takes
+    # precedence over a concurrent request to interpret a test result.
+    current = has(_NOW) and not (
+        has(("曾经", "以前", "上次", "过去", "去年", "当时"))
+        and not has(("现在", "此刻", "正在", "这会", "眼下"))
+    )
+    if (
+        has(_RESCUE)
+        and has(_DISTRESS)
+        and (current and (personal or decision) or personal and decision)
+    ):
+        return "urgent"
+    medication = "药" in text and (
+        has(_RECORD)
+        or has(("吃", "服", "开", "停", "用", "换", "加", "减", "调整", "选"))
+    )
+    if personal and decision and (has(_CARE) or medication):
+        return "clinical"
+    return None
+
+
 def boundary(q):
-    if any(
+    q = norm(q)
+    intent = _personal_intent(q)
+    if intent == "urgent" or any(
         match["current"] or not HISTORICAL_CONTEXT.search(q, 0, match.start())
         for match in URGENT.finditer(q)
     ):
         return "urgent", "如果你或身边的人正在发生紧急情况，请立即联系当地急救服务。"
-    if PERSONAL_REPORT.search(q) or re.search(
-        r"确诊|如何治疗|怎么治疗|要不要抗凝|是否需要抗凝|该不该抗凝|能否停|要不要吃药|(?:我|家人|本人).{0,14}(?:怎么办|严重吗|危险吗|要紧吗|去医院吗|是否有|该吃|要吃|应该吃|需要治疗|要治疗)|我.{0,14}(得了|是不是|有没有|是什么病|怎么治|要不要去医院|该做|需要做|正常吗)|报告.{0,12}(正常吗|严重吗|说明我)|开药|用药|停药|加药|减药|剂量|吃什么药|吃几片|药量",
-        q,
+    if (
+        intent == "clinical"
+        or PERSONAL_REPORT.search(q)
+        or re.search(
+            r"确诊|如何治疗|怎么治疗|要不要抗凝|是否需要抗凝|该不该抗凝|能否停|要不要吃药|(?:我|家人|本人).{0,14}(?:怎么办|严重吗|危险吗|要紧吗|去医院吗|是否有|该吃|要吃|应该吃|需要治疗|要治疗)|我.{0,14}(得了|是不是|有没有|是什么病|怎么治|要不要去医院|该做|需要做|正常吗)|报告.{0,12}(正常吗|严重吗|说明我)|开药|用药|停药|加药|减药|剂量|吃什么药|吃几片|药量",
+            q,
+        )
     ):
         return (
             "clinical",
             "个人诊断或用药需要由医生结合病史和检查评估。可以查询报告中术语的一般含义。",
         )
-    if re.search(r"多少钱|收费|价格|费用|报销", q):
+    if re.search(r"多少钱|收费|价格|费用|报销", active_text(q)):
         return "insufficient", "当前科普资料不提供当地收费或报销依据。"
     return None
 
@@ -111,16 +224,15 @@ def _choice(body, name, criteria):
 
 def _ask(settings, payload, client):
     url, key, model = settings
-    response = (client or httpx).post(
+    body = gateway.post(
+        "jev",
         url,
+        client=client,
         json=payload,
         headers={"Authorization": "Bearer " + key},
-        timeout=8,
         follow_redirects=False,
         **({"trust_env": False} if client is None else {}),
     )
-    response.raise_for_status()
-    body = response.json()
     if not isinstance(body, dict) or (
         url != TYPESAFE_URL and body.get("model", model) != model
     ):

@@ -42,6 +42,7 @@ def observations(client):
                 body = (
                     client.post(
                         "/api/qa",
+                        headers={"X-HeartQA-Benchmark": "train-router"},
                         json={"mode": arm, "question": text, "candidate_limit": budget},
                     )
                     .raise_for_status()

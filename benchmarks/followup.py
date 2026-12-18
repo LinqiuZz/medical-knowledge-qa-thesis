@@ -57,7 +57,7 @@ def evaluate(client, questions):
         start = perf_counter()
         response = client.post(
             "/api/qa",
-            headers=headers,
+            headers={**headers, "X-HeartQA-Benchmark": "followup"},
             json={
                 "question": text,
                 "mode": "rag",

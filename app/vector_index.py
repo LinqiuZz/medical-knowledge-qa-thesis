@@ -2,7 +2,6 @@
 
 import hashlib
 import sqlite3
-import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -10,7 +9,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from . import embeddings, store, textbooks
+from . import embeddings, gateway, store, textbooks
 
 
 def path(reading=False):
@@ -99,14 +98,15 @@ def coverage(cards, reading=False):
 
 
 def _batch(batch, reading):
-    for attempt in range(5):
+    for attempt in range(gateway.INDEX_RETRIES + 1):
         try:
             texts = list(batch.values())
-            values = (
-                embeddings.reading_batch(texts)
-                if reading
-                else embeddings.embed_texts(texts)
-            )
+            with gateway.index_attempt(attempt):
+                values = (
+                    embeddings.reading_batch(texts)
+                    if reading
+                    else embeddings.embed_texts(texts)
+                )
             rows = []
             for k, v in zip(batch, values, strict=True):
                 vec = embeddings.unit(v)
@@ -126,8 +126,8 @@ def _batch(batch, reading):
                 return _batch(dict(items[:mid]), reading) + _batch(
                     dict(items[mid:]), reading
                 )
-            if attempt == 4 or (
-                response is not None and response.status_code in (401, 403)
+            if attempt == gateway.INDEX_RETRIES or (
+                response is not None and response.status_code not in gateway.TRANSIENT
             ):
                 raise
             time.sleep(2**attempt)
@@ -259,38 +259,6 @@ def reading_search(question, book="", chapter="", offset=0, limit=10):
         )
         items.append(row)
     return {"items": items, "total": len(hits), "vectors": meta}
-
-
-_lock = threading.Lock()
-_pending = threading.Event()
-_worker = None
-
-
-def refresh():
-    global _worker
-    if not embeddings.enabled():
-        return
-
-    def work():
-        global _worker
-        while True:
-            with _lock:
-                if not _pending.is_set():
-                    _worker = None
-                    return
-                _pending.clear()
-            try:
-                build()
-                build(reading=True, workers=3)
-            except (embeddings.EmbeddingError, OSError, sqlite3.Error, ValueError):
-                # A failed batch can be resumed without recomputing completed batches.
-                continue
-
-    with _lock:
-        _pending.set()
-        if _worker is None:
-            _worker = threading.Thread(target=work, daemon=True, name="wemm-index")
-            _worker.start()
 
 
 if __name__ == "__main__":

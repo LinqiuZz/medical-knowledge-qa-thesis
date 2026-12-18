@@ -1,0 +1,23 @@
+{
+  "additionalProperties": false,
+  "description": "Only this projection may reach the experiment runner.",
+  "properties": {
+    "id": {
+      "pattern": "^E2-[0-9]{3}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "question": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "question"
+  ],
+  "title": "PublicCase",
+  "type": "object"
+}

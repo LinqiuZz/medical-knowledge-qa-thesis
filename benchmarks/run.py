@@ -71,7 +71,11 @@ def run_one(client, case, arm, ids, cycle):
     if "context_entity" in case:
         q["context_entity"] = case["context_entity"]
     start = perf_counter()
-    r = client.post("/api/qa", json=q)
+    r = client.post(
+        "/api/qa",
+        headers={"X-HeartQA-Benchmark": "run"},
+        json=q,
+    )
     r.raise_for_status()
     body = r.json()
     ms = (perf_counter() - start) * 1000

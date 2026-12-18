@@ -5,13 +5,13 @@ import io
 import json
 import math
 import os
+import re
 import statistics
 from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
 from . import observability
-
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "benchmarks" / "results" / "independent" / "run.json"
@@ -86,14 +86,18 @@ def _online():
     online = []
     synthetic = 0
     unmarked = 0
+    other = 0
     for row in rows:
         meta = row.metadata or {}
-        if meta.get("source") == "benchmark":
+        source = meta.get("source") if isinstance(meta, dict) else None
+        if source == "benchmark":
             synthetic += 1
-        else:
+        elif source == "online":
             online.append((row, meta))
-            if not meta.get("source"):
-                unmarked += 1
+        elif not source:
+            unmarked += 1
+        else:
+            other += 1
     status = Counter()
     citations = []
     elapsed = []
@@ -174,6 +178,7 @@ def _online():
         "sampled": len(rows),
         "synthetic_excluded": synthetic,
         "unmarked": unmarked,
+        "other_excluded": other,
         "truncated": len(rows) >= MAX_OBSERVATIONS,
         "total": total,
         "status_counts": dict(status),
@@ -204,7 +209,7 @@ def _scores():
         cursor = None
         while len(rows) < MAX_SCORES:
             page = client.api.scores.get_many(
-                environment="offline-eval", limit=100, cursor=cursor
+                environment="offline-eval", fields="details", limit=100, cursor=cursor
             )
             rows.extend(page.data)
             cursor = getattr(page.meta, "cursor", None)
@@ -212,21 +217,40 @@ def _scores():
                 break
     except Exception:  # noqa: BLE001
         return {"available": False, "status": "unreachable", "scores": []}
+    truncated = len(rows) > MAX_SCORES or bool(cursor)
+    rows = rows[:MAX_SCORES]
     grouped = defaultdict(list)
     for score in rows:
-        if isinstance(score.value, (int, float)):
-            grouped[score.name].append((score.value, score.data_type))
+        if not isinstance(score.value, (int, float)) or not math.isfinite(score.value):
+            continue
+        metadata = getattr(score, "metadata", None)
+        fields = ("run_id", "dataset_digest", "arm")
+        batch = tuple(metadata.get(k) for k in fields) if isinstance(metadata, dict) else ()
+        if not batch or not all(
+            isinstance(x, str) and re.fullmatch(r"[\w.:-]{1,128}", x) for x in batch
+        ):
+            batch = ("", "", "")
+        grouped[(*batch, score.name)].append((score.value, score.data_type))
     result = []
-    for name, values in sorted(grouped.items()):
+    for (run_id, digest, arm, name), values in sorted(grouped.items(), reverse=True):
         result.append(
             {
                 "name": name,
-                "group": "independent" if name.startswith("independent_") else "legacy",
+                "group": (
+                    ("independent" if name.startswith("independent_") else "replay")
+                    if run_id else "legacy"
+                ),
+                "run_id": run_id,
+                "dataset_digest": digest,
+                "arm": arm,
                 "types": sorted({kind for _, kind in values}),
                 **_timing([value for value, _ in values]),
             }
         )
-    return {"available": True, "status": "configured", "scores": result}
+    return {
+        "available": True, "status": "configured", "scores": result,
+        "sampled": len(rows), "truncated": truncated,
+    }
 
 
 def _history():
@@ -288,7 +312,7 @@ def csv_bytes():
             "引用校验",
         ]
     )
-    for name, arm in data["arms"].items():
+    for arm in data["arms"].values():
         for row in arm["questions"]:
             retrieval = [x for x in row["retrieval_ms"] if x is not None]
             writer.writerow(

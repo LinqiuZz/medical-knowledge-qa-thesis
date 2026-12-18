@@ -109,7 +109,11 @@ def one(client, case, arm, ids, budget):
         "decision": "local",
     }
     start = perf_counter()
-    response = client.post("/api/qa", json=request).raise_for_status()
+    response = client.post(
+        "/api/qa",
+        headers={"X-HeartQA-Benchmark": "atlas"},
+        json=request,
+    ).raise_for_status()
     elapsed = round(1000 * (perf_counter() - start), 3)
     body = response.json()
     added = []

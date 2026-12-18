@@ -68,7 +68,11 @@ def one(client, case, arm, ids, budget):
         "limit": 4,
     }
     start = perf_counter()
-    body = client.post("/api/qa", json=payload).raise_for_status().json()
+    body = client.post(
+        "/api/qa",
+        headers={"X-HeartQA-Benchmark": "cardio"},
+        json=payload,
+    ).raise_for_status().json()
     elapsed = round(1000 * (perf_counter() - start), 3)
     grade = evaluate(case, body, ids)
     parts = body.get("subanswers") or [body]

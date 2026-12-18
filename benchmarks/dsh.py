@@ -59,7 +59,11 @@ def check(client, case, mode, reviewer):
     payload = {"question": case["question"], "mode": mode}
     if reviewer != "none":
         payload["reviewer"] = reviewer
-    body = client.post("/api/qa", json=payload).raise_for_status().json()
+    body = client.post(
+        "/api/qa",
+        headers={"X-HeartQA-Benchmark": "dsh"},
+        json=payload,
+    ).raise_for_status().json()
     elapsed = round((perf_counter() - start) * 1000, 2)
     parts = body.get("subanswers", [body])
     expected = case.get("expected", [])

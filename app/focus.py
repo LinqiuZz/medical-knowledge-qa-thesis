@@ -2,6 +2,9 @@
 
 import re
 
+from .terms import active_text
+
+FUNCTION_EVIDENCE = r"参与.{1,12}(?:防御|调节|形成)|帮助.{1,10}抵御"
 REFERENCE_RANGE = (
     r"参考(?:值|数值|范围|区间|上限|下限)|正常(?:值|数值|范围|区间|上限|下限|时限|时长)"
 )
@@ -11,6 +14,7 @@ ORIGIN_DATE = r"\d{3,4}年|\d{1,2}世纪"
 
 
 def focus(question):
+    question = active_text(question)
     if re.search(r"几个观察角度|电极.{0,3}(?:多少|几个)", question):
         return "definition", r"[一二三四五六七八九十百\d]+个?(?:电极|观察角度)"
     if re.search(r"从哪.{0,5}(?:到|开始)|到哪.{0,3}结束", question) and re.search(
@@ -35,7 +39,8 @@ def focus(question):
     ):
         return "definition", "起点|终点|开始|结束"
     if re.search(
-        r"起点(?:和|与|及|、)终点|起止(?:点|位置)|从哪(?:里)?(?:量)?到哪", question
+        r"起点(?:和|与|及|、)终点|起止(?:点|位置)|从哪(?:儿|里)?(?:算|量|开始|起)?到哪",
+        question,
     ):
         return "definition", r"(?:起点|开始).{0,30}(?:终点|结束)"
     if re.search(
@@ -56,13 +61,24 @@ def focus(question):
         return "comparison", r"较长|较短|时长|多久"
     if re.search(r"做什么用|有何用途|有什么用途", question):
         return "definition", r"信号|心率|心律|(?:记录|监测)心电活动"
+    if re.search(r"出错|错误|误判|自动心律名称|判读错误", question):
+        return "definition", r"出错|错误|误判|自动心律|判读|名称"
+    if re.search(
+        r"看啥的|干啥的|干嘛的|做啥的|做什么的|干什么的|有什么作用|有何作用|作用是什么|什么作用|"
+        r"有什么功能|功能是什么|负责什么|能看|可以看|能不能看|可观察|能观察|看什么|观察什么",
+        question,
+    ):
+        required = r"信号|心率|心律|心跳|节律|用途|观察|记录|测量|监测"
+        if re.search(r"作用|功能|负责|干嘛的|干啥的", question):
+            required = r"作用|功能|起搏|电脉冲|负责|用于|发出|承担|记录|观察|监测|" + FUNCTION_EVIDENCE
+        return "definition", required
     if re.search(
         r"信号|记录(?:的)?(?:是)?什么|观察什么|看(?:什么|啥)的?|(?:观察|了解|看).{0,4}(?:心率|心律|心跳节律)",
         question,
     ):
         return "definition", r"信号|心率|心律"
     if re.search(
-        r"反映|反应.{0,6}电活动|哪个部位|哪部分|心脏哪|说的是哪|对应(?:哪里|哪|心脏)|心房|心室",
+        r"反映|反应|哪个部位|哪部分|心脏哪|说的是哪|哪一块|哪块|哪儿|对应(?:哪里|哪|心脏)|心房|心室",
         question,
     ):
         return "definition", r"反映|心房|心室"
@@ -71,6 +87,7 @@ def focus(question):
 
 def requested_aspect(question):
     """Explicit dimensions requiring support beyond an entity or a definition."""
+    question = active_text(question)
     if "病因" in question:
         return r"病因"
     if re.search(
@@ -98,6 +115,8 @@ def requested_aspect(question):
 
 
 def requested_detail(text):
+    # A possessive in a setting is not part of the requested attribute.
+    text = re.sub(r"^(?:它|其)?所属的检查(?:中|里|内)(?:的)?", "", text)
     missing = re.search(
         r"重量|直径|发生率|占比|人数|防水等级|容量|保质期|蓝牙版本|屏幕尺寸|校验频率|存储格式|防尘级别",
         text,

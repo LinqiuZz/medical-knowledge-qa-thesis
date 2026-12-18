@@ -4,12 +4,12 @@ import itertools
 import re
 import unicodedata
 
-from .compound import REFERENCE, mentions
+from .compound import COMPARE, DISTRIBUTE, QUESTION_WORD, REFERENCE, mentions
 from .decision import detect_intent
 from .focus import focus
+from .terms import SPELLING_VARIANTS, alias_index
 
-# Only reviewed spelling variants can be rewritten without confirmation.
-VARIANTS = {"霍尔特": "Holter", "心电途": "心电图", "心电伪叉": "心电伪差"}
+CLAUSE = re.compile(r"[^,，]+")
 NEGATIVE = re.compile(
     r"排除|(?:先|暂时)?不(?:是问|要|用|需要|想|考虑|谈|问|讲|说|讨论|解释|看)|别(?:说|讲|问|提)|无需|撇开|没问"
 )
@@ -34,20 +34,107 @@ def excluded_entities(plan):
 
 def normalize(text, catalogue):
     text = unicodedata.normalize("NFKC", re.sub("[①-⑳]", " ", text))
-    aliases = {s for c in catalogue.values() for s in c["aliases"]}
-    for source, target in VARIANTS.items():
+    index = alias_index(catalogue)
+    aliases = index.spellings
+    for source, target in SPELLING_VARIANTS.items():
         if target in aliases and source not in aliases:
             text = text.replace(source, target)
+    # Canonicalize informal question endings once, before splitting and
+    # intent detection. Preserve the original input for safety screening.
+    for colloquial, canonical in (
+        ("是咋回事", "是什么意思"),
+        ("是查啥的", "是看啥的"),
+    ):
+        text = text.replace(colloquial, canonical)
     # Recover the shared noun before resolving ordered comparison references.
-    for alias in sorted(aliases, key=lambda s: (-len(s), s)):
-        if alias.endswith("心电图") and len(alias) > 3:
-            text = re.sub(
-                re.escape(alias[:-3])
-                + r"(?=(?:与|和|跟|、|比)(?:普通|静息|常规|动态)心电图)",
-                alias,
-                text,
-            )
+    if index.coordination:
+        text = index.coordination.sub(r"\g<a>心电图\g<join>\g<b>心电图", text)
     return text
+
+
+def _question_scope(text, spans):
+    """Keep a unique standalone ask, preserving the coordinates of every mention."""
+    if (
+        not spans
+        or COMPARE.search(text)
+        or DISTRIBUTE.search(text)
+        or POINTER.search(text)
+    ):
+        return None
+    clauses = list(CLAUSE.finditer(text))
+    if len(clauses) != 2:
+        return None
+    asks = [part for part in clauses if QUESTION_WORD.search(part[0])]
+    if len(asks) != 1:
+        return None
+    ask = asks[0]
+    other = clauses[1] if ask is clauses[0] else clauses[0]
+    local = [(a, b) for a, b, _ in spans if ask.start() <= a and b <= ask.end()]
+    if len(local) != 1 or text[ask.start() : local[0][0]].strip():
+        return None
+    if not QUESTION_WORD.search(text[local[0][1] : ask.end()]):
+        return None
+    # Never discard a conditional, a second request, a correction or a bare
+    # coordinated subject. Treat unknown qualifiers as constraints.
+    sibling = other[0].strip()
+    if any(
+        c in sibling
+        for c in (
+            "如果",
+            "假如",
+            "若",
+            "当",
+            "伴有",
+            "合并",
+            "条件",
+            "情况下",
+            "期间",
+            "之后",
+            "之前",
+            "患者",
+            "因为",
+            "导致",
+            "而是",
+            "请",
+            "分别",
+        )
+    ):
+        return None
+    has_topic = any(other.start() <= a and b <= other.end() for a, b, _ in spans)
+    negated = NEGATIVE.search(sibling) or sibling.startswith(
+        ("除去", "除了", "撇开", "抛开", "略过", "先放下")
+    )
+    discourse = any(
+        w in sibling
+        for w in (
+            "提到",
+            "看到",
+            "说到",
+            "知道",
+            "了解",
+            "背景",
+            "资料",
+            "文章",
+            "教材",
+            "学过",
+            "一旁",
+            "顺带",
+            "已有",
+            "刚才",
+            "讨论",
+            "谈到",
+            "说起",
+            "提及",
+            "提过",
+        )
+    )
+    if not (negated or discourse) or (
+        not negated and sibling.startswith(("想了解", "想知道", "还想", "需要", "再问"))
+    ):
+        return None
+    if not has_topic and not discourse:
+        return None
+    return ask.span(), other.span() if negated else None
 
 
 def scope(text, catalogue):
@@ -55,7 +142,7 @@ def scope(text, catalogue):
     cut = 0
     excluded = []
     stop = len(text)
-    for clause in re.finditer(r"[^,，]+", text):
+    for clause in CLAUSE.finditer(text):
         value = clause[0]
         if NEGATIVE.search(value):
             excluded.append(clause.span())
@@ -76,7 +163,21 @@ def scope(text, catalogue):
                 text[end:start],
             ):
                 cut = start
+    if scoped := _question_scope(text, spans):
+        (cut, stop), rejected = scoped
+        if rejected:
+            excluded.append(rejected)
     query = text[cut:stop].strip("，, ")
+    # In “X 不是 …，而是 …？” the rejected alternative is neither a
+    # separate question nor the subject of the positive clause.
+    correction = re.fullmatch(r"(.+?)不是([^,，]+)[,，]而是(.+)", text)
+    if (
+        correction
+        and QUESTION_WORD.search(correction[3])
+        and any(a == 0 and b == correction.end(1) for a, b, _ in spans)
+    ):
+        excluded.append(correction.span(2))
+        query = correction[1] + correction[3]
     roles = []
     intent = detect_intent(query)
     dimension, required = focus(query)
@@ -84,7 +185,7 @@ def scope(text, catalogue):
         intent = dimension
     for a, b, ident in spans:
         role = "comparison" if intent == "comparison" else "target"
-        if a < cut or a >= stop:
+        if a < cut or a >= stop or any(x <= a < y for x, y in excluded):
             role = "excluded" if any(x <= a < y for x, y in excluded) else "context"
         roles.append({"start": a, "end": b, "entity_id": ident, "role": role})
     pointer = POINTER.search(text)
@@ -113,7 +214,9 @@ def scope(text, catalogue):
     if not spans and intent == "definition":
         # One substitution is a prompt for confirmation, never an automatic correction.
         word = re.sub(r"^(?:请问|请解释|请介绍|什么是)", "", query)
-        word = re.split("是啥|是什么|指什么|的含义|什么意思|怎么理解", word)[0].strip()
+        word = re.split("是啥|是什么|指什么|的含义|的意思|什么意思|怎么理解", word)[
+            0
+        ].strip()
         if 3 <= len(word) <= 10:
             near = [
                 i
@@ -146,8 +249,15 @@ def follow(plan, parts, catalogue, evidence):
     text = plan["query"]
     explicit = plan["targets"]
     pointer = POINTER.search(text)
-    implicit = not explicit and re.search(
-        r"佩戴|检查时|检查当天|做这|该记录|分别(?:反映|代表)", text
+    continuation = (
+        not explicit
+        and text.startswith("并")
+        and QUESTION_WORD.search(text) is not None
+    )
+    implicit = (
+        continuation
+        or not explicit
+        and re.search(r"佩戴|检查时|检查当天|做这|该记录|分别(?:反映|代表)", text)
     )
     comparison = plan["intent"] == "comparison" and len(explicit) < 2
     if (
@@ -239,6 +349,8 @@ def follow(plan, parts, catalogue, evidence):
         plan["targets"] = list(dict.fromkeys([ref, *explicit]))
     elif not explicit:
         plan["targets"] = [ref]
+        if continuation:
+            plan["query"] = catalogue[ref]["name"] + text.removeprefix("并")
 
 
 def inferred_target(plan, evidence):

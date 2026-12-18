@@ -44,6 +44,7 @@ def benchmark(client, rounds=5, *, extra=False):
         r = (
             client.post(
                 "/api/qa",
+                headers={"X-HeartQA-Benchmark": "architecture"},
                 json={"question": case[1], "mode": mode, "candidate_limit": budget},
             )
             .raise_for_status()

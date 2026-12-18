@@ -3,12 +3,12 @@
 import json
 import os
 import re
-from time import perf_counter, sleep
+from time import perf_counter
 
 import httpx
 from fastapi import HTTPException
 
-from . import attachments, embeddings, store
+from . import attachments, embeddings, gateway, store
 from .decision import boundary
 
 MODEL = "Lingshu-32B"
@@ -20,27 +20,6 @@ def enabled():
 
 
 def tokens(content, instruction):
-    for attempt in range(2):
-        started = False
-        try:
-            for part in _tokens(content, instruction):
-                started = True
-                yield part
-            return
-        except (httpx.HTTPStatusError, httpx.ConnectError, httpx.ConnectTimeout) as exc:
-            if (
-                started
-                or attempt
-                or (
-                    isinstance(exc, httpx.HTTPStatusError)
-                    and exc.response.status_code not in {429, 502, 503, 504}
-                )
-            ):
-                raise
-            sleep(1)
-
-
-def _tokens(content, instruction):
     payload = {
         "model": MODEL,
         "stream": True,
@@ -53,34 +32,39 @@ def _tokens(content, instruction):
             {"role": "user", "content": content},
         ],
     }
-    with httpx.stream(
-        "POST",
+    yield from gateway.stream(
+        "lingshu",
         ENDPOINT,
+        _decode,
         json=payload,
         headers={
             "Authorization": "Bearer " + os.environ.get("LINGSHU_API_KEY", "").strip()
         },
-        timeout=httpx.Timeout(40, connect=6),
-    ) as response:
-        response.raise_for_status()
-        finished = False
-        for line in response.iter_lines():
-            if not line.startswith("data:"):
-                continue
-            data = line[5:].strip()
-            if data == "[DONE]":
-                if not finished:
-                    raise ValueError("incomplete stream")
-                return
-            for row in json.loads(data).get("choices", []):
-                token = row.get("delta", {}).get("content")
-                if token:
-                    if not isinstance(token, str) or finished:
-                        raise ValueError("invalid token")
-                    yield token
-                if row.get("finish_reason") is not None:
-                    finished = row["finish_reason"] == "stop"
-        raise ValueError("disconnected")
+    )
+
+
+def _decode(response, usage):
+    finished = False
+    for line in response.iter_lines():
+        if not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if data == "[DONE]":
+            if not finished:
+                raise ValueError("incomplete stream")
+            return
+        frame = json.loads(data)
+        if isinstance(frame.get("usage"), dict):
+            usage.update(frame["usage"])
+        for row in frame.get("choices", []):
+            token = row.get("delta", {}).get("content")
+            if token:
+                if not isinstance(token, str) or finished:
+                    raise ValueError("invalid token")
+                yield token
+            if row.get("finish_reason") is not None:
+                finished = row["finish_reason"] == "stop"
+    raise ValueError("disconnected")
 
 
 def check_sources(result):

@@ -144,6 +144,8 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
         return done(result.status, result.reason)
     ids, intent = result.ids, result.intent
     catalogue, evidence, paths = result.catalogue, result.evidence, result.paths
+    if result.endpoint:
+        trace["chain_endpoint"] = result.endpoint
     mode = trace["selected"]
     wanted = set(ids)
     question = norm(q.question)
