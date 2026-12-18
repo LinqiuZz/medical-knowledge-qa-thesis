@@ -23,11 +23,12 @@ from . import (
     observability,
     qa,
     references,
+    safety,
     semantic,
     store,
+    terms,
 )
-from .compound import RELATION, context_for, needs_previous, split_question
-from .decision import boundary
+from .compound import REFERENCE, RELATION, context_for, needs_previous, split_question
 from .graph import GraphUnavailable
 from .models import Question
 from .recall import Recall
@@ -53,6 +54,7 @@ class Services:
 class State(TypedDict, total=False):
     question: Question
     start: float
+    triage: object
     catalogue: dict
     units: list[str]
     ambiguous_units: list[int]
@@ -147,14 +149,46 @@ def _traced(name, function):
 
 def screen(s: State, runtime: Runtime[Services]):
     q = s["question"]
-    guard = boundary(q.question)
-    if guard and guard[0] in {"urgent", "clinical"}:
-        return {"response": qa._gap(*guard)}
-    return {}
+    triage_result = s.get("triage") or safety.ensure_triage(q)
+    if triage_result.terminal:
+        resp = qa._gap(triage_result.status, triage_result.message)
+        resp["trace"]["triage"] = triage_result.to_trace()
+        return {"triage": triage_result, "response": resp}
+    return {"triage": triage_result}
+
+
+_REF_OR_QUERY_CUE = re.compile(r"它|这个|那个|这些|那些|前者|后者|该|此|哪[个种两二2一]")
+
+
+def _unit_has_domain_or_ref(
+    unit: str, local_plan: dict, q: Question, catalogue: dict
+) -> bool:
+    if q.context_entity or q.reply_to or q.attachments:
+        return True
+    if (
+        local_plan.get("targets")
+        or local_plan.get("mentions")
+        or local_plan.get("candidates")
+        or terms.spans(unit, catalogue)
+    ):
+        return True
+    if (
+        entity_roles.REF.search(unit)
+        or REFERENCE.search(unit)
+        or _REF_OR_QUERY_CUE.search(unit)
+        or safety.has_domain_anchor(unit)
+    ):
+        return True
+    return False
 
 
 def plan(s: State, runtime: Runtime[Services]):
     q = s["question"]
+    triage_result = s.get("triage") or safety.ensure_triage(q)
+    if triage_result.terminal:
+        resp = qa._gap(triage_result.status, triage_result.message)
+        resp["trace"]["triage"] = triage_result.to_trace()
+        return {"triage": triage_result, "response": resp}
     with store.database() as db:
         catalogue = store.snapshot(db)[1]
     if q.context_entity and q.context_entity not in catalogue:
@@ -166,7 +200,34 @@ def plan(s: State, runtime: Runtime[Services]):
         return {
             "response": qa._gap("clarify", "一次最多可核对八个子问，请分两次提问。")
         }
-    plans, planner = jev.propose(q, units, catalogue, experiment.get())
+    local_plans = [entity_roles.scope(unit, catalogue) for unit in units]
+    unit_triages = [safety.triage(unit) for unit in units]
+    # Out-of-scope questions with no catalogue anchor, reference, or domain cue
+    # must never enter remote JEV planning or retrieval.
+    if all(
+        ut.terminal or not _unit_has_domain_or_ref(unit, lp, q, catalogue)
+        for unit, lp, ut in zip(units, local_plans, unit_triages, strict=True)
+    ):
+        oos = safety.TriageResult(
+            status="insufficient",
+            category="out_of_scope",
+            reason="out_of_scope_no_domain_anchor",
+            message=safety.DOMAIN_OOS_MESSAGE,
+            protected=True,
+            terminal=True,
+        )
+        resp = qa._gap("insufficient", oos.message)
+        resp["trace"]["triage"] = oos.to_trace()
+        return {"triage": oos, "response": resp}
+    in_scope_indices = [i for i, ut in enumerate(unit_triages) if not ut.terminal]
+    if len(in_scope_indices) == len(units):
+        plans, planner = jev.propose(q, units, catalogue, experiment.get())
+    else:
+        sub_units = [units[i] for i in in_scope_indices]
+        sub_plans, planner = jev.propose(q, sub_units, catalogue, experiment.get())
+        plans = list(local_plans)
+        for idx, sub_plan in zip(in_scope_indices, sub_plans, strict=True):
+            plans[idx] = sub_plan
     audit = {}
     if runtime.context.offline_plan is not None:
         plans = runtime.context.offline_plan(q, units, plans, catalogue, ambiguous_units)
@@ -315,6 +376,16 @@ def _prepare_unit(q, units, catalogue, plans, planner, ambiguous_units, index, p
         }
     )
     current._plan = role_plan
+    unit_triage = safety.triage(text)
+    if unit_triage.terminal:
+        gap = qa._gap(unit_triage.status, unit_triage.message)
+        gap["trace"]["triage"] = unit_triage.to_trace()
+        return {
+            "explicit": [],
+            "context_sources": [],
+            "current": current,
+            "result": gap,
+        }
     if role_plan.get("missing_context"):
         return {
             "explicit": [],
@@ -372,6 +443,11 @@ def _bind_subquestion(current, index):
 
 def _needs_retry(question, result):
     trace = result["trace"]
+    if (
+        result["status"] in {"urgent", "clinical"}
+        or trace.get("triage", {}).get("terminal")
+    ):
+        return False
     choice = trace["decision"]
     jev = choice.get("provider") == "jev"
     return (
@@ -737,12 +813,16 @@ class UnboundReference(ValueError):
 
 
 def answer(q, recall: Recall, observer=None, *, offline_plan=None):
+    triage_result = safety.ensure_triage(q)
     with model_budget.answer_ledger(q) as ledger:
-        if ledger is not None:
-            guard = boundary(q.question)
-            if guard and guard[0] in {"urgent", "clinical"}:
-                ledger.block("safety_blocked")
-                ledger.record_refusal("safety_blocked")
+        if ledger is not None and triage_result.terminal:
+            reason = (
+                "safety_blocked"
+                if triage_result.status in {"urgent", "clinical"}
+                else "request_ineligible"
+            )
+            ledger.block(reason)
+            ledger.record_refusal(reason)
         result = _answer(q, recall, observer, offline_plan=offline_plan)
         if ledger is not None:
             result["trace"]["model_budget"] = ledger.snapshot()
@@ -753,11 +833,11 @@ def answer(q, recall: Recall, observer=None, *, offline_plan=None):
 
 def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
     start = perf_counter()
-    guard = boundary(q.question)
+    triage_result = safety.ensure_triage(q)
     references = None
     attachment_meta = {}
     attachment_ms = None
-    if q.attachments and not guard:
+    if q.attachments and not triage_result.terminal:
         attachment_start = perf_counter()
         references, attachment_meta = attachments.references_report(
             q.attachments,
@@ -767,10 +847,11 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
         attachment_ms = round((perf_counter() - attachment_start) * 1000, 2)
     with tracing_context(enabled=False):
         state = WORKFLOW.invoke(
-            {"question": q, "start": start},
+            {"question": q, "start": start, "triage": triage_result},
             context=Services(recall, for_request(q.reviewer), observer, offline_plan),
             config={"recursion_limit": 48},
         )
+    effective_triage = state.get("triage") or triage_result
     result = state["response"]
     planner = state.get("planner", {})
     if planner.get("batched") and planner["reason"] not in {
@@ -786,7 +867,17 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
         and q.decision == "jev"
         and experiment.get() is None
     ):
-        audit = semantic.review(q, result)
+        if effective_triage.terminal:
+            audit = {
+                "schema": 1,
+                "status": "skipped",
+                "action": "keep",
+                "trigger": "safety_screen",
+                "calls": 0,
+                "elapsed_ms": 0.0,
+            }
+        else:
+            audit = semantic.review(q, result)
         result["trace"]["semantic_evidence"] = audit
         result["trace"].setdefault("retrieval_api_calls", {})["jev_evidence"] = audit["calls"]
     if audit := state.get("planning_audit"):
@@ -807,7 +898,7 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
                 "reason": type(exc).__name__,
                 "detail": str(exc)[:240],
             }
-    if references is not None:
+    if references is not None and not effective_triage.terminal:
         result["references"] = references
         result["trace"]["attachments"] = {
             "provided": len(set(q.attachments)),
@@ -822,16 +913,15 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
         elapsed_ms=round((perf_counter() - start) * 1000, 2),
     )
     if qa.subquestion_review_shadow_enabled():
-        if guard and guard[0] in {"urgent", "clinical"}:
-            # The screen node deliberately ends the graph before planning or
-            # retrieval.  The #11 shadow must not reopen the database after
-            # that short circuit just to project a placeholder review.
+        if effective_triage.terminal:
+            # The screen/plan safety boundary deliberately ended the graph before
+            # retrieval.  The #11 shadow must not reopen the database afterwards.
             result["trace"]["subquestion_review"] = {
                 "mode": "shadow",
                 "status": "skipped",
                 "stage": "safety",
                 "reason": "safety_screen",
-                "safety": guard[0],
+                "safety": effective_triage.status,
                 "applied": False,
                 "extra_requests": 0,
             }
@@ -851,4 +941,4 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
                     "reason": type(exc).__name__,
                     "detail": str(exc)[:240],
                 }
-    return result
+    return safety.validate_output(q, result, effective_triage)
