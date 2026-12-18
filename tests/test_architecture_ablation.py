@@ -797,13 +797,14 @@ def test_committed_round9_report_summary_recompute():
     assert provenance["artifacts"]["ablation-report.json"]["report_digest"] == report["report_digest"]
     assert provenance["artifacts"]["delivery-summary.json"]["summary_digest"] == summary["summary_digest"]
     for name, metadata in provenance["artifacts"].items():
-        payload = (results / name).read_bytes()
+        payload = (results / name).read_bytes().replace(b"\r\n", b"\n")
         assert metadata["bytes"] == len(payload)
         assert metadata["sha256"] == hashlib.sha256(payload).hexdigest()
     for name, metadata in provenance["inputs"].items():
-        payload = (results.parents[2] / metadata["path"]).read_bytes()
+        payload = (results.parents[2] / metadata["path"]).read_bytes().replace(b"\r\n", b"\n")
         assert metadata["bytes"] == len(payload)
         assert metadata["sha256"] == hashlib.sha256(payload).hexdigest()
+    assert provenance["hashing"]["normalization"].startswith("LF")
     assert provenance["repository_state"]["merged_main_commit"] == "41180af528a327a76cf05a875554093a39d25674"
     assert provenance["repository_state"]["merged_main_tree"] == "6211aa3e5c18595cba928c949b4d5d40b0e70a78"
     assert provenance["inputs"]["deliveries"]["summary_digest"] == summary["summary_digest"]

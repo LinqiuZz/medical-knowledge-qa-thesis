@@ -21,18 +21,18 @@
   },
   "artifacts": {
     "ablation-report.json": {
-      "bytes": 5679,
-      "sha256": "e074ab6336d57a391074b0b52616e1fb223c374235dae9438074f5c9e18cc899",
+      "bytes": 5423,
+      "sha256": "a14e49317fa9c5e667f10c2a13b55ea0a0ba571f8dbf1916e41b7ffc03ef5fad",
       "report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7"
     },
     "delivery-summary.json": {
-      "bytes": 6825,
-      "sha256": "aa3b192b9c09892fe944849141caf2fd612835f1a4f719f29aa29ec84af02dcb",
+      "bytes": 6715,
+      "sha256": "48c810e4ac8474184dde0cdd8f3fdf7e678df1534a6fe5a147a254341a08ff4f",
       "summary_digest": "29d7e9c579b4e0778c85e3bfd739f4402197ba04f74f559f9f5ee1031471db63"
     },
     "timings.json": {
-      "bytes": 1681,
-      "sha256": "df622751263e0bd8ee2af1473e31ed60a926882347adeda989ffc1343b8d2384"
+      "bytes": 1619,
+      "sha256": "8238598bcaa2c35bd5d6df59ba37922101ed843aa05aa35702ab6a78e28f093a"
     },
     "report.md": {
       "bytes": 7348,
@@ -49,7 +49,7 @@
     "python_version": "3.12.7",
     "platform": "Windows-11-10.0.26200-SP0",
     "unit": "ms",
-    "timings_json_sha256": "df622751263e0bd8ee2af1473e31ed60a926882347adeda989ffc1343b8d2384"
+    "timings_json_sha256": "8238598bcaa2c35bd5d6df59ba37922101ed843aa05aa35702ab6a78e28f093a"
   },
   "reproduce": "from benchmarks.architecture_ablation import load_fixture, verify_report; import json; r=json.load(open('benchmarks/results/architecture-ablation-public-20261218/ablation-report.json',encoding='utf-8')); assert verify_report(r, load_fixture()); print(r['report_digest'])",
   "notes": [
@@ -63,5 +63,10 @@
     "merged_main_tree": "6211aa3e5c18595cba928c949b4d5d40b0e70a78",
     "followup_pr": 31,
     "note": "Report was produced before PR #24 merged; merged main carries the Round 9 report tree. Round 13 only refreshed the delivery summary text/digest and this provenance, not the sealed ablation report."
+  },
+  "hashing": {
+    "encoding": "UTF-8",
+    "normalization": "LF: CRLF is converted to LF before bytes and sha256; digest fields use canonical JSON and do not depend on checkout line endings.",
+    "canonical_artifact_sha256": true
   }
 }
