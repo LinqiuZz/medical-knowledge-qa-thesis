@@ -163,3 +163,5 @@ GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1]
 更新：Round 17（code `4806db4`）#14 留出预登记只有 `status=executed` 才可标 holdout；新增 `validate_holdout_result_review` 绑定 registration/executed_at/report_digest/独立 reviewer/四项检查/自摘要。test_architecture_ablation.py 48→63（15条回归），15文件462，全量989 passed/25 skipped（122.52s）。无真实 executed 登记或独立 review，不能关闭 #14。
 
 更新：Round 18（code `ec95051`）#11 修带符号数字 hard-limit：`-5`/U+2212 `−5` 不再因为 `_NUMBER` 丢掉符号而与摘要 `5` 等价通过；`5-7` 范围仍拆为 5 和 7。test_subquestion_review.py 59→68（9条回归），#11 合计79，15文件471，全量998 passed/25 skipped（99.38s）。无关票行为变化；仍无 on/enforce，不能关闭 #11。
+
+更新：Round 19（code `b23bacd`）#11 路径支撑 hard-limit 门：无 required_paths 的 optional 边只保留通过 published/revision/排除检查的候选；required 边也尊重显式 excluded_entities，同时保留合法中间实体。test_subquestion_review.py 68→71（3条回归），#11 共82，15文件474，全量 1001 passed, 25 skipped（99.42s）。#11 delivery tests 79→82，summary_digest c98129c7…；仍无 on/enforce，不能关闭 #11。
