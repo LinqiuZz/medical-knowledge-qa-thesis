@@ -91,7 +91,7 @@ def active(con, source):
     return row["id"] if row else None
 
 
-def create(con, article, base, actor, *, _import_seed=False):
+def create(con, article, base, actor, *, _import_seed=False, _rid=None):
     if not _import_seed and re.fullmatch(r"hpo_\d{7}", article.source):
         original = con.execute(
             "SELECT article FROM revision WHERE source=? AND version=1",
@@ -105,7 +105,9 @@ def create(con, article, base, actor, *, _import_seed=False):
         "SELECT coalesce(max(version),0)+1 FROM revision WHERE source=?",
         (article.source,),
     ).fetchone()[0]
-    rid = uuid.uuid4().hex
+    if _rid is not None and (not isinstance(_rid, str) or not _rid.strip()):
+        raise ValueError("staged revision id must be a non-empty string")
+    rid = _rid if _rid is not None else uuid.uuid4().hex
     con.execute(
         "INSERT INTO revision(id,source,version,base,article,state) VALUES(?,?,?,?,?,'draft')",
         (rid, article.source, version, base, article.model_dump_json()),

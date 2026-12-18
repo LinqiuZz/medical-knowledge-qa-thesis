@@ -1,16 +1,78 @@
-"""Stage immutable revisions outside SQLite's writer transaction."""
+"""Unified publication coordinator for single-revision and batch changes.
+
+Every state transition (single publish, batch contract import, withdraw and
+rollback) shares the same process mutex, pre-change SQLite backup, staged graph
+projection before SQLite visibility switch, optimistic head verification and
+isolated asynchronous vector refresh.
+"""
 
 from threading import Lock
+from uuid import uuid4
 
 from fastapi import HTTPException
 
-from . import backup, store
+from . import backup, embeddings, source_contract, store
+from .graph import GraphUnavailable, KnowledgeGraph
 
 _changes = Lock()
 
 
 def _heads(db):
     return {r[0] for r in db.execute("SELECT id FROM revision WHERE state='published'")}
+
+
+def _can_verify_graph_revisions(graph) -> bool:
+    if not hasattr(graph, "synced_revisions"):
+        return False
+    is_default = (
+        getattr(type(graph), "synced_revisions", None)
+        is KnowledgeGraph.synced_revisions
+        and "synced_revisions" not in getattr(graph, "__dict__", {})
+    )
+    if not is_default:
+        return True
+    return hasattr(getattr(graph, "driver", None), "session")
+
+
+def _stage_graph(graph, staged, *, expected_active=None):
+    """Materialize revisions in Neo4j before SQLite exposes them to readers.
+
+    When ``expected_active`` (the full post-switch active ``{rid: Article}``
+    map) is provided and the graph supports ``synced_revisions``, any previously
+    published revisions missing from Neo4j (e.g. after a startup outage) are
+    backfilled in the same stage before switching SQLite visibility.
+    """
+    if not staged or graph is None or not getattr(graph, "driver", None):
+        return
+    to_sync = dict(staged)
+    target_ids = list(expected_active) if expected_active else list(staged)
+    if _can_verify_graph_revisions(graph) and expected_active:
+        already = set(graph.synced_revisions(target_ids))
+        for rid, article in expected_active.items():
+            if rid not in already:
+                to_sync[rid] = article
+    graph.sync(to_sync)
+    if _can_verify_graph_revisions(graph):
+        synced = set(graph.synced_revisions(target_ids))
+        missing = sorted(set(target_ids) - synced)
+        if missing:
+            raise GraphUnavailable("图谱同步后缺少目标资料版本：" + ",".join(missing))
+
+
+def trigger_refresh(jobs, actor="system") -> str:
+    """Queue asynchronous vector refresh without masking a committed switch."""
+    if jobs is None:
+        return "skipped"
+    try:
+        jobs.refresh()
+    except Exception as exc:  # noqa: BLE001 - isolate post-commit refresh failure
+        try:
+            with store.database(True) as db:
+                store.log(db, actor, "vector_refresh_failed", type(exc).__name__)
+        except Exception:  # noqa: BLE001 - best-effort audit recording
+            pass
+        return "failed"
+    return "queued" if embeddings.enabled() else "disabled"
 
 
 def publish(rid, actor, graph):
@@ -20,13 +82,12 @@ def publish(rid, actor, graph):
             if row["state"] == "published":
                 return False
             articles = store.published(db)
-            others = store.catalogue(
-                {k: a for k, a in articles.items() if a.source != row["source"]}
-            )
+            retained = {k: a for k, a in articles.items() if a.source != row["source"]}
+            others = store.catalogue(retained)
             _, _, article = store.validate_publication(db, rid, others)
+            expected_active = {**retained, rid: article}
         backup.snapshot()
-        if graph.driver:
-            graph.sync({rid: article})
+        _stage_graph(graph, {rid: article}, expected_active=expected_active)
         # Graph reads are restricted to published revision IDs. A failed recheck
         # can leave a staged graph revision, but cannot expose its passages.
         with store.database(True) as db:
@@ -37,6 +98,76 @@ def publish(rid, actor, graph):
                 raise HTTPException(409, "发布内容或知识库已变化，请刷新后重试")
             store.publish(db, rid, actor, _seed_catalogue=others)
         return True
+
+
+def publish_batch(articles, actor, graph, *, jobs=None):
+    """Coordinate contracted batch publication with backup, graph sync and atomicity."""
+    items = list(articles)
+    with _changes:
+        with store.database() as db:
+            active_articles = store.published(db)
+            heads = set(active_articles)
+            before_publication = source_contract.library_digest(active_articles)
+            plan = source_contract.preflight_batch(db, items)
+            if not plan.accepted:
+                if plan.rejected:
+                    with store.database(True) as wdb:
+                        summary = ",".join(
+                            f"{src}:{'+'.join(reasons)}"
+                            for src, reasons in sorted(plan.rejected.items())
+                        )
+                        store.log(wdb, actor, "batch_publish_rejected", summary[:240])
+                return {
+                    "batch_id": None,
+                    "created": [],
+                    "skipped": dict(plan.skipped),
+                    "rejected": {k: list(v) for k, v in plan.rejected.items()},
+                    "publication_before": before_publication,
+                    "publication": before_publication,
+                    "vector_refresh": "skipped",
+                }
+            staged_rids = {article.source: uuid4().hex for article in plan.accepted}
+            staged_articles = {
+                staged_rids[article.source]: article for article in plan.accepted
+            }
+            replaced_sources = {article.source for article in plan.accepted}
+            retained = {
+                k: a
+                for k, a in active_articles.items()
+                if a.source not in replaced_sources
+            }
+            expected_active = {**retained, **staged_articles}
+        backup.snapshot()
+        _stage_graph(graph, staged_articles, expected_active=expected_active)
+        batch_id = uuid4().hex
+        with store.database(True) as db:
+            if _heads(db) != heads:
+                raise HTTPException(409, "发布内容或知识库已变化，请刷新后重试")
+            recheck = source_contract.preflight_batch(db, items)
+            if [a.source for a in recheck.accepted] != [
+                a.source for a in plan.accepted
+            ] or any(
+                source_contract.article_digest(a) != source_contract.article_digest(b)
+                for a, b in zip(recheck.accepted, plan.accepted)
+            ):
+                raise HTTPException(409, "来源契约审核状态已变化，请刷新后重试")
+            result = source_contract.apply_batch(
+                db, items, actor, _staged_rids=staged_rids, _plan=recheck
+            )
+            store.log(
+                db, actor, "batch_publish", f"{batch_id}:{','.join(result['created'])}"
+            )
+            after_publication = source_contract.publication_digest(db)
+    vector_refresh = trigger_refresh(jobs, actor)
+    return {
+        "batch_id": batch_id,
+        "created": result["created"],
+        "skipped": dict(result["skipped"]),
+        "rejected": {k: list(v) for k, v in result["rejected"].items()},
+        "publication_before": before_publication,
+        "publication": after_publication,
+        "vector_refresh": vector_refresh,
+    }
 
 
 def withdraw(rid, actor):
@@ -68,11 +199,13 @@ def rollback(rid, actor, graph):
             row = store.info(db, rid)
             if row["state"] == "published":
                 return False
+            articles = store.published(db)
+            retained = {k: a for k, a in articles.items() if a.source != row["source"]}
             _, article = store.validate_reinstatement(db, rid)
-            heads = _heads(db)
+            heads = set(articles)
+            expected_active = {**retained, rid: article}
         backup.snapshot()
-        if graph.driver:
-            graph.sync({rid: article})
+        _stage_graph(graph, {rid: article}, expected_active=expected_active)
         with store.database(True) as db:
             current = store.info(db, rid)
             if current["state"] == "published":
