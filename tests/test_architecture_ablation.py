@@ -969,7 +969,7 @@ def test_committed_round9_report_summary_recompute():
 
     summary = json.loads((results / "delivery-summary.json").read_text(encoding="utf-8"))
     assert summary == ab.summarize_deliveries(ab.load_deliveries())
-    assert summary["summary_digest"] == "dced8299b00bb0c59357840d044fd9b757489e7fe7c67de3782759e39156d2fa"
+    assert summary["summary_digest"] == "c61ce16aeb5c630c1c2cc4fe524b25221fb32ca6a8861709b803dd47672b4056"
     assert "qualification_replay.py" in summary["issues"][2]["delivery_version"]
     assert "lost_coverage" in summary["issues"][2]["delivery_version"]
     assert "9facd79a206a0e25c7e755571506f87ae6bf9c55122952239ec8b774d3360942" in summary["issues"][2]["delivery_version"]
@@ -978,6 +978,8 @@ def test_committed_round9_report_summary_recompute():
     assert "Round 27" in summary["issues"][2]["delivery_version"]
     assert "tests 90." in summary["issues"][2]["delivery_version"]
     assert "Round 15" in summary["issues"][3]["delivery_version"]
+    assert "Round 29" in summary["issues"][3]["delivery_version"]
+    assert "tests 39." in summary["issues"][3]["delivery_version"]
     assert "未做真实长流验证" in summary["issues"][3]["unverified"][0]
     assert "Round 18" in summary["issues"][5]["delivery_version"]
     assert "Round 19" in summary["issues"][5]["delivery_version"]
@@ -1010,3 +1012,4 @@ def test_committed_round9_report_summary_recompute():
     assert provenance["inputs"]["deliveries"]["summary_digest"] == summary["summary_digest"]
     assert provenance["supersedes"]["round24_delivery_summary_digest"] == "44b12fe70f5c483495ab4b4b2b1c9bece6afa6a5699d992ffae7d95d23940871"
     assert provenance["supersedes"]["round26_delivery_summary_digest"] == "85fa676fa6cfcd25705b3f42b0de8da97f2c01269909a53bb99f543795fdad84"
+    assert provenance["supersedes"]["round27_delivery_summary_digest"] == "dced8299b00bb0c59357840d044fd9b757489e7fe7c67de3782759e39156d2fa"

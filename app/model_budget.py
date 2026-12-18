@@ -714,20 +714,24 @@ class Ledger:
                 raise ModelCallStopped("deadline_exceeded")
             return remaining
 
-    def check_stream_deadline(self) -> None:
-        """Stop a live stream when its total wall-clock deadline has expired.
+    def check_deadline(self) -> None:
+        """Stop when the total wall-clock deadline has expired.
 
-        A per-read timeout is not a total deadline.  Check this at every token
-        boundary (and again before recording success); do not classify the
-        expiry through the generic HTTP exception path.  This method does not
-        consult general halt/cooldown state: another caller's halt retains its
-        own admission-time policy.
+        A per-read timeout is not a total deadline.  Check this after a
+        buffered response arrives and at every live-stream token boundary
+        (also before recording success).  This method does not consult general
+        halt/cooldown state: another caller's halt retains its own
+        admission-time policy.
         """
         if self.deadline is None:
             return
         with self._lock:
             if self.clock() >= self.deadline:
                 raise ModelCallStopped("deadline_exceeded")
+
+    def check_stream_deadline(self) -> None:
+        """Backward-compatible name for the streaming deadline check."""
+        self.check_deadline()
 
     def attempt_started(self, admission: Admission) -> int:
         """Record one real transport attempt; return its one-based attempt no."""

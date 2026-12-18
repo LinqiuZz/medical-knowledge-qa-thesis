@@ -779,6 +779,84 @@ def test_post_expired_after_slot_wait_aborts_without_a_transport_attempt(monkeyp
     assert gateway.transport.report()["providers"]["qwen"].get("attempts", 0) == 0
 
 
+def test_post_rechecks_deadline_after_response_before_success():
+    now = [100.0]
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        now[0] = 106.0
+        return httpx.Response(200, json={"answer": "ok"})
+
+    ledger = Ledger(
+        deadline=105.0,
+        clock=lambda: now[0],
+        max_attempts=1,
+        question="question-1",
+        user="user-1",
+    )
+    with ledger_scope(ledger):
+        with pytest.raises(ModelCallStopped) as caught:
+            gateway.post("qwen", URL, client=_client(handler), json=payload())
+        assert caught.value.reason == "deadline_exceeded"
+        assert ledger.halted_by == "deadline_exceeded"
+        assert ledger.snapshot()["stop_counts"] == {}
+        with pytest.raises(ModelCallStopped) as again:
+            gateway.post("qwen", URL, client=_client(handler), json=payload())
+        assert again.value.reason == "deadline_exceeded"
+        snap = ledger.snapshot()
+    assert len(calls) == 1
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {"deadline_exceeded": 1}
+    assert reconcile(snap) == snap["counts"]
+    transport = gateway.transport.report()["providers"]["qwen"]
+    assert transport["attempts"] == 1
+    assert transport.get("completed", 0) == 0 and transport["failed"] == 1
+
+
+def test_post_rechecks_deadline_after_json_before_success():
+    now = [100.0]
+
+    class SlowJSONResponse(httpx.Response):
+        def json(self):
+            now[0] = 105.0
+            return super().json()
+
+    ledger = Ledger(
+        deadline=105.0,
+        clock=lambda: now[0],
+        max_attempts=1,
+        question="question-1",
+        user="user-1",
+    )
+    with ledger_scope(ledger):
+        with pytest.raises(ModelCallStopped) as caught:
+            gateway.post(
+                "qwen",
+                URL,
+                client=_client(lambda request: SlowJSONResponse(200, json={"answer": "ok"})),
+                json=payload(),
+            )
+        assert caught.value.reason == "deadline_exceeded"
+        snap = ledger.snapshot()
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert reconcile(snap) == snap["counts"]
+
+
 def test_workflow_binds_subquestion_identity_to_ledger_cache(monkeypatch):
     calls = []
 

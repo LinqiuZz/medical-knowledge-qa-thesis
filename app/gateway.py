@@ -242,6 +242,10 @@ def post(provider, url, *, client=None, timeout=None, **options):
                     response = (client or httpx).post(url, **options)
                     response.raise_for_status()
                     body = response.json()
+                    # A buffered response can arrive successfully after the
+                    # total wall-clock deadline.  Per-read httpx timeouts do
+                    # not bound the whole call; do not record it as a success.
+                    ledger.check_deadline()
                     if isinstance(body, dict) and isinstance(body.get("usage"), dict):
                         usage.update(body["usage"])
                     ledger.attempt_succeeded(admission, body, usage)
@@ -328,11 +332,11 @@ def _stream_with_ledger(ledger, provider, url, decode, options):
                     with httpx.stream("POST", url, **options) as response:
                         response.raise_for_status()
                         for token in decode(response, usage):
-                            ledger.check_stream_deadline()
+                            ledger.check_deadline()
                             collected.append(token)
                             emitted = True
                             yield token
-                        ledger.check_stream_deadline()
+                        ledger.check_deadline()
                 ledger.attempt_succeeded(admission, collected, usage)
                 recorded = True
                 return
