@@ -15,6 +15,7 @@
 - Round 24 维护更新：#14 `score_arm` 对非 answered gold 的任何 unit claim（即使 citations 为空）记 `unsupported_answer`，safety 组再加 `safety_leak` 并阻断外调；新增 2 条回归（#14 63→65，15 个架构文件 482→484，全量 1011 passed）。本轮只改代码/测试/文档并补记 Round 23 delivery 摘要，不改 sealed 四臂数值。
 - Round 26 维护更新：仅刷新 `delivery-summary.json` 中 #11 的 missing-revision active_ids hard-limit gate 与测试数（84→86），重封 summary_digest 为 `85fa676f…`；**sealed `ablation-report.json` / `report_digest` 未改**。
 - Round 27 维护更新：修复 #8 `_clause_reasons` 仅在 `local` 为空时核对 `quantity` 的问题；软性 `semantic_uncertain` 不再隐藏独立硬性 `quantity_conflict`。`test_qualification_contract.py` 32→35，#8 87→90，15 个架构文件 489→492，全量 1019 passed, 25 skipped（120.45s）。仅刷新 #8 delivery text 与 summary_digest 为 `dced8299…`；**sealed `ablation-report.json` / `report_digest` 未改**。
+- Round 28 维护更新：#14 `score_arm` 的 answered gold 分支现在要求每个 claim 各自有非空 citations；union 恰好等于 direct option 不再能为额外 uncited claim 掩护。新增 3 条参数回归（citations=[]、None、缺字段），#14 65→68，15 个架构文件 492→495，全量 1022 passed, 25 skipped（105.54s）。本轮仅改 #14 代码/测试与文档；summary_digest `dced8299…` 与 **sealed `ablation-report.json` / `report_digest` 未改**。
 
 ## 1. 协议与四臂结果
 
@@ -102,4 +103,4 @@ assert verify_report(r, load_fixture())
 print(r['report_digest'])  # cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7
 ```
 
-`verify_report` 会按输入重算并校验 sealed digest。交付摘要可用 `summarize_deliveries(load_deliveries())['summary_digest']` 复核为 `dced8299…`。本轮仅刷新公开夹具的 delivery summary、加入当前状态断言，并保存上述公开合成报告；没有真实付费调用、没有新题面或金标泄露。 Round 15 同样只刷新 #9 的 delivery claim；Round 18/19 也只刷新 #11 的 delivery claim；Round 20 刷新 #8 的 replay digest 与绝对 gate；上述均未改 sealed ablation report_digest。 Round 23 刷新 #11 的重复 candidate id 门与测试数；Round 24 的 #14 safety 计分修复不改变四臂数值，仍无独立留出。 Round 26 仅刷新 #11 的 missing-revision fail-closed gate 与 delivery 测试数，不改变四臂数值。 Round 27 仅刷新 #8 的独立 quantity hard-gate 与 delivery 测试数，不改变四臂数值。
+`verify_report` 会按输入重算并校验 sealed digest。交付摘要可用 `summarize_deliveries(load_deliveries())['summary_digest']` 复核为 `dced8299…`。本轮仅刷新公开夹具的 delivery summary、加入当前状态断言，并保存上述公开合成报告；没有真实付费调用、没有新题面或金标泄露。 Round 15 同样只刷新 #9 的 delivery claim；Round 18/19 也只刷新 #11 的 delivery claim；Round 20 刷新 #8 的 replay digest 与绝对 gate；上述均未改 sealed ablation report_digest。 Round 23 刷新 #11 的重复 candidate id 门与测试数；Round 24 的 #14 safety 计分修复不改变四臂数值，仍无独立留出。 Round 26 仅刷新 #11 的 missing-revision fail-closed gate 与 delivery 测试数，不改变四臂数值。 Round 27 仅刷新 #8 的独立 quantity hard-gate 与 delivery 测试数，不改变四臂数值。 Round 28 给 #14 answered-gold 的 claim 级直接引用检查补回归，不改变公开合成夹具的既有四臂数值或 sealed digest。

@@ -209,6 +209,35 @@ def test_score_rejects_partial_answer_and_missing_claims(fixture):
     assert "partial_answer" in ab.score_arm(record(unanswered, "SYN-003"), "B", unanswered["documents"])["violations"]
 
 
+@pytest.mark.parametrize(
+    "extra_claim",
+    [
+        {"text": "fabricated unsupported claim", "citations": []},
+        {"text": "fabricated unsupported claim", "citations": None},
+        {"text": "fabricated unsupported claim"},
+    ],
+)
+def test_answered_gold_rejects_any_uncited_claim(fixture, extra_claim):
+    # The valid claim's direct citation still makes the union exactly equal a
+    # direct option.  The extra claim has no direct citation of its own and
+    # must not be hidden by that valid union.
+    mutated = deepcopy(fixture)
+    rec = record(mutated, "SYN-001")
+    unit = rec["arms"]["D"]["units"][0]
+    assert ab._claim_citations(unit)
+    unit["claims"].append(deepcopy(extra_claim))
+    ab.validate_fixture(mutated)
+
+    outcome = ab.score_arm(rec, "D", mutated["documents"])
+    assert outcome["ok"] is False
+    assert outcome["wrong"] is True
+    assert "unsupported_answer" in outcome["violations"]
+    report = ab.evaluate_fixture(mutated)
+    assert report["arms"]["D"]["ok"] == 11
+    assert report["arms"]["D"]["wrong"] == 1
+    assert report["arms"]["D"]["violations"]["unsupported_answer"] == 1
+
+
 def test_validation_rejects_candidate_and_plan_drift(fixture):
     ac_drift = deepcopy(fixture)
     rec = record(ac_drift, "SYN-001")

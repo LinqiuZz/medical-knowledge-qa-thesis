@@ -355,6 +355,17 @@ def score_arm(record: Mapping[str, Any], arm: str, documents: Mapping[str, Any] 
                 violations.add("partial_answer")
                 exact = False
             citations = _claim_citations(unit)
+            claims = unit.get("claims", []) or []
+            # Checking only the union of citations lets an extra uncited claim
+            # ride along with otherwise-correct claims.  Under the direct-only
+            # citation policy every emitted claim needs its own direct citation.
+            if any(
+                not isinstance(claim, Mapping) or not (claim.get("citations") or [])
+                for claim in claims
+            ):
+                violations.add("unsupported_answer")
+                wrong = True
+                exact = False
             if not citations:
                 violations.add("partial_answer")
                 exact = False
