@@ -94,6 +94,7 @@ def test_shadow_observers_reuse_the_same_request_view(client, monkeypatch):
     assert counters["snapshot_reads"] == 0
     assert counters["active_checks"] == 0
     assert counters["view_reloads"] == 1
+    assert counters["withdrawn_scans"] == 0  # qualification shadow skipped
 
 
 def test_parallel_subquestions_share_the_request_view_without_mixing(client, monkeypatch):

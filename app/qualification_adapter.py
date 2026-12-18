@@ -210,7 +210,7 @@ def shadow_record(
     catalogue: Mapping[str, Mapping[str, Any]],
     evidence: Mapping[str, Mapping[str, Any]],
     budget: int | None = None,
-    withdrawn: frozenset[str] | None = None,
+    withdrawn: frozenset[str] | None | Any = None,
 ) -> dict[str, Any]:
     """Run qualify once for diagnostics and return a JSON-safe trace record.
 
@@ -221,6 +221,8 @@ def shadow_record(
     subquestion = subquestion_from_query(query, question)
     if subquestion is None:
         return {"status": "skipped", "reason": "unsupported_query_plan"}
+    if callable(withdrawn):
+        withdrawn = withdrawn()
     snapshot = published_snapshot(
         connection, articles, catalogue, evidence, withdrawn=withdrawn
     )

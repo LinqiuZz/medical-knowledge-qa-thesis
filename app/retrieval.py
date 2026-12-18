@@ -112,7 +112,7 @@ def retrieve(q, recall, trace):
                     catalogue=catalogue,
                     evidence=evidence,
                     budget=budget,
-                    withdrawn=store.request_withdrawn_ids(),
+                    withdrawn=store.request_withdrawn_ids,
                 )
         except Exception as error:
             # A diagnostic must never affect the legacy answer path.
