@@ -14,7 +14,7 @@
 | `.venv\Scripts\python.exe -m pytest -q`（Round 8 #29/#30，无临时输入） | **937 passed, 25 skipped in 98.46s** |
 | Round 8，带 4 份临时本机输入（跑后已删） | **939 passed, 23 skipped in 102.01s** |
 | `HEARTQA_MODEL_LEDGER=1` 全量（Round 8，带临时输入） | **939 passed, 23 skipped in 102.28s** |
-| 当前 14 个架构升级测试文件 `--collect-only -q` | **410 tests collected**（含 #6 9 条；独立审查修复新增 9 条，混合排除严格性修复新增 2 条；`0ff5adf` 补强同一合同回归断言，不增条数；Round 4 #12 新增 1 条 Trial 召回账本回归；Round 5 #12 新增 3 条 fusion 贡献 ids/最终顺序回归；Round 6 #12 新增 6 条快照图谱回归；Round 7 #9 新增 4 条流式异常覆盖） |
+| 当前 15 个架构升级测试文件 `--collect-only -q` | **445 tests collected**（Round 15 后：#6 9；#7 66；#8 27+38+13；#9 37；#10 56；#11 70；#12 68；#13 13；#14 48） |
 | 干净 `origin/main` worktree（不复制 `runtime/`）全量（既有基线，本轮未重跑） | **890 passed, 25 skipped in 89.20s** |
 
 Round 6 #12 本地快照图谱臂（`ab3b9d9`）后，全量无临时输入为 **911 passed, 25 skipped**（89.58s）；恢复 4 份临时本机输入（v3 题集、manifest、old19-recheck、归档 DB）后默认 **913 passed, 23 skipped**（108.08s），`HEARTQA_MODEL_LEDGER=1` 同条件 **913 passed, 23 skipped**（108.56s）；四份输入跑后已删。23 条 skip 均为条件项：Neo4j 未启动 21 条、`onnx` 未安装 1 条、本机 E2.1-R2 runtime 材料缺失 1 条。14 个架构升级测试文件收集 **384** 条（Round 5 的 378 加本轮 6 条）；`test_multihop_ablation.py` 46 条（无输入 44 passed / 2 skipped，补入本机输入后 46 passed）。上一轮 906 passed / 24 skipped 是 378 条集合加 3 份临时输入的结果，不能直接与本轮相减。本轮未重跑原 `origin/main` 的 890 条基线或 100 题全量 v3/old19 回归；四臂只覆盖 25 条 v3 链题，图谱臂是本地快照复算。 Round 8 复核确认该报告旧时延列失效（不得乘 1000），已由 [时延更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md) 取代；非时延字段逐题不变。
@@ -109,6 +109,14 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 - 已更新 `request_input` docstring 与留出协议 §3/§6/状态，注明这是当前实现限制，未来真实外调必须扩展请求信封与预注册并重做验证；当前登记门只校验声明字段，不能证明未来请求实际携带身份。
 - 在既有 `test_four_arm_inputs_and_only_identical_requests_are_deduped` 补字段集断言（无新测试函数）：planning 恰为6个 base 键，evidence 恰为 base+`plan_digest`+`candidates`，全部请求无 `user_identity/subquestion_id/model_version`。函数数仍48，15 文件442 条，全量 **969 passed, 25 skipped**（118.65s）。仍无真实 holdout，不能关闭 #14。
 
+## Round 15 #9 流式总 deadline 执行（code `82481ea`，3 条新回归）
+
+- 缺口：`HEARTQA_MODEL_DEADLINE_MS` 原先只在发送前检查，httpx 的每次读超时并不是整题总期限；逐 token 及时到达的流可以越过 ledger deadline，最终还被记为成功。
+- 实现：Ledger 新增 `check_stream_deadline()`，读取可注入 clock；`gateway._stream_with_ledger` 在每枚 decoded token 进入 `collected`/`yield` 前检查，并在循环结束后、`attempt_succeeded` 前再查一次。到期 `ModelCallStopped("deadline_exceeded")` 经 `attempt_failed` 记 `deadline_exceeded`/`stop`（`classify_exception` 特判，不再被 HTTPError 分支归为 http_error/degrade），置 halted_by、不重试、不记成功；之后的 admission 拒绝计入 stop_counts。Lingshu fallback trace 的 `answer_error` 也改为显示 `deadline_exceeded`，不再泛化成 connection；未启用 ledger 的路径不变。
+- 验证：`test_model_budget.py` 34→**37 passed**：注入时钟的 token 间到期只产出首 token（attempts=1、failure=1、success=0、retry=0，随后拒绝 stop_counts.deadline_exceeded=1，gateway transport failed=1/completed=0）；末 token 后、成功收尾前到期同样 failure 不记成功；Lingshu fallback 原因为 deadline_exceeded。15 个架构测试文件收集 442→**445**；无临时输入全量 **972 passed, 25 skipped**（86.49s）。
+- 交付摘要同步：仅刷新 `deliveries.json`/`delivery-summary.json` 的 #9 claim（移除过期的逐 token deadline 未覆盖限制，tests 34→37），summary_digest `29d7e9c5…`→`4a06ec75…`；同步 report.md 与 provenance 的 LF-normalized bytes/sha256（delivery-summary 6814 bytes、deliveries 7040 bytes）。sealed `ablation-report.json`/report_digest `cdb1bf3d…` 未改；`test_architecture_ablation.py` 仍48（增加新 claim 断言）。
+- 仍未验证：没有真实长流或付费流量、全 provider/索引/embedding 覆盖；#9 仍未 on/enforce、默认 traffic/语料版本未切，不能关闭。
+
 ## 逐票测试计数
 
 | 票 | 测试文件 | 条数 | 覆盖重点 |
@@ -116,7 +124,7 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 | #6 | [test_r2_baseline.py](../tests/test_r2_baseline.py) | 9 | 无密钥普通/流式问答、四类安全题零检索/零外调、历史叙述不误拦 |
 | #7 | [test_plan_contract.py](../tests/test_plan_contract.py)、[test_plan_contract_adapter.py](../tests/test_plan_contract_adapter.py) | 46 + 20 | 跨度、前后置背景、排除、回指；shadow 对齐/默认等价/异常回退；属性排除与整实体排除对照 |
 | #8 | [test_qualification_contract.py](../tests/test_qualification_contract.py)、[test_qualification_adapter.py](../tests/test_qualification_adapter.py)、[test_qualification_replay.py](../tests/test_qualification_replay.py) | 27 + 38 + 13 | 谓词/数量/否定/多父级/下架；保守映射、shadow 不改变结果；Round 11 离线固定计划配对回放 |
-| #9 | [test_model_budget.py](../tests/test_model_budget.py) | 34 | 六分账、去重、停止策略；API 流式 ledger、共享预算、no_receipt、缺钥 refusal；Round 7 流式 402 stop/resume、429 Retry-After 冷却、ConnectTimeout 重试与 ReadTimeout no_receipt |
+| #9 | [test_model_budget.py](../tests/test_model_budget.py) | 37 | 六分账、去重、停止策略；API 流式 ledger、共享预算、no_receipt、缺钥 refusal；Round 7 流式 402 stop/resume、429 Retry-After 冷却、ConnectTimeout 重试与 ReadTimeout no_receipt；Round 15 逐 token/成功收尾前总 deadline 检查与 deadline_exceeded 停止 |
 | #10 | [test_jev_calibration.py](../tests/test_jev_calibration.py)、[test_jev_calibration_e2.py](../tests/test_jev_calibration_e2.py) | 47 + 9 | 三类阈值、三阶段分母、门禁、禁网回放；74 条开发集 converter |
 | #11 | [test_subquestion_review.py](../tests/test_subquestion_review.py)、[test_subquestion_review_integration.py](../tests/test_subquestion_review_integration.py) | 59 + 11 | 逐子问隔离与聚合；shadow trace、默认等价、异常回退；安全终止在 JSON/SSE 两入口零库/零模型读取 |
 | #12 | [test_multihop_ablation.py](../tests/test_multihop_ablation.py) | 68 | 两/三跳、撤稿中间段、同预算、降级；key→pid、逐跳覆盖、三臂 runner；Trial channels 先入 ledger 与 app helper；Round 5 fusion 输入/贡献 ids/overlap 与实际返回顺序；Round 6 本地 SnapshotGraph 的直达/一跳、排序、revision fail-closed、sag 集成与 backend 拒绝；Round 8 #29 GraphUnavailable 边界/异常传播与 #30 elapsed_ms 固定时钟回归 |
@@ -127,7 +135,7 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 
 - Round 4 修了 #12 Trial 召回账本顺序与 app→benchmark 反向依赖，Round 5 补了 fusion 贡献 ids 与实际返回顺序；Round 6 用本地 SnapshotGraph 补了可复算的第四臂，四臂 25 条 v3 链题已实跑（BM25 0/25、本地快照图谱 0/25、SAG2 1/25、SAG2 补查 25/25），但图谱臂不是真实 Neo4j 验证；仍没有新冻结多跳题集，不能称独立盲测通过。
 - #10 是 74 条 E2 开发错题上的 `development_post_hoc` 分析（answer 65 条对齐、validated target 39→55 的候选为事后结果），不是独立留出，也不改默认 0.80。
-- #7/#8/#11 是 shadow 接入；#9 Round 7 已补流式 402/429/ConnectTimeout/ReadTimeout 的逐项回归，但仍未覆盖全部 provider/索引/逐 token deadline，默认 traffic/语料版本未切；#13 无新语料、真实 Neo4j 回滚或 UI。
+- #7/#8/#11 是 shadow 接入；#9 Round 7 已补流式 402/429/ConnectTimeout/ReadTimeout 的逐项回归，Round 15 补了逐 token 与成功收尾前的总 deadline 停止（不再把到期流记成功），但仍未覆盖全部 provider/索引/真实长流，默认 traffic/语料版本未切；#13 无新语料、真实 Neo4j 回滚或 UI。
 - 13:48 的 v3 离线回归（retrieval100 100/100、v3 SAG2 85/100、链题 25/25、安全 5/5、old19 18/19）是接入前记录；15:23 shadow 接线后、15:42 复核修复 `7fc4c93` 后、16:05 混合排除严格性修正 `0ebc70a` 后、16:30 #12 Trial 召回账本修正 `16eb6bc` 后、16:48 #12 fusion 贡献 ids 修正 `81f668d` 后（默认 shadow 均未设）各重跑一次，通过数/召回/精确率/错答六项一致，见 [Round 5 最新复测](../benchmarks/results/v3-architecture-20261218-fusion-provenance/report.md)、[Round 4 复测](../benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md)、[混合排除修正后复测](../benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/report.md) 和 [上一轮复测](../benchmarks/results/v3-architecture-20261218-shadow-fix/report.md)。时延仅单次测量。这仍是历史开发集回归，没有重跑 E2 96 题四臂。
 - 仓库当前没有 GitHub Actions 工作流；以上均为本地结果，不是远端 CI 通过。
 
