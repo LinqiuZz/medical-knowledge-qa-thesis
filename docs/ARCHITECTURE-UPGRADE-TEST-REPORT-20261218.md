@@ -32,7 +32,7 @@
 - 只有 #12 的 25 条 v3 链题三臂实跑（BM25 0/25、SAG2 1/25、SAG2 补查 25/25），graph 臂因缺 Neo4j 为 unverified；它不是完整四臂，也不是新冻结题集。
 - #10 是 74 条 E2 开发错题上的 `development_post_hoc` 分析（answer 65 条对齐、validated target 39→55 的候选为事后结果），不是独立留出，也不改默认 0.80。
 - #7/#8/#11 是 shadow 接入；#9 未覆盖全部 provider/索引，流式 402/429/timeout 未逐项测；#13 无新语料、真实 Neo4j 回滚或 UI。
-- 13:48 的 v3 离线回归（retrieval100 100/100、v3 SAG2 85/100、链题 25/25、安全 5/5、old19 18/19）是接入前记录，重看 [v3-architecture 复跑记录](../benchmarks/results/v3-architecture-20261218/report.md)；本轮没有重跑它，不能宣称接入后仍一致。
+- 13:48 的 v3 离线回归（retrieval100 100/100、v3 SAG2 85/100、链题 25/25、安全 5/5、old19 18/19）是接入前记录；15:23 已在 PR #23 最终代码、默认 shadow 开关未设时重跑，通过数/召回/精确率/错答六项与接入前一致，见 [v3-architecture 接入后复跑记录](../benchmarks/results/v3-architecture-20261218-shadow/report.md)。时延仅单次测量。这仍是历史开发集回归，没有重跑 E2 96 题四臂。
 - 仓库当前没有 GitHub Actions 工作流；以上均为本地结果，不是远端 CI 通过。
 
 ## #14 公开夹具的局限

@@ -33,7 +33,7 @@ $env:HEARTQA_MODEL_LEDGER='1'; & .\.venv\Scripts\python.exe -m pytest -q
 - #10 的 74 条来自筛选出 A 失败题、促成校准假设的同一开发集，事后候选不能叫独立留出；候选下游 outcomes 与 candidate actual 未实测。
 - #12 缺 Neo4j graph 臂，也没有新冻结多跳题集；#14 仍是公开合成夹具框架，96 题四臂未重跑，不能称新盲测。
 - #13 无新中文专业语料、无全局加强开关、无 UI/provenance HTTP 或真实 Neo4j 回滚验证。
-- 13:48 的 v3 离线复跑是在本轮 shadow 接入前做的；接入后没有重跑它，不能把它记作最新代码的验收。没有公开 CI 结果。
+- 13:48 的 v3 离线复跑是 shadow 接入前记录；15:23 已在 PR #23 最终代码、默认开关未设时重跑，通过数、召回、精确率与错答一致，见 [v3 接入后复跑记录](../benchmarks/results/v3-architecture-20261218-shadow/report.md)。这仍是历史开发集回归，没有公开 CI 结果。
 
 ## 回退开关
 
