@@ -14,7 +14,7 @@
 | `.venv\Scripts\python.exe -m pytest -q`（Round 8 #29/#30，无临时输入） | **937 passed, 25 skipped in 98.46s** |
 | Round 8，带 4 份临时本机输入（跑后已删） | **939 passed, 23 skipped in 102.01s** |
 | `HEARTQA_MODEL_LEDGER=1` 全量（Round 8，带临时输入） | **939 passed, 23 skipped in 102.28s** |
-| 当前 15 个架构升级测试文件 `--collect-only -q` | **484 tests collected**（Round 24 后：#6 9；#7 68；#8 29+38+17；#9 37；#10 56；#11 84；#12 68；#13 13；#14 65） |
+| 当前 15 个架构升级测试文件 `--collect-only -q` | **487 tests collected**（Round 25 后：#6 9；#7 68；#8 32+38+17；#9 37；#10 56；#11 84；#12 68；#13 13；#14 65） |
 | 干净 `origin/main` worktree（不复制 `runtime/`）全量（既有基线，本轮未重跑） | **890 passed, 25 skipped in 89.20s** |
 
 Round 6 #12 本地快照图谱臂（`ab3b9d9`）后，全量无临时输入为 **911 passed, 25 skipped**（89.58s）；恢复 4 份临时本机输入（v3 题集、manifest、old19-recheck、归档 DB）后默认 **913 passed, 23 skipped**（108.08s），`HEARTQA_MODEL_LEDGER=1` 同条件 **913 passed, 23 skipped**（108.56s）；四份输入跑后已删。23 条 skip 均为条件项：Neo4j 未启动 21 条、`onnx` 未安装 1 条、本机 E2.1-R2 runtime 材料缺失 1 条。14 个架构升级测试文件收集 **384** 条（Round 5 的 378 加本轮 6 条）；`test_multihop_ablation.py` 46 条（无输入 44 passed / 2 skipped，补入本机输入后 46 passed）。上一轮 906 passed / 24 skipped 是 378 条集合加 3 份临时输入的结果，不能直接与本轮相减。本轮未重跑原 `origin/main` 的 890 条基线或 100 题全量 v3/old19 回归；四臂只覆盖 25 条 v3 链题，图谱臂是本地快照复算。 Round 8 复核确认该报告旧时延列失效（不得乘 1000），已由 [时延更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md) 取代；非时延字段逐题不变。
@@ -183,13 +183,20 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 - 数据：修正 Round 23 漏刷新的 #11 delivery_version（加入 Round 23 duplicate candidate-id gate，tests 82→84），重算 delivery-summary summary_digest `1df4275e…`→`44b12fe7…`；provenance 的 inputs.deliveries（7286 bytes）与 artifacts.delivery-summary.json（7060 bytes）、report.md（9753 bytes）的 bytes/sha256 及 summary_digest 字段同步，report.md 维护记录及当前摘要引用已更新；sealed ablation report_digest `cdb1bf3d…` 未改，qualification replay report_digest 9facd79a… 未改。
 - 边界：仍是公开合成 12 题开发集，无独立留出、无 on/enforce、无付费外调；不能关闭 #14。
 
+## Round 25 #8 否定检测的固定 8 字符窗漏判（code `6068a08`，3 条新回归）
+
+- 漏洞：`_clause_reasons` 的 polarity 只看 predicate 前 `_NEGATION_WINDOW=8` 个字符。摘要「甲酶并不会在正常生理状态下抑制乙酶。」的「不」距 predicate 超过 8，positive constraint 仍判 `supported`；negated=True 反被判 `negation_conflict`。「甲酶不含铁但抑制乙酶。」则因否定落在窗口内，把前一个 predicate 的否定污染给「但」后的 predicate。
+- 修复：移除固定字符窗，新增 `_NEGATION_SCOPE_STOP`（但/却/而且/并且/并/且/同时/另外/此外/反而/而等对比或并列边界；并附加防拆分条件）。在 masked clause 中先找 predicate 前最后一个边界，取边界后到 predicate 结束的文本，再查 `_NEGATIVE`；既保留实体名含「不」的屏蔽，也不再因距离截断或在并列子句间泄漏。
+- 回归：3 条新测试分别覆盖「并不会/并未/无法在正常生理状态下抑制」三种长直接否定的 positive 硬冲突与 negated 接受，「不含铁但/不结合铁并/不结合铁而且」之后 predicate 的 supported 与 negative 冲突，以及「甲酶并非抑制乙酶」的否定词不能被「并」边界截断（并边界带 lookaround 防 并非/合并，移除歧义的 不过）；`test_qualification_contract.py` 29→32，#8 84→87，15 个架构文件 **484→487**，全量 **1014 passed, 25 skipped**（122.15s）。
+- 数据未变：qualification replay report_digest 9facd79a…、summary_digest 44b12fe7…、sealed ablation report_digest cdb… 均未改；仍无 R2 真实计划回放或 on/enforce，不能关闭 #8。
+
 ## 逐票测试计数
 
 | 票 | 测试文件 | 条数 | 覆盖重点 |
 |---|---|---:|---|
 | #6 | [test_r2_baseline.py](../tests/test_r2_baseline.py) | 9 | 无密钥普通/流式问答、四类安全题零检索/零外调、历史叙述不误拦 |
 | #7 | [test_plan_contract.py](../tests/test_plan_contract.py)、[test_plan_contract_adapter.py](../tests/test_plan_contract_adapter.py) | 48 + 20 | 跨度、前后置背景、排除、回指；shadow 对齐/默认等价/异常回退；属性排除与整实体排除对照；Round 16 prior.targets 与 validated 一致性拒绝错配继承 |
-| #8 | [test_qualification_contract.py](../tests/test_qualification_contract.py)、[test_qualification_adapter.py](../tests/test_qualification_adapter.py)、[test_qualification_replay.py](../tests/test_qualification_replay.py) | 29 + 38 + 17 | 谓词/数量/否定/多父级/下架；保守映射、shadow 不改变结果；Round 11 离线固定计划配对回放；Round 20 绝对 gold FP/FN 阻断与两个变异夹具回归；Round 21 replay 预算/候选数回显合同 fail-closed；Round 22 数值 value 按完整数值 token（Decimal）比较，堵住 4⊂14/40/4.5 与 passive 子串绕过 |
+| #8 | [test_qualification_contract.py](../tests/test_qualification_contract.py)、[test_qualification_adapter.py](../tests/test_qualification_adapter.py)、[test_qualification_replay.py](../tests/test_qualification_replay.py) | 32 + 38 + 17 | 谓词/数量/否定/多父级/下架；保守映射、shadow 不改变结果；Round 11 离线固定计划配对回放；Round 20 绝对 gold FP/FN 阻断与两个变异夹具回归；Round 21 replay 预算/候选数回显合同 fail-closed；Round 22 数值 value 按完整数值 token（Decimal）比较，堵住 4⊂14/40/4.5 与 passive 子串绕过；Round 25 否定不再用 8 字符固定窗：最后一个对比/并列边界后的 predicate scope 查否定，修复长否定漏判与跨并列污染 |
 | #9 | [test_model_budget.py](../tests/test_model_budget.py) | 37 | 六分账、去重、停止策略；API 流式 ledger、共享预算、no_receipt、缺钥 refusal；Round 7 流式 402 stop/resume、429 Retry-After 冷却、ConnectTimeout 重试与 ReadTimeout no_receipt；Round 15 逐 token/成功收尾前总 deadline 检查与 deadline_exceeded 停止 |
 | #10 | [test_jev_calibration.py](../tests/test_jev_calibration.py)、[test_jev_calibration_e2.py](../tests/test_jev_calibration_e2.py) | 47 + 9 | 三类阈值、三阶段分母、门禁、禁网回放；74 条开发集 converter |
 | #11 | [test_subquestion_review.py](../tests/test_subquestion_review.py)、[test_subquestion_review_integration.py](../tests/test_subquestion_review_integration.py) | 73 + 11 | 逐子问隔离与聚合；shadow trace、默认等价、异常回退；安全终止在 JSON/SSE 两入口零库/零模型读取；Round 18 带符号数字冲突、Unicode 负号归一与范围连字符回归；Round 19 路径 support 硬限制/排除与 optional 边过滤；Round 23 重复 candidate id 五个入口均拒绝并保证唯一映射与输入未改 |

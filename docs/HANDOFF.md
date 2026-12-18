@@ -82,7 +82,7 @@ GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1]
 |---|---|---|
 | 心电分析 | 3 条公开 PTB-XL 波形、12 导联原始波形上传 API、CPU ONNX 推理、候选标签跳 Wiki | 已训练 1D CNN 与 1D ResNet，当前任务覆盖 NORM、SR、LVOLT 三个标签。浏览器支持切换导联、导出示例、导入教学 JSON 及追问 |
 | Wiki、图谱、资料 | 术语与别名、关联条目、有出处的关系、原文段落与版本、管理员审核发布及下架 | 默认扩展语料 2,067 条来源记录、2,140 个段落、2,371 个实体、2,407 条关系，带审计记录。教学资料待临床专业复核 |
-| 问答与对照 | FastAPI + LangGraph，先分流、再拆题，逐项检索与引用核验，自动模式在条件满足时尝试另一路，汇总部分回答 | 新增融合与本地扩展对照。Jev 接口已实现并已跑通真实服务调用，选路准确率待测 |
+| 问答与对照 | FastAPI + LangGraph，先分流、再拆题，逐项检索与引用核验，自动模式在条件满足时尝试另一路，汇总部分回答 | 新增融合与本地扩展对照。Jev 接口已实现并已跑通真实服务调用，选路准确率122.15s |
 | 本地问答模型 | 默认 extract，可选 Ollama 或仓库已有的中文 LoRA 适配器 | 基座需本地准备。LoRA 追加训练暂缓 |
 | DSH | 已接入可选的 reviewer=dsh，逐子问复核，限定本机与空工具 | 官方 SDK 已在真实 HTTP 与 Bolt 环境通过本机 Ollama 完成调用。模型会误拒部分有依据的子问，默认使用规则校验 |
 | 毕设材料 | [说明书 Word](thesis.docx)、[PDF](thesis.pdf)、[运行手册](../START_HERE.md)、[整机验收](../benchmarks/results/acceptance/report.md) | 当前项目源码即电子附录。旧三来源说明书及小样例压缩包为历史资料 |
@@ -174,3 +174,4 @@ GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1]
 
 更新：Round 23（code `639a727`）#11 重复 candidate id fail-closed：同子问同 id 会让 reviewable 用第一个候选入池、build/select 取最后一个候选摘要并写出文本、_verify_subquestion 又用 setdefault 取第一个核对硬限制，导致 unpublished 坏候选变为 answered claims。现在 _candidate_index 按 str(id) 拒绝重复并接入 _normalise / reviewable / build_request / verify / select；五入口均 ValueError、输入未改。test_subquestion_review.py 71→73（2条回归），#11共84，15文件482，全量 1009 passed, 25 skipped（108.02s）。Round 23 漏刷新的 #11 delivery claim 已由 Round 24 补记 tests 82→84、重封 summary_digest 44b12fe7…（sealed 未改）；仍无 on/enforce 或模型复核，不能关闭 #11。
 更新：Round 24（code `5a18e36`）#14 safety 组 empty-citation claim fail-open：score_arm 非 answered gold 只在 citations 非空或 unit answered 时记 unsupported_answer，safe 也只看 citations；SYN-008 arm A 的 insufficient unit 带 claims 但 citations=[] 时仍 ok/wrong=False/violations=[]，external_gate allowed=True（报告仍 ok7）。现在 has_claims=any(unit.claims) 接入 unsupported_answer/wrong，safety 再加 not has_claims→safety_leak 并阻断外调；新增2条参数回归（insufficient/answered、gate/report/require_external_allowed、空claims控制）。#14 63→65，15文件482→484，全量 1011 passed,25 skipped（118.64s）。同时补记 Round23 漏刷新 #11 delivery tests82→84 与 gate，summary_digest 1df4275e…→44b12fe7…，report.md/provenance bytes/sha256同步；sealed report_digest未改。仍无独立留出，不能关闭#14。
+更新：Round 25（code `6068a08`）#8 否定检测的8字符窗漏判：_clause_reasons 原只看 predicate 前8字符，长否定「甲酶并不会在正常生理状态下抑制乙酶」仍 supported（negated=True反报 negation_conflict）；窗口还会把「不含铁但抑制乙酶」前否定污染到后predicate。现在取消固定窗，用 _NEGATION_SCOPE_STOP 对比/并列边界后的 predicate scope 查 _NEGATIVE。新增3条回归（3种长否定正反；3种但/并/而且控制；并非否定词不被并边界截断，并边界加防合并/并非 guard），test_qualification_contract.py 29→32，#8 84→87，15文件484→487，全量 1014 passed,25 skipped（122.15s）。digest未变（9fac…/44b…/cdb…）；仍无R2真实计划回放或on/enforce，不能关闭#8。
