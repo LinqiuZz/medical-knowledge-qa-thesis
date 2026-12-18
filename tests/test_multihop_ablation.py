@@ -700,3 +700,50 @@ def test_run_four_arm_v3_marks_missing_graph_unverified_and_runs_free_paths(monk
         assert row["ledger"]["recall_ledger"]["settings"]["semantic"] is False
         assert row["ledger"]["recall_ledger"]["degraded"] is False
     assert len(json.dumps(report, ensure_ascii=False)) > 1000
+
+
+def test_trial_demo_recall_ledger_records_channels_before_returning():
+    """Trial.search sets channels after collect begins; the ledger must still see them."""
+    from app import workflow
+    from app.models import Question
+    from app.recall import Recall
+    from app.recall_ledger import build_recall_ledger
+    from app.retrieval import experiment
+    from benchmarks.retrieval import frozen, frozen_database
+    from benchmarks.strategies import Trial
+
+    assert ab.build_recall_ledger is build_recall_ledger
+    cases = frozen()
+    with frozen_database() as (_articles, cards):
+        trial = Trial("bm25")
+        trial.reset()
+        token = experiment.set(trial)
+        try:
+            result = workflow.answer(
+                Question(
+                    question=cases[0]["question"],
+                    decision="local",
+                    mode="rag",
+                    generator="extract",
+                    semantic=False,
+                    rerank=False,
+                    save_history=False,
+                    candidate_limit=4,
+                ),
+                Recall(None),
+            )
+        finally:
+            experiment.reset(token)
+
+    trace = result["trace"]
+    channels = trace["retrieved_by"]
+    ledger = trace["recall_ledger"]
+    assert ledger["requested"] == ledger["executed"] == "rag"
+    assert ledger["degraded"] is False
+    assert ledger["entries"][0]["stage"] == "lexical"
+    assert ledger["entries"][0]["ids"] == channels["bm25"]
+    assert ledger["entries"][0]["ids"]
+    assert ledger["entries"][-1]["stage"] == "final"
+    assert ledger["entries"][-1]["ids"] == channels["fusion"]
+    assert ledger["entries"][-1]["ids"]
+    assert cards

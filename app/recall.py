@@ -15,7 +15,7 @@ from .decision import decide_rerank, route
 from .graph import GraphUnavailable, KnowledgeGraph
 from .planning import Gap
 from .terms import norm
-from benchmarks.multihop_ablation import build_recall_ledger
+from .recall_ledger import build_recall_ledger
 
 
 @dataclass
@@ -246,6 +246,11 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
         candidates, paths = trial.search(
             q, ids, intent, evidence, lexical, graphrows, recall.graph
         )
+        # Trial.search sets ``channels``.  Copy the channel ids before building
+        # the ledger so the ordered stages and final candidates are not empty.
+        if hasattr(trial, "channels"):
+            trace["retrieved_by"] = trial.channels
+            trace["reranked"] = getattr(trial, "reranked", False)
         trace["retrieval_ms"] = round((perf_counter() - retrieval_start) * 1000, 3)
         trace["recall_ledger"] = build_recall_ledger(
             trace, requested=q.mode, budget=budget
