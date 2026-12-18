@@ -746,4 +746,129 @@ def test_trial_demo_recall_ledger_records_channels_before_returning():
     assert ledger["entries"][-1]["stage"] == "final"
     assert ledger["entries"][-1]["ids"] == channels["fusion"]
     assert ledger["entries"][-1]["ids"]
+    fusion_entry = next(entry for entry in ledger["entries"] if entry["stage"] == "fusion")
+    assert fusion_entry["ids"] == channels["fusion"]
+    assert fusion_entry["detail"]["contributor_ids"]["lexical"]
+    assert trace["final_candidates"] == channels["fusion"]
+    assert cards
+
+
+def test_fusion_provenance_reports_contributors_and_overlap():
+    from app.recall_ledger import fusion_provenance
+
+    assert ab.fusion_provenance is fusion_provenance
+    result = fusion_provenance(
+        {"lexical": ["p1", "p2", "p3"], "graph": ["p2", "p4"]},
+        ["p2", "p1", "p4"],
+    )
+    assert result["ids"] == ["p2", "p1", "p4"]
+    assert result["inputs"] == {
+        "lexical": ["p1", "p2", "p3"],
+        "graph": ["p2", "p4"],
+    }
+    assert result["contributors"] == {
+        "p2": ["lexical", "graph"],
+        "p1": ["lexical"],
+        "p4": ["graph"],
+    }
+    assert result["contributor_ids"] == {
+        "lexical": ["p2", "p1"],
+        "graph": ["p2", "p4"],
+        "overlap": ["p2"],
+    }
+
+
+def test_production_fusion_ledger_includes_source_contributor_ids():
+    from app import workflow
+    from app.models import Question
+    from app.recall import Recall
+    from benchmarks.retrieval import frozen, frozen_database
+
+    class StubGraph:
+        def retrieve(self, ids, articles, budget):
+            return [{"id": graph_id, "paths": []}]
+
+    with frozen_database() as (_articles, cards):
+        cases = frozen()
+        graph_id = next(iter(cards))
+        question = Question(
+            question=cases[0]["question"],
+            decision="local",
+            mode="fusion",
+            generator="extract",
+            semantic=False,
+            rerank=False,
+            save_history=False,
+            candidate_limit=4,
+        )
+        result = workflow.answer(question, Recall(StubGraph()))
+    trace = result["trace"]
+    fusion = trace["fusion"]
+    assert trace["selected"] == "fusion"
+    assert fusion["ids"] == trace["final_candidates"] == trace["retrieved_by"]["fusion"]
+    assert graph_id in fusion["contributor_ids"]["graph"]
+    assert fusion["contributor_ids"]["lexical"]
+    assert set(fusion["ids"]) == (
+        set(fusion["contributor_ids"]["lexical"])
+        | set(fusion["contributor_ids"]["graph"])
+    )
+    assert fusion["contributors"] == {
+        pid: [name for name in ("lexical", "graph") if pid in fusion["contributor_ids"][name]]
+        for pid in fusion["ids"]
+    }
+    ledger = trace["recall_ledger"]
+    entry = next(entry for entry in ledger["entries"] if entry["stage"] == "fusion")
+    assert entry["ids"] == fusion["ids"]
+    assert entry["detail"]["contributor_ids"] == fusion["contributor_ids"]
+    assert entry["sources"] == ["lexical", "graph"]
+
+
+def test_trial_rerank_keeps_rrf_ids_separate_from_final_order():
+    from app import workflow
+    from app.models import Question
+    from app.recall import Recall
+    from app.retrieval import experiment
+    from benchmarks.retrieval import frozen, frozen_database
+    from benchmarks.strategies import Trial
+
+    with frozen_database() as (_articles, cards):
+        cases = frozen()
+        trial = Trial("post")
+        trial.dense = lambda q, items: []
+
+        def reverse(q, pool, items):
+            trial.reranked = True
+            trial.actions.append({"reranked": len(pool)})
+            return list(reversed(pool))
+
+        trial.rerank = reverse
+        token = experiment.set(trial)
+        try:
+            result = workflow.answer(
+                Question(
+                    question=cases[0]["question"],
+                    decision="local",
+                    mode="rag",
+                    generator="extract",
+                    semantic=False,
+                    rerank=False,
+                    save_history=False,
+                    candidate_limit=4,
+                ),
+                Recall(None),
+            )
+        finally:
+            experiment.reset(token)
+    trace = result["trace"]
+    fusion = trace["fusion"]
+    final_ids = trace["final_candidates"]
+    assert trace["reranked"] is True
+    assert len(final_ids) > 1
+    assert final_ids == list(reversed(fusion["ids"]))
+    assert trace["retrieved_by"]["fusion"] == final_ids
+    assert fusion["contributor_ids"]["lexical"] == fusion["ids"]
+    ledger = trace["recall_ledger"]
+    assert [entry["stage"] for entry in ledger["entries"]] == ["lexical", "fusion", "final"]
+    assert ledger["entries"][1]["ids"] == fusion["ids"]
+    assert ledger["entries"][-1]["ids"] == final_ids
     assert cards

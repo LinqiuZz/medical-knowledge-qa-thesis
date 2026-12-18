@@ -16,7 +16,12 @@ import math
 import re
 from collections import Counter
 
-from app.recall_ledger import LEDGER_LABELS, LEDGER_STAGES, build_recall_ledger
+from app.recall_ledger import (
+    LEDGER_LABELS,
+    LEDGER_STAGES,
+    build_recall_ledger,
+    fusion_provenance,
+)
 
 # The four arms use the same candidate budget.  ``sag2`` mirrors the default
 # Question flags (both lookups off); ``sag2_lookup`` turns on relation and

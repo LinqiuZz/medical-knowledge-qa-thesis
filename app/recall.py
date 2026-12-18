@@ -15,7 +15,7 @@ from .decision import decide_rerank, route
 from .graph import GraphUnavailable, KnowledgeGraph
 from .planning import Gap
 from .terms import norm
-from .recall_ledger import build_recall_ledger
+from .recall_ledger import build_recall_ledger, fusion_provenance
 
 
 @dataclass
@@ -246,10 +246,36 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
         candidates, paths = trial.search(
             q, ids, intent, evidence, lexical, graphrows, recall.graph
         )
-        # Trial.search sets ``channels``.  Copy the channel ids before building
-        # the ledger so the ordered stages and final candidates are not empty.
+        # Trial.search sets ``channels``.  Copy its channel ids before building
+        # the ledger.  The fusion record is the bounded RRF output; the
+        # retrieved_by fusion channel is the actual returned candidate order,
+        # which rerank or expansion may have changed.
         if hasattr(trial, "channels"):
-            trace["retrieved_by"] = trial.channels
+            channels = trial.channels
+            inputs = {
+                name: values
+                for name, values in channels.items()
+                if name != "fusion"
+            }
+            if "bm25" in inputs:
+                inputs["lexical"] = inputs.pop("bm25")
+            trace["fusion"] = {
+                "bm25": len(inputs.get("lexical") or []),
+                "vector": len(inputs.get("vector") or []),
+                "graph": len(inputs.get("graph") or []),
+                "shared": len(
+                    set(inputs.get("lexical") or [])
+                    & set(inputs.get("graph") or [])
+                ),
+            }
+            trace["fusion"].update(
+                fusion_provenance(inputs, channels.get("fusion") or [])
+            )
+            if candidates is not None:
+                final_ids = [pid for pid in candidates if pid in evidence]
+                channels["fusion"] = list(final_ids)
+                trace["final_candidates"] = list(final_ids)
+            trace["retrieved_by"] = channels
             trace["reranked"] = getattr(trial, "reranked", False)
         trace["retrieval_ms"] = round((perf_counter() - retrieval_start) * 1000, 3)
         trace["recall_ledger"] = build_recall_ledger(
@@ -270,6 +296,12 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             "graph": len(graphrows),
             "shared": len(set(original_lexical) & {r["id"] for r in graphrows}),
         }
+        trace["fusion"].update(
+            fusion_provenance(
+                {"lexical": list(lexical), "graph": [r["id"] for r in graphrows]},
+                candidates,
+            )
+        )
     policy = q.rerank
     if policy is None:
         policy = "jev" if semantic and q.decision == "jev" and rerank.enabled() else False
@@ -336,6 +368,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             "fusion": list(candidates),
         }
     candidates = [evidence[pid] for pid in candidates if pid in evidence]
+    trace["final_candidates"] = [card["id"] for card in candidates]
     trace["retrieval_ms"] = round((perf_counter() - retrieval_start) * 1000, 3)
     trace["recall_ledger"] = build_recall_ledger(
         trace, requested=q.mode, budget=budget

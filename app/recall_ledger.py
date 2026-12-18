@@ -48,6 +48,34 @@ def _clean_ids(values):
     return list(dict.fromkeys(str(value) for value in values if value is not None))
 
 
+def fusion_provenance(inputs, ordered):
+    """Describe which input channels put each fused id into the bounded pool.
+
+    ``inputs`` maps a channel name to its ordered ids and ``ordered`` is the
+    bounded RRF output.  Only ids and channel names are copied, never text.
+    """
+    clean = {name: _clean_ids(values) for name, values in (inputs or {}).items()}
+    fused = _clean_ids(ordered)
+    members = {name: set(values) for name, values in clean.items()}
+    contributors = {
+        pid: [name for name, values in members.items() if pid in values]
+        for pid in fused
+    }
+    contributor_ids = {
+        name: [pid for pid in fused if pid in values]
+        for name, values in members.items()
+    }
+    contributor_ids["overlap"] = [
+        pid for pid in fused if len(contributors[pid]) > 1
+    ]
+    return {
+        "ids": fused,
+        "inputs": clean,
+        "contributors": contributors,
+        "contributor_ids": contributor_ids,
+    }
+
+
 def build_recall_ledger(trace, *, requested=None, budget=None, settings=None):
     """Build an ordered, JSON-safe ledger from one retrieval trace.
 
@@ -142,15 +170,20 @@ def build_recall_ledger(trace, *, requested=None, budget=None, settings=None):
         )
     fusion = trace.get("fusion")
     if isinstance(fusion, dict):
+        fusion_detail = {
+            "bm25": fusion.get("bm25"),
+            "graph": fusion.get("graph"),
+            "shared": fusion.get("shared"),
+        }
+        for key in ("vector", "contributors", "contributor_ids", "inputs"):
+            if key in fusion:
+                fusion_detail[key] = fusion[key]
         add(
             "fusion",
             "rrf",
+            fusion.get("ids") or retrieved.get("fusion") or [],
             sources=("lexical", "graph"),
-            detail={
-                "bm25": fusion.get("bm25"),
-                "graph": fusion.get("graph"),
-                "shared": fusion.get("shared"),
-            },
+            detail=fusion_detail,
         )
 
     expansion = trace.get("expansion")
@@ -189,14 +222,18 @@ def build_recall_ledger(trace, *, requested=None, budget=None, settings=None):
         add(
             "final",
             "sag2_final",
-            expansion.get("final") or [],
+            trace.get("final_candidates")
+            if trace.get("final_candidates") is not None
+            else expansion.get("final") or [],
             sources=("sag2_expansion",),
         )
     else:
         add(
             "final",
             "candidates",
-            retrieved.get("fusion") or retrieved.get("bm25") or [],
+            trace.get("final_candidates")
+            if trace.get("final_candidates") is not None
+            else retrieved.get("fusion") or retrieved.get("bm25") or [],
             sources=("lexical",),
         )
 
