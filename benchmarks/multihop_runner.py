@@ -5,9 +5,11 @@ digests, and invokes the existing planning/workflow interfaces.  All four arms
 fix ``decision=local``, ``semantic=False``, ``rerank=False`` and
 ``generator=extract``; API-key variables are removed for the duration and
 gateway attempts are checked.  When Neo4j is not configured the graph arm is
-left explicitly unverified (never zero, never a success).  Vector absence is
-recorded in the environment block; vector retrieval is not requested by these
-arms.
+left explicitly unverified (never zero, never a success).  The opt-in
+``graph_backend="snapshot"`` mode replays the current graph retrieve query
+from the same frozen Article rows as a clearly labelled local graph arm; it
+is not a Neo4j connection or an equivalence test.  Vector absence is recorded
+in the environment block; vector retrieval is not requested by these arms.
 """
 
 from __future__ import annotations
@@ -137,15 +139,17 @@ def run_four_arm_v3(
     budget=None,
     case_ids=None,
     arms=None,
+    graph_backend="auto",
 ):
     """Run the frozen v3 chain subset through all explicitly requested arms.
 
     Returns the :func:`benchmarks.multihop_ablation.build_four_arm_report`
     result plus ``environment``, ``runner`` and row-level ``records``.  A
     missing Neo4j configuration leaves the graph arm unverified and makes the
-    report ``partial``.  No paid provider is called: API keys are removed in
-    the temporary environment, all model flags are off, and nonzero gateway
-    attempt counts fail the run instead of being reported as a result.
+    report ``partial``; pass ``graph_backend="snapshot"`` to run the named
+    local snapshot replay instead.  No paid provider is called: API keys are
+    removed in the temporary environment, all model flags are off, and nonzero
+    gateway attempt counts fail the run instead of being reported as a result.
     """
     from app import store, vector_index, workflow
     from app.models import Question
@@ -155,6 +159,8 @@ def run_four_arm_v3(
     from .independent_retrieval import CASE_LIMIT, cards_snapshot_digest
     from .retrieval import score
 
+    if graph_backend not in {"auto", "neo4j", "snapshot"}:
+        raise ValueError(f"unknown graph_backend: {graph_backend}")
     source = Path(source_db or SOURCE_DB).resolve()
     if not source.is_file():
         raise FileNotFoundError(source)
@@ -215,7 +221,7 @@ def run_four_arm_v3(
                     query = parse(question, catalogue, evidence, vocabulary)
                     started = perf_counter()
                     result = workflow.answer(question, recall)
-                    elapsed = perf_counter() - started
+                    elapsed_ms = (perf_counter() - started) * 1000
                     trace = result.get("trace") or {}
                     calls = _api_calls(trace)
                     if calls:
@@ -227,7 +233,13 @@ def run_four_arm_v3(
                     if len(final_ids) > budget:
                         raise RuntimeError(f"{arm} {case['id']} returned more than budget candidates")
                     trial = _empty_trial(trace, final_ids)
-                    row = score(case, result, evidence, trial, elapsed)
+                    try:
+                        row = score(case, result, evidence, trial, elapsed_ms)
+                    except Exception as exc:
+                        raise RuntimeError(
+                            f"scoring failed for {case['id']} {arm}: "
+                            f"{type(exc).__name__}: {str(exc)[:200]}"
+                        ) from exc
                     row.pop("units", None)
                     for field in ("gold", "candidate", "eligible", "direct", "support"):
                         row[field] = ab.passage_ids(row.get(field), evidence)
@@ -277,7 +289,34 @@ def run_four_arm_v3(
                     records[arm] = run_arm(arm, None)
 
             if "graph" in requested_arms:
-                if not os.getenv("NEO4J_URI", "").strip():
+                from app.graph import GraphUnavailable
+
+                if graph_backend == "snapshot":
+                    from .snapshot_graph import SnapshotGraph
+
+                    try:
+                        graph = SnapshotGraph(articles)
+                        records["graph"] = run_arm("graph", graph)
+                    except GraphUnavailable as exc:
+                        # Only the explicit graph-unavailable signal is a
+                        # backend-availability result.  Paid-call, budget and
+                        # scoring failures propagate from run_arm unchanged.
+                        records.pop("graph", None)
+                        graph_info = {
+                            "status": "unverified",
+                            "reason": (
+                                "local snapshot graph unavailable: "
+                                f"{type(exc).__name__}: {str(exc)[:200]}"
+                            ),
+                        }
+                    else:
+                        graph_info = {
+                            "status": "ran",
+                            "backend": "local_snapshot",
+                            "live_neo4j": False,
+                            "stats": graph.stats(),
+                        }
+                elif not os.getenv("NEO4J_URI", "").strip():
                     graph_info = {
                         "status": "unverified",
                         "reason": "NEO4J_URI 未配置；未执行图谱臂，不将缺失记为 0 或通过。",
@@ -298,13 +337,17 @@ def run_four_arm_v3(
                     try:
                         with isolated_graph(articles, scope) as graph:
                             records["graph"] = run_arm("graph", graph)
-                        graph_info = {"status": "ran", "scope": scope}
-                    except Exception as exc:
+                    except GraphUnavailable as exc:
                         records.pop("graph", None)
                         graph_info = {
                             "status": "unverified",
-                            "reason": f"graph unavailable: {type(exc).__name__}: {str(exc)[:200]}",
+                            "reason": (
+                                f"graph unavailable: {type(exc).__name__}: "
+                                f"{str(exc)[:200]}"
+                            ),
                         }
+                    else:
+                        graph_info = {"status": "ran", "scope": scope}
                     finally:
                         if old_scope is None:
                             os.environ.pop("ECG_GRAPH_SCOPE", None)
@@ -337,12 +380,19 @@ def run_four_arm_v3(
         "paid_api_calls": total_api_calls,
         "gateway_attempts": gateway_delta,
         "offline": True,
+        "graph_backend": graph_backend,
     }
     report["records"] = records
-    report["note"] = (
-        "本报告由 run_four_arm_v3 在临时 SQLite 副本上实跑；未执行或降级的臂不得算成功，"
-        "图谱缺失时 status=partial 且 graph=unverified。"
-    )
+    if graph_info.get("backend") == "local_snapshot":
+        report["note"] = (
+            "本报告由 run_four_arm_v3 在临时 SQLite 副本上实跑；graph 臂使用同一冻结 "
+            "Article 行的本地 SnapshotGraph 复算 retrieve，不是 Neo4j 连接或实时图谱验证。"
+        )
+    else:
+        report["note"] = (
+            "本报告由 run_four_arm_v3 在临时 SQLite 副本上实跑；未执行或降级的臂不得算成功，"
+            "图谱缺失时 status=partial 且 graph=unverified。"
+        )
     return report
 
 
@@ -352,6 +402,9 @@ def main(argv=None):
     parser.add_argument("--budget", type=int, default=None)
     parser.add_argument("--case-id", action="append", dest="case_ids")
     parser.add_argument("--arm", action="append", dest="arms", choices=list(ab.ARM_ORDER))
+    parser.add_argument(
+        "--graph-backend", choices=("auto", "neo4j", "snapshot"), default="auto"
+    )
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args(argv)
     result = run_four_arm_v3(
@@ -359,6 +412,7 @@ def main(argv=None):
         budget=args.budget,
         case_ids=args.case_ids,
         arms=args.arms,
+        graph_backend=args.graph_backend,
     )
     encoded = json.dumps(result, ensure_ascii=False, indent=2)
     if args.output:

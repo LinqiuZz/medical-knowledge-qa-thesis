@@ -1015,6 +1015,193 @@ def test_stream_auth_failure_halts_following_ledger_admission(monkeypatch):
     assert reconcile(snap) == snap["counts"]
 
 
+def test_stream_balance_failure_stops_until_explicit_resume(monkeypatch):
+    calls = []
+    state = {"limited": True}
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        calls.append(options)
+        if state["limited"]:
+            yield httpx.Response(402, request=httpx.Request("POST", url))
+        else:
+            yield httpx.Response(
+                200, content=_sse_body(), request=httpx.Request("POST", url)
+            )
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    ledger = Ledger(question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    retry = {**body, "temperature": 1}
+    with ledger_scope(ledger):
+        with pytest.raises(httpx.HTTPStatusError):
+            list(gateway.stream("lingshu", URL, lingshu._decode, json=body))
+        assert ledger.halted_by == "balance_insufficient"
+        with pytest.raises(ModelCallStopped) as caught:
+            list(gateway.stream("lingshu", URL, lingshu._decode, json=retry))
+        assert caught.value.reason == "balance_insufficient"
+        assert len(calls) == 1
+        ledger.resume()
+        state["limited"] = False
+        assert list(
+            gateway.stream("lingshu", URL, lingshu._decode, json=retry)
+        ) == ["你", "好"]
+    assert len(calls) == 2
+    snap = ledger.snapshot()
+    assert ledger.halted_by is None
+    assert snap["counts"] == {
+        "logical": 2,
+        "attempts": 2,
+        "success": 1,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {"balance_insufficient": 1}
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_stream_429_cools_down_then_recovers_without_manual_resume(monkeypatch):
+    calls = []
+    state = {"limited": True}
+    now = [0.0]
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        calls.append(options)
+        if state["limited"]:
+            yield httpx.Response(
+                429,
+                request=httpx.Request("POST", url),
+                headers={"Retry-After": "5"},
+            )
+        else:
+            yield httpx.Response(
+                200, content=_sse_body(), request=httpx.Request("POST", url)
+            )
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    ledger = Ledger(clock=lambda: now[0], question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    retry = {**body, "temperature": 1}
+    with ledger_scope(ledger):
+        with pytest.raises(httpx.HTTPStatusError):
+            list(gateway.stream("lingshu", URL, lingshu._decode, json=body))
+        assert ledger.halted_by == "rate_limited"
+        assert ledger.snapshot()["retry_after_ms"] == 5000
+        now[0] = 4.99
+        with pytest.raises(ModelCallStopped) as caught:
+            list(gateway.stream("lingshu", URL, lingshu._decode, json=retry))
+        assert caught.value.reason == "rate_limited"
+        assert len(calls) == 1
+        state["limited"] = False
+        now[0] = 5.0
+        assert list(
+            gateway.stream("lingshu", URL, lingshu._decode, json=retry)
+        ) == ["你", "好"]
+    assert len(calls) == 2
+    snap = ledger.snapshot()
+    assert ledger.halted_by is None
+    assert snap["retry_after_ms"] is None
+    assert snap["counts"] == {
+        "logical": 2,
+        "attempts": 2,
+        "success": 1,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {"rate_limited": 1}
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_stream_connect_timeout_is_retry_safe(monkeypatch):
+    calls = []
+
+    @contextmanager
+    def flaky_stream(method, url, **options):
+        calls.append(options)
+        if len(calls) == 1:
+            raise httpx.ConnectTimeout("slow", request=httpx.Request("POST", url))
+        yield httpx.Response(
+            200, content=_sse_body(), request=httpx.Request("POST", url)
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", flaky_stream)
+    monkeypatch.setattr(gateway.time, "sleep", lambda _: None)
+    ledger = Ledger(question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    with ledger_scope(ledger):
+        assert list(
+            gateway.stream("lingshu", URL, lingshu._decode, json=body)
+        ) == ["你", "好"]
+    assert len(calls) == 2
+    snap = ledger.snapshot()
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 2,
+        "success": 1,
+        "failure": 1,
+        "retry": 1,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {}
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_stream_read_timeout_after_send_halts_as_no_receipt(monkeypatch):
+    calls = []
+
+    @contextmanager
+    def stalled_stream(method, url, **options):
+        calls.append(options)
+        raise httpx.ReadTimeout("no receipt", request=httpx.Request("POST", url))
+        yield  # pragma: no cover - the context entry always raises
+
+    monkeypatch.setattr(gateway.httpx, "stream", stalled_stream)
+    ledger = Ledger(question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    with ledger_scope(ledger):
+        with pytest.raises(httpx.ReadTimeout):
+            list(gateway.stream("lingshu", URL, lingshu._decode, json=body))
+        assert ledger.halted_by == "no_receipt"
+        with pytest.raises(ModelCallStopped) as caught:
+            list(
+                gateway.stream(
+                    "lingshu", URL, lingshu._decode, json={**body, "temperature": 1}
+                )
+            )
+        assert caught.value.reason == "no_receipt"
+    assert len(calls) == 1
+    snap = ledger.snapshot()
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {"no_receipt": 1}
+    assert reconcile(snap) == snap["counts"]
+
+
 def test_api_events_keeps_snapshot_and_binds_user_for_lingshu_stream(monkeypatch):
     from app.api import questions
 

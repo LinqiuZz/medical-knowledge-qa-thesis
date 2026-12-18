@@ -1,0 +1,50 @@
+{
+  "schema": "architecture-upgrade-round8-review-fault-injection-v1",
+  "case_id": "T01",
+  "database_sha256": "4bf5dac803c36f2d21b73d4532ce352b178d01f80e3f80eda42c7b22b233c944",
+  "mode": "same archived DB; _api_calls patched to return 1 or score patched to raise; no actual paid API call",
+  "before_code_commit": "d5b0cc9ade89559eeb21215915a19a3564f08086",
+  "after_code_commit": "8a0a2f244991679e351e00348c0eabd6cdbb846a",
+  "before": {
+    "paid_bm25": {
+      "raised": "RuntimeError",
+      "message": "paid retrieval API call observed for T01 bm25: 1"
+    },
+    "paid_graph": {
+      "status": "unverified",
+      "paid_api_calls": 0,
+      "graph": {
+        "status": "unverified",
+        "reason": "local snapshot graph unavailable: RuntimeError: paid retrieval API call observed for T01 graph: 1"
+      }
+    },
+    "fixed_clock_graph_ms": 0.12
+  },
+  "after": {
+    "paid_bm25": {
+      "raised": "RuntimeError",
+      "message": "paid retrieval API call observed for T01 bm25: 1"
+    },
+    "paid_graph": {
+      "raised": "RuntimeError",
+      "message": "paid retrieval API call observed for T01 graph: 1"
+    },
+    "fixed_clock_graph_ms": 125,
+    "scoring_graph": {
+      "raised": "RuntimeError",
+      "message": "scoring failed for T01 graph: RuntimeError: synthetic scoring failure"
+    }
+  },
+  "before_scoring_exception": {
+    "returned": true,
+    "status": "unverified",
+    "paid_api_calls": 0,
+    "graph_reason": "local snapshot graph unavailable: RuntimeError: synthetic scoring failure"
+  },
+  "after_scoring_exception": {
+    "raised": "RuntimeError",
+    "message": "scoring failed for T01 graph: RuntimeError: synthetic scoring failure"
+  },
+  "fixed_clock": "before elapsed seconds were passed to score as ms (0.12); after conversion to elapsed_ms reports 125.0",
+  "pytest_regressions": 22
+}

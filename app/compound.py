@@ -28,6 +28,10 @@ QUESTION_WORD = re.compile(
     r"什么|啥|为何|为什么|哪|多久|多长|多少|几(?:项|种|个|次|秒|天|小时)|何时|吗|如何|怎么|含义|意思|请解释|请说明"
 )
 DISTRIBUTE = re.compile(r"分别|各自|各(?=是|指|代表|有|对应|反映|表示)")
+FORMER = re.compile(r"前者|前一种|前一项|前一个")
+LATTER = re.compile(r"后者|后一种|后一项|后一个")
+RELATION = re.compile(r"所属的检查|^分别(?:反映|代表)")
+ELLIPSIS = re.compile(r"佩戴|检查时|检查当天|做这|该记录")
 DEFINITION_SUFFIX = re.compile(
     r"\s*(?:都)?(?:是什么(?:检查|疾病|病|意思|概念|指标|波形)?|是啥|指什么|表示什么|代表什么|什么意思|的?(?:含义|定义|意思)(?:是什么)?|反映(?:什么|哪部分(?:的)?(?:电)?活动)|有哪些病因|的病因是什么)(?:呢|啊|呀)?\s*"
 )
@@ -290,9 +294,10 @@ def pair_name(text, match, ident, catalogue):
 
 def context_for(text, previous, initial, catalogue):
     explicit = [ident for _, _, ident in mentions(text, catalogue)]
-    if "前者" in text or "后者" in text:
+    former = FORMER.search(text)
+    if former or LATTER.search(text):
         if len(previous) == 2:
-            return explicit, previous[0 if "前者" in text else 1], False
+            return explicit, previous[0 if former else 1], False
         return explicit, None, True
     if REFERENCE.search(text):
         if len(previous) == 1:
@@ -304,7 +309,17 @@ def context_for(text, previous, initial, catalogue):
     if (
         not explicit
         and len(previous) == 1
-        and re.search(r"佩戴|检查时|检查当天|做这|该记录", text)
+        and ELLIPSIS.search(text)
     ):
         return explicit, previous[0], False
     return explicit, None, False
+
+
+def needs_previous(text, catalogue):
+    """Whether a subquestion depends on an earlier answer or subject."""
+    explicit, _, _ = context_for(text, [], None, catalogue)
+    return bool(
+        RELATION.search(text)
+        or REFERENCE.search(text)
+        or (not explicit and ELLIPSIS.search(text))
+    )
