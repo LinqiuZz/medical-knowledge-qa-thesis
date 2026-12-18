@@ -18,10 +18,10 @@ import json
 import os
 from typing import Any, Mapping
 
-from . import db_trace
 from .properties import _NEGATIVE
 from .qualification import Constraint, PublishedSnapshot, Subquestion, qualify
 from .terms import norm
+from . import db_trace
 
 MODE_ENV = "HEARTQA_EVIDENCE_QUALIFY"
 SHADOW = "shadow"
@@ -74,6 +74,8 @@ def published_snapshot(
     articles: Mapping[str, Any],
     catalogue: Mapping[str, Mapping[str, Any]],
     evidence: Mapping[str, Mapping[str, Any]],
+    *,
+    withdrawn: frozenset[str] | None = None,
 ) -> PublishedSnapshot:
     """Build a snapshot from the current published projection only.
 
@@ -105,7 +107,11 @@ def published_snapshot(
 
     return PublishedSnapshot(
         revisions=revisions,
-        withdrawn=withdrawn_candidate_ids(connection),
+        withdrawn=(
+            withdrawn
+            if withdrawn is not None
+            else withdrawn_candidate_ids(connection)
+        ),
         aliases=aliases,
         relations=tuple(relations),
     )
@@ -204,6 +210,7 @@ def shadow_record(
     catalogue: Mapping[str, Mapping[str, Any]],
     evidence: Mapping[str, Mapping[str, Any]],
     budget: int | None = None,
+    withdrawn: frozenset[str] | None = None,
 ) -> dict[str, Any]:
     """Run qualify once for diagnostics and return a JSON-safe trace record.
 
@@ -214,7 +221,9 @@ def shadow_record(
     subquestion = subquestion_from_query(query, question)
     if subquestion is None:
         return {"status": "skipped", "reason": "unsupported_query_plan"}
-    snapshot = published_snapshot(connection, articles, catalogue, evidence)
+    snapshot = published_snapshot(
+        connection, articles, catalogue, evidence, withdrawn=withdrawn
+    )
     result = qualify(subquestion, snapshot, candidates, budget=budget)
     return {
         "status": "ok",

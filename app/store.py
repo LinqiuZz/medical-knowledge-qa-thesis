@@ -4,8 +4,9 @@ import re
 import sqlite3
 import uuid
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
-from threading import Lock
+from threading import Lock, RLock
 
 from fastapi import HTTPException
 
@@ -48,11 +49,31 @@ CREATE TABLE IF NOT EXISTS session(token TEXT PRIMARY KEY, name TEXT REFERENCES 
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, actor TEXT, action TEXT, target TEXT, at TEXT DEFAULT CURRENT_TIMESTAMP);
 """
 SCHEMA += source_contract.SCHEMA
+SNAPSHOT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS publication_epoch(
+ id INTEGER PRIMARY KEY CHECK(id=1), epoch INTEGER NOT NULL);
+INSERT OR IGNORE INTO publication_epoch(id, epoch) VALUES(1, 0);
+CREATE TRIGGER IF NOT EXISTS publication_epoch_insert AFTER INSERT ON revision
+WHEN NEW.state != 'draft'
+BEGIN UPDATE publication_epoch SET epoch = epoch + 1 WHERE id = 1; END;
+CREATE TRIGGER IF NOT EXISTS publication_epoch_update AFTER UPDATE OF state ON revision
+WHEN OLD.state != NEW.state
+BEGIN UPDATE publication_epoch SET epoch = epoch + 1 WHERE id = 1; END;
+CREATE TRIGGER IF NOT EXISTS publication_epoch_delete AFTER DELETE ON revision
+WHEN OLD.state != 'draft'
+BEGIN UPDATE publication_epoch SET epoch = epoch + 1 WHERE id = 1; END;
+"""
+SCHEMA += SNAPSHOT_SCHEMA
 
 
 @contextmanager
 def database(write=False):
     db_trace.count("database_blocks")
+    view = _request_view.get()
+    if not write and view is not None and view.path == path():
+        with view.borrow() as con:
+            yield con
+        return
     con = sqlite3.connect(path(), timeout=10, isolation_level=None)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys=ON")
@@ -465,6 +486,11 @@ def lexical(
 
 def active_ids(con):
     db_trace.count("active_checks")
+    view = _request_view.get()
+    if view is not None and view.path == path() and view.payload is not None:
+        epoch = publication_epoch(con)
+        if epoch is not None and epoch == view.epoch:
+            return set(view.active)
     return {
         r[0] for r in con.execute("SELECT id FROM revision WHERE state='published'")
     }
@@ -472,13 +498,27 @@ def active_ids(con):
 
 _snapshot_lock = Lock()
 _last_snapshot = None
+_request_view = ContextVar("heartqa_request_snapshot", default=None)
+_SNAPSHOT_OFF = {"0", "false", "off", "no"}
 
 
-def snapshot(con):
-    """Read-only query projection. Revision payloads are immutable after publication."""
-    db_trace.count("snapshot_reads")
-    global _last_snapshot
-    key = (
+def request_snapshot_enabled():
+    """Default-on switch for request-level snapshot reuse (set to 0 to opt out)."""
+    value = os.getenv("HEARTQA_REQUEST_SNAPSHOT")
+    return value is None or value.strip().casefold() not in _SNAPSHOT_OFF
+
+
+def publication_epoch(con):
+    """Monotonic publication counter kept by the revision triggers."""
+    try:
+        row = con.execute("SELECT epoch FROM publication_epoch WHERE id=1").fetchone()
+    except sqlite3.OperationalError:
+        return None
+    return int(row[0]) if row is not None else None
+
+
+def _snapshot_key(con):
+    return (
         path(),
         tuple(
             con.execute(
@@ -486,15 +526,188 @@ def snapshot(con):
             )
         ),
     )
+
+
+def _load_snapshot(con):
+    articles = published(con)
+    names = PublishedCatalogue(catalogue(articles))
+    retired = retired_names(con)
+    vocabulary = PublishedCatalogue({**retired, **names}) if retired else names
+    return articles, names, cards(articles), vocabulary
+
+
+def _snapshot_value(con, epoch):
+    global _last_snapshot
+    key = (path(), epoch) if epoch is not None else _snapshot_key(con)
     with _snapshot_lock:
         if not _last_snapshot or _last_snapshot[0] != key:
-            db_trace.count("snapshot_loads")
-            articles = published(con)
-            names = PublishedCatalogue(catalogue(articles))
-            retired = retired_names(con)
-            vocabulary = PublishedCatalogue({**retired, **names}) if retired else names
-            value = (articles, names, cards(articles), vocabulary)
+            value = _load_snapshot(con)
             _last_snapshot = (key, value)
+            db_trace.count("snapshot_loads")
         else:
             db_trace.count("snapshot_cache_hits")
         return _last_snapshot[1]
+
+
+class _RequestSnapshot:
+    """One publication version shared by every stage of one request.
+
+    The request keeps a single SQLite connection.  A stage either confirms the
+    publication epoch, or the whole payload is reloaded before it is used; a
+    request can therefore never mix two publication versions.  The immutable
+    payload is the store.snapshot() four-tuple and is shared with the existing
+    process-level cache.  Per-subquestion plans and citation state are not
+    stored here.
+    """
+
+    def __init__(self, db_path):
+        self.path = db_path
+        self.epoch = None
+        self.payload = None
+        self.active = frozenset()
+        self.withdrawn = None
+        self._connection = None
+        self._depth = 0
+        self._lock = RLock()
+
+    def _connection_for_request(self):
+        if self._connection is None:
+            con = sqlite3.connect(
+                self.path, timeout=10, isolation_level=None, check_same_thread=False
+            )
+            con.row_factory = sqlite3.Row
+            con.execute("PRAGMA foreign_keys=ON")
+            db_trace.attach(con, False)
+            self._connection = con
+        return self._connection
+
+    @contextmanager
+    def borrow(self):
+        """Yield the request connection inside a transaction (re-entrant)."""
+        with self._lock:
+            con = self._connection_for_request()
+            outer = self._depth == 0
+            if outer:
+                con.execute("BEGIN")
+            self._depth += 1
+            try:
+                yield con
+            except BaseException:
+                self._depth -= 1
+                if self._depth == 0:
+                    con.rollback()
+                raise
+            else:
+                self._depth -= 1
+                if self._depth == 0:
+                    con.commit()
+
+    def _set(self, con, epoch):
+        value = _snapshot_value(con, epoch)
+        self.epoch = epoch
+        self.payload = value
+        self.active = frozenset(value[0])
+        self.withdrawn = None
+
+    def _sync(self, con):
+        epoch = publication_epoch(con)
+        db_trace.count("epoch_probes")
+        if epoch is None:
+            return None
+        if self.payload is None or epoch != self.epoch:
+            self._set(con, epoch)
+            db_trace.count("view_reloads")
+        return epoch
+
+    def ensure(self):
+        with self.borrow() as con:
+            if self._sync(con) is None:
+                return None
+            return self.payload
+
+    def payload_for(self, con, epoch):
+        with self._lock:
+            if epoch != self.epoch or self.payload is None:
+                self._set(con, epoch)
+                db_trace.count("view_reloads")
+            return self.payload
+
+    def withdrawn_ids(self):
+        with self.borrow() as con:
+            if self._sync(con) is None:
+                return None
+            if self.withdrawn is None:
+                from . import qualification_adapter
+
+                self.withdrawn = qualification_adapter.withdrawn_candidate_ids(con)
+            return self.withdrawn
+
+    def close(self):
+        with self._lock:
+            if self._connection is not None:
+                try:
+                    if self._depth == 0:
+                        self._connection.close()
+                finally:
+                    self._connection = None
+                    self._depth = 0
+
+
+@contextmanager
+def request_scope():
+    """Share one publication snapshot through all stages of this request."""
+    if not request_snapshot_enabled() or _request_view.get() is not None:
+        yield
+        return
+    view = _RequestSnapshot(path())
+    token = _request_view.set(view)
+    try:
+        yield
+    finally:
+        _request_view.reset(token)
+        view.close()
+
+
+def request_snapshot():
+    view = _request_view.get()
+    if view is not None and view.path == path():
+        payload = view.ensure()
+        if payload is not None:
+            return payload
+    with database() as con:
+        return snapshot(con)
+
+
+def request_active_ids(con=None):
+    view = _request_view.get()
+    if view is not None and view.path == path():
+        payload = view.ensure()
+        if payload is not None:
+            return view.active
+    if con is not None:
+        return active_ids(con)
+    with database() as db:
+        return active_ids(db)
+
+
+def request_withdrawn_ids():
+    view = _request_view.get()
+    if view is not None and view.path == path():
+        withdrawn = view.withdrawn_ids()
+        if withdrawn is not None:
+            return withdrawn
+    with database() as db:
+        from . import qualification_adapter
+
+        return qualification_adapter.withdrawn_candidate_ids(db)
+
+
+def snapshot(con):
+    """Read-only query projection. Revision payloads are immutable after publication."""
+    db_trace.count("snapshot_reads")
+    view = _request_view.get()
+    if view is not None and view.path == path():
+        epoch = publication_epoch(con)
+        if epoch is not None:
+            return view.payload_for(con, epoch)
+    return _snapshot_value(con, None)

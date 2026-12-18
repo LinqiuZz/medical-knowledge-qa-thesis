@@ -72,14 +72,15 @@ def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, p
 def retrieve(q, recall, trace):
     if q._plan:
         q = q.model_copy(update={"question": q._plan["query"]})
-    with store.database() as db:
-        articles, catalogue, evidence, vocabulary = store.snapshot(db)
+    articles, catalogue, evidence, vocabulary = store.request_snapshot()
     query = parse(q, catalogue, evidence, vocabulary)
     if isinstance(query, Gap):
         return query
     trial = experiment.get()
     with db_trace.stage("recall"):
-        pool = collect(q, recall, query, articles, catalogue, evidence, trace, trial=trial)
+        pool = collect(
+            q, recall, query, articles, catalogue, evidence, trace, trial=trial
+        )
     if trial and hasattr(trial, "channels"):
         trace["retrieved_by"] = trial.channels
         trace["reranked"] = trial.reranked
@@ -102,17 +103,17 @@ def retrieve(q, recall, trace):
     if qualification_adapter.shadow_enabled():
         try:
             with db_trace.stage("qualification"):
-                with store.database() as db:
-                    trace["qualification_shadow"] = qualification_adapter.shadow_record(
-                        db,
-                        query,
-                        q.question,
-                        candidates,
-                        articles=articles,
-                        catalogue=catalogue,
-                        evidence=evidence,
-                        budget=budget,
-                    )
+                trace["qualification_shadow"] = qualification_adapter.shadow_record(
+                    None,
+                    query,
+                    q.question,
+                    candidates,
+                    articles=articles,
+                    catalogue=catalogue,
+                    evidence=evidence,
+                    budget=budget,
+                    withdrawn=store.request_withdrawn_ids(),
+                )
         except Exception as error:
             # A diagnostic must never affect the legacy answer path.
             trace["qualification_shadow"] = {
