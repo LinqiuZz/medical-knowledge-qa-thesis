@@ -1443,17 +1443,18 @@ def test_admin_api_batch_replay_idempotency_and_single_article_parity(
         assert db.execute("SELECT count(*) FROM revision").fetchone()[0] == rev_count_before
 
     # Single-article parity: submitting a new draft with identical content for a
-    # contracted source is rejected with 409 and does NOT bump effective revision.
+    # contracted source is rejected immediately at POST /api/revisions with 409,
+    # leaving no zombie draft or version gap and not bumping effective revision.
     active_a = sources_before["idem_a"]["id"]
     dup_draft = client.post(
         "/api/revisions",
         headers=admin,
         json={"article": a.model_dump(mode="json"), "base_revision": active_a},
     )
-    assert dup_draft.status_code == 201
-    dup_rid = dup_draft.json()["revision"]
-    dup_pub = client.post(f"/api/revisions/{dup_rid}/publish", headers=admin)
-    assert dup_pub.status_code == 409
+    assert dup_draft.status_code == 409
+    assert client.get("/api/revisions", headers=admin).json() == []
+    with store.database() as db:
+        assert db.execute("SELECT count(*) FROM revision").fetchone()[0] == rev_count_before
     assert _active_source_map(client, admin)["idem_a"]["id"] == active_a
     assert _active_source_map(client, admin)["idem_a"]["version"] == 1
     assert list((tmp_path / "backups").glob("*.sqlite3")) == backups_before
@@ -1743,3 +1744,295 @@ def test_live_neo4j_batch_publication_and_availability(tmp_path, monkeypatch):
             assert avail["neo4j"]["missing"] == []
     finally:
         kg.close()
+
+
+def test_jobs_submit_failure_rolls_back_queued_record(kb, monkeypatch):
+    from app import jobs
+
+    _enable_synthetic_embeddings(monkeypatch)
+    built: list[bool] = []
+    monkeypatch.setattr(
+        vector_index, "build", lambda reading=False, workers=1: built.append(reading)
+    )
+
+    mgr = jobs.Jobs(KnowledgeGraph())
+    try:
+        orig_submit = mgr.pool.submit
+
+        def broken_submit(*args, **kwargs):
+            raise RuntimeError("executor rejected submission")
+
+        monkeypatch.setattr(mgr.pool, "submit", broken_submit)
+        with pytest.raises(RuntimeError, match="executor rejected submission"):
+            mgr.submit(jobs.JobSpec(kind="vectors"), "editor")
+        # No phantom queued record may remain to wedge future vector deduplication.
+        assert mgr.list() == []
+
+        monkeypatch.setattr(mgr.pool, "submit", orig_submit)
+        row = mgr.submit(jobs.JobSpec(kind="vectors"), "editor")
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            cur = mgr.get(row["id"])
+            if cur["state"] in ("succeeded", "failed"):
+                break
+            time.sleep(0.02)
+        assert cur["state"] == "succeeded"
+        assert built == [False, True]
+    finally:
+        mgr.close()
+
+
+def test_contracted_duplicate_draft_rejected_at_create_without_version_gap(
+    client, admin
+):
+    graph = _seed_fake_graph()
+    client.app.state.graph = graph
+
+    v1 = _article("dup_guard", "dg", "v1")
+    v2 = _article("dup_guard", "dg", "v2")
+    for item in (v1, v2):
+        reg = client.post(
+            "/api/admin/source-contracts", headers=admin, json=_contract_payload(item)
+        )
+        assert reg.status_code == 201
+        dig = reg.json()["digest"]
+        assert (
+            client.post(
+                f"/api/admin/source-contracts/{item.source}/{dig}/review",
+                headers=admin,
+                json={"decision": "approved", "note": "去重回归审批"},
+            ).status_code
+            == 200
+        )
+
+    # Publish v1 via single-article path.
+    d1 = client.post(
+        "/api/revisions",
+        headers=admin,
+        json={"article": v1.model_dump(mode="json"), "base_revision": None},
+    )
+    assert d1.status_code == 201
+    rid1 = d1.json()["revision"]
+    assert client.post(f"/api/revisions/{rid1}/publish", headers=admin).status_code == 200
+
+    with store.database() as db:
+        rev_count_after_v1 = db.execute("SELECT count(*) FROM revision").fetchone()[0]
+
+    # Duplicate content draft for contracted active source is rejected at POST /api/revisions.
+    dup = client.post(
+        "/api/revisions",
+        headers=admin,
+        json={"article": v1.model_dump(mode="json"), "base_revision": rid1},
+    )
+    assert dup.status_code == 409
+    assert client.get("/api/revisions", headers=admin).json() == []
+    with store.database() as db:
+        assert (
+            db.execute("SELECT count(*) FROM revision").fetchone()[0]
+            == rev_count_after_v1
+        )
+
+    # Next genuinely changed draft gets version 2 (no 1->3 version skip).
+    d2 = client.post(
+        "/api/revisions",
+        headers=admin,
+        json={"article": v2.model_dump(mode="json"), "base_revision": rid1},
+    )
+    assert d2.status_code == 201
+    rid2 = d2.json()["revision"]
+    assert client.get(f"/api/revisions/{rid2}", headers=admin).json()["version"] == 2
+    assert client.post(f"/api/revisions/{rid2}/publish", headers=admin).status_code == 200
+    assert _active_source_map(client, admin)["dup_guard"]["version"] == 2
+
+    # After withdrawal, republishing identical v2 content with base_revision=None still works.
+    assert client.post(f"/api/revisions/{rid2}/withdraw", headers=admin).status_code == 200
+    d3 = client.post(
+        "/api/revisions",
+        headers=admin,
+        json={"article": v2.model_dump(mode="json"), "base_revision": None},
+    )
+    assert d3.status_code == 201
+    rid3 = d3.json()["revision"]
+    assert client.post(f"/api/revisions/{rid3}/publish", headers=admin).status_code == 200
+    assert _active_source_map(client, admin)["dup_guard"]["version"] == 3
+
+    # Fallback guard in store.validate_publication still blocks a pre-existing identical
+    # draft created before the source registered a contract.
+    legacy = _article("late_contract", "lc", "v1")
+    ld1 = client.post(
+        "/api/revisions",
+        headers=admin,
+        json={"article": legacy.model_dump(mode="json"), "base_revision": None},
+    )
+    assert ld1.status_code == 201
+    lrid1 = ld1.json()["revision"]
+    assert client.post(f"/api/revisions/{lrid1}/publish", headers=admin).status_code == 200
+    # Uncontracted source still allows identical draft creation.
+    ld2 = client.post(
+        "/api/revisions",
+        headers=admin,
+        json={"article": legacy.model_dump(mode="json"), "base_revision": lrid1},
+    )
+    assert ld2.status_code == 201
+    lrid2 = ld2.json()["revision"]
+    # Register & approve contract after draft creation -> validate_publication rejects with 409.
+    reg_l = client.post(
+        "/api/admin/source-contracts", headers=admin, json=_contract_payload(legacy)
+    )
+    assert reg_l.status_code == 201
+    dig_l = reg_l.json()["digest"]
+    assert (
+        client.post(
+            f"/api/admin/source-contracts/{legacy.source}/{dig_l}/review",
+            headers=admin,
+            json={"decision": "approved", "note": "后补契约兜底"},
+        ).status_code
+        == 200
+    )
+    assert client.post(f"/api/revisions/{lrid2}/publish", headers=admin).status_code == 409
+
+
+def test_vector_matrix_concurrent_build_cannot_poison_cache(kb, monkeypatch):
+    _enable_synthetic_embeddings(monkeypatch)
+    graph = _seed_fake_graph()
+
+    v1 = _article("vec_race", "vr", "v1")
+    v2 = _article("vec_race", "vr", "v2")
+    _register_and_approve(v1)
+    _register_and_approve(v2)
+
+    publication.publish_batch([v1], "editor", graph)
+    vector_index.build()
+    vec_file = vector_index.path()
+    pre_stat = vec_file.stat()
+
+    pub2 = publication.publish_batch([v2], "editor", graph)
+    rid2 = pub2["created"][0]
+    with store.database() as db:
+        cards_v2 = store.snapshot(db)[2]
+
+    # Force a deterministic read-before-clear / store-after-clear interleaving with
+    # identical mtime_ns so only _build_gen can protect against cache poisoning.
+    reader_in_matrix = threading.Event()
+    release_reader = threading.Event()
+    real_connect = vector_index.sqlite3.connect
+
+    class _StaleSnapshotConn:
+        def __init__(self, inner):
+            self._inner = inner
+
+        def execute(self, sql, *args, **kwargs):
+            rows = list(self._inner.execute(sql, *args, **kwargs))
+            self._inner.close()
+            reader_in_matrix.set()
+            release_reader.wait(timeout=5)
+            return rows
+
+        def close(self):
+            self._inner.close()
+
+    def slow_reader_connect(database, *args, **kwargs):
+        con = real_connect(database, *args, **kwargs)
+        if (
+            kwargs.get("timeout") == 2
+            and not reader_in_matrix.is_set()
+            and threading.current_thread().name == "poison-reader"
+        ):
+            return _StaleSnapshotConn(con)
+        return con
+
+    monkeypatch.setattr(vector_index.sqlite3, "connect", slow_reader_connect)
+    stale_out: dict = {}
+
+    def run_stale_reader():
+        stale_out["res"] = vector_index.search("发布甲vr是什么？", cards_v2, 5)
+
+    t = threading.Thread(target=run_stale_reader, name="poison-reader")
+    t.start()
+    assert reader_in_matrix.wait(timeout=5)
+
+    # Complete build while reader holds stale pre-build rows inside _matrix, then pin
+    # mtime back to pre_stat to simulate coarse filesystem timestamp granularity.
+    vector_index.build()
+    os.utime(vec_file, ns=(pre_stat.st_atime_ns, pre_stat.st_mtime_ns))
+
+    # Release the stale reader so its lru_cache insertion runs AFTER build()'s cache_clear().
+    release_reader.set()
+    t.join(timeout=5)
+    monkeypatch.setattr(vector_index.sqlite3, "connect", real_connect)
+
+    # Confirm the paused reader actually produced a stale (partial) matrix result.
+    assert stale_out["res"][1]["status"] == "partial"
+    assert stale_out["res"][1]["indexed"] == len(cards_v2) - 1
+
+    # Subsequent search MUST NOT see the stale reader's poisoned cache entry.
+    hits, meta = vector_index.search("发布甲vr是什么？", cards_v2, 5)
+    assert meta["status"] == "ready"
+    assert meta["indexed"] == len(cards_v2)
+    assert len(hits) > 0
+
+
+def test_vector_search_empty_cards_matches_availability_empty(kb, monkeypatch):
+    # Disabled embeddings -> both report disabled.
+    hits_d, meta_d = vector_index.search("任意问题", {}, 5)
+    assert hits_d == []
+    assert meta_d["status"] == "disabled"
+    assert vector_index.availability({})["status"] == "disabled"
+
+    # Enabled embeddings, before vector file exists -> both report empty.
+    _enable_synthetic_embeddings(monkeypatch)
+    assert not vector_index.path().exists()
+    hits0, meta0 = vector_index.search("任意问题", {}, 5)
+    assert hits0 == []
+    assert meta0["status"] == "empty"
+    assert vector_index.availability({})["status"] == "empty"
+
+    # Enabled embeddings, with non-empty vector file on disk -> both still report empty.
+    vector_index.build()
+    assert vector_index.path().exists()
+    hits1, meta1 = vector_index.search("任意问题", {}, 5)
+    assert hits1 == []
+    assert meta1["status"] == "empty"
+    assert vector_index.availability({})["status"] == "empty"
+
+
+def test_vector_build_purges_old_dimension_rows_on_dimension_switch(kb, monkeypatch):
+    monkeypatch.setenv("WEMM_API_KEY", "synthetic-offline-key")
+    dim = {"n": 4}
+    monkeypatch.setattr(embeddings, "dimensions", lambda: dim["n"])
+
+    def _embed(texts, **kw):
+        vec = np.zeros(dim["n"], dtype="<f4")
+        vec[0] = 1.0
+        return [vec for _ in texts]
+
+    monkeypatch.setattr(embeddings, "embed_texts", _embed)
+
+    with store.database() as db:
+        cards = store.snapshot(db)[2]
+    assert len(cards) > 0
+
+    # Build with 4-D vectors.
+    vector_index.build()
+    with sqlite3.connect(vector_index.path()) as con:
+        total_4d = con.execute("SELECT count(*) FROM vectors").fetchone()[0]
+        bad_4d = con.execute(
+            "SELECT count(*) FROM vectors WHERE length(value)!=?", (4 * 4,)
+        ).fetchone()[0]
+    assert total_4d == len(cards)
+    assert bad_4d == 0
+
+    # Switch to 8-D vectors and rebuild -> old 4-D rows must be purged completely.
+    dim["n"] = 8
+    vector_index.build()
+    with sqlite3.connect(vector_index.path()) as con:
+        total_8d = con.execute("SELECT count(*) FROM vectors").fetchone()[0]
+        bad_8d = con.execute(
+            "SELECT count(*) FROM vectors WHERE length(value)!=?", (8 * 4,)
+        ).fetchone()[0]
+    assert total_8d == len(cards)
+    assert bad_8d == 0
+    assert vector_index.availability(cards)["status"] == "ready"
+    hits, meta = vector_index.search("P波是什么？", cards, 5)
+    assert meta["status"] == "ready"
+    assert len(hits) > 0

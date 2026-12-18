@@ -81,7 +81,11 @@ class Jobs:
             jid = uuid4().hex
             row = {"id": jid, "kind": spec.kind, "state": "queued", "created": now()}
             self.records[jid] = row
-            self.pool.submit(self._run, jid, spec, actor)
+            try:
+                self.pool.submit(self._run, jid, spec, actor)
+            except BaseException:
+                self.records.pop(jid, None)
+                raise
             return row.copy()
 
     def list(self):

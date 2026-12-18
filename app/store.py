@@ -101,6 +101,18 @@ def create(con, article, base, actor, *, _import_seed=False, _rid=None):
             raise HTTPException(409, "请保留 HPO 原始记录，补充说明请另建来源")
     if active(con, article.source) != base:
         raise HTTPException(409, "当前发布版本已变化，请刷新")
+    if base is not None and source_contract.has_contracts(con, article.source):
+        current_row = con.execute(
+            "SELECT article FROM revision WHERE id=?", (base,)
+        ).fetchone()
+        if (
+            current_row is not None
+            and source_contract.article_digest(
+                Article.model_validate_json(current_row["article"])
+            )
+            == source_contract.article_digest(article)
+        ):
+            raise HTTPException(409, "当前已发布版本与该草稿内容一致，无需重复提交")
     version = con.execute(
         "SELECT coalesce(max(version),0)+1 FROM revision WHERE source=?",
         (article.source,),

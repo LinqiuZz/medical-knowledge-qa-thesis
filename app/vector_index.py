@@ -6,10 +6,26 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from functools import lru_cache
+from threading import Lock
 
 import numpy as np
 
 from . import embeddings, gateway, store, textbooks
+
+_gen_lock = Lock()
+_build_gen = 0
+
+
+def _bump_gen():
+    global _build_gen
+    with _gen_lock:
+        _build_gen += 1
+        return _build_gen
+
+
+def _current_gen():
+    with _gen_lock:
+        return _build_gen
 
 
 def path(reading=False):
@@ -178,13 +194,15 @@ def build(progress=None, reading=False, workers=1):
     else:
         cards = active()
     bodies = {key(body): body for body in map(text, cards.values())}
+    _bump_gen()
     try:
         with closing(connect(reading)) as con:
+            dim_bytes = embeddings.dimensions() * 4
             known = {
                 r[0]
                 for r in con.execute(
                     "SELECT hash FROM vectors WHERE length(value)=?",
-                    (embeddings.dimensions() * 4,),
+                    (dim_bytes,),
                 )
             }
             missing = [k for k in bodies if k not in known]
@@ -207,16 +225,18 @@ def build(progress=None, reading=False, workers=1):
                             progress(start + idx * size + len(rows), len(missing))
             # Only currently published content is searchable, even during an update.
             with con:
+                con.execute("DELETE FROM vectors WHERE length(value)!=?", (dim_bytes,))
                 con.executemany(
                     "DELETE FROM vectors WHERE hash=?",
                     ((k,) for k in known - bodies.keys()),
                 )
     finally:
+        _bump_gen()
         _matrix.cache_clear()
 
 
 @lru_cache(maxsize=2)
-def _matrix(filename, stamp, items):
+def _matrix(filename, stamp, size, gen, items):
     with closing(sqlite3.connect(filename, timeout=2)) as con:
         data = dict(con.execute("SELECT hash,value FROM vectors"))
     ids = []
@@ -237,14 +257,18 @@ def _matrix(filename, stamp, items):
 
 def search(question, cards, limit, reading=False):
     info = {"model": embeddings.model(), "total": len(cards), "indexed": 0}
-    if not embeddings.enabled() or not path(reading).exists():
-        return [], {
-            **info,
-            "status": "disabled" if not embeddings.enabled() else "not_indexed",
-        }
+    if not embeddings.enabled():
+        return [], {**info, "status": "disabled"}
+    if not cards:
+        return [], {**info, "status": "empty"}
+    filename = path(reading)
+    if not filename.exists():
+        return [], {**info, "status": "not_indexed"}
     try:
         items = tuple((pid, key(text(card))) for pid, card in cards.items())
-        ids, matrix = _matrix(path(reading), path(reading).stat().st_mtime_ns, items)
+        gen = _current_gen()
+        stat = filename.stat()
+        ids, matrix = _matrix(filename, stat.st_mtime_ns, stat.st_size, gen, items)
         info["indexed"] = len(ids)
         if not ids:
             state = "stale" if _stored_vector_count(reading) else "not_indexed"
