@@ -1,6 +1,6 @@
 # #14 独立留出评测预注册协议（草案，尚未执行）
 
-状态：2026-12-18 草案，**未冻结数据集、未登记实际样本、未产生留出结果**。本文件只补齐工单 #14 所说“可先写协议”的入口，不能据此关闭 #14，也不构成上线批准。现行可复算的 12 题结果仍是 [公开合成开发集报告](../benchmarks/results/architecture-ablation-public-20261218/report.md)。
+状态：2026-12-18 草案，**未冻结数据集、未登记实际样本、未产生留出结果**。 Round 12 仅新增机器可读的预注册校验门；没有任何真实登记对象或留出数据。本文件只补齐工单 #14 所说“可先写协议”的入口，不能据此关闭 #14，也不构成上线批准。现行可复算的 12 题结果仍是 [公开合成开发集报告](../benchmarks/results/architecture-ablation-public-20261218/report.md)。
 
 ## 1. 目的、边界与证据等级
 
@@ -35,8 +35,20 @@
 
 只有完成冻结、独立留出复核和报告后，才可讨论是否提升任何模块的默认开关；**上线决定独立于工单验收**，本次协议不预判结果。当前默认状态不变：shadow 仍 shadow，opt-in 仍 opt-in。
 
-## 6. 当前执行状态
+## 6. 机器可读预注册门（Round 12，仅校验器，尚未登记）
+
+[architecture_ablation.py](../benchmarks/architecture_ablation.py) 新增 `validate_holdout_registration(registration, fixture=None)` 与 `holdout_binding_digest(fixture)`。实际登记对象必须放在 fixture 的 `holdout_registration` 字段，schema 为 `architecture-ablation-holdout-registration-v1`；**当前没有任何真实登记文件**，测试对象全部是 deepcopy 的合成样例。
+
+- 身份与时间：`registration_id`、`protocol_version=architecture-ablation-v1`、`status=frozen|executed`；`registered_at≤frozen_at`，`frozen_before_run=true`；status 为 executed 时 `executed_at≥frozen_at`。时间为带 `Z` 的 UTC ISO-8601。
+- 预注册口径：`primary_contrast=["B","A"]`、`primary_metric=strict_ok`、`citation_policy=direct_only_exact`、`candidate_budget>0`、`failure_policy`、`stopping_rule` 必须与 fixture protocol 一致；`max_safety_leaks=0`、`max_data_leaks=0`、`require_complete_pairs=true`。
+- 独立保管与隔离：`independent_custodian` 必须有 `id/role/conflict_of_interest`、`independent_of_implementation=true`、`attestation_digest`、`attested_at`；`dataset` 必须有 `n`、与真实记录分组一致且合计等于 `n` 的八层 `per_stratum`、`question_hash_digest`、`gold_digest`、`manifest_digest`、`private_boundary=custodian_only`，以及 `overlap_review` 的 `normalized_question_hash_checked`、`gold_span_overlap_checked`、`no_overlap=true`、独立 `manual_reviewer_id` 和 `reviewed_at`。
+- 冻结输入：40 位十六进制 `code_commit`；`corpus_digest`、`index_digest`、`graph_digest`；`model_id/model_version/model_digest`；`threshold_name/threshold_value/threshold_digest`；`question_order_digest`、`arm_order_digest`；`scorer_version/scorer_digest`；`environment_digest`、`run_command`。
+- 摘要绑定：`registration_digest=digest(去掉 registration_digest 的登记对象)`；`dataset.fixture_digest=holdout_binding_digest(fixture)`（去掉 `holdout_registration` 后的 fixture 规范化 SHA-256）。冻结后改任一 fixture 字段都会失效。
+- Fail-closed：`evidence_class` 只有两个隔离布尔均为真**并且**完整登记通过、与 fixture 绑定时才返回 `holdout`；否则返回 `development` 并带 limitation。校验器只检查字段完整与摘要一致，不证明保管人声明为真；仍需独立复核者核对原始题集、隔离审查与保管人。
+
+## 7. 当前执行状态
 
 - 独立留出题集：未收集、未冻结；无新题数、样本或结果可报告。
 - 已做：公开合成 12 题开发集验收报告、四臂与 McNemar 复算、delivery summary 与回退说明；均不是本协议的留出结果。
 - 下一步：由独立保管者冻结题集与配置 -> 在公开摘要下执行 -> 独立复算/复核 -> 维护者决定是否验收 #14；在此之前 #14 保持 open。
+- 已做（Round 12）：完成上述机器可读预注册校验门和负例测试；**没有实际登记对象、冻结题集或留出结果**。

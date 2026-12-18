@@ -1,6 +1,6 @@
 # 架构升级测试记录（2026-12-18 更新）
 
-环境：Windows，`.venv` Python 3.12.7；基于 `main` 的 R2 基线 `e406126`（PR #22）和 [PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级分支（架构代码 `bd7412a`；独立审查后的修复 `7fc4c93`；混合排除严格性修正 `0ebc70a`；合同回归补充 `0ff5adf`；#12 召回账本修正 `16eb6bc`；#12 fusion 贡献 ids 与最终顺序修正 `81f668d`、#12 本地快照图谱四臂 `ab3b9d9`）。全部测试无云端密钥、无付费模型调用；新增验收只使用合成/公开夹具或本机脱敏汇总。PR #23 已由维护者 squash-merge 为 `e74361d`；PR #24 已由维护者合并为 main `41180af`（Round 6–9，合并时 head `8e954ae`）；PR #24 合并后 Round 10 的两个提交从 main 重放到 [Draft PR #31](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/31)（`4c55b02` → `e21b93f`），本次 Round 11 另含合并后的状态文字/SHA 更正与 #8 固定计划离线资格配对回放。
+环境：Windows，`.venv` Python 3.12.7；基于 `main` 的 R2 基线 `e406126`（PR #22）和 [PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级分支（架构代码 `bd7412a`；独立审查后的修复 `7fc4c93`；混合排除严格性修正 `0ebc70a`；合同回归补充 `0ff5adf`；#12 召回账本修正 `16eb6bc`；#12 fusion 贡献 ids 与最终顺序修正 `81f668d`、#12 本地快照图谱四臂 `ab3b9d9`）。全部测试无云端密钥、无付费模型调用；新增验收只使用合成/公开夹具或本机脱敏汇总。PR #23 已由维护者 squash-merge 为 `e74361d`；PR #24 已由维护者合并为 main `41180af`（Round 6–9，合并时 head `8e954ae`）；PR #24 合并后 Round 10 的两个提交从 main 重放到 [Draft PR #31](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/31)（`4c55b02` → `e21b93f`），本次 Round 11 另含合并后的状态文字/SHA 更正与 #8 固定计划离线资格配对回放；Round 12 加 #14 的机器可读预注册校验与 fail-closed evidence_class 门。
 
 ## 全量结果
 
@@ -88,6 +88,13 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 - 配对结果：基线→资格判定 strict_ok 3/11→10/11，new_wins 8、regressions 1；段级 new_coverage 2、new_wrong 0、removed_wrong 8、lost_coverage 1。离线 gate 被 `lost_coverage` 阻断（QR-009 同义改写被判 semantic_uncertain），`production_switch_allowed=false`。基线标签是 fixture 手写，不是生产旧路径实测；这不是 R2 真实计划回放、不是独立留出、不会接 on/enforce。
 - 新增 `test_qualification_replay.py` **13 passed**（确定性摘要/精确 span/硬性理由/配对指标/gate/校验器/CLI）；架构升级测试 411→**424** 条（15 个文件）。无临时输入全量 **951 passed, 25 skipped**（97.80s）。
 
+## Round 12 #14 独立留出机器可读预注册门（code `063a7dc`，无真实登记对象）
+
+- 修改 [architecture_ablation.py](../benchmarks/architecture_ablation.py)：新增 `validate_holdout_registration(registration, fixture=None)`、`holdout_binding_digest(fixture)`；`evidence_class` 只有隔离标志为真且完整登记对象通过并绑定 fixture 才返回 holdout，否则 fail closed 为 development（带 limitation）。`evaluate_fixture` 的 holdout 报告额外记录 holdout_registration_digest。
+- 登记校验覆盖：schema/protocol/status/时间顺序/frozen_before_run；独立保管者与 attestation 摘要；B−A 主对照、primary_metric、引用口径、candidate_budget、failure_policy、stopping_rule；八层 per_stratum+n、实际记录分组、重叠审查；代码/语料/索引/图谱/模型/阈值/题序/臂序/评分器/环境摘要、run_command；registration_digest 与 dataset.fixture_digest 自校验和 fixture 绑定。
+- [协议 §6](ARCHITECTURE-UPGRADE-HOLDOUT-PROTOCOL-20261218.md) 同步字段契约。**这只是字段完整性/一致性门，不证明保管人诚实；没有真实 holdout_registration、冻结题集、留出结果。**
+- 验证：`test_architecture_ablation.py` 30→**48 passed**；15 个架构升级测试文件收集 **424→442** 条；无临时输入全量 **951→969 passed, 25 skipped**（138.74s）。
+
 ## 逐票测试计数
 
 | 票 | 测试文件 | 条数 | 覆盖重点 |
@@ -100,7 +107,7 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 | #11 | [test_subquestion_review.py](../tests/test_subquestion_review.py)、[test_subquestion_review_integration.py](../tests/test_subquestion_review_integration.py) | 59 + 11 | 逐子问隔离与聚合；shadow trace、默认等价、异常回退；安全终止在 JSON/SSE 两入口零库/零模型读取 |
 | #12 | [test_multihop_ablation.py](../tests/test_multihop_ablation.py) | 68 | 两/三跳、撤稿中间段、同预算、降级；key→pid、逐跳覆盖、三臂 runner；Trial channels 先入 ledger 与 app helper；Round 5 fusion 输入/贡献 ids/overlap 与实际返回顺序；Round 6 本地 SnapshotGraph 的直达/一跳、排序、revision fail-closed、sag 集成与 backend 拒绝；Round 8 #29 GraphUnavailable 边界/异常传播与 #30 elapsed_ms 固定时钟回归 |
 | #13 | [test_source_contract.py](../tests/test_source_contract.py)、[test_source_contract_api.py](../tests/test_source_contract_api.py) | 9 + 4 | 幂等导入、同版本追溯、回滚；管理员 API、jobs 绕过门禁 |
-| #14 | [test_architecture_ablation.py](../tests/test_architecture_ablation.py) | 30 | 五类拒绝、四臂输入一致性、回执对账、安全门洞修复、精确 McNemar；Round 10 已提交报告/摘要复算 |
+| #14 | [test_architecture_ablation.py](../tests/test_architecture_ablation.py) | 48 | 五类拒绝、四臂输入一致性、回执对账、安全门洞修复、精确 McNemar；Round 10 已提交报告/摘要复算；Round 12 留出预注册校验与 fail-closed evidence_class 门 |
 
 ## 必须保留的未验证声明
 
