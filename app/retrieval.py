@@ -4,7 +4,7 @@ import re
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-from . import chain, entity_roles, store
+from . import chain, entity_roles, qualification_adapter, store
 from .focus import FUNCTION_EVIDENCE
 from .planning import Gap, parse
 from .recall import collect
@@ -74,6 +74,11 @@ def retrieve(q, recall, trace):
         q = q.model_copy(update={"question": q._plan["query"]})
     with store.database() as db:
         articles, catalogue, evidence, vocabulary = store.snapshot(db)
+        retired = (
+            qualification_adapter.retired_candidate_ids(db)
+            if qualification_adapter.shadow_enabled()
+            else frozenset()
+        )
     query = parse(q, catalogue, evidence, vocabulary)
     if isinstance(query, Gap):
         return query
@@ -95,6 +100,30 @@ def retrieve(q, recall, trace):
     budget = q.candidate_limit
     wanted = set(ids)
     question = norm(q.question)
+
+    # Issue #19: default-off, read-only qualification of the same ordered
+    # candidate snapshot, before the legacy filter starts.  The candidate
+    # list, its order and every legacy decision below stay untouched.
+    if qualification_adapter.shadow_enabled():
+        try:
+            trace["qualification_shadow"] = qualification_adapter.shadow_record(
+                query,
+                q.question,
+                candidates,
+                articles=articles,
+                catalogue=catalogue,
+                evidence=evidence,
+                withdrawn=retired,
+                subquestion_id=q._plan.get("subquestion_id"),
+                budget=budget,
+            )
+        except Exception as exc:  # noqa: BLE001 - must not change the answer
+            trace["qualification_shadow"] = qualification_adapter.failure_record(
+                "retrieve",
+                exc,
+                subquestion_id=q._plan.get("subquestion_id"),
+                question=q.question,
+            )
 
     if plan:
         expansion = trace.get("expansion", {})
@@ -137,6 +166,7 @@ def retrieve(q, recall, trace):
             excluded=set(),
             paths=paths,
         )
+        qualification_adapter.note_legacy(trace)
         if not trial:
             trace["evidence_filter"] = {
                 row["id"]: (
@@ -449,6 +479,7 @@ def retrieve(q, recall, trace):
         excluded=excluded,
         paths=paths,
     )
+    qualification_adapter.note_legacy(trace)
     trace["candidates"] = {
         "budget": budget,
         "retrieved": len(candidates),
