@@ -14,7 +14,7 @@
 | `.venv\Scripts\python.exe -m pytest -q`（Round 8 #29/#30，无临时输入） | **937 passed, 25 skipped in 98.46s** |
 | Round 8，带 4 份临时本机输入（跑后已删） | **939 passed, 23 skipped in 102.01s** |
 | `HEARTQA_MODEL_LEDGER=1` 全量（Round 8，带临时输入） | **939 passed, 23 skipped in 102.28s** |
-| 当前 15 个架构升级测试文件 `--collect-only -q` | **497 tests collected**（Round 29 后：#6 9；#7 68；#8 35+38+17；#9 39；#10 56；#11 86；#12 68；#13 13；#14 68） |
+| 当前 15 个架构升级测试文件 `--collect-only -q` | **502 tests collected**（Round 30 后：#6 9；#7 68；#8 35+38+17；#9 44；#10 56；#11 86；#12 68；#13 13；#14 68） |
 | 干净 `origin/main` worktree（不复制 `runtime/`）全量（既有基线，本轮未重跑） | **890 passed, 25 skipped in 89.20s** |
 
 Round 6 #12 本地快照图谱臂（`ab3b9d9`）后，全量无临时输入为 **911 passed, 25 skipped**（89.58s）；恢复 4 份临时本机输入（v3 题集、manifest、old19-recheck、归档 DB）后默认 **913 passed, 23 skipped**（108.08s），`HEARTQA_MODEL_LEDGER=1` 同条件 **913 passed, 23 skipped**（108.56s）；四份输入跑后已删。23 条 skip 均为条件项：Neo4j 未启动 21 条、`onnx` 未安装 1 条、本机 E2.1-R2 runtime 材料缺失 1 条。14 个架构升级测试文件收集 **384** 条（Round 5 的 378 加本轮 6 条）；`test_multihop_ablation.py` 46 条（无输入 44 passed / 2 skipped，补入本机输入后 46 passed）。上一轮 906 passed / 24 skipped 是 378 条集合加 3 份临时输入的结果，不能直接与本轮相减。本轮未重跑原 `origin/main` 的 890 条基线或 100 题全量 v3/old19 回归；四臂只覆盖 25 条 v3 链题，图谱臂是本地快照复算。 Round 8 复核确认该报告旧时延列失效（不得乘 1000），已由 [时延更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md) 取代；非时延字段逐题不变。
@@ -219,6 +219,14 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 - 数据：#9 delivery text 加入 Round 29 buffered gateway.post 总 deadline 检查与 tests39；deliveries 7536→7627 bytes，delivery-summary 7310→7401 bytes，summary_digest dced8299…→**c61ce16aeb5c630c1c2cc4fe524b25221fb32ca6a8861709b803dd47672b4056**；report.md 11596→12481 bytes，provenance report/deliveries/delivery-summary bytes+sha256+digest 同步，supersedes 记 round27_delivery_summary_digest=dced… 与 round29_reason。qualification replay report_digest 9fac… 与 sealed ablation report_digest cdb… 未改。
 - 边界：仍无真实 provider、付费流量或独立留出验证；本次只补非流式 buffered success 的总期限检查，不关闭 #9。
 
+## Round 30 #9 非法预算环境变量静默失效（code `e6538d4`，5 条新用例）
+
+- 漏洞：`answer_ledger` 的 `_env_int` 将非空非整数值（`abc`/`soon`）的 ValueError 捕成 None，于是 MAX_ATTEMPTS=abc→无限尝试、DEADLINE_MS=soon→无总期限；Deadline 负数也因 `deadline_ms > 0` 变成 None；非法 TRAFFIC 被强改为 online。Ledger 构造函数本会拒绝非法 traffic/负 max_attempts，但 answer_ledger 在构造前吞掉或改写这些配置。复现：invalid_max 打开 max_attempts=None；invalid_deadline/negative_deadline 打开 deadline=False；invalid_traffic 打开 traffic=online；valid_control 正常为2/有deadline/offline。
+- 修复：`_env_int` 对非整数抛 ValueError("<name> must be an integer")；answer_ledger 对负 MAX_ATTEMPTS/DEADLINE_MS 与非 online/offline 的 TRAFFIC 显式 ValueError。空字符串/空白仍表示未设（traffic 默认 online），不改变合法配置。
+- 回归：4 个参数行（MAX_ATTEMPTS=abc、-1；DEADLINE_MS=soon、-5）断言 ValueError 且 current 为 None；1 个 traffic 用例先断言 `offlin` 被拒绝且无 active ledger，再设空白 traffic 证明用默认 online 并保留有效 max_attempts2/deadline。`test_model_budget.py` 39→44，#9 44，15 个架构文件 **497→502**，全量 **1029 passed, 25 skipped**（123.23s）。
+- 数据：#9 delivery text 记 Round30/tests44；deliveries 7627→7755 bytes，delivery-summary 7401→7529 bytes，summary_digest c61ce16a…→**71ad7a9464b168b69b8771a261fd6ded209978d57a1ef023ad28024d2e4fde2c**；report.md 12481→13340 bytes，provenance hashes/digests 同步并记 supersedes round29=c61ce16a… 与 round30_reason；sealed ablation report_digest cdb… 与 qualification replay report_digest 9fac… 未改。
+- 边界：仍无真实 provider、付费流量或独立留出验证；本修复只收严配置解析，不关闭 #9。
+
 ## 逐票测试计数
 
 | 票 | 测试文件 | 条数 | 覆盖重点 |
@@ -226,7 +234,7 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 | #6 | [test_r2_baseline.py](../tests/test_r2_baseline.py) | 9 | 无密钥普通/流式问答、四类安全题零检索/零外调、历史叙述不误拦 |
 | #7 | [test_plan_contract.py](../tests/test_plan_contract.py)、[test_plan_contract_adapter.py](../tests/test_plan_contract_adapter.py) | 48 + 20 | 跨度、前后置背景、排除、回指；shadow 对齐/默认等价/异常回退；属性排除与整实体排除对照；Round 16 prior.targets 与 validated 一致性拒绝错配继承 |
 | #8 | [test_qualification_contract.py](../tests/test_qualification_contract.py)、[test_qualification_adapter.py](../tests/test_qualification_adapter.py)、[test_qualification_replay.py](../tests/test_qualification_replay.py) | 35 + 38 + 17 | 谓词/数量/否定/多父级/下架；保守映射、shadow 不改变结果；Round 11 离线固定计划配对回放；Round 20 绝对 gold FP/FN 阻断与两个变异夹具回归；Round 21 replay 预算/候选数回显合同 fail-closed；Round 22 数值 value 按完整数值 token（Decimal）比较，堵住 4⊂14/40/4.5 与 passive 子串绕过；Round 25 否定不再用 8 字符固定窗：最后一个对比/并列边界后的 predicate scope 查否定，修复长否定漏判与跨并列污染；Round 27 quantity 检查在 local 非空时仍独立执行，soft semantic_uncertain 不再掩盖硬性 quantity_conflict |
-| #9 | [test_model_budget.py](../tests/test_model_budget.py) | 39 | 六分账、去重、停止策略；API 流式 ledger、共享预算、no_receipt、缺钥 refusal；Round 7 流式 402 stop/resume、429 Retry-After 冷却、ConnectTimeout 重试与 ReadTimeout no_receipt；Round 15 逐 token/成功收尾前总 deadline 检查与 deadline_exceeded 停止；Round 29 gateway.post 在缓冲 response.json 后/attempt_succeeded 前核对总 deadline，超时 ModelCallStopped/deadline_exceeded 记 failure 并 halt，不记 success；JSON 解析跨期限也拒绝 |
+| #9 | [test_model_budget.py](../tests/test_model_budget.py) | 44 | 六分账、去重、停止策略；API 流式 ledger、共享预算、no_receipt、缺钥 refusal；Round 7 流式 402 stop/resume、429 Retry-After 冷却、ConnectTimeout 重试与 ReadTimeout no_receipt；Round 15 逐 token/成功收尾前总 deadline 检查与 deadline_exceeded 停止；Round 29 gateway.post 在缓冲 response.json 后/attempt_succeeded 前核对总 deadline，超时 ModelCallStopped/deadline_exceeded 记 failure 并 halt，不记 success；JSON 解析跨期限也拒绝；Round 30 非法 numeric MAX_ATTEMPTS/DEADLINE_MS（abc/soon/负数）与非 online/offline TRAFFIC fail-closed ValueError，不再静默无限尝试、无期限或强制 online；空白 traffic 默认 online |
 | #10 | [test_jev_calibration.py](../tests/test_jev_calibration.py)、[test_jev_calibration_e2.py](../tests/test_jev_calibration_e2.py) | 47 + 9 | 三类阈值、三阶段分母、门禁、禁网回放；74 条开发集 converter |
 | #11 | [test_subquestion_review.py](../tests/test_subquestion_review.py)、[test_subquestion_review_integration.py](../tests/test_subquestion_review_integration.py) | 75 + 11 | 逐子问隔离与聚合；shadow trace、默认等价、异常回退；安全终止在 JSON/SSE 两入口零库/零模型读取；Round 18 带符号数字冲突、Unicode 负号归一与范围连字符回归；Round 19 路径 support 硬限制/排除与 optional 边过滤；Round 23 重复 candidate id 五个入口均拒绝并保证唯一映射与输入未改；Round 26 active_ids 缺 revision/None 显式 unpublished，补缺版本绕过 |
 | #12 | [test_multihop_ablation.py](../tests/test_multihop_ablation.py) | 68 | 两/三跳、撤稿中间段、同预算、降级；key→pid、逐跳覆盖、三臂 runner；Trial channels 先入 ledger 与 app helper；Round 5 fusion 输入/贡献 ids/overlap 与实际返回顺序；Round 6 本地 SnapshotGraph 的直达/一跳、排序、revision fail-closed、sag 集成与 backend 拒绝；Round 8 #29 GraphUnavailable 边界/异常传播与 #30 elapsed_ms 固定时钟回归 |
