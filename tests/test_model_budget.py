@@ -1202,6 +1202,107 @@ def test_stream_read_timeout_after_send_halts_as_no_receipt(monkeypatch):
     assert reconcile(snap) == snap["counts"]
 
 
+
+def test_stream_deadline_is_checked_between_tokens_and_halts(monkeypatch):
+    now = [100.0]
+    calls = []
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        calls.append(options)
+        yield httpx.Response(200, content=b"", request=httpx.Request("POST", url))
+
+    def decode(response, usage):
+        now[0] += 3.0
+        yield "你"
+        now[0] += 3.0
+        yield "好"
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    ledger = Ledger(
+        deadline=105.0, clock=lambda: now[0], max_attempts=1, question="question-1", user="user-1"
+    )
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    seen = []
+    with ledger_scope(ledger):
+        with pytest.raises(ModelCallStopped) as caught:
+            for token in gateway.stream("lingshu", URL, decode, json=body):
+                seen.append(token)
+        assert caught.value.reason == "deadline_exceeded"
+        assert seen == ["你"]
+        assert ledger.halted_by == "deadline_exceeded"
+        with pytest.raises(ModelCallStopped) as again:
+            list(gateway.stream("lingshu", URL, decode, json={**body, "temperature": 1}))
+        assert again.value.reason == "deadline_exceeded"
+        snap = ledger.snapshot()
+    assert len(calls) == 1
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {"deadline_exceeded": 1}
+    assert reconcile(snap) == snap["counts"]
+    transport = gateway.transport.report()["providers"]["lingshu"]
+    assert transport["attempts"] == 1
+    assert transport.get("completed", 0) == 0 and transport["failed"] == 1
+    assert transport["retries"] == 0 and transport["active"] == 0
+
+
+def test_stream_deadline_checked_after_last_token_before_success(monkeypatch):
+    now = [100.0]
+    calls = []
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        calls.append(options)
+        yield httpx.Response(200, content=b"", request=httpx.Request("POST", url))
+
+    def decode(response, usage):
+        yield "你"
+        now[0] = 104.9
+        yield "好"
+        now[0] = 105.0
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    ledger = Ledger(deadline=105.0, clock=lambda: now[0], max_attempts=1)
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    seen = []
+    with ledger_scope(ledger):
+        with pytest.raises(ModelCallStopped) as caught:
+            for token in gateway.stream("lingshu", URL, decode, json=body):
+                seen.append(token)
+        assert caught.value.reason == "deadline_exceeded"
+        assert seen == ["你", "好"]
+        assert ledger.halted_by == "deadline_exceeded"
+        snap = ledger.snapshot()
+    assert len(calls) == 1
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {}
+    assert reconcile(snap) == snap["counts"]
+    transport = gateway.transport.report()["providers"]["lingshu"]
+    assert transport["attempts"] == 1 and transport["failed"] == 1
+    assert transport.get("completed", 0) == 0
+
+
 def test_api_events_keeps_snapshot_and_binds_user_for_lingshu_stream(monkeypatch):
     from app.api import questions
 
@@ -1449,6 +1550,54 @@ def test_lingshu_stream_without_done_falls_back_as_incomplete(monkeypatch):
     assert ledger.halted_by == "no_receipt"
     assert ledger.counts["attempts"] == 1
     assert ledger.counts["failure"] == 1
+
+
+
+def test_lingshu_stream_deadline_falls_back_as_deadline_exceeded(monkeypatch):
+    monkeypatch.setenv("LINGSHU_API_KEY", "test")
+    monkeypatch.setattr(lingshu, "check_sources", lambda result: None)
+    now = [100.0]
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        frames = []
+        for content, reason in (("P波", None), ("是心房除极。", "stop")):
+            frame = {"choices": [{"delta": {"content": content}, "finish_reason": reason}]}
+            frames.append("data: " + json.dumps(frame, ensure_ascii=False) + "\n\n")
+        frames.append("data: [DONE]\n\n")
+        yield httpx.Response(
+            200,
+            content="".join(frames).encode("utf-8"),
+            request=httpx.Request("POST", url),
+        )
+
+    original_decode = lingshu._decode
+
+    def ticking_decode(response, usage):
+        for index, token in enumerate(original_decode(response, usage)):
+            if index:
+                now[0] = 106.0
+            yield token
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    monkeypatch.setattr(lingshu, "_decode", ticking_decode)
+    q = Question(question="P波是什么？", generator="lingshu", decision="local")
+    result = {
+        "status": "answered",
+        "claims": [{"text": "P波是心房除极。", "citations": []}],
+        "citations": [],
+        "trace": {},
+    }
+    ledger = Ledger(deadline=105.0, clock=lambda: now[0], max_attempts=1)
+    with ledger_scope(ledger):
+        list(lingshu.generate(q, result))
+    assert result["trace"]["lingshu"]["answer"] == "fallback"
+    assert result["trace"]["lingshu"]["answer_error"] == "deadline_exceeded"
+    assert ledger.halted_by == "deadline_exceeded"
+    assert ledger.counts["attempts"] == 1
+    assert ledger.counts["failure"] == 1
+    assert ledger.counts["success"] == 0
+    assert reconcile(ledger.snapshot()) == ledger.counts
 
 
 def test_observability_finish_keeps_model_budget_metadata():

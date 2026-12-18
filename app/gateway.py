@@ -328,9 +328,11 @@ def _stream_with_ledger(ledger, provider, url, decode, options):
                     with httpx.stream("POST", url, **options) as response:
                         response.raise_for_status()
                         for token in decode(response, usage):
+                            ledger.check_stream_deadline()
                             collected.append(token)
                             emitted = True
                             yield token
+                        ledger.check_stream_deadline()
                 ledger.attempt_succeeded(admission, collected, usage)
                 recorded = True
                 return

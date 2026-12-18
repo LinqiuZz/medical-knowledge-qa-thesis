@@ -14,9 +14,9 @@
     },
     "deliveries": {
       "path": "benchmarks/fixtures/architecture_ablation/deliveries.json",
-      "bytes": 6941,
-      "sha256": "46e61cc7070b4e3e93c3153c64290a9c0355a03671ac568df013c32eb42bfbcd",
-      "summary_digest": "29d7e9c579b4e0778c85e3bfd739f4402197ba04f74f559f9f5ee1031471db63"
+      "bytes": 7040,
+      "sha256": "3d7f8a32bec57d18a1d9f77cac34104a0dc0e0c624ff10497419bab79aee299b",
+      "summary_digest": "4a06ec75154fb7a6d215d1906e8d78790837e5d883a12417734a4b613105f214"
     }
   },
   "artifacts": {
@@ -26,17 +26,17 @@
       "report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7"
     },
     "delivery-summary.json": {
-      "bytes": 6715,
-      "sha256": "48c810e4ac8474184dde0cdd8f3fdf7e678df1534a6fe5a147a254341a08ff4f",
-      "summary_digest": "29d7e9c579b4e0778c85e3bfd739f4402197ba04f74f559f9f5ee1031471db63"
+      "bytes": 6814,
+      "sha256": "181548a3f892fb56a48285ab34ea22f69ee886b7a53b3b4ca7a51ab9909c714f",
+      "summary_digest": "4a06ec75154fb7a6d215d1906e8d78790837e5d883a12417734a4b613105f214"
     },
     "timings.json": {
       "bytes": 1619,
       "sha256": "8238598bcaa2c35bd5d6df59ba37922101ed843aa05aa35702ab6a78e28f093a"
     },
     "report.md": {
-      "bytes": 7348,
-      "sha256": "ac04b74397c10f7e73a4508b930c6caa093a259d51bd892ca3e4e9ecab4e4fe4"
+      "bytes": 7782,
+      "sha256": "3296f26e33868cb60db93d66ae94b208054ba82f8291b2b492e94da150418cb7"
     }
   },
   "supersedes": {

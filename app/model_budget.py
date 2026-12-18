@@ -35,6 +35,9 @@ Failure policy (the ledger never retries by itself):
 * ConnectError / ConnectTimeout -> degrade without a hold (nothing was sent)
 * ReadTimeout or a dropped connection after sending -> ``no_receipt``; stop
   until ``resume()`` because a retry could be charged twice
+* the total deadline expiring before a send or between streamed tokens ->
+  ``deadline_exceeded``; stop without retry or a success receipt (the per-read
+  HTTP timeout is not a total deadline)
 * 5xx, other 4xx, malformed JSON -> degrade (the caller falls back normally)
 
 Enable the optional workflow hook with ``HEARTQA_MODEL_LEDGER=1``.  Its
@@ -68,10 +71,11 @@ TRAFFIC = ("online", "offline")
 
 
 class ModelCallStopped(httpx.HTTPError):
-    """The ledger refused a call before it was sent.
+    """The ledger refused a send or stopped a live stream at its deadline.
 
     Subclassing HTTPError lets every existing provider adapter use its normal
-    httpx fallback branch without needing new exception handling.
+    httpx fallback branch without needing new exception handling.  The stable
+    ``reason`` remains the authoritative stop code after such a fallback.
     """
 
     def __init__(self, reason: str):
@@ -239,6 +243,8 @@ def classify_status(status: int, retry_after: float | None = None) -> Failure:
 
 def classify_exception(exc: BaseException) -> Failure:
     """Classify transport exceptions without reading their message text."""
+    if isinstance(exc, ModelCallStopped) and exc.reason == "deadline_exceeded":
+        return Failure("deadline_exceeded", "stop")
     if isinstance(exc, httpx.HTTPStatusError):
         response = exc.response
         retry_after = None
@@ -707,6 +713,21 @@ class Ledger:
             ):
                 raise ModelCallStopped("deadline_exceeded")
             return remaining
+
+    def check_stream_deadline(self) -> None:
+        """Stop a live stream when its total wall-clock deadline has expired.
+
+        A per-read timeout is not a total deadline.  Check this at every token
+        boundary (and again before recording success); do not classify the
+        expiry through the generic HTTP exception path.  This method does not
+        consult general halt/cooldown state: another caller's halt retains its
+        own admission-time policy.
+        """
+        if self.deadline is None:
+            return
+        with self._lock:
+            if self.clock() >= self.deadline:
+                raise ModelCallStopped("deadline_exceeded")
 
     def attempt_started(self, admission: Admission) -> int:
         """Record one real transport attempt; return its one-based attempt no."""
