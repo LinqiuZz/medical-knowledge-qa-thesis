@@ -380,6 +380,10 @@ def parse(q, catalogue, evidence, vocabulary):
                     intent = "context"
                 else:
                     match = None
+    if match and intent == "definition" and len(ids) > 1 and match.subject in ids:
+        # The property frame names the syntactic subject; other entity mentions
+        # inside its predicate (e.g. "NORM 表示哪一类心电图") are not co-targets.
+        ids = [match.subject]
     return QueryPlan(
         ids,
         intent,

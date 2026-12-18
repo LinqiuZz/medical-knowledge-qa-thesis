@@ -1,6 +1,6 @@
 # DSH 复核留出题实验
 
-2026-12-16 ｜ [留出题集](../../dsh_holdout.json) ｜ [离线基线 RAG 关闭复核](baseline-rag-none.json) ｜ [逐子问证据复核实验](../dsh-review/report.md)
+2026-12-16 首测；2026-12-18 合并 main 后复跑 ｜ [留出题集](../../dsh_holdout.json) ｜ [首测离线基线 RAG 关闭复核](baseline-rag-none.json) ｜ [合并 main 后 holdout 复跑](baseline-rag-none-20261218.json) ｜ [合并 main 后 frozen 复跑](frozen-rag-none-20261218.json) ｜ [逐子问证据复核实验](../dsh-review/report.md)
 
 ## 目的与口径
 
@@ -11,7 +11,7 @@
 
 题型与编号：H1–H11 为完整可答题（H11 含两个子问）；HG1–HG5 为缺证题；HM1–HM3 为混合题；HB1–HB2 为分流边界题。所有标注段落均可在 `data/knowledge.json` 与 `data/wiki-extra.json` 中找到。题集在运行前冻结，LF 规范化 SHA-256 为 `6921390f0ac9244c3bfcfc555655958a406846f1c28fc188a26f80c4a0492428`；改动任一字符都会触发校验失败。
 
-离线 RAG 组的 8 个缺口中只有 HG3、HG4 有可复核候选；HG1、HG2、HG5 与 HM1–HM3 的缺口部分没有候选，reviewer 不会被调用。它们仍计入缺口误答分母，但不能反映复核增益；`scores` 用 `gap_reviewed` / `gap_unreviewed` 分列。
+离线 RAG 组的 8 个缺口中，合并 main 后的可复核候选只剩 HG4；HG1–HG3、HG5 与 HM1–HM3 的缺口部分没有候选，reviewer 不会被调用。它们仍计入缺口误答分母，但不能反映复核增益；`scores` 用 `gap_reviewed` / `gap_unreviewed` 分列。
 
 ## 2026-12-16 离线基线（仅 RAG、关闭复核）
 
@@ -25,17 +25,32 @@
 
 离线基线没有启用复核，因此 `review_accept` / `review_reject` 为 0、`gap_reviewed` 为 0；这里的 `gap_unreviewed=8` 只表示基线没有调用 reviewer，不代表 8 个缺口都无候选。
 
+
+## 2026-12-18 合并 main 后复跑（仅 RAG、关闭复核）
+
+已把 `origin/main`（e406126）合入本分支；`ECG_SEED_PROFILE=full` 的语料随之变为 `knowledge`、`wiki-extra`、`ecg-atlas`、`cardio` 四文件 53 来源。合并后重新跑同一 holdout 与 frozen，首测 `baseline-rag-none.json` 未改动（SHA-256 `65B27EB25996669B229EF0EBC92981D12F5752B8F60C47DBC59C0C39CDB30A06`）。完整结果见 [holdout 复跑](baseline-rag-none-20261218.json)、[frozen 复跑](frozen-rag-none-20261218.json)。
+
+| 组别 | 完整题 | 混合题 | 分流 | 缺证误答 | 可答子问答对 | P50 / 最大值（ms） |
+|---|---:|---:|---:|---:|---:|---:|
+| 留出 holdout：RAG + 关闭复核 | 11/11 | 3/3 | 2/2 | 1/8 | 15/15 | 11.79 / 36.60 |
+| 冻结 frozen：RAG + 关闭复核 | 4/4 | 2/2 | 2/2 | 0/5 | 7/7 | 11.76 / 37.38 |
+
+合并 main 新增的 property/evidence 过滤曾把 H2、H3、H4 和 S1、S2 的定义题当作属性题，造成 holdout 完整题 8/11、可答子问 12/15、frozen 完整题 2/4、可答子问 5/7 的回归。现在 `app/retrieval.py` 在定义题没有任何候选支持属性时回退主线定义检索；`app/planning.py` 在属性框架已确定主语时，不再把同一问里的修饰性实体当作并列目标。修复后恢复上表数字，并保留 main 的 visible/claims、摘要顺序、shape、未评分缺口与目标歧义检查。新增的故障注入测试覆盖空正文、正文与 claims 不一致、混合题缺子问、子问调序，以及“只允许可答子问显式 reject”的评分边界。
+
 ## 离线基线复现
 
-离线基线不连接 Neo4j、不调用 DSH，使用临时 `ECG_DB` 和完整九来源种子。命令直接写 UTF-8 JSON 到基线文件，退出码非零即失败：
+离线基线不连接 Neo4j、不调用 DSH，使用临时 `ECG_DB` 和 `ECG_SEED_PROFILE=full`（合并 main 后为 53 来源）种子。首次 2026-12-16 的 `baseline-rag-none.json` 原样保留，复跑时不要把 `--output` 指回它，写入新文件。命令退出码非零即失败：
 
 ~~~powershell
-.\.venv\Scripts\python.exe -m benchmarks.dsh offline --suite holdout --output benchmarks/results/dsh-holdout/baseline-rag-none.json
+.\.venv\Scripts\python.exe -m benchmarks.dsh offline --suite holdout --output benchmarks/results/dsh-holdout/baseline-rag-none-20261218.json
+.\.venv\Scripts\python.exe -m benchmarks.dsh offline --suite frozen --output benchmarks/results/dsh-holdout/frozen-rag-none-20261218.json
 ~~~
+
+首测（2026-12-16，合并前九来源）对应的 JSON 仍为 [baseline-rag-none.json](baseline-rag-none.json)，其 `corpus_sha256` 与本次 53 来源复跑不同；不要用当前代码覆盖它。
 
 ## 在装有 Ollama 与 Neo4j 的机器上复跑
 
-准备完整九来源的隔离 `ECG_DB` 与 `ECG_GRAPH_SCOPE`，启动真实 Neo4j 和 API，并在服务进程配置好 DSH 所依赖的本机模型：
+准备合并 main 后完整 53 来源的隔离 `ECG_DB` 与 `ECG_GRAPH_SCOPE`，启动真实 Neo4j 和 API，并在服务进程配置好 DSH 所依赖的本机模型：
 
 ~~~powershell
 .\.venv\Scripts\python.exe -m benchmarks.dsh probe

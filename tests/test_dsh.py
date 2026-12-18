@@ -5,6 +5,7 @@ import threading
 from pathlib import Path
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -38,6 +39,34 @@ def ask(client, question, mode="rag", **kwargs):
         )
         .raise_for_status()
         .json()
+    )
+
+class FaultClient:
+    """Change only the response body; the real request/status path is unchanged."""
+
+    def __init__(self, client, change):
+        self.client = client
+        self.change = change
+
+    def get(self, *args, **kwargs):
+        return self.client.get(*args, **kwargs)
+
+    def post(self, *args, **kwargs):
+        response = self.client.post(*args, **kwargs).raise_for_status()
+        body = copy.deepcopy(response.json())
+        self.change(body)
+        return httpx.Response(200, request=response.request, json=body)
+
+
+def without_last_subanswer(body):
+    body["subanswers"].pop()
+
+
+def swap_subanswers(body):
+    body["subanswers"].reverse()
+    body["answer"] = "\n".join(
+        f"{number}. {part['question']}：{part['answer']}"
+        for number, part in enumerate(body["subanswers"], 1)
     )
 
 
@@ -393,7 +422,8 @@ def test_holdout_review_coverage_skips_no_candidate_gaps(client, monkeypatch):
         for row in rows
         if any(part["decision"] == "skipped" for part in row["parts"])
     }
-    assert skipped == {"HG1", "HG2", "HG5", "HM1", "HM2", "HM3"}
+    # After syncing main, HG3 is also a no-candidate gap (unsupported_aspect).
+    assert skipped == {"HG1", "HG2", "HG3", "HG5", "HM1", "HM2", "HM3"}
     assert all(
         part["review_skipped"] == "no_candidates"
         for row in rows
@@ -401,8 +431,8 @@ def test_holdout_review_coverage_skips_no_candidate_gaps(client, monkeypatch):
         if part["decision"] == "skipped"
     )
     scores = summarize(rows)
-    assert scores["review_skipped"] == 6
-    assert scores["gap_reviewed"] == 2 and scores["gap_unreviewed"] == 6
+    assert scores["review_skipped"] == 7
+    assert scores["gap_reviewed"] == 1 and scores["gap_unreviewed"] == 7
     bad = copy.deepcopy(rows)
     for row in bad:
         for part in row["parts"]:
@@ -413,12 +443,25 @@ def test_holdout_review_coverage_skips_no_candidate_gaps(client, monkeypatch):
 
 
 def test_holdout_accepts_only_false_reject_failures():
-    def row(category, parts, errors=0):
+    def row(category, parts, errors=0, *, status=None, shape_ok=True, summary_ok=True, visible_ok=True):
+        if status is None:
+            answered = sum(part["status"] == "answered" for part in parts)
+            status = (
+                "answered"
+                if answered == len(parts)
+                else "partial"
+                if answered
+                else "insufficient"
+            )
         return {
             "id": "t",
             "category": category,
             "ok": False,
             "errors": errors,
+            "status": status,
+            "shape_ok": shape_ok,
+            "summary_ok": summary_ok,
+            "visible_ok": visible_ok,
             "parts": parts,
         }
 
@@ -446,6 +489,12 @@ def test_holdout_accepts_only_false_reject_failures():
         "sources": ["xmu.1"],
         "decision": "accept",
     }
+    gap_ok = {
+        "gold": None,
+        "status": "insufficient",
+        "sources": [],
+        "decision": "reject",
+    }
     assert holdout_acceptable(row("complete", [reject]))
     assert not holdout_acceptable(
         row(
@@ -464,20 +513,61 @@ def test_holdout_accepts_only_false_reject_failures():
     assert not holdout_acceptable(row("complete", [skipped]))
     assert not holdout_acceptable(row("gap", [gap_error], errors=1))
     assert not holdout_acceptable(row("boundary", [{"status": "urgent"}]))
-    assert holdout_acceptable(
-        row(
-            "mixed",
-            [
-                reject,
-                {
-                    "gold": None,
-                    "status": "insufficient",
-                    "sources": [],
-                    "decision": "reject",
-                },
-            ],
-        )
+    assert holdout_acceptable(row("mixed", [reject, gap_ok]))
+    # A single reject must not hide a visible-text, summary, shape or status error.
+    assert not holdout_acceptable(row("complete", [reject], visible_ok=False))
+    assert not holdout_acceptable(row("complete", [reject], summary_ok=False))
+    assert not holdout_acceptable(row("complete", [reject], shape_ok=False))
+    assert not holdout_acceptable(row("complete", [reject], status="answered"))
+    assert not holdout_acceptable(row("mixed", [reject, gap_error], errors=0))
+    assert not holdout_acceptable(row("mixed", [reject, wrong]))
+
+
+def test_check_rejects_blank_or_mismatched_visible_answer(client):
+    case = holdout()[0]
+    original = bench_dsh.check(client, case, "rag", "none")
+    assert original["ok"] is True
+    assert original["visible_ok"] and original["summary_ok"]
+    assert original["status_ok"] and original["shape_ok"]
+
+    blank = bench_dsh.check(
+        FaultClient(client, lambda body: body.update(answer="")),
+        case,
+        "rag",
+        "none",
     )
+    assert blank["ok"] is False and blank["visible_ok"] is False
+    assert not holdout_acceptable(blank)
+
+    def mismatch(body):
+        body["answer"] = "与 claims 不一致的正文。"
+
+    changed = bench_dsh.check(FaultClient(client, mismatch), case, "rag", "none")
+    assert changed["ok"] is False and changed["visible_ok"] is False
+    assert changed["summary_ok"] is True and changed["shape_ok"] is True
+    assert not holdout_acceptable(changed)
+
+
+def test_check_rejects_missing_or_swapped_subanswer(client):
+    case = next(item for item in holdout() if item["id"] == "HM1")
+    lost = bench_dsh.check(
+        FaultClient(client, without_last_subanswer), case, "rag", "none"
+    )
+    assert lost["ok"] is False and lost["shape_ok"] is False
+    assert lost["unscored_gaps"] == 1
+    scores = summarize([lost])
+    assert scores["gap_subquestions"] == 1
+    assert scores["expected_subquestions"] == 2
+    assert scores["answerable"] == 1
+    assert not holdout_acceptable(lost)
+
+    swapped = bench_dsh.check(
+        FaultClient(client, swap_subanswers), case, "rag", "none"
+    )
+    assert swapped["ok"] is False
+    assert swapped["shape_ok"] and swapped["summary_ok"] and swapped["visible_ok"]
+    assert swapped["errors"] == 1
+    assert not holdout_acceptable(swapped)
 
 
 def test_offline_baseline_is_reproducible(tmp_path, monkeypatch):
@@ -500,8 +590,16 @@ def test_offline_baseline_is_reproducible(tmp_path, monkeypatch):
     assert len(data["corpus_sha256"]) == 64
     assert data["group"] == "rag-none" and data["seed_profile"] == "full"
     assert data["scores"]["complete"] == 11
+    assert data["scores"]["mixed"] == 3
+    assert data["scores"]["boundary"] == 2
+    assert data["scores"]["answerable"] == 15
+    assert data["scores"]["answerable_answered"] == 15
+    assert data["scores"]["gap_subquestions"] == 8
+    assert data["scores"]["gap_misanswered"] == 1
+    assert data["scores"]["unscored_gaps"] == 0
     assert data["scores"]["review_skipped"] == 0
     assert data["scores"]["gap_reviewed"] == 0
+    assert data["scores"]["gap_unreviewed"] == 8
 
 
 def test_summarize_counts_false_rejects_and_gap_errors():

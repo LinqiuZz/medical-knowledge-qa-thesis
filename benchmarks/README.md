@@ -32,7 +32,7 @@
 
 已有 11 题在开发中公开，只适合回归。独立措辞的[21 道留出题](dsh_holdout.json)用于衡量复核增益与误拒代价，运行方式为 `python -m benchmarks.dsh compare --port 8791 --suite holdout > runtime/dsh-holdout.json`。留出题组的 `scores` 额外报告 `answerable_answered`、`false_rejects`、`gap_misanswered`、`gap_reviewed`、`gap_unreviewed` 等子问级计数；只豁免可答子问的模型误拒，其他失败仍使命令非零退出。无候选的缺口不会调用 reviewer，复核覆盖检查只要求实际有候选的非边界子问完成复核，`review_skipped` 记录跳过数量。
 
-本机无 Ollama 时，用 `python -m benchmarks.dsh offline --suite holdout --output benchmarks/results/dsh-holdout/baseline-rag-none.json` 生成仅 RAG、关闭复核的离线基线。协议、离线基线与复跑要求见 [留出题实验结果](results/dsh-holdout/report.md)。
+本机无 Ollama 时，用 `python -m benchmarks.dsh offline --suite holdout --output benchmarks/results/dsh-holdout/<new-run>.json` 生成仅 RAG、关闭复核的离线基线；复跑请写新文件，不要覆盖已保留的首测 `baseline-rag-none.json`。协议及 2026-12-18 合并 main 后的 [holdout](results/dsh-holdout/baseline-rag-none-20261218.json)、[frozen](results/dsh-holdout/frozen-rag-none-20261218.json) 复跑见 [留出题实验结果](results/dsh-holdout/report.md)。
 
 ## LangGraph 版本验收
 

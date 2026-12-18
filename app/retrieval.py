@@ -234,12 +234,7 @@ def retrieve(q, recall, trace):
     if check_property:
         verdicts = {c["id"]: check_property.check(c) for c in ranked}
         trace["property_checks"] = verdicts
-        if (
-            intent == "definition"
-            and "supported" not in verdicts.values()
-            and not (check_property.modifier or check_property.qualifier)
-            and (not check_property.quantity or required)
-        ):
+        if intent == "definition" and "supported" not in verdicts.values():
             check_property = None
         else:
             intent = trace["intent"] = "context"
