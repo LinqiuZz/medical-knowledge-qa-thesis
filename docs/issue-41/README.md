@@ -61,3 +61,39 @@ $env:HEARTQA_PYTHON = (Resolve-Path '.venv/Scripts/python.exe').Path
 node --test tests/browser/request-lifecycle.test.mjs
 node --test tests/browser/request-lifecycle-browser.test.cjs
 ```
+
+## C · 用户问答、历史与评测页的请求生命周期
+
+三页原先各自维护 ticket / controller / loadNo 并直接 fetch；C 接入 B 的 `createScope()` 与 `withRetries()`，让每次用户动作都有独立通道：取消或卸载会 abort 在途请求，只有当前回合能写状态或修改地址。`safeHttpsUrl()` 统一校验外部来源链接，`safeAppPath()` 只接受本站 `/ui/` 阅读路径。
+
+| 页面 / 状态 | 改前 | 改后 | 测试 |
+| --- | --- | --- | --- |
+| Ask 首屏样例失败重试 | “重新查询”固定调用 `submit(submitted)`，丢失样例标记；重试后 `sample` 变为 false | 记住 `lastAutomatic` 与 `sample`，`retryLast()` 按首屏样例的语义重新请求，成功后仍显示“示例” | `Ask: first auto-sample failure can be retried with the sample preserved` |
+| Ask 重复提交、停止与卸载 | `pending` 防止重复提交，但取消和完成共用单个 `controller`，旧 catch / finally 与卸载后的异步回合仍可写 state | 每次 submit 是 `submitChannel.start()` 的独立回合，只有 `turn.current()` 能写 pending / result / error；停止按钮在 pending 时始终可用，`cancelActive()` 后输入保留并可立即提交下一问，旧回包不能覆盖它；`onUnmounted` 释放 scope | `Ask: duplicate Enter sends one request, stop clears state, and the next answer is not overwritten` |
+| History 首屏列表失败 | 读取失败只留下红色文本，没有重试入口 | 幂等列表读取用 `withRetries` 最多 2 次；失败后 `role=alert` 中显示原始消息与“重试加载”，点击后恢复列表和首条详情 | `History: first-load retry works and an outdated detail response cannot change selection or location` |
+| History 快速切换 / 旧详情 | `detailTicket` 丢弃旧行，但请求不会 abort；列表删除、搜索与重新提问各自处理状态 | 统一 `listChannel` / `detailChannel` / `actionChannel` / `againChannel`，新选择 abort 旧详情；仅当前回合可写 entry、issue、`history.replaceState` 的 `#history/<id>`，慢回包不改选中项和地址 | 同上，以及 `History: stale parent lookup cannot navigate after another record is selected` |
+| History 重新提问 | 等待父记录时只禁用 `busy`，未覆盖“重新提问”自身的 pending；防重复依赖同一标志 | 新增 `againBusy` 防重复；父记录回包还须通过 `turn.current()`、仍是同一 `entry` 且仍在 history 路由才写 `resumeTurn` / `repeatQuestion` / `#ask`；中途选别条后不再跳转 | 同上 |
+| Evaluation 引用链接 | 以 `/^https:\/\//i` 预筛后直接 `new URL(ref.url).href`；畸形 HTTPS 抛错会把整份报告变成“无法读取这份评测报告” | `safeHttpsUrl` 只接受 trim 后 `new URL()` 成功、`protocol === 'https:'`、hostname 非空且无用户名/密码的链接，并对 `URL.href` 做规范化（含根路径尾斜杠）；`javascript:`、`data:`、`http:` 与 `https://[broken` 都不渲染，正文仍显示 | `Evaluation: malformed or non-HTTPS references are omitted while valid HTTPS links remain normalized`；`links.test.mjs` |
+| Evaluation 首屏失败 / 快速切页 | 内置报告读取失败只有固定错误文本；在途读取只按计数器丢弃 | `builtin()` 的幂等读取用 `withRetries`，失败出现“重试读取”按钮；成功隐藏按钮；`loadChannel.start()` 会 abort 旧数据集请求，回包只允许当前 turn 写 `openReport` / `fail`，快速切到 passages 后旧 mixed 回包不能覆盖 | `Evaluation: first-load failure recovers via retry and an outdated dataset cannot overwrite the current one` |
+| Evidence 出处链接 | 校验未覆盖 `url` / `reading_url` 的协议边界，可能直接绑定到 `<a href>` | `sourceHref` 使用 `safeHttpsUrl`，`readingHref` 使用 `safeAppPath`；危险 `url` / `reading_url` 不生成链接，显示“来源链接不符合 HTTPS 安全规则，未显示。”，其余标题、摘要和正文仍显示；保留原 selection token 以等待旧回包不覆盖当前选择，卸载时由 scope abort | `Evidence: unsafe source and reading URLs are not rendered but the dialog content stays visible`；既有 delayed / closed reference 用例 |
+
+### 截图（视口 1440×900 与 390×844）
+
+- 历史列表首屏失败与重试按钮，改前/改后：[桌面改前](c-history-retry-before-desktop.png) · [桌面改后](c-history-retry-after-desktop.png) · [窄屏改前](c-history-retry-before-mobile.png) · [窄屏改后](c-history-retry-after-mobile.png)
+- 评测引用畸形 HTTPS 与安全渲染，改前/改后：[桌面改前](c-evaluation-links-before-desktop.png) · [桌面改后](c-evaluation-links-after-desktop.png) · [窄屏改前](c-evaluation-links-before-mobile.png) · [窄屏改后](c-evaluation-links-after-mobile.png)
+
+改前截图来自干净的 `origin/main`（80c3faf），改后来自本分支并已同步 `app/web` 构建产物。截图使用临时库中的合成用户 `cshotdesktop` / `cshotmobile`；历史列表错误是 route 返回的“合成：历史列表暂时不可用”。评测截图对同一份 mixed 报告的 M02 四个引用分别注入 `javascript:alert(1)`、`https://[broken`、`http://example.org/legacy` 与 `https://Example.org`：改前旧代码抛出并被错误处理器捕获，只显示“无法读取这份评测报告，请检查导出的报告格式和题目数量。”；改后仍显示 M02 详情，仅一个规范化为 `https://example.org/` 的 HTTPS 链接。脚本核对桌面与窄屏的 `scrollWidth` 均等于视口宽度，改后的 `pageerror` 为空。
+
+### 验证
+
+在隔离临时 SQLite、随机账号与本地 Uvicorn 下：
+
+- `node --test tests/browser/links.test.mjs` → 3 pass
+- `node --test tests/browser/user-pages.test.cjs` → 7 pass
+- `node --test tests/browser/editor-and-evidence.test.cjs` → 19 pass，3 skip（2 条实时 Neo4j 对照需要 `ECG_TEST_BOLT`；1 条 Textbook 用例需要 `HEARTQA_TEST_PROFILE=textbooks`）
+- `node --test tests/browser/attachments.test.cjs` → 1 pass；`node --test tests/browser/admin-state.test.mjs` → 5 pass；`node --test tests/browser/admin-source-approval.test.cjs` → 9 pass
+- `node --test tests/browser/request-lifecycle.test.mjs` → 12 pass；`node --test tests/browser/request-lifecycle-browser.test.cjs` → 2 pass
+- `.venv\Scripts\python.exe -m pytest -q` → 959 passed，25 skipped（121.82s）；跳过均为环境条件项，本次未改后端与跳过项
+- `git diff --check` → 0
+
+依赖顺序：B（请求层）→ A（管理端来源契约）→ C（本 PR）。C 的 7 条端到端用例使用 route 模拟首屏 503、延迟回包、畸形参考链接与危险出处 URL；1 条既有 delayed reference 用例仍以不取消旧请求的 selection token 方式通过，确认前后端集成后既保留旧回包竞争保护，也能取消旧请求并恢复后续交互。
