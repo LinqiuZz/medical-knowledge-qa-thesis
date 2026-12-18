@@ -175,7 +175,7 @@ def normalize_body(body, tokens):
     def walk(node):
         if isinstance(node, dict):
             return {
-                key: walk(value)
+                pattern.sub(lambda match: tokens[match.group(0)], key): walk(value)
                 for key, value in node.items()
                 if key != "revision" and not key.endswith("_ms")
             }
