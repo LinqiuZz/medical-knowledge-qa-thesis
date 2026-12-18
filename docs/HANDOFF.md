@@ -22,7 +22,7 @@
 
 ### 2026-12-18　九票实现进度
 
-九票已交付接口、shadow 或独立工具的增量（默认策略未切换）；#6 已合入，其余票未宣称验收通过。逐票模块、回退开关、未验证项见 [架构升级交付记录](ARCHITECTURE-UPGRADE-PROGRESS-20261218.md)；R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)；本轮实测记录见 [架构升级测试记录](ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md)。全量 903 passed / 24 skipped（带 3 份临时本机输入，跑后已删）；`HEARTQA_MODEL_LEDGER=1` 同条件亦为 903 passed / 24 skipped；架构升级测试文件 375 条。Round 4 #12 修了 Trial 召回账本顺序与 app→benchmark 反向依赖，见 [Round 4 v3 复测](../benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md)。
+九票已交付接口、shadow 或独立工具的增量（默认策略未切换）；#6 已合入，其余票未宣称验收通过。逐票模块、回退开关、未验证项见 [架构升级交付记录](ARCHITECTURE-UPGRADE-PROGRESS-20261218.md)；R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)；本轮实测记录见 [架构升级测试记录](ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md)。全量 906 passed / 24 skipped（带 3 份临时本机输入，跑后已删）；`HEARTQA_MODEL_LEDGER=1` 同条件亦为 906 passed / 24 skipped；架构升级测试文件 378 条。Round 4 #12 修了 Trial 召回账本顺序与 app→benchmark 反向依赖，Round 5 #12 补了 fusion 输入/贡献 ids/overlap 与实际返回顺序，见 [Round 5 v3 复测](../benchmarks/results/v3-architecture-20261218-fusion-provenance/report.md) 和 [Round 4 v3 复测](../benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md)。
 
 ## 2026-12-16　检索优化起点
 

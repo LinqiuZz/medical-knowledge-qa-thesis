@@ -1,6 +1,6 @@
 # 架构升级九票交付记录（2026-12-18）
 
-R2 基线已经通过 [PR #22](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/22) 合入 `main`（squash 提交 `e406126`）。下表记录 `e406126` 之上、提交到 [Draft PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级状态（架构代码 `bd7412a`，独立审查后的修复 `7fc4c93`、混合排除严格性修正 `0ebc70a`、合同回归补充 `0ff5adf`、#12 召回账本修正 `16eb6bc`）；默认策略没有切换，新契约/资格/复核/校准/消融均保持独立、shadow 或 opt-in 路径。逐票审计报告与未公开复现材料只留在本机 `runtime/`，不提交。R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)。
+R2 基线已经通过 [PR #22](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/22) 合入 `main`（squash 提交 `e406126`）。下表记录 `e406126` 之上、提交到 [Draft PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级状态（架构代码 `bd7412a`，独立审查后的修复 `7fc4c93`、混合排除严格性修正 `0ebc70a`、合同回归补充 `0ff5adf`、#12 召回账本修正 `16eb6bc`、#12 fusion 贡献 ids 与最终顺序修正 `81f668d`）；默认策略没有切换，新契约/资格/复核/校准/消融均保持独立、shadow 或 opt-in 路径。逐票审计报告与未公开复现材料只留在本机 `runtime/`，不提交。R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)。
 
 ## 逐票交付
 
@@ -12,7 +12,7 @@ R2 基线已经通过 [PR #22](https://github.com/LinqiuZz/medical-knowledge-qa-
 | #9 | [model_budget.py](../app/model_budget.py) 与 gateway/API 接线 | 30 | `HEARTQA_MODEL_LEDGER=1` 时才启用：post 与 API 流式生成共用 ledger，compare 共享预算，无 `[DONE]` 记 no_receipt 并停止，Lingshu 缺密钥记 refusal。未覆盖所有 provider、索引和逐 token deadline。 |
 | #10 | [jev_calibration.py](../benchmarks/jev_calibration.py)、[jev_calibration_e2.py](../benchmarks/jev_calibration_e2.py) | 56 | 用 74 条 E2 开发错题做了可复现的事后校准；`evidence_class=development_post_hoc`，不是留出。默认 0.80 未改，切换门禁返回 blocked。 |
 | #11 | [subquestion_review.py](../app/subquestion_review.py) 与 qa/workflow | 70 | `HEARTQA_SUBQUESTION_REVIEW=shadow` 只写 trace/投影，默认等价；reviewable 来自 #8 shadow；安全终止在读取知识库前跳过 shadow。未做 on 门控替换与模型复核。 |
-| #12 | [multihop_ablation.py](../benchmarks/multihop_ablation.py)、[multihop_runner.py](../benchmarks/multihop_runner.py)、[recall_ledger.py](../app/recall_ledger.py) | 37 | 25 条 v3 链题同预算三臂实跑：BM25 0/25、SAG2 1/25、SAG2 补查 25/25；Round 4 `16eb6bc` 修了 Trial 生成 ledger 前未发布 channels 与 app→benchmark 反向依赖；缺 Neo4j，graph 臂显式 unverified，不是完整四臂。 |
+| #12 | [multihop_ablation.py](../benchmarks/multihop_ablation.py)、[multihop_runner.py](../benchmarks/multihop_runner.py)、[recall_ledger.py](../app/recall_ledger.py) | 40 | 25 条 v3 链题同预算三臂实跑：BM25 0/25、SAG2 1/25、SAG2 补查 25/25；Round 4 `16eb6bc` 修了 Trial 生成 ledger 前未发布 channels 与 app→benchmark 反向依赖；Round 5 `81f668d` 在 trace/ledger 写 fusion 输入、逐通道贡献 ids、overlap、候选来源，并把实际返回顺序与 RRF 顺序分开；缺 Neo4j，graph 臂显式 unverified，不是完整四臂。 |
 | #13 | [source_contract.py](../app/source_contract.py) 与 admin API | 13 | 新增管理员 preflight/register/review/import、rollback、availability 入口，并堵住 jobs import 绕过；默认 opt-in 不变，无新语料、UI、全局加强开关或真实 Neo4j 验证。 |
 | #14 | [architecture_ablation.py](../benchmarks/architecture_ablation.py)、[公开合成夹具](../benchmarks/fixtures/architecture_ablation/public_fixture.json) | 29 | 修复安全候选泄漏、external_gate 信任调用方分数两个门洞，并补回执重试/失败/缺 usage 对账；仍仅公开合成 12 题框架，无独立留出。 |
 
@@ -20,24 +20,26 @@ R2 基线已经通过 [PR #22](https://github.com/LinqiuZz/medical-knowledge-qa-
 
 ```powershell
 & .\.venv\Scripts\python.exe -m pytest -q
-# 903 passed, 24 skipped in 90.76s（默认开关；带 3 份临时本机输入）
+# 906 passed, 24 skipped in 88.41s（默认开关；带 3 份临时本机输入）
 $env:HEARTQA_MODEL_LEDGER='1'; & .\.venv\Scripts\python.exe -m pytest -q
-# 903 passed, 24 skipped in 101.41s（同条件）
+# 906 passed, 24 skipped in 88.67s（同条件）
 ```
 
-Round 4 #12 召回账本修正（`16eb6bc`）后，14 个架构升级测试文件共收集 **375** 条（上轮 374，新增 1 条 Trial 召回账本回归；仍含 #6 的 9 条、独立审查修复 9 条、混合排除严格性修复 2 条及 `0ff5adf` 对同一合同回归的补强）。上表 903 passed / 24 skipped 带 3 份临时本机输入（跑后已删）；上一轮 902 passed / 24 skipped（374 条，103.69s / 104.64s）与更早 893 passed / 22 skipped 的 runtime 状态不同，不能直接相减。24 条 skip 的原因见 [测试记录](ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md)（Neo4j 21、onnx 1、本地 E2 材料 1、本地 v3 题集或 runtime 1）；均为条件 skip。干净 `origin/main` checkout 仍是既有 890 passed / 25 skipped 基线（本轮未重跑）。未设置云密钥，无远端 CI 结果。
+Round 5 #12 fusion 贡献 ids 修正（`81f668d`）后，14 个架构升级测试文件共收集 **378** 条（Round 4 的 375 加本轮 3 条 fusion 贡献/最终顺序回归；仍含 #6 的 9 条、独立审查修复 9 条、混合排除严格性修复 2 条及 `0ff5adf` 对同一合同回归的补强）。上表 906 passed / 24 skipped 带 3 份临时本机输入（跑后已删）；上一轮 903 passed / 24 skipped（375 条）与更早 902 passed / 24 skipped（374 条）的 runtime 状态不同，不能直接相减。24 条 skip 的原因见 [测试记录](ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md)（Neo4j 21、onnx 1、本地 E2 材料 1、本地 v3 题集或 runtime 1）；均为条件 skip。干净 `origin/main` checkout 仍是既有 890 passed / 25 skipped 基线（本轮未重跑）。未设置云密钥，无远端 CI 结果。
 
 复核修复（`7fc4c93`）后的 319 条三开关全 shadow 复测：`visible_mismatch=[]`；`plan_contract` error 1→0；`subquestion_review` 的 7 条安全终止改为 `skipped`（无 `projected_status`），projected insufficient 97→90。混合排除严格性修正（`0ebc70a`）后再次重跑，聚合计数和 319 条 `plan_contract` trace 均未变；新增的混合句回归守住真正被排除的整实体。详见 [最新独立审查复核复测](../benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/review-retest-20261218.md)。
 
 Round 4 #12 补修（`16eb6bc`）：`app.recall.collect` 在 `trial.search()` 后先复制 `trial.channels` 和 `reranked`，再构建 `recall_ledger`；纯 helper 移到 [app/recall_ledger.py](../app/recall_ledger.py) 并由 benchmark 重导出，`app.recall` 不再 import benchmarks。公开夹具 C01 的 `Trial("bm25")` 修复前 `retrieved_by` 有 bm25=4、fusion=4 而 ledger 只有 `final:0`，修复后为 `lexical:4 → final:4`。新增 #12 回归 1 条；`test_multihop_ablation.py` 37 条、`test_retrieval100.py` 18 passed，默认/ledger 全量均 903 passed / 24 skipped。16:30 v3 复测保持 retrieval100 100/100、old19 18/19、v3 BM25 60/100、SAG2 85/100，见 [Round 4 v3 复测](../benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md)。
 
+Round 5 #12 fusion 补修（`81f668d`）：`trace["fusion"]` 现在同时记录有界 `ids`、输入 `inputs`、每个候选的 `contributors`、逐通道 `contributor_ids` 与 `overlap`；Trial channels 的 bm25 映射为 lexical，并保留实际 graph/vector 输入。ledger 的 fusion 条目由此有完整 ids，`trace["final_candidates"]` 记录过滤后的返回顺序并优先用于 final 条目；Trial 的 `retrieved_by["fusion"]` 也更新为返回顺序，RRF 原序留在 `trace["fusion"]["ids"]`。公开夹具 C01 的 ledger 从 `lexical:4 → final:4` 变为带 lexical 来源的 fusion 阶段并匹配最终候选；以 `Trial("post")` 反序重排回归确认两套顺序不互换。新增 3 条回归，`test_multihop_ablation.py` 40 条（38 passed / 2 条缺本地私密文件 skip）；`test_retrieval100.py` 18 passed，相关 8 个检索/trace 模块 136 passed / 2 skipped，默认和 ledger 全量均 906 passed / 24 skipped。16:48 v3 复测使用哈希与上轮 lock 相同的归档 DB（live DB 已变），结果仍为 retrieval100 100/100、old19 18/19、v3 BM25 60/100、SAG2 85/100，逐题 outcome 与上轮无差异，见 [Round 5 v3 复测](../benchmarks/results/v3-architecture-20261218-fusion-provenance/report.md)。
+
 ## 必须保持的未验证项
 
 - #7/#8/#11 只做到 shadow/接口层，没有 enforce 或端到端收益；没有 R2 全量配对回退统计。
 - #10 的 74 条来自筛选出 A 失败题、促成校准假设的同一开发集，事后候选不能叫独立留出；候选下游 outcomes 与 candidate actual 未实测。
-- #12 Round 4 修了 Trial 召回账本顺序与反向依赖，但仍缺 Neo4j graph 臂，也没有新冻结多跳题集；#14 仍是公开合成夹具框架，96 题四臂未重跑，不能称新盲测。
+- #12 Round 4 修了 Trial 召回账本顺序与反向依赖，Round 5 补了 fusion 贡献 ids 和实际返回顺序；但仍缺 Neo4j graph 臂，也没有新冻结多跳题集；#14 仍是公开合成夹具框架，96 题四臂未重跑，不能称新盲测。
 - #13 无新中文专业语料、无全局加强开关、无 UI/provenance HTTP 或真实 Neo4j 回滚验证。
-- 13:48 的 v3 离线复跑是 shadow 接入前记录；15:23（接线后）、15:42（复核修复 `7fc4c93` 后，默认开关未设）、16:05（混合排除严格性修正 `0ebc70a` 后）、16:30（#12 召回账本修正 `16eb6bc` 后）各重跑一次，通过数、召回、精确率与错答一致，见 [Round 4 v3 复测](../benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md)、[混合排除后复测](../benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/report.md) 与 [上一轮复测](../benchmarks/results/v3-architecture-20261218-shadow-fix/report.md)。这仍是历史开发集回归，没有公开 CI 结果。
+- 13:48 的 v3 离线复跑是 shadow 接入前记录；15:23（接线后）、15:42（复核修复 `7fc4c93` 后，默认开关未设）、16:05（混合排除严格性修正 `0ebc70a` 后）、16:30（#12 召回账本修正 `16eb6bc` 后）、16:48（#12 fusion 贡献 ids 修正 `81f668d` 后）各重跑一次，通过数、召回、精确率与错答一致，见 [Round 5 v3 复测](../benchmarks/results/v3-architecture-20261218-fusion-provenance/report.md)、[Round 4 v3 复测](../benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md)、[混合排除后复测](../benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/report.md) 与 [上一轮复测](../benchmarks/results/v3-architecture-20261218-shadow-fix/report.md)。这仍是历史开发集回归，没有公开 CI 结果。
 
 ## 回退开关
 

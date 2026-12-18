@@ -1,5 +1,7 @@
 # v3 离线回归复测（#12 Trial 召回账本修正后）
 
+> 后续 Round 5 的 #12 fusion 贡献 ids 与最终顺序修正（`81f668d`）复测见 [Round 5 v3 复测](../v3-architecture-20261218-fusion-provenance/report.md)；本文保留 `16eb6bc` 当轮原记录，未重写历史。
+
 2026-12-18 16:30:32–16:30:44（Asia/Shanghai）在 Draft PR #23 的代码提交 [16eb6bc](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/commit/16eb6bca12c5273f58cc2560bf69e4b5caab872b) 上运行，默认 shadow 开关未设置。这是对同一历史开发集的离线复测，不是新的独立盲测，也没有重跑 E2 的 96 题四臂实验。
 
 ## 本轮改动
