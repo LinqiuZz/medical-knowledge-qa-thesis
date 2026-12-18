@@ -81,7 +81,8 @@ def key(card):
     return card["source"] + "." + card["id"].split(".")[-1]
 
 
-def score(case, result, cards, trial, elapsed):
+def score(case, result, cards, trial, elapsed_ms):
+    """Score one case; ``elapsed_ms`` is an end-to-end duration in milliseconds."""
     gold = set(case["gold"])
 
     def keys(ids):
@@ -160,7 +161,7 @@ def score(case, result, cards, trial, elapsed):
         "support": keys(cited - direct),
         "ok": ok,
         "wrong": wrong,
-        "ms": round(elapsed, 2),
+        "ms": round(elapsed_ms, 2),
         "calls": dict(trial.calls),
         "actions": trial.actions,
         "retries": trial.retries,

@@ -383,6 +383,13 @@ def test_delivery_summary_covers_6_through_13_and_rejects_public_leaks():
         assert item["rollback_switch"]
         assert isinstance(item["unverified"], list) and item["unverified"]
         assert isinstance(item["remaining_risk"], list) and item["remaining_risk"]
+    by_issue = {item["issue"]: item for item in summary["issues"]}
+    assert "HEARTQA_PLAN_CONTRACT=shadow" in by_issue[7]["delivery_version"]
+    assert "HEARTQA_EVIDENCE_QUALIFY=shadow" in by_issue[8]["delivery_version"]
+    assert "gateway.post/stream" in by_issue[9]["delivery_version"]
+    assert "HEARTQA_SUBQUESTION_REVIEW=shadow" in by_issue[11]["delivery_version"]
+    assert "8a0a2f2" in by_issue[12]["delivery_version"]
+    assert "admin source-contract API" in by_issue[13]["delivery_version"]
     assert summary["summary_digest"] == ab.digest(
         {key: value for key, value in summary.items() if key != "summary_digest"}
     )
