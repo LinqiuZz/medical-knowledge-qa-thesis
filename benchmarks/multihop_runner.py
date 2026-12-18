@@ -334,10 +334,22 @@ def run_four_arm_v3(
                     scope = "multihop-v3-" + uuid.uuid4().hex
                     old_scope = os.environ.get("ECG_GRAPH_SCOPE")
                     os.environ["ECG_GRAPH_SCOPE"] = scope
+                    run_error = None
                     try:
                         with isolated_graph(articles, scope) as graph:
-                            records["graph"] = run_arm("graph", graph)
+                            try:
+                                records["graph"] = run_arm("graph", graph)
+                            except BaseException as exc:
+                                run_error = exc
+                                raise
                     except GraphUnavailable as exc:
+                        if run_error is not None and not isinstance(run_error, GraphUnavailable):
+                            if hasattr(run_error, "add_note"):
+                                run_error.add_note(
+                                    f"graph cleanup failed after run error: "
+                                    f"{type(exc).__name__}: {exc}"
+                                )
+                            raise run_error
                         records.pop("graph", None)
                         graph_info = {
                             "status": "unverified",
