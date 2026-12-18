@@ -8,7 +8,7 @@ from time import perf_counter
 import httpx
 from fastapi import HTTPException
 
-from . import attachments, embeddings, gateway, store
+from . import attachments, embeddings, gateway, model_budget, store
 from .decision import boundary
 
 MODEL = "Lingshu-32B"
@@ -51,7 +51,7 @@ def _decode(response, usage):
         data = line[5:].strip()
         if data == "[DONE]":
             if not finished:
-                raise ValueError("incomplete stream")
+                raise gateway.StreamIncomplete("incomplete stream")
             return
         frame = json.loads(data)
         if isinstance(frame.get("usage"), dict):
@@ -64,7 +64,7 @@ def _decode(response, usage):
                 yield token
             if row.get("finish_reason") is not None:
                 finished = row["finish_reason"] == "stop"
-    raise ValueError("disconnected")
+    raise gateway.StreamIncomplete("disconnected")
 
 
 def check_sources(result):
@@ -187,6 +187,9 @@ def generate(q, result):
     report = result["trace"]["lingshu"] = {"model": MODEL}
     if not enabled():
         report["fallback"] = "missing_key"
+        ledger = model_budget.current()
+        if ledger is not None:
+            ledger.record_refusal("missing_key", provider="lingshu")
         return
     for section, operation in (("material", visual), ("answer", grounded)):
         if section == "material" and not q.attachments:
@@ -209,6 +212,8 @@ def generate(q, result):
         ) as exc:
             if isinstance(exc, httpx.HTTPStatusError):
                 reason = f"http_{exc.response.status_code}"
+            elif isinstance(exc, gateway.StreamIncomplete):
+                reason = "incomplete"
             elif isinstance(exc, (httpx.HTTPError, OSError)):
                 reason = "connection"
             elif isinstance(exc, ValueError) and str(exc) in {

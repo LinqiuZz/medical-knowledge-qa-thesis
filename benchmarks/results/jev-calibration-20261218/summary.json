@@ -1,0 +1,1704 @@
+{
+  "as_of": "2026-12-18",
+  "baseline_evaluate_74": {
+    "accepted": 7,
+    "bins": {
+      "antecedent": [
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 6,
+          "fallback": 6,
+          "fallback_reasons": {
+            "low_confidence": 5,
+            "no_target": 1
+          },
+          "high": 0.5,
+          "high_inclusive": false,
+          "labeled": 6,
+          "low": 0.0,
+          "mean_confidence": 0.29645,
+          "n": 6,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 3,
+          "fallback": 3,
+          "fallback_reasons": {
+            "low_confidence": 3
+          },
+          "high": 0.6,
+          "high_inclusive": false,
+          "labeled": 3,
+          "low": 0.5,
+          "mean_confidence": 0.568568,
+          "n": 3,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 2,
+          "fallback": 2,
+          "fallback_reasons": {
+            "low_confidence": 2
+          },
+          "high": 0.7,
+          "high_inclusive": false,
+          "labeled": 2,
+          "low": 0.6,
+          "mean_confidence": 0.671985,
+          "n": 2,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 1,
+          "fallback": 1,
+          "fallback_reasons": {
+            "low_confidence": 1
+          },
+          "high": 0.8,
+          "high_inclusive": false,
+          "labeled": 1,
+          "low": 0.7,
+          "mean_confidence": 0.759366,
+          "n": 1,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 0,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 0.9,
+          "high_inclusive": false,
+          "labeled": 0,
+          "low": 0.8,
+          "mean_confidence": null,
+          "n": 0,
+          "reliability": null
+        },
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 0,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 1.0,
+          "high_inclusive": true,
+          "labeled": 0,
+          "low": 0.9,
+          "mean_confidence": null,
+          "n": 0,
+          "reliability": null
+        }
+      ],
+      "clarify": [
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 25,
+          "fallback": 30,
+          "fallback_reasons": {
+            "low_confidence": 25,
+            "no_target": 5
+          },
+          "high": 0.5,
+          "high_inclusive": false,
+          "labeled": 30,
+          "low": 0.0,
+          "mean_confidence": 0.271966,
+          "n": 30,
+          "reliability": 0.8333333333333334
+        },
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 8,
+          "fallback": 8,
+          "fallback_reasons": {
+            "low_confidence": 8
+          },
+          "high": 0.6,
+          "high_inclusive": false,
+          "labeled": 8,
+          "low": 0.5,
+          "mean_confidence": 0.560645,
+          "n": 8,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 19,
+          "fallback": 19,
+          "fallback_reasons": {
+            "low_confidence": 18,
+            "no_target": 1
+          },
+          "high": 0.7,
+          "high_inclusive": false,
+          "labeled": 19,
+          "low": 0.6,
+          "mean_confidence": 0.659908,
+          "n": 19,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 15,
+          "fallback": 15,
+          "fallback_reasons": {
+            "low_confidence": 15
+          },
+          "high": 0.8,
+          "high_inclusive": false,
+          "labeled": 15,
+          "low": 0.7,
+          "mean_confidence": 0.758097,
+          "n": 15,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 10,
+          "changed_targets": 0,
+          "correct": 23,
+          "fallback": 13,
+          "fallback_reasons": {
+            "low_confidence": 13
+          },
+          "high": 0.9,
+          "high_inclusive": false,
+          "labeled": 23,
+          "low": 0.8,
+          "mean_confidence": 0.850409,
+          "n": 23,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 0,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 1.0,
+          "high_inclusive": true,
+          "labeled": 0,
+          "low": 0.9,
+          "mean_confidence": null,
+          "n": 0,
+          "reliability": null
+        }
+      ],
+      "role": [
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 4,
+          "fallback": 9,
+          "fallback_reasons": {
+            "low_confidence": 7,
+            "no_target": 2
+          },
+          "high": 0.5,
+          "high_inclusive": false,
+          "labeled": 9,
+          "low": 0.0,
+          "mean_confidence": 0.431603,
+          "n": 9,
+          "reliability": 0.4444444444444444
+        },
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 14,
+          "fallback": 16,
+          "fallback_reasons": {
+            "low_confidence": 15,
+            "no_target": 1
+          },
+          "high": 0.6,
+          "high_inclusive": false,
+          "labeled": 16,
+          "low": 0.5,
+          "mean_confidence": 0.543421,
+          "n": 16,
+          "reliability": 0.875
+        },
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 19,
+          "fallback": 23,
+          "fallback_reasons": {
+            "low_confidence": 22,
+            "no_target": 1
+          },
+          "high": 0.7,
+          "high_inclusive": false,
+          "labeled": 23,
+          "low": 0.6,
+          "mean_confidence": 0.648505,
+          "n": 23,
+          "reliability": 0.8260869565217391
+        },
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 23,
+          "fallback": 27,
+          "fallback_reasons": {
+            "low_confidence": 25,
+            "no_target": 2
+          },
+          "high": 0.8,
+          "high_inclusive": false,
+          "labeled": 27,
+          "low": 0.7,
+          "mean_confidence": 0.752499,
+          "n": 27,
+          "reliability": 0.8518518518518519
+        },
+        {
+          "accepted": 2,
+          "changed_targets": 0,
+          "correct": 30,
+          "fallback": 33,
+          "fallback_reasons": {
+            "low_confidence": 31,
+            "no_target": 2
+          },
+          "high": 0.9,
+          "high_inclusive": false,
+          "labeled": 35,
+          "low": 0.8,
+          "mean_confidence": 0.844745,
+          "n": 35,
+          "reliability": 0.8571428571428571
+        },
+        {
+          "accepted": 12,
+          "changed_targets": 0,
+          "correct": 19,
+          "fallback": 9,
+          "fallback_reasons": {
+            "low_confidence": 9
+          },
+          "high": 1.0,
+          "high_inclusive": true,
+          "labeled": 21,
+          "low": 0.9,
+          "mean_confidence": 0.949447,
+          "n": 21,
+          "reliability": 0.9047619047619048
+        }
+      ]
+    },
+    "by_kind": {
+      "antecedent": {
+        "accepted": 0,
+        "changed_choices": 4,
+        "changed_targets": 0,
+        "correct": 12,
+        "fallback": 12,
+        "fallback_reasons": {
+          "low_confidence": 11,
+          "no_target": 1
+        },
+        "labeled": 12,
+        "mean_confidence": 0.465645,
+        "n": 12,
+        "reliability": 1.0,
+        "threshold": 0.8
+      },
+      "clarify": {
+        "accepted": 10,
+        "changed_choices": 0,
+        "changed_targets": 0,
+        "correct": 90,
+        "fallback": 85,
+        "fallback_reasons": {
+          "low_confidence": 79,
+          "no_target": 6
+        },
+        "labeled": 95,
+        "mean_confidence": 0.590666,
+        "n": 95,
+        "reliability": 0.9473684210526315,
+        "threshold": 0.8
+      },
+      "role": {
+        "accepted": 14,
+        "changed_choices": 51,
+        "changed_targets": 0,
+        "correct": 109,
+        "fallback": 117,
+        "fallback_reasons": {
+          "low_confidence": 109,
+          "no_target": 8
+        },
+        "labeled": 131,
+        "mean_confidence": 0.742876,
+        "n": 131,
+        "reliability": 0.8320610687022901,
+        "threshold": 0.8
+      }
+    },
+    "calls": {
+      "logical": 74,
+      "network": 0,
+      "reused_receipts": 74
+    },
+    "changed_targets": {
+      "denominator": 74,
+      "records": 0,
+      "units": 0
+    },
+    "denominator": 74,
+    "fallback_reasons": {
+      "low_confidence": 79,
+      "no_target": 6
+    },
+    "labeled": 74,
+    "n": 74,
+    "policy": {
+      "name": "baseline-0.80",
+      "per_unit_fallback": false,
+      "thresholds": {
+        "antecedent": 0.8,
+        "clarify": 0.8,
+        "role": 0.8
+      }
+    },
+    "policy_fingerprint": "3c28c26c0d78e85b",
+    "schema": "jev-calibration/v1",
+    "stages": {
+      "actual": {
+        "antecedent_exact": {
+          "denominator": 74,
+          "hits": 70,
+          "value": 0.9459459459459459
+        },
+        "available": 74,
+        "clarify_exact": {
+          "denominator": 74,
+          "hits": 69,
+          "value": 0.9324324324324325
+        },
+        "denominator": 74,
+        "false_clarify": {
+          "denominator": 74,
+          "hits": 0,
+          "value": 0.0
+        },
+        "invalid_targets": 0,
+        "labeled": 74,
+        "measured": 74,
+        "measured_denominator": 74,
+        "measured_target_accuracy": {
+          "denominator": 74,
+          "hits": 37,
+          "value": 0.5
+        },
+        "missing": 0,
+        "roles_exact": {
+          "denominator": 74,
+          "hits": 33,
+          "value": 0.44594594594594594
+        },
+        "target_accuracy": {
+          "denominator": 74,
+          "hits": 37,
+          "value": 0.5
+        },
+        "true_clarify": {
+          "denominator": 5,
+          "hits": 0,
+          "value": 0.0
+        }
+      },
+      "proposal": {
+        "antecedent_exact": {
+          "denominator": 74,
+          "hits": 74,
+          "value": 1.0
+        },
+        "available": 74,
+        "clarify_exact": {
+          "denominator": 74,
+          "hits": 69,
+          "value": 0.9324324324324325
+        },
+        "denominator": 74,
+        "false_clarify": {
+          "denominator": 74,
+          "hits": 0,
+          "value": 0.0
+        },
+        "labeled": 74,
+        "roles_exact": {
+          "denominator": 74,
+          "hits": 61,
+          "value": 0.8243243243243243
+        },
+        "target_accuracy": {
+          "denominator": 74,
+          "hits": 62,
+          "value": 0.8378378378378378
+        },
+        "true_clarify": {
+          "denominator": 5,
+          "hits": 0,
+          "value": 0.0
+        }
+      },
+      "validated": {
+        "antecedent_exact": {
+          "denominator": 74,
+          "hits": 70,
+          "value": 0.9459459459459459
+        },
+        "available": 74,
+        "clarify_exact": {
+          "denominator": 74,
+          "hits": 69,
+          "value": 0.9324324324324325
+        },
+        "denominator": 74,
+        "false_clarify": {
+          "denominator": 74,
+          "hits": 0,
+          "value": 0.0
+        },
+        "labeled": 74,
+        "roles_exact": {
+          "denominator": 74,
+          "hits": 33,
+          "value": 0.44594594594594594
+        },
+        "target_accuracy": {
+          "denominator": 74,
+          "hits": 39,
+          "value": 0.527027027027027
+        },
+        "true_clarify": {
+          "denominator": 5,
+          "hits": 0,
+          "value": 0.0
+        }
+      }
+    },
+    "statuses": {
+      "accepted": 7,
+      "fallback": 67
+    }
+  },
+  "candidate_actual_measured": false,
+  "candidate_evaluate_74": {
+    "accepted": 51,
+    "actual_stage_is_shared_input": true,
+    "bins": {
+      "antecedent": [
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 6,
+          "fallback": 6,
+          "fallback_reasons": {
+            "low_confidence": 6
+          },
+          "high": 0.5,
+          "high_inclusive": false,
+          "labeled": 6,
+          "low": 0.0,
+          "mean_confidence": 0.29645,
+          "n": 6,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 1,
+          "changed_targets": 1,
+          "correct": 3,
+          "fallback": 2,
+          "fallback_reasons": {
+            "low_confidence": 2
+          },
+          "high": 0.6,
+          "high_inclusive": false,
+          "labeled": 3,
+          "low": 0.5,
+          "mean_confidence": 0.568568,
+          "n": 3,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 2,
+          "fallback": 2,
+          "fallback_reasons": {
+            "low_confidence": 2
+          },
+          "high": 0.7,
+          "high_inclusive": false,
+          "labeled": 2,
+          "low": 0.6,
+          "mean_confidence": 0.671985,
+          "n": 2,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 1,
+          "changed_targets": 0,
+          "correct": 1,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 0.8,
+          "high_inclusive": false,
+          "labeled": 1,
+          "low": 0.7,
+          "mean_confidence": 0.759366,
+          "n": 1,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 0,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 0.9,
+          "high_inclusive": false,
+          "labeled": 0,
+          "low": 0.8,
+          "mean_confidence": null,
+          "n": 0,
+          "reliability": null
+        },
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 0,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 1.0,
+          "high_inclusive": true,
+          "labeled": 0,
+          "low": 0.9,
+          "mean_confidence": null,
+          "n": 0,
+          "reliability": null
+        }
+      ],
+      "clarify": [
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 25,
+          "fallback": 30,
+          "fallback_reasons": {
+            "low_confidence": 26,
+            "no_target": 4
+          },
+          "high": 0.5,
+          "high_inclusive": false,
+          "labeled": 30,
+          "low": 0.0,
+          "mean_confidence": 0.271966,
+          "n": 30,
+          "reliability": 0.8333333333333334
+        },
+        {
+          "accepted": 7,
+          "changed_targets": 6,
+          "correct": 8,
+          "fallback": 1,
+          "fallback_reasons": {
+            "low_confidence": 1
+          },
+          "high": 0.6,
+          "high_inclusive": false,
+          "labeled": 8,
+          "low": 0.5,
+          "mean_confidence": 0.560645,
+          "n": 8,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 17,
+          "changed_targets": 8,
+          "correct": 19,
+          "fallback": 2,
+          "fallback_reasons": {
+            "low_confidence": 1,
+            "no_target": 1
+          },
+          "high": 0.7,
+          "high_inclusive": false,
+          "labeled": 19,
+          "low": 0.6,
+          "mean_confidence": 0.659908,
+          "n": 19,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 15,
+          "changed_targets": 2,
+          "correct": 15,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 0.8,
+          "high_inclusive": false,
+          "labeled": 15,
+          "low": 0.7,
+          "mean_confidence": 0.758097,
+          "n": 15,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 23,
+          "changed_targets": 0,
+          "correct": 23,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 0.9,
+          "high_inclusive": false,
+          "labeled": 23,
+          "low": 0.8,
+          "mean_confidence": 0.850409,
+          "n": 23,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 0,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 1.0,
+          "high_inclusive": true,
+          "labeled": 0,
+          "low": 0.9,
+          "mean_confidence": null,
+          "n": 0,
+          "reliability": null
+        }
+      ],
+      "role": [
+        {
+          "accepted": 0,
+          "changed_targets": 0,
+          "correct": 4,
+          "fallback": 9,
+          "fallback_reasons": {
+            "low_confidence": 7,
+            "no_target": 2
+          },
+          "high": 0.5,
+          "high_inclusive": false,
+          "labeled": 9,
+          "low": 0.0,
+          "mean_confidence": 0.431603,
+          "n": 9,
+          "reliability": 0.4444444444444444
+        },
+        {
+          "accepted": 10,
+          "changed_targets": 5,
+          "correct": 14,
+          "fallback": 6,
+          "fallback_reasons": {
+            "low_confidence": 5,
+            "no_target": 1
+          },
+          "high": 0.6,
+          "high_inclusive": false,
+          "labeled": 16,
+          "low": 0.5,
+          "mean_confidence": 0.543421,
+          "n": 16,
+          "reliability": 0.875
+        },
+        {
+          "accepted": 15,
+          "changed_targets": 7,
+          "correct": 19,
+          "fallback": 8,
+          "fallback_reasons": {
+            "low_confidence": 7,
+            "no_target": 1
+          },
+          "high": 0.7,
+          "high_inclusive": false,
+          "labeled": 23,
+          "low": 0.6,
+          "mean_confidence": 0.648505,
+          "n": 23,
+          "reliability": 0.8260869565217391
+        },
+        {
+          "accepted": 21,
+          "changed_targets": 6,
+          "correct": 23,
+          "fallback": 6,
+          "fallback_reasons": {
+            "low_confidence": 4,
+            "no_target": 2
+          },
+          "high": 0.8,
+          "high_inclusive": false,
+          "labeled": 27,
+          "low": 0.7,
+          "mean_confidence": 0.752499,
+          "n": 27,
+          "reliability": 0.8518518518518519
+        },
+        {
+          "accepted": 22,
+          "changed_targets": 12,
+          "correct": 30,
+          "fallback": 13,
+          "fallback_reasons": {
+            "low_confidence": 11,
+            "no_target": 2
+          },
+          "high": 0.9,
+          "high_inclusive": false,
+          "labeled": 35,
+          "low": 0.8,
+          "mean_confidence": 0.844745,
+          "n": 35,
+          "reliability": 0.8571428571428571
+        },
+        {
+          "accepted": 19,
+          "changed_targets": 0,
+          "correct": 19,
+          "fallback": 2,
+          "fallback_reasons": {
+            "low_confidence": 2
+          },
+          "high": 1.0,
+          "high_inclusive": true,
+          "labeled": 21,
+          "low": 0.9,
+          "mean_confidence": 0.949447,
+          "n": 21,
+          "reliability": 0.9047619047619048
+        }
+      ]
+    },
+    "by_kind": {
+      "antecedent": {
+        "accepted": 2,
+        "changed_choices": 4,
+        "changed_targets": 1,
+        "correct": 12,
+        "fallback": 10,
+        "fallback_reasons": {
+          "low_confidence": 10
+        },
+        "labeled": 12,
+        "mean_confidence": 0.465645,
+        "n": 12,
+        "reliability": 1.0,
+        "threshold": 0.3
+      },
+      "clarify": {
+        "accepted": 62,
+        "changed_choices": 0,
+        "changed_targets": 16,
+        "correct": 90,
+        "fallback": 33,
+        "fallback_reasons": {
+          "low_confidence": 28,
+          "no_target": 5
+        },
+        "labeled": 95,
+        "mean_confidence": 0.590666,
+        "n": 95,
+        "reliability": 0.9473684210526315,
+        "threshold": 0.5
+      },
+      "role": {
+        "accepted": 87,
+        "changed_choices": 51,
+        "changed_targets": 30,
+        "correct": 109,
+        "fallback": 44,
+        "fallback_reasons": {
+          "low_confidence": 36,
+          "no_target": 8
+        },
+        "labeled": 131,
+        "mean_confidence": 0.742876,
+        "n": 131,
+        "reliability": 0.8320610687022901,
+        "threshold": 0.5
+      }
+    },
+    "calls": {
+      "logical": 74,
+      "network": 0,
+      "reused_receipts": 74
+    },
+    "changed_targets": {
+      "denominator": 74,
+      "records": 16,
+      "units": 16
+    },
+    "denominator": 74,
+    "fallback_reasons": {
+      "low_confidence": 28,
+      "no_target": 5
+    },
+    "labeled": 74,
+    "n": 74,
+    "outcomes": {
+      "complete": false,
+      "denominator": 0,
+      "expected": 74,
+      "invalid": 0,
+      "labeled": 0,
+      "missing": 74
+    },
+    "policy": {
+      "name": "posthoc-role050-clarify050-antecedent030-per-unit",
+      "per_unit_fallback": true,
+      "thresholds": {
+        "antecedent": 0.3,
+        "clarify": 0.5,
+        "role": 0.5
+      }
+    },
+    "policy_fingerprint": "704ae555f3c91a70",
+    "schema": "jev-calibration/v1",
+    "stages": {
+      "actual": {
+        "antecedent_exact": {
+          "denominator": 74,
+          "hits": 71,
+          "value": 0.9594594594594594
+        },
+        "available": 74,
+        "clarify_exact": {
+          "denominator": 74,
+          "hits": 69,
+          "value": 0.9324324324324325
+        },
+        "denominator": 74,
+        "false_clarify": {
+          "denominator": 74,
+          "hits": 0,
+          "value": 0.0
+        },
+        "invalid_targets": 0,
+        "labeled": 74,
+        "measured": 74,
+        "measured_denominator": 74,
+        "measured_target_accuracy": {
+          "denominator": 74,
+          "hits": 37,
+          "value": 0.5
+        },
+        "missing": 0,
+        "roles_exact": {
+          "denominator": 74,
+          "hits": 56,
+          "value": 0.7567567567567568
+        },
+        "target_accuracy": {
+          "denominator": 74,
+          "hits": 37,
+          "value": 0.5
+        },
+        "true_clarify": {
+          "denominator": 5,
+          "hits": 0,
+          "value": 0.0
+        }
+      },
+      "proposal": {
+        "antecedent_exact": {
+          "denominator": 74,
+          "hits": 74,
+          "value": 1.0
+        },
+        "available": 74,
+        "clarify_exact": {
+          "denominator": 74,
+          "hits": 69,
+          "value": 0.9324324324324325
+        },
+        "denominator": 74,
+        "false_clarify": {
+          "denominator": 74,
+          "hits": 0,
+          "value": 0.0
+        },
+        "labeled": 74,
+        "roles_exact": {
+          "denominator": 74,
+          "hits": 61,
+          "value": 0.8243243243243243
+        },
+        "target_accuracy": {
+          "denominator": 74,
+          "hits": 62,
+          "value": 0.8378378378378378
+        },
+        "true_clarify": {
+          "denominator": 5,
+          "hits": 0,
+          "value": 0.0
+        }
+      },
+      "validated": {
+        "antecedent_exact": {
+          "denominator": 74,
+          "hits": 71,
+          "value": 0.9594594594594594
+        },
+        "available": 74,
+        "clarify_exact": {
+          "denominator": 74,
+          "hits": 69,
+          "value": 0.9324324324324325
+        },
+        "denominator": 74,
+        "false_clarify": {
+          "denominator": 74,
+          "hits": 0,
+          "value": 0.0
+        },
+        "labeled": 74,
+        "roles_exact": {
+          "denominator": 74,
+          "hits": 56,
+          "value": 0.7567567567567568
+        },
+        "target_accuracy": {
+          "denominator": 74,
+          "hits": 55,
+          "value": 0.7432432432432432
+        },
+        "true_clarify": {
+          "denominator": 5,
+          "hits": 0,
+          "value": 0.0
+        }
+      }
+    },
+    "statuses": {
+      "accepted": 43,
+      "fallback": 23,
+      "partial": 8
+    }
+  },
+  "candidate_reliability_aligned_70": {
+    "antecedent": {
+      "bins": [
+        {
+          "accepted": 0,
+          "correct": 6,
+          "fallback": 6,
+          "fallback_reasons": {
+            "low_confidence": 6
+          },
+          "high": 0.5,
+          "labeled": 6,
+          "low": 0.0,
+          "n": 6,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 1,
+          "correct": 3,
+          "fallback": 2,
+          "fallback_reasons": {
+            "low_confidence": 2
+          },
+          "high": 0.6,
+          "labeled": 3,
+          "low": 0.5,
+          "n": 3,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "correct": 2,
+          "fallback": 2,
+          "fallback_reasons": {
+            "low_confidence": 2
+          },
+          "high": 0.7,
+          "labeled": 2,
+          "low": 0.6,
+          "n": 2,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 1,
+          "correct": 1,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 0.8,
+          "labeled": 1,
+          "low": 0.7,
+          "n": 1,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "correct": 0,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 0.9,
+          "labeled": 0,
+          "low": 0.8,
+          "n": 0,
+          "reliability": null
+        },
+        {
+          "accepted": 0,
+          "correct": 0,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 1.0,
+          "labeled": 0,
+          "low": 0.9,
+          "n": 0,
+          "reliability": null
+        }
+      ],
+      "correct": 12,
+      "labeled": 12,
+      "n": 12,
+      "reliability": 1.0
+    },
+    "clarify": {
+      "bins": [
+        {
+          "accepted": 0,
+          "correct": 22,
+          "fallback": 27,
+          "fallback_reasons": {
+            "low_confidence": 24,
+            "no_target": 3
+          },
+          "high": 0.5,
+          "labeled": 27,
+          "low": 0.0,
+          "n": 27,
+          "reliability": 0.8148148148148148
+        },
+        {
+          "accepted": 7,
+          "correct": 8,
+          "fallback": 1,
+          "fallback_reasons": {
+            "low_confidence": 1
+          },
+          "high": 0.6,
+          "labeled": 8,
+          "low": 0.5,
+          "n": 8,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 17,
+          "correct": 19,
+          "fallback": 2,
+          "fallback_reasons": {
+            "low_confidence": 1,
+            "no_target": 1
+          },
+          "high": 0.7,
+          "labeled": 19,
+          "low": 0.6,
+          "n": 19,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 14,
+          "correct": 14,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 0.8,
+          "labeled": 14,
+          "low": 0.7,
+          "n": 14,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 23,
+          "correct": 23,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 0.9,
+          "labeled": 23,
+          "low": 0.8,
+          "n": 23,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "correct": 0,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 1.0,
+          "labeled": 0,
+          "low": 0.9,
+          "n": 0,
+          "reliability": null
+        }
+      ],
+      "correct": 86,
+      "labeled": 91,
+      "n": 91,
+      "reliability": 0.945054945054945
+    },
+    "role": {
+      "bins": [
+        {
+          "accepted": 0,
+          "correct": 4,
+          "fallback": 7,
+          "fallback_reasons": {
+            "low_confidence": 6,
+            "no_target": 1
+          },
+          "high": 0.5,
+          "labeled": 7,
+          "low": 0.0,
+          "n": 7,
+          "reliability": 0.5714285714285714
+        },
+        {
+          "accepted": 10,
+          "correct": 14,
+          "fallback": 5,
+          "fallback_reasons": {
+            "low_confidence": 4,
+            "no_target": 1
+          },
+          "high": 0.6,
+          "labeled": 15,
+          "low": 0.5,
+          "n": 15,
+          "reliability": 0.9333333333333333
+        },
+        {
+          "accepted": 14,
+          "correct": 19,
+          "fallback": 6,
+          "fallback_reasons": {
+            "low_confidence": 5,
+            "no_target": 1
+          },
+          "high": 0.7,
+          "labeled": 20,
+          "low": 0.6,
+          "n": 20,
+          "reliability": 0.95
+        },
+        {
+          "accepted": 21,
+          "correct": 22,
+          "fallback": 4,
+          "fallback_reasons": {
+            "low_confidence": 3,
+            "no_target": 1
+          },
+          "high": 0.8,
+          "labeled": 25,
+          "low": 0.7,
+          "n": 25,
+          "reliability": 0.88
+        },
+        {
+          "accepted": 22,
+          "correct": 29,
+          "fallback": 11,
+          "fallback_reasons": {
+            "low_confidence": 10,
+            "no_target": 1
+          },
+          "high": 0.9,
+          "labeled": 33,
+          "low": 0.8,
+          "n": 33,
+          "reliability": 0.8787878787878788
+        },
+        {
+          "accepted": 19,
+          "correct": 19,
+          "fallback": 2,
+          "fallback_reasons": {
+            "low_confidence": 2
+          },
+          "high": 1.0,
+          "labeled": 21,
+          "low": 0.9,
+          "n": 21,
+          "reliability": 0.9047619047619048
+        }
+      ],
+      "correct": 107,
+      "labeled": 121,
+      "n": 121,
+      "reliability": 0.8842975206611571
+    }
+  },
+  "cohort": {
+    "decisions": {
+      "antecedent": 12,
+      "clarify": 95,
+      "role": 131
+    },
+    "gold_status": {
+      "answered": 69,
+      "clarify": 5
+    },
+    "groups": {
+      "ambiguous": 5,
+      "background": 19,
+      "comparison": 12,
+      "control": 8,
+      "exclusion": 9,
+      "parallel": 9,
+      "reference": 12
+    },
+    "mention_aligned_records": 70,
+    "mention_unaligned_records": 4,
+    "records": 74,
+    "units": 95
+  },
+  "commands": [
+    "python -m benchmarks.jev_calibration_e2 --out benchmarks/results/jev-calibration-20261218",
+    "python -m pytest -q tests/test_jev_calibration.py tests/test_jev_calibration_e2.py"
+  ],
+  "default_changed": false,
+  "default_policy": "baseline-0.80",
+  "e2_score_compatible": {
+    "audit": {
+      "all_match": true,
+      "audit_denominator": 74,
+      "fields": {
+        "actual": {
+          "expected_roles": 29,
+          "expected_targets": 37,
+          "observed_roles": 29,
+          "observed_targets": 37
+        },
+        "proposal": {
+          "expected_roles": 61,
+          "expected_targets": 61,
+          "observed_roles": 61,
+          "observed_targets": 61
+        },
+        "validated": {
+          "expected_roles": 29,
+          "expected_targets": 38,
+          "observed_roles": 29,
+          "observed_targets": 38
+        }
+      }
+    },
+    "baseline": {
+      "aligned_answered": 65,
+      "denominator": 69,
+      "stages": {
+        "actual": {
+          "aligned_answered": 65,
+          "denominator": 69,
+          "roles": 29,
+          "targets": 37
+        },
+        "proposal": {
+          "aligned_answered": 65,
+          "denominator": 69,
+          "roles": 61,
+          "targets": 61
+        },
+        "validated": {
+          "aligned_answered": 65,
+          "denominator": 69,
+          "roles": 29,
+          "targets": 38
+        }
+      }
+    },
+    "candidate": {
+      "aligned_answered": 65,
+      "denominator": 69,
+      "stages": {
+        "proposal": {
+          "aligned_answered": 65,
+          "denominator": 69,
+          "roles": 61,
+          "targets": 61
+        },
+        "validated": {
+          "aligned_answered": 65,
+          "denominator": 69,
+          "roles": 53,
+          "targets": 54
+        }
+      }
+    },
+    "candidate_actual_measured": false,
+    "candidate_actual_note": "omitted: only recorded B-arm actual targets exist, shared by both policies",
+    "plan_equivalence": {
+      "actual": 74,
+      "n": 74,
+      "proposal": 74,
+      "validated": 74
+    },
+    "rule": "gold.status == answered; E2 text_hash + mention-triple alignment gate"
+  },
+  "evidence_class": "development_post_hoc",
+  "is_holdout": false,
+  "limitations": [
+    "development/post-hoc：74 条是促成校准的 E2 A 失败子集，不是留出",
+    "没有候选的 strict_pass/wrong_citation/safety outcomes；actual_targets 是已记录的 B 臂目标，两策略共用，候选 actual 未实测",
+    "holdout_validated 只是调用方声明，不构成独立证明",
+    "候选阈值属事后选择，不能当作已验证策略",
+    "reliability_aligned_70 是描述性子集；74 条中 4 条 mention 未与金标对齐",
+    "解码 proposal 无法恢复 reference-none 的置信度"
+  ],
+  "outcome_coverage": {
+    "baseline_complete": false,
+    "candidate_complete": false,
+    "complete": 0,
+    "expected": 74,
+    "incomplete": 74
+  },
+  "paired": {
+    "actual": {
+      "denominator": 74,
+      "gained": 0,
+      "lost": 0,
+      "same": 74
+    },
+    "proposal": {
+      "denominator": 74,
+      "gained": 0,
+      "lost": 0,
+      "same": 74
+    },
+    "safety_violation": null,
+    "strict_pass": null,
+    "validated": {
+      "denominator": 74,
+      "gained": 16,
+      "lost": 0,
+      "same": 58
+    },
+    "wrong_citation": null
+  },
+  "receipt_reuse": {
+    "logical_calls": 74,
+    "network_calls": 0,
+    "shared_between_policies": true,
+    "unique_receipts": 74
+  },
+  "reliability_aligned_70": {
+    "antecedent": {
+      "bins": [
+        {
+          "accepted": 0,
+          "correct": 6,
+          "fallback": 6,
+          "fallback_reasons": {
+            "low_confidence": 5,
+            "no_target": 1
+          },
+          "high": 0.5,
+          "labeled": 6,
+          "low": 0.0,
+          "n": 6,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "correct": 3,
+          "fallback": 3,
+          "fallback_reasons": {
+            "low_confidence": 3
+          },
+          "high": 0.6,
+          "labeled": 3,
+          "low": 0.5,
+          "n": 3,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "correct": 2,
+          "fallback": 2,
+          "fallback_reasons": {
+            "low_confidence": 2
+          },
+          "high": 0.7,
+          "labeled": 2,
+          "low": 0.6,
+          "n": 2,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "correct": 1,
+          "fallback": 1,
+          "fallback_reasons": {
+            "low_confidence": 1
+          },
+          "high": 0.8,
+          "labeled": 1,
+          "low": 0.7,
+          "n": 1,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "correct": 0,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 0.9,
+          "labeled": 0,
+          "low": 0.8,
+          "n": 0,
+          "reliability": null
+        },
+        {
+          "accepted": 0,
+          "correct": 0,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 1.0,
+          "labeled": 0,
+          "low": 0.9,
+          "n": 0,
+          "reliability": null
+        }
+      ],
+      "correct": 12,
+      "labeled": 12,
+      "n": 12,
+      "reliability": 1.0
+    },
+    "clarify": {
+      "bins": [
+        {
+          "accepted": 0,
+          "correct": 22,
+          "fallback": 27,
+          "fallback_reasons": {
+            "low_confidence": 23,
+            "no_target": 4
+          },
+          "high": 0.5,
+          "labeled": 27,
+          "low": 0.0,
+          "n": 27,
+          "reliability": 0.8148148148148148
+        },
+        {
+          "accepted": 0,
+          "correct": 8,
+          "fallback": 8,
+          "fallback_reasons": {
+            "low_confidence": 8
+          },
+          "high": 0.6,
+          "labeled": 8,
+          "low": 0.5,
+          "n": 8,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "correct": 19,
+          "fallback": 19,
+          "fallback_reasons": {
+            "low_confidence": 18,
+            "no_target": 1
+          },
+          "high": 0.7,
+          "labeled": 19,
+          "low": 0.6,
+          "n": 19,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "correct": 14,
+          "fallback": 14,
+          "fallback_reasons": {
+            "low_confidence": 14
+          },
+          "high": 0.8,
+          "labeled": 14,
+          "low": 0.7,
+          "n": 14,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 10,
+          "correct": 23,
+          "fallback": 13,
+          "fallback_reasons": {
+            "low_confidence": 13
+          },
+          "high": 0.9,
+          "labeled": 23,
+          "low": 0.8,
+          "n": 23,
+          "reliability": 1.0
+        },
+        {
+          "accepted": 0,
+          "correct": 0,
+          "fallback": 0,
+          "fallback_reasons": {},
+          "high": 1.0,
+          "labeled": 0,
+          "low": 0.9,
+          "n": 0,
+          "reliability": null
+        }
+      ],
+      "correct": 86,
+      "labeled": 91,
+      "n": 91,
+      "reliability": 0.945054945054945
+    },
+    "role": {
+      "bins": [
+        {
+          "accepted": 0,
+          "correct": 4,
+          "fallback": 7,
+          "fallback_reasons": {
+            "low_confidence": 6,
+            "no_target": 1
+          },
+          "high": 0.5,
+          "labeled": 7,
+          "low": 0.0,
+          "n": 7,
+          "reliability": 0.5714285714285714
+        },
+        {
+          "accepted": 0,
+          "correct": 14,
+          "fallback": 15,
+          "fallback_reasons": {
+            "low_confidence": 14,
+            "no_target": 1
+          },
+          "high": 0.6,
+          "labeled": 15,
+          "low": 0.5,
+          "n": 15,
+          "reliability": 0.9333333333333333
+        },
+        {
+          "accepted": 0,
+          "correct": 19,
+          "fallback": 20,
+          "fallback_reasons": {
+            "low_confidence": 19,
+            "no_target": 1
+          },
+          "high": 0.7,
+          "labeled": 20,
+          "low": 0.6,
+          "n": 20,
+          "reliability": 0.95
+        },
+        {
+          "accepted": 0,
+          "correct": 22,
+          "fallback": 25,
+          "fallback_reasons": {
+            "low_confidence": 24,
+            "no_target": 1
+          },
+          "high": 0.8,
+          "labeled": 25,
+          "low": 0.7,
+          "n": 25,
+          "reliability": 0.88
+        },
+        {
+          "accepted": 2,
+          "correct": 29,
+          "fallback": 31,
+          "fallback_reasons": {
+            "low_confidence": 30,
+            "no_target": 1
+          },
+          "high": 0.9,
+          "labeled": 33,
+          "low": 0.8,
+          "n": 33,
+          "reliability": 0.8787878787878788
+        },
+        {
+          "accepted": 12,
+          "correct": 19,
+          "fallback": 9,
+          "fallback_reasons": {
+            "low_confidence": 9
+          },
+          "high": 1.0,
+          "labeled": 21,
+          "low": 0.9,
+          "n": 21,
+          "reliability": 0.9047619047619048
+        }
+      ],
+      "correct": 107,
+      "labeled": 121,
+      "n": 121,
+      "reliability": 0.8842975206611571
+    }
+  },
+  "schema": "jev-calibration-e2/v1",
+  "sources": {
+    "code": {
+      "baseline_fingerprint": "3c28c26c0d78e85b",
+      "candidate_fingerprint": "704ae555f3c91a70",
+      "candidate_name": "posthoc-role050-clarify050-antecedent030-per-unit",
+      "converter_sha256": "303950ca157b9b1ad17ac850d2158b8eedd1d637b248e237e5841af4e3916ba7",
+      "jev_calibration_sha256": "2b1815941ab634369ea23aefd950c82529c4c496ef96b9a14fc08e9128f4d110"
+    },
+    "gold": {
+      "ciphertext_sha256": "88eb1573224a2f61e0ed89f76d07cf5cec1325447538e431a41417549a9e812f",
+      "records": 96
+    },
+    "rescue": {
+      "path": "runtime/e2-r2-1218/rescue.jsonl",
+      "records": 74,
+      "sha256": "994efe01aee354e5a9583f3b88a5629a381e8a3443c30db2243a6abcb717a9d8"
+    }
+  },
+  "switch_gate": {
+    "blocked_by": [
+      "no_independent_holdout",
+      "outcomes_missing",
+      "outcomes_incomplete"
+    ],
+    "default_changed": false,
+    "default_policy": "baseline-0.80",
+    "holdout_validated": false,
+    "recommend_switch": false
+  }
+}

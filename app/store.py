@@ -9,7 +9,7 @@ from threading import Lock
 
 from fastapi import HTTPException
 
-from . import phenotypes, textbooks
+from . import phenotypes, source_contract, textbooks
 from .models import Article
 from .terms import PublishedCatalogue
 
@@ -47,6 +47,7 @@ CREATE INDEX IF NOT EXISTS history_by_owner ON qa_history(owner,id DESC);
 CREATE TABLE IF NOT EXISTS session(token TEXT PRIMARY KEY, name TEXT REFERENCES account(name), expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, actor TEXT, action TEXT, target TEXT, at TEXT DEFAULT CURRENT_TIMESTAMP);
 """
+SCHEMA += source_contract.SCHEMA
 
 
 @contextmanager
@@ -137,6 +138,9 @@ def validate_publication(con, rid, other=None):
     if reviewed and reviewed["decision"] == "rejected":
         raise HTTPException(409, "该草稿审核未通过，请提交修订草稿")
     article = Article.model_validate_json(row["article"])
+    # Opt-in source governance: only sources with a registered declaration are
+    # gated, so legacy teaching seeds keep their historical publication flow.
+    source_contract.enforce_publication(con, rid, article)
     if other is None:
         other = catalogue(
             {k: a for k, a in published(con).items() if a.source != row["source"]}
@@ -160,12 +164,7 @@ def publish(con, rid, actor, *, _seed_catalogue=None):
         )
     if row["base"]:
         retire(con, row["base"], actor, "superseded")
-    for n, p in enumerate(article.passages, 1):
-        content = " ".join([p.summary, p.section, p.excerpt, *p.terms])
-        con.execute(
-            "INSERT INTO lex(pid,content) VALUES(?,?)",
-            (f"{rid}.{n}", " ".join(tokens(content))),
-        )
+    _index_lex(con, rid, article)
     con.execute("UPDATE revision SET state='published' WHERE id=?", (rid,))
     log(con, actor, "publish", rid)
     return article
@@ -182,6 +181,54 @@ def retire(con, rid, actor, state="withdrawn"):
         "DELETE FROM lex WHERE pid IN (SELECT id FROM passage WHERE revision=?)", (rid,)
     )
     log(con, actor, state, rid)
+
+
+def _index_lex(con, rid, article):
+    """Replace the complete FTS projection for one revision."""
+    con.execute(
+        "DELETE FROM lex WHERE pid IN (SELECT id FROM passage WHERE revision=?)",
+        (rid,),
+    )
+    for n, p in enumerate(article.passages, 1):
+        content = " ".join([p.summary, p.section, p.excerpt, *p.terms])
+        con.execute(
+            "INSERT INTO lex(pid,content) VALUES(?,?)",
+            (f"{rid}.{n}", " ".join(tokens(content))),
+        )
+
+
+def validate_reinstatement(con, rid, other=None):
+    """Check a historical published revision before it becomes current again."""
+    row = info(con, rid)
+    if row["state"] == "published":
+        return row, Article.model_validate_json(row["article"])
+    if row["state"] not in ("superseded", "withdrawn"):
+        raise HTTPException(409, "仅历史已发布版本可回滚")
+    article = Article.model_validate_json(row["article"])
+    source_contract.enforce_publication(con, rid, article)
+    if other is None:
+        other = catalogue(
+            {k: a for k, a in published(con).items() if a.source != row["source"]}
+        )
+    for e in article.entities:
+        previous = other.get(e.id)
+        if previous and (previous["name"], previous["kind"]) != (e.name, e.kind):
+            raise HTTPException(409, "统一实体编号与其他已发布资料的名称或类别冲突")
+    return row, article
+
+
+def reinstate(con, rid, actor):
+    """Roll a source back to an earlier published revision and rebuild its FTS."""
+    row, article = validate_reinstatement(con, rid)
+    if row["state"] == "published":
+        return article
+    current = active(con, row["source"])
+    if current and current != rid:
+        retire(con, current, actor, "superseded")
+    _index_lex(con, rid, article)
+    con.execute("UPDATE revision SET state='published' WHERE id=?", (rid,))
+    log(con, actor, "rollback", rid)
+    return article
 
 
 def init():

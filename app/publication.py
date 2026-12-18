@@ -54,3 +54,30 @@ def withdraw(rid, actor):
                 raise HTTPException(409, "知识库已变化，请刷新后重试")
             store.retire(db, rid, actor)
         return True
+
+
+def rollback(rid, actor, graph):
+    """Reinstate an earlier published revision of the same source.
+
+    The graph projection is staged before SQLite commit (reads are restricted to
+    current revision IDs).  SQLite state and the FTS projection switch atomically;
+    the content-addressed vector index reports its own availability until the
+    caller rebuilds it (``vector_index.availability`` / ``jobs.refresh``)."""
+    with _changes:
+        with store.database() as db:
+            row = store.info(db, rid)
+            if row["state"] == "published":
+                return False
+            _, article = store.validate_reinstatement(db, rid)
+            heads = _heads(db)
+        backup.snapshot()
+        if graph.driver:
+            graph.sync({rid: article})
+        with store.database(True) as db:
+            current = store.info(db, rid)
+            if current["state"] == "published":
+                return False
+            if _heads(db) != heads or current["article"] != row["article"]:
+                raise HTTPException(409, "知识库已变化，请刷新后重试")
+            store.reinstate(db, rid, actor)
+        return True
