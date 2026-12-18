@@ -227,7 +227,7 @@ Closes #21
 > runtime/architecture-convergence/final-r3-acceptance-paired-summary.json。
 
 - 默认 SHA 不再指向旧 #21 对：benchmarks/r3_acceptance.py 的
-  BASELINE_SHA = e74361d4666fe66dae0964ab65665804fe918692（#23 已合入 main 的基线），
+  BASELINE_SHA = 80c3faf802d1dba7988464b2a1b796968ef6d901（最新 main 基线，含 #23/#24/#1/#3/#43），
   CANDIDATE_SHA = None。不传 --candidate 时在运行瞬间执行
   git rev-parse --verify HEAD^{commit}；不传 --baseline 时用上述基线。传显式 SHA 时，
   回执的 freeze.baseline_sha / freeze.candidate_sha / freeze.execution_head 以及

@@ -433,7 +433,7 @@ def test_validate_paired_flags_off_on_contract_drift():
 
 
 def test_default_shas_are_the_current_pair_not_the_historical_21_values():
-    assert acc.BASELINE_SHA == "e74361d4666fe66dae0964ab65665804fe918692"
+    assert acc.BASELINE_SHA == "80c3faf802d1dba7988464b2a1b796968ef6d901"
     assert acc.BASELINE_SHA != "55d2ae7310dd49a3bcc4b8cca2ce0feb0c28490b"
     assert acc.CANDIDATE_SHA is None
     head = acc.git("rev-parse", "HEAD").strip()

@@ -5,13 +5,13 @@ baseline/candidate pair, for example:
 
     python -m benchmarks.r3_acceptance --runtime-root E:\毕设\runtime --out summary.json
 
-BASELINE_SHA is the current authority (main e74361d after #23).  The candidate
-defaults to the commit checked out when the runner starts (git rev-parse
+BASELINE_SHA is the current authority (latest main 80c3faf after #23/#24/#1/#3/#43).
+The candidate defaults to the commit checked out when the runner starts (git rev-parse
 --verify HEAD^{commit}); no stale #21 candidate is baked in.  Pass --baseline /
 --candidate explicitly to replay another pair and check the recorded
 freeze.execution_head / candidate_sha provenance.
 
-The runner compares the frozen #23 baseline (git archive without benchmarks)
+The runner compares the frozen main baseline (git archive without benchmarks)
 with the candidate with the new shadows off and on, for both /api/qa and
 /api/qa/stream.  When a controlled runtime directory is supplied it also
 re-runs the frozen v3 historical regression and the E2.1-R2 local 96-question
@@ -50,9 +50,10 @@ from benchmarks.aggregate_contract import validate as validate_aggregate
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "benchmarks" / "fixtures" / "r3-acceptance-20261218.json"
 FIXTURE_SHA256 = "0a8daa82bfe5d3e3a2e1d5b16b2cdc2a7b1c21a88acc1d047301fc64af147c11"
-# Current authority (#23 main e74361d); the old #21 pair 55d2ae7 -> ca2cd13
-# is historical and must not be reached through the no-argument defaults.
-BASELINE_SHA = "e74361d4666fe66dae0964ab65665804fe918692"
+# Current authority (latest main 80c3faf after #23/#24/#1/#3/#43); the old #21
+# pair 55d2ae7 -> ca2cd13 is historical and must not be reached through the
+# no-argument defaults.
+BASELINE_SHA = "80c3faf802d1dba7988464b2a1b796968ef6d901"
 # No fixed candidate: the runner resolves git rev-parse HEAD at invocation time.
 CANDIDATE_SHA = None
 CONTRACT_KEY = "contract"
