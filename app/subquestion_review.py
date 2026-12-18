@@ -50,6 +50,7 @@ DEFAULT_CITATION_BUDGET = 4
 
 _NUMBER = re.compile(
     r"(?<![\d.])"
+    r"(?P<sign>[+\-\u2212])?"
     r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
     r"(?!\d)(?!\.\d)"
 )
@@ -88,7 +89,7 @@ def _role(candidate: Mapping[str, Any]) -> str:
 def _canonical_number(token: str) -> str:
     """Canonical plain-decimal text, so 5.0/5 and 1,000/1000 compare equal."""
 
-    value = Decimal(token.replace(",", ""))
+    value = Decimal(token.replace(",", "").replace("\u2212", "-"))
     with localcontext() as context:
         # Decimal.normalize() rounds to the context precision; keep every
         # significant digit of the token instead of silently truncating it.

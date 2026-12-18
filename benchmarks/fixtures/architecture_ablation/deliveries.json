@@ -70,7 +70,7 @@
     {
       "issue": 11,
       "title": "把 JEV 证据复核下放到子问，校验直接引用与支撑路径",
-      "delivery_version": "HEARTQA_SUBQUESTION_REVIEW=shadow via app/subquestion_review.py + qa/workflow; PR #23 7fc4c93 safety-termination fix; tests 70.",
+      "delivery_version": "HEARTQA_SUBQUESTION_REVIEW=shadow via app/subquestion_review.py + qa/workflow; PR #23 7fc4c93 safety-termination fix; Round 18 signed numeric hard-limit fix; tests 79.",
       "unverified": [
         "未做 enforce/on 门控替换或模型复核；未做端到端开/关收益"
       ],

@@ -774,6 +774,52 @@ def test_decimal_normalisation_accepts_equivalent_number_forms(claim_text, summa
     assert result["subanswers"][0]["reason"] is None
 
 
+
+
+@pytest.mark.parametrize(
+    ("claim_text", "summary"),
+    [
+        ("A 的阈值为 -5。", "A 的阈值为 5。"),
+        ("A 的阈值为 5。", "A 的阈值为 -5。"),
+        ("A 的阈值为 −5。", "A 的阈值为 5。"),
+        ("A 的阈值为 5。", "A 的阈值为 −5。"),
+    ],
+)
+def test_signed_numeric_claims_conflict(claim_text, summary):
+    part = one_answer(text=summary)
+    part["claims"][0]["text"] = claim_text
+    result = sr.aggregate([part], citation_budget=4)
+    state = result["subanswers"][0]
+    assert state["status"] == "insufficient"
+    assert state["reason"] == "numeric_conflict"
+    assert "numeric_conflict" in sr.hard_limit_reasons(
+        part["candidates"][0], subquestion=part, claim_text=claim_text
+    )
+
+
+@pytest.mark.parametrize(
+    ("claim_text", "summary"),
+    [
+        ("A 的阈值为 -5。", "A 的阈值为 -5.0。"),
+        ("A 的阈值为 −5。", "A 的阈值为 -5。"),
+        ("A 的阈值为 +5。", "A 的阈值为 5。"),
+    ],
+)
+def test_signed_equivalent_numbers_are_supported(claim_text, summary):
+    part = one_answer(text=summary)
+    part["claims"][0]["text"] = claim_text
+    result = sr.aggregate([part], citation_budget=4)
+    assert result["status"] == "answered"
+    assert result["subanswers"][0]["reason"] is None
+
+
+@pytest.mark.parametrize("claim_text", ["A 的阈值为 5。", "A 的阈值为 7。"])
+def test_hyphen_range_is_not_read_as_a_negative_sign(claim_text):
+    part = one_answer(text="A 的阈值为 5-7。")
+    part["claims"][0]["text"] = claim_text
+    result = sr.aggregate([part], citation_budget=4)
+    assert result["status"] == "answered"
+
 def test_decimal_normalisation_still_rejects_different_values():
     part = one_answer("s1", "p1", text="A 的阈值为 5.1。")
     part["claims"] = [{"text": "A 的阈值为 5.0。", "citations": ["p1"]}]

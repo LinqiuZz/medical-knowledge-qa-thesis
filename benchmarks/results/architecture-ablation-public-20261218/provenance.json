@@ -14,9 +14,9 @@
     },
     "deliveries": {
       "path": "benchmarks/fixtures/architecture_ablation/deliveries.json",
-      "bytes": 7040,
-      "sha256": "3d7f8a32bec57d18a1d9f77cac34104a0dc0e0c624ff10497419bab79aee299b",
-      "summary_digest": "4a06ec75154fb7a6d215d1906e8d78790837e5d883a12417734a4b613105f214"
+      "bytes": 7080,
+      "sha256": "76549e4fbd781dbf1952e691b3451649572889345e7cf366304ae647693c13e6",
+      "summary_digest": "586770eb5c79b81998a5d20c45eb6953cbd41fae17e5ad9cb51bb9b7cfb65978"
     }
   },
   "artifacts": {
@@ -26,24 +26,26 @@
       "report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7"
     },
     "delivery-summary.json": {
-      "bytes": 6814,
-      "sha256": "181548a3f892fb56a48285ab34ea22f69ee886b7a53b3b4ca7a51ab9909c714f",
-      "summary_digest": "4a06ec75154fb7a6d215d1906e8d78790837e5d883a12417734a4b613105f214"
+      "bytes": 6854,
+      "sha256": "02ce155f9aec171f3ff80b156a8579b9231cad6920221fa7278b51efa17e3e72",
+      "summary_digest": "586770eb5c79b81998a5d20c45eb6953cbd41fae17e5ad9cb51bb9b7cfb65978"
     },
     "timings.json": {
       "bytes": 1619,
       "sha256": "8238598bcaa2c35bd5d6df59ba37922101ed843aa05aa35702ab6a78e28f093a"
     },
     "report.md": {
-      "bytes": 7782,
-      "sha256": "3296f26e33868cb60db93d66ae94b208054ba82f8291b2b492e94da150418cb7"
+      "bytes": 8189,
+      "sha256": "e529e49b14c446f5ac99b53806d6e6cb309622516a9a26d618e83baac9398dd2"
     }
   },
   "supersedes": {
     "stale_delivery_summary_digest": "f33f6ac7ec9d0271992a87d9f202ff7ca44cb8efee4f280d9489f7c16f515f36",
     "reason": "previous delivery summary described Round 2 status; refreshed after Round 8 shadow/ledger/snapshot/API deliverables",
     "round9_delivery_summary_digest": "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa",
-    "round13_reason": "Round 11 #8 qualification replay made the Round 9 #8 delivery text stale; only delivery summary/report.md/provenance refreshed."
+    "round13_reason": "Round 11 #8 qualification replay made the Round 9 #8 delivery text stale; only delivery summary/report.md/provenance refreshed.",
+    "round15_delivery_summary_digest": "4a06ec75154fb7a6d215d1906e8d78790837e5d883a12417734a4b613105f214",
+    "round18_reason": "Round 18 only refreshed #11 delivery test count 70→79 after the signed-number hard-limit regression; sealed ablation report unchanged."
   },
   "measurement": {
     "python_version": "3.12.7",
