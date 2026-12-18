@@ -1,6 +1,6 @@
 # #14 独立留出评测预注册协议（草案，尚未执行）
 
-状态：2026-12-18 草案，**未冻结数据集、未登记实际样本、未产生留出结果**。 Round 12 仅新增机器可读的预注册校验门；没有任何真实登记对象或留出数据。本文件只补齐工单 #14 所说“可先写协议”的入口，不能据此关闭 #14，也不构成上线批准。现行可复算的 12 题结果仍是 [公开合成开发集报告](../benchmarks/results/architecture-ablation-public-20261218/report.md)。
+状态：2026-12-18 草案，**未冻结数据集、未登记实际样本、未产生留出结果**。 Round 12 新增机器可读的预注册校验门，Round 14 澄清当前离线 canonical 请求信封并不含独立 user identity、子问 ID 或模型版本字段；没有任何真实登记对象或留出数据。本文件只补齐工单 #14 所说“可先写协议”的入口，不能据此关闭 #14，也不构成上线批准。现行可复算的 12 题结果仍是 [公开合成开发集报告](../benchmarks/results/architecture-ablation-public-20261218/report.md)。
 
 ## 1. 目的、边界与证据等级
 
@@ -16,7 +16,9 @@
 
 ## 3. 四臂、输入一致性与预注册字段
 
-沿用 [architecture_ablation.py](../benchmarks/architecture_ablation.py) 的臂定义：A=本地基线，B=加问题计划，C=加证据资格，D=两者组合。A/C 必须共享候选，B/D 必须共享问题计划；只有模型、版本、规划、候选、子问和用户身份都相同的请求才可复用回执。
+沿用 [architecture_ablation.py](../benchmarks/architecture_ablation.py) 的臂定义：A=本地基线，B=加问题计划，C=加证据资格，D=两者组合。A/C 必须共享候选，B/D 必须共享问题计划。
+
+**当前离线实现的复用边界（Round 14 校正）**：`logical_requests` 只对 canonical `input` 的完全相等去重，`OfflineGateway` 没有额外按记录/臂/stage 分组。`request_input` 的基础字段为 `model`（当前内置 `offline-stub-v1`，不是独立版本摘要）、`template`、`params`、`corpus`（fixture_id）、`item`（记录 id）、`stage`；`evidence` 阶段另加 `plan_digest` 与有序 `candidates`。**当前离线 payload 不含独立的 `model_version`、子问 ID 或真实用户身份字段**；这是实现限制，不应读作租户隔离承诺。未来获准做真实外部留出前，必须先把这些身份/版本字段加入 canonical 请求与预注册摘要并重做输入一致性验证；当前第 6 节的登记门也不验证未来真实请求信封是否实际承载它们。
 
 锁定时登记并提交摘要：代码提交 SHA；语料/来源/图谱关系/索引版本；题集与金标摘要；评分器版本和 `strict_ok` 口径；`candidate_budget`（建议 3，与公开合成夹具一致）、引用政策 `direct_only_exact`、失败政策、题序/臂序轮换、模型与阈值、停止条件、运行命令和环境。锁定后看到的每个改动都记入偏离/版本记录；看过结果后再改口径只能标 exploratory，不能算预注册结果。
 
@@ -45,6 +47,7 @@
 - 冻结输入：40 位十六进制 `code_commit`；`corpus_digest`、`index_digest`、`graph_digest`；`model_id/model_version/model_digest`；`threshold_name/threshold_value/threshold_digest`；`question_order_digest`、`arm_order_digest`；`scorer_version/scorer_digest`；`environment_digest`、`run_command`。
 - 摘要绑定：`registration_digest=digest(去掉 registration_digest 的登记对象)`；`dataset.fixture_digest=holdout_binding_digest(fixture)`（去掉 `holdout_registration` 后的 fixture 规范化 SHA-256）。冻结后改任一 fixture 字段都会失效。
 - Fail-closed：`evidence_class` 只有两个隔离布尔均为真**并且**完整登记通过、与 fixture 绑定时才返回 `holdout`；否则返回 `development` 并带 limitation。校验器只检查字段完整与摘要一致，不证明保管人声明为真；仍需独立复核者核对原始题集、隔离审查与保管人。
+- 边界（Round 14）：当前 `request_input` payload 没有独立 user identity/子问 ID/model_version；即使登记字段通过，也不能据此声称真实多租户请求已隔离。该缺口属于未来正式外调前的扩层工作，当前合成 `development` 报告不受影响。
 
 ## 7. 当前执行状态
 

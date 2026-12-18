@@ -857,7 +857,14 @@ class OfflineGateway:
 
 
 def request_input(fixture: Mapping[str, Any], record: Mapping[str, Any], arm: str, stage: str) -> dict:
-    """Build one canonical model input.  The ordered candidates are part of it."""
+    """Build one canonical offline model input.
+
+    Deduplication keys only this canonical payload.  Base fields are model,
+    template, params, corpus, item and stage; evidence adds plan_digest and the
+    ordered candidates.  This offline stub has no separate model_version,
+    subquestion_id or end-user identity, so it must not be read as tenant
+    isolation for a real external holdout.
+    """
     base = {
         "model": "offline-stub-v1",
         "template": f"{stage}.v1",

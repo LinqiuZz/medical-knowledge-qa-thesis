@@ -265,6 +265,11 @@ def test_four_arm_inputs_and_only_identical_requests_are_deduped(fixture):
     assert len(requests) == 40
     assert {item["channel"] for item in requests} == {"evaluation"}
 
+    base_input_keys = {"model", "template", "params", "corpus", "item", "stage"}
+    assert all(set(item["input"]) == base_input_keys for item in requests if item["stage"] == "planning")
+    assert all(set(item["input"]) == base_input_keys | {"plan_digest", "candidates"} for item in requests if item["stage"] == "evidence")
+    assert all(not (set(item["input"]) & {"user_identity", "subquestion_id", "model_version"}) for item in requests)
+
     planning = [r for r in requests if r["record"] == "SYN-003" and r["stage"] == "planning"]
     assert len(planning) == 2
     assert {r["arm"] for r in planning} == {"B", "D"}
