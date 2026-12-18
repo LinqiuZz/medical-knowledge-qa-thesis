@@ -245,6 +245,26 @@ def test_numeric_value_conflict_is_hard_not_semantic_uncertainty():
     assert verdict.hard and not verdict.reviewable
 
 
+def test_numeric_value_is_not_a_substring_of_another_number():
+    constraint = Constraint(predicate="有", value="4")
+    for summary in (
+        "甲酶有14个亚基。",
+        "甲酶有40个亚基。",
+        "甲酶有4.5个亚基。",
+        "14被甲酶有9个亚基。",
+        "4.5被甲酶有9个亚基。",
+    ):
+        verdict, _ = reason_of(summary, constraint)
+        assert verdict.reason == "value_conflict", summary
+        assert verdict.hard and not verdict.reviewable
+
+
+def test_equivalent_numeric_value_forms_are_supported():
+    for summary in ("甲酶有4个亚基。", "甲酶有4.0个亚基。", "甲酶有04个亚基。"):
+        verdict, _ = reason_of(summary, Constraint(predicate="有", value="4"))
+        assert verdict.eligible and verdict.reason == "supported", summary
+
+
 # ---------------------------------------------------------------------------
 # Homonyms, unique relations and multi-parent relations
 # ---------------------------------------------------------------------------

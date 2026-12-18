@@ -66,6 +66,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any, Iterable, Mapping, Sequence
 
 from .properties import _NEGATIVE, _normalize
@@ -161,8 +162,54 @@ def may_override_with_semantic_review(reason: str) -> bool:
 
 def _text(value: object) -> str:
     """Same lexical normalization as the existing property checks."""
-
     return _normalize(norm(str(value)))
+
+
+# A numeric value is a token, not an arbitrary substring of another number:
+# requesting 4 must neither match 14/40 nor 4.5, while 4.0 is the same
+# quantity.  The token pattern is the qualification-side counterpart of the
+# signed-number boundary handling in the subquestion reviewer.
+_NUMERIC_TOKEN = re.compile(
+    r"[+\-\u2212]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
+)
+
+
+def _canonical_number(token: str) -> str | None:
+    try:
+        number = Decimal(token.replace(",", "").replace("\u2212", "-"))
+    except InvalidOperation:
+        return None
+    if not number.is_finite():
+        return None
+    with localcontext() as context:
+        context.prec = max(len(number.as_tuple().digits), 28)
+        normalised = number.normalize()
+    if normalised == 0:
+        return "0"
+    return format(normalised, "f")
+
+
+def _numeric_value(value: str) -> str | None:
+    if _NUMERIC_TOKEN.fullmatch(value) is None:
+        return None
+    return _canonical_number(value)
+
+
+def _numeric_tokens(text: str) -> set[str]:
+    return {
+        number
+        for match in _NUMERIC_TOKEN.finditer(text)
+        if (number := _canonical_number(match.group())) is not None
+    }
+
+
+def _value_present(value: str, text: str) -> bool:
+    """Whether a constraint value occurs as a whole numeric token or text."""
+
+    numeric = _numeric_value(value)
+    if numeric is None:
+        return value in text
+    return numeric in _numeric_tokens(text)
 
 
 @dataclass(frozen=True, slots=True)
@@ -405,9 +452,9 @@ def _passive_orientation(
             if index < 0:
                 break
             start = index + 1
-            if value in left[:index] and any(entry[0] > index for entry in before_hits):
+            if _value_present(value, left[:index]) and any(entry[0] > index for entry in before_hits):
                 forward = True
-            if value in left[index + 1 :] and any(entry[1] <= index for entry in before_hits):
+            if _value_present(value, left[index + 1 :]) and any(entry[1] <= index for entry in before_hits):
                 return "reverse"
     return "forward" if forward else None
 
@@ -617,7 +664,7 @@ def _clause_reasons(
         after_hits = [hit for hit in hit_target_alias if hit[0] >= position + len(predicate)]
 
         if not before_hits:
-            if after_hits and value and value in left:
+            if after_hits and value and _value_present(value, left):
                 hard.add("direction_conflict")
             elif after_hits:
                 hard.add("subject_conflict")
@@ -661,10 +708,10 @@ def _clause_reasons(
             local.add("negation_conflict")
 
         if value and passive != "forward":
-            if value not in after:
-                if value in left:
+            if not _value_present(value, after):
+                if _value_present(value, left):
                     local.add("direction_conflict")
-                elif value.isascii() and value.isdigit() and re.search(r"\d", after):
+                elif _numeric_value(value) is not None and _numeric_tokens(after):
                     local.add("value_conflict")
                 else:
                     # Missing is not a contradiction by itself: it remains the
@@ -716,7 +763,7 @@ def _crosses_boundary(
                 return False
             if predicate and predicate not in text:
                 return False
-            if value and value not in text:
+            if value and not _value_present(value, text):
                 return False
             return True
 
@@ -727,7 +774,7 @@ def _crosses_boundary(
         if (
             any(any(alias in text for alias in aliases) for text in sentence_texts)
             and (not predicate or any(predicate in text for text in sentence_texts))
-            and (not value or any(value in text for text in sentence_texts))
+            and (not value or any(_value_present(value, text) for text in sentence_texts))
         ):
             return True
     return False
