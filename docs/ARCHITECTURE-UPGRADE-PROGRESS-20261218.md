@@ -2,7 +2,7 @@
 
 R2 基线已经通过 [PR #22](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/22) 合入 `main`（squash 提交 `e406126`）。下表记录 `e406126` 之上、提交到 [Draft PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级状态（架构代码 `bd7412a`，独立审查后的修复 `7fc4c93`、混合排除严格性修正 `0ebc70a`、合同回归补充 `0ff5adf`、#12 召回账本修正 `16eb6bc`、#12 fusion 贡献 ids 与最终顺序修正 `81f668d`、#12 本地快照图谱四臂补齐 `ab3b9d9`）；默认策略没有切换，新契约/资格/复核/校准/消融均保持独立、shadow 或 opt-in 路径。逐票审计报告与未公开复现材料只留在本机 `runtime/`，不提交。R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)。
 
-> 状态（2026-12-18）：PR #23 已被维护者 squash-merge 为 `e74361d`；Round 6 两个提交在合并后推到旧分支，不在 #23 中。自 main `e74361d` 起的 Round 6 合并 `32bce5d` 与 Round 7 #9 覆盖 `50d4619` 位于 [Draft PR #24](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/24)，是当前交付载体。
+> 状态（2026-12-18）：PR #23 已被维护者 squash-merge 为 `e74361d`；Round 6 两个提交在合并后推到旧分支，不在 #23 中。自 main `e74361d` 起的 Round 6 合并 `32bce5d` 与 Round 7 #9 覆盖 `50d4619` 位于 [Draft PR #24](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/24)，是当前交付载体。 Round 8 的 #29/#30 复核阻塞项修复在 `8a0a2f2`，含 [时延更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md)。
 
 ## 逐票交付
 
@@ -14,7 +14,7 @@ R2 基线已经通过 [PR #22](https://github.com/LinqiuZz/medical-knowledge-qa-
 | #9 | [model_budget.py](../app/model_budget.py) 与 gateway/API 接线 | 34 | `HEARTQA_MODEL_LEDGER=1` 时才启用：post 与 API 流式生成共用 ledger，compare 共享预算，无 `[DONE]` 记 no_receipt 并停止，Lingshu 缺密钥记 refusal。Round 7 `50d4619` 新增 4 条流式异常账本回归：402 停/恢复、429 Retry-After 冷却、ConnectTimeout 重试安全、ReadTimeout 无回执停止。仍未覆盖所有 provider、索引和逐 token deadline。 |
 | #10 | [jev_calibration.py](../benchmarks/jev_calibration.py)、[jev_calibration_e2.py](../benchmarks/jev_calibration_e2.py) | 56 | 用 74 条 E2 开发错题做了可复现的事后校准；`evidence_class=development_post_hoc`，不是留出。默认 0.80 未改，切换门禁返回 blocked。 |
 | #11 | [subquestion_review.py](../app/subquestion_review.py) 与 qa/workflow | 70 | `HEARTQA_SUBQUESTION_REVIEW=shadow` 只写 trace/投影，默认等价；reviewable 来自 #8 shadow；安全终止在读取知识库前跳过 shadow。未做 on 门控替换与模型复核。 |
-| #12 | [multihop_ablation.py](../benchmarks/multihop_ablation.py)、[multihop_runner.py](../benchmarks/multihop_runner.py)、[snapshot_graph.py](../benchmarks/snapshot_graph.py)、[recall_ledger.py](../app/recall_ledger.py) | 46 | Round 6 `ab3b9d9` 在 25 条 v3 链题、budget=4 上跑出四臂记录（status=offline_only）：BM25 0/25、本地快照图谱 0/25、SAG2 1/25、SAG2 补查 25/25 严格通过；图谱候选召回 26/84、首跳覆盖 25/25、第二跳 1/25。图谱臂由 SnapshotGraph 用同一冻结 Article 行复算 retrieve，显式 `backend=local_snapshot`、`live_neo4j=false`，默认 auto 缺 Neo4j 仍 graph=unverified；不是真实 Neo4j 验证或新冻结题集。Round 4 `16eb6bc` 修了 Trial 召回账本顺序与 app→benchmark 反向依赖；Round 5 `81f668d` 补了 fusion 输入、贡献 ids、overlap 与实际返回顺序。 |
+| #12 | [multihop_ablation.py](../benchmarks/multihop_ablation.py)、[multihop_runner.py](../benchmarks/multihop_runner.py)、[snapshot_graph.py](../benchmarks/snapshot_graph.py)、[recall_ledger.py](../app/recall_ledger.py) | 68 | Round 6 `ab3b9d9` 在 25 条 v3 链题、budget=4 上跑出四臂记录（status=offline_only）：BM25 0/25、本地快照图谱 0/25、SAG2 1/25、SAG2 补查 25/25 严格通过；图谱候选召回 26/84、首跳覆盖 25/25、第二跳 1/25。图谱臂由 SnapshotGraph 用同一冻结 Article 行复算 retrieve，显式 `backend=local_snapshot`、`live_neo4j=false`，默认 auto 缺 Neo4j 仍 graph=unverified；不是真实 Neo4j 验证或新冻结题集。Round 4 `16eb6bc` 修了 Trial 召回账本顺序与 app→benchmark 反向依赖；Round 5 `81f668d` 补了 fusion 输入、贡献 ids、overlap 与实际返回顺序。 Round 8 `8a0a2f2` 修了 #29 的图异常边界并补 22 条回归；同时更正 #30 时延：旧秒值被当毫秒的 0.03–0.13 ms 等时延列作废，不能乘 1000，逐题非时延字段不变。 |
 | #13 | [source_contract.py](../app/source_contract.py) 与 admin API | 13 | 新增管理员 preflight/register/review/import、rollback、availability 入口，并堵住 jobs import 绕过；默认 opt-in 不变，无新语料、UI、全局加强开关或真实 Neo4j 验证。 |
 | #14 | [architecture_ablation.py](../benchmarks/architecture_ablation.py)、[公开合成夹具](../benchmarks/fixtures/architecture_ablation/public_fixture.json) | 29 | 修复安全候选泄漏、external_gate 信任调用方分数两个门洞，并补回执重试/失败/缺 usage 对账；仍仅公开合成 12 题框架，无独立留出。 |
 
@@ -39,12 +39,16 @@ Round 6 #12 本地快照图谱臂（`ab3b9d9`）：新增 [snapshot_graph.py](..
 
 Round 7 #9 流式异常覆盖（`50d4619`）：未改生产代码，`test_model_budget.py` 30→34 条，逐项覆盖流式 402 的 stop/显式 resume、429 Retry-After 冷却与到期恢复、ConnectTimeout 重试安全，以及已发送后的 ReadTimeout 按 no_receipt 停止且不自动重试。14 个架构升级测试文件收集 **388** 条（384+4）；无临时输入全量 **915 passed, 25 skipped**（100.78s），`HEARTQA_MODEL_LEDGER=1` 同条件 **915 passed, 25 skipped**（98.31s）。仍没有覆盖所有 provider、embedding/index、逐 token deadline，未切换默认 traffic/语料版本；#9 保持 open。
 
+Round 8 #29/#30 独立复核修复（`8a0a2f2`）：owner 的 PR #24 复核新开 [#29](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/29)（P1）和 [#30](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/30)（P2）。#29：snapshot 与模拟 Neo4j 的 graph 分支只捕获 `app.graph.GraphUnavailable`；非零 `_api_calls`、候选超限、评分异常在各臂一致传播，CLI 非零退出且不写成功回执，不再写成 `unverified`/`paid_api_calls=0`；默认 auto 的 partial/unverified 与正常 snapshot `offline_only` 保留。#30：`elapsed_ms = (perf_counter() - started) * 1000` 只换算一次，`benchmarks.retrieval.score(..., elapsed_ms)` 按 ms 舍入；固定时钟旧 0.12 ms→新 125.0 ms。旧 Round 6 snapshot-graph 报告的 100 个逐题 ms 与 16 个 P50/P95/clean 汇总全部失效（不得乘 1000），其余非时延字段逐题不变；116 个差异全为时延，去除后的规范 JSON SHA-256 相同。仅该旧 bundle 由 `multihop_runner` 产生，其它 v3 报告不受此 runner 时延错误影响。
+
+验证：新增 22 条公开合成回归（snapshot 四臂/模拟 Neo4j 四臂的 API 调用、候选超限、评分异常、CLI 不写回执；固定时钟逐题 125ms、P50/P95、clean 分组；score 不重复缩放），`test_multihop_ablation.py` 68 条；14 个架构升级测试文件收集 **410** 条（388+22）。无临时输入全量 **937 passed, 25 skipped**（98.46s）；带 4 份临时本机输入默认 **939 passed, 23 skipped**（102.01s），`HEARTQA_MODEL_LEDGER=1` 同条件 **939 passed, 23 skipped**（102.28s），跑后已删。时延、逐题对账、前后哈希、故障注入 before/after 见 [Round 8 更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md)、[provenance](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/provenance.json) 与 [reconciliation](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/reconciliation.json)。#12/#14/#29/#30 仍保持 open，图谱臂不是真实 Neo4j 验证或新冻结题集。
+
 ## 必须保持的未验证项
 
 - #7/#8/#11 只做到 shadow/接口层，没有 enforce 或端到端收益；没有 R2 全量配对回退统计。
 - #9 Round 7 已补流式 402/429/ConnectTimeout/ReadTimeout 的逐项回归，但仍未覆盖全部 provider、embedding/index、逐 token deadline，也未切默认 traffic/语料版本。
 - #10 的 74 条来自筛选出 A 失败题、促成校准假设的同一开发集，事后候选不能叫独立留出；候选下游 outcomes 与 candidate actual 未实测。
-- #12 Round 4 修了 Trial 召回账本顺序与 app→benchmark 反向依赖，Round 5 补了 fusion 贡献 ids 与实际返回顺序；Round 6 用本地 SnapshotGraph 补上了可复算的第四臂，但这是对 retrieve 语义的本地复算，不是真实 Neo4j 验证；仍没有新冻结多跳题集，不能称独立盲测通过。
+- #12 Round 4 修了 Trial 召回账本顺序与 app→benchmark 反向依赖，Round 5 补了 fusion 贡献 ids 与实际返回顺序；Round 6 用本地 SnapshotGraph 补上了可复算的第四臂，但这是对 retrieve 语义的本地复算，不是真实 Neo4j 验证；仍没有新冻结多跳题集，不能称独立盲测通过。 Round 8 修正旧时延单位错误并修复 #29 异常传播，#29/#30 待复核。
 - #13 无新中文专业语料、无全局加强开关、无 UI/provenance HTTP 或真实 Neo4j 回滚验证。
 - 13:48 的 v3 离线复跑是 shadow 接入前记录；15:23（接线后）、15:42（复核修复 `7fc4c93` 后，默认开关未设）、16:05（混合排除严格性修正 `0ebc70a` 后）、16:30（#12 召回账本修正 `16eb6bc` 后）、16:48（#12 fusion 贡献 ids 修正 `81f668d` 后）各重跑一次，通过数、召回、精确率与错答一致，见 [Round 5 v3 复测](../benchmarks/results/v3-architecture-20261218-fusion-provenance/report.md)、[Round 4 v3 复测](../benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md)、[混合排除后复测](../benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/report.md) 与 [上一轮复测](../benchmarks/results/v3-architecture-20261218-shadow-fix/report.md)。这仍是历史开发集回归，没有公开 CI 结果。
 

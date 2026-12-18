@@ -215,5 +215,20 @@
       "sag2_lookup": "25/25"
     },
     "boundary": "Graph arm is a local snapshot replay; this does not establish live Neo4j equivalence or a new frozen test set."
+  },
+  "correction": {
+    "status": "latency_invalidated",
+    "date_local": "2026-12-18",
+    "invalid_fields": "all per-case ms plus p50_ms/p95_ms/clean_p50_ms/clean_p95_ms for all four arms",
+    "old_artifact_sha256": "710753752f075bc583fae5080eb554650c9eef45d08a0580cc935f1af51ae8e9",
+    "do_not_rescale_old_values": true,
+    "non_timing_results_still_valid": true,
+    "superseded_by": {
+      "report": "../v3-architecture-20261218-snapshot-graph-latency-fix/report.md",
+      "artifact": "../v3-architecture-20261218-snapshot-graph-latency-fix/v3-four-arm.json",
+      "sha256": "441c450c1e5081c180d826f0897db6a905a339b69463cd299be1ca1cb084c882",
+      "reconciliation": "../v3-architecture-20261218-snapshot-graph-latency-fix/reconciliation.json"
+    },
+    "reason": "#30: elapsed seconds were rounded and passed to score as milliseconds; #29 fix does not change measurements"
   }
 }

@@ -11,10 +11,13 @@
 | `HEARTQA_MODEL_LEDGER=1` 同条件重跑 | **913 passed, 23 skipped in 108.56s** |
 | `.venv\Scripts\python.exe -m pytest -q`（Round 7，无临时输入） | **915 passed, 25 skipped in 100.78s** |
 | `HEARTQA_MODEL_LEDGER=1` 全量（Round 7，无临时输入） | **915 passed, 25 skipped in 98.31s** |
-| 当前 14 个架构升级测试文件 `--collect-only -q` | **388 tests collected**（含 #6 9 条；独立审查修复新增 9 条，混合排除严格性修复新增 2 条；`0ff5adf` 补强同一合同回归断言，不增条数；Round 4 #12 新增 1 条 Trial 召回账本回归；Round 5 #12 新增 3 条 fusion 贡献 ids/最终顺序回归；Round 6 #12 新增 6 条快照图谱回归；Round 7 #9 新增 4 条流式异常覆盖） |
+| `.venv\Scripts\python.exe -m pytest -q`（Round 8 #29/#30，无临时输入） | **937 passed, 25 skipped in 98.46s** |
+| Round 8，带 4 份临时本机输入（跑后已删） | **939 passed, 23 skipped in 102.01s** |
+| `HEARTQA_MODEL_LEDGER=1` 全量（Round 8，带临时输入） | **939 passed, 23 skipped in 102.28s** |
+| 当前 14 个架构升级测试文件 `--collect-only -q` | **410 tests collected**（含 #6 9 条；独立审查修复新增 9 条，混合排除严格性修复新增 2 条；`0ff5adf` 补强同一合同回归断言，不增条数；Round 4 #12 新增 1 条 Trial 召回账本回归；Round 5 #12 新增 3 条 fusion 贡献 ids/最终顺序回归；Round 6 #12 新增 6 条快照图谱回归；Round 7 #9 新增 4 条流式异常覆盖） |
 | 干净 `origin/main` worktree（不复制 `runtime/`）全量（既有基线，本轮未重跑） | **890 passed, 25 skipped in 89.20s** |
 
-Round 6 #12 本地快照图谱臂（`ab3b9d9`）后，全量无临时输入为 **911 passed, 25 skipped**（89.58s）；恢复 4 份临时本机输入（v3 题集、manifest、old19-recheck、归档 DB）后默认 **913 passed, 23 skipped**（108.08s），`HEARTQA_MODEL_LEDGER=1` 同条件 **913 passed, 23 skipped**（108.56s）；四份输入跑后已删。23 条 skip 均为条件项：Neo4j 未启动 21 条、`onnx` 未安装 1 条、本机 E2.1-R2 runtime 材料缺失 1 条。14 个架构升级测试文件收集 **384** 条（Round 5 的 378 加本轮 6 条）；`test_multihop_ablation.py` 46 条（无输入 44 passed / 2 skipped，补入本机输入后 46 passed）。上一轮 906 passed / 24 skipped 是 378 条集合加 3 份临时输入的结果，不能直接与本轮相减。本轮未重跑原 `origin/main` 的 890 条基线或 100 题全量 v3/old19 回归；四臂只覆盖 25 条 v3 链题，图谱臂是本地快照复算。
+Round 6 #12 本地快照图谱臂（`ab3b9d9`）后，全量无临时输入为 **911 passed, 25 skipped**（89.58s）；恢复 4 份临时本机输入（v3 题集、manifest、old19-recheck、归档 DB）后默认 **913 passed, 23 skipped**（108.08s），`HEARTQA_MODEL_LEDGER=1` 同条件 **913 passed, 23 skipped**（108.56s）；四份输入跑后已删。23 条 skip 均为条件项：Neo4j 未启动 21 条、`onnx` 未安装 1 条、本机 E2.1-R2 runtime 材料缺失 1 条。14 个架构升级测试文件收集 **384** 条（Round 5 的 378 加本轮 6 条）；`test_multihop_ablation.py` 46 条（无输入 44 passed / 2 skipped，补入本机输入后 46 passed）。上一轮 906 passed / 24 skipped 是 378 条集合加 3 份临时输入的结果，不能直接与本轮相减。本轮未重跑原 `origin/main` 的 890 条基线或 100 题全量 v3/old19 回归；四臂只覆盖 25 条 v3 链题，图谱臂是本地快照复算。 Round 8 复核确认该报告旧时延列失效（不得乘 1000），已由 [时延更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md) 取代；非时延字段逐题不变。
 
 ## PR #23 独立审查复核（2026-12-18）
 
@@ -53,6 +56,17 @@ Round 6 #12 本地快照图谱臂（`ab3b9d9`）后，全量无临时输入为 *
 - 验证：`test_model_budget.py` 34 passed（1.06s）；14 个架构升级测试文件收集 **388** 条（384+4）。无临时输入全量默认 **915 passed, 25 skipped**（100.78s），`HEARTQA_MODEL_LEDGER=1` 同条件 **915 passed, 25 skipped**（98.31s）。
 - 边界：仍没有覆盖所有 provider、embedding/index、逐 token deadline，也未切换默认 traffic/语料版本；#9 保持 open，不宣称验收关闭。
 
+## Round 8 #29/#30 独立复核阻塞项修复（8a0a2f2）
+
+PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/29)（P1，图谱异常被记作零调用）和 [#30](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/30)（P2，多跳 runner 毫秒单位）。本轮只改 benchmark 与回归，不改默认生产策略：
+
+- #29：`multihop_runner.py` 的 snapshot / 模拟 Neo4j graph 分支只捕获 `app.graph.GraphUnavailable`；非零 API 调用、候选超限、评分异常不再被吞成 `unverified`，会按所有臂一致失败，CLI 非零退出且不写成功回执。默认 auto 缺 Neo4j 的 partial/unverified 与正常 snapshot 四臂 offline_only 边界保留。
+- #30：`elapsed_ms = (perf_counter() - started) * 1000` 只换算一次并传给 `benchmarks.retrieval.score(..., elapsed_ms)`；其它评分入口原本已乘 1000，不重复换算。固定时钟（0→0.125s）旧 graph 为 0.12ms、新为 125.0ms。
+- 新增 22 条公开合成回归：snapshot 四臂及模拟 Neo4j 四臂的非零调用 / 候选超限 / 评分异常传播，CLI 失败不回执，默认 auto 与 GraphUnavailable 边界，固定时钟逐题 125ms 及 P50/P95/clean 分组，score 不重复缩放。`test_multihop_ablation.py` 68 条（有输入 68 passed；无输入 66 passed / 2 skipped）。
+- 验证：14 个架构升级测试文件收集 **410** 条；无临时输入默认 **937 passed, 25 skipped**（98.46s）；恢复 4 份临时输入后默认 **939 passed, 23 skipped**（102.01s），`HEARTQA_MODEL_LEDGER=1` **939 passed, 23 skipped**（102.28s），已删临时输入。
+- 时延更正：同一冻结输入重跑的新 artifact SHA-256 `441c450c1e5081c180d826f0897db6a905a339b69463cd299be1ca1cb084c882` 取代旧 `710753…`；两份 JSON 共 116 个差异全是时延字段（100 逐题 ms + 16 个 P50/P95/clean 汇总），去掉时延后的规范 SHA-256 相同、非时延差异为 0。旧值不能乘 1000；仅 Round 6 snapshot-graph 报告受此 runner 时延错误影响。详见 [Round 8 更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md) 与 [故障注入 before/after](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/fault-injection-after-review.json)。
+- 边界不变：图谱臂仍是本地 SnapshotGraph 复算，不是真实 Neo4j 验证或新冻结题集；#12/#14/#29/#30 均保持 open，待维护者验收。
+
 ## 逐票测试计数
 
 | 票 | 测试文件 | 条数 | 覆盖重点 |
@@ -63,7 +77,7 @@ Round 6 #12 本地快照图谱臂（`ab3b9d9`）后，全量无临时输入为 *
 | #9 | [test_model_budget.py](../tests/test_model_budget.py) | 34 | 六分账、去重、停止策略；API 流式 ledger、共享预算、no_receipt、缺钥 refusal；Round 7 流式 402 stop/resume、429 Retry-After 冷却、ConnectTimeout 重试与 ReadTimeout no_receipt |
 | #10 | [test_jev_calibration.py](../tests/test_jev_calibration.py)、[test_jev_calibration_e2.py](../tests/test_jev_calibration_e2.py) | 47 + 9 | 三类阈值、三阶段分母、门禁、禁网回放；74 条开发集 converter |
 | #11 | [test_subquestion_review.py](../tests/test_subquestion_review.py)、[test_subquestion_review_integration.py](../tests/test_subquestion_review_integration.py) | 59 + 11 | 逐子问隔离与聚合；shadow trace、默认等价、异常回退；安全终止在 JSON/SSE 两入口零库/零模型读取 |
-| #12 | [test_multihop_ablation.py](../tests/test_multihop_ablation.py) | 46 | 两/三跳、撤稿中间段、同预算、降级；key→pid、逐跳覆盖、三臂 runner；Trial channels 先入 ledger 与 app helper；Round 5 fusion 输入/贡献 ids/overlap 与实际返回顺序；Round 6 本地 SnapshotGraph 的直达/一跳、排序、revision fail-closed、sag 集成与 backend 拒绝 |
+| #12 | [test_multihop_ablation.py](../tests/test_multihop_ablation.py) | 68 | 两/三跳、撤稿中间段、同预算、降级；key→pid、逐跳覆盖、三臂 runner；Trial channels 先入 ledger 与 app helper；Round 5 fusion 输入/贡献 ids/overlap 与实际返回顺序；Round 6 本地 SnapshotGraph 的直达/一跳、排序、revision fail-closed、sag 集成与 backend 拒绝；Round 8 #29 GraphUnavailable 边界/异常传播与 #30 elapsed_ms 固定时钟回归 |
 | #13 | [test_source_contract.py](../tests/test_source_contract.py)、[test_source_contract_api.py](../tests/test_source_contract_api.py) | 9 + 4 | 幂等导入、同版本追溯、回滚；管理员 API、jobs 绕过门禁 |
 | #14 | [test_architecture_ablation.py](../tests/test_architecture_ablation.py) | 29 | 五类拒绝、四臂输入一致性、回执对账、安全门洞修复、精确 McNemar |
 
