@@ -167,3 +167,5 @@ GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1]
 更新：Round 19（code `b23bacd`）#11 路径支撑 hard-limit 门：无 required_paths 的 optional 边只保留通过 published/revision/排除检查的候选；required 边也尊重显式 excluded_entities，同时保留合法中间实体。test_subquestion_review.py 68→71（3条回归），#11 共82，15文件474，全量 1001 passed, 25 skipped（99.42s）。#11 delivery tests 79→82，summary_digest c98129c7…；仍无 on/enforce，不能关闭 #11。
 
 更新：Round 20（code `9e2e8f2`）#8 离线 gate 加绝对 gold 阻断：任何 qualified false positive/false negative 现在都阻断，即使手写 baseline 犯了同一错误；旧 baseline 相对阻断保留。当前 blocked_by=[lost_coverage, qualified_false_negative]。replay report_digest 9facd79a…；test_qualification_replay.py 13→15（2条回归），#8共80，15文件476，全量 1003 passed, 25 skipped（114.95s）。summary_digest 1df4275e…，sealed ablation report_digest未改；仍无 R2 真实计划回放，不能关闭 #8。
+
+更新：Round 21（code `70629ef`）#8 replay 结果合同 fail-closed：evaluate 现在拒绝 QualificationResult 的 candidate_count/candidate_budget 与冻结候选数/传入预算不一致（candidate_count_changed/candidate_budget_changed）。test_qualification_replay.py 15→17（2条 monkeypatch 回归），#8共82，15文件478，全量 1005 passed, 25 skipped（106.96s）。报告与摘要 digest 未变（9facd79a…/1df4275e…），sealed ablation report_digest未改；仍无 R2 真实计划回放，不能关闭 #8。
