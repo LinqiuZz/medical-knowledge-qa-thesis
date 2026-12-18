@@ -872,3 +872,206 @@ def test_trial_rerank_keeps_rrf_ids_separate_from_final_order():
     assert ledger["entries"][1]["ids"] == fusion["ids"]
     assert ledger["entries"][-1]["ids"] == final_ids
     assert cards
+
+
+def _snapshot_article(source, passages):
+    from app.models import Article
+
+    ids = list(dict.fromkeys(e for spec in passages for e in spec["entities"]))
+    built = [
+        {
+            "section": "synthetic",
+            "excerpt": "synthetic passage",
+            "summary": "synthetic passage",
+            "terms": ["synthetic"],
+            "entities": spec["entities"],
+            "relations": spec.get("relations", []),
+            "kind": spec.get("kind", "context"),
+        }
+        for spec in passages
+    ]
+    return Article.model_validate(
+        {
+            "source": source,
+            "title": "synthetic snapshot article",
+            "publisher": "tests",
+            "url": "https://example.test/snapshot",
+            "entities": [
+                {"id": entity, "name": entity, "kind": "concept"}
+                for entity in ids
+            ],
+            "passages": built,
+        }
+    )
+
+
+def test_snapshot_graph_returns_direct_and_one_hop_candidates_with_paths():
+    from benchmarks.snapshot_graph import SnapshotGraph
+
+    article = _snapshot_article(
+        "s",
+        [
+            {
+                "entities": ["A", "B"],
+                "relations": [{"subject": "A", "predicate": "R", "object": "B"}],
+            },
+            {"entities": ["B"], "kind": "definition"},
+            {"entities": ["C"]},
+        ],
+    )
+    graph = SnapshotGraph({"r1": article})
+    rows = graph.retrieve(["A"], ["r1"], 10)
+    via = {"from": "A", "predicate": "R", "to": "B", "support": "r1.1"}
+    assert rows == [
+        {
+            "id": "r1.1",
+            "hops": 0,
+            "coverage": 1,
+            "paths": [via],
+            "primaryMatch": 1,
+            "sortKey": "s:0001",
+        },
+        {
+            "id": "r1.2",
+            "hops": 1,
+            "coverage": 1,
+            "paths": [via],
+            "primaryMatch": 0,
+            "sortKey": "s:0002",
+        },
+    ]
+    assert "r1.3" not in {row["id"] for row in rows}
+    assert graph.stats() == {"revision_count": 1, "passage_count": 3, "fact_count": 1}
+
+
+def test_snapshot_graph_reverse_relation_dedupes_paths_and_ignores_self_loops():
+    from benchmarks.snapshot_graph import SnapshotGraph
+
+    article = _snapshot_article(
+        "s",
+        [
+            {
+                "entities": ["A", "B"],
+                "relations": [
+                    {"subject": "B", "predicate": "R", "object": "A"},
+                    {"subject": "B", "predicate": "R", "object": "A"},
+                ],
+            },
+            {"entities": ["B"]},
+            {
+                "entities": ["A"],
+                "relations": [{"subject": "A", "predicate": "Self", "object": "A"}],
+            },
+        ],
+    )
+    graph = SnapshotGraph({"r1": article})
+    rows = graph.retrieve(["A"], ["r1"], 10)
+    via = {"from": "B", "predicate": "R", "to": "A", "support": "r1.1"}
+    assert [row["id"] for row in rows] == ["r1.1", "r1.3", "r1.2"]
+    assert rows[0]["paths"] == [via]
+    assert rows[2]["hops"] == 1 and rows[2]["paths"] == [via]
+    assert rows[1]["paths"] == []
+    assert graph.stats()["fact_count"] == 3
+
+
+def test_snapshot_graph_orders_by_coverage_hops_primary_match_sort_and_limit():
+    from benchmarks.snapshot_graph import SnapshotGraph
+
+    article = _snapshot_article(
+        "s",
+        [
+            {"entities": ["B"]},
+            {
+                "entities": ["B", "A"],
+                "relations": [{"subject": "A", "predicate": "R", "object": "B"}],
+            },
+            {"entities": ["A"]},
+            {"entities": ["C"]},
+            {"entities": ["A", "C"]},
+        ],
+    )
+    graph = SnapshotGraph({"r1": article})
+    both = graph.retrieve(["A", "C"], ["r1"], 10)
+    assert [row["id"] for row in both] == [
+        "r1.5",
+        "r1.3",
+        "r1.4",
+        "r1.2",
+        "r1.1",
+    ]
+    assert both[0]["coverage"] == 2
+    assert all(row["coverage"] == 1 for row in both[1:])
+    only_a = graph.retrieve(["A"], ["r1"], 10)
+    assert [row["id"] for row in only_a] == ["r1.3", "r1.5", "r1.2", "r1.1"]
+    assert [row["primaryMatch"] for row in only_a] == [1, 1, 0, 0]
+    assert only_a[-1]["hops"] == 1
+    assert [row["id"] for row in graph.retrieve(["A", "C"], ["r1"], 2)] == [
+        "r1.5",
+        "r1.3",
+    ]
+
+
+def test_snapshot_graph_enforces_revision_scope_and_fails_closed():
+    from app.graph import GraphUnavailable
+    from benchmarks.snapshot_graph import SnapshotGraph
+
+    r1 = _snapshot_article(
+        "s1",
+        [
+            {
+                "entities": ["A", "B"],
+                "relations": [{"subject": "A", "predicate": "R", "object": "B"}],
+            },
+            {"entities": ["B"]},
+        ],
+    )
+    r2 = _snapshot_article("s2", [{"entities": ["B"]}, {"entities": ["B"]}])
+    graph = SnapshotGraph({"r1": r1, "r2": r2})
+    assert [row["id"] for row in graph.retrieve(["A"], ["r1"], 10)] == [
+        "r1.1",
+        "r1.2",
+    ]
+    assert graph.retrieve(["A"], ["r2"], 10) == []
+    assert graph.retrieve(["A"], [], 10) == []
+    with pytest.raises(GraphUnavailable):
+        graph.retrieve(["A"], ["r1", "missing"], 10)
+    with pytest.raises(GraphUnavailable):
+        graph.retrieve(["A"], ["r1", "r1"], 10)
+
+
+def test_snapshot_graph_feeds_recall_graph_arm_on_public_fixture():
+    from app import workflow
+    from app.models import Question
+    from app.recall import Recall
+    from benchmarks.retrieval import frozen, frozen_database
+    from benchmarks.snapshot_graph import SnapshotGraph
+
+    with frozen_database() as (articles, cards):
+        graph = SnapshotGraph(articles)
+        assert graph.stats()["fact_count"] > 0
+        cases = frozen()
+        result = workflow.answer(
+            Question(
+                question=cases[0]["question"],
+                save_history=False,
+                candidate_limit=4,
+                **ab.arm_settings("graph"),
+            ),
+            Recall(graph),
+        )
+        trace = result["trace"]
+        assert trace["selected"] == "sag"
+        assert trace.get("fallback") is None
+        expected = [
+            row["id"]
+            for row in graph.retrieve(trace["entities"], list(articles), 4)
+        ]
+        assert trace["retrieved_by"]["graph"] == expected
+    assert cards
+
+
+def test_runner_rejects_unknown_graph_backend_before_private_input_checks():
+    from benchmarks import multihop_runner as runner
+
+    with pytest.raises(ValueError, match="unknown graph_backend"):
+        runner.run_four_arm_v3(graph_backend="made-up")
