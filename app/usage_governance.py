@@ -330,6 +330,12 @@ class Lease:
         self._error_type: str | None = None
         self._unknown_cost = False
         self._seq: int | None = None
+        # Window generations captured at reservation time.  A never-sent lease
+        # that is cancelled after a window rollover must not refund usage in
+        # the new window.
+        self._identity_until: float = 0.0
+        self._category_until: float = 0.0
+        self._service_until: float = 0.0
 
     @property
     def attempts(self) -> int:
@@ -874,7 +880,7 @@ class Governor:
                 self._category_concurrency[category] += 1
                 self._service_concurrency += 1
                 self._inc_locked("admitted", category=category, identity_kind=kind)
-                return Lease(
+                lease = Lease(
                     self,
                     identity_kind=kind,
                     identity_hash=digest,
@@ -883,6 +889,10 @@ class Governor:
                     request_id=request_id,
                     limits=category_limits,
                 )
+                lease._identity_until = identity_state.until
+                lease._category_until = category_state.until
+                lease._service_until = service_state.until
+                return lease
 
     def _consume_extra_attempt_locked(self, lease: Lease) -> None:
         now = self.clock()
@@ -926,17 +936,31 @@ class Governor:
     def _release_locked(self, lease: Lease) -> None:
         category = lease.category
         if not lease._started:
-            # Nothing was sent: refund the reserved window unit.
-            state = self._identity_windows.get(lease._identity_window_key)
-            if state is not None and state.used:
-                state.used -= 1
-            if self._category_windows[category].used:
-                self._category_windows[category].used -= 1
-            if self._service_window.used:
+            # Nothing was sent: refund the reserved window unit, but only in
+            # the window generation that actually holds the reservation.
+            refunded = False
+            identity_state = self._identity_windows.get(lease._identity_window_key)
+            if (
+                identity_state is not None
+                and identity_state.used
+                and identity_state.until == lease._identity_until
+            ):
+                identity_state.used -= 1
+                refunded = True
+            category_state = self._category_windows[category]
+            if category_state.used and category_state.until == lease._category_until:
+                category_state.used -= 1
+                refunded = True
+            if (
+                self._service_window.used
+                and self._service_window.until == lease._service_until
+            ):
                 self._service_window.used -= 1
+                refunded = True
+            if refunded:
                 self._inc_locked(
-                "refunded", category=category, identity_kind=lease.identity_kind
-            )
+                    "refunded", category=category, identity_kind=lease.identity_kind
+                )
             if lease._outcome in {"admitted", "failed"}:
                 lease._outcome = "cancelled"
         if lease.identity_kind in self._identity_counts and self.config.identities.get(

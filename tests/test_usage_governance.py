@@ -333,6 +333,37 @@ def test_concurrency_wait_deadline_and_cancel_release():
         assert governor.report()["categories"]["shadow"]["active"] == 0
 
 
+def test_cancel_after_window_rollover_does_not_refund_new_window():
+    now = [100.0]
+    governor = usage_governance.Governor(
+        make_config(
+            window_seconds=60.0,
+            wait_seconds=0.0,
+            identities={"user": Limits(10, 2)},
+        ),
+        clock=lambda: now[0],
+    )
+    stale = governor.admit("cloud", identity=("user", "alice"))
+    assert governor.report()["service"]["window_used"] == 1
+
+    # Roll into a fresh window and reserve one unit there.
+    now[0] = 161.0
+    fresh = governor.admit("cloud", identity=("user", "alice"))
+    fresh.start_attempt()
+    assert governor.report()["service"]["window_used"] == 1
+
+    # Cancelling the pre-rollover, never-sent lease must not decrement the
+    # fresh window's usage or concurrency accounting.
+    stale.cancel()
+    stale.release()
+    report = governor.report()
+    assert report["service"]["window_used"] == 1
+    assert report["categories"]["cloud"]["window_used"] == 1
+    assert report["identities"]["user"]["window_used"] == 1
+    assert report["service"]["active"] == 1
+    fresh.release()
+
+
 def test_gateway_ledger_and_sanitized_log_reconcile_with_unknown_cost(monkeypatch):
     monkeypatch.setattr(gateway, "transport", gateway.Gateway(4))
     now = [100.0]
