@@ -1,17 +1,17 @@
 # 架构升级九票交付记录（2026-12-18）
 
-R2 基线已经通过 [PR #22](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/22) 合入 `main`（squash 提交 `e406126`）。下表记录 `e406126` 之上、提交到 [Draft PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级状态（代码提交 `bd7412a`）；默认策略没有切换，新契约/资格/复核/校准/消融均保持独立、shadow 或 opt-in 路径。逐票审计报告与未公开复现材料只留在本机 `runtime/`，不提交。R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)。
+R2 基线已经通过 [PR #22](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/22) 合入 `main`（squash 提交 `e406126`）。下表记录 `e406126` 之上、提交到 [Draft PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级状态（架构代码 `bd7412a`，复核修复 `7fc4c93`）；默认策略没有切换，新契约/资格/复核/校准/消融均保持独立、shadow 或 opt-in 路径。逐票审计报告与未公开复现材料只留在本机 `runtime/`，不提交。R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)。
 
 ## 逐票交付
 
 | 票 | 模块与入口 | 测试 | 当前状态 |
 |---|---|---:|---|
 | #6 | [R2-BASELINE.md](R2-BASELINE.md)、[test_r2_baseline.py](../tests/test_r2_baseline.py) | 9 | 已由 PR #22 合入；干净 worktree 539 passed / 22 skipped。 |
-| #7 | [plan_contract.py](../app/plan_contract.py)、[plan_adapter.py](../app/plan_adapter.py) | 59 | `HEARTQA_PLAN_CONTRACT=shadow` 才在 trace 写对齐报告；默认/其它值不调用。未做 enforce，未做 R2 全量配对回退。 |
+| #7 | [plan_contract.py](../app/plan_contract.py)、[plan_adapter.py](../app/plan_adapter.py) | 63 | `HEARTQA_PLAN_CONTRACT=shadow` 才在 trace 写对齐报告；默认/其它值不调用。未做 enforce，未做 R2 全量配对回退；属性级排除与整实体排除分开记录。 |
 | #8 | [qualification.py](../app/qualification.py)、[qualification_adapter.py](../app/qualification_adapter.py) | 65 | `HEARTQA_EVIDENCE_QUALIFY=shadow` 只写 `trace.qualification_shadow`，不改变 ranked/proof/eligible；未做 on 或离线配对回放。 |
 | #9 | [model_budget.py](../app/model_budget.py) 与 gateway/API 接线 | 30 | `HEARTQA_MODEL_LEDGER=1` 时才启用：post 与 API 流式生成共用 ledger，compare 共享预算，无 `[DONE]` 记 no_receipt 并停止，Lingshu 缺密钥记 refusal。未覆盖所有 provider、索引和逐 token deadline。 |
 | #10 | [jev_calibration.py](../benchmarks/jev_calibration.py)、[jev_calibration_e2.py](../benchmarks/jev_calibration_e2.py) | 56 | 用 74 条 E2 开发错题做了可复现的事后校准；`evidence_class=development_post_hoc`，不是留出。默认 0.80 未改，切换门禁返回 blocked。 |
-| #11 | [subquestion_review.py](../app/subquestion_review.py) 与 qa/workflow | 66 | `HEARTQA_SUBQUESTION_REVIEW=shadow` 只写 trace/投影，默认等价；reviewable 来自 #8 shadow。未做 on 门控替换与模型复核。 |
+| #11 | [subquestion_review.py](../app/subquestion_review.py) 与 qa/workflow | 70 | `HEARTQA_SUBQUESTION_REVIEW=shadow` 只写 trace/投影，默认等价；reviewable 来自 #8 shadow；安全终止在读取知识库前跳过 shadow。未做 on 门控替换与模型复核。 |
 | #12 | [multihop_ablation.py](../benchmarks/multihop_ablation.py)、[multihop_runner.py](../benchmarks/multihop_runner.py) | 36 | 25 条 v3 链题同预算三臂实跑：BM25 0/25、SAG2 1/25、SAG2 补查 25/25；缺 Neo4j，graph 臂显式 unverified，不是完整四臂。 |
 | #13 | [source_contract.py](../app/source_contract.py) 与 admin API | 13 | 新增管理员 preflight/register/review/import、rollback、availability 入口，并堵住 jobs import 绕过；默认 opt-in 不变，无新语料、UI、全局加强开关或真实 Neo4j 验证。 |
 | #14 | [architecture_ablation.py](../benchmarks/architecture_ablation.py)、[公开合成夹具](../benchmarks/fixtures/architecture_ablation/public_fixture.json) | 29 | 修复安全候选泄漏、external_gate 信任调用方分数两个门洞，并补回执重试/失败/缺 usage 对账；仍仅公开合成 12 题框架，无独立留出。 |
@@ -20,12 +20,14 @@ R2 基线已经通过 [PR #22](https://github.com/LinqiuZz/medical-knowledge-qa-
 
 ```powershell
 & .\.venv\Scripts\python.exe -m pytest -q
-# 893 passed, 22 skipped in 102.59s（默认开关）
+# 900 passed, 24 skipped in 91.77s（默认开关；带 3 份临时本机输入）
 $env:HEARTQA_MODEL_LEDGER='1'; & .\.venv\Scripts\python.exe -m pytest -q
-# 893 passed, 22 skipped in 94.75s
+# 900 passed, 24 skipped in 106.35s（同条件）
 ```
 
-相对 R2 原报告的 530 条，共新增 363 条测试（含 #6 的 9 条）；相对 #6 合并后的 539 条，本期新增 354 条。含本机 `runtime/` 的完整工作树有 22 条 skip（既有 Neo4j 21、ONNX 1），干净 `origin/main` checkout 为 **890 passed / 25 skipped**（多出的 3 条需本地开发题集/知识库，已条件 skip）。未设置云密钥，无远端 CI 结果。逐文件计数见 [测试记录](ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md)。
+本轮复核修复后，14 个架构升级测试文件共收集 372 条（修复前 363，新增 9 条回归，#6 的 9 条仍含在内）。上表 900 passed / 24 skipped 带 3 份临时本机输入（跑后已删）；前次 893 passed / 22 skipped 使用更完整的本机 runtime，跳过环境不同，不能把差值当作回归。干净 `origin/main` checkout 仍是既有 890 passed / 25 skipped 基线（本轮未重跑）。未设置云密钥，无远端 CI 结果。逐文件计数见 [测试记录](ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md)。
+
+复核修复后的 319 条三开关全 shadow 复测：`visible_mismatch=[]`；`plan_contract` error 1→0；`subquestion_review` 的 7 条安全终止改为 `skipped`（无 `projected_status`），projected insufficient 97→90。详见 [独立审查复核复测](../benchmarks/results/v3-architecture-20261218-shadow-fix/review-retest-20261218.md)。
 
 ## 必须保持的未验证项
 
@@ -33,7 +35,7 @@ $env:HEARTQA_MODEL_LEDGER='1'; & .\.venv\Scripts\python.exe -m pytest -q
 - #10 的 74 条来自筛选出 A 失败题、促成校准假设的同一开发集，事后候选不能叫独立留出；候选下游 outcomes 与 candidate actual 未实测。
 - #12 缺 Neo4j graph 臂，也没有新冻结多跳题集；#14 仍是公开合成夹具框架，96 题四臂未重跑，不能称新盲测。
 - #13 无新中文专业语料、无全局加强开关、无 UI/provenance HTTP 或真实 Neo4j 回滚验证。
-- 13:48 的 v3 离线复跑是 shadow 接入前记录；15:23 已在 PR #23 最终代码、默认开关未设时重跑，通过数、召回、精确率与错答一致，见 [v3 接入后复跑记录](../benchmarks/results/v3-architecture-20261218-shadow/report.md)。这仍是历史开发集回归，没有公开 CI 结果。
+- 13:48 的 v3 离线复跑是 shadow 接入前记录；15:23（接线后）与 15:42（复核修复 `7fc4c93` 后，默认开关未设）各重跑一次，通过数、召回、精确率与错答一致，见 [v3 复核修复后复跑记录](../benchmarks/results/v3-architecture-20261218-shadow-fix/report.md)。这仍是历史开发集回归，没有公开 CI 结果。
 
 ## 回退开关
 
