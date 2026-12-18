@@ -187,6 +187,10 @@ class Gateway:
 transport = Gateway(setting("MODEL_CONCURRENCY", 6, maximum=64))
 
 
+class StreamIncomplete(httpx.RemoteProtocolError):
+    """The POST was sent but the stream ended before its completion receipt."""
+
+
 def _options(provider, timeout=None, max_seconds=None):
     policy = POLICIES[provider]
     seconds = setting(
