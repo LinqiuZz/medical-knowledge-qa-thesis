@@ -109,6 +109,23 @@ def _numbers(text: Any) -> set[str]:
     }
 
 
+def _candidate_index(candidates: Any) -> dict[str, Mapping[str, Any]]:
+    """Map candidate ids after rejecting ambiguous duplicate ownership.
+
+    Different select/verify paths used to pick opposite twins (first vs last)
+    for the same id.  An id must name exactly one candidate for a pool, a
+    summary or a verified citation to be meaningful.
+    """
+
+    by_id: dict[str, Mapping[str, Any]] = {}
+    for candidate in candidates or []:
+        cid = str(candidate.get("id"))
+        if cid in by_id:
+            raise ValueError(f"duplicate candidate id: {cid}")
+        by_id[cid] = candidate
+    return by_id
+
+
 def _normalise(subquestion: Mapping[str, Any]) -> dict[str, Any]:
     part = copy.deepcopy(dict(subquestion))
     if part.get("id") is None:
@@ -118,6 +135,7 @@ def _normalise(subquestion: Mapping[str, Any]) -> dict[str, Any]:
     part.setdefault("required", True)
     part["depends_on"] = list(_ids(part.get("depends_on")))
     part.setdefault("candidates", [])
+    _candidate_index(part.get("candidates") or [])
     part.setdefault("claims", [])
     part.setdefault("paths", [])
     part.setdefault("required_entities", [])
@@ -221,7 +239,7 @@ def reviewable_candidate_ids(
     """
 
     ordered: list[str] = []
-    for candidate in subquestion.get("candidates") or []:
+    for candidate in _candidate_index(subquestion.get("candidates") or []).values():
         if not _wants_review(candidate):
             continue
         if _role(candidate) != "direct":
@@ -250,7 +268,7 @@ def build_request(
     if not candidate_ids:
         return None
     labels = {f"p{i}": cid for i, cid in enumerate(candidate_ids, 1)}
-    by_id = {str(c.get("id")): c for c in part.get("candidates") or []}
+    by_id = _candidate_index(part.get("candidates") or [])
     return {
         "subquestion_id": part["id"],
         "kind": "closed_choice",
@@ -420,10 +438,7 @@ def _verify_subquestion(
     leak into an aggregate.  A non-answered state keeps its existing issue.
     """
 
-    by_id: dict[str, Mapping[str, Any]] = {}
-    for candidate in part.get("candidates") or []:
-        if candidate.get("id") is not None:
-            by_id.setdefault(str(candidate["id"]), candidate)
+    by_id = _candidate_index(part.get("candidates") or [])
 
     part["background"] = [
         cid for cid, candidate in by_id.items() if _role(candidate) == "background"
@@ -628,7 +643,7 @@ def review_subquestion(
     review["requested"] = raw
     selected = request["options"].get(raw, raw)
     pool = set(request["candidate_ids"])
-    by_id = {str(c.get("id")): c for c in part.get("candidates") or []}
+    by_id = _candidate_index(part.get("candidates") or [])
     if selected not in pool:
         candidate = by_id.get(selected)
         limits = (

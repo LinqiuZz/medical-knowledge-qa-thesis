@@ -504,6 +504,49 @@ def test_jev_select_cannot_override_a_hard_limit(limit, bad_extra, active_ids):
     assert reviewed["direct_citations"] == ["good"]
 
 
+def test_duplicate_candidate_ids_are_rejected_by_all_review_entry_points():
+    good = candidate(
+        "same", summary="A 的阈值为 5。", semantic_conflict=True, revision="new"
+    )
+    bad = candidate(
+        "same", summary="A 的阈值为 9。", revision="old", published=False
+    )
+    sub = {
+        "id": "s1",
+        "question": "A 的阈值是多少？",
+        "target_entities": ["A"],
+        "candidates": [good, bad],
+        "claims": [{"text": "A 的阈值为 5。", "citations": ["same"]}],
+        "status": "answered",
+    }
+    calls = {
+        "reviewable": lambda: sr.reviewable_candidate_ids(sub, active_ids={"new"}),
+        "request": lambda: sr.build_request(sub, active_ids={"new"}),
+        "select": lambda: sr.review_subquestion(
+            sub, {"action": "select", "candidate_id": "same"}, active_ids={"new"}
+        ),
+        "aggregate": lambda: sr.aggregate([sub], active_ids={"new"}),
+        "review_all": lambda: sr.review_subquestions(
+            [sub],
+            {"s1": {"action": "select", "candidate_id": "same"}},
+            active_ids={"new"},
+        ),
+    }
+    for name, call in calls.items():
+        with pytest.raises(ValueError, match="duplicate candidate id"):
+            call()
+            pytest.fail(f"{name} accepted a duplicate candidate id")
+
+
+def test_duplicate_candidate_id_collision_uses_string_identity():
+    sub = one_answer("s1", "1")
+    sub["candidates"].append(candidate(1, summary="A 的阈值为 7。"))
+    before = deepcopy(sub)
+    with pytest.raises(ValueError, match="duplicate candidate id"):
+        sr.aggregate([sub])
+    assert sub == before
+
+
 def test_subject_conflict_and_exclusion_are_inferred_from_the_subquestion():
     sub = {
         "id": "s1",
