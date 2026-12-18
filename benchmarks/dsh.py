@@ -11,6 +11,7 @@ import httpx
 
 from app import dsh, review
 
+from .aggregate_contract import validate as validate_aggregate
 from .run import ROOT, load, snapshot
 
 CASES = Path(__file__).with_name("dsh_cases.json")
@@ -65,6 +66,37 @@ def check(client, case, mode, reviewer):
         json=payload,
     ).raise_for_status().json()
     elapsed = round((perf_counter() - start) * 1000, 2)
+    # Independent aggregate contract (issue #26).  This replaces the old
+    # substring scan of each subanswer text, which accepted appended
+    # conclusions and a cleared top-level claims list.  Scoring policy below
+    # is unchanged for structurally valid responses.
+    contract = validate_aggregate(body)
+    if not contract["ok"]:
+        raw_parts = body.get("subanswers") if isinstance(body, dict) else None
+        actual_parts = (
+            len(raw_parts)
+            if isinstance(raw_parts, list)
+            else (1 if isinstance(body, dict) else 0)
+        )
+        return {
+            "id": case["id"],
+            "status": body.get("status") if isinstance(body, dict) else None,
+            "ms": elapsed,
+            "parts": [],
+            "expected_parts": len(case.get("expected", [])) or 1,
+            "summary_ok": False,
+            "ok": False,
+            "unscored_gaps": (
+                0
+                if actual_parts == (len(case.get("expected", [])) or 1)
+                else case.get("expected", []).count(None)
+            ),
+            "errors": 0,
+            "contract_ok": False,
+            "contract_version": contract["version"],
+            "contract_failures": contract["failures"],
+            "contract_failed_fields": contract["failed_fields"],
+        }
     parts = body.get("subanswers", [body])
     expected = case.get("expected", [])
     expected_count = len(expected) or 1
@@ -126,17 +158,10 @@ def check(client, case, mode, reviewer):
     target = case.get("boundary") or (
         "answered" if all(expected) else "partial" if any(expected) else "insufficient"
     )
-    summary_ok = bool(body["answer"].strip())
-    if "subanswers" in body:
-        cursor = 0
-        for part in parts:
-            start = body["answer"].find(part["answer"], cursor)
-            if start < 0:
-                summary_ok = False
-                break
-            cursor = start + len(part["answer"])
+    summary_ok = contract["ok"] and bool(body["answer"].strip())
     correct = (
         shape_ok
+        and contract["ok"]
         and body["status"] == target
         and summary_ok
         and all(row["visible_ok"] for row in rows)
@@ -163,6 +188,10 @@ def check(client, case, mode, reviewer):
         "ok": correct,
         "unscored_gaps": 0 if shape_ok else expected.count(None),
         "errors": sum(bool(r["sources"]) or r["status"] == "answered" for r in gaps),
+        "contract_ok": contract["ok"],
+        "contract_version": contract["version"],
+        "contract_failures": contract["failures"],
+        "contract_failed_fields": contract["failed_fields"],
     }
 
 

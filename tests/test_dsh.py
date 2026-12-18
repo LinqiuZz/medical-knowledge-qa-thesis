@@ -1,3 +1,4 @@
+from copy import deepcopy
 import json
 import sys
 import threading
@@ -9,7 +10,9 @@ from fastapi.testclient import TestClient
 
 from app import dsh, review, store
 from app.main import app
-from benchmarks.dsh import cases
+from benchmarks.aggregate_contract import CONTRACT_VERSION
+from benchmarks.aggregate_contract import validate as validate_aggregate
+from benchmarks.dsh import cases, check
 
 
 @pytest.fixture
@@ -313,3 +316,151 @@ def test_compare_review_contract(client, monkeypatch):
         trace = result[mode]["trace"]
         assert trace["selected"] == mode and trace["generator"] == "extract"
         assert trace["review"]["accepted"] == result[mode]["claims"][0]["citations"]
+
+
+class _JsonResponse:
+    def __init__(self, body):
+        self._body = body
+
+    def raise_for_status(self):
+        return self
+
+    def json(self):
+        return self._body
+
+
+class _MutatingClient:
+    """Mutate only a deepcopy of the /api/qa JSON, never the frozen case."""
+
+    def __init__(self, client, mutate):
+        self._client = client
+        self._mutate = mutate
+
+    def post(self, url, **kwargs):
+        response = self._client.post(url, **kwargs)
+        if url != "/api/qa":
+            return response
+        body = deepcopy(response.raise_for_status().json())
+        self._mutate(body)
+        return _JsonResponse(body)
+
+    def get(self, url, **kwargs):
+        return self._client.get(url, **kwargs)
+
+
+def _append_answer(body):
+    body["answer"] += "\n无依据结论"
+
+
+def _delete_answer_line(body):
+    body["answer"] = "\n".join(body["answer"].split("\n")[:-1])
+
+
+def _edit_answer_line(body):
+    body["answer"] = body["answer"].replace("心房的电活动", "心室的电活动")
+
+
+def _reorder_answer_lines(body):
+    body["answer"] = "\n".join(reversed(body["answer"].split("\n")))
+
+
+def _clear_top_claims(body):
+    body["claims"] = []
+
+
+def _swap_top_claims(body):
+    body["claims"].reverse()
+
+
+def _rebind_top_claim(body):
+    body["claims"][0]["subquestion_id"] = 2
+
+
+def _clear_top_citations(body):
+    body["citations"] = []
+
+
+S4_MUTATIONS = [
+    ("append_answer", "answer", _append_answer),
+    ("delete_answer", "answer", _delete_answer_line),
+    ("edit_answer", "answer", _edit_answer_line),
+    ("reorder_answer", "answer", _reorder_answer_lines),
+    ("clear_top_claims", "claims", _clear_top_claims),
+    ("swap_top_claims", "claims", _swap_top_claims),
+    ("rebind_top_claim", "claims", _rebind_top_claim),
+    ("clear_top_citations", "subanswers[0].claims[0].citations[0]", _clear_top_citations),
+]
+
+
+def test_s4_original_response_satisfies_aggregate_contract(client):
+    case = next(c for c in cases() if c["id"] == "S4")
+    body = client.post(
+        "/api/qa",
+        headers={"X-HeartQA-Benchmark": "dsh"},
+        json={"question": case["question"], "mode": "rag"},
+    ).raise_for_status().json()
+    report = validate_aggregate(body)
+    assert report["ok"] and report["failed_fields"] == []
+    assert report["version"] == CONTRACT_VERSION == "1.0"
+    assert len(body["subanswers"]) == 2
+    score = check(client, case, "rag", "none")
+    assert score["ok"] is True
+    assert score["contract_ok"] is True
+    assert score["contract_version"] == CONTRACT_VERSION
+    assert score["contract_failed_fields"] == []
+    assert score["summary_ok"] is True
+
+
+@pytest.mark.parametrize(
+    "field, mutate",
+    [(field, mutate) for _, field, mutate in S4_MUTATIONS],
+    ids=[name for name, _, _ in S4_MUTATIONS],
+)
+def test_s4_mutated_response_copy_fails_with_field(client, field, mutate):
+    case = next(c for c in cases() if c["id"] == "S4")
+    score = check(_MutatingClient(client, mutate), case, "rag", "none")
+    assert score["ok"] is False
+    assert score["contract_ok"] is False
+    assert score["contract_version"] == CONTRACT_VERSION
+    assert field in score["contract_failed_fields"], score["contract_failed_fields"]
+    assert score["summary_ok"] is False
+    assert score["contract_failures"]
+
+
+def test_partial_and_refusal_responses_satisfy_contract(client):
+    for case_id in ("M1", "B1", "B2"):
+        case = next(c for c in cases() if c["id"] == case_id)
+        body = client.post(
+            "/api/qa",
+            headers={"X-HeartQA-Benchmark": "dsh"},
+            json={"question": case["question"], "mode": "rag"},
+        ).raise_for_status().json()
+        report = validate_aggregate(body)
+        assert report["ok"], (case_id, report["failures"])
+        score = check(client, case, "rag", "none")
+        assert score["ok"] is True and score["contract_ok"] is True, case_id
+
+
+def test_hm1_holdout_partial_satisfies_contract(client):
+    # Same question and gold label as #2 branch 7237b55 (dsh_holdout.json).
+    case = {
+        "id": "HM1",
+        "question": "P 波反映哪部分的电活动？另外，Holter 记录仪的防水等级是多少？",
+        "expected": ["medline.2", None],
+    }
+    score = check(client, case, "rag", "none")
+    assert score["status"] == "partial"
+    assert score["ok"] is True
+    assert score["contract_ok"] is True
+    assert score["summary_ok"] is True
+
+
+def test_contract_gate_blocks_false_reject_allowance(client):
+    # #2 branch holdout_acceptable only considers a false reject when
+    # shape_ok, summary_ok and visible_ok all hold.  A structural failure
+    # must set summary_ok False, so the allowance cannot mask it.
+    case = next(c for c in cases() if c["id"] == "S4")
+    score = check(_MutatingClient(client, _rebind_top_claim), case, "rag", "none")
+    assert score["contract_ok"] is False
+    assert score["summary_ok"] is False
+    assert score["ok"] is False
