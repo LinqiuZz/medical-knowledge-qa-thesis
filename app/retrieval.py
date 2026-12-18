@@ -27,6 +27,20 @@ class Retrieval:
     endpoint: str | None = None
 
 
+def _scope_in_evidence(scope, evidence):
+    """A leading scope may be softened only when published evidence uses it."""
+    needle = norm(scope).strip(" ,，。;；")
+    needle = re.sub(r"^(?:请问|想(?:知道|了解|看懂|弄懂|问))", "", needle)
+    needle = needle.removeprefix("在")
+    if not needle:
+        return True
+    if needle[-1] in "中里内":
+        needle = needle[:-1]
+    return bool(needle) and any(
+        needle in norm(card.get("summary", "")) for card in evidence.values()
+    )
+
+
 def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, paths):
     """Explain why each bounded candidate did or did not survive filtering."""
     eligible_ids = {c["id"] for c in eligible}
@@ -256,7 +270,16 @@ def retrieve(q, recall, trace):
     if check_property:
         verdicts = {c["id"]: check_property.check(c) for c in ranked}
         trace["property_checks"] = verdicts
-        if intent == "definition" and "supported" not in verdicts.values():
+        if (
+            intent == "definition"
+            and "supported" not in verdicts.values()
+            and not check_property.qualifier
+            and (
+                not check_property.modifier
+                or _scope_in_evidence(check_property.modifier, evidence)
+            )
+            and (not check_property.quantity or required)
+        ):
             check_property = None
         else:
             intent = trace["intent"] = "context"

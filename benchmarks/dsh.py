@@ -143,15 +143,21 @@ def check(client, case, mode, reviewer):
     target = case.get("boundary") or (
         "answered" if all(expected) else "partial" if any(expected) else "insufficient"
     )
-    summary_ok = bool(body["answer"].strip())
+    # Compare the aggregate body against its parts as a whole. Substring-only
+    # checks would accept appended unsupported conclusions or a cleared top-level
+    # claims list even though every individual part still looks valid.
+    aggregate_ok = body.get("claims") == [
+        claim for part in parts for claim in part["claims"]
+    ]
     if "subanswers" in body:
-        cursor = 0
-        for part in parts:
-            start = body["answer"].find(part["answer"], cursor)
-            if start < 0:
-                summary_ok = False
-                break
-            cursor = start + len(part["answer"])
+        expected_answer = "\n".join(
+            f"{number}. {part['question']}：{part['answer']}"
+            for number, part in enumerate(parts, 1)
+        )
+        aggregate_ok = aggregate_ok and body.get("answer") == expected_answer
+    else:
+        aggregate_ok = aggregate_ok and body.get("answer") == parts[0]["answer"]
+    summary_ok = bool(body["answer"].strip()) and aggregate_ok
     status_ok = body["status"] == target
     visible_ok = all(row["visible_ok"] for row in rows)
     correct = shape_ok and status_ok and summary_ok and visible_ok
@@ -191,6 +197,7 @@ def check(client, case, mode, reviewer):
         "expected_parts": expected_count,
         "shape_ok": shape_ok,
         "summary_ok": summary_ok,
+        "aggregate_ok": aggregate_ok,
         "visible_ok": visible_ok,
         "status_ok": status_ok,
         "ok": correct,

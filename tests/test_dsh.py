@@ -570,6 +570,57 @@ def test_check_rejects_missing_or_swapped_subanswer(client):
     assert not holdout_acceptable(swapped)
 
 
+def test_check_rejects_inconsistent_aggregate_answer_or_claims(client):
+    case = next(item for item in holdout() if item["id"] == "HM1")
+    original = bench_dsh.check(client, case, "rag", "none")
+    assert original["ok"] and original["summary_ok"] and original["visible_ok"]
+    assert original["aggregate_ok"]
+
+    def clear_top_level_claims(body):
+        body["claims"] = []
+
+    cleared = bench_dsh.check(
+        FaultClient(client, clear_top_level_claims), case, "rag", "none"
+    )
+    assert cleared["ok"] is False and cleared["summary_ok"] is False
+    assert cleared["visible_ok"] is True and cleared["shape_ok"] is True
+    assert not holdout_acceptable(cleared)
+
+    def append_unverified_conclusion(body):
+        body["answer"] += "\n记录仪的防水等级是 IPX8。"
+
+    appended = bench_dsh.check(
+        FaultClient(client, append_unverified_conclusion), case, "rag", "none"
+    )
+    assert appended["ok"] is False and appended["summary_ok"] is False
+    assert appended["visible_ok"] is True and appended["shape_ok"] is True
+    assert not holdout_acceptable(appended)
+
+    def append_top_level_claim(body):
+        body["claims"].append(copy.deepcopy(body["claims"][0]))
+
+    extra = bench_dsh.check(
+        FaultClient(client, append_top_level_claim), case, "rag", "none"
+    )
+    assert extra["ok"] is False and extra["summary_ok"] is False
+    assert not holdout_acceptable(extra)
+
+
+def test_definition_fallback_keeps_an_unpublished_scope_restriction(client):
+    def ask_raw(question):
+        return client.post(
+            "/api/qa", json={"question": question, "mode": "rag"}
+        ).raise_for_status().json()
+
+    blocked = ask_raw("在本院自定义编码中，NORM 表示哪一类心电图？")
+    assert blocked["status"] == "insufficient"
+    assert not blocked["claims"] and not blocked["citations"]
+
+    allowed = ask_raw("在 PTB-XL 标注字典里，NORM 表示哪一类心电图？")
+    assert allowed["status"] == "answered"
+    assert [citation["source"] for citation in allowed["citations"]] == ["ptbxl"]
+
+
 def test_offline_baseline_is_reproducible(tmp_path, monkeypatch):
     output = tmp_path / "baseline.json"
     monkeypatch.setattr(

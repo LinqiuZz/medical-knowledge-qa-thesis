@@ -64,6 +64,12 @@ def _normalize(text):
     return _FILLERS.sub("", text)
 
 
+def _modifier_key(text):
+    """Compare a leading scope such as '在X中' and '在X里' equally."""
+    value = _normalize(text)
+    return value[:-1] if value.endswith(("中", "里", "内")) else value
+
+
 def _consume(text, fragment):
     """Require ordered, contiguous word fragments, not scattered characters."""
     offset = 0
@@ -142,7 +148,11 @@ class PropertyMatch:
                 before, _, tail = min(mentions, key=lambda m: (len(m[0]), -len(m[1])))
                 # A literal modifier must bind the same mention. For an inverted
                 # index entry require an explicit grammatical subject as well.
-                if (self.modifier or answers) and before != self.modifier:
+                modifier_matches = before == self.modifier or (
+                    bool(self.modifier)
+                    and _modifier_key(before) == _modifier_key(self.modifier)
+                )
+                if (self.modifier or answers) and not modifier_matches:
                     reason = "subject"
                     continue
                 if self.qualifier:
