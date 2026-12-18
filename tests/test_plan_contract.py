@@ -557,3 +557,23 @@ def test_different_with_two_targets_is_still_a_comparison(question):
     assert [m.role for m in sub.mentions] == ["comparison", "comparison"]
     assert sub.targets == ["AFIB", "SAN"]
     check_offsets(plan)
+
+
+def test_validator_rejects_out_of_range_span_after_build():
+    plan = build("房颤是什么？", CATALOGUE)
+    data = plan.model_dump()
+    question = "房颤是什么？"
+    data["subquestions"][0]["end"] = len(question) + 1
+    corrupted = QuestionPlan.model_validate(data)
+    with pytest.raises(PlanContractError, match="bad span") as error:
+        validate(corrupted, CATALOGUE)
+    assert question not in str(error.value)
+
+
+def test_validator_rejects_cyclic_antecedent_as_must_be_earlier():
+    plan = build("房颤是什么？它有哪些典型表现？", CATALOGUE)
+    data = plan.model_dump()
+    data["subquestions"][0]["antecedent"] = 1
+    corrupted = QuestionPlan.model_validate(data)
+    with pytest.raises(PlanContractError, match="earlier subquestion"):
+        validate(corrupted, CATALOGUE)
