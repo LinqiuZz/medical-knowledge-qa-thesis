@@ -1,5 +1,7 @@
 # 基于本地知识图谱与检索增强的医疗常识问答系统设计与实现
 
+[![CI](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/actions/workflows/ci.yml/badge.svg)](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/actions/workflows/ci.yml)
+
 **检索优化交接**　[37 条证据损失诊断](benchmarks/results/retrieval100/diagnosis/report.md) · [100 题逐题对照](benchmarks/results/retrieval100/diagnosis/paired.csv) · [证据筛选明细](benchmarks/results/retrieval100/diagnosis/evidence-loss.csv) · [复现与后续任务](docs/HANDOFF.md)
 
 [本地 Langfuse 部署、登录与入库核验](deploy/langfuse/README.md) · [问答追踪](http://127.0.0.1:3000/project/heartqa/traces) · [评测评分](http://127.0.0.1:3000/project/heartqa/scores) · [LangGraph 节点耗时](README.md#langfuse-节点追踪与评测看板)
@@ -34,13 +36,33 @@
 
 [新增 23 份心血管资料](docs/CARDIO_SOURCES.md) · [新来源评测与本地选路模型](benchmarks/results/cardio/report.md) · [当前架构](docs/ARCHITECTURE.md) · [78 题回归与 20 道补充题](benchmarks/results/architecture/report.md) · [心电知识库与原始出处](docs/ECG_SOURCES.md) · [五组检索对照与复跑](benchmarks/results/atlas/report.md)
 
-[七模块验收与复测步骤](benchmarks/results/seven-modules/report.md) · [任务书](docs/毕业设计任务书（基本目标与基本任务）.docx) · [30 题证据与耗时](benchmarks/results/seven-modules/30-cases.md)
+[七模块验收与复测步骤](benchmarks/results/seven-modules/report.md) · [30 题证据与耗时](benchmarks/results/seven-modules/30-cases.md)
 
 [运行与答辩手册](START_HERE.md) · [Word 说明书](docs/thesis.docx) · [PDF 说明书](docs/thesis.pdf) · [整机验收](benchmarks/results/acceptance/report.md)
 
 **架构升级（PR #23、#24 已合并；[Draft PR #31](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/31)）**　[交付记录](docs/ARCHITECTURE-UPGRADE-PROGRESS-20261218.md) · [测试记录](docs/ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md) · [混合排除修正后 v3 复测](benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/report.md) · [审查复核复测](benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/review-retest-20261218.md) · [Round 4 #12 Trial 账本修正后 v3 复测](benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md) · [Round 5 #12 fusion 贡献 ids 后 v3 复测](benchmarks/results/v3-architecture-20261218-fusion-provenance/report.md) · [Round 6 #12 本地快照图谱四臂（时延已失效）](benchmarks/results/v3-architecture-20261218-snapshot-graph/report.md) · [Round 8 #29/#30 复核修复与更正后四臂时延](benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md) · [Round 9 #14 公开合成四臂验收报告](benchmarks/results/architecture-ablation-public-20261218/report.md) · [Round 11 #8 固定计划离线资格配对回放](benchmarks/results/qualification-replay-public-20261218/report.md) · [独立留出协议（草案，未执行）](docs/ARCHITECTURE-UPGRADE-HOLDOUT-PROTOCOL-20261218.md)
 
-本仓库提供“心知”浏览器工作台及 FastAPI 服务。LangGraph 编排单问、复合问答与检索重试。SQLite 保存资料版本并用 FTS5/BM25 做段落检索，Neo4j 提供带出处的图谱检索。首期内容为心电科普，支持从公开波形或自行导入的 12 导联数据开始，查看模型候选标签、进入 Wiki，再追问并打开来源段落。
+[贡献指南](CONTRIBUTING.md) · [仓库管理规范](docs/REPOSITORY_MANAGEMENT.md) · [技术交接](docs/HANDOFF.md)
+
+> 本仓库是公开的毕业设计仓库。可选的云服务密钥和数据库密码只在本机配置：复制 [config.example.ps1](config.example.ps1) 为已被 `.gitignore` 忽略的 `config.local.ps1`（或在进程环境变量中设置），`start.ps1` 启动时读取。请勿提交 API Key、访问令牌、数据库密码、个人数据、运行数据库、备份或本地大模型基座。CI 会在 PR/push 的提交范围及每周全历史运行 secret-scan；单次扫描通过不代表整个历史绝无凭据。
+>
+> 心电导入仅限已去标识的公开教学样例。浏览器将波形发送到当前部署的后端进行分析；使用远程服务时，波形会传到该服务器。请勿导入自己或他人的可识别个人波形。本项目的检查未验证部署方的代理日志、访问日志或磁盘留存策略，这些环节需由部署方单独确认。
+
+本仓库提供“心知”浏览器工作台及 FastAPI 服务。LangGraph 编排单问、复合问答与检索重试。SQLite 保存资料版本并用 FTS5/BM25 做段落检索，Neo4j 提供带出处的图谱检索。首期内容为心电科普，支持从随仓库提供的公开教学样例或导入已去标识的公开教学 JSON 的 12 导联数据开始，查看模型候选标签、进入 Wiki，再追问并打开来源段落。
+
+## 仓库结构
+
+| 路径 | 内容 |
+|---|---|
+| `app/` | FastAPI 服务、LangGraph 工作流、检索、复核、图谱与静态工作台 |
+| `frontend/` | Vue 3 工作台源码、Vite 配置与开发入口 |
+| `deploy/` | 本地 Langfuse 部署、初始化与核验脚本 |
+| `benchmarks/` | 验收、配对评测、DSH 复核实验脚本与逐题结果 |
+| `tests/` | 离线单元测试与集成测试（真实 Bolt 用例按环境跳过） |
+| `data/` | 教学种子资料、教材与 PTB-XL 公开心电样例 |
+| `artifacts/` | 训练好的 ONNX 心电分类器与中文 LoRA 适配器及评估结果 |
+| `training/` | 模型训练与评测说明及脚本 |
+| `docs/` | 说明书 Word/PDF、架构与交接记录、仓库管理规范 |
 
 ## 本机启动
 
@@ -68,7 +90,7 @@ $env:NEO4J_PASSWORD = Read-Host -MaskInput 'Neo4j 密码'
 
 ## 从样例发起一次问答
 
-1. 调用 GET /api/samples 选择一个样例。GET /api/samples/ptbxl-00009 返回公开的测试折波形、dataset_annotations 和 inference。分析自己的波形时，把同一格式的 wave 对象提交到 POST /api/ecg/analyze。输入单位为 mV，采样率 100 Hz，12 个导联各 1000 点。
+1. 调用 GET /api/samples 选择一个样例。GET /api/samples/ptbxl-00009 返回公开的测试折波形、dataset_annotations 和 inference。需要验证导入接口时，仅将已去标识的公开教学样例中同一格式的 wave 对象提交到 POST /api/ecg/analyze。输入单位为 mV，采样率 100 Hz，12 个导联各 1000 点。
 2. 打开 inference.candidates 中的 wiki_url 查看标签定义和来源。score、threshold 和 model_version 来自实际模型。没有标签达到验证集阈值时返回 insufficient。GET /api/ecg/model 提供当前模型卡、导联顺序和内置模型的测试成绩。
 3. 在 POST /api/qa 提交以下示例。context_entity 填上一步选中的实体 ID。复合回答按顺序返回 subanswers，每个子问附有状态、直接引用和 trace。GET /api/evidence/{id} 可以打开当前发布的原文段落、链接和版本。
 
@@ -78,7 +100,7 @@ $env:NEO4J_PASSWORD = Read-Host -MaskInput 'Neo4j 密码'
 
 ## 云端模型与本地对照
 
-用 `start.ps1` 启动，按 `config.example.ps1` 在本机配置 JEV、WeMM、Lingshu，三者可独立开关。不要把密钥写进 Vue、提交记录或交付包。配置后读取 `GET /health` 的 `models` 检查开关和证据索引，`GET /api/textbooks` 的 `vectors` 检查教材原文索引。开关只表示存在配置，逐次调用状态以回答中的 `trace` 为准。
+用 `start.ps1` 启动，按 `config.example.ps1` 在本机配置 JEV、WeMM、Lingshu，三者可独立开关。密钥只放在本机 `config.local.ps1` 或进程环境变量，不要写进 Vue 源码、提交记录或交付包。配置后读取 `GET /health` 的 `models` 检查开关和证据索引，`GET /api/textbooks` 的 `vectors` 检查教材原文索引。开关只表示存在配置，逐次调用状态以回答中的 `trace` 为准。
 
 | 环节 | 实际行为 | 异常与实验对照 |
 |---|---|---|
@@ -140,6 +162,8 @@ flowchart LR
 ~~~
 
 手动 rag 固定使用 FTS5/BM25，手动 sag 固定使用 Neo4j 实体、关系和支撑段落。手动 SAG 遇到图服务不可用返回 HTTP 503。自动模式会在单个子问上选择路径或重试，trace.attempts 记录实际尝试。纯单问保留原响应形状。整题只有部分可答时返回 partial，正文保留已有结论并指出缺口。以上路径在 POST /api/qa/compare 中也可以按相同语料、生成器和引用预算直接对照。项目中的 SAG 指有界图谱检索。
+
+设置 `ECG_PARALLEL_SUBQUESTIONS=1`（只接受值 `1`）后，彼此独立且不含指代的连续子问会按阶段并发；依赖前序答案或含“它、前者/后者、前一种/后一种、所属的检查”等指代的子问仍单独按序执行。共享引用预算先按串行首问限额并发探测，再按前序实际用量调整、必要时重跑，最终仍由汇总阶段复核；`reviewer=dsh` 时保持串行。当前本地实验未显示并行加速（2026-12-18 合并 main 后 3 轮复跑 38/38 一致、22 道分阶段，P50 串行 19.55 ms、并行 23.10 ms；2026-12-16 旧表的 21 道、13.46/16.00 ms 仅作历史），详见[子问并行实验](benchmarks/results/parallel/report.md)。
 
 | 参数 | 可用值与行为 |
 |---|---|

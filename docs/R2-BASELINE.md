@@ -13,16 +13,83 @@
 
 `git status --short` 的完整文件清单为准（本轮接手时约 115 项，加入架构升级文件后为 233 项）。不要把 `runtime/` 下的 `e2-r2-1218/implementation.zip`、`e2-blind-1217/private/` 或任何 `sealed/` 目录加入提交。所需 Python 依赖见 [requirements.txt](../requirements.txt)；测试使用 Python 3.12，本机 .venv 即可，不需要云端密钥、Neo4j 或正式数据库。
 
-## 2. 独立安装与验证命令
+## 2. 完整检出、独立服务与回退（#16）
+
+R2 公开基线来自 [#22](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/22)（`e406126`），影子契约来自 #23（`e74361d`）。[#24](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/24)（`41180af`）将逐跳统计放入 `app/recall_ledger.py`，评测侧复用该模块。以下服务验证和回退选用已包含这些改动的 `b0be9c8`，历史 R2 成绩仍见第 4 节。
+
+### 2.1 完整检出
+
+在已有完整 Git 历史的仓库根目录打开新的 PowerShell 7.4+ 会话，使用 Python 3.12。以下步骤共用该会话，默认检查当前提交，不复制未提交文件。离线安装须预先备好兼容的依赖轮包（包括 pytest 和传递依赖），设置 `PIP_NO_INDEX=1` 和 `PIP_FIND_LINKS` 指向轮包目录。验收时在隔离环境阻断外网，保留本机回环。不要加载本地配置脚本。
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$repo = git rev-parse --show-toplevel
+$revision = git rev-parse HEAD
+$root = Join-Path ([IO.Path]::GetTempPath()) ("r2-" + [guid]::NewGuid().ToString('N'))
+$full = Join-Path $root 'full'
+Get-ChildItem Env: | Where-Object Name -Match 'KEY|TOKEN|SECRET|PASSWORD|^ECG_|^HEARTQA_|^NEO4J_|^LANGFUSE_' |
+    ForEach-Object { Remove-Item "Env:$($_.Name)" }
 $env:ECG_SEED_PROFILE = 'core'
-.\.venv\Scripts\python.exe -m pytest -q tests/test_r2_baseline.py tests/test_local_safety.py tests/test_e2_planning.py tests/test_e2_local_properties.py
+git -C $repo worktree add --detach $full $revision
+Set-Location $full
+py -3.12 -m venv .venv
+$python = Join-Path $full '.venv/Scripts/python.exe'
+& $python -m pip install -r requirements.txt pytest
+& $python -m pytest -q -rs tests/test_r2_baseline.py tests/test_local_safety.py tests/test_multihop_ablation.py
+& $python -m pytest -q -rs
+git diff --check
 ```
 
-`tests/test_r2_baseline.py` 使用临时 SQLite 和 `create_app()`，在删除全部云密钥的环境下跑通普通 `/api/qa` 与流式 `/api/qa/stream` 的合成样例；并覆盖当前求助、个人用药、混合问题在 `screen` 节点立即返回（检索节点、模型调用、claims、citations 均为零），以及历史叙述和一般教学问题不被误拦。
+记录实际 SHA、通过数与跳过原因。无 Neo4j、ONNX 或受控评测材料时，相关跳过项单列。公开合成用例覆盖安全分流、逐跳统计及候选顺序。不要用正式库补齐私有用例。
+
+### 2.2 无 benchmarks 的独立服务
+
+继续使用上一步的变量。只从指定提交导出应用、公开数据和依赖清单。先在服务目录屏蔽 `benchmarks` 并导入应用，再单独复制公开冒烟测试。测试用 TestClient 启动应用生命周期，使用临时 SQLite，校验普通与流式响应的正文和引用一致、安全终止及教学对照。验收环境的 `PYTHONPATH` 不得包含其他应用或评测源码。
+
+```powershell
+function New-R2Service([string]$Commit, [string]$Name) {
+    $dir = Join-Path $root $Name
+    $archive = Join-Path $root "$Name.tar"
+    New-Item -ItemType Directory -Path $dir | Out-Null
+    git -C $repo archive --format=tar -o $archive $Commit app data requirements.txt
+    tar -xf $archive -C $dir
+    Push-Location $dir
+    try {
+        if (Test-Path benchmarks) { throw 'Unexpected benchmarks directory' }
+        $env:ECG_DB = Join-Path $dir 'smoke.sqlite3'
+        py -3.12 -m venv .venv
+        $exe = Join-Path $dir '.venv/Scripts/python.exe'
+        & $exe -m pip install -r requirements.txt pytest
+        & $exe -c "import sys; sys.modules['benchmarks']=None; import app.main; print(app.main.__file__)"
+        Copy-Item (Join-Path $full 'tests/test_r2_baseline.py') .
+        & $exe -m pytest -q test_r2_baseline.py
+    } finally {
+        Pop-Location
+    }
+}
+New-R2Service $revision 'candidate'
+```
+
+确认打印的路径位于 `candidate/app`，9 项基线测试通过。要手动启动本机服务，执行下段后另开终端访问 `http://127.0.0.1:8791/health`，完成后用 Ctrl+C 停止。测试脚本和 pytest 只用于验收。
+
+```powershell
+Set-Location (Join-Path $root 'candidate')
+& .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8791
+```
+
+### 2.3 回退本机验收服务
+
+停止候选服务后，从已知可用版本另建目录、虚拟环境和临时库。使用同一套冒烟测试核对接口兼容性。安装或测试失败时停止，保留两套目录排查。成功后在原端口启动并再次检查 `/health`。
+
+```powershell
+$knownGood = 'b0be9c8c182a9bf7a9d5590d353abc67e983ade2'
+New-R2Service $knownGood 'rollback'
+Set-Location (Join-Path $root 'rollback')
+& .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8791
+```
+
+本流程只切换本机验收实例，不覆盖正式库、索引或 Git 历史。主线代码如需撤销，按[仓库规范](REPOSITORY_MANAGEMENT.md)另开 revert PR。停止服务后可执行 `Set-Location $repo` 和 `git -C $repo worktree remove $full` 释放干净检出。若提示存在改动，先检查并保留文件。
 
 ## 3. 安全前置与接口约定
 
@@ -58,3 +125,15 @@ $env:ECG_SEED_PROFILE = 'core'
 - 从 `origin/main`（`da9536e`）创建干净 `git worktree`，只恢复 R2 阶段源码、测试与公开材料，不复制 `runtime/`。
 - `.venv\Scripts\python.exe -m pytest -q` 结果为 **539 passed / 22 skipped**（81.05 s）。
 - 22 项 skipped 是缺少 Neo4j、onnx 等可选依赖的既有跳过项，不计为通过；未设置云端密钥，也没有远端 CI 通过记录。
+
+## 7. #16 服务复测回执（2026-12-18）
+
+Windows、Python 3.12.7，固定 `b0be9c8`。使用本机轮包离线安装，清除云密钥并阻断 Python 外网访问，保留本机回环。未请求真实模型。
+
+| 检查 | 结果 |
+|---|---|
+| 完整检出，三份专项测试 | 86 通过，2 项缺少受控 v3 题集或快照 |
+| 完整检出，全量 pytest | 957 通过，25 跳过（Neo4j 21、ONNX 1、本机评测材料 3，含上述 2 项） |
+| 候选与回退目录分别启动 | 各自导入本目录的应用，各 9 项通过，先后在 8791 端口访问 `/health` 均返回 HTTP 200 |
+
+两个服务目录使用同一应用版本，各自独立安装。通过 Uvicorn 的 Python 接口启动并正常停止，验证了本机重建和端口切换。未验证跨版本数据库迁移、真实 Neo4j 或线上部署。
