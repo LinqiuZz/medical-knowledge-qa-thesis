@@ -22,7 +22,7 @@
 
 ### 2026-12-18　九票实现进度
 
-九票已交付接口、shadow 或独立工具的增量（默认策略未切换）；#6 已合入，其余票未宣称验收通过。逐票模块、回退开关、未验证项见 [架构升级交付记录](ARCHITECTURE-UPGRADE-PROGRESS-20261218.md)；R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)；本轮实测记录见 [架构升级测试记录](ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md)。全量 893 passed / 22 skipped；`HEARTQA_MODEL_LEDGER=1` 同为 893 passed / 22 skipped。
+九票已交付接口、shadow 或独立工具的增量（默认策略未切换）；#6 已合入，其余票未宣称验收通过。逐票模块、回退开关、未验证项见 [架构升级交付记录](ARCHITECTURE-UPGRADE-PROGRESS-20261218.md)；R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)；本轮实测记录见 [架构升级测试记录](ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md)。全量 902 passed / 24 skipped（带 3 份临时本机输入，跑后已删）；`HEARTQA_MODEL_LEDGER=1` 同条件亦为 902 passed / 24 skipped；架构升级测试文件 374 条。
 
 ## 2026-12-16　检索优化起点
 

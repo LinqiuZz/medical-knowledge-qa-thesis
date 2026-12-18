@@ -2,6 +2,8 @@
 
 2026-12-18 15:42（Asia/Shanghai），在 Draft PR #23 的复核修复 `7fc4c93` 工作树、默认 shadow 开关均未设置时运行：
 
+> 后续混合排除严格性修正（`0ebc70a`）的复测与完整元数据见 [新复测](../v3-architecture-20261218-shadow-mixed-fix/report.md)；本文保留 `7fc4c93` 当轮原记录，不覆盖。
+
 ```powershell
 & .\.venv\Scripts\python.exe -m benchmarks.v3_regression --source-db runtime\knowledge.sqlite3 --output benchmarks\results\v3-architecture-20261218-shadow-fix
 ```

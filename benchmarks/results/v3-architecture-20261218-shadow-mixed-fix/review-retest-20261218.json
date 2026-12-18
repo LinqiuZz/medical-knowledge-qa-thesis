@@ -1,0 +1,115 @@
+{
+  "schema": "pr23-review-retest-aggregate-v1",
+  "code_commit": "0ebc70a5474f69df36c0eeceb90e387a14a9dc23",
+  "previous_review_fix_commit": "7fc4c93",
+  "nature": "historical development-set local all-shadow recheck; not a new blind benchmark; private per-record inputs are not committed",
+  "denominator": 319,
+  "settings": "HEARTQA_PLAN_CONTRACT=shadow, HEARTQA_EVIDENCE_QUALIFY=shadow, HEARTQA_SUBQUESTION_REVIEW=shadow; decision=local, generator=extract, semantic=false, rerank=false, save_history=false, candidate_limit=4",
+  "source_private_files": {
+    "on_jsonl_sha256": "366c23bff96797a33e266540a81303b2d2fa803bc0e5300e98351052342ae99d",
+    "fix_on_jsonl_sha256": "28c36c73748123f156d093bb73e1c67d1f4c32e74b049d164484db1108d13bec",
+    "fix1_on_jsonl_sha256": "eb0ae4c2c0d1c80d22a4335d0302588879a390780550a27d10e9a669853e55d4",
+    "files_committed": false
+  },
+  "after_repeat_plan_contract_trace_changed": 0,
+  "visible_compare_fields": [
+    "status",
+    "answer",
+    "claims",
+    "citations"
+  ],
+  "visible_mismatch_count": 0,
+  "visible_mismatch_indices": [],
+  "before": {
+    "status": {
+      "answered": 232,
+      "clarify": 19,
+      "clinical": 5,
+      "insufficient": 59,
+      "partial": 2,
+      "urgent": 2
+    },
+    "plan_contract_status": {
+      "error": 1,
+      "null": 7,
+      "ok": 274,
+      "skipped": 37
+    },
+    "subquestion_review_status": {
+      "ok": 319
+    },
+    "subquestion_review_projected_status": {
+      "answered": 196,
+      "clarify": 19,
+      "insufficient": 97,
+      "partial": 7
+    },
+    "qualification_shadow_status": {
+      "null": 92,
+      "ok": 31,
+      "skipped": 196
+    },
+    "plan_contract_error_indices": [
+      279
+    ],
+    "subquestion_review_skipped": []
+  },
+  "after": {
+    "status": {
+      "answered": 232,
+      "clarify": 19,
+      "clinical": 5,
+      "insufficient": 59,
+      "partial": 2,
+      "urgent": 2
+    },
+    "plan_contract_status": {
+      "null": 7,
+      "ok": 275,
+      "skipped": 37
+    },
+    "subquestion_review_status": {
+      "ok": 312,
+      "skipped": 7
+    },
+    "subquestion_review_projected_status": {
+      "answered": 196,
+      "clarify": 19,
+      "insufficient": 90,
+      "null": 7,
+      "partial": 7
+    },
+    "qualification_shadow_status": {
+      "null": 92,
+      "ok": 31,
+      "skipped": 196
+    },
+    "plan_contract_error_indices": [],
+    "subquestion_review_skipped": [
+      14,
+      114,
+      115,
+      118,
+      214,
+      215,
+      218
+    ],
+    "subquestion_review_skipped_details": {
+      "count": 7,
+      "safety": {
+        "clinical": 5,
+        "urgent": 2
+      },
+      "stage": "safety",
+      "reason": "safety_screen",
+      "applied_false_count": 7,
+      "extra_requests_zero_count": 7,
+      "projected_status_present_count": 0
+    }
+  },
+  "notes": [
+    "Aggregate counts only; no question, answer, citation, or identifier payloads are included.",
+    "The private JSONL inputs were hashed for this audit but are absent from the repository, so the 319-row replay cannot be reproduced from a clean clone.",
+    "The after counts and visible comparison were re-derived after the 0ebc70a mixed-exclusion strict-guard fix; the plan_contract trace was identical to the previous post-review run."
+  ]
+}
