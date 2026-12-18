@@ -558,7 +558,7 @@ async def _check_storage_quota_async(
         _raise_quota_error(reason, limit_value)
 
 
-def cleanup(*, force: bool = False, batch_size: int = CLEANUP_BATCH_SIZE) -> dict:
+def cleanup(*, force: bool = False, batch_size: int | None = None) -> dict:
     """Drop expired uploads and abandoned partial directories in round-robin batches.
 
     Runs outside the global quota lock so concurrent uploads and QA reads are
@@ -567,6 +567,7 @@ def cleanup(*, force: bool = False, batch_size: int = CLEANUP_BATCH_SIZE) -> dic
     ``batch_size <= 0`` scans all candidates in one pass.
     """
     global _LAST_CLEANUP, _CLEANUP_CURSOR
+    effective_batch = CLEANUP_BATCH_SIZE if batch_size is None else batch_size
     now = time.time()
     if not force:
         with _LOCK:
@@ -585,7 +586,7 @@ def cleanup(*, force: bool = False, batch_size: int = CLEANUP_BATCH_SIZE) -> dic
             return {"scanned": 0, "removed": 0, "reclaimed_bytes": 0, "throttled": False}
         with _LOCK:
             active_ids = set(_INFLIGHT)
-            cursor = None if batch_size <= 0 else _CLEANUP_CURSOR
+            cursor = None if effective_batch <= 0 else _CLEANUP_CURSOR
 
         if cursor is not None:
             tail = [c for c in children if c.name > cursor]
@@ -601,7 +602,7 @@ def cleanup(*, force: bool = False, batch_size: int = CLEANUP_BATCH_SIZE) -> dic
         for child in ordered:
             if child.name in active_ids:
                 continue
-            if batch_size > 0 and scanned >= batch_size:
+            if effective_batch > 0 and scanned >= effective_batch:
                 reached_end = False
                 break
             scanned += 1
@@ -633,7 +634,7 @@ def cleanup(*, force: bool = False, batch_size: int = CLEANUP_BATCH_SIZE) -> dic
 
         with _LOCK:
             _LAST_CLEANUP = time.time()
-            if batch_size > 0:
+            if effective_batch > 0:
                 _CLEANUP_CURSOR = None if reached_end else last_name
             else:
                 _CLEANUP_CURSOR = None

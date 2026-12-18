@@ -810,7 +810,7 @@ def test_lifespan_background_cleaner_coexists_with_uploads_and_qa(tmp_path, monk
 
     root = attachments.directory()
     expired_ids = []
-    for i in range(6):
+    for i in range(10):
         aid = f"eeee{i:028x}"
         expired_ids.append(aid)
         d = root / aid
@@ -838,7 +838,7 @@ def test_lifespan_background_cleaner_coexists_with_uploads_and_qa(tmp_path, monk
 
         deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline:
-            if all(not (root / aid).exists() for aid in expired_ids):
+            if cleaner.runs >= 1 and all(not (root / aid).exists() for aid in expired_ids):
                 break
             time.sleep(0.05)
         assert cleaner.runs >= 1
