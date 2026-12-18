@@ -24,6 +24,8 @@
 
 九票已交付接口、shadow 或独立工具的增量（默认策略未切换）；#6 已合入，其余票未宣称验收通过。逐票模块、回退开关、未验证项见 [架构升级交付记录](ARCHITECTURE-UPGRADE-PROGRESS-20261218.md)；R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)；本轮实测记录见 [架构升级测试记录](ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md)。Round 6 后：无临时输入全量 911 passed / 25 skipped（89.58s）；恢复 4 份临时本机输入（v3 题集、manifest、old19-recheck、归档 DB；跑后已删）后默认 913 passed / 23 skipped（108.08s），`HEARTQA_MODEL_LEDGER=1` 同条件 913 passed / 23 skipped（108.56s）；架构升级测试文件 384 条。Round 4 #12 修了 Trial 召回账本顺序与 app→benchmark 反向依赖，Round 5 #12 补了 fusion 输入/贡献 ids/overlap 与实际返回顺序，Round 6 #12 用本地 SnapshotGraph 补齐可复算的四臂（graph 标 `local_snapshot` / `live_neo4j=false`，不是真实 Neo4j 验证，默认 auto 缺 Neo4j 仍 unverified）。见 [Round 6 四臂报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph/report.md)、[Round 5 v3 复测](../benchmarks/results/v3-architecture-20261218-fusion-provenance/report.md) 和 [Round 4 v3 复测](../benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md)。
 
+更新：PR #23 已由维护者 squash-merge 为 `e74361d`；Round 6 后续是从 main 出发的 [Draft PR #24](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/24)。Round 7 #9（`50d4619`）在 [test_model_budget.py](../tests/test_model_budget.py) 新增 4 条流式异常账本回归（30→34）：402 stop/显式 resume、429 Retry-After 冷却、ConnectTimeout 重试安全、ReadTimeout 按 no_receipt 停止。无临时输入全量默认与 `HEARTQA_MODEL_LEDGER=1` 均 **915 passed, 25 skipped**（100.78s / 98.31s）；14 个架构升级测试文件收集 **388** 条。仍未覆盖全部 provider/index/逐 token deadline，#9 保持 open。
+
 ## 2026-12-16　检索优化起点
 
 先看 [37 条证据损失诊断](../benchmarks/results/retrieval100/diagnosis/report.md) 和 [逐题变化](../benchmarks/results/retrieval100/diagnosis/paired.csv)。报告里的“合并版”指固定提交 `3b1486b`，“本地工作区”指本次一并提交的新版实现。两者均使用同一套 9 来源、13 段资料的冻结 BM25 实验。合并版通过 58/100，新版通过 49/100。该对照没有测量线上全库、JEV 或重排效果。
