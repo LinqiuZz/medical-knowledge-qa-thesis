@@ -122,6 +122,10 @@ $env:NEO4J_PASSWORD = Read-Host -MaskInput 'Neo4j 密码'
 
 教材阅读页显式勾选「WeMM 语义检索」或调用 `GET /api/textbooks/search?semantic=true&q=心电图`，在所选教材和章节内取相似度前 40 段，索引不可用时按词项查找。原文不自动进入已审核证据。在线接口或工具测试前应隔离库和凭证，离线测试不要加载 config.local.ps1。
 
+## 用量治理与限额
+
+普通、流式、对照和复核入口共用 `app/usage_governance.py` 的跨请求准入：按访客/用户/管理员/后台/实验身份、后台索引/DSH/本地生成/云端/Shadow 分类以及服务总量分别限制时间窗、并发和等待时限，并与请求内 `model_budget.Ledger` 的尝试次数/停止策略配合。超限返回 429、中文提示和 `Retry-After`；流式错误事件携带相同的 `status`、`detail` 与 `retry_after`。状态为进程内内存计数，多 worker 不共享、重启清空；可通过 `HEARTQA_USAGE_PROFILE=conservative` 使用更保守上限，或 `HEARTQA_USAGE_GOVERNANCE=off` 临时回退到原网关路径。配置项、脱敏报告和网关/账本/日志对账方式见[统一用量治理](docs/USAGE-GOVERNANCE.md)。
+
 ## 问答附件
 
 “知识问答”的提问框支持拖入、粘贴或选择图片和文件，作为本次问题的检索参考。单文件上限 50 MB，一次最多 5 个附件。支持 PNG、JPG、JPEG、WEBP、GIF 图片，以及 PDF、DOCX、TXT、MD、CSV、JSON 文档。
