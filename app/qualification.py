@@ -198,13 +198,13 @@ def _norm_cased(text: str) -> str:
 
 
 def _norm_preserving_other_numbers(text: str, normalizer=norm) -> str:
-    """Run ``norm()`` without letting NFKC expand superscripts/fractions into ASCII digits."""
-    if not any(unicodedata.category(ch) == "No" for ch in text):
+    """Run ``norm()`` without letting NFKC expand superscripts/fractions into ASCII digits/signs."""
+    if not any(unicodedata.category(ch) == "No" or ch in "⁺⁻" for ch in text):
         return normalizer(text)
     parts: list[str] = []
     buf: list[str] = []
     for ch in text:
-        if unicodedata.category(ch) == "No":
+        if unicodedata.category(ch) == "No" or ch in "⁺⁻":
             if buf:
                 parts.append(normalizer("".join(buf)))
                 buf.clear()

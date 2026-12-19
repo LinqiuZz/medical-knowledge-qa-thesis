@@ -287,7 +287,7 @@ _ATOM_ROWS: list[tuple[str, str, str | Decimal, str, tuple[str, ...]]] = [
     # dimensionless ratio family (percent is compared at face value: 50% == 50)
     ("%", "percent", "1", "0", ("%",)),
     ("‰", "percent", "0.1", "0", ("‰",)),
-    ("倍", "percent", "1", "0", ("倍",)),
+    ("倍", "multiplier", "1", "0", ("倍",)),
 ]
 
 _COUNT_SYMBOLS = (
@@ -590,13 +590,14 @@ def _match_unit_prefix(text: str, pos: int) -> tuple[Unit | None, int]:
         best_unit = lookup_unit(atom)
     while True:
         cursor = _skip_ws(text, full_end)
-        if cursor < len(text) and text[cursor] in "/·*":
+        if cursor < len(text) and text[cursor] in "/／·•⋅*":
+            operator = "/" if text[cursor] in "/／" else "*"
             nxt_pos = _skip_ws(text, cursor + 1)
             nxt = _match_atom(text, nxt_pos)
             if nxt is None:
                 break
             next_atom, next_end, next_known = nxt
-            expression = f"{expression}/{next_atom}"
+            expression = f"{expression}{operator}{next_atom}"
             full_end = next_end
             if next_known:
                 candidate = lookup_unit(expression)
@@ -605,12 +606,14 @@ def _match_unit_prefix(text: str, pos: int) -> tuple[Unit | None, int]:
         else:
             break
     if best_unit is not None:
+        if full_end > best_end:
+            return Unit(text[start:full_end].replace(" ", ""), None), full_end
         cursor = _skip_ws(text, best_end)
-        if cursor < len(text) and text[cursor] == "/":
+        if cursor < len(text) and text[cursor] in "/／":
             # A trailing slash the whitelist cannot parse (e.g. 7mg/100mL):
             # fail closed instead of silently reading only 7mg.
             tail = re.match(
-                r"/\s*[A-Za-z0-9µμ.%]+(?:\s*/\s*[A-Za-z0-9µμ.%]+)*",
+                r"[/／]\s*[A-Za-z0-9µμ.%]+(?:\s*[/／]\s*[A-Za-z0-9µμ.%]+)*",
                 text[cursor:],
             )
             stop = cursor + (tail.end() if tail else 0)
@@ -664,8 +667,8 @@ def _decimal_from_match(match: re.Match[str]) -> Decimal:
     return Decimal(normalize_numeric_text(body))
 
 
-def _numeric_token_value(norm: str, match: re.Match[str]) -> tuple[Decimal, int]:
-    """Value and end of one numeric token, folding an attached superscript power (10³)."""
+def _numeric_token_value(norm: str, match: re.Match[str]) -> tuple[Decimal, int, bool]:
+    """Value, end and validity of one numeric token, folding an attached superscript power (10³)."""
 
     value = _decimal_from_match(match)
     pos = match.end()
@@ -677,14 +680,19 @@ def _numeric_token_value(norm: str, match: re.Match[str]) -> tuple[Decimal, int]
     while pos < len(norm) and norm[pos] in _SUPERSCRIPT_CHARS:
         pos += 1
     if pos == start:
-        return value, match.end()
+        return value, match.end(), True
     exponent = sign * int(norm[start:pos].translate(_SUPERSCRIPT_TABLE))
-    if abs(exponent) > 99:
-        return value, match.end()
-    magnitude = abs(value) * (Decimal(10) ** exponent)
+    if abs(exponent) > 99 or (value == 0 and exponent <= 0):
+        return value, pos, False
+    try:
+        with localcontext() as context:
+            context.prec = 50
+            magnitude = abs(value) ** exponent
+    except ArithmeticError:
+        return value, pos, False
     if value < 0:
         magnitude = -magnitude
-    return magnitude, pos
+    return magnitude, pos, True
 
 
 def _approx_tolerance(value: Decimal) -> Decimal:
@@ -764,19 +772,19 @@ def _build_groups(
                 while index < len(tokens) and tokens[index].start() < end:
                     index += 1
                 continue
-        first_value, first_end = _numeric_token_value(norm, token)
+        first_value, first_end, first_valid = _numeric_token_value(norm, token)
         if index + 1 < len(tokens):
             following = tokens[index + 1]
             mode = _range_mode(norm, token, following, previous_end=first_end)
             if mode is not None:
-                second_value, second_end = _numeric_token_value(norm, following)
+                second_value, second_end, second_valid = _numeric_token_value(norm, following)
                 if mode in {"attached", "unit_sign"}:
                     second_value = abs(second_value)
                 unit1, _ = _match_unit_prefix(norm, first_end)
                 unit2, unit2_end = _match_unit_prefix(norm, second_end)
                 end = max(second_end, unit2_end)
                 low, high = first_value, second_value
-                well_formed = True
+                well_formed = first_valid and second_valid
                 unit = unit1
                 if unit1 is None and unit2 is not None:
                     unit = unit2
@@ -821,6 +829,7 @@ def _build_groups(
             high_inclusive=True,
             comparator=Comparator.EQ,
             unit=unit,
+            well_formed=first_valid,
         )
         groups.append((token.start(), end, quantity))
         index += 1

@@ -838,3 +838,30 @@ def test_signed_token_is_not_a_positive_range_when_separated(evidence, expected)
 def test_quantity_proven_by_bound_assertion_is_supported(summary, predicate, value):
     verdict, _ = reason_of(summary, Constraint(predicate=predicate, value=value))
     assert verdict.eligible and verdict.reason == "supported"
+
+
+@pytest.mark.parametrize(("raw", "value", "expected_reason", "expected_eligible"), [
+    ("10²", "100", "supported", True),
+    ("10²", "1000", "value_conflict", False),
+    ("10⁻³", "0.001", "supported", True),
+    ("0⁻²", "0", "value_insufficient", False),
+    ("5 mV·s", "0.005 V·s", "supported", True),
+    ("5 mV·s", "5 mV/s", "value_conflict", False),
+    ("50%", "50倍", "value_conflict", False),
+])
+def test_superscript_powers_and_product_units_agree_in_both_checks(
+    raw, value, expected_reason, expected_eligible
+):
+    from app import subquestion_review as sr
+
+    text = f"甲酶为{raw}。"
+    verdict, _ = reason_of(text, Constraint(predicate="为", value=value))
+    assert verdict.eligible is expected_eligible
+    assert verdict.reason == expected_reason
+    part = {
+        "id": "s1", "question": "甲酶数值是多少？", "target_entities": ["A"],
+        "candidates": [{"id": "p1", "summary": text, "entities": ["A"], "revision": "r1"}],
+        "claims": [{"text": f"甲酶为{value}。", "citations": ["p1"]}],
+    }
+    result = sr.aggregate([part], citation_budget=4)
+    assert result["status"] == ("answered" if expected_eligible else "insufficient")

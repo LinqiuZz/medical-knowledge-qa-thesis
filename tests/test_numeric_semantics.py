@@ -462,3 +462,35 @@ def test_bracket_in_sentence_retains_binding(span, value, expected):
 @pytest.mark.parametrize("unit", ["岁", "级"])
 def test_unknown_chinese_suffix_is_not_unitless(unit):
     assert check_claim_text(f"A 为 7{unit}。", ["A 为 7。"]).outcome is Outcome.INSUFFICIENT
+
+
+@pytest.mark.parametrize(
+    "evidence,claim,expected",
+    [
+        ("10²", "100", Outcome.EQUIVALENT),
+        ("10²", "1000", Outcome.CONFLICT),
+        ("10³", "1000", Outcome.EQUIVALENT),
+        ("2³", "8", Outcome.EQUIVALENT),
+        ("10⁻³", "0.001", Outcome.EQUIVALENT),
+        ("-10²", "-100", Outcome.EQUIVALENT),
+        ("10²mg", "0.1g", Outcome.EQUIVALENT),
+        ("5 mV·s", "0.005 V·s", Outcome.EQUIVALENT),
+        ("5 mV·s", "5 mV/s", Outcome.CONFLICT),
+        ("5 mg*min", "5 mg/min", Outcome.CONFLICT),
+        ("5 mg·h/L", "0.005 g·h/L", Outcome.EQUIVALENT),
+        ("5 mg·h/L", "5 mg/h/L", Outcome.CONFLICT),
+        ("5 mg*xyz", "5 mg", Outcome.INSUFFICIENT),
+        ("50%", "50倍", Outcome.CONFLICT),
+        ("2倍", "2倍", Outcome.EQUIVALENT),
+        ("2倍", "3倍", Outcome.CONFLICT),
+        ("2倍", "2", Outcome.INSUFFICIENT),
+    ],
+)
+def test_superscript_powers_product_units_and_multiplier_boundaries(evidence, claim, expected):
+    assert outcome(evidence, claim) is expected
+
+
+def test_zero_to_non_positive_superscript_power_is_conservative():
+    parsed = parse_quantity("0⁻²")
+    assert parsed is not None and parsed.well_formed is False
+    assert outcome("0⁻²", "0") is Outcome.INSUFFICIENT
