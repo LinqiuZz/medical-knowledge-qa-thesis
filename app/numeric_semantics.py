@@ -30,7 +30,7 @@ from enum import Enum
 from fractions import Fraction
 from typing import Any, Iterable, Sequence
 
-from .numeric import NUMBER_TOKEN, normalize_numeric_text
+from .numeric import NUMBER_TOKEN, _CN_UNIT_SEG, normalize_numeric_text
 
 __all__ = [
     "Comparator",
@@ -542,6 +542,9 @@ def _skip_ws(text: str, pos: int) -> int:
     return pos
 
 
+_UNIT_SUFFIX_ZH = re.compile(_CN_UNIT_SEG)
+
+
 def _match_atom(text: str, pos: int) -> tuple[str, int, bool] | None:
     """Return (surface, end, known) for one unit atom at pos."""
 
@@ -558,6 +561,9 @@ def _match_atom(text: str, pos: int) -> tuple[str, int, bool] | None:
         for surface in _CJK_SURFACES:
             if text.startswith(surface, pos):
                 return surface, pos + len(surface), True
+        suffix = _UNIT_SUFFIX_ZH.match(text, pos)
+        if suffix:
+            return suffix.group(), suffix.end(), False
     return None
 
 
@@ -745,9 +751,19 @@ def _build_groups(
     """Merge adjacent numeric tokens into range quantities (with units)."""
 
     groups: list[tuple[int, int, Quantity]] = []
+    brackets = {m.start("a"): m for m in _BRACKET_SPAN.finditer(norm)}
     index = 0
     while index < len(tokens):
         token = tokens[index]
+        bracket = brackets.get(token.start())
+        if bracket:
+            unit, end = _match_unit_prefix(norm, bracket.end())
+            interval = _parse_bracket_quantity(bracket.group())
+            if interval is not None:
+                groups.append((bracket.start(), end, replace(interval, unit=unit)))
+                while index < len(tokens) and tokens[index].start() < end:
+                    index += 1
+                continue
         first_value, first_end = _numeric_token_value(norm, token)
         if index + 1 < len(tokens):
             following = tokens[index + 1]
@@ -1046,7 +1062,7 @@ def parse_mentions(
             continue
         filtered_groups.append(group)
     groups = filtered_groups
-    token_spans = [(match.start(), match.end()) for match in tokens]
+    token_spans = [(start, end) for start, end, _ in groups]
     mentions: list[QuantityMention] = []
     sentence_state: QuantityMention | None = None
 
@@ -1648,13 +1664,16 @@ def check_claim_text(
 
 
 _BRACKET_NUMBER = r"[+-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
-_BRACKET_RE = re.compile(
-    r"^\s*(?P<low>[\[(])\s*(?P<a>"
+_BRACKET_SPAN = re.compile(
+    r"(?P<low>[\[(])\s*(?P<a>"
     + _BRACKET_NUMBER
     + r")\s*[,，]\s*(?P<b>"
     + _BRACKET_NUMBER
-    + r")\s*(?P<high>[\])])\s*(?P<unit>.*?)\s*$"
+    + r")\s*(?P<high>[\])])"
 )
+
+
+_BRACKET_RE = re.compile(r"^\s*" + _BRACKET_SPAN.pattern + r"\s*(?P<unit>.*?)\s*$")
 
 
 def _decimal_text(text: str) -> Decimal:

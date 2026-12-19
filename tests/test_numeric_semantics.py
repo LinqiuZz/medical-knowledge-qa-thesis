@@ -444,3 +444,21 @@ def test_known_unit_round_trip_for_composites():
     frequency = lookup_unit("次/分")
     assert frequency is not None and frequency.dimension == "frequency"
     assert lookup_unit("xyz") is None
+
+
+@pytest.mark.parametrize("span,value,expected", [
+    ("[5,7]", 6, Outcome.EQUIVALENT),
+    ("[5,7)", 5, Outcome.EQUIVALENT),
+    ("[5,7)", 7, Outcome.CONFLICT),
+    ("(5,7]", 5, Outcome.CONFLICT),
+    ("(5,7]", 7, Outcome.EQUIVALENT),
+])
+def test_bracket_in_sentence_retains_binding(span, value, expected):
+    evidence = f"A 的阈值为 {span}mg。"
+    assert len(parse_mentions(evidence)) == 1
+    assert check_claim_text(f"A 的阈值为 {value}mg。", [evidence]).outcome is expected
+
+
+@pytest.mark.parametrize("unit", ["岁", "级"])
+def test_unknown_chinese_suffix_is_not_unitless(unit):
+    assert check_claim_text(f"A 为 7{unit}。", ["A 为 7。"]).outcome is Outcome.INSUFFICIENT
