@@ -171,6 +171,7 @@ def may_override_with_semantic_review(reason: str) -> bool:
 
 _INTER_DIGIT_COMMA = re.compile(r"(?<=\d)\s*[,，]\s*(?=\d)")
 _INTER_NUMERIC_SPACE = re.compile(r"(?<=[\d.+\-])\s+(?=[\d.+\-])")
+_SPACE_BEFORE_SIGNED_NUMBER = re.compile(r"\s+(?=[+-]\d)")
 _NUMERIC_EDGE_CHAR = frozenset("0123456789.+-")
 
 
@@ -231,7 +232,10 @@ def _text(value: object) -> str:
     """Same lexical normalization as the existing property checks."""
     protected = _protect_numeric_boundaries(str(value))
     return _normalize_preserving_numeric_boundaries(
-        _norm_preserving_other_numbers(protected)
+        " ".join(
+            _norm_preserving_other_numbers(part)
+            for part in _SPACE_BEFORE_SIGNED_NUMBER.split(protected)
+        )
     )
 
 
