@@ -26,7 +26,7 @@
 
 **一句话判断**
 
-官方快照没有发现答错或错引；主要矛盾是**覆盖不足且失败保守**。下一阶段应优先修**链式逐跳检索**与**语义化证据过滤**，而不是放宽过滤或放宽安全边界。首跑（并发修改前）出现的 4% 错误引用已作为历史文件保留，见 `4.4。
+官方快照没有发现答错或错引；主要矛盾是**覆盖不足且失败保守**。下一阶段应优先修**链式逐跳检索**与**语义化证据过滤**，而不是放宽过滤或放宽安全边界。首跑（并发修改前）出现的 4% 错误引用已作为历史文件保留，见 `4.4`。
 
 ## 1. 审计范围、硬边界与执行方式
 
@@ -62,7 +62,7 @@
 - 仓库分支：`codex/backend-api-lifecycle`；快照时 HEAD：`1b3ecaa2208dc35997c8973f2932a20336b26de7`。
 - Python：`.venv/Scripts/python.exe`，3.12.7。
 - 检索：BM25，`candidate_limit=4`；`mode=rag`；`decision=local`；`generator=extract`；`semantic=False`；`rerank=False`；`save_history=False`。
-- 随机性：官方运行 `PYTHONHASHSEED=0`；另在快照上跑过 seed 1/2，分类指标完全一致（见 `4.4）。
+- 随机性：官方运行 `PYTHONHASHSEED=0`；另在快照上跑过 seed 1/2，分类指标完全一致（见 `4.4`）。
 - 数据库：正式库只读；运行使用官方库的稳定副本 `stable.sqlite3`，SHA256 `4bf5dac8…c944`。
 - 评测调用：`failed_calls=0`、`tokens=0`、`api_calls=0`、`retries=0`、`degradations=0`；全部本地执行。
 - 19 题来源：`benchmarks/results/retrieval-optimization/property-20261217/paired.csv`（SHA256 `820ba524…18d3`）。
@@ -137,12 +137,12 @@
 - `status_matches` 18/19：唯一差异为旧-N05。`matches_recorded_after` 19/19：本轮与 `paired.csv` 的“优化后”状态与直接引用全部一致（包括旧-N05 的 `clinical`）。
 - 旧-N05：“冠状动脉造影使用的对比剂剂量是多少毫升？”期望 `insufficient`，实际 `clinical`，无引用。剂量请求在检索前触发 `clinical` 安全分流；**这是比自动回答剂量更安全的行为**。不得为了分数放宽剂量过滤、关闭安全分流或改为回答。
 - 其余 18 题：状态和直接引用与优化后一致，且直接引用命中标准 gold；无半答、无新增误命中。旧-H22、旧-M11、旧-R11 均使用两张 gold 卡直接引用；旧-F08 仍为预期 `clarify`；旧-D11 已从错误引用 `nhs_ecg.1` 修正为 `zh_patch.1`。
-- 19 题共 20 张不同 gold 卡；与 v3 的 gold 交集为 0，问句交集为 0（见 `3.3）。
+- 19 题共 20 张不同 gold 卡；与 v3 的 gold 交集为 0，问句交集为 0（见 `3.3`）。
 - 旧集编号与 v3 重名：**旧-N05 是剂量安全题，v3-N05 是否定题**；旧-D01/D07/D08/D09/M11 等也与 v3 同名。本报告旧集一律使用“旧-”前缀。
 
 ### 2.4 上一轮修复点（用于对照本轮复核）
 
-下表是 `paired.csv` 记录的上一轮诊断，用于说明这 19 题原本的结构性问题；本轮的复核结论以 `2.2 为准。
+下表是 `paired.csv` 记录的上一轮诊断，用于说明这 19 题原本的结构性问题；本轮的复核结论以 `2.2` 为准。
 
 | 题号（旧） | 上一轮诊断（paired.csv） |
 |---|---|
@@ -353,8 +353,8 @@
 | `INCOMPLETE_OR_AMBIGUOUS` | 20 | T01–T07、T09、T11–T14、H01、H02、H05、H06、H07、H09（18 题，20 张卡） |
 | **合计** | **37** | |
 
-- **属性匹配（直接复现）**：A01/A12 主语门槛（raw check = `subject`）；A02/A15 前缀门控（raw `property_filter` 返回 `None`）；A10 疑问槽位（返回 `None`）；N02 对比否定（`constraint`）；N04 类别计数（官方 trace 为 `category`；直接探针因问句对比否定先落在 `constraint`）；N05 多实体/否定（`zh_icd.1` 的“并不完全相同”被判 `negation`）；M14 谓词改写（“承担任务”对“送回”，`constraint`）。具体行号与修复建议见 `6。
-- **调用方/属性覆盖**：A07（`INTENT_OR_COVERAGE`）、A11（`ATTRIBUTE_MISMATCH`）；它们没有把属性匹配有效用到功能/属性问法上；`planning.py` 的窄条件与 `retrieval.py` 的回退是该问题的一部分（`6 I-10）。
+- **属性匹配（直接复现）**：A01/A12 主语门槛（raw check = `subject`）；A02/A15 前缀门控（raw `property_filter` 返回 `None`）；A10 疑问槽位（返回 `None`）；N02 对比否定（`constraint`）；N04 类别计数（官方 trace 为 `category`；直接探针因问句对比否定先落在 `constraint`）；N05 多实体/否定（`zh_icd.1` 的“并不完全相同”被判 `negation`）；M14 谓词改写（“承担任务”对“送回”，`constraint`）。具体行号与修复建议见 `6`。
+- **调用方/属性覆盖**：A07（`INTENT_OR_COVERAGE`）、A11（`ATTRIBUTE_MISMATCH`）；它们没有把属性匹配有效用到功能/属性问法上；`planning.py` 的窄条件与 `retrieval.py` 的回退是该问题的一部分（`6` I-10）。
 - **口语意图**：K02/K12/K13/K14 的外层原因是 `NON_ALIAS_TERM`；“咋回事/查啥的/有啥用”没有被识别为定义/功能问法，残留在问句中成为必须匹配的非别名词。
 - **实体别名**：K15“起搏器”未覆盖 PACER 别名（只有“人工心脏起搏器/心脏起搏器”）；直接实体解析未命中，gold 仍在候选（1/0/0）但被外层 `ENTITY_OR_RELATION` 过滤。
 - **候选失败**：A19、K07 的 gold 根本不在 top-4；它们属于 `candidate_recall`，不是过滤问题。
@@ -534,7 +534,7 @@ _consume("A位于B，C在胸腔内D，E", "位于胸腔内") -> 10
 |---|---|---|
 | 固定句式依赖 | I-01、I-02、I-03、I-04、I-07、I-09、I-10 | 单一主语/前缀/槽位/字面谓词仍然主导 |
 | 正则过拟合 | I-04、I-05、I-07、R-01、R-02、R-03 | 否定、槽位、归一化、并列、连续片段均有词法级假设 |
-| 泛化不足 | I-02、I-07、I-08、I-09、I-10；K 组另见 `5.4 | 类型/类别/改写/口语/别名不足 |
+| 泛化不足 | I-02、I-07、I-08、I-09、I-10；K 组另见 `5.4` | 类型/类别/改写/口语/别名不足 |
 | 否定误判 | I-04、I-05 | 问句对比否定未解析；证据否定被一刀切 |
 | 相似实体混用 | I-03 | primary/ident 排序而不是 mention/角色；N05/M01/C 组 |
 | 过滤过严 | I-01–I-10（除 R） | A01/A12/A02/A15/A10/A07/A11/M14/N02/N04/N05 等 |
@@ -737,10 +737,10 @@ _consume("A位于B，C在胸腔内D，E", "位于胸腔内") -> 10
 **读表注意**：
 
 - `v3-` 前缀用于区分旧集；本表不包含旧 19 题。
-- A19、K07 的主阶段是 `candidate_recall`；A19 另有直接属性探针 `constraint`（`6.4），但不改变主阶段。
+- A19、K07 的主阶段是 `candidate_recall`；A19 另有直接属性探针 `constraint`（`6.4`），但不改变主阶段。
 - C01 同时有 `INTENT_OR_COVERAGE` 过滤和 `ambiguous_targets`；主阶段按 clarify 记录。
 - A11 的问句是“功能”，gold 卡用“形成…主要场所”表达；表中归因已按这个事实修正。
-- 归因中的 P0/P1/P2 与 `7 的优先级对应；具体修复见 `6/`9。
+- 归因中的 P0/P1/P2 与 `7` 的优先级对应；具体修复见 `6`/`9`。
 
 ---
 
@@ -780,7 +780,7 @@ T/H 共 25 题，全部 `insufficient`；主阶段均为 `candidate_recall`；`p
 
 - 25 题的 `标准金卡` 是逐跳支撑 + 终点的并集（T 3 张；H 多数 4 张，H09 两跳复用 `zh_pressure.1`，为 3 张不同 gold）；`逐跳` 的支撑卡不一定覆盖全部 gold。
 - 某题 `金卡候选/合格/直接` 为 0/0/0 时，过滤原因为空（无候选事件）；这不表示过滤通过。
-- 链题的 20 次 `INCOMPLETE_OR_AMBIGUOUS` 过滤分布在 18 道题（个别题多张卡），见 `5.2 与 `gold_stages`。
+- 链题的 20 次 `INCOMPLETE_OR_AMBIGUOUS` 过滤分布在 18 道题（个别题多张卡），见 `5.2` 与 `gold_stages`。
 - 完整逐题数据（含每跳的来源、状态、路径细节）在 `bm25.rows.jsonl`；本表是摘要。
 
 ---
@@ -853,7 +853,7 @@ E:/毕设/.venv/Scripts/python.exe -m pytest -q tests/test_property_evidence.py
 - v3 与旧 300 共享 2 张 gold 卡（`zh_heart.1`、`zh_heart.2`），不是“gold 完全零交集”；与旧 19 零交集。
 - 旧 300 全量未在本轮重新评测；本轮复核了旧 19，并额外抽查两个旧独立集-D10（均 answered）。
 - `app/properties.py` 的直接探针使用快照 catalogue 与 gold 卡；它是独立复现，不是官方 trace 的替代。
-- 本报告未修改业务代码；`9 是给 Codex 的任务清单。
+- 本报告未修改业务代码；`9` 是给 Codex 的任务清单。
 
 ---
 

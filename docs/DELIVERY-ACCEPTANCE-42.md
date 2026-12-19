@@ -92,9 +92,11 @@
 |---|---|---|---|
 | `.\start.ps1 -Python ... -Port ...` | **支持（已实测通过）** | 预期兼容（本机未安装 `pwsh`，**未实测**） | 无 PS 7 专属语法，在 PS 5.1 干净目录下实测 `/health` 返回 HTTP 200 |
 | `init_db.py` / `manage.py` / `pytest` / `benchmarks/*` | **支持（已实测通过）** | 预期兼容（**未实测**） | 建议统一设置 `$env:PYTHONUTF8 = '1'` 避免中文控制台编码乱码 |
-| `config.example.ps1`（取消注释启用 `Read-Host -MaskInput` 时） | **不支持**（实测 `(Get-Command Read-Host).Parameters.ContainsKey('MaskInput') == False`） | 支持 | PowerShell 5.1 中不得使用 `-MaskInput`；如需交互输入密码，改用 `Read-Host -AsSecureString` 后在内存中转换或使用 PowerShell 7 |
-| `docs/R2-BASELINE.md` 第 2.1 节脚本（`$PSNativeCommandUseErrorActionPreference = $true`） | **不支持**（PS 7.3+ 特性） | 支持（7.3+） | PS 5.1 需手动检查 `$LASTEXITCODE` |
-| `run.bat`（使用 `py -3.12 -m venv .venv`） | 依赖系统已注册 Windows `py` 启动器（实测常规 Windows 会话可用，受限容器/仅装绿色版 Python 时失败） | 同左 | 若 `py -3.12` 不可用，显式使用 Python 3.12 绝对路径执行 `-m venv .venv` |
+| `config.example.ps1` 的 `Read-HeartQASecret`（Round 3 修复） | **支持**（2026-12-19 本机 PS `5.1.26100.9818` 实测：点源后 helper 存在，stdin 重定向可读入测试口令且退出码 0） | 预期兼容（本机无 `pwsh`，**未实测**） | 不再使用 PowerShell 7 专属隐藏输入开关；交互路径用 `Read-Host -AsSecureString` 与 `SecureStringToBSTR`，转换后 `ZeroFreeBSTR`。`README.md` 的 Neo4j 示例先点源模板再调用 helper |
+| `docs/R2-BASELINE.md` 第 2.1/2.2 节脚本（Round 3 修复） | **语法兼容**（静态审计 0 findings；用 `Assert-NativeSuccess` 显式检查 `$LASTEXITCODE`，不依赖 PS 7.3 变量或 `py`） | 预期兼容（**未实测**） | 整段安装/夹具流程未在全新环境重跑；本轮只验证了语法与文档一致性，不把静态检查冒充端到端环境复现 |
+| `run.bat`（Round 3 修复） | 改用 PATH 中的 `python -m venv .venv`，不依赖 Windows `py` 启动器；若 `python` 非 3.12 可改用其完整路径 | 同一脚本 | 不再写死 `py -3.12`；创建失败会提示安装 64 位 Python 3.12 并给出绝对路径替代方式。本机现有 `.venv` 未重装，全新安装未在 Round 3 重跑 |
+
+> **Round 3 兼容性修复**：上表三行是 2026-12-19 复审（恢复自 `80c3faf` 基线实测）后的修复状态。PS 5.1 的历史不兼容发现保留于 [CLEAN-ENV-VERIFICATION-42.md](CLEAN-ENV-VERIFICATION-42.md) 与旧回执中；新回执与复验命令见 [本目录结果索引](../benchmarks/results/delivery-acceptance-42/README.md)。Round 3 的 live 回执运行在**本机现有 Windows 11 环境**（复用既有 `.venv`），不是全新 Windows 安装验收，也没有重跑 958 项历史全量测试。
 
 ### 4.3 干净安装步骤（严格区分首次联网安装与预置轮包离线安装）
 
@@ -106,6 +108,8 @@
 python benchmarks/repro_acceptance.py export-clean --repo E:\毕设 --commit 80c3faf802d1dba7988464b2a1b796968ef6d901 --dest E:\heartqa-clean
 ```
 
+Round 3 起 `export-clean` 会在同父目录暂存后整体替换 `--dest`，旧 `.venv/`、`runtime/` 或旧文件不会残留在“干净”导出中；导出目录的交付卫生检查（密钥/金标/运行残留等）失败时返回非零。`--without-benchmarks` 现在同时保留 `config.example.ps1`、`run.bat`、`README.md`、`START_HERE.md` 等运行必需文件。
+
 #### 步骤 B：清理当前进程环境变量（防止继承本机密钥或开发库路径）
 ```powershell
 Get-ChildItem Env: | Where-Object Name -Match 'KEY|TOKEN|SECRET|PASSWORD|^ECG_|^HEARTQA_|^NEO4J_|^LANGFUSE_|^WEMM_|^JEV_|^LINGSHU_|^QWEN_|^TYPESAFE_|^OLLAMA_|^PYTHONPATH$' | ForEach-Object { Remove-Item "Env:$($_.Name)" }
@@ -115,8 +119,8 @@ $env:PYTHONUTF8 = '1'
 #### 步骤 C-1：首次联网安装（或同时制备离线轮包目录）
 ```powershell
 Set-Location E:\heartqa-clean
-# 若 py -3.12 不可用，替换为 Python 3.12 完整路径
-py -3.12 -m venv .venv
+# 需要 PATH 中的 python 为 64 位 3.12；否则把 python 替换为 Python 3.12 完整路径
+python -m venv .venv
 $py = ".\.venv\Scripts\python.exe"
 & $py -m pip install -r requirements.txt
 # 如需运行自动化测试，另装测试依赖：
@@ -129,7 +133,8 @@ $py = ".\.venv\Scripts\python.exe"
 #### 步骤 C-2：依赖已就绪后的完全离线安装（无外网环境）
 ```powershell
 Set-Location E:\heartqa-clean
-py -3.12 -m venv .venv
+# 需要 PATH 中的 python 为 64 位 3.12；否则替换为完整路径
+python -m venv .venv
 $py = ".\.venv\Scripts\python.exe"
 & $py -m pip install --no-index --find-links E:\heartqa-wheelhouse -r requirements.txt pytest onnx
 ```
@@ -167,8 +172,8 @@ $py = ".\.venv\Scripts\python.exe"
 
 | 验收层级 | 命令（在干净根目录执行，`$py = ".\.venv\Scripts\python.exe"`） | 前置条件 | 覆盖范围 |
 |---|---|---|---|
-| **1. 交付静态体检** | `& $py benchmarks/repro_acceptance.py audit --root .` | 仅 Python 3.12 | 浏览器零 CDN、Swagger 本地化、文档相对链接扫描、PS 5.1 兼容性、核心指标同分母复算 |
-| **2. 断网七模块端到端验收** | `& $py benchmarks/repro_acceptance.py verify-live --workdir . --python $py` | 仅需 `requirements.txt`（零外网、零 Neo4j） | 自动启停隔离回环服务，覆盖 T01–T07、注册/登录/401/403、普通与流式 SSE 问答、安全分流、附件离线上传、备份恢复 |
+| **1. 交付静态体检** | `& $py benchmarks/repro_acceptance.py audit --root .` | 仅 Python 3.12 | 浏览器零 CDN、Swagger 本地化、文档相对链接扫描、PS 5.1 兼容性、交付卫生（密钥/金标/运行残留）与核心指标 AP/AUROC/F1 同分母复算；任一硬门禁失败返回非零 |
+| **2. 断网七模块端到端验收** | `& $py benchmarks/repro_acceptance.py verify-live --workdir . --python $py`；可加 `--source-commit <sha> --source-clean-export --operator <name> --environment-class existing-workstation --environment-note "<说明>"` 写入 9.2 溯源字段 | 仅需 `requirements.txt`（零外网、零 Neo4j） | 自动启停隔离回环服务，覆盖 T01–T07、注册/登录/401/403、普通与流式 SSE 问答、安全分流、附件离线上传、备份恢复；T04/T05 还验证历史包含刚保存的会话、`clarify` 后选定主题并得到 `answered`；结果带 `provenance`（提交、工作树/导出状态、Python 与包版本、脚本/输入哈希、语料/模型版本、配置、命令、时间与执行人） |
 | **3. 离线全量单元测试** | `& $py -m pytest -q -rs` | `requirements.txt` + `pytest` + `onnx` | 全量单元与集成回归；无 Neo4j 与私密输入时自动标注 skip 项及原因（绝不将 skip 计为通过） |
 | **4. 真实 Neo4j 集成测试** | 设置 `ECG_TEST_BOLT`、`NEO4J_USER`、`NEO4J_PASSWORD` 后运行 `& $py -m pytest -q -rs` | 独立测试 Neo4j 实例 | 补跑被跳过的 21 项真实 Bolt 图数据库测试 |
 | **5. 浏览器端到端回归** | 配置 `NODE_PATH` 与 `HEARTQA_PYTHON` 后运行 `node --test tests/browser/editor-and-evidence.test.cjs tests/browser/attachments.test.cjs`；再设 `HEARTQA_TEST_PROFILE=textbooks` 补跑教材用例 | Node.js + Playwright Chromium | 桌面与 390px 窄屏 UI、登录短片、波形扫描与异常导入、修订审批下架、连续追问、附件上传（共 23 项；无 Neo4j 跳过 2 项） |
