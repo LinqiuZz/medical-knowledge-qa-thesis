@@ -216,3 +216,5 @@ python -m benchmarks.retrieval_snapshot compare-retry --before .../baseline-retr
   shadow 额外 P95 降至 **+7.21%**（32.301→34.630 ms，≤20% 目标**达标**，16 对细分单元 0 对超 20%），
   质量 38/38 digest、六个 facet 全部相等。详见 `benchmarks/results/retrieval-snapshot-20261219/report.md`。
 - 失败项历史与限制（黑盒范围、未做的 FTS/别名/向量评估及与 PR #44 冲突核查）见首测与复测报告。
+
+- 2026-12-20 补充计量（独立手臂，不重算主矩阵）：[分阶段账与强制业务重试报告](../benchmarks/results/retrieval-snapshot-20261220-stages-retry/report.md)。每臂 96 条 `stages` 样本（2 pass×16 单元×3 轮）给出 plan/prepare/retrieve/recall/qualification/assemble 的读库、epoch、扫描量与 tracemalloc 峰值；warm serial shadow off 下 `qualification` 读库连接 3.75→0、statements 7.5→0、峰值 3780→1955 B，`plan/prepare/retrieve/assemble` 峰值 18032/15288.5/24370/10249→10672.5/3977/22630.5/3300 B。每臂 30 条真实 `mode=auto` rag→sag 重试样本（6 场景×5 轮，60/60 条 attempts 断言通过）给出 `retry` 子树与跨子问增量：单问 retry 子树连接 2→0、快照读 1→0、active 校验 1→0；复合串行连接 19→1、快照读 10→0；跨子问增量连接 13→0。离线无 Neo4j，sag 状态为 unavailable（重试仍真实发生）；阶段耗时不与冻结延迟混比。本次测量时 §3.7 已生效，优化后 manifest `protocol_sha256` 为 `3b110bfd…`（基线 `972ae92d…`）；本指针为测量后补记，当前文档哈希不再相同。
