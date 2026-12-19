@@ -502,3 +502,25 @@ def test_earlier_hard_failure_suppresses_later_predicate_success():
     assert not verdict.eligible
     assert verdict.reason == "qualifier_conflict"
     assert verdict.hard and not verdict.reviewable
+
+
+@pytest.mark.parametrize("first", [True, False])
+def test_independent_sentences_keep_their_own_qualification(first):
+    good = "便携型甲酶抑制乙酶。"
+    other = "甲酶抑制丙酶。"
+    verdict, _ = reason_of(
+        other + good if first else good + other,
+        Constraint(predicate="抑制", value="乙酶", modifier="便携型"),
+    )
+    assert verdict.eligible
+    assert verdict.span.quote == good.rstrip("。")
+
+
+def test_uppercase_object_id_keeps_structured_conflict():
+    verdict, _ = reason_of(
+        "甲酶抑制ABC。",
+        Constraint(predicate="抑制", value="ABC"),
+        snap=snapshot(aliases={**ALIASES, "ABC": ("别名",)}),
+        relations=[{"subject": "a", "predicate": "抑制", "object": "b"}],
+    )
+    assert verdict.reason == "value_conflict"
