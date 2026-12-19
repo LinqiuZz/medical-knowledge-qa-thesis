@@ -247,3 +247,13 @@ Closes #21
 - 上述 281 项是早期配对口径。当次使用 `--skip-history --skip-budget`。2026-12-19 的正式复测包含预算探针，
   [机器可读回执](../benchmarks/results/r3-acceptance-20261219-398f4a5/summary.json) 记录 322/322 通过、失败 0 项。
   未指定私有历史材料路径，历史回放未核验。
+
+
+## 干净检出的对照接口验收
+
+配对脚本在冻结主线、候选默认、候选影子三阶段调用 `POST /api/qa/compare` 与
+`POST /api/qa/compare?expanded=true`。急症和临床场景核对 HTTP 200、rag/sag/hybrid
+分路、资料版本、零正文主张和零引用，并比较默认与展开共用分路及影子开关前后的正式结果。
+候选响应同时检查各分路的子问业务契约。常规可答场景核对未配置 Neo4j 时两个入口均返回
+HTTP 503。此离线验收的图谱边界是服务不可用路径，真实 Neo4j 回答需在图谱环境另验。
+JSON 回执的 `paired.compare` 记录每个场景、入口和阶段的 HTTP 状态及正式响应摘要。

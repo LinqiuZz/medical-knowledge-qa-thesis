@@ -459,3 +459,40 @@ def test_historical_21_summary_is_not_the_current_default_receipt():
     assert summary["freeze"]["candidate_sha"] == "ca2cd133797dcd6c81fcdde7538876a6e2699d6a"
     assert summary["freeze"]["baseline_sha"] != acc.BASELINE_SHA
     assert summary["freeze"]["candidate_sha"] != acc.default_candidate_sha()
+
+
+def test_compare_gate_checks_success_shape_and_candidate_parity():
+    fixture = {"cases": [{"id": "urgent", "expect": {"status": "urgent"}}]}
+    answer = {"status": "urgent", "claims": [], "citations": []}
+    variants = {
+        label: {
+            "http": 200,
+            "body": {"revisions": ["r1"], **{mode: dict(answer) for mode in modes}},
+        }
+        for label, modes in acc.COMPARE_MODES.items()
+    }
+    phases = {
+        phase: {"compare": {"urgent": copy.deepcopy(variants)}}
+        for phase in ("baseline", "candidate_off", "candidate_on")
+    }
+    for phase in ("candidate_off", "candidate_on"):
+        for label, modes in acc.COMPARE_MODES.items():
+            for mode in modes:
+                phases[phase]["compare"]["urgent"][label]["body"][mode]["contract"] = {
+                    "state": "urgent"
+                }
+
+    checks = []
+    acc.validate_compare(fixture, phases, checks)
+    assert checks and all(check["ok"] for check in checks)
+
+    expanded = phases["candidate_on"]["compare"]["urgent"]["expanded"]["body"]
+    expanded["hybrid"].pop("contract")
+    expanded["rag"]["claims"] = [{"text": "unverified"}]
+    checks = []
+    acc.validate_compare(fixture, phases, checks)
+    assert {check["name"] for check in checks if not check["ok"]} == {
+        "compare:urgent:expanded:candidate_on",
+        "compare:urgent:expanded:shadow_parity",
+        "compare:urgent:candidate_on:shared_modes",
+    }

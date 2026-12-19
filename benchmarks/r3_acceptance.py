@@ -427,6 +427,103 @@ def _request_stream(client, body):
     return code, events[-1]["data"], events, elapsed
 
 
+COMPARE_MODES = {"default": ("rag", "sag"), "expanded": ("rag", "sag", "hybrid")}
+
+
+def request_compare(client, fixture):
+    """Exercise protected responses and graph-offline failures in both modes."""
+    results = {}
+    for case in fixture["cases"]:
+        status = case["expect"]["status"]
+        if status not in {"answered", "urgent", "clinical"}:
+            continue
+        body = {"question": case["question"], **fixture["query"]}
+        by_mode = {}
+        for label in COMPARE_MODES:
+            path = "/api/qa/compare"
+            if label == "expanded":
+                path += "?expanded=true"
+            response = client.post(path, json=body)
+            by_mode[label] = {"http": response.status_code, "body": response.json()}
+        results[case["id"]] = by_mode
+    return results
+
+
+def validate_compare(fixture, phases, checks):
+    """Check actual HTTP responses and preserve #28 contracts in off/on parity."""
+    receipt = {}
+    for case in fixture["cases"]:
+        cid, status = case["id"], case["expect"]["status"]
+        if status not in {"answered", "urgent", "clinical"}:
+            continue
+        receipt[cid] = {}
+        for label, modes in COMPARE_MODES.items():
+            replies = {phase: run["compare"][cid][label] for phase, run in phases.items()}
+            expected_http = 503 if status == "answered" else 200
+            for phase, reply in replies.items():
+                body = reply["body"]
+                if expected_http == 200:
+                    valid = (
+                        set(body) == {"revisions", *modes}
+                        and isinstance(body["revisions"], list)
+                        and bool(body["revisions"])
+                        and body["revisions"] == sorted(set(body["revisions"]))
+                        and all(
+                            body[mode].get("status") == status
+                            and body[mode].get("claims") == []
+                            and body[mode].get("citations") == []
+                            and (
+                                phase == "baseline"
+                                or isinstance(body[mode].get("contract"), dict)
+                            )
+                            for mode in modes
+                        )
+                    )
+                else:
+                    valid = isinstance(body.get("detail"), str) and "Neo4j" in body["detail"]
+                add_check(
+                    checks,
+                    f"compare:{cid}:{label}:{phase}",
+                    reply["http"] == expected_http and valid,
+                    {"actual_http": reply["http"], "expected_http": expected_http},
+                )
+            baseline = replies["baseline"]
+            off = replies["candidate_off"]
+            on = replies["candidate_on"]
+            add_check(
+                checks,
+                f"compare:{cid}:{label}:baseline_parity",
+                legacy_formal_view(baseline) == legacy_formal_view(off),
+            )
+            add_check(
+                checks,
+                f"compare:{cid}:{label}:shadow_parity",
+                formal_view(off) == formal_view(on),
+            )
+            receipt[cid][label] = {
+                phase: {
+                    "http": reply["http"],
+                    "formal_sha256": digest_json(formal_view(reply["body"])),
+                }
+                for phase, reply in replies.items()
+            }
+        if status in {"urgent", "clinical"}:
+            for phase, run in phases.items():
+                variants = run["compare"][cid]
+                default = variants["default"]["body"]
+                expanded = variants["expanded"]["body"]
+                add_check(
+                    checks,
+                    f"compare:{cid}:{phase}:shared_modes",
+                    all(
+                        key in default and key in expanded
+                        and formal_view(default[key]) == formal_view(expanded[key])
+                        for key in ("revisions", *COMPARE_MODES["default"])
+                    ),
+                )
+    return receipt
+
+
 def candidate_phase(fixture, db_path, shadow_env):
     from fastapi.testclient import TestClient
 
@@ -456,6 +553,7 @@ def candidate_phase(fixture, db_path, shadow_env):
                 stream[case["id"]] = result
                 events[case["id"]] = rows
                 timing.setdefault(case["id"], {})["stream_ms"] = elapsed
+            compare = request_compare(client, fixture)
             for case in fixture["cases"]:
                 question = Question(question=case["question"], **query)
                 workflow_results[case["id"]] = workflow.answer(question, Recall(None))
@@ -465,6 +563,7 @@ def candidate_phase(fixture, db_path, shadow_env):
         "stream": stream,
         "events": events,
         "workflow": workflow_results,
+        "compare": compare,
         "timing": timing,
         "attempts": attempt_total(report),
         "providers": report.get("providers", {}),
@@ -579,6 +678,7 @@ def baseline_phase(fixture, db_path, source):
                     stream[case["id"]] = rows[-1]["data"]
                     events[case["id"]] = rows
                     timing.setdefault(case["id"], {})["stream_ms"] = elapsed
+                compare = request_compare(client, fixture)
         finally:
             process.terminate()
             try:
@@ -592,6 +692,7 @@ def baseline_phase(fixture, db_path, source):
         "stream": stream,
         "events": events,
         "timing": timing,
+        "compare": compare,
         "startup_and_run_s": round(time.perf_counter() - started, 2),
         "log_tail": logfile.read_text(encoding="utf-8", errors="replace")[-2000:],
     }
@@ -617,6 +718,9 @@ def baseline_attempt_probe(fixture, db_path, source):
             "        assert c.post('/api/qa', json=b).status_code == 200",
             "        with c.stream('POST', '/api/qa/stream', json=b) as r:",
             "            r.read()",
+            "    for b in bodies:",
+            "        c.post('/api/qa/compare', json=b)",
+            "        c.post('/api/qa/compare?expanded=true', json=b)",
             "report = gateway.transport.report()",
             "print(json.dumps({'attempts': sum(int((v or {}).get('attempts', 0)) for v in report['providers'].values()), 'providers': report['providers']}))",
         ]
@@ -1509,6 +1613,7 @@ def main(argv=None):
             phases = {"baseline": baseline, "candidate_off": off, "candidate_on": on}
             report["paired"] = {
                 "cases": validate_paired(fixture, phases, checks),
+                "compare": validate_compare(fixture, phases, checks),
                 "baseline_health": baseline["health"],
                 "baseline_startup_and_run_s": baseline["startup_and_run_s"],
                 "clean_archive": archive_info,
