@@ -253,13 +253,13 @@ def isolated_graph(articles, scope):
                 close_error = exc
         if primary is not None:
             for stage, err in (("cleanup", cleanup_error), ("close", close_error)):
-                if err is not None and hasattr(primary, "add_note"):
+                if err is not None:
                     primary.add_note(
                         f"isolated_graph {stage} failed for scope {scope}: "
                         f"{type(err).__name__}: {err}"
                     )
         elif cleanup_error is not None:
-            if close_error is not None and hasattr(cleanup_error, "add_note"):
+            if close_error is not None:
                 cleanup_error.add_note(
                     f"isolated_graph close failed for scope {scope}: "
                     f"{type(close_error).__name__}: {close_error}"
