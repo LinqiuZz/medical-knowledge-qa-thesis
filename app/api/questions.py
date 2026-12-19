@@ -1,4 +1,7 @@
 import json
+from contextvars import copy_context
+
+import anyio
 import re
 from contextlib import nullcontext
 
@@ -13,6 +16,16 @@ from ..recall import Recall
 from ..workflow import answer
 
 router = APIRouter()
+
+
+class _EventStream(StreamingResponse):
+    async def stream_response(self, send):
+        try:
+            await super().stream_response(send)
+        finally:
+            # A disconnect can occur during ASGI send, outside the iterator.
+            with anyio.CancelScope(shield=True):
+                await self.body_iterator.aclose()
 
 
 def _choose_topic(q, choices):
@@ -52,17 +65,22 @@ def _with_ledger(events, ledger, *, binding=None):
         yield from events
         return
     iterator = iter(events)
-    while True:
-        with model_budget.ledger_scope(ledger):
-            try:
-                if binding:
-                    with ledger.bind(**binding):
+    try:
+        while True:
+            with model_budget.ledger_scope(ledger):
+                try:
+                    if binding:
+                        with ledger.bind(**binding):
+                            event = next(iterator)
+                    else:
                         event = next(iterator)
-                else:
-                    event = next(iterator)
-            except StopIteration:
-                return
-        yield event
+                except StopIteration:
+                    return
+            yield event
+    finally:
+        if close := getattr(iterator, "close", None):
+            with model_budget.ledger_scope(ledger):
+                close()
 
 
 def _events(q, graph, actor, choices, trace_metadata=None):
@@ -80,12 +98,11 @@ def _events(q, graph, actor, choices, trace_metadata=None):
             with identity:
                 result = answer(q, Recall(graph), observer=span)
         try:
-            for event in _with_ledger(
+            yield from _with_ledger(
                 lingshu.generate(q, result),
                 ledger,
                 binding={"user": actor.name if actor else None},
-            ):
-                yield event
+            )
         finally:
             if ledger is not None:
                 result.setdefault("trace", {})["model_budget"] = ledger.snapshot()
@@ -116,11 +133,16 @@ def stream(q: Question, request: Request, actor: auth.OptionalActor):
     def encode(event):
         return "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
 
-    def send():
+    async def send():
+        # All next/close calls enter the same Context, even on different workers.
+        ctx = copy_context()
+        events = _events(q, request.app.state.graph, actor, choices, trace_metadata)
+        end = object()
         try:
-            for event in _events(
-                q, request.app.state.graph, actor, choices, trace_metadata
-            ):
+            while True:
+                event = await anyio.to_thread.run_sync(ctx.run, next, events, end)
+                if event is end:
+                    return
                 yield encode(event)
         except HTTPException as exc:
             yield encode(
@@ -135,12 +157,16 @@ def stream(q: Question, request: Request, actor: auth.OptionalActor):
                     ),
                 }
             )
-        except (OSError, RuntimeError, ValueError):
+        except Exception:  # headers already sent; never expose provider/DB details
             yield encode(
                 {"type": "error", "status": 500, "detail": "问答处理失败，请重试。"}
             )
 
-    return StreamingResponse(
+        finally:
+            with anyio.CancelScope(shield=True):
+                await anyio.to_thread.run_sync(ctx.run, events.close)
+
+    return _EventStream(
         send(),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
