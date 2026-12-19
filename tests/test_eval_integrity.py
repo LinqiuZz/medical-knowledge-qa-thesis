@@ -451,9 +451,10 @@ def test_repo_audit_reproducibility_and_readonly_historical_guard():
     directories must be protected from overwrite.
     """
 
-    committed_audit_path = ROOT / "benchmarks/results/eval-integrity-20261218/audit.json"
-    committed_manifest_path = ROOT / "benchmarks/manifests/eval_manifests.json"
-    committed_report_path = ROOT / "benchmarks/results/eval-integrity-20261218/report.md"
+    receipt = ROOT / "benchmarks/results/eval-integrity-20261219-retest"
+    committed_audit_path = receipt / "audit.json"
+    committed_manifest_path = receipt / "eval_manifests.json"
+    committed_report_path = receipt / "report.md"
 
     assert committed_audit_path.is_file()
     assert committed_manifest_path.is_file()
@@ -461,6 +462,16 @@ def test_repo_audit_reproducibility_and_readonly_historical_guard():
 
     recomputed_audit = ei.build_repo_audit(ROOT)
     committed_audit = json.loads(committed_audit_path.read_text("utf-8"))
+    provenance = committed_audit.pop("provenance")
+    assert len(provenance["commit"]) == 40
+    assert provenance["executor"] == "Codex"
+    assert provenance["worktree_clean"] is False
+    import gzip
+    import hashlib
+
+    patch = gzip.decompress((receipt / "source.patch.gz").read_bytes())
+    assert provenance["source_patch_sha256"] == hashlib.sha256(patch).hexdigest()
+    assert provenance["manifest_link"] == "eval_manifests.json"
     assert recomputed_audit == committed_audit
 
     recomputed_manifests = ei.build_manifests(ROOT, recomputed_audit)
@@ -747,8 +758,8 @@ def test_readonly_historical_guard_blocks_all_output_paths_and_traversal(tmp_pat
             ROOT / "benchmarks/results/cardio/report.md", root=ROOT
         )
     allowed = ei.assert_not_protected_historical_path(
-        tmp_path / "benchmarks/results/eval-integrity-20261218/audit.json", root=ROOT
+        tmp_path / "benchmarks/results/eval-integrity-future/audit.json", root=ROOT
     )
     assert allowed == (
-        tmp_path / "benchmarks/results/eval-integrity-20261218/audit.json"
+        tmp_path / "benchmarks/results/eval-integrity-future/audit.json"
     ).resolve()

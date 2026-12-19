@@ -236,6 +236,29 @@ def test_reference_none_cannot_be_silently_reconstructed():
     assert "unrecoverable_reference_none_confidence" in exc_info.value.reasons
 
 
+@pytest.mark.parametrize(
+    ("question", "texts"),
+    [
+        ("ＱＴ间期是什么？", ["QT间期是什么"]),
+        ("ＱＴ间期是什么？ＰＲ间期是什么？", ["QT间期是什么", "PR间期是什么"]),
+    ],
+)
+def test_recovers_normalized_runtime_units_and_rejects_a_hash_mismatch(question, texts):
+    catalogue = {
+        key: {"name": f"{key}间期", "aliases": [f"{key}间期"], "kind": "间期"}
+        for key in ("QT", "PR")
+    }
+    row = {"id": "synthetic", "local": [{"text_hash": e2.digest(text)} for text in texts]}
+    case = {"id": row["id"], "question": question}
+    assert e2._extract_runtime_unit_texts(
+        row, public_case=case, runtime_catalogue=catalogue
+    ) == (texts, question, [])
+    row["local"][0]["text_hash"] = e2.digest("过期文本")
+    assert e2._extract_runtime_unit_texts(
+        row, public_case=case, runtime_catalogue=catalogue
+    ) == (None, question, ["unit_text_hash_mismatch"])
+
+
 def test_missing_runtime_text_or_evidence_marked_not_replayable_never_reads_gold():
     row, gold = one_unit_case()
     legacy_row = deepcopy(row)

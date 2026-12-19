@@ -18,6 +18,8 @@
 
 [#38 实验可信度审计、训练/留出交集与纠偏报告（2026-12-18）](results/eval-integrity-20261218/report.md) · [评测清单与分组留出预注册](manifests/eval_manifests.json)。旧结果只读保留；报告给出各任务训练与评测交集、未核验项及历史分数的适用边界。
 
+[#38 修复后复测（2026-12-19）](results/eval-integrity-20261219-retest/report.md) 记录审计基线、补丁、执行时间、环境和数据清单。JEV 本机错题开发子集使用非金标题面与原 SQLite 发布快照恢复了 74/74 条运行文本，哈希全部匹配，仍禁止用该子集声称全量净收益或切换默认策略。只有获准使用私有输入的维护者可运行 `benchmarks.jev_calibration_e2`，传入 `--questions`、`--questions-key` 与 `--runtime-db`，评分进程另取 `--gold` 和 `--gold-key`。
+
 ## 工作台验收
 
 [12 月 14 日七模块验收、逐题记录及复跑方法](results/seven-modules/report.md)。用 `--audit` 选择审查回归，用 `--modules` 选择模块补充回归，用 `--challenge` 选择修复完成后新编的十题。三者互斥，省略时使用原十四题。评分会检查可见正文、逐子问状态、直接出处以及复合回答是否遗漏子项。缺失子问按整题不通过计，无法对齐的缺证项另记 unscored_gaps。

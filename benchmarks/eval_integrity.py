@@ -16,18 +16,24 @@ Key guarantees:
 Reproducible CLI command (writes only to a NEW directory; historical result
 directories are strictly read-only):
 
-    python -m benchmarks.eval_integrity --out benchmarks/results/eval-integrity-20261218 --manifest-out benchmarks/manifests/eval_manifests.json
+    python -m benchmarks.eval_integrity --out runtime/eval-integrity --executor EXECUTOR
 """
 
 from __future__ import annotations
 
 import argparse
 import ast
+import gzip
 import hashlib
 import json
+import os
+import platform
 import random
 import re
+import subprocess
+import sys
 import unicodedata
+from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
@@ -46,17 +52,17 @@ ISOLATION_DIMENSIONS = (
 )
 
 DEFAULT_TEMPLATE_SIMILARITY = 0.80
-DEFAULT_OUT = Path("benchmarks/results/eval-integrity-20261218")
-DEFAULT_MANIFEST_OUT = Path("benchmarks/manifests/eval_manifests.json")
+DEFAULT_OUT = Path("runtime/eval-integrity")
 
 REPRODUCIBLE_COMMANDS = [
-    "python -m benchmarks.eval_integrity --out benchmarks/results/eval-integrity-20261218 --manifest-out benchmarks/manifests/eval_manifests.json",
+    "python -m benchmarks.eval_integrity --out runtime/eval-integrity --executor EXECUTOR",
     "python -m pytest -q -rs tests/test_eval_integrity.py tests/test_jev_calibration_e2.py tests/test_jev_calibration.py",
 ]
 
 # Legacy historical directories that must NEVER be overwritten by this tool.
 READONLY_HISTORICAL_RESULTS = frozenset(
     {
+        "eval-integrity-20261218",
         "jev-calibration-20261218",
         "e2-r2-20261218",
         "e2-rescue-20261217",
@@ -1650,12 +1656,28 @@ def render_correction_report(audit: dict[str, Any], manifests: dict[str, Any]) -
     j = audit["tasks"]["jev_calibration"]
     l = audit["tasks"]["lora_qa"]
 
+    provenance = audit.get("provenance")
+    run_lines = []
+    if provenance:
+        commit = provenance["commit"]
+        run_lines = [
+            f"- 执行时间（UTC）及执行人：{provenance['executed_at_utc']}，{provenance['executor']}",
+            f"- 代码基线：[{commit[:12]}](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/commit/{commit})，工作树干净：`{provenance['worktree_clean']}`。",
+            f"- 环境：Python {provenance['python']} · {provenance['platform']} · 标准库（Unicode {provenance['unicode_database']}）。",
+            f"- 执行命令：`{provenance['command']}`",
+        ]
+        if provenance["source_patch_sha256"]:
+            run_lines.append(f"- [实测源码补丁压缩包](source.patch.gz)，解压后 SHA-256：`{provenance['source_patch_sha256']}`")
+        if provenance["manifest_link"]:
+            run_lines.append(f"- 本次输出的[数据清单及留出预注册]({provenance['manifest_link']})。")
     lines = [
+        "# #38 实验可信度审计与纠偏报告（修复后复测）" if provenance else
         "# #38 实验可信度审计与纠偏报告（只读留档，不改历史文件）",
         "",
         f"- 日期：{audit['as_of']}",
         f"- 脚本版本：`{audit['script_version']}`（`benchmarks/eval_integrity.py` SHA-256: `{audit['script_sha256'][:16]}...`）",
         f"- 预注册隔离维度：`{', '.join(audit['isolation_dimensions'])}`（近重复模板阈值 `{audit['template_similarity_threshold']:.2f}`）",
+        *run_lines,
         "- 历史文件策略：所有旧 `benchmarks/results/*` 文件保持只读不变，本报告另存独立目录。",
         "",
         "## 1. 四任务训练/测试交集与核验状态总览",
@@ -1834,7 +1856,10 @@ def _assert_not_historical_output(
 def write_audit_outputs(
     root: Path | str = Path("."),
     out_dir: Path | str = DEFAULT_OUT,
-    manifest_out: Path | str | None = DEFAULT_MANIFEST_OUT,
+    manifest_out: Path | str | None = None,
+    *,
+    executor: str | None = None,
+    command: str | None = None,
 ) -> dict[str, Any]:
     root_path = Path(root).resolve()
 
@@ -1853,11 +1878,48 @@ def write_audit_outputs(
         else None
     )
 
+    source_path = out_path / "source.patch.gz"
+    for target in (audit_path, report_path, manifest_path, source_path):
+        if target is not None and (target.exists() or target.is_symlink()):
+            raise FileExistsError(f"refusing to overwrite existing audit output: {target}")
+
+    def git(*args: str) -> bytes:
+        return subprocess.check_output(["git", "-C", str(root_path), *args])
+
+    commit = git("rev-parse", "HEAD").decode("ascii").strip()
+    status = git("status", "--porcelain")
+    source_patch = git("diff", "--binary", "HEAD") if status else b""
     audit = build_repo_audit(root_path)
     manifests = build_manifests(root_path, audit)
+    audit["provenance"] = {
+        "commit": commit,
+        "worktree_clean": not status,
+        "untracked_count": sum(line.startswith(b"?? ") for line in status.splitlines()),
+        "source_patch_sha256": hashlib.sha256(source_patch).hexdigest() if source_patch else None,
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "dependencies": "python_standard_library_only",
+        "unicode_database": unicodedata.unidata_version,
+        "executed_at_utc": datetime.now(timezone.utc).isoformat(),
+        "executor": executor or "unrecorded",
+        "command": command or "benchmarks.eval_integrity.write_audit_outputs",
+        "manifest_link": (
+            Path(os.path.relpath(manifest_path, out_path)).as_posix()
+            if manifest_path and manifest_path.anchor == out_path.anchor else None
+        ),
+        "configuration": {
+            "schema": SCHEMA,
+            "template_similarity_threshold": DEFAULT_TEMPLATE_SIMILARITY,
+            "isolation_dimensions": list(ISOLATION_DIMENSIONS),
+            "lora_dataset_reconstruction_seed": 42,
+            "external_model_calls": False,
+        },
+    }
     report_md = render_correction_report(audit, manifests)
 
     out_path.mkdir(parents=True, exist_ok=True)
+    if source_patch:
+        source_path.write_bytes(gzip.compress(source_patch, mtime=0))
     audit_path.write_text(
         json.dumps(audit, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
         encoding="utf-8",
@@ -1884,9 +1946,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", default=".")
     parser.add_argument("--out", default=str(DEFAULT_OUT))
-    parser.add_argument("--manifest-out", default=str(DEFAULT_MANIFEST_OUT))
+    parser.add_argument("--manifest-out")
+    parser.add_argument("--executor", required=True, help="Operator identity to record in the audit")
     args = parser.parse_args(argv)
-    info = write_audit_outputs(args.root, args.out, args.manifest_out)
+    arguments = sys.argv[1:] if argv is None else argv
+    info = write_audit_outputs(
+        args.root, args.out, args.manifest_out or str(Path(args.out) / "eval_manifests.json"),
+        executor=args.executor,
+        command=subprocess.list2cmdline(["python", "-m", "benchmarks.eval_integrity", *arguments]),
+    )
     print(json.dumps(info, ensure_ascii=False, indent=2))
     return 0
 

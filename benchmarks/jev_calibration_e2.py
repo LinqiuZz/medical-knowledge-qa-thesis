@@ -35,6 +35,7 @@ import json
 import subprocess
 import sys
 from collections import Counter
+from contextlib import closing
 from copy import deepcopy
 from pathlib import Path
 
@@ -145,6 +146,10 @@ def load_gold(
     path: Path | str = DEFAULT_GOLD, key_path: Path | str = DEFAULT_KEY
 ) -> list[dict]:
     """Decrypt the local GoldCase JSONL in memory; never write plaintext."""
+    return _load_sealed_rows(path, key_path)
+
+
+def _load_sealed_rows(path: Path | str, key_path: Path | str) -> list[dict]:
 
     from cryptography.fernet import Fernet
 
@@ -156,7 +161,7 @@ def load_gold(
         if line.strip()
     ]
     if not rows:
-        raise ValueError("empty gold file")
+        raise ValueError("empty sealed JSONL file")
     return rows
 
 
@@ -176,6 +181,7 @@ def _extract_runtime_unit_texts(
     *,
     public_case: dict | None = None,
     unit_texts: list[str] | None = None,
+    runtime_catalogue=None,
 ) -> tuple[list[str] | None, str | None, list[str]]:
     """Recover non-gold runtime subquestion texts, verifying against text_hash.
 
@@ -211,20 +217,17 @@ def _extract_runtime_unit_texts(
                 break
         if embedded and len(embedded) == len(local):
             candidates = embedded
-        elif raw_question is not None:
-            if len(local) == 1:
-                candidates = [raw_question]
-            else:
-                # Try deterministic non-gold splitting of raw_question when local
-                # recorded only text_hash for multi-unit rows.
-                try:
-                    from app.planning import split_subquestions
+        elif raw_question is not None and runtime_catalogue is not None:
+            from app import compound, entity_roles
 
-                    split_units = list(split_subquestions(raw_question))
-                except Exception:  # noqa: BLE001
-                    split_units = []
-                if len(split_units) == len(local):
-                    candidates = split_units
+            if any(not unit.get("text_hash") for unit in local):
+                return None, raw_question, ["missing_runtime_unit_text_hash"]
+            normalized = entity_roles.normalize(raw_question, runtime_catalogue)
+            candidates = compound.split_question(normalized, runtime_catalogue)
+            if len(candidates) != len(local):
+                return None, raw_question, ["runtime_unit_text_count_mismatch"]
+        elif raw_question is not None and len(local) == 1:
+            candidates = [raw_question]
 
     if candidates is None:
         return None, raw_question, ["missing_runtime_unit_text"]
@@ -321,6 +324,7 @@ def build_planning_input(
     *,
     public_case: dict | None = None,
     unit_texts: list[str] | None = None,
+    runtime_catalogue=None,
 ) -> dict:
     """Construct gold-free planning/replay input from runtime artefacts only.
 
@@ -359,7 +363,7 @@ def build_planning_input(
 
     reasons: list[str] = []
     texts, raw_question, text_reasons = _extract_runtime_unit_texts(
-        row, public_case=public_case, unit_texts=unit_texts
+        row, public_case=public_case, unit_texts=unit_texts, runtime_catalogue=runtime_catalogue
     )
     reasons.extend(text_reasons)
 
@@ -500,6 +504,7 @@ def prepare_replay_batch(
     *,
     public_cases: list[dict] | None = None,
     unit_texts_by_id: dict[str, list[str]] | None = None,
+    runtime_catalogue=None,
 ) -> dict:
     """Build gold-free replay inputs; collect unreconstructible rows explicitly."""
 
@@ -522,6 +527,7 @@ def prepare_replay_batch(
                 row,
                 public_case=public_by_id.get(rid) if public_by_id is not None else None,
                 unit_texts=(unit_texts_by_id or {}).get(rid),
+                runtime_catalogue=runtime_catalogue,
             )
             replayable.append(item)
         except NotReplayable as exc:
@@ -1311,6 +1317,7 @@ def run_experiment(
     *,
     public_cases: list[dict] | None = None,
     unit_texts_by_id: dict[str, list[str]] | None = None,
+    runtime_catalogue=None,
     role: float = DEFAULT_CANDIDATE["role"],
     clarify: float = DEFAULT_CANDIDATE["clarify"],
     antecedent: float = DEFAULT_CANDIDATE["antecedent"],
@@ -1329,7 +1336,8 @@ def run_experiment(
 
     rows = load_rescue(rescue_path)
     batch = prepare_replay_batch(
-        rows, public_cases=public_cases, unit_texts_by_id=unit_texts_by_id
+        rows, public_cases=public_cases, unit_texts_by_id=unit_texts_by_id,
+        runtime_catalogue=runtime_catalogue,
     )
     candidate = cal.candidate_policy(
         role=role,
@@ -1370,6 +1378,9 @@ def main(argv=None) -> int:
     parser.add_argument("--rescue", default=str(DEFAULT_RESCUE))
     parser.add_argument("--gold", default=str(DEFAULT_GOLD))
     parser.add_argument("--gold-key", default=str(DEFAULT_KEY))
+    parser.add_argument("--questions", type=Path, help="Sealed non-gold question JSONL")
+    parser.add_argument("--questions-key", type=Path, help="Key for the question JSONL")
+    parser.add_argument("--runtime-db", type=Path, help="Published SQLite snapshot used by the original run")
     parser.add_argument("--audit", default=str(DEFAULT_AUDIT))
     parser.add_argument("--out", default=str(DEFAULT_OUT))
     parser.add_argument("--role", type=float, default=DEFAULT_CANDIDATE["role"])
@@ -1396,11 +1407,31 @@ def main(argv=None) -> int:
     summary_path = assert_not_protected_historical_path(out / "summary.json")
     report_path = assert_not_protected_historical_path(out / "report.md")
 
+    recovery = (args.questions, args.questions_key, args.runtime_db)
+    if any(recovery) and not all(recovery):
+        parser.error("--questions, --questions-key and --runtime-db must be supplied together")
+    if args.questions and {args.questions.resolve(), args.questions_key.resolve()} & {
+        Path(args.gold).resolve(), Path(args.gold_key).resolve()
+    }:
+        parser.error("the question file and key must be separate from gold inputs")
+    public_cases = None
+    runtime_catalogue = None
+    if args.questions:
+        import sqlite3
+        from app import store
+
+        public_cases = _load_sealed_rows(args.questions, args.questions_key)
+        with closing(sqlite3.connect(args.runtime_db.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            db.row_factory = sqlite3.Row
+            runtime_catalogue = store.catalogue(store.published(db))
+
     summary = run_experiment(
         args.rescue,
         args.gold,
         args.gold_key,
         args.audit,
+        public_cases=public_cases,
+        runtime_catalogue=runtime_catalogue,
         role=args.role,
         clarify=args.clarify,
         antecedent=args.antecedent,
