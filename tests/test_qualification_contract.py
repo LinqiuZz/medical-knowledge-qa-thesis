@@ -765,6 +765,27 @@ def test_numeric_ranges_thousands_and_signed_values_agree_with_subquestion_revie
     assert agg["status"] == ("answered" if expected_eligible else "insufficient")
 
 
+@pytest.mark.parametrize("raw,value,eligible", [
+    ("5mg -7mg", "7mg", False),
+    ("5mg -7mg", "-7mg", True),
+    ("5mg　−7mg", "-7mg", True),
+])
+def test_separate_signed_values_preserve_sign_in_both_checks(raw, value, eligible):
+    from app import subquestion_review as sr
+
+    text = f"甲酶有{raw}个亚基。"
+    verdict, _ = reason_of(text, Constraint(predicate="有", value=value))
+    assert verdict.eligible is eligible
+    assert (verdict.reason == "supported") is eligible
+    part = {
+        "id": "s1", "question": "甲酶有多少亚基？", "target_entities": ["A"],
+        "candidates": [{"id": "p1", "summary": text, "entities": ["A"], "revision": "r1"}],
+        "claims": [{"text": f"甲酶有{value}个亚基。", "citations": ["p1"]}],
+    }
+    result = sr.aggregate([part], citation_budget=4)
+    assert result["status"] == ("answered" if eligible else "insufficient")
+
+
 def test_ordinary_ascii_comma_still_splits_clauses_without_splitting_thousands():
     text = "甲酶有1,000个亚基,乙酶有2个亚基。"
     supported, _ = reason_of(text, Constraint(predicate="有", value="1000"))

@@ -14,77 +14,44 @@
     },
     "deliveries": {
       "path": "benchmarks/fixtures/architecture_ablation/deliveries.json",
-      "bytes": 8121,
-      "sha256": "3f417b260acc9ccff42eb10c0b71ee5863f6a897cd3ca9102ca051da985d9a98",
-      "summary_digest": "c5d46d5b94301fe501de83d4871884ed89179e8f591db32c4d8edbd06807374b"
+      "bytes": 6225,
+      "sha256": "19f545fbe547a1facdba5ed4a8671b1519cffa563a0fd337529ec703dd04e44b",
+      "summary_digest": "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa"
     }
   },
   "artifacts": {
     "ablation-report.json": {
-      "bytes": 5423,
-      "sha256": "a14e49317fa9c5e667f10c2a13b55ea0a0ba571f8dbf1916e41b7ffc03ef5fad",
+      "bytes": 5679,
+      "sha256": "e074ab6336d57a391074b0b52616e1fb223c374235dae9438074f5c9e18cc899",
       "report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7"
     },
     "delivery-summary.json": {
-      "bytes": 7895,
-      "sha256": "47fb2d63c50c0389fb4ec28de1254ffe0033acf1d6419f5756d5b693fa0bfa53",
-      "summary_digest": "c5d46d5b94301fe501de83d4871884ed89179e8f591db32c4d8edbd06807374b"
+      "bytes": 6232,
+      "sha256": "1e45834568af59068d50c2bd50a3d6d68d537032a5e8ee596319d572ed4f85b0",
+      "summary_digest": "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa"
     },
     "timings.json": {
-      "bytes": 1619,
-      "sha256": "8238598bcaa2c35bd5d6df59ba37922101ed843aa05aa35702ab6a78e28f093a"
+      "bytes": 1681,
+      "sha256": "df622751263e0bd8ee2af1473e31ed60a926882347adeda989ffc1343b8d2384"
     },
     "report.md": {
-      "bytes": 15123,
-      "sha256": "d03347db15e108c186258c45741f1dbfc46e0854201f3dcc89286d3addb1f2f3"
+      "bytes": 6900,
+      "sha256": "e8298e456995bcd83049f3b2d1124149faa53b13a81772826c7e44dce354bbe3"
     }
   },
   "supersedes": {
     "stale_delivery_summary_digest": "f33f6ac7ec9d0271992a87d9f202ff7ca44cb8efee4f280d9489f7c16f515f36",
-    "reason": "previous delivery summary described Round 2 status; refreshed after Round 8 shadow/ledger/snapshot/API deliverables",
-    "round9_delivery_summary_digest": "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa",
-    "round13_reason": "Round 11 #8 qualification replay made the Round 9 #8 delivery text stale; only delivery summary/report.md/provenance refreshed.",
-    "round15_delivery_summary_digest": "4a06ec75154fb7a6d215d1906e8d78790837e5d883a12417734a4b613105f214",
-    "round18_reason": "Round 18 only refreshed #11 delivery test count 70→79 after the signed-number hard-limit regression; sealed ablation report unchanged.",
-    "round18_delivery_summary_digest": "586770eb5c79b81998a5d20c45eb6953cbd41fae17e5ad9cb51bb9b7cfb65978",
-    "round19_reason": "Round 19 only refreshed #11 delivery path-support hard-limit gate and test count 79→82; sealed ablation report unchanged.",
-    "round19_delivery_summary_digest": "c98129c79791d4ab19a1e87ad89340828f2534ddecc5c988f5fb9832f4d64fe5",
-    "round20_reason": "Round 20 strengthened #8 offline gate with absolute gold false-positive/false-negative blockers and refreshed #8 replay report digest (5ce85acd…→9facd79a…) plus tests 78→80; sealed ablation report unchanged.",
-    "round23_reason": "Round 23 adds the #11 duplicate-candidate-id hard-limit gate and raises #11 tests 82→84; refreshed in Round 24 after the missing delivery refresh was found. Round 24 also fixes #14 safety scoring for uncited claims without changing the sealed ablation report.",
-    "round23_delivery_summary_digest": "1df4275e2ef8616d3648c3f2dd56da933705e794c118fe48e26d84da6f6fc984",
-    "round24_delivery_summary_digest": "44b12fe70f5c483495ab4b4b2b1c9bece6afa6a5699d992ffae7d95d23940871",
-    "round26_reason": "Round 26 adds the #11 missing-revision active_ids hard-limit gate and raises #11 delivery tests 84→86; sealed ablation report unchanged.",
-    "round26_delivery_summary_digest": "85fa676fa6cfcd25705b3f42b0de8da97f2c01269909a53bb99f543795fdad84",
-    "round27_reason": "Round 27 fixes #8 quantity_conflict being skipped when local is semantic_uncertain; #8 delivery tests 87→90 and delivery text now also records Round25 negation-scope fix; sealed ablation report unchanged.",
-    "round27_delivery_summary_digest": "dced8299b00bb0c59357840d044fd9b757489e7fe7c67de3782759e39156d2fa",
-    "round29_reason": "Round 29 fixes #9 buffered gateway.post recording success after the total deadline; #9 delivery tests 37→39 and text now records the post-response JSON deadline check; sealed ablation report unchanged.",
-    "round29_delivery_summary_digest": "c61ce16aeb5c630c1c2cc4fe524b25221fb32ca6a8861709b803dd47672b4056",
-    "round30_reason": "Round 30 makes #9 invalid numeric max-attempts/deadline and invalid traffic env values fail closed instead of silently disabling limits or coercing to online; #9 delivery tests 39→44; sealed ablation report unchanged.",
-    "round30_delivery_summary_digest": "71ad7a9464b168b69b8771a261fd6ded209978d57a1ef023ad28024d2e4fde2c",
-    "round31_reason": "Round 31 fixes #10 malformed extra answer-key prefixes crashing decode_receipt instead of invalid_structure fallback, #12 semantic production fusion mislabelling vector-only hits as lexical, and #13 duplicate source batch partially publishing first version; #10 tests 56→59, #12 68→69, #13 13→15; sealed ablation report unchanged."
+    "reason": "previous delivery summary described Round 2 status; refreshed after Round 8 shadow/ledger/snapshot/API deliverables"
   },
   "measurement": {
     "python_version": "3.12.7",
     "platform": "Windows-11-10.0.26200-SP0",
     "unit": "ms",
-    "timings_json_sha256": "8238598bcaa2c35bd5d6df59ba37922101ed843aa05aa35702ab6a78e28f093a"
+    "timings_json_sha256": "df622751263e0bd8ee2af1473e31ed60a926882347adeda989ffc1343b8d2384"
   },
   "reproduce": "from benchmarks.architecture_ablation import load_fixture, verify_report; import json; r=json.load(open('benchmarks/results/architecture-ablation-public-20261218/ablation-report.json',encoding='utf-8')); assert verify_report(r, load_fixture()); print(r['report_digest'])",
   "notes": [
     "Timing measurements are single-machine and descriptive, not a performance claim; they are not part of the sealed report digest.",
     "No paid API calls, no independent holdout, no new question text or gold; #14 remains open."
-  ],
-  "repository_state": {
-    "generated_from_code_commit": "511fd045e386eba5cd6d103fc549fe4dbe50f8df",
-    "generated_on_branch": "codex/architecture-upgrade-20261218-round6",
-    "merged_main_commit": "41180af528a327a76cf05a875554093a39d25674",
-    "merged_main_tree": "6211aa3e5c18595cba928c949b4d5d40b0e70a78",
-    "followup_pr": 31,
-    "note": "Report was produced before PR #24 merged; merged main carries the Round 9 report tree. Round 13 only refreshed the delivery summary text/digest and this provenance, not the sealed ablation report."
-  },
-  "hashing": {
-    "encoding": "UTF-8",
-    "normalization": "LF: CRLF is converted to LF before bytes and sha256; digest fields use canonical JSON and do not depend on checkout line endings.",
-    "canonical_artifact_sha256": true
-  }
+  ]
 }

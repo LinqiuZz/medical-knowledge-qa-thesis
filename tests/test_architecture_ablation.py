@@ -970,6 +970,37 @@ def test_committed_round9_report_summary_recompute():
     assert ab.verify_report(report, deepcopy(BASE)) is True
 
     summary = json.loads((results / "delivery-summary.json").read_text(encoding="utf-8"))
+    initial_deliveries = results.parents[2] / "benchmarks/fixtures/architecture_ablation/deliveries.json"
+    assert summary == ab.summarize_deliveries(ab.load_deliveries(initial_deliveries))
+    assert summary["summary_digest"] == "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa"
+
+    timings = json.loads((results / "timings.json").read_text(encoding="utf-8"))
+    assert timings["repetitions"] == 30 and timings["warmup_repetitions"] == 1
+    assert {arm: timings["arms"][arm]["n"] for arm in ab.ARMS} == {arm: 360 for arm in ab.ARMS}
+    assert timings["evaluate_fixture"]["repetitions"] == 20
+    for item in [*timings["arms"].values(), timings["evaluate_fixture"]]:
+        assert 0 <= item["p50_ms"] <= item["p95_ms"] <= item["max_ms"]
+    provenance = json.loads((results / "provenance.json").read_text(encoding="utf-8"))
+    assert provenance["artifacts"]["ablation-report.json"]["report_digest"] == report["report_digest"]
+    assert provenance["artifacts"]["delivery-summary.json"]["summary_digest"] == summary["summary_digest"]
+    # The published Round 9 manifest recorded CRLF for its three outputs
+    # and LF for report.md and the two source fixtures.
+    for name, metadata in provenance["artifacts"].items():
+        payload = (results / name).read_bytes().replace(b"\r\n", b"\n")
+        if name.endswith(".json"):
+            payload = payload.replace(b"\n", b"\r\n")
+        assert metadata["bytes"] == len(payload)
+        assert metadata["sha256"] == hashlib.sha256(payload).hexdigest()
+    for metadata in provenance["inputs"].values():
+        payload = (results.parents[2] / metadata["path"]).read_bytes().replace(b"\r\n", b"\n")
+        assert metadata["bytes"] == len(payload)
+        assert metadata["sha256"] == hashlib.sha256(payload).hexdigest()
+
+
+def test_round31_delivery_replay_has_independent_provenance():
+    root = Path(__file__).resolve().parents[1]
+    results = root / "benchmarks/results/architecture-ablation-delivery-round31-20261218"
+    summary = json.loads((results / "delivery-summary.json").read_text(encoding="utf-8"))
     assert summary == ab.summarize_deliveries(ab.load_deliveries())
     assert summary["summary_digest"] == "c5d46d5b94301fe501de83d4871884ed89179e8f591db32c4d8edbd06807374b"
     assert "qualification_replay.py" in summary["issues"][2]["delivery_version"]
@@ -998,32 +1029,21 @@ def test_committed_round9_report_summary_recompute():
     assert any("手写" in item for item in summary["issues"][2]["remaining_risk"])
     assert [item["issue"] for item in summary["issues"]] == list(range(6, 14))
 
-    timings = json.loads((results / "timings.json").read_text(encoding="utf-8"))
-    assert timings["repetitions"] == 30 and timings["warmup_repetitions"] == 1
-    assert {arm: timings["arms"][arm]["n"] for arm in ab.ARMS} == {arm: 360 for arm in ab.ARMS}
-    assert timings["evaluate_fixture"]["repetitions"] == 20
-    for item in [*timings["arms"].values(), timings["evaluate_fixture"]]:
-        assert 0 <= item["p50_ms"] <= item["p95_ms"] <= item["max_ms"]
     provenance = json.loads((results / "provenance.json").read_text(encoding="utf-8"))
-    assert provenance["artifacts"]["ablation-report.json"]["report_digest"] == report["report_digest"]
-    assert provenance["artifacts"]["delivery-summary.json"]["summary_digest"] == summary["summary_digest"]
-    for name, metadata in provenance["artifacts"].items():
-        payload = (results / name).read_bytes().replace(b"\r\n", b"\n")
+    assert provenance["summary_digest"] == summary["summary_digest"]
+    initial = results.with_name("architecture-ablation-public-20261218")
+    original = json.loads((initial / "provenance.json").read_text(encoding="utf-8"))
+    assert provenance["round9_report_digest"] == original["artifacts"]["ablation-report.json"]["report_digest"]
+    assert provenance["round9_delivery_digest"] == original["artifacts"]["delivery-summary.json"]["summary_digest"]
+    for metadata in (*provenance["inputs"].values(), *provenance["artifacts"].values()):
+        payload = (root / metadata["path"]).read_bytes().replace(b"\r\n", b"\n")
         assert metadata["bytes"] == len(payload)
         assert metadata["sha256"] == hashlib.sha256(payload).hexdigest()
-    for name, metadata in provenance["inputs"].items():
-        payload = (results.parents[2] / metadata["path"]).read_bytes().replace(b"\r\n", b"\n")
-        assert metadata["bytes"] == len(payload)
-        assert metadata["sha256"] == hashlib.sha256(payload).hexdigest()
-    assert provenance["hashing"]["normalization"].startswith("LF")
-    assert provenance["repository_state"]["merged_main_commit"] == "41180af528a327a76cf05a875554093a39d25674"
-    assert provenance["repository_state"]["merged_main_tree"] == "6211aa3e5c18595cba928c949b4d5d40b0e70a78"
-    assert provenance["inputs"]["deliveries"]["summary_digest"] == summary["summary_digest"]
-    assert provenance["supersedes"]["round24_delivery_summary_digest"] == "44b12fe70f5c483495ab4b4b2b1c9bece6afa6a5699d992ffae7d95d23940871"
-    assert provenance["supersedes"]["round26_delivery_summary_digest"] == "85fa676fa6cfcd25705b3f42b0de8da97f2c01269909a53bb99f543795fdad84"
-    assert provenance["supersedes"]["round27_delivery_summary_digest"] == "dced8299b00bb0c59357840d044fd9b757489e7fe7c67de3782759e39156d2fa"
-    assert provenance["supersedes"]["round29_delivery_summary_digest"] == "c61ce16aeb5c630c1c2cc4fe524b25221fb32ca6a8861709b803dd47672b4056"
-    assert provenance["supersedes"]["round30_delivery_summary_digest"] == "71ad7a9464b168b69b8771a261fd6ded209978d57a1ef023ad28024d2e4fde2c"
+    assert provenance["delivery_history"]["round24_delivery_summary_digest"] == "44b12fe70f5c483495ab4b4b2b1c9bece6afa6a5699d992ffae7d95d23940871"
+    assert provenance["delivery_history"]["round26_delivery_summary_digest"] == "85fa676fa6cfcd25705b3f42b0de8da97f2c01269909a53bb99f543795fdad84"
+    assert provenance["delivery_history"]["round27_delivery_summary_digest"] == "dced8299b00bb0c59357840d044fd9b757489e7fe7c67de3782759e39156d2fa"
+    assert provenance["delivery_history"]["round29_delivery_summary_digest"] == "c61ce16aeb5c630c1c2cc4fe524b25221fb32ca6a8861709b803dd47672b4056"
+    assert provenance["delivery_history"]["round30_delivery_summary_digest"] == "71ad7a9464b168b69b8771a261fd6ded209978d57a1ef023ad28024d2e4fde2c"
 
 
 def test_safety_answered_unit_without_claims_blocks_external_calls(fixture):
