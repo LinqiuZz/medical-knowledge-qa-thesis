@@ -12,7 +12,9 @@ Resource governance (issue #34):
 - Lock-protected in-memory committed + in-flight quota ledger eliminating
   TOCTOU races and per-chunk disk scans on the event loop.
 - Lazy TTL enforcement in ``_load_meta`` paired with round-robin batched
-  cleanup and cooperative cancellation during threadpool parsing.
+  cleanup and cooperative cancellation during threadpool parsing.  PDF text
+  extraction runs in a killable child process so a timeout or client disconnect
+  also bounds a single wedged ``pypdf`` call.
 """
 
 from __future__ import annotations
@@ -22,6 +24,9 @@ import math
 import os
 import re
 import shutil
+import subprocess
+import sys
+import tempfile
 import time
 import uuid
 import zipfile
@@ -81,6 +86,9 @@ MAX_IMAGE_EDGE = _env_int("HEARTQA_ATTACHMENT_MAX_IMAGE_EDGE", 12_000)
 PARSE_TIMEOUT_SECONDS = _env_float("HEARTQA_ATTACHMENT_PARSE_TIMEOUT", 15.0)
 MAX_PARSE_CONCURRENCY = _env_int("HEARTQA_ATTACHMENT_PARSE_CONCURRENCY", 4)
 PARSE_WAIT_SECONDS = _env_float("HEARTQA_ATTACHMENT_PARSE_WAIT", 5.0)
+_PDF_WORKER = Path(__file__).with_name("pdf_worker.py")
+_PDF_POLL_SECONDS = 0.02
+_PDF_TERMINATE_GRACE_SECONDS = 0.5
 CHUNK_CHARS = 900
 CHUNK_OVERLAP = 80
 TTL_SECONDS = _env_int("HEARTQA_ATTACHMENT_TTL_SECONDS", 24 * 60 * 60)
@@ -1045,111 +1053,143 @@ def _read_text(path: Path) -> tuple[str, str | None]:
     return text, warning
 
 
+def _pdf_timeout_error() -> HTTPException:
+    return _error(
+        408,
+        "PDF 解析超过时限，已中止处理，请拆分或简化文档后重试。",
+        retryable=True,
+        retry_after=5,
+        code="parse_timeout",
+    )
+
+
+def _pdf_corrupt_error() -> HTTPException:
+    return _error(
+        415,
+        "无法解析该 PDF 文件，请检查文件是否损坏并重新导出后上传。",
+        retryable=False,
+    )
+
+
+def _terminate_pdf_worker(process: subprocess.Popen) -> None:
+    """Stop the isolated parser and wait for it so its file handles are closed."""
+    if process.poll() is None:
+        try:
+            process.terminate()
+        except OSError:
+            pass
+        try:
+            process.wait(timeout=_PDF_TERMINATE_GRACE_SECONDS)
+        except subprocess.TimeoutExpired:
+            try:
+                process.kill()
+            except OSError:
+                pass
+            try:
+                process.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:  # pragma: no cover - OS refused to reap
+                pass
+
+
 def _pdf_blocks(
     path: Path, cancel: Event | None = None
 ) -> tuple[list[tuple[str, str]], str | None]:
-    try:
-        from pypdf import PdfReader
-        from pypdf.errors import PyPdfError
-    except ImportError:  # pragma: no cover - declared in requirements
+    """Extract PDF text in a killable child process.
+
+    ``pypdf`` cannot be interrupted inside a single ``PdfReader`` or
+    ``extract_text`` call, so checking the clock or the cancel event only at page
+    boundaries cannot bound a blocked parse.  A lightweight worker owns the
+    parse; this process enforces the deadline and the client-disconnect event by
+    terminating the worker.  ``_index`` then releases the parse slot and
+    ``save`` removes the temporary directory and ``_INFLIGHT`` reservation.
+    """
+    if cancel is not None and cancel.is_set():
+        raise _UploadCancelled()
+    if not _PDF_WORKER.is_file():  # pragma: no cover - packaging guard
         return [], "PDF 解析组件不可用，未建立文字索引。"
     started = time.monotonic()
-    try:
-        with path.open("rb") as fp:
-            reader = PdfReader(fp)
-            if reader.is_encrypted:
-                try:
-                    decrypted = reader.decrypt("")
-                except (
-                    ValueError,
-                    TypeError,
-                    RuntimeError,
-                    PyPdfError,
-                    NotImplementedError,
-                ):
-                    decrypted = False
-                if not decrypted:
-                    raise _error(
-                        415,
-                        "PDF 已加密，请解除密码保护后重新上传。",
-                        retryable=False,
-                        code="pdf_encrypted",
-                    )
-            blocks: list[tuple[str, str]] = []
-            total = 0
-            truncated = False
-            timed_out = False
-            for number, page in enumerate(reader.pages, 1):
-                if cancel is not None and cancel.is_set():
-                    raise _UploadCancelled()
-                if (time.monotonic() - started) > PARSE_TIMEOUT_SECONDS:
-                    timed_out = True
-                    break
-                if number > MAX_PDF_PAGES:
-                    truncated = True
-                    break
-                try:
-                    text = _clean_text(page.extract_text() or "")
-                except (
-                    PyPdfError,
-                    ValueError,
-                    TypeError,
-                    KeyError,
-                    AttributeError,
-                    OverflowError,
-                    IndexError,
-                    RecursionError,
-                ):
-                    text = ""
-                if cancel is not None and cancel.is_set():
-                    raise _UploadCancelled()
-                if (time.monotonic() - started) > PARSE_TIMEOUT_SECONDS:
-                    timed_out = True
-                    break
-                if not text:
-                    continue
-                if total >= MAX_INDEX_CHARS:
-                    truncated = True
-                    break
-                if total + len(text) > MAX_INDEX_CHARS:
-                    text = text[: MAX_INDEX_CHARS - total]
-                    truncated = True
-                if text:
-                    blocks.append((f"第 {number} 页", text))
-                    total += len(text)
-            if not timed_out and (time.monotonic() - started) > PARSE_TIMEOUT_SECONDS:
-                timed_out = True
-        if timed_out:
-            raise _error(
-                408,
-                "PDF 解析超过时限，已中止处理，请拆分或简化文档后重试。",
-                retryable=True,
-                retry_after=5,
-                code="parse_timeout",
-            )
-        return blocks, (
-            f"只索引了前 {MAX_PDF_PAGES} 页或前 {MAX_INDEX_CHARS} 个字符。"
-            if truncated
-            else None
+    timeout = max(0.01, float(PARSE_TIMEOUT_SECONDS))
+    with tempfile.TemporaryDirectory(prefix="heartqa-pdf-") as scratch:
+        scratch_path = Path(scratch)
+        request_path = scratch_path / "request.json"
+        result_path = scratch_path / "result.json"
+        request_path.write_text(
+            json.dumps(
+                {
+                    "source": str(path),
+                    "timeout": timeout,
+                    "max_pages": max(1, int(MAX_PDF_PAGES)),
+                    "max_chars": max(1, int(MAX_INDEX_CHARS)),
+                }
+            ),
+            "utf-8",
         )
-    except (HTTPException, _UploadCancelled):
-        raise
-    except (
-        PyPdfError,
-        ValueError,
-        TypeError,
-        KeyError,
-        AttributeError,
-        OverflowError,
-        IndexError,
-        RecursionError,
-        OSError,
-    ):
-        raise _error(
-            415,
-            "无法解析该 PDF 文件，请检查文件是否损坏并重新导出后上传。",
-            retryable=False,
-        ) from None
+        try:
+            process = subprocess.Popen(
+                [sys.executable, str(_PDF_WORKER), str(request_path), str(result_path)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except OSError:
+            raise _pdf_corrupt_error() from None
+        timed_out = False
+        cancelled = False
+        try:
+            while True:
+                if cancel is not None and cancel.is_set():
+                    cancelled = True
+                    break
+                remaining = timeout - (time.monotonic() - started)
+                if remaining <= 0:
+                    timed_out = True
+                    break
+                try:
+                    process.wait(timeout=min(_PDF_POLL_SECONDS, remaining))
+                except subprocess.TimeoutExpired:
+                    continue
+                break
+        finally:
+            _terminate_pdf_worker(process)
+        if cancelled:
+            raise _UploadCancelled()
+        if timed_out:
+            raise _pdf_timeout_error()
+        if process.returncode != 0:
+            raise _pdf_corrupt_error()
+        try:
+            result = json.loads(result_path.read_text("utf-8"))
+        except (OSError, ValueError, TypeError):
+            result = None
+        if not isinstance(result, dict):
+            raise _pdf_corrupt_error()
+        if result.get("ok"):
+            raw_blocks = result.get("blocks")
+            blocks: list[tuple[str, str]] = []
+            if isinstance(raw_blocks, list):
+                for item in raw_blocks:
+                    if (
+                        isinstance(item, (list, tuple))
+                        and len(item) == 2
+                        and isinstance(item[0], str)
+                        and isinstance(item[1], str)
+                        and item[1]
+                    ):
+                        blocks.append((item[0], item[1]))
+            warning = result.get("warning")
+            return blocks, warning if isinstance(warning, str) else None
+        error = result.get("error")
+        if error == "parse_timeout":
+            raise _pdf_timeout_error()
+        if error == "pdf_encrypted":
+            raise _error(
+                415,
+                "PDF 已加密，请解除密码保护后重新上传。",
+                retryable=False,
+                code="pdf_encrypted",
+            )
+        raise _pdf_corrupt_error()
 
 
 def _parse_xml_strict(

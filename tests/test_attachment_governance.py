@@ -7,6 +7,7 @@ with zero cloud keys or external model calls.
 from __future__ import annotations
 
 import asyncio
+import functools
 import io
 import json
 import os
@@ -60,6 +61,47 @@ def _make_pdf(pages: int = 1) -> bytes:
     writer.write(buf)
     return buf.getvalue()
 
+
+@functools.lru_cache(maxsize=8)
+def _make_slow_pdf(
+    ops_per_page: tuple[int, ...] = (800,), chunk: int = 20_000
+) -> bytes:
+    """Build a real PDF whose single-page ``extract_text`` blocks for seconds.
+
+    Each page holds ``ops`` text-showing operators with one ``chunk``-character
+    string.  Token counts stay tiny (so pypdf's stream parsing budget is not
+    hit) while all the time is spent inside one ``extract_text`` call; no
+    monkeypatching of the parser is involved.
+    """
+    n_pages = len(ops_per_page)
+    page_ids = [4 + 2 * index for index in range(n_pages)]
+    content_ids = [5 + 2 * index for index in range(n_pages)]
+    kids = " ".join(f"{page_id} 0 R" for page_id in page_ids)
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        f"<< /Type /Pages /Kids [{kids}] /Count {n_pages} >>".encode("ascii"),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    for page_id, content_id, ops in zip(page_ids, content_ids, ops_per_page):
+        objects.append(
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            f"/Resources << /Font << /F1 3 0 R >> >> /Contents {content_id} 0 R >>".encode("ascii")
+        )
+        content = (b"BT /F1 12 Tf 72 720 Td (" + b"A" * chunk + b") Tj ET\n") * ops
+        objects.append(
+            b"<< /Length " + str(len(content)).encode("ascii") + b" >>\nstream\n" + content + b"endstream"
+        )
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for index, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += f"{index} 0 obj\n".encode("ascii") + body + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n".encode("ascii") + b"0000000000 65535 f \n"
+    for offset in offsets:
+        out += f"{offset:010d} 00000 n \n".encode("ascii")
+    out += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode("ascii")
+    return bytes(out)
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
@@ -655,28 +697,24 @@ def test_parse_concurrency_limit_and_parse_timeouts_release_resources(client, mo
     assert attachments.inflight_snapshot() == {}
     monkeypatch.setattr(attachments, "_read_text", real_read)
 
-    # PDF parse timeout returns 408 (retryable), cleans temp dir and frees parse slot.
-    from pypdf._page import PageObject
-
-    real_extract = PageObject.extract_text
-
-    def slow_pdf_extract(self, *args, **kwargs):
-        time.sleep(0.08)
-        return real_extract(self, *args, **kwargs)
-
-    monkeypatch.setattr(attachments, "PARSE_TIMEOUT_SECONDS", 0.05)
-    with monkeypatch.context() as patch:
-        patch.setattr(PageObject, "extract_text", slow_pdf_extract)
-        pdf_timeout = client.post(
-            "/api/attachments?semantic=false",
-            files={"file": ("slow.pdf", _make_pdf(3), "application/pdf")},
-        )
+    # PDF parse deadline interrupts a real single-page blocking extract_text() call,
+    # returns 408 (retryable), cleans the temp dir and frees the parse slot.
+    existing_dirs = {path.name for path in attachments.directory().iterdir()}
+    monkeypatch.setattr(attachments, "PARSE_TIMEOUT_SECONDS", 0.25)
+    started = time.monotonic()
+    pdf_timeout = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("slow.pdf", _make_slow_pdf(), "application/pdf")},
+    )
+    assert time.monotonic() - started < 1.5, "PDF timeout did not interrupt the blocking parse"
     assert pdf_timeout.status_code == 408
     assert pdf_timeout.headers["x-heartqa-retryable"] == "true"
     assert pdf_timeout.headers["x-heartqa-error-code"] == "parse_timeout"
     assert attachments.inflight_snapshot() == {}
+    assert {path.name for path in attachments.directory().iterdir()} == existing_dirs
 
     # DOCX parse timeout returns 408 (retryable), cleans temp dir and frees parse slot.
+    monkeypatch.setattr(attachments, "PARSE_TIMEOUT_SECONDS", 0.05)
     small_xml = (
         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
         "<w:body><w:p><w:r><w:t>ok</w:t></w:r></w:p></w:body></w:document>"
@@ -1126,43 +1164,28 @@ def test_docx_streaming_element_cap_aborts_before_elementtree_dom(client, monkey
 
 
 def test_pdf_single_page_and_page_cap_timeout_and_encrypted_pdf_error(client, monkeypatch):
-    from pypdf._page import PageObject
-
-    real_extract = PageObject.extract_text
-
-    # 1) Single-page slow PDF must return 408 parse_timeout and leave no temp dir.
-    def slow_single(self, *args, **kwargs):
-        time.sleep(0.08)
-        return real_extract(self, *args, **kwargs)
-
-    monkeypatch.setattr(attachments, "PARSE_TIMEOUT_SECONDS", 0.04)
-    with monkeypatch.context() as patch:
-        patch.setattr(PageObject, "extract_text", slow_single)
-        r1 = client.post(
-            "/api/attachments?semantic=false",
-            files={"file": ("single-slow.pdf", _make_pdf(1), "application/pdf")},
-        )
+    # 1) A real single-page PDF whose extract_text() takes seconds is killed at the
+    # deadline (no monkeypatched sleep) and returns 408 parse_timeout.
+    monkeypatch.setattr(attachments, "PARSE_TIMEOUT_SECONDS", 0.25)
+    started = time.monotonic()
+    r1 = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("single-slow.pdf", _make_slow_pdf(), "application/pdf")},
+    )
+    assert time.monotonic() - started < 1.5
     assert r1.status_code == 408
     assert r1.headers["x-heartqa-error-code"] == "parse_timeout"
     assert attachments.inflight_snapshot() == {}
     assert list(attachments.directory().iterdir()) == []
 
-    # 2) Multi-page PDF hitting MAX_PDF_PAGES whose final indexed page exceeds timeout -> 408 (not 200 truncated).
+    # 2) Multi-page PDF hitting MAX_PDF_PAGES whose second indexed page blocks past
+    # the deadline -> 408 (not 200 truncated); the worker is killed mid-page.
     monkeypatch.setattr(attachments, "MAX_PDF_PAGES", 2)
-    calls = {"n": 0}
-
-    def slow_on_second_page(self, *args, **kwargs):
-        calls["n"] += 1
-        if calls["n"] == 2:
-            time.sleep(0.08)
-        return real_extract(self, *args, **kwargs)
-
-    with monkeypatch.context() as patch:
-        patch.setattr(PageObject, "extract_text", slow_on_second_page)
-        r2 = client.post(
-            "/api/attachments?semantic=false",
-            files={"file": ("cap-slow.pdf", _make_pdf(3), "application/pdf")},
-        )
+    monkeypatch.setattr(attachments, "PARSE_TIMEOUT_SECONDS", 0.6)
+    r2 = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("cap-slow.pdf", _make_slow_pdf((1, 800, 1)), "application/pdf")},
+    )
     assert r2.status_code == 408
     assert r2.headers["x-heartqa-error-code"] == "parse_timeout"
     assert attachments.inflight_snapshot() == {}
@@ -1183,6 +1206,194 @@ def test_pdf_single_page_and_page_cap_timeout_and_encrypted_pdf_error(client, mo
     assert "PDF 已加密" in r_enc.json()["detail"]
     assert r_enc.headers["x-heartqa-error-code"] == "pdf_encrypted"
     assert list(attachments.directory().iterdir()) == []
+
+
+def test_pdf_blocking_parse_timeout_interrupts_worker_and_releases_slot_quota_dir(
+    client, monkeypatch
+):
+    """Regression for round2 S-2: timeout must stop the parse, not reject afterwards."""
+    monkeypatch.setattr(attachments, "MAX_PARSE_CONCURRENCY", 1)
+    monkeypatch.setattr(attachments, "MAX_GUEST_FILES", 1)
+    monkeypatch.setattr(attachments, "PARSE_TIMEOUT_SECONDS", 0.3)
+    attachments.reset_runtime_state()
+    root = attachments.directory()
+    payload = _make_slow_pdf()  # ~16 MB, one extract_text() call takes ~4 s
+    result: dict = {}
+    timing: dict = {}
+
+    def upload():
+        started = time.monotonic()
+        try:
+            result["resp"] = client.post(
+                "/api/attachments?semantic=false",
+                files={"file": ("blocked.pdf", payload, "application/pdf")},
+            )
+        finally:
+            timing["elapsed"] = time.monotonic() - started
+
+    worker = threading.Thread(target=upload)
+    worker.start()
+    worker.join(timeout=2.0)
+    assert not worker.is_alive(), "408 was returned only after extract_text() finished"
+    assert timing["elapsed"] < 2.0
+    assert result["resp"].status_code == 408
+    assert result["resp"].headers["x-heartqa-error-code"] == "parse_timeout"
+    assert result["resp"].headers["x-heartqa-retryable"] == "true"
+    # Slot, in-flight quota reservation and source directory are already released.
+    assert attachments.inflight_snapshot() == {}
+    assert list(root.iterdir()) == []
+    sem = attachments._parse_semaphore()
+    assert sem.acquire(blocking=False) is True
+    sem.release()
+    # With MAX_GUEST_FILES=1 a leaked reservation would reject this with 413.
+    follow = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("after.txt", b"slot-free", "text/plain")},
+    )
+    assert follow.status_code == 200, follow.text
+    assert attachments.inflight_snapshot() == {}
+
+
+def test_pdf_blocking_parse_cancel_event_returns_499_and_releases_resources(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("ECG_ATTACHMENT_DIR", str(tmp_path / "pdf_cancel"))
+    monkeypatch.setattr(attachments, "MAX_PARSE_CONCURRENCY", 1)
+    monkeypatch.setattr(attachments, "MAX_GUEST_FILES", 1)
+    monkeypatch.setattr(attachments, "PARSE_TIMEOUT_SECONDS", 15.0)
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_GUEST", 1000)
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_TOTAL", 1000)
+    attachments.reset_runtime_state()
+    payload = _make_slow_pdf()
+    cancel = threading.Event()
+    outcome: dict = {}
+
+    class OneShotUpload:
+        filename = "blocked.pdf"
+
+        def __init__(self, data: bytes):
+            self._data = data
+            self._sent = False
+            self.closed = False
+
+        async def read(self, size: int = -1) -> bytes:
+            if self._sent:
+                return b""
+            self._sent = True
+            return self._data
+
+        async def close(self):
+            self.closed = True
+
+    upload = OneShotUpload(payload)
+
+    def run_save():
+        try:
+            asyncio.run(attachments.save(upload, None, False, cancel=cancel))
+            outcome["status"] = 200
+        except attachments.HTTPException as exc:
+            outcome["status"] = exc.status_code
+            outcome["code"] = exc.headers.get("X-HeartQA-Error-Code")
+
+    worker = threading.Thread(target=run_save)
+    worker.start()
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        snap = attachments.inflight_snapshot()
+        if snap and next(iter(snap.values()))[1] == len(payload):
+            break
+        time.sleep(0.01)
+    else:
+        raise AssertionError("upload body was never fully written")
+    time.sleep(0.4)  # let the isolated parser enter its single extract_text() call
+    cancelled_at = time.monotonic()
+    cancel.set()
+    worker.join(timeout=2.0)
+    assert not worker.is_alive(), "cancel event did not interrupt the blocking PDF parse"
+    assert time.monotonic() - cancelled_at < 2.0
+    assert outcome["status"] == 499
+    assert outcome.get("code") == "upload_cancelled"
+    assert upload.closed is True
+    assert attachments.inflight_snapshot() == {}
+    assert list(attachments.directory().iterdir()) == []
+    sem = attachments._parse_semaphore()
+    assert sem.acquire(blocking=False) is True
+    sem.release()
+
+
+def test_pdf_blocking_parse_real_tcp_disconnect_frees_slot_quota_and_temp_files(
+    client, monkeypatch
+):
+    monkeypatch.setattr(attachments, "MAX_PARSE_CONCURRENCY", 1)
+    monkeypatch.setattr(attachments, "MAX_GUEST_FILES", 1)
+    monkeypatch.setattr(attachments, "PARSE_TIMEOUT_SECONDS", 15.0)
+    attachments.reset_runtime_state()
+    root = attachments.directory()
+    payload = _make_slow_pdf()
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+        server = uvicorn.Server(
+            uvicorn.Config(create_app(), lifespan="off", log_level="warning", ws="none")
+        )
+        worker = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+        worker.start()
+        try:
+            deadline = time.monotonic() + 5
+            while not server.started and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert server.started
+            body = (
+                b'--sample\r\nContent-Disposition: form-data; name="file"; filename="blocked.pdf"\r\n'
+                b"Content-Type: application/pdf\r\n\r\n" + payload + b"\r\n--sample--\r\n"
+            )
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as connection:
+                headers = (
+                    "POST /api/attachments?semantic=false HTTP/1.1\r\nHost: localhost\r\n"
+                    f"Content-Type: multipart/form-data; boundary=sample\r\nContent-Length: {len(body)}\r\n\r\n"
+                )
+                connection.sendall(headers.encode("ascii") + body)
+                deadline = time.monotonic() + 8
+                uploaded = False
+                while time.monotonic() < deadline:
+                    for folder in root.iterdir():
+                        source = folder / "source"
+                        if source.is_file() and source.stat().st_size == len(payload):
+                            uploaded = True
+                    if uploaded:
+                        break
+                    time.sleep(0.01)
+                assert uploaded, "upload did not finish writing the source"
+                time.sleep(0.4)  # inside the blocking single-page extract_text() call
+                assert attachments.inflight_snapshot() != {}
+                connection.shutdown(socket.SHUT_RDWR)
+            disconnected_at = time.monotonic()
+            deadline = disconnected_at + 2.0
+            while time.monotonic() < deadline:
+                if attachments.inflight_snapshot() == {} and not any(root.iterdir()):
+                    sem = attachments._parse_semaphore()
+                    if sem.acquire(blocking=False):
+                        sem.release()
+                        break
+                time.sleep(0.02)
+            assert time.monotonic() - disconnected_at < 2.0
+            assert attachments.inflight_snapshot() == {}
+            assert list(root.iterdir()) == []
+            sem = attachments._parse_semaphore()
+            assert sem.acquire(blocking=False) is True
+            sem.release()
+            # MAX_GUEST_FILES=1 and the single parse slot: a leaked reservation or
+            # still-running parse would reject this follow-up with 413/429.
+            followup = httpx.post(
+                f"http://127.0.0.1:{port}/api/attachments?semantic=false",
+                files={"file": ("next.txt", b"offline follow-up", "text/plain")},
+                timeout=5,
+            )
+            assert followup.status_code == 200, followup.text
+        finally:
+            server.should_exit = True
+            worker.join(10)
+    assert not worker.is_alive()
 
 
 def test_slow_wemm_embedding_does_not_occupy_parse_slots(client, monkeypatch):
