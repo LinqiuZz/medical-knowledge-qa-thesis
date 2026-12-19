@@ -10,13 +10,28 @@ from . import auth, dialogue, store, subquestion_result
 router = APIRouter(prefix="/api/history", tags=["我的问答"])
 
 
+def _common_selected(values):
+    """Aggregate per-subquestion routes like qa.assemble.common."""
+
+    values = {value for value in values if value not in ("none", None)}
+    if len(values) == 1:
+        return values.pop()
+    return "mixed" if values else None
+
+
 def _selected_method(result):
-    selected = subquestion_result.view(result).get("selected")
-    if selected is None:
-        rows = result.get("subanswers") or ()
-        if rows:
-            selected = subquestion_result.view(rows[0]).get("selected")
-    return selected
+    rows = result.get("subanswers") or ()
+    if rows:
+        selected = _common_selected(
+            subquestion_result.view(part).get("selected") for part in rows
+        )
+        # A valid v1 contract is authoritative even when selected is null;
+        # only contract-less legacy responses fall through to the aggregate trace.
+        if selected is not None or any(
+            subquestion_result.get(part) is not None for part in rows
+        ):
+            return selected
+    return subquestion_result.view(result).get("selected")
 
 
 Owner = Annotated[str, Depends(auth.member)]
