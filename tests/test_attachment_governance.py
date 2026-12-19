@@ -10,6 +10,7 @@ import asyncio
 import io
 import json
 import os
+import socket
 import struct
 import subprocess
 import sys
@@ -18,7 +19,9 @@ import time
 import zipfile
 from uuid import uuid4
 
+import httpx
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
 from PIL import Image
 from pypdf import PdfWriter
@@ -94,6 +97,71 @@ def _register(client, username: str) -> dict[str, str]:
     )
     assert resp.status_code == 201
     return {"Authorization": "Bearer " + resp.json()["access_token"]}
+
+
+def test_disconnected_http_upload_releases_storage_and_parse_slot(client, monkeypatch):
+    parsing = threading.Event()
+    disconnected = threading.Event()
+    release = threading.Event()
+    read_docx = attachments._docx_blocks
+
+    def wait_for_disconnect(path, *, cancel):
+        parsing.set()
+        while not release.wait(0.01):
+            if cancel.is_set():
+                disconnected.set()
+                break
+        return read_docx(path, cancel=cancel)
+
+    monkeypatch.setattr(attachments, "_docx_blocks", wait_for_disconnect)
+    monkeypatch.setattr(attachments, "MAX_PARSE_CONCURRENCY", 1)
+    monkeypatch.setattr(attachments, "MAX_GUEST_FILES", 1)
+    root = attachments.directory()
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+        server = uvicorn.Server(
+            uvicorn.Config(create_app(), lifespan="off", log_level="warning", ws="none")
+        )
+        worker = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+        worker.start()
+        try:
+            deadline = time.monotonic() + 5
+            while not server.started and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert server.started
+            payload = _make_docx(
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                "<w:body/></w:document>"
+            )
+            body = (
+                b'--sample\r\nContent-Disposition: form-data; name="file"; filename="sample.docx"\r\n'
+                b'Content-Type: application/octet-stream\r\n\r\n' + payload + b'\r\n--sample--\r\n'
+            )
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as connection:
+                headers = (
+                    "POST /api/attachments?semantic=false HTTP/1.1\r\nHost: localhost\r\n"
+                    f"Content-Type: multipart/form-data; boundary=sample\r\nContent-Length: {len(body)}\r\n\r\n"
+                )
+                connection.sendall(headers.encode("ascii") + body)
+                assert parsing.wait(5)
+                connection.shutdown(socket.SHUT_RDWR)
+            assert disconnected.wait(3), "the parser did not receive the client disconnect"
+            deadline = time.monotonic() + 5
+            while any(root.iterdir()) and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert not list(root.iterdir())
+            followup = httpx.post(
+                f"http://127.0.0.1:{port}/api/attachments?semantic=false",
+                files={"file": ("next.txt", b"offline follow-up")},
+                timeout=5,
+            )
+            assert followup.status_code == 200, followup.text
+        finally:
+            release.set()
+            server.should_exit = True
+            worker.join(10)
+        assert not worker.is_alive()
 
 
 def test_limits_endpoint_and_env_overrides(client):

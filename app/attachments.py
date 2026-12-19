@@ -1479,6 +1479,8 @@ async def save(
     owner: str | None = None,
     semantic: bool = True,
     client_key: str = "local",
+    *,
+    cancel: Event | None = None,
 ) -> dict:
     await run_in_threadpool(cleanup)
     _check_upload_rate(owner, client_key)
@@ -1494,7 +1496,7 @@ async def save(
     aid = uuid.uuid4().hex
     await _check_storage_quota_async(root, owner, aid, 0, check_count=True)
     folder = root / aid
-    cancel = Event()
+    cancel = cancel if cancel is not None else Event()
     committed = False
     try:
         folder.mkdir(parents=True, exist_ok=False)
@@ -1504,6 +1506,8 @@ async def save(
         read_chunk = min(65536, max(1024, int(MAX_BYTES) + 1))
         with target.open("wb") as out:
             while True:
+                if cancel.is_set():
+                    raise _UploadCancelled()
                 piece = await upload.read(read_chunk)
                 if not piece:
                     break
@@ -1527,8 +1531,14 @@ async def save(
         result = await run_in_threadpool(
             _index, aid, name, fmt, total, folder, target, owner, semantic, cancel
         )
+        if cancel.is_set():
+            raise _UploadCancelled()
         committed = True
         return result
+    except _UploadCancelled:
+        raise _error(
+            499, "附件上传已取消。", retryable=True, code="upload_cancelled"
+        ) from None
     except BaseException:
         cancel.set()
         raise

@@ -1,3 +1,5 @@
+import asyncio
+from threading import Event
 from typing import Annotated
 
 from fastapi import APIRouter, File, Request, UploadFile
@@ -17,9 +19,23 @@ async def add_attachment(
 ):
     """上传图片或文档作为本次问答的检索参考；受单文件、解析、频率与存储配额约束。"""
     client_key = request.client.host if request.client else "unknown"
-    return await attachments.save(
-        file, actor.name if actor else None, semantic, client_key=client_key
-    )
+    cancel = Event()
+
+    async def watch_disconnect():
+        # FastAPI has already parsed the multipart body at this point.
+        while (await request.receive())["type"] != "http.disconnect":
+            pass
+        cancel.set()
+
+    watcher = asyncio.create_task(watch_disconnect())
+    try:
+        return await attachments.save(
+            file, actor.name if actor else None, semantic,
+            client_key=client_key, cancel=cancel,
+        )
+    finally:
+        watcher.cancel()
+        await asyncio.gather(watcher, return_exceptions=True)
 
 
 @router.get("/api/attachments/limits", tags=["问答"])
