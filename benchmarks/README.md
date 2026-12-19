@@ -18,7 +18,7 @@
 
 [#38 实验可信度审计、训练/留出交集与纠偏报告（2026-12-18）](results/eval-integrity-20261218/report.md) · [评测清单与分组留出预注册](manifests/eval_manifests.json)。旧结果只读保留；报告给出各任务训练与评测交集、未核验项及历史分数的适用边界。
 
-[#38 修复后复测（2026-12-19）](results/eval-integrity-20261219-retest/report.md) 记录审计基线、补丁、执行时间、环境和数据清单。JEV 本机错题开发子集使用非金标题面与原 SQLite 发布快照恢复了 74/74 条运行文本，哈希全部匹配，仍禁止用该子集声称全量净收益或切换默认策略。只有获准使用私有输入的维护者可运行 `benchmarks.jev_calibration_e2`，传入 `--questions`、`--questions-key` 与 `--runtime-db`，评分进程另取 `--gold` 和 `--gold-key`。
+[#38 修复后复测（2026-12-19）](results/eval-integrity-20261219-retest/report.md) 记录审计基线、补丁、执行时间、环境和数据清单。JEV 本机错题开发子集使用非金标题面与本机当前 SQLite 发布目录恢复了 74/74 条运行文本，运行文本哈希全部匹配。原库文件已经缺失，未核实数据库文件一致性。这是修复回放入口时的验证，未验证原始模型请求逐字节一致性。仍禁止用该子集声称全量净收益或切换默认策略。只有获准使用私有输入的维护者可运行 `benchmarks.jev_calibration_e2`，传入 `--questions`、`--questions-key` 与 `--runtime-db`，评分进程另取 `--gold` 和 `--gold-key`。
 
 ## 工作台验收
 

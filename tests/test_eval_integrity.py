@@ -220,11 +220,16 @@ def test_gold_mutation_invariance_planning_request_and_candidates():
         }
     )
 
-    samples_orig = e2.build_samples(rows, golds_original)
-    samples_mut = e2.build_samples(rows, golds_mutated)
+    catalogue = {
+        "E_A": {"name": "甲", "kind": "术语", "aliases": ["甲"]},
+        "E_B": {"name": "乙", "kind": "术语", "aliases": ["乙"]},
+    }
+    samples_orig = e2.build_samples(rows, golds_original, runtime_catalogue=catalogue)
+    samples_mut = e2.build_samples(rows, golds_mutated, runtime_catalogue=catalogue)
 
     for s_a, s_b in zip(samples_orig, samples_mut, strict=True):
         assert s_a["planning_input_digest"] == s_b["planning_input_digest"]
+        assert s_a["model_request"] and s_a["model_request_digest"]
         assert s_a["model_request"] == s_b["model_request"]
         assert s_a["model_request_digest"] == s_b["model_request_digest"]
         assert s_a["candidate_order"] == s_b["candidate_order"]
@@ -232,7 +237,7 @@ def test_gold_mutation_invariance_planning_request_and_candidates():
         assert s_a["receipt"] == s_b["receipt"]
 
     # Gold-free execution is identical; scoring changes with mutated gold.
-    batch = e2.prepare_replay_batch(rows)
+    batch = e2.prepare_replay_batch(rows, runtime_catalogue=catalogue)
     execution = e2.execute_replay_only(batch["replayable"], candidate)
 
     scored_orig = e2.score_replay_isolated(execution, golds_original, rows=rows)
@@ -433,6 +438,14 @@ def test_overlap_auditor_catches_all_contamination_patterns_and_separates_kb():
     assert res_clean["labeled_training_overlap"]["evidence_passages"]["overlap_count"] == 0
     assert res_clean["labeled_training_overlap"]["source_family"]["overlap_count"] == 0
 
+    for evidence in ("src_arr:1", "src_arr:88"):
+        candidate = [{**clean_control[0], "evidence_passages": [evidence]}]
+        result = ei.validate_grouped_holdout_manifest(
+            candidate, training_records=[], touched_history_records=train_records,
+            entity_aliases=aliases,
+        )
+        assert not result["valid_holdout"] and result["renamed_touched_detected"]
+
     # 5. Renaming a previously touched sample cannot regain holdout independence.
     renamed_holdout = ei.validate_grouped_holdout_manifest(
         dup_q,
@@ -472,6 +485,10 @@ def test_repo_audit_reproducibility_and_readonly_historical_guard():
     patch = gzip.decompress((receipt / "source.patch.gz").read_bytes())
     assert provenance["source_patch_sha256"] == hashlib.sha256(patch).hexdigest()
     assert provenance["manifest_link"] == "eval_manifests.json"
+    receipt = ROOT / "benchmarks/results/eval-integrity-20261219-coverage"
+    committed_audit = json.loads((receipt / "audit.json").read_text("utf-8"))
+    assert committed_audit.pop("provenance")["worktree_clean"] is True
+    committed_manifest_path = receipt / "eval_manifests.json"
     assert recomputed_audit == committed_audit
 
     recomputed_manifests = ei.build_manifests(ROOT, recomputed_audit)
@@ -496,6 +513,7 @@ def test_repo_audit_reproducibility_and_readonly_historical_guard():
     assert all(item["status"] == "unverified" for item in jev["unverified_artifacts"])
 
     lora = recomputed_audit["tasks"]["lora_qa"]
+    assert all(item["denominators"]["train_with_evidence"] == 159 for item in lora["train_test_intersections"].values())
     assert lora["labeled_training_set"]["sample_count"] == 159
     assert lora["train_test_intersections"]["artifacts/qa-lora/evaluation.json (target gold evidence)"]["labeled_training_overlap"]["evidence_passages"]["overlap_count"] == 7
     assert lora["train_test_intersections"]["artifacts/qa-lora/evaluation.json (all candidate evidence)"]["labeled_training_overlap"]["source_family"]["overlap_count"] == 12

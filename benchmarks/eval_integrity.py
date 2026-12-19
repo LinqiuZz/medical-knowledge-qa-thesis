@@ -672,13 +672,16 @@ def validate_grouped_holdout_manifest(
         history_audit = audit_overlap(
             touched_history_records,
             holdout_records,
-            required_dimensions=("sample_id", "normalized_question", "template"),
+            required_dimensions=ISOLATION_DIMENSIONS,
             template_similarity_threshold=template_similarity_threshold,
             entity_aliases=entity_aliases,
         )
-        q_ov = history_audit["labeled_training_overlap"]["normalized_question"]["overlap_count"]
-        id_ov = history_audit["labeled_training_overlap"]["sample_id"]["overlap_count"]
-        renamed_touched_detected = q_ov > id_ov
+        overlaps = history_audit["labeled_training_overlap"]
+        exact_ids = set(overlaps["sample_id"]["contaminated_eval_ids"])
+        renamed_touched_detected = any(
+            set(overlaps[dimension]["contaminated_eval_ids"]) - exact_ids
+            for dimension in ISOLATION_DIMENSIONS if dimension != "sample_id"
+        )
 
     for dim in train_audit["blocked_dimensions"]:
         if dim not in reasons:
@@ -855,9 +858,8 @@ def extract_lora_datasets(root: Path) -> dict[str, Any]:
                         "id": f"LORA-TR-{idx:03d}",
                         "question": q,
                         "status": "answered",
-                        "evidence_passages": [key],
-                        "candidate_passages": candidates,
-                        "source_families": [source_family_of(key)],
+                        "evidence_passages": candidates,
+                        "source_families": list(dict.fromkeys(map(source_family_of, candidates))),
                     }
                 )
             idx += 1
@@ -867,9 +869,8 @@ def extract_lora_datasets(root: Path) -> dict[str, Any]:
                     "id": f"LORA-TR-{idx:03d}",
                     "question": q,
                     "status": "insufficient",
-                    "evidence_passages": [],
-                    "candidate_passages": neg_cands,
-                    "source_families": [],
+                    "evidence_passages": neg_cands,
+                    "source_families": list(dict.fromkeys(map(source_family_of, neg_cands))),
                 }
             )
             other = others[j]
@@ -881,11 +882,8 @@ def extract_lora_datasets(root: Path) -> dict[str, Any]:
                     "id": f"LORA-TR-{idx:03d}",
                     "question": q + "？另外，" + prompts[other][0] + "？",
                     "status": "answered",
-                    "evidence_passages": [key, other],
-                    "candidate_passages": candidates,
-                    "source_families": list(
-                        dict.fromkeys([source_family_of(key), source_family_of(other)])
-                    ),
+                    "evidence_passages": candidates,
+                    "source_families": list(dict.fromkeys(map(source_family_of, candidates))),
                 }
             )
     boundary_prompts = {
@@ -904,9 +902,8 @@ def extract_lora_datasets(root: Path) -> dict[str, Any]:
                         "id": f"LORA-TR-{idx:03d}",
                         "question": q,
                         "status": status,
-                        "evidence_passages": [],
-                        "candidate_passages": cands,
-                        "source_families": [],
+                        "evidence_passages": cands,
+                        "source_families": list(dict.fromkeys(map(source_family_of, cands))),
                     }
                 )
 
