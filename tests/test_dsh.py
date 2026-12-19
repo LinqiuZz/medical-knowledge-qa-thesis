@@ -478,12 +478,17 @@ def _drop_card_source(body):
     del body["citations"][0]["source"]
 
 
+def _null_review(body):
+    body["subanswers"][0]["trace"]["review"] = None
+
+
 def _drop_trace_selected(body):
     del body["subanswers"][0]["trace"]["selected"]
 
 
 SCORING_MUTATIONS = [
     ("drop_trace", "subanswers[0].trace", _drop_trace),
+    ("null_review", "subanswers[0].trace.review", _null_review),
     ("drop_trace_selected", "subanswers[0].trace.selected", _drop_trace_selected),
     ("drop_card_summary", "citations[0].summary", _drop_card_summary),
     ("drop_card_source", "citations[0].source", _drop_card_source),
