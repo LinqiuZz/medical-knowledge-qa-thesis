@@ -27,6 +27,8 @@ import {
 import Login from './Login.vue'
 import Mark from './Mark.vue'
 import { health, refresh, message, api, fail, account, restore } from './service.js'
+import { createScope, isAbortError } from './request.js'
+import { safeHttpsUrl, safeAppPath } from './links.js'
 import Ask from './Ask.vue'
 import Wiki from './Wiki.vue'
 import Books from './Books.vue'
@@ -135,6 +137,10 @@ const ready = ref(false),
   evidence = shallowRef(null),
   docError = ref(''),
   help = ref(false)
+const sourceHref = computed(() => safeHttpsUrl(evidence.value?.url))
+const readingHref = computed(() => safeAppPath(evidence.value?.reading_url))
+const evidenceScope = createScope()
+const evidenceRequest = evidenceScope.channel().start()
 let selection = 0
 async function show(id) {
   const turn = ++selection
@@ -144,10 +150,13 @@ async function show(id) {
   if (!dialog.value.open) dialog.value.showModal()
   if (!id) return
   try {
-    const result = await api('/api/evidence/' + encodeURIComponent(id))
-    if (turn === selection && dialog.value?.open) evidence.value = result
+    const result = await api('/api/evidence/' + encodeURIComponent(id), undefined, undefined, {
+      signal: evidenceRequest.signal,
+    })
+    if (turn === selection && !evidenceScope.disposed && dialog.value?.open) evidence.value = result
   } catch (e) {
-    if (turn === selection) docError.value = e.message
+    if (turn === selection && !evidenceScope.disposed && dialog.value?.open && !isAbortError(e))
+      docError.value = e.message
   }
 }
 function click(e) {
@@ -165,6 +174,7 @@ async function init() {
 }
 function change() {
   menu.value = false
+  selection++
   dialog.value?.close()
   hash.value = location.hash
   window.scrollTo({ top: 0, behavior: 'instant' })
@@ -186,6 +196,7 @@ onMounted(() => {
     })
 })
 onUnmounted(() => {
+  evidenceScope.dispose()
   window.removeEventListener('hashchange', change)
   window.removeEventListener('keydown', escape)
   small.removeEventListener('change', resize)
@@ -325,10 +336,16 @@ onUnmounted(() => {
             }}
           </p>
           <div class="row">
-            <a v-if="evidence.reading_url" class="btn" :href="evidence.reading_url">对照教材原段</a
-            ><a class="primary btn" target="_blank" rel="noreferrer" :href="evidence.url"
+            <a v-if="readingHref" class="btn" :href="readingHref">对照教材原段</a
+            ><a
+              v-if="sourceHref"
+              class="primary btn"
+              target="_blank"
+              rel="noreferrer"
+              :href="sourceHref"
               >访问来源网站 <ExternalLink :size="15"
-            /></a></div
+            /></a>
+            <span v-if="evidence.url && !sourceHref" class="muted">来源链接不符合 HTTPS 安全规则，未显示。</span></div
         ></template>
         <p v-else>{{ docError || '正在回读当前发布版本…' }}</p>
       </div>

@@ -170,6 +170,9 @@ def test_source_contract_admin_routes_require_admin(client):
         ("post", review, {"decision": "approved", "note": ""}),
         ("post", "/api/revisions/nope/rollback", None),
         ("get", "/api/admin/knowledge/availability", None),
+        ("get", "/api/admin/source-contracts", None),
+        ("get", "/api/admin/source-contracts/c13api/" + "0" * 64, None),
+        ("get", "/api/admin/jobs", None),
     ]
 
     def check(headers, expected):
@@ -339,3 +342,61 @@ def test_jobs_import_uses_contract_gate_but_keeps_legacy_opt_in(client, admin):
     legacy_job = submit_import_job(client, admin, legacy)
     assert legacy_job["state"] == "succeeded"
     assert len(legacy_job["result"]["drafts"]) == 1
+
+
+def test_contract_list_and_detail_expose_declaration_and_review_log(client, admin):
+    item = article("c13read", "read")
+    body = contract_body(item, responsible="合成审核员")
+    preview = client.post(
+        "/api/admin/source-contracts/preflight", headers=admin, json=body
+    )
+    assert preview.status_code == 200
+    digest = preview.json()["digest"]
+    registered = client.post(
+        "/api/admin/source-contracts", headers=admin, json=body
+    )
+    assert registered.status_code == 201
+
+    listed = client.get("/api/admin/source-contracts", headers=admin)
+    assert listed.status_code == 200
+    rows = {row["digest"]: row for row in listed.json()}
+    assert digest in rows
+    assert rows[digest]["review_status"] == "pending"
+    assert rows[digest]["declaration"]["license_scope"] == body["declaration"]["license_scope"]
+
+    reviewed = client.post(
+        f"/api/admin/source-contracts/{item.source}/{digest}/review",
+        headers=admin,
+        json={"decision": "approved", "note": "合成审批记录"},
+    )
+    assert reviewed.status_code == 200
+    detail = client.get(
+        f"/api/admin/source-contracts/{item.source}/{digest}", headers=admin
+    )
+    assert detail.status_code == 200
+    value = detail.json()
+    assert value["review_status"] == "approved"
+    assert value["reviewer"] == "editor"
+    assert value["declaration"]["content_digest"] == digest
+    assert value["declaration"]["locations"][0]["page"] == "p.11"
+    assert value["review_log"][0]["decision"] == "approved"
+    assert value["review_log"][0]["reviewer"] == "editor"
+    assert value["review_log"][0]["note"] == "合成审批记录"
+
+    missing = client.get(
+        f"/api/admin/source-contracts/{item.source}/" + "f" * 64, headers=admin
+    )
+    assert missing.status_code == 404
+
+
+def test_revision_detail_exposes_digest_for_contract_linking(client, admin):
+    item = article("c13digest", "digest")
+    body = contract_body(item)
+    preflight = client.post(
+        "/api/admin/source-contracts/preflight", headers=admin, json=body
+    )
+    assert preflight.status_code == 200
+    rid = publish_through_http(client, admin, item)
+    detail = client.get("/api/revisions/" + rid, headers=admin)
+    assert detail.status_code == 200
+    assert detail.json()["digest"] == preflight.json()["digest"]
