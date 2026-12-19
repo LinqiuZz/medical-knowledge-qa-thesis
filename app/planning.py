@@ -187,7 +187,7 @@ def parse(q, catalogue, evidence, vocabulary):
         "ECG" in ids
         and len(ids) > 1
         and re.search("心电图上|心电图中|心电图里|心电图的", q.question)
-        and detect_intent(q.question) not in {"comparison", "related"}
+        and detect_intent(q.question, ids) not in {"comparison", "related"}
     ):
         ids.remove("ECG")
     if "LEAD" in ids and re.search(r"十二导联|12导联", q.question) and "ECG" in ids:
@@ -198,7 +198,7 @@ def parse(q, catalogue, evidence, vocabulary):
         and not re.search(r"区别|比较", q.question)
     ):
         ids.remove("LEAD")
-    intent = detect_intent(q.question)
+    intent = detect_intent(q.question, ids)
     if roles.get("planner", {}).get("provider") == "jev" or roles.get("linked"):
         intent = roles["intent"]
     dimension, required = focus(q.question)

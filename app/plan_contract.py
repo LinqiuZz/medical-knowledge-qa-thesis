@@ -23,6 +23,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .question_syntax import clauses, is_comparison, sentence_spans
 from .roles import ATTRIBUTE_TAIL
 from .terms import norm as normalize_text
 from .terms import spans as catalogue_spans
@@ -172,17 +173,9 @@ class ValidationReport(_Model):
 
 # --- deterministic, text-only cues ----------------------------------------
 
-_SUPER_SEPARATOR = re.compile(r"[？?。!！；;\n]+")
-_CLAUSE_SEPARATOR = re.compile(r"[，,]")
 _QUESTION_WORD = re.compile(
     r"什么|啥|为何|为什么|哪|多久|多长|多少|几(?:项|种|个|次|秒|天|小时)|"
     r"何时|吗|如何|怎么|含义|意思|请解释|请说明|是否|有无"
-)
-_COMPARISON = re.compile(r"比较|相比|对比|区别|异同|差别|差异")
-_DIFFERENT = re.compile(r"不同")
-_DIFFERENT_ATTRIBUTIVE = re.compile(r"不同(?:的)?(?:类型|种类|情况)")
-_CONTRAST_STRUCTURE = re.compile(
-    r"和|与|跟|比(?!如|例|较)|相比|区别|对比|比较"
 )
 _DEFINITION = re.compile(r"是什么|什么意思|含义|定义|指什么|代表什么")
 
@@ -209,113 +202,28 @@ _ANAPHOR = re.compile(
 )
 
 
-_BOUNDARY_WRAPPERS = "\"'“”‘’「」『』《》〈〉（）()【】〔〕[]{}｛｝"
-_BOUNDARY_PUNCTUATION = "，,、"
-_BRACKET_PAIRS = {
-    "（": "）",
-    "(": ")",
-    "【": "】",
-    "[": "]",
-    "《": "》",
-    "〈": "〉",
-    "「": "」",
-    "『": "』",
-    "〔": "〕",
-    "{": "}",
-    "｛": "｝",
-}
-
-
-def _trimmed(
-    question: str, start: int, end: int, *, wrappers: bool = True
-) -> tuple[int, int]:
-    while start < end and (
-        question[start].isspace()
-        or question[start] in _BOUNDARY_PUNCTUATION
-        or (wrappers and question[start] in _BOUNDARY_WRAPPERS)
-    ):
-        start += 1
-    while end > start and (
-        question[end - 1].isspace()
-        or question[end - 1] in _BOUNDARY_PUNCTUATION
-        or (wrappers and question[end - 1] in _BOUNDARY_WRAPPERS)
-    ):
-        end -= 1
-    return start, end
-
-
-def _has_text(text: str) -> bool:
-    return any(char.isalnum() for char in text)
-
-
-def _is_fully_bracketed(text: str) -> bool:
-    """True when one bracket pair encloses the whole slice (not “(a)(b)”)."""
-    if len(text) < 2:
-        return False
-    opener = text[0]
-    closer = _BRACKET_PAIRS.get(opener)
-    if closer is None or text[-1] != closer:
-        return False
-    depth = 0
-    for position, char in enumerate(text):
-        if char == opener:
-            depth += 1
-        elif char == closer:
-            depth -= 1
-            if depth == 0 and position != len(text) - 1:
-                return False
-    return depth == 0
-
-
 def _subquestion_spans(question: str) -> list[tuple[int, int]]:
-    spans: list[tuple[int, int]] = []
+    spans = []
 
-    def add(start: int, end: int) -> None:
-        start, end = _trimmed(question, start, end, wrappers=False)
-        if start >= end or not _has_text(question[start:end]):
-            return
-        # A parenthetical after a completed question is an instruction or
-        # aside (“请简要回答”), not another subquestion.  A parenthetical
-        # that itself asks something (“（房颤是什么）”) is still kept.
-        if (
-            spans
-            and _is_fully_bracketed(question[start:end])
-            and not _QUESTION_WORD.search(question[start:end])
-        ):
-            return
-        start, end = _trimmed(question, start, end)
-        if start < end and _has_text(question[start:end]):
-            spans.append((start, end))
+    def skip_aside(group):
+        return bool(spans) and group[0] in "（(【[《〈「『〔{｛" and not _QUESTION_WORD.search(group)
 
-    cursor = 0
-    for match in _SUPER_SEPARATOR.finditer(question):
-        add(cursor, match.start())
-        cursor = match.end()
-    add(cursor, len(question))
+    for span in sentence_spans(question, skip_aside=skip_aside):
+        spans.append(span)
     return spans
 
 
 def _clause_spans(question: str, start: int, end: int) -> list[Clause]:
-    clauses: list[Clause] = []
-    cursor = start
-    for match in _CLAUSE_SEPARATOR.finditer(question, start, end):
-        a = cursor
-        while a < match.start() and question[a].isspace():
+    result = []
+    for left, right in clauses(question[start:end]):
+        a, b = start + left, start + right
+        while a < b and question[a].isspace():
             a += 1
-        b = match.start()
         while b > a and question[b - 1].isspace():
             b -= 1
         if a < b:
-            clauses.append(Clause(index=len(clauses), start=a, end=b, text=question[a:b]))
-        cursor = match.end()
-    a, b = cursor, end
-    while a < b and question[a].isspace():
-        a += 1
-    while b > a and question[b - 1].isspace():
-        b -= 1
-    if a < b:
-        clauses.append(Clause(index=len(clauses), start=a, end=b, text=question[a:b]))
-    return clauses
+            result.append(Clause(index=len(result), start=a, end=b, text=question[a:b]))
+    return result
 
 
 def _clause_kind(text: str) -> str:
@@ -335,21 +243,6 @@ def _exclusion_start(text: str) -> int | None:
     if stripped.startswith(("不是", "并非", "没问")):
         return len(text) - len(stripped)
     return None
-
-
-def _is_comparison(
-    text: str, hits: Sequence[tuple[int, int, Sequence[str]]]
-) -> bool:
-    """Only an explicit contrast or two resolved targets make a comparison."""
-    if _COMPARISON.search(text):
-        return True
-    non_attributive = _DIFFERENT_ATTRIBUTIVE.sub("", text)
-    if not _DIFFERENT.search(non_attributive):
-        return False
-    resolved = {ids[0] for _, _, ids in hits if len(ids) == 1}
-    if len(resolved) >= 2:
-        return True
-    return bool(_CONTRAST_STRUCTURE.search(non_attributive))
 
 
 def _pointer(text: str) -> Pointer | None:
@@ -419,7 +312,7 @@ def _build_subquestion(
             exclusion_ranges[clause.index] = (q_start, clause.end)
             kinds[clause.index] = "exclusion"
 
-    comparison = _is_comparison(text, hits)
+    comparison = is_comparison(text, [ids[0] for _, _, ids in hits if len(ids) == 1])
     if comparison:
         intent: Intent = "comparison"
     elif _DEFINITION.search(text):

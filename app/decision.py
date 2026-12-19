@@ -7,6 +7,7 @@ from time import perf_counter
 import httpx
 
 from . import gateway, router
+from .question_syntax import is_comparison
 from .terms import active_text, norm
 
 DEFAULT_JEV_URL = "https://api.moark.com/v1/systemone"
@@ -33,12 +34,9 @@ PERSONAL_REPORT = re.compile(
 )
 
 
-def detect_intent(question):
+def detect_intent(question, targets=()):
     question = active_text(question)
-    if re.search(
-        "区别|不同|异同|比较|差别|对比|哪个.{0,12}更(?:长|久|大|小|多|少)|哪一个.{0,12}更",
-        question,
-    ):
+    if is_comparison(question, targets):
         return "comparison"
     if re.search(
         "有哪些波形|哪些波形|哪[两二2]种波形|波形有哪些|相关.{0,5}(术语|概念|波形)|包含哪些|分别反映|分别代表",

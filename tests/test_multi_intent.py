@@ -236,3 +236,19 @@ def test_direct_trace_records_evidence_channels(reader):
     assert support
     assert set(support) <= set(second["retrieved_by"]["chain"])
     assert second["selected_ids"]
+
+
+@pytest.mark.parametrize(("question", "entities"), [
+    ("比较常见的P波是什么？", ["PW"]),
+    ("P波（不问时长）是什么？", ["PW"]),
+    ("P波是什么（不问T波）？", ["PW"]),
+    ("P波（资料标题为“区别与比较”）是什么？", ["PW"]),
+    ("普通心电图和 Holter 有何差异？", ["REST", "AMB"]),
+    ("请解释“P波是什么？”。T波是什么？", ["PW", "TW"]),
+])
+def test_syntax_to_evidence(reader, question, entities):
+    response = ask(reader, question)
+    assert response["status"] == "answered"
+    assert response["trace"]["entities"] == entities
+    assert response["citations"]
+    assert len(response.get("subanswers", [])) == (2 if entities == ["PW", "TW"] else 0)
