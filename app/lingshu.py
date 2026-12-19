@@ -128,17 +128,18 @@ def grounded(q, result):
     # Numbered statements are verified incrementally against the reviewed summaries.
     # Never expose an unsupported completion, or lose a clause or bridge on fallback.
     parts = result.get("subanswers") or [result]
-    lines = [c["text"] for p in parts for c in p["claims"]]
-    if not lines:
+    claims = [c for p in parts for c in p["claims"]]
+    if not claims:
         return
     # Lingshu selects the most relevant complete evidence sentence(s).
     # Keep the full ordered proof and every subanswer alongside the generated lead.
     if result["trace"].get("chain", {}).get("complete"):
         # Only the terminal definition can answer the final step. Preserve the full proof below.
-        lines = lines[-1:]
+        claims = claims[-1:]
         task = "摘录完整的终点定义，不要解释路径。"
     else:
         task = q.question
+    lines = [c["text"] for c in claims]
     prompt = json.dumps({"问题": task, "可选依据": lines}, ensure_ascii=False)
     system = (
         "按用户问题从可选依据中选出能直接回答问题的一条或多条完整句子。"
@@ -146,13 +147,12 @@ def grounded(q, result):
         "只输出选中的原句，用换行分隔，不要添加序号、解释或引号。"
     )
     sentences = {}
-    for claim in result["claims"]:
+    for claim in claims:
         for sentence in re.split(r"(?<=[。！？])", claim["text"]):
-            if sentence.strip() and claim["text"] in lines:
-                sentences["".join(sentence.split())] = (
-                    sentence.strip(),
-                    claim["citations"],
-                )
+            key = "".join(sentence.split())
+            if key:
+                _, sources = sentences.setdefault(key, (sentence.strip(), []))
+                sources.extend(claim["citations"])
     selected = []
     prefix = ""
     for piece in tokens(prompt, system):
