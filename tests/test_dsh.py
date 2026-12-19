@@ -740,6 +740,128 @@ def test_polite_lead_preserves_explicit_source_scope(client, lead):
         assert bool(response["claims"]) == bool(sources)
 
 
+@pytest.mark.parametrize(
+    "lead",
+    [
+        "想了解一下",
+        "我想了解一下",
+        "想知道一下",
+        "想弄懂一下",
+        "想看懂一下",
+        "想问一下",
+        "我想问一下",
+        "想问下",
+        "想问一问",
+        "想问问",
+        "想请教一下",
+        "想咨询一下",
+        "请问一下",
+        "麻烦问一下",
+        "想请问一下",
+        "想了解下",
+        "想知道下",
+        "想问",
+    ],
+)
+def test_colloquial_polite_lead_preserves_explicit_source_scope(client, lead):
+    for question, sources in (
+        ("在 PTB-XL 标注字典里，Holter 这个名称指什么检查？", []),
+        ("在 PTB-XL 标注字典里，Holter 指什么检查？", []),
+        ("在本院自定义编码中，NORM 表示什么？", []),
+        ("《PTB-XL 标注字典》里，Holter 指什么检查？", []),
+        ("在 PTB-XL 标注字典里，P 波反映哪部分的电活动？", []),
+        ("在 PTB-XL 标注字典里，NORM 表示什么？", ["ptbxl"]),
+        ("Holter 这个名称指什么检查？", ["xmu"]),
+    ):
+        response = client.post(
+            "/api/qa", json={"question": lead + question, "mode": "rag"}
+        ).raise_for_status().json()
+        assert response["status"] == (
+            "answered" if sources else "insufficient"
+        ), lead + question
+        assert [citation["source"] for citation in response["citations"]] == sources
+        assert bool(response["claims"]) == bool(sources)
+
+
+def test_colloquial_lead_separator_preserves_explicit_source_scope(client):
+    for question, sources in (
+        ("想问一下，在 PTB-XL 标注字典里，Holter 指什么检查？", []),
+        ("想了解一下：在 PTB-XL 标注字典里，Holter 指什么检查？", []),
+        ("想问一下在《PTB-XL 标注字典》中，Holter 指什么检查？", []),
+        ("想问一下《PTB-XL 标注字典》里，Holter 指什么检查？", []),
+        ("想问一下在 PTB-XL 标注字典里，Holter 是什么？", []),
+        ("想了解一下，在 PTB-XL 标注字典里，NORM 表示什么？", ["ptbxl"]),
+        ("想问一下，在 PTB-XL 标注字典里，NORM 表示什么？", ["ptbxl"]),
+        ("想问一下，Holter 这个名称指什么检查？", ["xmu"]),
+    ):
+        response = client.post(
+            "/api/qa", json={"question": question, "mode": "rag"}
+        ).raise_for_status().json()
+        assert response["status"] == (
+            "answered" if sources else "insufficient"
+        ), question
+        assert [citation["source"] for citation in response["citations"]] == sources
+        assert bool(response["claims"]) == bool(sources)
+
+
+def test_explicit_source_scope_survives_common_source_phrasings(client):
+    for question, sources in (
+        ("在 PTB-XL 标注字典上，Holter 指什么检查？", []),
+        ("按照 PTB-XL 标注字典，Holter 指什么检查？", []),
+        ("根据 PTB-XL 标注字典，Holter 指什么检查？", []),
+        ("按 PTB-XL 标注字典，Holter 指什么检查？", []),
+        ("根据《PTB-XL 标注字典》，Holter 这个名称指什么检查？", []),
+        ("PTB-XL 标注字典里，Holter 指什么检查？", []),
+        ("PTB-XL 标注字典中 Holter 指什么检查？", []),
+        ("想知道本院自定义编码中 NORM 表示什么？", []),
+        ("按照本院自定义编码，NORM 表示什么？", []),
+        ("本院自定义编码里，NORM 表示什么？", []),
+        ("按照 PTB-XL 标注字典，NORM 表示什么？", ["ptbxl"]),
+        ("PTB-XL 标注字典里，NORM 表示什么？", ["ptbxl"]),
+        ("PTB-XL 标注字典中 NORM 表示什么？", ["ptbxl"]),
+        ("在 PTB-XL 标注字典上，NORM 表示什么？", ["ptbxl"]),
+        ("根据《PTB-XL 标注字典》，NORM 表示什么？", ["ptbxl"]),
+    ):
+        response = client.post(
+            "/api/qa", json={"question": question, "mode": "rag"}
+        ).raise_for_status().json()
+        assert response["status"] == (
+            "answered" if sources else "insufficient"
+        ), question
+        assert [citation["source"] for citation in response["citations"]] == sources
+        assert bool(response["claims"]) == bool(sources)
+
+
+def test_leading_scope_source_is_limited_to_named_sources():
+    from app.retrieval import _parse_scope
+    from app.terms import leading_scope_source, norm, strip_question_intro
+
+    assert leading_scope_source("在ptb-xl标注字典里") == "ptb-xl标注字典"
+    assert leading_scope_source("在ptb-xl标注字典上") == "ptb-xl标注字典"
+    assert leading_scope_source("按照ptb-xl标注字典") == "ptb-xl标注字典"
+    assert leading_scope_source("本院自定义编码中") == "本院自定义编码"
+    assert leading_scope_source("《ptb-xl标注字典》里") == "ptb-xl标注字典"
+    assert leading_scope_source("根据《ptb-xl标注字典》") == "ptb-xl标注字典"
+    # Ordinary locatives and property modifiers are not source scopes.
+    assert leading_scope_source("临床上") is None
+    assert leading_scope_source("按照心电图") is None
+    assert leading_scope_source("便携型") is None
+    assert _parse_scope("在ptb-xl标注字典里,") == ("ptb-xl标注字典", True)
+    assert _parse_scope("按照ptb-xl标注字典,") == ("ptb-xl标注字典", True)
+    assert _parse_scope("根据《ptb-xl标注字典》,") == ("ptb-xl标注字典", True)
+    assert _parse_scope("在ptb-xl标注字典上,") == ("ptb-xl标注字典", True)
+    assert _parse_scope("便携型") == ("便携型", False)
+    assert strip_question_intro(
+        norm("想了解一下在 PTB-XL 标注字典里，Holter 指什么检查？")
+    ) == "在ptb-xl标注字典里,holter指什么检查?"
+    assert strip_question_intro(
+        norm("想问一下，在 PTB-XL 标注字典里，Holter 指什么检查？")
+    ) == "在ptb-xl标注字典里,holter指什么检查?"
+    assert strip_question_intro(
+        norm("想看懂标注，Holter 这个名称指什么检查？")
+    ) == "holter这个名称指什么检查?"
+
+
 def test_unrelated_cards_outside_or_inside_pool_cannot_grant_scope_eligibility(
     client, monkeypatch
 ):

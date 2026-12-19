@@ -13,7 +13,13 @@ from .focus import focus, requested_aspect
 from .inference import phenomenon_target, procedure_target, wave_targets
 from .properties import DirectProperty, PropertyMatch, direct_property, property_filter
 from .roles import analyze_with_catalogue
-from .terms import norm, resolve, strip_question_intro
+from .terms import (
+    SOURCE_NOUN_PATTERN,
+    leading_scope_source,
+    norm,
+    resolve,
+    strip_question_intro,
+)
 
 
 @dataclass(frozen=True)
@@ -79,11 +85,9 @@ def _unresolved_reference(question, ids, context, catalogue):
     return False
 
 
-_EXPLICIT_SCOPE = re.compile(r"^(在[^,。;?!]{1,40}[中里内])(?:,|$)")
 _QUOTED_SOURCE_SCOPE = re.compile(r"《([^《》,。;?!]{1,80})》[中里内上]")
 _INFIX_SOURCE_SCOPE = re.compile(
-    r"在([^在,。;?!]{0,40}(?:字典|词典|说明书|文档|资料|手册|指南|标准|规范|"
-    r"论文|报告|文章|教材|编码|数据集|数据库|知识库))[中里内上]"
+    rf"在([^在,。;?!]{{0,40}}(?:{SOURCE_NOUN_PATTERN}))[中里内上]"
 )
 
 
@@ -113,19 +117,18 @@ def _explicit_scope(question, ids, catalogue):
     if infix:
         return f"在{infix[1]}中"
     prefix = text[:subject_start]
-    matched = _EXPLICIT_SCOPE.match(prefix)
-    if not matched:
+    source = leading_scope_source(prefix)
+    if not source:
         return None
-    candidate = matched.group(1)
     # Do not treat a clause naming another published entity (e.g. an exam or
     # anatomy setting) as an unregistered source scope.
     if any(
-        norm(alias) and norm(alias) in candidate
+        norm(alias) and norm(alias) in source
         for entry in catalogue.values()
         for alias in entry.get("aliases", ())
     ):
         return None
-    return candidate
+    return f"在{source}中"
 
 
 def parse(q, catalogue, evidence, vocabulary):

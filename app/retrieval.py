@@ -28,6 +28,7 @@ class Retrieval:
 
 
 _SCOPE_NEGATION = re.compile(r"(?:不属于|并非|不是|未收录于|不在|不包括|非)$")
+_SCOPE_PREPOSITION = re.compile(r"^(?:按照|根据|依据|按|据|在)")
 
 
 def _parse_scope(scope):
@@ -35,10 +36,13 @@ def _parse_scope(scope):
     raw = norm(scope).strip(" ,，。;；")
     if not raw:
         return "", False
-    explicit = raw.startswith("在") or raw.endswith(("中", "里", "内", "上"))
-    needle = raw.removeprefix("在")
+    stripped = _SCOPE_PREPOSITION.sub("", raw, count=1)
+    explicit = stripped != raw or raw.endswith(("中", "里", "内", "上"))
+    needle = stripped
     if needle and needle[-1] in "中里内上":
         needle = needle[:-1]
+    if needle.startswith("《") and needle.endswith("》"):
+        needle = needle[1:-1]
     return needle, explicit
 
 

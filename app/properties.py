@@ -69,7 +69,7 @@ def _normalize(text):
 def _modifier_key(text):
     """Compare a leading scope such as '在X中' and '在X里' equally."""
     value = _normalize(text)
-    return value[:-1] if value.endswith(("中", "里", "内")) else value
+    return value[:-1] if value.endswith(("中", "里", "内", "上")) else value
 
 
 def _consume(text, fragment):
