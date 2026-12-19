@@ -1,0 +1,297 @@
+{
+  "checked_at_utc": "2026-12-19T22:54:24.888526+00:00",
+  "mode": "real_offline_loopback",
+  "seed_profile": "textbooks",
+  "port": 52528,
+  "checks": {
+    "init_db": {
+      "passed": true,
+      "elapsed_ms": 1703.27,
+      "stdout": "已发布来源 2073\n全文索引段落 2207\nSQLite ok"
+    },
+    "health_and_offline_guard": {
+      "passed": true,
+      "health": {
+        "status": "ok",
+        "rag": "ready",
+        "neo4j": "unavailable",
+        "published_sources": 2073,
+        "textbooks": {
+          "books": 6,
+          "chapters": 98,
+          "paragraphs": 13575
+        },
+        "inventory": {
+          "entities": 2421,
+          "passages": 2207,
+          "relations": 2506
+        },
+        "workflow": "langgraph",
+        "models": {
+          "langfuse": "disabled",
+          "jev": false,
+          "lingshu": false,
+          "reranker": {
+            "model": "Qwen3-Reranker-8B",
+            "enabled": false,
+            "adaptive": false
+          },
+          "vectors": {
+            "enabled": false,
+            "model": "WeMM-Embedding-9B",
+            "dimensions": 2048,
+            "indexed": 0,
+            "total": 2207,
+            "status": "disabled"
+          }
+        }
+      }
+    },
+    "static_pages_and_local_swagger": {
+      "passed": true,
+      "statuses": {
+        "/": 200,
+        "/docs": 200,
+        "/assets/swagger/swagger-ui-bundle.js": 200,
+        "/assets/swagger/swagger-ui.css": 200,
+        "/ui/books.html": 200,
+        "/ui/eval.html": 200,
+        "/ui/book-study.html": 200
+      }
+    },
+    "auth_and_rbac_boundaries": {
+      "passed": true,
+      "register_status": 201,
+      "anon_admin_audit_status": 401,
+      "normal_user_admin_audit_status": 403,
+      "admin_login_status": 200
+    },
+    "T07_ecg_sample_and_onnx": {
+      "passed": true,
+      "sample_status": 200,
+      "sample_candidates": [
+        "NORM",
+        "SR"
+      ],
+      "analyze_status": 200,
+      "analyze_candidates": [
+        "NORM",
+        "SR"
+      ],
+      "invalid_wave_status": 422,
+      "model_version": "ptbxl103-100hz-cnn-v1"
+    },
+    "T03_terminology_wiki": {
+      "passed": true,
+      "index_status": 200,
+      "sr_status": 200,
+      "sr_id": "SR",
+      "fullwidth_qrs_id": "QRS"
+    },
+    "T02_graph_explore_and_sag_unavailable": {
+      "passed": true,
+      "explore_status": 200,
+      "explore_node_count": 16,
+      "explore_source": "sqlite",
+      "manual_sag_without_neo4j_status": 503
+    },
+    "T04_T05_qa_stream_safety_history_attachments": {
+      "passed": true,
+      "compound_status": "answered",
+      "compound_subanswers": 2,
+      "compound_citation_count": 2,
+      "insufficient_status": "insufficient",
+      "urgent_status": "urgent",
+      "clinical_status": "clinical",
+      "trained_router_status": "answered",
+      "trained_provider": "trained",
+      "trained_route": "rag",
+      "compare_without_neo4j_status": 503,
+      "stream_status": 200,
+      "stream_sse_ok": true,
+      "history_count": 1,
+      "history_contains_conversation": true,
+      "followup_status_code": 200,
+      "followup_result_status": "clarify",
+      "followup_choice_status_code": 200,
+      "followup_choice_context": "SR",
+      "followup_choice_status": "answered",
+      "followup_choice_entities": [
+        "SR"
+      ],
+      "attachment_upload_status": 200,
+      "attachment_qa_status": 200,
+      "attachment_delete_status": 200
+    },
+    "T06_evidence_readback_and_textbooks": {
+      "passed": true,
+      "evidence_readbacks": {
+        "8b70ab8080d244d786590c4fff7a83a9.2": {
+          "http": 200,
+          "has_excerpt": true,
+          "has_organization": true,
+          "version": 1
+        },
+        "e18edcb345c24747acde7f4f883ff904.1": {
+          "http": 200,
+          "has_excerpt": true,
+          "has_organization": true,
+          "version": 1
+        }
+      },
+      "textbooks_count": 6,
+      "textbook_search_hits": 10
+    },
+    "T01_admin_revision_publish_withdraw": {
+      "passed": true,
+      "draft_status": 201,
+      "pre_publish_evidence_status": 404,
+      "review_status": 200,
+      "publish_status": 200,
+      "post_publish_evidence_status": 200,
+      "withdraw_status": 200,
+      "post_withdraw_evidence_status": 404,
+      "audit_status": 200,
+      "jobs_status": 200,
+      "eval_dashboard_status": 200
+    },
+    "backup_and_restore_drill": {
+      "passed": true,
+      "sessions_after_restore": 0,
+      "published_revisions_after_restore": 2073
+    }
+  },
+  "unverified_optional_backends": [
+    "neo4j_bolt_live",
+    "ollama_dsh_reviewer",
+    "langfuse_live_server",
+    "cloud_models_jev_wemm_lingshu_qwen"
+  ],
+  "provenance": {
+    "schema": "delivery-acceptance-42-provenance-v1",
+    "issue": 42,
+    "target_commit": "93332f0adb4f410a2f3609be74b58293d3d19e79",
+    "worktree_clean": true,
+    "source_tree": {
+      "kind": "git_archive_export",
+      "verified_by": "caller_declared_clean_export",
+      "git_metadata": null
+    },
+    "operator": "fix-62 (DeepSeek Harness subagent)",
+    "started_at_utc": "2026-12-19T22:54:24.887024+00:00",
+    "finished_at_utc": "2026-12-19T22:54:34.577726+00:00",
+    "duration_ms": 9687.0,
+    "command": "'python -m benchmarks.repro_acceptance' verify-live --workdir . --python ../../../../.venv/Scripts/python.exe --seed-profile textbooks --source-commit 93332f0adb4f410a2f3609be74b58293d3d19e79 --source-clean-export --operator 'fix-62 (DeepSeek Harness subagent)' --environment-class existing-workstation --environment-note 'Existing Windows 11 workstation; reuses workspace .venv; not a fresh Windows install' --output round3-head-93332f0-verify-live.json",
+    "environment_class": "existing-workstation",
+    "environment_note": "Existing Windows 11 workstation; reuses workspace .venv; not a fresh Windows install",
+    "platform": {
+      "system": "Windows",
+      "release": "11",
+      "version": "10.0.26200",
+      "machine": "AMD64",
+      "platform": "Windows-11-10.0.26200-SP0"
+    },
+    "python": {
+      "python_version": "3.12.7",
+      "implementation": "CPython",
+      "full_version": "3.12.7",
+      "packages": {
+        "fastapi": "0.138.0",
+        "uvicorn": "0.49.0",
+        "pydantic": "2.13.4",
+        "neo4j": "6.4.1",
+        "httpx": "0.28.1",
+        "swagger-ui-bundle": "1.1.0",
+        "langgraph": "1.2.10",
+        "numpy": "2.4.4",
+        "onnxruntime": "1.27.0",
+        "python-multipart": "0.0.34",
+        "pypdf": "7.4.0",
+        "pillow": "12.3.0",
+        "cryptography": "51.0.1"
+      },
+      "executable_name": "python.exe",
+      "interpreter_inside_workdir": false
+    },
+    "script": {
+      "path": "benchmarks/repro_acceptance.py",
+      "sha256": "06e2700db40543de680a8b2ff614f4e0803f16e81b5167889b0b432d44fc6744"
+    },
+    "requirements": {
+      "path": "requirements.txt",
+      "sha256": "3ca4d661e6cdbf4662706f6859af5bc5145c74abf7d78a980543f5a31d29471b",
+      "locked": [
+        "fastapi==0.138.0",
+        "uvicorn==0.49.0",
+        "pydantic==2.13.4",
+        "neo4j==6.4.1",
+        "httpx==0.28.1",
+        "swagger-ui-bundle==1.1.0",
+        "langgraph==1.2.10",
+        "numpy==2.4.4",
+        "onnxruntime==1.27.0",
+        "python-multipart==0.0.34",
+        "pypdf==7.4.0",
+        "pillow==12.3.0",
+        "cryptography==51.0.1"
+      ],
+      "names": [
+        "fastapi",
+        "uvicorn",
+        "pydantic",
+        "neo4j",
+        "httpx",
+        "swagger-ui-bundle",
+        "langgraph",
+        "numpy",
+        "onnxruntime",
+        "python-multipart",
+        "pypdf",
+        "pillow",
+        "cryptography"
+      ]
+    },
+    "config": {
+      "seed_profile": "textbooks",
+      "random_seed": "not_applicable",
+      "network": "loopback_only",
+      "sanitized_env": true,
+      "cloud_models": "disabled",
+      "neo4j": "unavailable",
+      "isolated_temp_db": true,
+      "isolated_temp_attachments": true
+    },
+    "corpus": {
+      "seed_profile": "textbooks",
+      "published_sources": 2073,
+      "inventory": {
+        "entities": 2421,
+        "passages": 2207,
+        "relations": 2506
+      },
+      "textbooks": {
+        "books": 6,
+        "chapters": 98,
+        "paragraphs": 13575
+      },
+      "schema_user_version": 0
+    },
+    "model_versions": {
+      "ecg_cnn": "ptbxl103-100hz-cnn-v1"
+    },
+    "input_sha256": {
+      "data/knowledge.json": "42618cbff908533382146b6ae2a3a490189d56d2b7c1285f46083819b091bf3c",
+      "data/hpo.json": "3e7eacf4ae5420f3c7bdfe9eb5ab87dc38eb110c560d9afb017e78e178d5f222",
+      "data/zh-sources.json": "13a477af06a4347d4fe5f4842ea4a8cedc20a28e3ae9e6654e489246f5b77561",
+      "data/samples.json": "78fd0b15546e990837c4591cff197cad19dfb30f16f5e98f88bac611c81871b1",
+      "data/books/index.json": "c1d7120ef2faa1df4ec5545f47e77de64d87cb60e65e97d50508b941e8aa11ba",
+      "data/books/body.jsonl.gz": "702436fb418501e18ed6ff68670e96fa469446b336cc6141f2e5a53ed43c417d",
+      "artifacts/ecg/model.json": "e0a17a7e11cf7f7ad146a9617854ad462cd8618a37842e968e7331b93b2fc7a5",
+      "artifacts/ecg/model.onnx": "89cc0acb0a1205ee76698e1925183624b0c96887ad101faea49360f95a147075",
+      "artifacts/ecg-resnet/model.json": "5c343343e38eccc46c96c9803bbe6dfac4639db91861f902b85103a0915cca62",
+      "artifacts/ecg-resnet/model.onnx": "91d42da6e0e199cdb86796e9d5ac7353f28274f4b18f6f34b481961fa56094e8"
+    },
+    "raw_results": "checks"
+  },
+  "all_executed_passed": true
+}

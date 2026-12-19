@@ -20,6 +20,8 @@
 
 [毕业设计干净 Windows 环境基线验收（#42）](results/delivery-acceptance-42/README.md) · [脱敏运行清单与回执](results/delivery-acceptance-42/clean-main-80c3faf.json) · [受测基线 `80c3faf`](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/commit/80c3faf802d1dba7988464b2a1b796968ef6d901)。覆盖七模块离线回环与独立服务启动，最终集成验收另行复跑。
 
+[Round 3 修复复验说明（受测 `93332f0`，本机现有 Windows 11 环境，非全新安装）](results/delivery-acceptance-42/round3-head-93332f0.md) · [verify-live 回执（11/11，含 §9.2 provenance）](results/delivery-acceptance-42/round3-head-93332f0-verify-live.json) · [audit 回执](results/delivery-acceptance-42/round3-head-93332f0-audit.json)。本轮复用既有 `.venv`，不替代 `80c3faf` 的全新环境历史实测。
+
 [12 月 14 日七模块验收、逐题记录及复跑方法](results/seven-modules/report.md)。用 `--audit` 选择审查回归，用 `--modules` 选择模块补充回归，用 `--challenge` 选择修复完成后新编的十题。三者互斥，省略时使用原十四题。评分会检查可见正文、逐子问状态、直接出处以及复合回答是否遗漏子项。缺失子问按整题不通过计，无法对齐的缺证项另记 unscored_gaps。
 
 使用新的完整 30 来源教学库，在根目录运行 python -m benchmarks.acceptance。图服务就绪时加 --sag。单独运行 python -m benchmarks.scale 测试临时合成语料。[14 题逐题结果、浏览器与性能记录](results/acceptance/report.md)。下文历史实验以各自的语料和版本为准。

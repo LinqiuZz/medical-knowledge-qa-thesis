@@ -7,6 +7,7 @@
 | 当前交付状态 | **Draft（阶段性工程复现与基线验收）** —— 受多个未合入 PR 阻塞，**尚未宣称最终毕业验收完成** |
 | 配套文档 | [论文图表与实验证据对齐](THESIS-EVIDENCE-ALIGNMENT-42.md) · [干净 Windows 实测回执与最终集成复验清单](CLEAN-ENV-VERIFICATION-42.md) · [脱敏实测结果](../benchmarks/results/delivery-acceptance-42/README.md) |
 | 自动化复现工具 | [benchmarks/repro_acceptance.py](../benchmarks/repro_acceptance.py) · [tests/test_repro_acceptance.py](../tests/test_repro_acceptance.py) |
+| Round 3 修复复验 | 受测代码提交 `93332f0adb4f410a2f3609be74b58293d3d19e79`；**本机现有 Windows 11 环境（复用既有 `.venv`，非全新 Windows）**；`verify-live` **11/11**、`audit` 通过。见 [Round 3 回执](../benchmarks/results/delivery-acceptance-42/round3-head-93332f0.md) 与 [原始 verify-live JSON](../benchmarks/results/delivery-acceptance-42/round3-head-93332f0-verify-live.json) |
 
 > **医学与合规声明**：本系统为公开资料教学与毕业设计项目，未经过独立临床医学审稿或临床验证，不构成诊疗、用药或急救建议。验收全过程禁用真实生产账号、私有医疗数据、真实患者波形与付费云模型。
 
@@ -198,3 +199,21 @@ $py = ".\.venv\Scripts\python.exe"
   1. 预先在演示电脑完成 wheelhouse 离线安装与 `init_db.py`，确认不加载 `config.local.ps1`、不依赖任何外部 CDN 或外网原文站点；
   2. 全程使用「本地规则」或「本地模型 · 实验」+ `extract` 摘要生成；
   3. 演示顺序：① 首页短片与登录/访客进入 → ② 心电样例 `ptbxl-00009` 12 导联扫描、候选 `SR` 跳 Wiki 并追问 → ③ 问答页普通/流式提问（复合两问 + 证据不足 + `urgent`/`clinical` 安全分流）并展开本地引用弹窗与 `/ui/books.html` 教材中英对照 → ④ `/#network/QT` 本地关系图（若现场无 Neo4j，诚实说明 `source=sqlite` 且展示随仓留存的三路对照离线看板 `/ui/eval.html`）→ ⑤ 在隔离演示库登录管理员展示新增→审核→发布→下架→审计闭环。
+
+---
+
+## 6. Round 3 修复复验（受测 `93332f0`，现有 Windows 11 环境）
+
+Round 2 复审指出的交付卫生、干净导出、PowerShell 5.1 兼容与 §9.2 溯源问题在提交 [`93332f0`](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/commit/93332f0adb4f410a2f3609be74b58293d3d19e79) 修复（修复前评审提交 `87c0224`）。对该提交做完整 `git archive` 干净导出（553 个文件、`hygiene.passed=true`）后，使用**本机现有环境**的 Python 3.12.7 解释器复跑：
+
+| 项目 | 结果 |
+|---|---|
+| `verify-live` | **11/11 通过**，`all_executed_passed=true`；`duration_ms=9687`；11 项原始观测值在回执 `checks` 中 |
+| T04/T05 追加断言 | 历史非空且包含刚保存会话；`clarify` 后选定 `SR` 得到 `answered`；附件上传/问答/删除均 `200` |
+| `audit` | 零远程 CDN、30 篇文档 0 断链、PS 5.1 兼容 0 findings、交付卫生通过（扫描 513 个文本文件）、AP/AUROC/F1 同分母复算一致 |
+| §9.2 溯源 | `provenance.schema=delivery-acceptance-42-provenance-v1`：受测提交、干净导出来源、Python 与 13 个锁定包版本、脚本/requirements/10 个输入哈希、语料计数、模型版本、配置、命令、时间与执行人 |
+| 定向测试 | `pytest tests/test_repro_acceptance.py -q -rs` → **34 passed**（本机现有环境） |
+
+证据文件：[Round 3 回执说明](../benchmarks/results/delivery-acceptance-42/round3-head-93332f0.md) · [verify-live 回执](../benchmarks/results/delivery-acceptance-42/round3-head-93332f0-verify-live.json) · [audit 回执](../benchmarks/results/delivery-acceptance-42/round3-head-93332f0-audit.json) · [证据索引](../benchmarks/results/delivery-acceptance-42/README.md)。
+
+> **不是全新 Windows 验收**：Round 3 复用工作区既有 `.venv`，未重新安装系统/依赖，也没有重跑 958 项历史全量测试。`clean-main-80c3faf.json` 的 2026-12-19 全新环境记录保持不变；本节的 `existing-workstation` 结果不替代真正的全新机器复验，也不宣称最终毕业验收完成。
