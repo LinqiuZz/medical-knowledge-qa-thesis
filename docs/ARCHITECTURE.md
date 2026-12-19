@@ -81,3 +81,26 @@ LangGraph 节点在真实执行期间分别建立 `node.screen`、`node.plan`、
 - 在 SQLite 短事务里获取已发布版本。每个进程根据库路径和非草稿版本状态缓存一份只读目录。JEV 决策和查询图谱前已释放检索阶段的 SQLite 事务。发布前先校验草稿，再在写事务外备份和同步图谱，最后取得写锁复核发布集合、版本及审核结果，提交全文索引和发布状态。汇总时重查可见版本。详见[模型网关与维护任务](PLATFORM-ACCEPTANCE-20261216.md)。
 - 同源浏览器页面复用 HTTP 合约。修改资料前保存 SQLite 快照，恢复时新建目标库、撤销会话、重建全文索引。Neo4j 是可重建投影。
 - [14 题与合成负载](../benchmarks/results/acceptance/report.md)用于回归。检索规则仍受措辞影响，尤其需要未见属性、多候选冲突、关系缺边的盲测。独立 Bolt、Uvicorn 和 SDK 正例需单独验证。子问依赖仍按阶段隔离；独立子问可并发，共享预算按串行语义收口。2026-12-18 合并 main 后 3 轮复跑 38/38 一致、22 道分阶段，P50 串行 19.55 ms、并行 23.10 ms（并行未加速），细节见[并行实验](../benchmarks/results/parallel/report.md)。
+
+
+## 知识库统一发布一致性边界与恢复顺序（#36）
+
+- **统一协调入口与严格执行顺序**：单篇发布（`publication.publish`）、批量来源契约导入（`publication.publish_batch`）、下架（`publication.withdraw`）与回滚（`publication.rollback`）共用进程互斥锁 `_changes`，其中单篇发布、批量导入和回滚按下列流程切换版本。下架只移除活跃版本，具体流程见下文。
+  1. **只读校验预检**：校验来源契约审批、版本基线、实体目录冲突（批内冲突与输入顺序无关）、重复来源及相同内容摘要去重（已契约来源相同内容不递增有效版本；未通过项不触发备份与写库）。
+  2. **发布前快照备份**：在写事务外执行 `backup.snapshot()`，生成经 `PRAGMA integrity_check` 校验且撤销 `session` 的独立 SQLite 快照；备份失败立即中止，旧版本完全不变。
+  3. **新版本图谱预备与索引核对**：启用 Neo4j 时，在切换读路径前执行 `_stage_graph()`，同步本次目标版本及历史缺失的活跃版本，并调用 `synced_revisions` 核对预期活跃版本集完整落库；同步或核对失败返回 `503` 且不切换 SQLite。
+  4. **切换读路径（SQLite + FTS5 单事务原子提交）**：在 `BEGIN IMMEDIATE` 事务中复核活跃发布集合、内容与契约审核状态（冲突返回 `409`），同事务原子更新 `revision.state`、`passage` 与 `lex` 全文索引并写审计日志；任一写入失败整批回滚，未提交的图谱 staged revision 因不在 SQLite `published` 集合内对所有读路径不可见。
+  5. **异步向量刷新隔离**：SQLite 提交完成后在锁外调用 `trigger_refresh()` 入队后台 `Jobs` 向量刷新；入队或构建失败均保留已提交的版本。入队抛错时协调器尝试写入 `vector_refresh_failed` 审计日志。入队后构建失败记录在任务状态中，可另查向量索引可用性。
+- **下架流程**：已下架的版本直接返回，其他非发布版本返回 409。对已发布版本，先记录活跃版本集合并备份，再在写事务内复核集合，变化时返回 409。通过后调用 `store.retire`。下架跳过图谱预备，读路径按 SQLite 活跃版本过滤旧图数据。下架成功后由维护接口在锁外触发向量刷新。
+- **跨存储一致性保证边界**：
+  - **SQLite + FTS5（强一致原子切换）**：`revision.state` 与 `lex` 始终在同一 SQLite 事务内切换，进程内 `store.snapshot` 按 `(库路径, 非草稿版本状态)` 缓存并即时失效，读写并发期间不会出现半发布或跨版本混读。
+  - **Neo4j（可选，版本作用域硬过滤）**：所有图谱读路径（`retrieve`、`neighborhood`）均先验证 SQLite 当前 `published` 版本集合已全部同步并按 `rev IN $revs` 硬过滤，读后再次核对活跃版本集合（变更返回 `409`）。未配置 `NEO4J_URI` 时自动跳过图谱同步，`GET /api/admin/knowledge/availability` 返回 `neo4j.state="unavailable"`（`reason="not_configured"`），本地 RAG/SAG2、Wiki 与本地关系探索正常运行。
+  - **向量索引（异步内容寻址，不跨版本混读）**：`vector_index` 以当前活跃 `cards` 的内容哈希集合过滤查询矩阵，旧版或已撤回段落即使暂存于磁盘也不会被召回；刷新未完成或失败期间，`/api/admin/knowledge/availability` 与问答 `trace.vectors` 显式报告 `partial`/`stale`（未配置向量模型时为 `disabled`）。
+  - **撤回失效范围**：`POST /api/revisions/{rid}/withdraw` 提交后，被撤回来源的正文与 FTS、`GET /api/evidence/{pid}`、`GET /api/wiki` 与 `/api/wiki/{entity}`（含共享实体的段落/关系/关联项）、`GET /api/graph/{entity}`、`GET /api/explore/{entity}`、`source_contract.trace_citation`/`trace_relation`/`scoring_units`、问答（`rag`/`sag`/`semantic`/`compare`）、进程快照缓存、向量矩阵缓存及历史追问（`dialogue.topics`/`reply_to`）立即失效，不再被新回答使用。
+- **失败恢复顺序**：
+  1. 确认当前 SQLite 活跃版本与 `backups/` 快照完好（`GET /api/admin/sources`、`GET /api/admin/knowledge/availability`）。
+  2. 若备份/图谱/SQLite 阶段失败或发布过程中断，旧版本保持可读；服务重启时 `lifespan` 自动执行 `store.init()`、图谱全量活跃版本补齐与异步向量刷新。
+  3. 人工恢复按顺序执行：补齐图谱（`POST /api/admin/graph/sync` 或重放幂等导入 `POST /api/admin/source-contracts/import` / `POST /api/revisions/{rid}/publish`）→ 触发向量重建（`POST /api/admin/jobs {"kind":"vectors"}`）→ 核对 `GET /api/admin/knowledge/availability` 四类索引均恢复 `ready`（未启用 Neo4j/向量时为对应 `unavailable`/`disabled`）。
+- **回退步骤**：
+  - **在线版本回滚（优先）**：调用 `POST /api/revisions/{rid}/rollback`（经由 `publication.rollback`），复用相同的「校验 → 备份 → 图谱预备与核对 → SQLite+FTS 单事务切回旧版本 → 异步向量刷新」流程；重复回滚幂等且不重复触发备份与刷新。
+  - **离线快照恢复（数据库异常时）**：停止服务 → 执行 `python -m app.backup --restore <BACKUP_SQLITE> <NEW_DB>`（校验完整性、撤销全部 `session`、按已发布版本重建 `lex` 全文索引并记录 `restore` 审计）→ 将 `ECG_DB` 指向 `<NEW_DB>` 启动服务（`lifespan` 自动同步 Neo4j 并刷新向量）→ 调用 `GET /api/admin/knowledge/availability` 验收。

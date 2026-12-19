@@ -147,6 +147,26 @@ class KnowledgeGraph:
         if synced != len(revisions):
             raise GraphUnavailable("图谱尚未同步当前资料版本")
 
+    def synced_revisions(self, revisions):
+        """Return the subset of revision IDs already materialized in Neo4j."""
+        revs = list(dict.fromkeys(str(rid) for rid in revisions))
+        if not revs:
+            # Even with an empty active publication set, verify Neo4j connectivity
+            # so outages are never misreported as ready.
+            self.run(lambda tx: tx.run("RETURN 1").consume())
+            return set()
+        return self.run(
+            lambda tx: {
+                row["id"]
+                for row in tx.run(
+                    """MATCH (r:ECGRevision {scope:$ns}) WHERE r.id IN $revs
+                       RETURN r.id AS id""",
+                    ns=self.scope,
+                    revs=revs,
+                )
+            }
+        )
+
     def neighborhood(self, anchors, revisions, limit):
         """One frontier of incident facts, never inferred co-occurrences."""
 
@@ -184,6 +204,7 @@ class KnowledgeGraph:
                     WHERE f.rev IN $revs AND other<>start
                     MATCH (other)<-[:MENTIONS]-(p:ECGPassage) WHERE p.rev IN $revs
                     MATCH (f)-[:SUPPORTED_BY]->(support:ECGPassage)
+                    WHERE support.rev = f.rev
                     MATCH (s:ECGConcept)-[:SUBJECT_OF]->(f)-[:OBJECT]->(t:ECGConcept)
                     RETURN p, 1 AS hops, {from:s.id, predicate:f.predicate, to:t.id,
                         support:support.id} AS via

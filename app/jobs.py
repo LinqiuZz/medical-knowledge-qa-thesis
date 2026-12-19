@@ -28,9 +28,17 @@ class JobSpec(Model):
 
 
 def synchronize(graph):
+    from . import publication
+
     with store.database() as db:
         articles = store.published(db)
     graph.sync(articles)
+    if publication._can_verify_graph_revisions(graph):
+        target_ids = list(articles)
+        synced = set(graph.synced_revisions(target_ids))
+        missing = sorted(set(target_ids) - synced)
+        if missing:
+            raise GraphUnavailable("图谱同步后缺少目标资料版本：" + ",".join(missing))
     return {"synchronized_revisions": len(articles)}
 
 
@@ -73,7 +81,11 @@ class Jobs:
             jid = uuid4().hex
             row = {"id": jid, "kind": spec.kind, "state": "queued", "created": now()}
             self.records[jid] = row
-            self.pool.submit(self._run, jid, spec, actor)
+            try:
+                self.pool.submit(self._run, jid, spec, actor)
+            except BaseException:
+                self.records.pop(jid, None)
+                raise
             return row.copy()
 
     def list(self):

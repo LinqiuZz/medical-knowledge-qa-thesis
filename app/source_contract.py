@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
+from collections import Counter
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Iterable, Mapping, Sequence
@@ -347,25 +349,65 @@ def _active(con: sqlite3.Connection, source: str):
     ).fetchone()
 
 
+def _hpo_protected(con: sqlite3.Connection, article: Article) -> bool:
+    if not re.fullmatch(r"hpo_\d{7}", article.source):
+        return False
+    original = con.execute(
+        "SELECT article FROM revision WHERE source=? AND version=1",
+        (article.source,),
+    ).fetchone()
+    return not original or Article.model_validate_json(original[0]) != article
+
+
+def _entity_conflict(
+    article: Article,
+    baseline_by_source: Mapping[str, Mapping[str, tuple[str, str]]],
+    accepted_entities: Mapping[str, tuple[str, str]],
+    accepted_sources: set[str],
+) -> bool:
+    for entity in article.entities:
+        expected = (entity.name, entity.kind)
+        if entity.id in accepted_entities and accepted_entities[entity.id] != expected:
+            return True
+        for src, entities in baseline_by_source.items():
+            if src == article.source or src in accepted_sources:
+                continue
+            existing = entities.get(entity.id)
+            if existing is not None and existing != expected:
+                return True
+    return False
+
+
 def preflight_batch(
     con: sqlite3.Connection, articles: Iterable[Article]
 ) -> BatchPlan:
     """Classify a proposed import batch without writing anything.
 
     An already-published identical digest is a no-op (``skipped``), not a new
-    import.  Contract violations and a changed digest without a new approved
-    contract are rejected and therefore never enter the published snapshot.
+    import.  Duplicate sources within one batch are rejected as a whole so the
+    same source is never both published and reported rejected.  Contract
+    violations, entity-catalogue conflicts and a changed digest without a new
+    approved contract are rejected and therefore never enter the published
+    snapshot.
     """
-    accepted: list[Article] = []
+    items = list(articles)
+    counts = Counter(article.source for article in items)
+    baseline_by_source: dict[str, dict[str, tuple[str, str]]] = {}
+    for row in con.execute("SELECT source,article FROM revision WHERE state='published'"):
+        parsed = Article.model_validate_json(row["article"])
+        baseline_by_source[row["source"]] = {
+            e.id: (e.name, e.kind) for e in parsed.entities
+        }
+
+    # First pass: contract, duplicate-source, HPO and skip classification.
+    candidates: list[Article] = []
     skipped: dict[str, str] = {}
     rejected: dict[str, tuple[str, ...]] = {}
-    seen: set[str] = set()
-    for article in articles:
+    for article in items:
         source = article.source
-        if source in seen:
+        if counts[source] > 1:
             rejected[source] = ("duplicate_source_in_batch",)
             continue
-        seen.add(source)
         digest = article_digest(article)
         declaration = contract(con, source, digest)
         if declaration is None:
@@ -386,12 +428,60 @@ def preflight_batch(
         ):
             skipped[source] = "already_published"
             continue
+        if _hpo_protected(con, article):
+            rejected[source] = ("hpo_protected",)
+            continue
+        candidates.append(article)
+
+    # Filter candidates that already conflict with the immutable published baseline
+    # of other sources first, so an invalid candidate never taints a valid one.
+    baseline_clean: list[Article] = []
+    for article in candidates:
+        if _entity_conflict(article, baseline_by_source, {}, set()):
+            rejected[article.source] = ("entity_conflict",)
+            continue
+        baseline_clean.append(article)
+
+    # Order-independent batch entity-conflict check among baseline-clean candidates:
+    # if two candidates within the same batch define the same entity ID with
+    # conflicting (name, kind), reject every conflicting source in the group rather
+    # than letting input order win.
+    batch_entity_defs: dict[str, set[tuple[str, str]]] = {}
+    for article in baseline_clean:
+        for entity in article.entities:
+            batch_entity_defs.setdefault(entity.id, set()).add(
+                (entity.name, entity.kind)
+            )
+    conflicting_batch_eids = {
+        eid for eid, defs in batch_entity_defs.items() if len(defs) > 1
+    }
+
+    accepted: list[Article] = []
+    accepted_sources: set[str] = set()
+    accepted_entities: dict[str, tuple[str, str]] = {}
+    for article in baseline_clean:
+        if any(e.id in conflicting_batch_eids for e in article.entities):
+            rejected[article.source] = ("entity_conflict",)
+            continue
+        if _entity_conflict(
+            article, baseline_by_source, accepted_entities, accepted_sources
+        ):
+            rejected[article.source] = ("entity_conflict",)
+            continue
         accepted.append(article)
+        accepted_sources.add(article.source)
+        for entity in article.entities:
+            accepted_entities[entity.id] = (entity.name, entity.kind)
     return BatchPlan(tuple(accepted), skipped, rejected)
 
 
 def apply_batch(
-    con: sqlite3.Connection, articles: Iterable[Article], actor: str
+    con: sqlite3.Connection,
+    articles: Iterable[Article],
+    actor: str,
+    *,
+    _staged_rids: Mapping[str, str] | None = None,
+    _plan: BatchPlan | None = None,
 ) -> dict:
     """Import the accepted batch through the real store draft/publish path.
 
@@ -400,13 +490,28 @@ def apply_batch(
     """
     from . import store
 
-    plan = preflight_batch(con, articles)
+    plan = _plan if _plan is not None else preflight_batch(con, articles)
+    if _staged_rids is not None:
+        for article in plan.accepted:
+            rid_value = _staged_rids.get(article.source)
+            if not isinstance(rid_value, str) or not rid_value.strip():
+                raise ValueError(
+                    f"missing staged revision id for source: {article.source}"
+                )
+    active_by_id = store.published(con) if plan.accepted else {}
     created: list[str] = []
     for article in plan.accepted:
         active = _active(con, article.source)
         base = active["id"] if active is not None else None
-        rid = store.create(con, article, base, actor)
-        store.publish(con, rid, actor)
+        staged_rid = _staged_rids[article.source] if _staged_rids is not None else None
+        other_catalogue = store.catalogue(
+            {k: a for k, a in active_by_id.items() if a.source != article.source}
+        )
+        rid = store.create(con, article, base, actor, _rid=staged_rid)
+        store.publish(con, rid, actor, _seed_catalogue=other_catalogue)
+        if base is not None:
+            active_by_id.pop(base, None)
+        active_by_id[rid] = article
         created.append(rid)
     return {
         "created": created,
@@ -612,13 +717,73 @@ def index_availability(con: sqlite3.Connection, graph=None) -> dict:
         "neo4j": {"state": "not_checked"},
     }
     if graph is not None:
-        try:
-            graph.retrieve([], list(articles), 1)
-        except Exception as exc:  # GraphUnavailable is optional at import time
-            from .graph import GraphUnavailable
-            if not isinstance(exc, GraphUnavailable):
-                raise
-            result["neo4j"] = {"state": "unavailable"}
+        from .graph import GraphUnavailable, KnowledgeGraph
+
+        expected_revs = list(articles)
+        is_default_kg_method = (
+            getattr(type(graph), "synced_revisions", None)
+            is KnowledgeGraph.synced_revisions
+            and "synced_revisions" not in getattr(graph, "__dict__", {})
+        )
+        if hasattr(graph, "synced_revisions"):
+            if not getattr(graph, "driver", None) and is_default_kg_method:
+                result["neo4j"] = {
+                    "state": "unavailable",
+                    "reason": "not_configured",
+                    "expected": len(expected_revs),
+                    "synced": 0,
+                    "missing": expected_revs[:20],
+                }
+            else:
+                try:
+                    synced = set(graph.synced_revisions(expected_revs))
+                except Exception as exc:
+                    if not isinstance(exc, GraphUnavailable):
+                        raise
+                    result["neo4j"] = {
+                        "state": "unavailable",
+                        "reason": "graph_unavailable",
+                        "detail": str(exc),
+                        "expected": len(expected_revs),
+                        "synced": 0,
+                        "missing": expected_revs[:20],
+                    }
+                else:
+                    matched = set(expected_revs) & synced
+                    missing_revs = sorted(set(expected_revs) - synced)
+                    if not missing_revs:
+                        result["neo4j"] = {
+                            "state": "ready",
+                            "expected": len(expected_revs),
+                            "synced": len(matched),
+                            "missing": [],
+                        }
+                    else:
+                        result["neo4j"] = {
+                            "state": "stale",
+                            "reason": "missing_revisions",
+                            "expected": len(expected_revs),
+                            "synced": len(matched),
+                            "missing": missing_revs[:20],
+                        }
         else:
-            result["neo4j"] = {"state": "ready"}
+            try:
+                graph.retrieve([], expected_revs, 1)
+            except Exception as exc:  # GraphUnavailable is optional at import time
+                if not isinstance(exc, GraphUnavailable):
+                    raise
+                result["neo4j"] = {
+                    "state": "unavailable",
+                    "reason": "graph_unavailable",
+                    "expected": len(expected_revs),
+                    "synced": 0,
+                    "missing": expected_revs[:20],
+                }
+            else:
+                result["neo4j"] = {
+                    "state": "ready",
+                    "expected": len(expected_revs),
+                    "synced": len(expected_revs),
+                    "missing": [],
+                }
     return result
