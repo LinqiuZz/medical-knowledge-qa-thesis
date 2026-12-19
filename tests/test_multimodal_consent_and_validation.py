@@ -401,6 +401,9 @@ def test_validation_preserves_legitimate_math_teaching_expressions(text):
     [
         "心房颤动属于心律失常，是常见的心律失常类型之一。",
         "教材指出：患者有心悸时，应结合心电图检查。",
+        "心电图教学图谱提示心房颤动典型表现为 f 波代替 P 波，RR 间期绝对不齐。",
+        "教学练习建议课后复查心电轴偏移的判定规则。",
+        "该公开教材案例描述存在急性心肌梗死特征性 ST-T 演变图形。",
     ],
 )
 def test_validation_preserves_legitimate_clinical_teaching_statements(text):
@@ -1184,6 +1187,11 @@ def test_revoke_while_waiting_for_wemm_slot_prevents_embedding_send(
         "该图符合房颤表现，属于高危心律失常。",
         "临床诊断：室性心动过速，存在生命危险。",
         "波形提示存在急性心梗，病情危重。",
+        "教学图谱提示您存在房颤。",
+        "教材案例描述存在房颤，应尽快就诊。",
+        "教学练习建议课后复查心电图。",
+        "教材图谱提示心房颤动典型表现为 f 波，但该检查判断为房颤。",
+        "教学练习建议课后复查心电轴偏移的判定规则；请您尽快复查。",
         "这是心肌缺血，疑似急性冠脉综合征。",
         "请立即停药，暂停使用当前降压药。",
         "应停用阿司匹林并改用氯吡格雷。",

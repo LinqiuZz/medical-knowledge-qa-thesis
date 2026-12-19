@@ -39,13 +39,29 @@ _DISALLOWED_MARKUP = re.compile(
     r"|<[A-Za-z][A-Za-z0-9:_-]*\s+[A-Za-z_:][A-Za-z0-9:._-]*\s*=",
     re.IGNORECASE,
 )
+_CLINICAL_CONDITION = (
+    r"(?:急性|慢性)?(?:心肌梗死|心梗|冠心病|急性冠脉综合征|冠脉综合征|"
+    r"心房颤动|房颤|心室颤动|室颤|室性心动过速|室速|房室传导阻滞|"
+    r"心力衰竭|心衰|心肌缺血|心肌炎|心包炎|心律失常|肺栓塞|脑梗死|脑卒中|高血压病|休克)"
+)
+_TEACHING_DESCRIPTION = re.compile(
+    r"(^|[。！？；\n])\s*(?:该|本)?(?:心电图)?"
+    r"(?:教学图谱|教学案例|(?:公开)?教材(?:图谱|案例)?)\s*"
+    r"(?:提示|表明|描述)(?:\s*存在)?\s*"
+    rf"(?={_CLINICAL_CONDITION}\s*(?:典型(?:表现|特征|[fF]\s*波)|特征性))"
+)
+_TEACHING_REVIEW = re.compile(
+    r"(^|[。！？；\n])\s*(?:教学练习|课程练习)\s*建议\s*课后\s*复查\s*"
+    r"(?=[^。！？；，、\n]{1,24}的(?:判定|判断|识别|测量|计算)(?:规则|标准|方法)"
+    r"(?=[。！？；，、\n]|$))"
+)
 _DISALLOWED_CLINICAL = re.compile(
     r"(?:"
     # Explicit diagnostic conclusions, disease attribution, and severity judgments
     r"诊断(?:为|是|结果|意见|结论|提示|考虑|：|:)"
     r"|临床诊断|初步诊断|明确诊断|确诊|拟诊|高度怀疑|疑似|判断为|考虑为|怀疑为|倾向于"
     r"|提示患|可能患|患有|得了"
-    r"|(?:这是|符合|提示|表明|证明|可见为|存在).{0,6}(?:急性|慢性)?(?:心肌梗死|心梗|冠心病|急性冠脉综合征|冠脉综合征|心房颤动|房颤|心室颤动|室颤|室性心动过速|室速|房室传导阻滞|心力衰竭|心衰|心肌缺血|心肌炎|心包炎|心律失常|肺栓塞|脑梗死|脑卒中|高血压病|休克)"
+    rf"|(?:这是|符合|提示|表明|证明|可见为|存在).{{0,6}}{_CLINICAL_CONDITION}"
     r"|(?:您|患者|病人|受检者|本人|该人|此人).{0,6}(?:可能|已经|存在|属于|患有|符合|提示|需要|应当|建议)"
     r"|高危|极高危|危重|病情危重|生命危险|猝死风险|患病风险(?:高|较大|增加)|风险(?:极高|较高|明显升高)"
     # Medication stop, switch, dose adjustment, and administration directives
@@ -120,7 +136,11 @@ def validate_material_output(text: str) -> tuple[bool, str | None]:
         return False, "disallowed_link"
     if _DISALLOWED_MARKUP.search(cleaned):
         return False, "disallowed_markup"
-    if _DISALLOWED_CLINICAL.search(cleaned):
+    # Ignore only the leading educational cue. The described content and
+    # subsequent clauses still pass through all clinical safeguards.
+    clinical_text = _TEACHING_DESCRIPTION.sub(r"\1", cleaned)
+    clinical_text = _TEACHING_REVIEW.sub(r"\1", clinical_text)
+    if _DISALLOWED_CLINICAL.search(clinical_text):
         return False, "clinical_claim"
     return True, None
 
