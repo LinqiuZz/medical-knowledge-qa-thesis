@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass, field
 
 from .compound import REFERENCE
-from .terms import norm
+from .terms import norm, strip_question_intro
 
 # Interrogative syntax is independent of the subject and of the corpus.
 _SLOT = re.compile(
@@ -356,9 +356,7 @@ def direct_property(question, subject, catalogue, evidence):
 
 def property_filter(question, wanted, catalogue, *, context=()):
     """Build one subject + two literal constraints around the unknown value."""
-    text = re.sub(
-        r"^(?:请问,?|想(?:知道|了解|看懂|弄懂)(?:[^,]*,)?)", "", norm(question)
-    ).rstrip("?!。呢")
+    text = strip_question_intro(norm(question)).rstrip("?!。呢")
     aliases = {
         ident: tuple(norm(a) for a in catalogue[ident]["aliases"] if a)
         for ident in set(context) | wanted

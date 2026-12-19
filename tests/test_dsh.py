@@ -721,6 +721,25 @@ def test_definition_fallback_keeps_an_unpublished_scope_restriction(client):
         assert [c["source"] for c in ordinary["citations"]] == [source], question
 
 
+@pytest.mark.parametrize("lead", ["想知道", "想了解", "我想知道", "我想了解"])
+def test_polite_lead_preserves_explicit_source_scope(client, lead):
+    for question, sources in (
+        ("在 PTB-XL 标注字典里，Holter 这个名称指什么检查？", []),
+        ("在 PTB-XL 标注字典里，P 波反映哪部分的电活动？", []),
+        ("在本院自定义编码中，NORM 表示什么？", []),
+        ("《PTB-XL 标注字典》里，Holter 指什么检查？", []),
+        ("在 PTB-XL 标注字典里，NORM 表示什么？", ["ptbxl"]),
+        ("《PTB-XL 标注字典》里，NORM 表示什么？", ["ptbxl"]),
+        ("Holter 这个名称指什么检查？", ["xmu"]),
+    ):
+        response = client.post(
+            "/api/qa", json={"question": lead + question, "mode": "rag"}
+        ).raise_for_status().json()
+        assert response["status"] == ("answered" if sources else "insufficient")
+        assert [citation["source"] for citation in response["citations"]] == sources
+        assert bool(response["claims"]) == bool(sources)
+
+
 def test_unrelated_cards_outside_or_inside_pool_cannot_grant_scope_eligibility(
     client, monkeypatch
 ):

@@ -13,7 +13,7 @@ from .focus import focus, requested_aspect
 from .inference import phenomenon_target, procedure_target, wave_targets
 from .properties import DirectProperty, PropertyMatch, direct_property, property_filter
 from .roles import analyze_with_catalogue
-from .terms import norm, resolve
+from .terms import norm, resolve, strip_question_intro
 
 
 @dataclass(frozen=True)
@@ -79,7 +79,6 @@ def _unresolved_reference(question, ids, context, catalogue):
     return False
 
 
-_INTENT_LEAD = re.compile(r"^(?:请问,?|想(?:知道|了解|看懂|弄懂)(?:[^,]*,)?)")
 _EXPLICIT_SCOPE = re.compile(r"^(在[^,。;?!]{1,40}[中里内])(?:,|$)")
 _QUOTED_SOURCE_SCOPE = re.compile(r"《([^《》,。;?!]{1,80})》[中里内上]")
 _INFIX_SOURCE_SCOPE = re.compile(
@@ -92,7 +91,7 @@ def _explicit_scope(question, ids, catalogue):
     """Extract source locatives in leading or subject-internal positions."""
     if not ids:
         return None
-    text = _INTENT_LEAD.sub("", norm(question)).rstrip("?!。呢")
+    text = strip_question_intro(norm(question)).rstrip("?!。呢")
     quoted = _QUOTED_SOURCE_SCOPE.search(text)
     if quoted:
         return f"在{quoted[1]}中"
