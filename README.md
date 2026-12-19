@@ -92,7 +92,7 @@ $env:NEO4J_PASSWORD = Read-Host -MaskInput 'Neo4j 密码'
 
 1. 调用 GET /api/samples 选择一个样例。GET /api/samples/ptbxl-00009 返回公开的测试折波形、dataset_annotations 和 inference。需要验证导入接口时，仅将已去标识的公开教学样例中同一格式的 wave 对象提交到 POST /api/ecg/analyze。输入单位为 mV，采样率 100 Hz，12 个导联各 1000 点。
 2. 打开 inference.candidates 中的 wiki_url 查看标签定义和来源。score、threshold 和 model_version 来自实际模型。没有标签达到验证集阈值时返回 insufficient。GET /api/ecg/model 提供当前模型卡、导联顺序和内置模型的测试成绩。
-3. 在 POST /api/qa 提交以下示例。context_entity 填上一步选中的实体 ID。复合回答按顺序返回 subanswers，每个子问附有状态、直接引用和 trace。GET /api/evidence/{id} 可以打开当前发布的原文段落、链接和版本。
+3. 在 POST /api/qa 提交以下示例。context_entity 填上一步选中的实体 ID。复合回答按顺序返回 subanswers，每个子问含原有状态、回答、引用与诊断 trace，并附 `contract.version=1` 的正式元数据。单问在结果顶层返回同一契约，流式接口在最终结果事件中返回对应结构。通过 GET /api/evidence/{id} 查看当前发布的原文段落、链接和版本。字段与历史兼容行为见[子问结果契约](docs/ARCHITECTURE.md#子问结果契约)。
 
 ~~~json
 {"question":"这个标签的中文含义是什么？心电图记录的是什么信号？","context_entity":"SR","mode":"auto","generator":"extract"}
@@ -163,7 +163,7 @@ flowchart LR
 
 手动 rag 固定使用 FTS5/BM25，手动 sag 固定使用 Neo4j 实体、关系和支撑段落。手动 SAG 遇到图服务不可用返回 HTTP 503。自动模式会在单个子问上选择路径或重试，trace.attempts 记录实际尝试。纯单问保留原响应形状。整题只有部分可答时返回 partial，正文保留已有结论并指出缺口。以上路径在 POST /api/qa/compare 中也可以按相同语料、生成器和引用预算直接对照。项目中的 SAG 指有界图谱检索。
 
-设置 `ECG_PARALLEL_SUBQUESTIONS=1`（只接受值 `1`）后，彼此独立且不含指代的连续子问会按阶段并发；依赖前序答案或含“它、前者/后者、前一种/后一种、所属的检查”等指代的子问仍单独按序执行。共享引用预算先按串行首问限额并发探测，再按前序实际用量调整、必要时重跑，最终仍由汇总阶段复核；`reviewer=dsh` 时保持串行。当前本地实验未显示并行加速（2026-12-18 合并 main 后 3 轮复跑 38/38 一致、22 道分阶段，P50 串行 19.55 ms、并行 23.10 ms；2026-12-16 旧表的 21 道、13.46/16.00 ms 仅作历史），详见[子问并行实验](benchmarks/results/parallel/report.md)。
+设置 `ECG_PARALLEL_SUBQUESTIONS=1`（只接受值 `1`）后，彼此独立且不含指代的连续子问会按阶段并发；依赖前序答案或含“它、前者/后者、前一种/后一种、所属的检查”等指代的子问仍单独按序执行。共享引用预算先按串行首问限额并发探测，再按前序实际用量调整、必要时重跑，最终仍由汇总阶段复核；`reviewer=dsh` 时保持串行。启用模型账本且设置请求尝试上限或截止时间时，子问也按原顺序串行执行，避免探测与重跑抢占后续子问的用量。当前本地实验未显示并行加速（2026-12-18 合并 main 后 3 轮复跑 38/38 一致、22 道分阶段，P50 串行 19.55 ms、并行 23.10 ms；2026-12-16 旧表的 21 道、13.46/16.00 ms 仅作历史），详见[子问并行实验](benchmarks/results/parallel/report.md)。
 
 | 参数 | 可用值与行为 |
 |---|---|

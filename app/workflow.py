@@ -380,6 +380,20 @@ def retrieve(s: State, runtime: Runtime[Services]):
     }
 
 
+_needs_retry = subquestion_execution.needs_retry
+
+
+def _retry_result(current, original, compound, recall, reviewer, index):
+    return subquestion_execution.retry_result(
+        current,
+        original,
+        index,
+        recall=recall,
+        reviewer=reviewer,
+        compound=compound,
+    )
+
+
 def next_retrieval(s: State):
     return (
         "retry"
@@ -606,6 +620,19 @@ def finish(s: State, runtime: Runtime[Services]):
     return {"response": qa.assemble(s["question"], s["parts"], s["start"])}
 
 
+def _after_plan(s: State):
+    if "response" in s:
+        return END
+    ledger = model_budget.current()
+    # Speculative attempts race with ordered settlement and can consume the
+    # budget before a later subquestion gets its serial-equivalent allowance.
+    if ledger is not None and (ledger.max_attempts is not None or ledger.deadline is not None):
+        return "prepare"
+    if parallel_enabled() and len(s["units"]) > 1 and s["question"].reviewer == "none":
+        return "batch"
+    return "prepare"
+
+
 def build():
     graph = StateGraph(State, context_schema=Services)
     for name, node in [
@@ -625,13 +652,7 @@ def build():
     )
     graph.add_conditional_edges(
         "plan",
-        lambda s: END
-        if "response" in s
-        else "batch"
-        if parallel_enabled()
-        and len(s["units"]) > 1
-        and s["question"].reviewer == "none"
-        else "prepare",
+        _after_plan,
         [END, "prepare", "batch"],
     )
     graph.add_conditional_edges(

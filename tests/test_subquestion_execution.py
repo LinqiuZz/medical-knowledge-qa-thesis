@@ -497,27 +497,18 @@ def test_concurrent_requests_keep_ledgers_and_request_budgets_isolated(
     assert model_budget.current() is None
 
 
-def test_same_request_parallel_subquestions_share_max_attempts(client, monkeypatch):
+def test_finite_budget_keeps_serial_order_with_parallel_requested(client, monkeypatch):
     monkeypatch.setenv(ENV, "1")
     monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
     monkeypatch.setenv("HEARTQA_MODEL_MAX_ATTEMPTS", "1")
-    barrier = threading.Barrier(2, timeout=5)
-    lock = threading.Lock()
     calls = []
     denied = []
-    first_done = threading.Event()
 
     def handler(request):
-        with lock:
-            calls.append(request)
+        calls.append(request)
         return httpx.Response(200, json={"answer": "ok"})
 
     def fake(current, recall, *, reviewer, compound=False):
-        if threading.current_thread().name.startswith("heartqa-subquestion"):
-            barrier.wait()
-        leader = current.question.startswith("P波")
-        if not leader:
-            assert first_done.wait(5)
         try:
             gateway.post(
                 "qwen",
@@ -529,16 +520,13 @@ def test_same_request_parallel_subquestions_share_max_attempts(client, monkeypat
                 },
             )
         except ModelCallStopped as exc:
-            with lock:
-                denied.append(exc.reason)
+            denied.append(exc.reason)
             return _result(status="insufficient")
-        finally:
-            if leader:
-                first_done.set()
         return _result(claims=[{"text": "x", "citations": [current.question]}])
 
     monkeypatch.setattr(qa, "_answer_one", fake)
     body = _ask(client, "P波是什么？QRS波群是什么？")
+    assert "parallel_stages" not in body["trace"]
     assert len(calls) == 1
     assert denied == ["budget_exhausted"]
     snapshot = body["trace"]["model_budget"]
@@ -1003,12 +991,13 @@ def test_order_and_trace_ownership_across_modes_and_both_endpoints(client, monke
     assert len(set(json.dumps(shape, ensure_ascii=False, sort_keys=True) for shape in shapes.values())) == 1
 
 
-def test_finite_max_attempts_boundary_bounds_parallel_without_claiming_equivalence(
-    client, monkeypatch
-):
-    """Under a tight shared max_attempts cap, parallel speculative probing may
-    exhaust the budget before the settlement rerun, while never exceeding the
-    hard request attempt cap."""
+@pytest.mark.parametrize("streaming", [False, True], ids=["plain", "stream"])
+def test_finite_max_attempts_keeps_serial_answer_order(client, monkeypatch, streaming):
+    def ask():
+        if streaming:
+            return _ask_stream(client, probe_question, limit=3)[0]
+        return _ask(client, probe_question, limit=3)
+
     monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
     monkeypatch.setenv("HEARTQA_MODEL_MAX_ATTEMPTS", "3")
     calls = []
@@ -1053,7 +1042,7 @@ def test_finite_max_attempts_boundary_bounds_parallel_without_claiming_equivalen
     # Serial needs 3 attempts -> all 3 subquestions answered within cap=3.
     monkeypatch.delenv(ENV, raising=False)
     calls.clear()
-    serial = _ask(client, probe_question, limit=3)
+    serial = ask()
     assert serial["status"] == "answered"
     assert len(calls) == 3
     serial_snap = serial["trace"]["model_budget"]
@@ -1061,18 +1050,15 @@ def test_finite_max_attempts_boundary_bounds_parallel_without_claiming_equivalen
     assert serial_snap["stop_counts"] == {}
     assert reconcile(serial_snap) == serial_snap["counts"]
 
-    # Parallel uses 3 attempts for initial probes (third probed with limit=1);
-    # the settlement rerun for subquestion 3 is stopped by budget_exhausted.
-    # Hard invariant: total attempts strictly <= max_attempts (3).
     monkeypatch.setenv(ENV, "1")
     calls.clear()
-    parallel = _ask(client, probe_question, limit=3)
-    assert parallel["status"] == "partial"
-    assert parallel["subanswers"][2]["status"] == "insufficient"
+    parallel = ask()
+    assert _shape(parallel) == _shape(serial)
+    assert "parallel_stages" not in parallel["trace"]
     assert len(calls) == 3
     parallel_snap = parallel["trace"]["model_budget"]
     assert parallel_snap["counts"]["attempts"] == 3
-    assert parallel_snap["stop_counts"] == {"budget_exhausted": 1}
+    assert parallel_snap["stop_counts"] == {}
     assert parallel_snap["remaining_attempts"] == 0
     assert parallel_snap["reserved_attempts"] == 0
     assert reconcile(parallel_snap) == parallel_snap["counts"]

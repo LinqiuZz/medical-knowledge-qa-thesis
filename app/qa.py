@@ -142,13 +142,7 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
         )
         contract["source_revisions"] = subquestion_result.revision_map(citations)
         contract["candidate_ids"] = subquestion_result.candidate_ids(trace)
-        contract["chain"] = bool(trace.get("chain"))
-        chain_trace = trace.get("chain")
-        contract["chain_complete"] = (
-            chain_trace.get("complete")
-            if isinstance(chain_trace, dict)
-            else None
-        )
+        contract.update(subquestion_result.route_fields(trace))
         return {
             "status": status,
             "answer": text,
@@ -162,7 +156,7 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
     guard = boundary(q.question)
     if guard:
         return done(*guard)
-    result = retrieve(q, recall, trace, shadow=shadow_inputs)
+    result = retrieve(q, recall, trace, shadow=shadow_inputs, contract=contract)
     if isinstance(result, Gap):
         return done(result.status, result.reason)
     ids, intent = result.ids, result.intent
