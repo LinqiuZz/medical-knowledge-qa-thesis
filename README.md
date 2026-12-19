@@ -266,6 +266,7 @@ Moark 的自动选路在一次请求中给出首选路径和备用方案。仅�
 ~~~powershell
 .\.venv\Scripts\python.exe -m pip install pytest onnx
 .\.venv\Scripts\python.exe -m pytest -q
+# 仅在已启动本地问答服务并连接独立 Neo4j 实例后运行下一行
 .\.venv\Scripts\python.exe evaluate.py
 ~~~
 

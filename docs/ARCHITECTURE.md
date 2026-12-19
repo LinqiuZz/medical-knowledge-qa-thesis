@@ -2,7 +2,9 @@
 
 HTTP 入口、模块职责、账号与附件边界及回归结果见 [FastAPI 分层改造与验收](API-ACCEPTANCE-20261216.md)。
 
-默认种子扩展为 [HPO 2026-12-09 教学库](../benchmarks/results/hpo/report.md)。app.phenotypes 将一条定义及所有直接父级投影为一个段落，SQLite 保留发布版本、原文与主实体索引。Neo4j 批量写入版本、段落及带支撑关系。benchmarks.audit_hpo 与 benchmarks.hpo_eval 核对原始词条、FTS 和图谱。只作父级关联的索引节点不计入段落。
+默认种子 `textbooks` 含 2,073 个来源、2,207 段问答证据、2,421 个实体和 2,506 条关系。6 本开放教材的 98 个章节另有 13,575 段英文原文。
+
+历史扩展实验使用 [HPO 2026-12-09 教学库](../benchmarks/results/hpo/report.md)。app.phenotypes 将一条定义及所有直接父级投影为一个段落，SQLite 保留发布版本、原文与主实体索引。Neo4j 批量写入版本、段落及带支撑关系。benchmarks.audit_hpo 与 benchmarks.hpo_eval 核对原始词条、FTS 和图谱。只作父级关联的索引节点不计入段落。
 
 混合检索和 SAG2 可启用 endpoint_lookup。两轮扩展与重排之后，chain.follow 先验证每步关系，只有缺少末端解释且未耗尽支撑名额时，才查询终点直接段落。补入前后均核对关系，保留支撑段落并重新打分。页面默认打开该选项，接口为兼容历史基线默认关闭。复合问答会将没有新主语的终点定义请求附在关系问句上。
 
@@ -12,7 +14,7 @@ HTTP 入口、模块职责、账号与附件边界及回归结果见 [FastAPI �
 
 ## 结论
 
-保留 FastAPI、LangGraph、SQLite 和 Neo4j 的单体部署，优先拆开检索、证据充分性判断和最终发布校验。当前教学库 53 份来源共 97 段，暂时没有性能证据支持引入独立向量库、消息队列或拆分服务。说明书初稿第 4 章的分层仍适用。[说明书](thesis.docx)记录七模块验收基线。后续扩充见[组合检索对照](../benchmarks/results/atlas/report.md)。
+保留 FastAPI、LangGraph、SQLite 和 Neo4j 的单体部署，优先拆开检索、证据充分性判断和最终发布校验。旧版 full 教学库 53 份来源共 97 段，暂时没有性能证据支持引入独立向量库、消息队列或拆分服务。说明书初稿第 4 章的分层仍适用。[说明书](thesis.docx)记录七模块验收基线。后续扩充见[组合检索对照](../benchmarks/results/atlas/report.md)。
 
 app/terms.py 统一识别全角、半角和别名，并保留原问题中的字符位置。app/planning.py 解析目标术语、属性和关系步骤。app/recall.py 在单个请求内取得候选。app/retrieval.py 核对候选是否能支持问题。app/chain.py 从问题识别有向关系和所问属性，逐步在已召回的证据中核对。app/sag2.py 对文档和图谱排名进行融合，按需要从种子正文中激活新词，执行最多两轮检索。关系声明须来自已发布段落，词项本身不能充当证据。只有中间关系和最终解释都有直接出处，才按顺序输出摘要。app/qa.py 复核引用、发布状态和名额。图谱失效时手动模式明确报错，自动关系查询在本地继续词项扩展。
 

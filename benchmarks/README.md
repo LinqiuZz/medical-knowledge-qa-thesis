@@ -4,7 +4,7 @@
 
 默认评测见[新 48 题与 13 道旧题修复](results/bridge/report.md)。独立首测用 538c0b3，当前问答使用修复后的解析逻辑。
 
-当前默认使用 zhmix。[跨来源 48 题和来源核验](results/mixed/report.md) · [中文页面目录](results/mixed/SOURCES.md) · [本机看板](http://127.0.0.1:8791/ui/eval.html?set=mixed)。
+默认种子 `textbooks` 含 2,073 个来源、2,207 段问答证据、2,421 个实体和 2,506 条关系。6 本开放教材的 98 个章节另有 13,575 段英文原文。以下是上一版 zhmix 的实验。[跨来源 48 题和来源核验](results/mixed/report.md) · [中文页面目录](results/mixed/SOURCES.md) · [本机看板](http://127.0.0.1:8791/ui/eval.html?set=mixed)。
 
 复现上一版使用 ECG_SEED_PROFILE=extended。参阅[扩展库的两批首测与工程复测](results/hpo/report.md)，可在[本机看板](http://127.0.0.1:8791/ui/eval.html?set=hpo)切换四份记录。历史实验均需独立空库、独立图命名空间和对应版本的种子配置。原 53 来源评测设置 ECG_SEED_PROFILE=full。
 
@@ -17,6 +17,8 @@
 [78 道心电科普题、五组召回与候选限制实验](results/atlas/report.md) · [资料关系索引](../docs/ECG_SOURCES.md)。保留首次结果和修复后回归。下方早期实验数据沿用各自的原始语料。
 
 ## 工作台验收
+
+[毕业设计干净 Windows 环境基线验收（#42）](results/delivery-acceptance-42/README.md) · [脱敏运行清单与回执](results/delivery-acceptance-42/clean-main-80c3faf.json) · [受测基线 `80c3faf`](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/commit/80c3faf802d1dba7988464b2a1b796968ef6d901)。覆盖七模块离线回环与独立服务启动，最终集成验收另行复跑。
 
 [12 月 14 日七模块验收、逐题记录及复跑方法](results/seven-modules/report.md)。用 `--audit` 选择审查回归，用 `--modules` 选择模块补充回归，用 `--challenge` 选择修复完成后新编的十题。三者互斥，省略时使用原十四题。评分会检查可见正文、逐子问状态、直接出处以及复合回答是否遗漏子项。缺失子问按整题不通过计，无法对齐的缺证项另记 unscored_gaps。
 
