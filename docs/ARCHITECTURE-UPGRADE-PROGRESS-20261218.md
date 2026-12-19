@@ -135,3 +135,9 @@ Round 31（code `24eec4d`）#10/#12/#13 三处边界缺陷（code/tests/data/doc
 - **验证**：新增 55 条（numeric_semantics +17、qualification_contract +22、subquestion_review +11、negation_scope +5）；相关 5 文件 **645 passed in 0.60s**；全量 **1671 collected；1646 passed, 25 skipped in 220.83s**（同一 25 条条件 skip）。18 个架构升级测试文件 **1099** 条（Round 31 的 15 文件 508 条为历史快照；Round 32 的 129/147/163/105 与 Round 2 复审的 154/168/163/105 均见测试报告与下节）。`git diff --check` exit 0。
 - **#31 合并树预演**：merge-tree e11a0ec × e4c9f04 冲突树 `f40858e…`，实际冲突 3 文件（`app/qualification.py`、`tests/test_qualification_contract.py`、TEST-REPORT 文档）；预演在 `runtime/tmp-r3/pr-61/merge-31-61` 临时树采用 #61 numeric 导入并删除 qualification 的 #31 `_numeric_sign_conflict` 窄分支，保留 #31 新测试；相关 6 文件 **685 passed** + 4 集成 **70 passed** = **755 passed**。否定作用域 positive supported / negated `negation_conflict` hard；`5-7mg` vs `-7mg`、`5mg -7mg` vs `7mg` `value_conflict` hard；`-5℃` vs `5`、`5mg-7mg` vs `-7` 为 `value_insufficient`（不被误升）。未创建 merge commit；文档冲突实际需并集人工解决（报告 §5）。
 - **边界**：S-P3 未修（全角括号区间 `（5，7）mg`、全角 `％` 统一、`5 (mg)`、`10⁻` 悬挂上标等）；未 push、无新远端 CI；无真实模型/真实 Neo4j/私有 v3/独立留出；PR 标题未改；#31 `e11a0ec` 的文档与本分支文档合并时需按并集处理。
+
+## 合并 #31 基线后（2026-12-20，Round 35）
+
+本地将 PR #31 当前 head `e11a0ec` 合入分支 `r3-fix-61` 以恢复 #31→#61 的基线依赖；冲突口径：`app/qualification.py` 采用 #61 `numeric_semantics` 路径并删除 #31 的窄 `_numeric_sign_conflict` 调用分支，保留 #31 `app/numeric.py::numeric_sign_conflict` 定义与测试；`tests/test_qualification_contract.py` 采用 #61 的数值契约表，同时保留 #31 的 `tests/test_qualification_numeric_conflict.py`、`test_multihop_ablation.py` 与 `app/recall.py` 的 round-1 存活修正；两份架构文档按 #61 的 Round 33 计数合并，并在此记录 #31 Round 34 的 recall 修正仍随合并树保留。
+
+合并树预演/验证：6 个数值与否定相关文件 685 passed，另 4 个集成文件 70 passed，合计 755 passed；否定范围正例 supported、negated `negation_conflict` hard，`5-7mg` vs `-7mg`、`5mg -7mg` vs `7mg` 为 `value_conflict` hard，`-5℃` vs `5` 与 `5mg-7mg` vs `-7` 保持 `value_insufficient`。

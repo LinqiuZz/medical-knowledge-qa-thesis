@@ -293,3 +293,7 @@ Round 32 当轮验证（历史记录，非当前）：`tests/test_numeric.py tes
 ## #14 公开夹具的局限
 
 公开夹具是 12 题合成样例，可用于复算四臂输入一致、评分与检验，但不代表真实盲测；不同 cohort 的独立性仍是调用方可自报，不能以它关闭 #14。
+
+## 合并 #31 基线后（Round 35）
+
+`e11a0ec`（#31：数值硬冲突与 round-1 存活修正）已合入 `r3-fix-61`。`app/qualification.py` 保留 #61 `numeric_semantics` 语义并移除 #31 窄分支（保留 `app/numeric.py::numeric_sign_conflict` 定义与测试）；`test_qualification_contract.py` 采用 #61 数值契约表并保留 #31 新增测试与 recall 修正。合并树预演 6+4 文件 755 passed；否定作用域与数值硬冲突同时通过。
