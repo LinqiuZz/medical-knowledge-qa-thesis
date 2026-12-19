@@ -69,7 +69,7 @@ def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, p
     }
 
 
-def retrieve(q, recall, trace):
+def retrieve(q, recall, trace, *, shadow=None, contract=None):
     if q._plan:
         q = q.model_copy(update={"question": q._plan["query"]})
     with store.database() as db:
@@ -77,6 +77,9 @@ def retrieve(q, recall, trace):
     query = parse(q, catalogue, evidence, vocabulary)
     if isinstance(query, Gap):
         return query
+    if contract is not None:
+        contract["entities"] = [str(item) for item in query.ids]
+        contract["intent"] = query.intent
     trial = experiment.get()
     pool = collect(q, recall, query, articles, catalogue, evidence, trace, trial=trial)
     if trial and hasattr(trial, "channels"):
@@ -101,7 +104,7 @@ def retrieve(q, recall, trace):
     if qualification_adapter.shadow_enabled():
         try:
             with store.database() as db:
-                trace["qualification_shadow"] = qualification_adapter.shadow_record(
+                record = qualification_adapter.shadow_record(
                     db,
                     query,
                     q.question,
@@ -111,12 +114,18 @@ def retrieve(q, recall, trace):
                     evidence=evidence,
                     budget=budget,
                 )
+            trace["qualification_shadow"] = record
+            if isinstance(shadow, dict):
+                shadow["qualification"] = record
         except Exception as error:
             # A diagnostic must never affect the legacy answer path.
-            trace["qualification_shadow"] = {
+            record = {
                 "status": "error",
                 "error": type(error).__name__,
             }
+            trace["qualification_shadow"] = record
+            if isinstance(shadow, dict):
+                shadow["qualification"] = record
 
     if plan:
         expansion = trace.get("expansion", {})

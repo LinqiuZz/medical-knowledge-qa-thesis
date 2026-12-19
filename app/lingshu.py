@@ -8,7 +8,7 @@ from time import perf_counter
 import httpx
 from fastapi import HTTPException
 
-from . import attachments, embeddings, gateway, model_budget, store
+from . import attachments, embeddings, gateway, model_budget, store, subquestion_result
 from .decision import boundary
 
 MODEL = "Lingshu-32B"
@@ -133,7 +133,7 @@ def grounded(q, result):
         return
     # Lingshu selects the most relevant complete evidence sentence(s).
     # Keep the full ordered proof and every subanswer alongside the generated lead.
-    if result["trace"].get("chain", {}).get("complete"):
+    if subquestion_result.view(result).get("chain_complete"):
         # Only the terminal definition can answer the final step. Preserve the full proof below.
         lines = lines[-1:]
         task = "摘录完整的终点定义，不要解释路径。"
@@ -176,8 +176,8 @@ def grounded(q, result):
     }
     for part in parts:
         if part["claims"]:
-            part["trace"]["generator"] = "lingshu_verified"
-    result["trace"]["generator"] = "lingshu_verified"
+            part.setdefault("trace", {})["generator"] = "lingshu_verified"
+    result.setdefault("trace", {})["generator"] = "lingshu_verified"
 
 
 def generate(q, result):
