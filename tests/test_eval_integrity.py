@@ -781,3 +781,230 @@ def test_readonly_historical_guard_blocks_all_output_paths_and_traversal(tmp_pat
     assert allowed == (
         tmp_path / "benchmarks/results/eval-integrity-future/audit.json"
     ).resolve()
+
+
+def _narrative_ratios(audit: dict, task: str, dataset: str) -> dict:
+    """Return the ratios quoted in narrative strings for one intersection block."""
+
+    ov = audit["tasks"][task]["train_test_intersections"][dataset]
+    d = ov["labeled_training_overlap"]
+    den = ov["denominators"]
+    return {
+        "total": den["eval_total"],
+        "with_evidence": den["eval_with_evidence"],
+        "sample_id": f"{d['sample_id']['overlap_count']}/{den['eval_total']}",
+        "normalized_question": f"{d['normalized_question']['overlap_count']}/{den['eval_total']}",
+        "template": f"{d['template']['overlap_count']}/{den['eval_total']}",
+        "template_exact": d["template"]["exact_count"],
+        "template_near": d["template"]["near_duplicate_count"],
+        "evidence": f"{d['evidence_passages']['overlap_count']}/{den['eval_with_evidence']}",
+        "source": f"{d['source_family']['overlap_count']}/{den['eval_with_evidence']}",
+    }
+
+
+def test_hardcoded_narrative_counts_match_recomputed_audit():
+    """P3-2 drift guard: the audit-derived counts quoted in narrative fields
+    must equal the values recomputed from the underlying audit data.
+
+    The narrative strings stay literal because deriving them in production code
+    would change eval_integrity.py's recorded script_sha256 and invalidate the
+    provenance receipts; this regression catches silent drift instead.
+    """
+
+    audit = ei.build_repo_audit(ROOT)
+    manifests = ei.build_manifests(ROOT, audit)
+    entries = {item["path"]: item for item in manifests["development_regression"]}
+    router = audit["tasks"]["router"]
+    passage = audit["tasks"]["passage_scoring"]
+    lora = audit["tasks"]["lora_qa"]
+
+    def rr(task: str, name: str) -> dict:
+        return _narrative_ratios(audit, task, name)
+
+    # Router: answerable-item counts and the 40+24+16=80 composition.
+    composition = router["labeled_training_set"]["composition"]
+    for path, expected in composition.items():
+        ratio = rr("router", path)["evidence"]
+        assert ratio == f"{expected}/{expected}", path
+        assert ratio in entries[path]["touched_reason"], path
+    legacy_router = router["legacy_score_applicability"]
+    comp_text = (
+        f"{composition['benchmarks/atlas-cases.json']}"
+        f"+{composition['benchmarks/atlas-holdout.json']}"
+        f"+{composition['benchmarks/architecture-probes.json']}"
+        f"={router['labeled_training_set']['question_count']}"
+    )
+    assert comp_text in legacy_router["atlas_cases_and_holdout_and_probes"]
+
+    cardio = rr("router", "benchmarks/cardio-heldout.json")
+    cardio_narr = legacy_router["cardio_heldout_first_test"]
+    assert f"{cardio['evidence']} passage & source overlap" in cardio_narr
+    assert f"{cardio['template_exact']} exact template match" in cardio_narr
+    assert f"{cardio['template_near']} near-duplicate templates" in cardio_narr
+    assert (
+        f"{cardio['template_exact']} exact & {cardio['template_near']} near-duplicate templates"
+        in entries["benchmarks/cardio-heldout.json"]["touched_reason"]
+    )
+
+    # Passage: held-out, bridge/mixed/textbook, HPO and both independent sets.
+    heldout = rr("passage_scoring", "benchmarks/passage-heldout.json")
+    heldout_narr = passage["legacy_score_applicability"]["passage_heldout"]
+    assert f"{heldout['evidence']} cases share >=1 labeled training evidence passage" in heldout_narr
+    assert f"{heldout['source']} (100%) share >=1 labeled training source family" in heldout_narr
+    assert f"{heldout['template_near']} near-duplicate template" in heldout_narr
+    assert (
+        f"{heldout['evidence']} share training passages, {heldout['source']} share training source families, "
+        f"{heldout['template_near']} near-duplicate template"
+        in entries["benchmarks/passage-heldout.json"]["touched_reason"]
+    )
+
+    bridge = rr("passage_scoring", "benchmarks/bridge-hard.json")
+    mixed = rr("passage_scoring", "benchmarks/mixed-zh.json")
+    textbook = rr("passage_scoring", "benchmarks/textbook-hard.json")
+    hpo = rr("passage_scoring", "benchmarks/hpo-hard.json")
+    mixed_narr = passage["legacy_score_applicability"]["bridge_hard_mixed_zh_textbook_hard"]
+    assert f"bridge-hard: {bridge['evidence']} passages, {bridge['source']} sources" in mixed_narr
+    assert f"mixed-zh: {mixed['evidence']} passages, {mixed['source']} sources" in mixed_narr
+    assert f"textbook-hard: {textbook['evidence']}" in mixed_narr
+    assert (
+        f"{bridge['evidence']} share training passages, {bridge['source']} share training source families"
+        in entries["benchmarks/bridge-hard.json"]["touched_reason"]
+    )
+    assert (
+        f"{mixed['evidence']} share training passages, {mixed['source']} share training source families"
+        in entries["benchmarks/mixed-zh.json"]["touched_reason"]
+    )
+    assert (
+        f"{textbook['evidence']} shares training passage & source family"
+        in entries["benchmarks/textbook-hard.json"]["touched_reason"]
+    )
+
+    hpo_narr = passage["legacy_score_applicability"]["hpo_hard"]
+    assert f"{hpo['evidence']} overlap across all 5 dimensions" in hpo_narr
+    assert f"{passage['kb_retrievable_corpus']['sources_count']}-source KB" in hpo_narr
+    assert (
+        f"{hpo['evidence']} overlap with train_passage"
+        in entries["benchmarks/hpo-hard.json"]["touched_reason"]
+    )
+
+    independent_v1 = rr("passage_scoring", "benchmarks/independent-20261216.json")
+    independent_v2 = rr("passage_scoring", "benchmarks/independent-v2-20261216.json")
+    assert (
+        f"{independent_v1['evidence']} share train_passage passages, "
+        f"{independent_v1['source']} share source families"
+        in entries["benchmarks/independent-20261216.json"]["touched_reason"]
+    )
+    assert (
+        f"{independent_v2['evidence']} share train_passage passages, "
+        f"{independent_v2['source']} share source families"
+        in entries["benchmarks/independent-v2-20261216.json"]["touched_reason"]
+    )
+
+    # LoRA: target/candidate overlap, unique passages/sources, and sample count.
+    target = rr("lora_qa", "artifacts/qa-lora/evaluation.json (target gold evidence)")
+    candidate = rr("lora_qa", "artifacts/qa-lora/evaluation.json (all candidate evidence)")
+    lora_set = lora["labeled_training_set"]
+    n_passages = lora_set["unique_labeled_passages"]
+    n_sources = lora_set["unique_labeled_sources"]
+    n_train = lora_set["sample_count"]
+    lora_narr = lora["legacy_score_applicability"]["qa_lora_12_test"]
+    assert f"{target['evidence']} (100%) answerable test targets" in lora_narr
+    assert f"{candidate['evidence']} (100%) candidate evidence pools" in lora_narr
+    assert (
+        f"exact same {n_passages} passages and {n_sources} source families trained in the {n_train} LoRA SFT samples"
+        in lora_narr
+    )
+    assert (
+        f"{target['evidence']} answerable targets and {candidate['evidence']} candidate pools use the exact same "
+        f"{n_passages} passages & {n_sources} sources as the {n_train} LoRA training samples"
+        in entries["artifacts/qa-lora/evaluation.json"]["touched_reason"]
+    )
+
+    # JEV subset counts quoted in the correction narrative and manifest.
+    jev_set = audit["tasks"]["jev_calibration"]["labeled_training_set"]
+    jev_subset = jev_set["reported_subset_records"]
+    jev_excluded = jev_set["excluded_a_passed_records"]
+    assert (
+        f"{jev_subset} items are an A-failed error-only subset excluding {jev_excluded} A-passed items"
+        in audit["tasks"]["jev_calibration"]["legacy_score_applicability"]["jev_calibration_20261218"]
+    )
+    assert (
+        f"{jev_subset} A-failed error-only subset"
+        in entries["runtime/e2-r2-1218/rescue.jsonl"]["touched_reason"]
+    )
+
+    # The rendered correction report quotes the same computed values.
+    report = ei.render_correction_report(audit, manifests)
+    router_set = router["labeled_training_set"]
+    assert f"标注训练样本：{router_set['question_count']} 题" in report
+    assert f"合计 {router_set['model_reported_samples']} 子问-预算样本" in report
+    assert f"{heldout['evidence']} 共享训练证据段、{heldout['source']} 共享训练来源族" in report
+    assert f"{target['evidence']} 可答目标与 {candidate['evidence']} 候选池" in report
+    assert f"`atlas-holdout` {rr('router', 'benchmarks/atlas-holdout.json')['evidence']} 可答题" in report
+
+
+def test_readme_documents_initial_archive_provenance_and_local_only_jev_observation():
+    """P3-4/P3-5 documentation guard: the initial 20261218 archive must be
+    marked as pre-provenance and superseded, and the local-only 74/74 JEV
+    observation must stay explicitly outside the committed receipt/CI scope."""
+
+    lines = (ROOT / "benchmarks" / "README.md").read_text("utf-8").splitlines()
+    initial_line = next(
+        line for line in lines if "results/eval-integrity-20261218/report.md" in line
+    )
+    assert "provenance" in initial_line
+    assert "首次留档" in initial_line
+    assert "results/eval-integrity-20261219-retest/report.md" in initial_line
+    assert "results/eval-integrity-20261219-coverage/report.md" in initial_line
+
+    jev_line = next(line for line in lines if "74/74" in line)
+    assert "本机私有材料" in jev_line
+    assert "未写入随仓" in jev_line
+    assert "不能作为可复核验收结论" in jev_line
+
+
+def test_lora_sampler_reconstruction_matches_training_examples_when_torch_available():
+    """P3-3 parity guard: eval_integrity's torch-free reconstruction must keep
+    the exact seed-42 train/test sampling sequence of training/train_qa.py.
+
+    Skipped when the optional training dependencies (torch/peft, not part of
+    requirements.txt) are unavailable; the parity check is still runnable in
+    the maintainer environment that owns the training stack.
+    """
+
+    pytest.importorskip("torch")
+    pytest.importorskip("peft")
+    try:
+        from training import train_qa
+    except Exception as exc:  # pragma: no cover - optional training stack
+        pytest.skip(f"training/train_qa.py is not importable here: {exc}")
+
+    assert Path(train_qa.ROOT).resolve() == ROOT.resolve()
+    train, test = train_qa.examples()
+    reconstruction = ei.extract_lora_datasets(ROOT)
+
+    knowledge = json.loads((ROOT / "data" / "knowledge.json").read_text("utf-8"))
+    summary_to_id = {
+        passage["summary"]: f"{article['source']}:{index}"
+        for article in knowledge
+        for index, passage in enumerate(article["passages"], 1)
+    }
+
+    train_records = reconstruction["train_records"]
+    assert len(train) == len(train_records)
+    for example, record in zip(train, train_records, strict=True):
+        assert record["question"] == example["question"]
+        assert record["status"] == example["status"]
+        assert record["evidence_passages"] == [summary_to_id[s] for s in example["evidence"]]
+
+    target_records = reconstruction["test_target_records"]
+    candidate_records = reconstruction["test_candidate_records"]
+    assert len(test) == len(target_records) == len(candidate_records)
+    for example, target, candidate in zip(test, target_records, candidate_records, strict=True):
+        evidence_ids = [summary_to_id[s] for s in example["evidence"]]
+        assert target["question"] == example["question"]
+        assert target["status"] == example["status"]
+        assert candidate["question"] == example["question"]
+        assert candidate["status"] == example["status"]
+        assert candidate["evidence_passages"] == evidence_ids
+        assert target["evidence_passages"] == [evidence_ids[i] for i in example["indices"]]

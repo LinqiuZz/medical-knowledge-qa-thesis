@@ -16,9 +16,9 @@
 
 [78 道心电科普题、五组召回与候选限制实验](results/atlas/report.md) · [资料关系索引](../docs/ECG_SOURCES.md)。保留首次结果和修复后回归。下方早期实验数据沿用各自的原始语料。
 
-[#38 实验可信度审计、训练/留出交集与纠偏报告（2026-12-18）](results/eval-integrity-20261218/report.md) · [评测清单与分组留出预注册](manifests/eval_manifests.json)。旧结果只读保留；报告给出各任务训练与评测交集、未核验项及历史分数的适用边界。
+[#38 实验可信度审计、训练/留出交集与纠偏报告（2026-12-18）](results/eval-integrity-20261218/report.md) · [评测清单与分组留出预注册](manifests/eval_manifests.json)。该目录是 provenance（commit、环境、执行人、源码补丁）机制引入前的首次留档，只读保留、不原地改写；其早期口径的结论以带 provenance 的[修复后复测（2026-12-19）](results/eval-integrity-20261219-retest/report.md)与[训练证据复测（2026-12-19）](results/eval-integrity-20261219-coverage/report.md)为准。报告给出各任务训练与评测交集、未核验项及历史分数的适用边界。
 
-[#38 修复后复测（2026-12-19）](results/eval-integrity-20261219-retest/report.md) 记录审计基线、补丁、执行时间、环境和数据清单。JEV 本机错题开发子集使用非金标题面与本机当前 SQLite 发布目录恢复了 74/74 条运行文本，运行文本哈希全部匹配。原库文件已经缺失，未核实数据库文件一致性。这是修复回放入口时的验证，未验证原始模型请求逐字节一致性。仍禁止用该子集声称全量净收益或切换默认策略。只有获准使用私有输入的维护者可运行 `benchmarks.jev_calibration_e2`，传入 `--questions`、`--questions-key` 与 `--runtime-db`，评分进程另取 `--gold` 和 `--gold-key`。
+[#38 修复后复测（2026-12-19）](results/eval-integrity-20261219-retest/report.md) 记录审计基线、补丁、执行时间、环境和数据清单。JEV 本机错题开发子集使用非金标题面与本机当前 SQLite 发布目录恢复了 74/74 条运行文本，运行文本哈希全部匹配。原库文件已经缺失，未核实数据库文件一致性。这是修复回放入口时的验证，未验证原始模型请求逐字节一致性。该 74/74 是本机私有材料上的一次性观察，未写入随仓 `audit.json`/`report.md` 或 CI 用例（公开检出时真实数据用例跳过），不能作为可复核验收结论。仍禁止用该子集声称全量净收益或切换默认策略。只有获准使用私有输入的维护者可运行 `benchmarks.jev_calibration_e2`，传入 `--questions`、`--questions-key` 与 `--runtime-db`，评分进程另取 `--gold` 和 `--gold-key`。
 
 ## 工作台验收
 
