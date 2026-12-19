@@ -107,3 +107,54 @@ test('packUniforms writes clamped values into expected 12-float slots', () => {
   assert.equal(buf[10], 0.5)
   assert.equal(buf[11], 0)
 })
+
+test('signed Gaussian inputs are squared without WGSL pow on negative bases', () => {
+  const source = readFileSync(wgslPath, 'utf8')
+  assert.doesNotMatch(source, /pow\([^;\n]*, 2\.0\)/)
+  assert.match(source, /fn square\(x: f32\) -> f32\s*\{\s*return x \* x;/)
+  assert.equal(source.match(/exp\(-square\(/g)?.length, 8)
+})
+
+test('device loss cancels the pending frame and releases resources exactly once', async (t) => {
+  function install(name, value) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { configurable: true, value })
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, name, original)
+      else delete globalThis[name]
+    })
+  }
+  let lose
+  const released = []
+  const device = {
+    lost: new Promise((resolve) => { lose = resolve }),
+    createShaderModule: () => ({}),
+    createBuffer: () => ({ destroy: () => released.push('buffer') }),
+    createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
+    createBindGroup: () => ({}),
+    destroy: () => released.push('device'),
+  }
+  install('navigator', { gpu: {
+    requestAdapter: async () => ({ requestDevice: async () => device }),
+    getPreferredCanvasFormat: () => 'bgra8unorm',
+  } })
+  install('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2 })
+  install('window', { devicePixelRatio: 1 })
+  const events = new EventTarget()
+  install('document', events)
+  let requested = 0
+  install('requestAnimationFrame', () => ++requested)
+  install('cancelAnimationFrame', (id) => released.push(id))
+  const control = await mod.mountLiquidGlass({
+    getContext: () => ({ configure() {} }),
+    getBoundingClientRect: () => ({ width: 400, height: 150 }),
+  }, { onFallback: () => released.push('fallback') })
+  assert.equal(control.active, true)
+  assert.equal(requested, 1)
+  lose()
+  await device.lost
+  events.dispatchEvent(new Event('visibilitychange'))
+  control.destroy()
+  assert.equal(requested, 1)
+  assert.deepEqual(released, [1, 'buffer', 'device', 'fallback'])
+})

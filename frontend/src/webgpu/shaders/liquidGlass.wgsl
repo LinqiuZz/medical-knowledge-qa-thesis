@@ -41,13 +41,17 @@ fn sdRoundedBox(p: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
   return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - r;
 }
 
+fn square(x: f32) -> f32 {
+  return x * x;
+}
+
 fn ecgWave(x: f32) -> f32 {
   let p = fract(x);
-  let pWave = 0.14 * exp(-pow((p - 0.18) * 18.0, 2.0));
-  let qWave = -0.18 * exp(-pow((p - 0.34) * 52.0, 2.0));
-  let rWave = 0.95 * exp(-pow((p - 0.38) * 58.0, 2.0));
-  let sWave = -0.30 * exp(-pow((p - 0.425) * 48.0, 2.0));
-  let tWave = 0.28 * exp(-pow((p - 0.62) * 12.0, 2.0));
+  let pWave = 0.14 * exp(-square((p - 0.18) * 18.0));
+  let qWave = -0.18 * exp(-square((p - 0.34) * 52.0));
+  let rWave = 0.95 * exp(-square((p - 0.38) * 58.0));
+  let sWave = -0.30 * exp(-square((p - 0.425) * 48.0));
+  let tWave = 0.28 * exp(-square((p - 0.62) * 12.0));
   return pWave + qWave + rWave + sWave + tWave;
 }
 
@@ -154,7 +158,7 @@ fn sampleOpticalField(uv: vec2<f32>, aspect: f32) -> vec3<f32> {
   let rDist = length(fp);
   let ringPhase = fract(u.time * 0.55);
   let ringRadius = ringPhase * 0.46;
-  let ring = exp(-pow((rDist - ringRadius) * 26.0, 2.0)) * (1.0 - ringPhase);
+  let ring = exp(-square((rDist - ringRadius) * 26.0)) * (1.0 - ringPhase);
   col += mix(accentTeal, accentViolet, 0.45) * ring * (0.28 + u.beat * 0.25);
 
   return col;
@@ -179,7 +183,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
   // Smooth liquid meniscus height profile: thick dome inside, steep bevel near rim
   let bevel = 0.065;
   let edgeT = clamp(-d / bevel, 0.0, 1.0);
-  let dome = sqrt(max(0.0, 1.0 - pow(1.0 - edgeT, 2.0)));
+  let dome = sqrt(max(0.0, 1.0 - square(1.0 - edgeT)));
   let slope = (1.0 - edgeT) / max(dome, 0.16);
   let normal = normalize(vec3<f32>(grad * slope * 0.72, 1.0));
 
@@ -223,12 +227,12 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     vec3<f32>(0.76, 0.88, 1.0),
     isDark || isLogin,
   );
-  let caustic = exp(-pow((edgeT - 0.16) * 10.0, 2.0)) * 0.28;
+  let caustic = exp(-square((edgeT - 0.16) * 10.0)) * 0.28;
   glassColor = mix(glassColor, rimTint, fresnel * 0.48);
   glassColor += rimTint * (spec * 0.65 + caustic);
 
   // Crisp 1px-style optical rim band
-  let rimBand = exp(-pow(d * 88.0, 2.0)) * select(0.55, 0.72, isDark || isLogin);
+  let rimBand = exp(-square(d * 88.0)) * select(0.55, 0.72, isDark || isLogin);
 
   // Soft drop shadow outside the glass lens
   let shadowD = sceneSdf(p - vec2<f32>(0.008, 0.014), aspect);
