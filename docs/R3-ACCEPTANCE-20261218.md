@@ -223,8 +223,8 @@ Closes #21
 ## 最终集成分支复跑补充（2026-12-18，#28 additive contract）
 
 > 本节是最终集成分支 codex/architecture-convergence-20261218 的复跑口径补充；上面的正文、表格和
-> 哈希仍是 #21 在 55d2ae7→ca2cd13 的历史回执，不回写，也不代表当前分支。当前回执写到仓库外
-> runtime/architecture-convergence/final-r3-acceptance-paired-summary.json。
+> 哈希仍是 #21 在 55d2ae7→ca2cd13 的历史回执。面向当前集成候选 398f4a5 的结果见
+> [#25 干净检出复测](../benchmarks/results/r3-acceptance-20261219-398f4a5/README.md)。
 
 - 默认 SHA 不再指向旧 #21 对：benchmarks/r3_acceptance.py 的
   BASELINE_SHA = 80c3faf802d1dba7988464b2a1b796968ef6d901（最新 main 基线，含 #23/#24/#1/#3/#43），
@@ -244,6 +244,6 @@ Closes #21
   或每个子问都必须带合法 contract（version==1，contract.status 等于该 part 的 status），
   且同一响应位置的 off 与 on contract 完全相等。5 个 fixture case 共新增 30 条
   *:contract_present 与 15 条 *:contract_off==on，check 总数 236 → 281。
-- 最终复跑使用 --skip-history --skip-budget（与 #27 集成回执同口径）；完整 freeze、
-  成功 check 数和 failed_checks=[] 见 runtime/architecture-convergence/
-  final-r3-acceptance-paired-summary.json 以及同目录 final-acceptance-fix-report.md。
+- 上述 281 项是早期配对口径。当次使用 `--skip-history --skip-budget`。2026-12-19 的正式复测包含预算探针，
+  [机器可读回执](../benchmarks/results/r3-acceptance-20261219-398f4a5/summary.json) 记录 322/322 通过、失败 0 项。
+  未指定私有历史材料路径，历史回放未核验。
