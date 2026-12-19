@@ -47,6 +47,18 @@ flowchart TD
 
 图示为业务分工。LangGraph 的 retrieve 和 retry 节点都调用同一条子问处理链。复核服务由运行上下文注入，未单独增加图节点。单问完成校验后直接返回，复合题在汇总时复查较早的引用。SAG 以图谱候选为准，同分时仍使用词法排名，不能称为纯图消融。项目的 SAG 与上游 SAG/SAG2 应分别描述。
 
+### 子问结果契约
+
+`contract.version=1` 附在单子问响应顶层或复合响应的每个 `subanswers[i]` 上。业务汇总、追问、历史投影与影子复核从该契约读取元数据。展示回答继续使用原有字段 `status`、`answer`、`claims` 和 `citations`，诊断信息继续从 `trace` 查看。
+
+| 元数据 | v1 字段 |
+|---|---|
+| 子问与计划 | `id`、`question`、`status`、`intent`、`entities`、`target_entities`、`excluded_entities` |
+| 依赖与引用 | `depends_on`、`reference`、`reference_failed`、`context_sources` |
+| 证据、版本与结果 | `source_revisions`、`citation_ids`、`support_paths`、`candidate_ids`、`chain`、`chain_endpoint`、`gap`、`selected` |
+
+旧历史记录或调用方缺少有效 v1 契约时，兼容层从原有字段和 `trace` 恢复可用元数据。实现与缺省字段见 [subquestion_result.py](../app/subquestion_result.py)。
+
 | 职责 | 代码 | 约束 |
 |---|---|---|
 | 拆题与选路 | workflow.py、compound.py、decision.py | 紧急和诊疗先分流。手动路径固定。Jev 只参与自动选路 |
