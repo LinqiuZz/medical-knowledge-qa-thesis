@@ -381,20 +381,18 @@ def _subquestion_shadow_record(part, index, question, evidence, cards):
             if isinstance(verdict, dict) and verdict.get("reviewable"):
                 reviewable.add(str(verdict.get("candidate_id")))
 
+    filter_by_id = {
+        str(row.get("id")): row
+        for row in filter_rows
+        if isinstance(row, dict) and row.get("id") is not None
+    }
     candidates = []
     for candidate_id in candidate_order:
         info = evidence.get(candidate_id) if isinstance(evidence, dict) else None
         card = cards.get(candidate_id) if isinstance(cards, dict) else None
         info = info if isinstance(info, dict) else {}
         card = card if isinstance(card, dict) else {}
-        source_row = next(
-            (
-                row
-                for row in filter_rows
-                if isinstance(row, dict) and str(row.get("id")) == candidate_id
-            ),
-            {},
-        )
+        source_row = filter_by_id.get(candidate_id, {})
         entities = info.get("entities") or source_row.get("entities") or ()
         candidates.append(
             {

@@ -51,7 +51,8 @@ CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, actor TEXT, action TEXT
 SCHEMA += source_contract.SCHEMA
 SNAPSHOT_SCHEMA = """
 CREATE TABLE IF NOT EXISTS publication_epoch(
- id INTEGER PRIMARY KEY CHECK(id=1), epoch INTEGER NOT NULL);
+ id INTEGER PRIMARY KEY CHECK(id=1), epoch INTEGER NOT NULL,
+ token TEXT NOT NULL DEFAULT '');
 INSERT OR IGNORE INTO publication_epoch(id, epoch) VALUES(1, 0);
 CREATE TRIGGER IF NOT EXISTS publication_epoch_insert AFTER INSERT ON revision
 WHEN NEW.state != 'draft'
@@ -70,7 +71,7 @@ SCHEMA += SNAPSHOT_SCHEMA
 def database(write=False):
     db_trace.count("database_blocks")
     view = _request_view.get()
-    if not write and view is not None and view.path == path():
+    if not write and view is not None and not view._closed and view.path == path():
         with view.borrow() as con:
             yield con
         return
@@ -288,6 +289,17 @@ def init():
             )
         if "created_at" not in columns:
             db.execute("ALTER TABLE account ADD COLUMN created_at INTEGER")
+        epoch_columns = {
+            row["name"] for row in db.execute("PRAGMA table_info(publication_epoch)")
+        }
+        if "token" not in epoch_columns:
+            db.execute(
+                "ALTER TABLE publication_epoch ADD COLUMN token TEXT NOT NULL DEFAULT ''"
+            )
+        db.execute(
+            "UPDATE publication_epoch SET token=lower(hex(randomblob(16))) "
+            "WHERE id=1 AND (token IS NULL OR token='')"
+        )
         files = ["knowledge.json"]
         profile = os.getenv("ECG_SEED_PROFILE") or "textbooks"
         if profile != "core":
@@ -487,10 +499,12 @@ def lexical(
 def active_ids(con):
     db_trace.count("active_checks")
     view = _request_view.get()
-    if view is not None and view.path == path() and view.payload is not None:
-        epoch = publication_epoch(con)
-        if epoch is not None and epoch == view.epoch:
-            return set(view.active)
+    if view is not None and not view._closed and view.path == path():
+        version = _publication_version(con)
+        if version is not None:
+            active = view.active_if_version(version)
+            if active is not None:
+                return set(active)
     return {
         r[0] for r in con.execute("SELECT id FROM revision WHERE state='published'")
     }
@@ -508,13 +522,27 @@ def request_snapshot_enabled():
     return value is None or value.strip().casefold() not in _SNAPSHOT_OFF
 
 
+def _publication_version(con):
+    """Return (epoch, db_token) for cache isolation, or None if table absent."""
+    try:
+        row = con.execute(
+            "SELECT epoch, token FROM publication_epoch WHERE id=1"
+        ).fetchone()
+    except sqlite3.OperationalError:
+        try:
+            row = con.execute(
+                "SELECT epoch FROM publication_epoch WHERE id=1"
+            ).fetchone()
+        except sqlite3.OperationalError:
+            return None
+        return (int(row[0]), "") if row is not None else None
+    return (int(row[0]), str(row[1] or "")) if row is not None else None
+
+
 def publication_epoch(con):
     """Monotonic publication counter kept by the revision triggers."""
-    try:
-        row = con.execute("SELECT epoch FROM publication_epoch WHERE id=1").fetchone()
-    except sqlite3.OperationalError:
-        return None
-    return int(row[0]) if row is not None else None
+    version = _publication_version(con)
+    return version[0] if version is not None else None
 
 
 def _snapshot_key(con):
@@ -536,9 +564,13 @@ def _load_snapshot(con):
     return articles, names, cards(articles), vocabulary
 
 
-def _snapshot_value(con, epoch):
+def _snapshot_value(con, version):
     global _last_snapshot
-    key = (path(), epoch) if epoch is not None else _snapshot_key(con)
+    key = (
+        (path(), version[1], version[0])
+        if version is not None and version[1]
+        else _snapshot_key(con)
+    )
     with _snapshot_lock:
         if not _last_snapshot or _last_snapshot[0] != key:
             value = _load_snapshot(con)
@@ -562,15 +594,19 @@ class _RequestSnapshot:
 
     def __init__(self, db_path):
         self.path = db_path
+        self.version = None
         self.epoch = None
         self.payload = None
         self.active = frozenset()
         self.withdrawn = None
         self._connection = None
         self._depth = 0
+        self._closed = False
         self._lock = RLock()
 
     def _connection_for_request(self):
+        if self._closed:
+            raise RuntimeError("request snapshot already closed")
         if self._connection is None:
             con = sqlite3.connect(
                 self.path, timeout=10, isolation_level=None, check_same_thread=False
@@ -602,22 +638,23 @@ class _RequestSnapshot:
                 if self._depth == 0:
                     con.commit()
 
-    def _set(self, con, epoch):
-        value = _snapshot_value(con, epoch)
-        self.epoch = epoch
+    def _set(self, con, version):
+        value = _snapshot_value(con, version)
+        self.version = version
+        self.epoch = version[0]
         self.payload = value
         self.active = frozenset(value[0])
         self.withdrawn = None
 
     def _sync(self, con):
-        epoch = publication_epoch(con)
+        version = _publication_version(con)
         db_trace.count("epoch_probes")
-        if epoch is None:
+        if version is None:
             return None
-        if self.payload is None or epoch != self.epoch:
-            self._set(con, epoch)
+        if self.payload is None or version != self.version:
+            self._set(con, version)
             db_trace.count("view_reloads")
-        return epoch
+        return version
 
     def ensure(self):
         with self.borrow() as con:
@@ -625,10 +662,28 @@ class _RequestSnapshot:
                 return None
             return self.payload
 
-    def payload_for(self, con, epoch):
+    def active_ids(self):
+        with self.borrow() as con:
+            if self._sync(con) is None:
+                return None
+            return self.active
+
+    def snapshot_and_active(self):
+        with self.borrow() as con:
+            if self._sync(con) is None:
+                return None
+            return self.payload, self.active
+
+    def active_if_version(self, version):
         with self._lock:
-            if epoch != self.epoch or self.payload is None:
-                self._set(con, epoch)
+            if self.payload is not None and version == self.version:
+                return self.active
+            return None
+
+    def payload_for(self, con, version):
+        with self._lock:
+            if version != self.version or self.payload is None:
+                self._set(con, version)
                 db_trace.count("view_reloads")
             return self.payload
 
@@ -644,6 +699,7 @@ class _RequestSnapshot:
 
     def close(self):
         with self._lock:
+            self._closed = True
             if self._connection is not None:
                 try:
                     if self._depth == 0:
@@ -670,7 +726,7 @@ def request_scope():
 
 def request_snapshot():
     view = _request_view.get()
-    if view is not None and view.path == path():
+    if view is not None and not view._closed and view.path == path():
         payload = view.ensure()
         if payload is not None:
             return payload
@@ -680,19 +736,30 @@ def request_snapshot():
 
 def request_active_ids(con=None):
     view = _request_view.get()
-    if view is not None and view.path == path():
-        payload = view.ensure()
-        if payload is not None:
-            return view.active
+    if view is not None and not view._closed and view.path == path():
+        active = view.active_ids()
+        if active is not None:
+            return active
     if con is not None:
         return active_ids(con)
     with database() as db:
         return active_ids(db)
 
 
+def request_snapshot_and_active():
+    view = _request_view.get()
+    if view is not None and not view._closed and view.path == path():
+        result = view.snapshot_and_active()
+        if result is not None:
+            return result
+    with database() as con:
+        payload = snapshot(con)
+        return payload, frozenset(payload[0])
+
+
 def request_withdrawn_ids():
     view = _request_view.get()
-    if view is not None and view.path == path():
+    if view is not None and not view._closed and view.path == path():
         withdrawn = view.withdrawn_ids()
         if withdrawn is not None:
             return withdrawn
@@ -706,8 +773,8 @@ def snapshot(con):
     """Read-only query projection. Revision payloads are immutable after publication."""
     db_trace.count("snapshot_reads")
     view = _request_view.get()
-    if view is not None and view.path == path():
-        epoch = publication_epoch(con)
-        if epoch is not None:
-            return view.payload_for(con, epoch)
-    return _snapshot_value(con, None)
+    if view is not None and not view._closed and view.path == path():
+        version = _publication_version(con)
+        if version is not None:
+            return view.payload_for(con, version)
+    return _snapshot_value(con, _publication_version(con))

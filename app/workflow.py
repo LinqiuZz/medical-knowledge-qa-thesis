@@ -845,8 +845,8 @@ def _answer_in_scope(q, recall: Recall, observer=None, *, offline_plan=None):
             }
         else:
             try:
-                evidence = store.request_snapshot()[2]
-                active_ids = store.request_active_ids()
+                payload, active_ids = store.request_snapshot_and_active()
+                evidence = payload[2]
                 result["trace"]["subquestion_review"] = qa.subquestion_review_shadow(
                     q, result, evidence=evidence, active_ids=active_ids
                 )
