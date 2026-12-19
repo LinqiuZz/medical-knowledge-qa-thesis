@@ -4698,7 +4698,9 @@ async function vl(e, t = {}) {
 	function re(e) {
 		if (o = 0, r || u || !l || document.hidden || !i || !D || !O) return;
 		let n = x ? Math.min(.05, Math.max(.001, (e - x) / 1e3)) : 1 / 60;
-		if (x = e, b += n, y += (+!!v - y) * Math.min(1, n * 6.5), gl(h, v ? g : p, v ? _ : m, n), k()) {
+		x = e, b += n, y += (+!!v - y) * Math.min(1, n * 6.5), gl(h, v ? g : p, v ? _ : m, n);
+		try {
+			if (!k()) return;
 			_l(T, {
 				width: C,
 				height: w,
@@ -4711,27 +4713,24 @@ async function vl(e, t = {}) {
 				dark: d,
 				variant: f,
 				beat: hl(b)
-			});
-			try {
-				i.queue.writeBuffer(a, 0, T);
-				let e = D.getCurrentTexture(), n = i.createCommandEncoder(), r = n.beginRenderPass({ colorAttachments: [{
-					view: e.createView(),
-					clearValue: {
-						r: 0,
-						g: 0,
-						b: 0,
-						a: 0
-					},
-					loadOp: "clear",
-					storeOp: "store"
-				}] });
-				r.setPipeline(O), r.setBindGroup(0, te), r.draw(3, 1, 0, 0), r.end(), i.queue.submit([n.finish()]), S || (S = !0, t.onReady?.());
-			} catch {
-				E(!0);
-				return;
-			}
-			o = requestAnimationFrame(re);
+			}), i.queue.writeBuffer(a, 0, T);
+			let e = D.getCurrentTexture(), n = i.createCommandEncoder(), r = n.beginRenderPass({ colorAttachments: [{
+				view: e.createView(),
+				clearValue: {
+					r: 0,
+					g: 0,
+					b: 0,
+					a: 0
+				},
+				loadOp: "clear",
+				storeOp: "store"
+			}] });
+			r.setPipeline(O), r.setBindGroup(0, te), r.draw(3, 1, 0, 0), r.end(), i.queue.submit([n.finish()]), S || (S = !0, t.onReady?.());
+		} catch {
+			E(!0);
+			return;
 		}
+		o = requestAnimationFrame(re);
 	}
 	function ie() {
 		r || u || !l || document.hidden || o || (o = requestAnimationFrame(re));
@@ -4750,29 +4749,44 @@ async function vl(e, t = {}) {
 			let e = await o.getCompilationInfo();
 			if (r || e.messages.some((e) => e.type === "error")) return E(!1), n;
 		}
-		return a = i.createBuffer({
-			size: 64,
-			usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
-		}), O = i.createRenderPipeline({
-			layout: "auto",
-			vertex: {
-				module: o,
-				entryPoint: "vs_main"
-			},
-			fragment: {
-				module: o,
-				entryPoint: "fs_main",
-				targets: [{ format: ne }]
-			},
-			primitive: { topology: "triangle-list" }
-		}), te = i.createBindGroup({
-			layout: O.getBindGroupLayout(0),
-			entries: [{
-				binding: 0,
-				resource: { buffer: a }
-			}]
-		}), k(), typeof ResizeObserver < "u" && (s = new ResizeObserver(() => {
-			r || k();
+		let f = !1, p = !1;
+		try {
+			typeof i.pushErrorScope == "function" && typeof i.popErrorScope == "function" && (i.pushErrorScope("validation"), p = !0), a = i.createBuffer({
+				size: 64,
+				usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+			}), O = i.createRenderPipeline({
+				layout: "auto",
+				vertex: {
+					module: o,
+					entryPoint: "vs_main"
+				},
+				fragment: {
+					module: o,
+					entryPoint: "fs_main",
+					targets: [{ format: ne }]
+				},
+				primitive: { topology: "triangle-list" }
+			}), te = i.createBindGroup({
+				layout: O.getBindGroupLayout(0),
+				entries: [{
+					binding: 0,
+					resource: { buffer: a }
+				}]
+			});
+		} catch {
+			f = !0;
+		}
+		if (p) try {
+			await i.popErrorScope() && (f = !0);
+		} catch {
+			f = !0;
+		}
+		return r || f || !a || !O || !te ? (E(!1), n) : (k(), typeof ResizeObserver < "u" && (s = new ResizeObserver(() => {
+			if (!r) try {
+				k();
+			} catch {
+				E(!0);
+			}
 		}), s.observe(e)), typeof IntersectionObserver < "u" && (c = new IntersectionObserver((e) => {
 			l = e.some((e) => e.isIntersecting), l ? ie() : ee();
 		}, { threshold: .01 }), c.observe(e)), document.addEventListener("visibilitychange", A), ie(), {
@@ -4789,7 +4803,7 @@ async function vl(e, t = {}) {
 			destroy() {
 				E(!1);
 			}
-		};
+		});
 	} catch {
 		return E(!1), n;
 	}

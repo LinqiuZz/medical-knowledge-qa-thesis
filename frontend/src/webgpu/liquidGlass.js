@@ -150,23 +150,25 @@ export async function mountLiquidGlass(canvas, options = {}) {
     const ty = pointerInside ? targetY : restY
     stepSpring(spring, tx, ty, dt)
 
-    if (!configureSurface()) return
-
-    packUniforms(uniformData, {
-      width: pixelWidth,
-      height: pixelHeight,
-      pointerX: spring.x,
-      pointerY: spring.y,
-      vx: spring.vx * 0.25,
-      vy: spring.vy * 0.25,
-      time: elapsed,
-      hover,
-      dark,
-      variant,
-      beat: computeCardiacPulse(elapsed),
-    })
-
     try {
+      // configureSurface() can throw when the device is lost or resized concurrently.
+      // Keep it inside the render guard so the failure tears down instead of escaping rAF.
+      if (!configureSurface()) return
+
+      packUniforms(uniformData, {
+        width: pixelWidth,
+        height: pixelHeight,
+        pointerX: spring.x,
+        pointerY: spring.y,
+        vx: spring.vx * 0.25,
+        vy: spring.vy * 0.25,
+        time: elapsed,
+        hover,
+        dark,
+        variant,
+        beat: computeCardiacPulse(elapsed),
+      })
+
       device.queue.writeBuffer(uniformBuffer, 0, uniformData)
       const texture = context.getCurrentTexture()
       const encoder = device.createCommandEncoder()
@@ -242,35 +244,69 @@ export async function mountLiquidGlass(canvas, options = {}) {
       }
     }
 
-    uniformBuffer = device.createBuffer({
-      size: UNIFORM_BYTE_SIZE,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
+    // createRenderPipeline/createBindGroup report validation failures asynchronously
+    // as GPUValidationError instead of throwing. Capture them in a validation error
+    // scope so a rejected pipeline falls back silently rather than painting nothing
+    // and still announcing readiness.
+    let creationFailed = false
+    let scopeOpen = false
+    try {
+      if (typeof device.pushErrorScope === 'function' && typeof device.popErrorScope === 'function') {
+        device.pushErrorScope('validation')
+        scopeOpen = true
+      }
+      uniformBuffer = device.createBuffer({
+        size: UNIFORM_BYTE_SIZE,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      })
 
-    pipeline = device.createRenderPipeline({
-      layout: 'auto',
-      vertex: {
-        module: shaderModule,
-        entryPoint: 'vs_main',
-      },
-      fragment: {
-        module: shaderModule,
-        entryPoint: 'fs_main',
-        targets: [{ format }],
-      },
-      primitive: { topology: 'triangle-list' },
-    })
+      pipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {
+          module: shaderModule,
+          entryPoint: 'vs_main',
+        },
+        fragment: {
+          module: shaderModule,
+          entryPoint: 'fs_main',
+          targets: [{ format }],
+        },
+        primitive: { topology: 'triangle-list' },
+      })
 
-    bindGroup = device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
-    })
+      bindGroup = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
+      })
+    } catch {
+      creationFailed = true
+    }
+    if (scopeOpen) {
+      try {
+        if (await device.popErrorScope()) creationFailed = true
+      } catch {
+        creationFailed = true
+      }
+    }
+    if (destroyed) {
+      teardown(false)
+      return noop
+    }
+    if (creationFailed || !uniformBuffer || !pipeline || !bindGroup) {
+      teardown(false)
+      return noop
+    }
 
     configureSurface()
 
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(() => {
-        if (!destroyed) configureSurface()
+        if (destroyed) return
+        try {
+          configureSurface()
+        } catch {
+          teardown(true)
+        }
       })
       resizeObserver.observe(canvas)
     }
