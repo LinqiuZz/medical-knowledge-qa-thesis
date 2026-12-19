@@ -81,23 +81,39 @@ def _unresolved_reference(question, ids, context, catalogue):
 
 _INTENT_LEAD = re.compile(r"^(?:请问,?|想(?:知道|了解|看懂|弄懂)(?:[^,]*,)?)")
 _EXPLICIT_SCOPE = re.compile(r"^(在[^,。;?!]{1,40}[中里内])(?:,|$)")
+_QUOTED_SOURCE_SCOPE = re.compile(r"《([^《》,。;?!]{1,80})》[中里内上]")
+_INFIX_SOURCE_SCOPE = re.compile(
+    r"在([^在,。;?!]{0,40}(?:字典|词典|说明书|文档|资料|手册|指南|标准|规范|"
+    r"论文|报告|文章|教材|编码|数据集|数据库|知识库))[中里内上]"
+)
 
 
 def _explicit_scope(question, ids, catalogue):
-    """Extract a leading locative/source scope before the resolved subject."""
-    if not ids or SETTING.match(question):
+    """Extract source locatives in leading or subject-internal positions."""
+    if not ids:
         return None
     text = _INTENT_LEAD.sub("", norm(question)).rstrip("?!。呢")
-    positions = [
-        text.find(norm(alias))
+    quoted = _QUOTED_SOURCE_SCOPE.search(text)
+    if quoted:
+        return f"在{quoted[1]}中"
+    if SETTING.match(question):
+        return None
+    mentions = [
+        (text.find(name), name)
         for ident in ids
         if ident in catalogue
         for alias in catalogue[ident].get("aliases", ())
-        if alias and norm(alias) in text
+        if alias and (name := norm(alias)) and name in text
     ]
-    if not positions:
+    if not mentions:
         return None
-    prefix = text[: min(positions)]
+    subject_start, subject_name = min(
+        mentions, key=lambda mention: (mention[0], -len(mention[1]))
+    )
+    infix = _INFIX_SOURCE_SCOPE.search(text, subject_start + len(subject_name))
+    if infix:
+        return f"在{infix[1]}中"
+    prefix = text[:subject_start]
     matched = _EXPLICIT_SCOPE.match(prefix)
     if not matched:
         return None

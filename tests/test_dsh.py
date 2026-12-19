@@ -683,9 +683,13 @@ def test_definition_fallback_keeps_an_unpublished_scope_restriction(client):
     # evidence for another source must never satisfy a PTB-XL or custom scope.
     for question in (
         "在 PTB-XL 标注字典里，Holter 这个名称指什么检查？",
+        "Holter 这个名称在 PTB-XL 标注字典里指什么检查？",
+        "《PTB-XL 标注字典》里 Holter 指什么检查？",
+        "Holter 在《PTB-XL 标注字典》里指什么检查？",
         "在 PTB-XL 标注字典里，P 波反映哪部分的电活动？",
         "在本院自定义编码中，NORM 表示哪一类心电图？",
         "在本院自定义编码中，NORM 表示什么？",
+        "NORM 在本院自定义编码中表示什么？",
         "在 PTB-XL 标注字典里，Holter 是什么？",
         "在 PTB-XL 标注字典里，P 波反映什么？",
     ):
@@ -696,6 +700,9 @@ def test_definition_fallback_keeps_an_unpublished_scope_restriction(client):
     # Explicit source-scoped positive controls remain answered with ptbxl.
     for question in (
         "在 PTB-XL 标注字典里，NORM 表示哪一类心电图？",
+        "NORM 这个代码在 PTB-XL 标注字典里表示什么？",
+        "《PTB-XL 标注字典》里 NORM 表示什么？",
+        "NORM 在《PTB-XL 标注字典》里表示什么？",
         "在 PTB-XL 标注字典里，SR 表示什么？",
         "在标注字典里，LVOLT 这个代码表示什么？",
     ):
