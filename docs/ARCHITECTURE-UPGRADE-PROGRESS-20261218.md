@@ -112,3 +112,15 @@ Round 31（code `24eec4d`）#10/#12/#13 三处边界缺陷（code/tests/data/doc
 - #11：`HEARTQA_SUBQUESTION_REVIEW=shadow` 才写 trace；未设/其它值不调用。
 - #13：无契约旧来源按原逻辑；`publication.rollback()` 可回退，availability 显式报 partial/stale。
 - #14：独立 benchmark 工具，不在默认路径导入；#12 需要显式调用 runner。
+
+
+## Round 32（Issue #47 结构化数值语义，独立 Draft PR，基于 PR #31 当前 head / `3a78904`）
+
+2026-12-19 在独立工作树 `runtime/worktrees/fix-47`、分支 `codex/47-structured-numeric-semantics` 完成 #47；未改 `main` 或 PR #31 分支。开发起点为 PR #31 `7a659a6`；PR #31 前进到 `3a78904` 后已重定基并重跑全部测试（含 #31 带入的 `tests/test_numeric.py` 105 条、单位区间/上标与严格布尔校验），重叠的旧期望按 #47 契约迁移。新增 [numeric_semantics.py](../app/numeric_semantics.py) 作为 #8/#11 共用的结构化数值解析器与统一比较器：`Quantity`/`QuantityMention` 建模数值、区间开闭界、比较符、单位/量纲、主体/属性；白名单单位（质量/体积/时间/物质的量/浓度/当量/电压/长度/频率/压力/温度/IU/无量纲计数与百分比）用 Decimal + 精确 Fraction 换算，支持复合单位与温度仿射换算；未知单位/缺单位/歧义绑定一律 `INSUFFICIENT`，不再回退纯数字集合。
+
+- #8：`_value_present`、`_clause_reasons`、`_crosses_boundary`、`_passive_orientation` 使用同一解析器；新增 hard reason `value_insufficient`（rank 88）。qualification 另用保留大小写的 `_text_cased` 镜像供数值判断（避免共享 `norm()` 把 `mV`/`℃`/`mM` 小写化后与 `mv`/`°c`/`mm` 混淆）。
+- #11：`hard_limit_reasons` 与 `_verify_subquestion` 改用 `check_claim_text`；`numeric_insufficient` 加入 `HARD_LIMITS`/`_MIS_CITATION_REASONS`，带 `numeric_insufficient=True` 的候选不可被 `reviewable_candidate_ids`/`select` 覆盖。
+- 迁移：旧“纯数字相等即支持”参数行按新契约收紧（原 qualification 7 行、review 1 行，加上重定基后 #31 新增单位区间/上标行中旧期望为 supported/semantic_uncertain 的行；`10²` 现按数值 100 计）；区间、负号、千分位、全角、计数 `4/14`、`50%`/`50个` 等其余边界保持通过。
+- 验证：新增 `tests/test_numeric_semantics.py` 129 条（含种子化属性测试）；`test_qualification_contract.py` 147 条（本 PR 新增 16；#31 带入 42）；`test_subquestion_review.py` 163 条（本 PR 新增 18；#31 带入 31）；`test_numeric.py` 105 条（#31 新增）；相关 8 文件 **614 passed**；全量 **1544 passed, 25 skipped in 93.55s（0:01:33）**（重定基前 `7a659a6` 基线 1190 passed/25 skipped；`3a78904` 带入 191 条 + 本 PR 163 条）。
+- 文档：[NUMERIC-SEMANTICS-20261218.md](NUMERIC-SEMANTICS-20261218.md)、[HANDOFF.md](HANDOFF.md) 与测试报告 Round 32。无新依赖；无真实模型调用；未改冻结题集/金标/夹具摘要。
+- 边界：仍只在 #8/#11 的既有 shadow/opt-in 路径生效，无默认开关切换、无 enforce；白名单非全量单位词典；stacked on PR #31 当前 head `3a78904`，待其合入后需重定基到 main。
