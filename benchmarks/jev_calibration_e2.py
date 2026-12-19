@@ -858,6 +858,7 @@ def _run_isolated_scorer_subprocess(payload: dict) -> dict:
 
     repo_root = str(Path(__file__).resolve().parents[1])
     env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "utf-8"
     existing_pp = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = (
         f"{repo_root}{os.pathsep}{existing_pp}" if existing_pp else repo_root

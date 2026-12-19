@@ -247,7 +247,7 @@ def test_gold_mutation_invariance_planning_request_and_candidates():
     )
 
 
-def test_gold_free_execution_completes_independently_and_isolated_process_scores():
+def test_gold_free_execution_completes_independently_and_isolated_process_scores(monkeypatch):
     """End-to-end synthetic pipeline:
     1. Input construction + execution run strictly without ANY gold fields.
     2. Separate OS process performs scoring against gold labels.
@@ -276,7 +276,8 @@ def test_gold_free_execution_completes_independently_and_isolated_process_scores
     assert len(execution["baseline_runs"]) == 2
     assert len(execution["candidate_runs"]) == 2
 
-    # Phase 2: isolated scoring in a separate Python subprocess.
+    # Phase 2: the scorer must use UTF-8 even under a conflicting stdio encoding.
+    monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
     scored = e2.score_replay_isolated(
         execution,
         golds,
