@@ -406,3 +406,36 @@ def test_history_semantics_survive_trace_redaction(core_store, monkeypatch):
         ).json()
         assert {topic["id"] for topic in detail["topics"]} == {"PW"}
         assert detail["responses"][0]["parts"][0]["entities"] == ["PW"]
+
+
+def test_gap_keeps_parsed_business_fields():
+    with frozen_database():
+        part = _ask("P波是什么？P波代表什么？心电图的导联和电极有什么区别？")["subanswers"][2]
+    assert part["status"] == "clarify"
+    assert part["contract"]["intent"] == "comparison"
+    assert part["contract"]["entities"] == ["LEAD"]
+
+
+def test_retry_and_grounded_do_not_require_trace(monkeypatch):
+    from app import lingshu, subquestion_result
+
+    q = Question(question="终点是什么？", mode="auto")
+    contract = subquestion_result.blank("insufficient")
+    contract.update(selected="rag", chain_complete=True)
+    part = {"contract": contract, "status": "insufficient"}
+    assert workflow._needs_retry(q, part)
+    contract["fallback"] = True
+    assert not workflow._needs_retry(q, part)
+    part.update(status="answered", claims=[
+        {"text": "桥接。", "citations": ["1"]},
+        {"text": "终点。", "citations": ["2"]},
+    ])
+    contract["status"] = "answered"
+
+    def tokens(prompt, system):
+        assert "桥接。" not in prompt
+        yield "终点。"
+
+    monkeypatch.setattr(lingshu, "tokens", tokens)
+    list(lingshu.grounded(q, part))
+    assert part["lead"] == {"text": "终点。", "citations": ["2"]}

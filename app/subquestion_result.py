@@ -41,6 +41,11 @@ def blank(status: str | None = None) -> dict[str, Any]:
         "support_paths": [],
         "candidate_ids": [],
         "chain": False,
+        "chain_complete": False,
+        "route_provider": None,
+        "route_backup": None,
+        "review_decision": None,
+        "fallback": False,
         "gap": None,
         "selected": None,
     }
@@ -104,6 +109,21 @@ def candidate_ids(trace: Mapping[str, Any]) -> list[str]:
     return _candidate_ids_from_trace(trace)
 
 
+def route_fields(trace: Mapping[str, Any]) -> dict[str, Any]:
+    """Freeze the route and proof decisions before diagnostic redaction."""
+    decision = trace.get("decision") or {}
+    chain = trace.get("chain")
+    review = trace.get("review") or {}
+    return {
+        "chain": bool(chain),
+        "chain_complete": bool(isinstance(chain, Mapping) and chain.get("complete")),
+        "route_provider": decision.get("provider") if isinstance(decision, Mapping) else None,
+        "route_backup": decision.get("backup") if isinstance(decision, Mapping) else None,
+        "review_decision": review.get("decision") if isinstance(review, Mapping) else None,
+        "fallback": bool(trace.get("fallback")),
+    }
+
+
 def legacy(part: Mapping[str, Any]) -> dict[str, Any]:
     """Build the compatibility view from the old public trace fields.
 
@@ -140,7 +160,7 @@ def legacy(part: Mapping[str, Any]) -> dict[str, Any]:
         ),
         support_paths=[dict(edge) for edge in trace.get("paths") or () if isinstance(edge, Mapping)],
         candidate_ids=_candidate_ids_from_trace(trace),
-        chain=bool(trace.get("chain")),
+        **route_fields(trace),
         gap=trace.get("gap"),
         selected=trace.get("selected"),
     )

@@ -373,20 +373,19 @@ def _bind_subquestion(current, index):
 
 
 def _needs_retry(question, result):
-    trace = result["trace"]
-    choice = trace["decision"]
-    jev = choice.get("provider") == "jev"
+    view = subquestion_result.view(result)
+    jev = view.get("route_provider") == "jev"
     return (
         question.mode == "auto"
         and result["status"] == "insufficient"
         and (
-            choice.get("backup") in {"rag", "sag", "hybrid"}
+            view.get("route_backup") in {"rag", "sag", "hybrid"}
             if jev
-            else trace["selected"] in {"rag", "sag"}
+            else view.get("selected") in {"rag", "sag"}
         )
-        and trace.get("review", {}).get("decision") in {None, "reject", "accept"}
-        and trace.get("gap") != "unsupported_aspect"
-        and not trace.get("fallback")
+        and view.get("review_decision") in {None, "reject", "accept"}
+        and view.get("gap") != "unsupported_aspect"
+        and not view.get("fallback")
     )
 
 

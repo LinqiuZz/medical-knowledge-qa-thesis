@@ -51,11 +51,15 @@ flowchart TD
 
 `contract.version=1` 附在单子问响应顶层或复合响应的每个 `subanswers[i]` 上。业务汇总、追问、历史投影与影子复核从该契约读取元数据。展示回答继续使用原有字段 `status`、`answer`、`claims` 和 `citations`，诊断信息继续从 `trace` 查看。
 
-| 元数据 | v1 字段 |
-|---|---|
-| 子问与计划 | `id`、`question`、`status`、`intent`、`entities`、`target_entities`、`excluded_entities` |
-| 依赖与引用 | `depends_on`、`reference`、`reference_failed`、`context_sources` |
-| 证据、版本与结果 | `source_revisions`、`citation_ids`、`support_paths`、`candidate_ids`、`chain`、`chain_endpoint`、`gap`、`selected` |
+| v1 字段 | 写入方 | 读取方 | 缺省行为 |
+|---|---|---|---|
+| `id`、`question`、`status` | QA 收口、工作流编号 | 汇总与历史 | 未赋值为 null，展示使用响应字段 |
+| `intent`、`entities` | 检索解析成功后立即写入，包括随后要求澄清的分支 | 工作流追问与证据复核 | 解析失败时意图为 null、实体为空列表 |
+| `target_entities`、`excluded_entities` | 工作流角色计划 | 汇总与影子复核 | 空列表 |
+| `depends_on`、`reference`、`reference_failed`、`context_sources` | 工作流依赖解析 | 追问与引用校验 | 依赖、来源为空列表，指代为 null，失败标记默认 false |
+| `source_revisions`、`citation_ids`、`support_paths`、`candidate_ids` | QA 证据组装 | 版本复核与引用汇总 | 版本映射为空对象，其余为空列表 |
+| `chain`、`chain_endpoint`、`chain_complete` | QA 检索结果 | 证据复核、追问与灵枢摘录 | 标记为 false，终点为 null。仅完整链限定摘录末句 |
+| `gap`、`selected`、`route_provider`、`route_backup`、`review_decision`、`fallback` | QA 返回时保存本次路由和复核决定 | 工作流重试 | 回退标记为 false，其他值为 null。没有可用路径时不重试 |
 
 旧历史记录或调用方缺少有效 v1 契约时，兼容层从原有字段和 `trace` 恢复可用元数据。实现与缺省字段见 [subquestion_result.py](../app/subquestion_result.py)。
 
