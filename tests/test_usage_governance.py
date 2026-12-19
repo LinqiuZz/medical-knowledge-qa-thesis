@@ -1083,9 +1083,9 @@ def test_dsh_local_generation_and_background_index_are_separate_categories(monke
         assert invoked == []
 
         monkeypatch.setattr(qa.httpx, "post", lambda *a, **kw: pytest.fail("ollama sent"))
-        cards, claims, provider = qa.local_generate("P波是什么？", [card])
-        assert cards == [card] and claims == []
-        assert provider == "extract_ollama_unavailable_or_invalid"
+        with pytest.raises(QuotaExceeded) as caught:
+            qa.local_generate("P波是什么？", [card])
+        assert caught.value.reason == "category_quota"
 
     report = governor.report()
     assert report["categories"]["dsh"]["counts"]["denied"] == 1
@@ -1207,3 +1207,51 @@ def test_stream_disconnect_releases_slot_and_incomplete_stream_lists_no_receipt(
     assert report["categories"]["cloud"]["counts"]["success"] == 0
     assert report["categories"]["cloud"]["active"] == 0
     assert reconcile(snap) == snap["counts"]
+
+
+@pytest.mark.parametrize("generator", ["ollama", "lora"])
+def test_local_generation_quota_reaches_qa_transports(tmp_path, monkeypatch, generator):
+    from app import lora
+
+    for name in NO_KEYS:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "local-quota.sqlite3"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "core")
+    monkeypatch.setenv("HEARTQA_USAGE_GOVERNANCE", "on")
+    monkeypatch.setenv("HEARTQA_USAGE_LOCAL_GENERATION_PER_WINDOW", "0")
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("denied local generation reached the model")
+
+    monkeypatch.setattr(qa.httpx, "post", forbidden)
+    monkeypatch.setattr(lora, "load", forbidden)
+    monkeypatch.setattr(usage_governance, "_default_governor", usage_governance.Governor())
+    payload = {
+        "question": "P波是什么？",
+        "generator": generator,
+        "mode": "rag",
+        "decision": "local",
+        "semantic": False,
+        "save_history": False,
+    }
+    with TestClient(create_app()) as client:
+        plain = client.post("/api/qa", json=payload)
+        stream = client.post("/api/qa/stream", json=payload)
+        compare = client.post("/api/qa/compare", json=payload)
+
+    assert plain.status_code == compare.status_code == 429
+    assert stream.status_code == 200
+    assert int(plain.headers["Retry-After"]) >= 1
+    assert int(compare.headers["Retry-After"]) >= 1
+    assert compare.json()["detail"] == plain.json()["detail"]
+    events = [
+        json.loads(line.removeprefix("data: "))
+        for line in stream.text.splitlines()
+        if line.startswith("data: ")
+    ]
+    assert [event["type"] for event in events] == ["stage", "error"]
+    assert events[-1]["status"] == 429
+    assert int(events[-1]["retry_after"]) >= 1
+    assert events[-1]["detail"] == plain.json()["detail"]
+    counts = usage_governance.report()["categories"]["local_generation"]["counts"]
+    assert counts["denied"] == 3 and counts["attempts"] == 0

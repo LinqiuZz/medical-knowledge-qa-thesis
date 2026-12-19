@@ -117,7 +117,6 @@ def local_generate(question, cards):
         KeyError,
         TypeError,
         AttributeError,
-        usage_governance.QuotaExceeded,
     ):
         return cards, [], "extract_ollama_unavailable_or_invalid"
 

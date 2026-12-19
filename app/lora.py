@@ -97,8 +97,6 @@ def grounded(question, cards):
             with usage_governance.guard("local_generation"):
                 tok, model = load()
                 text = generate(tok, model, question, summaries)
-        except usage_governance.QuotaExceeded:
-            return cards, "extract_lora_unavailable"
         except (ImportError, OSError, RuntimeError, ValueError) as exc:
             raise HTTPException(503, "本地 LoRA 运行依赖、基座或适配器不可用") from exc
     status, indices = parse(text, summaries)
