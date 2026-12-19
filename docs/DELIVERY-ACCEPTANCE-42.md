@@ -23,7 +23,17 @@
 | **C. 历史快照（保留不删）** | `docs/thesis.docx`、`docs/thesis.pdf`（2026-12-14 旧稿）、`docs/基于本地知识图谱与检索增强的医疗常识问答系统设计与实现（说明书初稿）.docx`、`docs/说明书电子附录（可运行样例）.zip`、`benchmarks/results/2026-12-12/` 等早期历史目录 | 是（仅作历史留档） | 按 #42 边界**不得删除旧稿或覆盖历史报告**；不作为最新集成版的安装与数据口径依据 |
 | **D. 本机私有输入与运行产物（严禁提交）** | `runtime/`（含 `knowledge.sqlite3`、`*.vectors.sqlite3`、`attachments/`、`backups/`、`worktrees/`）、`.venv/`、`config.local.ps1`、`.env`、`debug.log`、`node_modules/`、`frontend/dist/`、本机云密钥/Neo4j 密码、未公开 `sealed/` / `private/` 题集与金标、个人真实波形 | **否（绝不进 Git）** | 由 `.gitignore` 排除；交付打包与干净验收前必须经 `repro_acceptance.py` 校验确认不存在 |
 
-> **随版本交付缺失项提醒**：`benchmarks/results/seven-modules/report.md` 指向 `../../../docs/毕业设计任务书（基本目标与基本任务）.docx`，但该任务书未随 `origin/main` 提交；另 `docs/ARCHITECTURE-UPGRADE-20261217.md`、`docs/ARCHITECTURE-UPGRADE-RESEARCH-20261217.md`、`docs/RETRIEVAL-AUDIT-V3.md` 共存在 37 处指向未入仓本地评测产物的断链（明细见[干净实测回执](CLEAN-ENV-VERIFICATION-42.md)）。
+### 1.1 本地历史证据
+
+基线静态审计的 38 处断链对应以下 14 份本地文件。原引用以路径或文件名留存，便于有权限的人员核对原件。干净检出可查看下列在库说明与已提交的摘要，复算这些历史实验仍需获准取得原始材料。
+
+| 本地文件（从仓库根目录计算） | 在库说明 |
+|---|---|
+| `docs/毕业设计任务书（基本目标与基本任务）.docx` | [任务书七模块验收对应表](#2-任务书原七模块验收清单t01t07) |
+| `benchmarks/results/retrieval-optimization/final-20261217/report.md`、同目录下的 `model-arms/report.md`、`independent100/final-85.json`，以及 `benchmarks/results/retrieval-optimization/model-arms/af.json` | [架构升级综合报告](ARCHITECTURE-UPGRADE-20261217.md) · [外部技术调研](ARCHITECTURE-UPGRADE-RESEARCH-20261217.md) |
+| `benchmarks/independent_v3.jsonl`、`benchmarks/independent_v3.manifest.json`；`benchmarks/results/independent-v3/` 下的 `bm25.json`、`bm25.rows.jsonl`、`bm25.verification.json`、`bm25.first-run.json`、`bm25.first-run.rows.jsonl`、`code-snapshot.json`、`old19-recheck.json` | [v3 检索审计报告](RETRIEVAL-AUDIT-V3.md) |
+
+原始断链数量、扫描范围和基线提交见[干净实测回执](CLEAN-ENV-VERIFICATION-42.md)。
 
 ---
 

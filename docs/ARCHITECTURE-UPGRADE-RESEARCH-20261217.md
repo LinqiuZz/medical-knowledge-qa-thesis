@@ -4,13 +4,15 @@
 
 > 配套综合报告：[ARCHITECTURE-UPGRADE-20261217.md](ARCHITECTURE-UPGRADE-20261217.md)。本文是外部技术调研底稿；前者是面向本系统的综合判断与路线图。
 
+> 文中以代码格式标注的 2026-12-17 实验产物仅保存在本机。按[交付手册中的历史证据说明](DELIVERY-ACCEPTANCE-42.md#11-本地历史证据)核对原件范围。
+
 > **结论先行**：下一轮最值得做的不是再加一层 GraphRAG、LightRAG 或 Agent 框架，而是把“候选证据是否足够、引用以什么角色出现、何时拒答”做成显式、可审计、可回滚的证据治理层，并先补上真正的外部盲测。当前 15 个剩余失败中 14 个的 gold 已在候选池内；A–F 六臂严格整题均为 85/100，增加模型没有改变严格通过，却把 P95 从 A 的 0.24 s 拉到 F 的 4.91 s。外部文献里最贴近这一失败结构的，是 CRAG 的“检索质量评估 → 纠错动作”接口和 Self-RAG 的“检索/批判/生成”分段思想；不是 GraphRAG 的社区摘要，也不是需要 GPU 训练的检索式 Agent。
 
 ## 0. 执行摘要
 
 ### 0.1 五条关键发现
 
-1. **当前瓶颈在“候选后的判定”，不在召回。** `independent100-20261216` 的 15 个失败题里，除 N05 外，gold 都已在候选集合中；D 组 11 题是 `eligible` 为空，D11 是选错卡，H22 是多引了一张支撑卡，M11 是两张 gold 只选中一张。H 组多跳已经到 24/25，A 组澄清 10/10、C 组定义/别名 20/20。继续加召回通道或模型，边际收益很低；证据充分性判断、引用角色和拒答边界才是主战场。数据见[最终报告](../benchmarks/results/retrieval-optimization/final-20261217/report.md)和[final-85.json](../benchmarks/results/retrieval-optimization/final-20261217/independent100/final-85.json)。
+1. **当前瓶颈在“候选后的判定”，不在召回。** `independent100-20261216` 的 15 个失败题里，除 N05 外，gold 都已在候选集合中；D 组 11 题是 `eligible` 为空，D11 是选错卡，H22 是多引了一张支撑卡，M11 是两张 gold 只选中一张。H 组多跳已经到 24/25，A 组澄清 10/10、C 组定义/别名 20/20。继续加召回通道或模型，边际收益很低；证据充分性判断、引用角色和拒答边界才是主战场。数据见最终报告（`benchmarks/results/retrieval-optimization/final-20261217/report.md`）和final-85.json（`benchmarks/results/retrieval-optimization/final-20261217/independent100/final-85.json`）。
 2. **A–F 的零增益必须被正确解释。** 六臂严格整题都是 85/100；B–F 增加了真实 JEV/WeMM/Neo4j/SAG2/Qwen 调用，F 为 398 次调用、82,381 tokens、P95 4.91 s，Qwen 实际只执行 7 次且都落在 A 已通过的题上。这只能证明“在这套题、这次实现和这次配置下没有严格整题增益”，不能证明组件本身无价值；同样，B–F 的 11 条 `degraded` 是 clarify/clinical 无路由标签的伪降级，`provider_failures=0`，说明必须先修测量语义，再谈模型升级。
 3. **外部方法解决的是不同失败模式。** GraphRAG/DRIFT/LazyGraphRAG 针对全局 sensemaking（“整个语料在讲什么”），RAPTOR 针对长文档的多抽象层理解，RAG-Fusion 针对查询措辞/召回多样性，Adaptive-RAG 针对“要不要多步检索”的路由，HippoRAG 针对图上的多跳关联，Self-RAG/CRAG 才针对“检索错了/证据不够/该不该答”。当前失败主要落在最后一类。
 4. **GraphRAG 家族需要分开看，但都不是当前答案。** 截至 2026-12-17，[Microsoft GraphRAG 仓库](https://github.com/microsoft/graphrag)明确写“研究项目、基本维护模式、不再接受新功能 PR”，并警告索引可能昂贵；[LazyGraphRAG 官方博客](https://www.microsoft.com/en-us/research/blog/lazygraphrag-setting-a-new-standard-for-quality-and-cost/)称其索引成本与向量 RAG 相同、为 full GraphRAG 的 0.1%，但这是微软自报，且目标仍是 local/global sensemaking。社区摘要和主题摘要缺少逐条事实的精确出处，和本项目“每个属性都要有直接引用”的目标冲突。
@@ -80,7 +82,7 @@ FastAPI
 | 臂 | 组成 | 严格整题 | 真实调用 | P95 | 备注 |
 |---|---|---|---:|---:|---|
 | A | 本地规则 + BM25 | 85/100 | 0 | 0.24 s | 复现本地基线 |
-| B | + JEV 选路 | 85/100 | 130 次 JEV | 见[报告](../benchmarks/results/retrieval-optimization/final-20261217/report.md) | 11 条 degraded 为 clarify/clinical 无路由标签的伪降级 |
+| B | + JEV 选路 | 85/100 | 130 次 JEV | 见报告（`benchmarks/results/retrieval-optimization/final-20261217/report.md`） | 11 条 degraded 为 clarify/clinical 无路由标签的伪降级 |
 | C | + WeMM | 85/100 | 260 次（JEV+WeMM） | 见报告 | 全局语义召回未转成严格整题增益 |
 | D | + Neo4j 融合 | 85/100 | 260 次 | 见报告 | 同上 |
 | E | + SAG2 扩展 | 85/100 | 260 次 | 见报告 | H 组多跳已在本地路径修复到 24/25 |
@@ -95,7 +97,7 @@ FastAPI
 
 ### 2.3 15 个剩余失败的结构
 
-以下归因来自 [final-85.json](../benchmarks/results/retrieval-optimization/final-20261217/independent100/final-85.json)，是工程归因，不是医学正确性判定。
+以下归因来自 final-85.json（`benchmarks/results/retrieval-optimization/final-20261217/independent100/final-85.json`），是工程归因，不是医学正确性判定。
 
 | 组/题 | 状态 | 候选是否含 gold | 卡点 | 归因 |
 |---|---|---|---|---|
@@ -524,6 +526,6 @@ HippoRAG 2 仓库明确把索引绑定到 endpoint/model/归一化等身份，�
 
 ### 9.6 本项目当前基础（作为对照，不是外部论文）
 
-39. 本项目. *医疗知识问答检索修复、真实模型消融与子问题评测*（2026-12-17）. [基准报告](../benchmarks/results/retrieval-optimization/final-20261217/report.md)　|　[final-85.json](../benchmarks/results/retrieval-optimization/final-20261217/independent100/final-85.json)　|　[af.json](../benchmarks/results/retrieval-optimization/model-arms/af.json)
+39. 本项目. *医疗知识问答检索修复、真实模型消融与子问题评测*（2026-12-17）. 基准报告（`benchmarks/results/retrieval-optimization/final-20261217/report.md`）　|　final-85.json（`benchmarks/results/retrieval-optimization/final-20261217/independent100/final-85.json`）　|　af.json（`benchmarks/results/retrieval-optimization/model-arms/af.json`）
 40. 本项目. *问答架构复核与升级*（[ARCHITECTURE.md](ARCHITECTURE.md)）、*检索与证据筛选*（[EVIDENCE_FILTERING.md](EVIDENCE_FILTERING.md)）、*JEV 查询计划*（[JEV_QUERY_PLANNING.md](JEV_QUERY_PLANNING.md)）、*子问和实体角色*（[ENTITY_ROLE_DESIGN.md](ENTITY_ROLE_DESIGN.md)）、*毕业设计交接*（[HANDOFF.md](HANDOFF.md)）。
 41. Wu, Y., Liang, X., & Li, G. (2026). *SAG2: Embedding-Free Multi-Hop Retrieval with BM25 and Decision Models*. arXiv:2610.22588. https://arxiv.org/abs/2610.22588
