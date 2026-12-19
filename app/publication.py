@@ -1,9 +1,10 @@
 """Unified publication coordinator for single-revision and batch changes.
 
 Every state transition (single publish, batch contract import, withdraw and
-rollback) shares the same process mutex, pre-change SQLite backup, staged graph
-projection before SQLite visibility switch, optimistic head verification and
-isolated asynchronous vector refresh.
+rollback) shares the same process mutex, pre-change SQLite backup and optimistic
+head verification. Publishing and rollback stage graph projections before the
+SQLite switch. Withdrawal only removes visibility through active revision IDs.
+Vector refresh runs separately after a successful change.
 """
 
 from threading import Lock
