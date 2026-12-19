@@ -15,7 +15,7 @@ const {
   withRetries,
   readSse,
 } = await import('../../frontend/src/request.js')
-const { api, authorize, account } = await import('../../frontend/src/service.js')
+const { api, download, authorize, account } = await import('../../frontend/src/service.js')
 
 const encoder = new TextEncoder()
 const session = (name) => authorize({ marker: name, account: { username: name } }, false)
@@ -195,6 +195,43 @@ test('a late 401 cannot clear a newer session or redirect the page', async () =>
   await assert.rejects(api('/api/history'), { status: 401 })
   assert.equal(account.value, null)
   assert.equal(redirects.pop(), '/#login')
+})
+
+test('SSE 401 keeps a newer session and clears the session that sent it', async () => {
+  for (const switching of [true, false]) {
+    session('stream-sender')
+    redirects.length = 0
+    globalThis.fetch = async () => {
+      if (switching) session('new-stream-session')
+      return streamResponse([
+        eventLine({ type: 'error', status: 401, detail: '登录已失效' }),
+      ])
+    }
+    await assert.rejects(api('/api/qa/stream', {}, 'POST', { receive() {} }), { status: 401 })
+    assert.equal(account.value?.username, switching ? 'new-stream-session' : undefined)
+    assert.deepEqual(redirects, switching ? [] : ['/#login'])
+  }
+})
+
+test('download 401 keeps a newer session and clears the session that sent it', async () => {
+  for (const switching of [true, false]) {
+    session('download-sender')
+    redirects.length = 0
+    globalThis.fetch = async () => {
+      if (switching) session('new-download-session')
+      return Response.json({ detail: '登录已失效' }, { status: 401 })
+    }
+    await assert.rejects(download('/api/history/export', 'history.json'), { status: 401 })
+    assert.equal(account.value?.username, switching ? 'new-download-session' : undefined)
+    assert.deepEqual(redirects, switching ? [] : ['/#login'])
+  }
+})
+
+test('API and download translate fetch rejection into a retryable network error', async () => {
+  globalThis.fetch = async () => { throw new TypeError('Failed to fetch') }
+  const networkError = { status: 0, network: true, message: /网络/ }
+  await assert.rejects(api('/api/history'), networkError)
+  await assert.rejects(download('/api/history/export', 'history.json'), networkError)
 })
 
 test('aborting a request or a body reader rejects with AbortError', async () => {
