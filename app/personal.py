@@ -14,8 +14,11 @@ Owner = Annotated[str, Depends(auth.member)]
 Entry = Annotated[int, Path(gt=0, le=2**63 - 1)]
 
 
-def save(actor, question, responses, mode):
-    if not actor or actor.role != "user" or not question.save_history:
+def save(actor, question, responses, mode, *, benchmark=False):
+    allowed = actor and (
+        actor.role == "user" or (benchmark and actor.role == "admin")
+    )
+    if not allowed or not question.save_history:
         return
     snapshots = []
     for key, result in responses.items():

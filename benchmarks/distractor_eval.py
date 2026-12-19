@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from app import rerank, sag2, store, vector_index
 from app.main import app
 
+from . import eval_auth
 from . import independent_eval as ev
 
 HERE = Path(__file__).resolve().parent
@@ -140,7 +141,7 @@ def run_one(client, case, ids, pair, model, lookup, natural):
                     "endpoint_lookup": lookup,
                     "relation_lookup": lookup,
                 },
-                headers={"X-HeartQA-Benchmark": "distractor-stress"},
+                headers=eval_auth.marker(client, "distractor-stress"),
             )
             .raise_for_status()
             .json()
@@ -241,6 +242,7 @@ def main():
     if not rerank.enabled():
         parser.error("missing reranker configuration")
     with TestClient(app) as client:
+        eval_auth.require_admin(client)
         result = evaluate(client, args.rounds, natural=args.natural)
     args.out.parent.mkdir(exist_ok=True, parents=True)
     args.out.write_text(

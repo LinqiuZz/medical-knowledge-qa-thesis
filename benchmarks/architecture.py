@@ -9,6 +9,7 @@ from time import perf_counter
 
 import httpx
 
+from . import eval_auth
 from .atlas import HERE, cases, evaluate, graph_check
 from .run import load, snapshot, timing
 
@@ -44,7 +45,7 @@ def benchmark(client, rounds=5, *, extra=False):
         r = (
             client.post(
                 "/api/qa",
-                headers={"X-HeartQA-Benchmark": "architecture"},
+                headers=eval_auth.marker(client, "architecture"),
                 json={"question": case[1], "mode": mode, "candidate_limit": budget},
             )
             .raise_for_status()
@@ -111,6 +112,7 @@ if __name__ == "__main__":
     with httpx.Client(
         base_url=f"http://127.0.0.1:{args.port}", trust_env=False, timeout=30
     ) as client:
+        eval_auth.require_admin(client)
         data = benchmark(client, args.rounds, extra=args.probes)
         args.out.parent.mkdir(exist_ok=True, parents=True)
         args.out.write_text(

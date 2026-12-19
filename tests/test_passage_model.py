@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from app import passage_model as model
 from app import store
 from app.main import app
+from benchmarks import eval_auth
 from benchmarks import export_langfuse as lf
 from benchmarks.passage_eval import SCORERS, dataset, grade, paired, trial
 from benchmarks.run import snapshot
@@ -23,7 +24,10 @@ def reader(tmp_path_factory):
         env.setenv("ECG_SEED_PROFILE", "full")
         env.setenv("ECG_GRAPH_SCOPE", "scorer-" + uuid4().hex)
         env.setenv("NEO4J_URI", os.environ.get("ECG_TEST_BOLT", ""))
+        env.setenv("HEARTQA_EVAL_ADMIN_USER", "eval-admin")
+        env.setenv("HEARTQA_EVAL_ADMIN_PASSWORD", "eval-admin-password")
         with TestClient(app) as client:
+            eval_auth.provision_disposable_admin()
             yield client
 
 
