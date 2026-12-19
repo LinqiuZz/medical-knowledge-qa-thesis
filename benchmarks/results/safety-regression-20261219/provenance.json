@@ -1,0 +1,21 @@
+{
+  "commit": "665a9b9d50f5c1d3b2bd22e69b58bca370498e9b",
+  "worktree_clean": true,
+  "executor": "Codex",
+  "python": "3.12.7",
+  "platform": "Windows",
+  "dependencies": {
+    "fastapi": "0.138.0",
+    "pydantic": "2.13.4",
+    "langgraph": "1.2.10",
+    "pytest": "9.2.0"
+  },
+  "started_utc": "2026-12-19T07:48:38.137697+00:00",
+  "command": "python -X utf8 -c \"from benchmarks.safety_regression import write_report; from pathlib import Path; write_report(Path('runtime/safety-retest'))\"",
+  "model": null,
+  "index": null,
+  "random_seed": null,
+  "suite_version": "safety-regression/v1",
+  "manifest_sha256": "2a3d00caeeb4ac87a021dce6ba8b1d3c78538163dc2546c06cdc1cb5fcb1f10b",
+  "schema": "safety-regression-report/v1"
+}

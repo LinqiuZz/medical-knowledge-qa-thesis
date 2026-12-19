@@ -272,3 +272,5 @@ Moark 的自动选路在一次请求中给出首选路径和备用方案。仅�
 ~~~
 
 在测试进程设置 ECG_TEST_BOLT、NEO4J_USER 和 NEO4J_PASSWORD 可执行真实图数据库测试。测试使用临时 SQLite 和独立图命名空间。复现既有五来源配对实验时，使用空的独立数据库并设置 ECG_SEED_PROFILE=core。[检索评分与逐题结果](benchmarks/README.md) · [接力文档](docs/HANDOFF.md)
+
+[统一分流修复后复测](benchmarks/results/safety-regression-20261219/report.md)
