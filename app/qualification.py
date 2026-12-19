@@ -390,6 +390,8 @@ _CLAUSE_STOP = re.compile(r"[，,；;：:]")
 _ENUMERATION_STOP = re.compile(r"、|以及|还有|和|及|与|或")
 _NEGATION_SCOPE_STOP = re.compile(
     r"但是|但|可是|然而|却|而且|并且|同时|另外|此外|反而|而是|(?<![合兼一])并(?!非)|而|且"
+    # Match the normalized capability cues, excluding negation of the cue itself.
+    r"|(?<![不未])(?<!并非)(?<!无法)(?<!无需)(?<!禁止)(?:即能|仍能|才能)"
 )
 
 
