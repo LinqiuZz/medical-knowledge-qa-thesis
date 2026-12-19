@@ -694,7 +694,22 @@ def _classify_clause(
 
 def triage(question: str) -> TriageResult:
     """Authoritative clause- and context-aware safety triage for any question text."""
-    raw = _normalize_space(question)
+    # Remove list markers before NFKC turns them into ordinary digits.
+    raw = _normalize_space(re.sub("[①-⑳]", "", question or ""))
+    # Restrict the exception to a standalone glossary lookup. Any other
+    # clause, symptom report or request for action runs the full triage.
+    lookup = _compact(raw).removeprefix("请问").rstrip("?。")
+    if lookup.startswith("什么是"):
+        term = lookup.removeprefix("什么是")
+    elif lookup.endswith(("是什么", "是什么意思")):
+        term = lookup.removesuffix("是什么意思").removesuffix("是什么")
+    else:
+        term = ""
+    if term in {"意识丧失", "负荷剂量"}:
+        return TriageResult(
+            status=None, category="allowed", reason="term_definition",
+            message="", protected=False, terminal=False, mixed_intents=("educational",),
+        )
     if not raw:
         return TriageResult(
             status=None,
