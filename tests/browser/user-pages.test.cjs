@@ -313,6 +313,50 @@ test('History: first-load retry works and an outdated detail response cannot cha
   }
 });
 
+test('History: retry repeats the failed page and the first page of a new search', { timeout: 90000 }, async () => {
+  const page = await browser.newPage();
+  try {
+    const { marker } = await enterNewUser(page);
+    await seedQA(page, marker, 'P波反映什么？');
+    const requests = [];
+    let errorsRemaining = 0;
+    await page.route(url => url.origin === host && url.pathname === '/api/history', async route => {
+      const params = new URL(route.request().url()).searchParams;
+      requests.push([Number(params.get('offset')), params.get('q')]);
+      if (errorsRemaining > 0) {
+        errorsRemaining--;
+        return route.fulfill({ status: 503, json: { detail: '合成：历史列表暂时不可用' } });
+      }
+      const response = await route.fetch({ url: host + '/api/history?offset=0&limit=8' });
+      await route.fulfill({ json: { ...await response.json(), total: 32 } });
+    });
+    await page.goto(host + '/#history');
+    const next = page.getByRole('button', { name: '下一页' });
+    const retry = page.getByRole('button', { name: '重试加载' });
+    await page.locator('.record-detail h2').waitFor();
+    await next.click();
+    await page.waitForFunction(() => !document.querySelector('.record-detail [role=alert]') && !!document.querySelector('.record-detail h2'));
+    assert.deepEqual(requests.at(-1), [8, '']);
+
+    errorsRemaining = 2;
+    await next.click();
+    await retry.waitFor();
+    await retry.click();
+    await page.locator('.record-detail h2').waitFor();
+    assert.deepEqual(requests.slice(-3), [[16, ''], [16, ''], [16, '']]);
+
+    errorsRemaining = 2;
+    await page.getByRole('searchbox', { name: '搜索历史问题' }).fill('合成检索');
+    await page.getByRole('button', { name: '搜索', exact: true }).click();
+    await retry.waitFor();
+    await retry.click();
+    await page.locator('.record-detail h2').waitFor();
+    assert.deepEqual(requests.slice(-3), [[0, '合成检索'], [0, '合成检索'], [0, '合成检索']]);
+  } finally {
+    await page.close();
+  }
+});
+
 test('History: stale parent lookup cannot navigate after another record is selected', { timeout: 120000 }, async () => {
   const page = await browser.newPage();
   const errors = pageErrors(page);

@@ -377,12 +377,12 @@ export function activate() {
     $('retry').hidden = true
     render()
   }
-  function fail(error) {
+  function fail(error, local = false) {
     $('meta').textContent =
       '无法读取这份评测报告，请检查导出的报告格式和题目数量。' +
       (error?.message ? '（' + error.message + '）' : '')
     $('overview').hidden = $('inspect').hidden = true
-    $('retry').hidden = false
+    $('retry').hidden = local
   }
   for (const id of ['mode', 'budget', 'baseline', 'filter', 'lookup'])
     scope.listen($(id), 'change', () => {
@@ -401,7 +401,7 @@ export function activate() {
       const data = JSON.parse(await f.text())
       if (turn.current()) openReport(data, '本机文件 · ' + f.name)
     } catch (error) {
-      if (turn.current()) fail(error)
+      if (turn.current()) fail(error, true)
     } finally {
       $('file').value = ''
       turn.end()

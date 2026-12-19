@@ -7028,8 +7028,8 @@ function km() {
 		let _ = p && t.stage === "repaired";
 		e("study").textContent = s ? "同题复测 · 根据首测漏答调整了问法解析。使用相同 48 题，仅用于回归验证。" : l ? "旧题回归 · 复测原有 48 题，含 13 道修复前漏答。固定组合检索、8 段和两种补查。" : c ? t.relation_lookup ? "独立新题 · 同时补查中间关系和终点定义。可切换到仅补终点，对照相同的 48 道题。" : "独立新题 · 仅补终点。中间关系由原检索和两轮扩展提供。" : f ? t.endpoint_lookup ? "终点补查已开启 · 同一批 48 题的对照实验。" : "跨来源首测 · 终点补查已关闭。主实验使用组合检索，最多保留 8 段。" : p ? _ ? "拆问修复复测 · 沿用第二批 52 题。终点定义请求与主问合并，点击上方开关查看补查效果。" : "第二批首测 · 更换全部标准证据。固定组合检索和 8 段上限，切换终点补查比较四组结果。" : m ? t.endpoint_lookup ? "补查复测 · 看过首测漏答后增加终点定义查询。本次复用了首测题目，不能用来估计新题表现。" : "独立首测 · 两组均关闭终点补查，使用相同的候选上限。" : "扩库前的心电题 · 四种评分方式对照。", e("meta").textContent = n + "　" + t.cases.length + (d ? " 道回归题 · " : c ? " 道新题 · " : f && t.endpoint_lookup ? " 道对照题 · " : t.endpoint_lookup || _ ? " 道复测题 · " : " 道新题 · ") + t.inventory.sources + " 条来源记录 · 每组重复 " + t.repeats + " 轮", e("overview").hidden = e("inspect").hidden = !1, e("retry").hidden = !0, u();
 	}
-	function g(t) {
-		e("meta").textContent = "无法读取这份评测报告，请检查导出的报告格式和题目数量。" + (t?.message ? "（" + t.message + "）" : ""), e("overview").hidden = e("inspect").hidden = !0, e("retry").hidden = !1;
+	function g(t, n = !1) {
+		e("meta").textContent = "无法读取这份评测报告，请检查导出的报告格式和题目数量。" + (t?.message ? "（" + t.message + "）" : ""), e("overview").hidden = e("inspect").hidden = !0, e("retry").hidden = n;
 	}
 	for (let n of [
 		"mode",
@@ -7050,7 +7050,7 @@ function km() {
 			let e = JSON.parse(await t.text());
 			r.current() && h(e, "本机文件 · " + t.name);
 		} catch (e) {
-			r.current() && g(e);
+			r.current() && g(e, !0);
 		} finally {
 			e("file").value = "", r.end();
 		}
@@ -9381,8 +9381,9 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 				t.end();
 			}
 		}
-		async function w(e = 0, t = null) {
-			b();
+		let w = 0;
+		async function T(e = 0, t = null) {
+			w = e, b();
 			let n = p.start();
 			m.cancel(), c.value = !0, d.value = "", s.value = null, o.value = null;
 			try {
@@ -9396,7 +9397,7 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 					base: 300
 				});
 				if (!n.current()) return;
-				if (e && !o.items.length && o.total) return w(0);
+				if (e && !o.items.length && o.total) return T(0);
 				r.value = o.items, i.value = o.total, a.value = e, await C(t || r.value[0]?.id);
 			} catch (e) {
 				n.current() && !X(e) && (d.value = e.message);
@@ -9404,27 +9405,27 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 				n.current() && (c.value = !1), n.end();
 			}
 		}
-		function T() {
-			return w(a.value, o.value);
-		}
 		function E() {
-			_ = n.value.trim(), w();
+			return T(w, o.value);
 		}
-		async function D(e) {
+		function D() {
+			_ = n.value.trim(), T();
+		}
+		async function O(e) {
 			let t = s.value?.id;
 			if (l.value || !t && !e || !confirm(e ? "清空此账号的所有问答记录？包括未显示的记录，操作无法撤销。" : "删除当前问答记录？操作无法撤销。")) return;
 			l.value = !0, b();
 			let r = h.start();
 			try {
 				if (await $("/api/history" + (e ? "" : "/" + t), void 0, "DELETE", { signal: r.signal }), !r.current() || !v()) return;
-				e && (n.value = "", _ = ""), y("#history"), await w(e ? 0 : a.value), r.current() && $c(e ? "已清空我的问答记录" : "记录已删除");
+				e && (n.value = "", _ = ""), y("#history"), await T(e ? 0 : a.value), r.current() && $c(e ? "已清空我的问答记录" : "记录已删除");
 			} catch (e) {
 				r.current() && !X(e) && el(e);
 			} finally {
 				r.current() && (l.value = !1), r.end();
 			}
 		}
-		function O(e) {
+		function k(e) {
 			b();
 			let { id: t, question: n, topics: r } = s.value;
 			il.value = {
@@ -9436,7 +9437,7 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 				topic: e
 			}, location.hash = "ask";
 		}
-		async function k() {
+		async function ee() {
 			if (l.value || u.value) return;
 			let e = s.value;
 			if (!e) return;
@@ -9466,20 +9467,20 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 				r.current() && (u.value = !1), r.end();
 			}
 		}
-		return Cr(() => w(0, t.route.id)), Dr(() => f.dispose()), (e, t) => I(Q)?.role === "user" ? (B(), V("div", Bb, [U("div", Vb, [t[7] ||= U("div", null, [U("h1", null, "历史问答"), U("p", { class: "muted" }, "查看提问时的回答与出处。重新提问会使用当前知识库。")], -1), U("button", {
+		return Cr(() => T(0, t.route.id)), Dr(() => f.dispose()), (e, t) => I(Q)?.role === "user" ? (B(), V("div", Bb, [U("div", Vb, [t[7] ||= U("div", null, [U("h1", null, "历史问答"), U("p", { class: "muted" }, "查看提问时的回答与出处。重新提问会使用当前知识库。")], -1), U("button", {
 			disabled: l.value || c.value || !i.value,
-			onClick: t[0] ||= (e) => D(!0)
+			onClick: t[0] ||= (e) => O(!0)
 		}, [W(I(Pc), { size: 16 }), t[6] ||= G("清空全部 ", -1)], 8, Hb)]), U("div", Ub, [U("section", Wb, [
 			U("form", {
 				class: "record-search",
-				onSubmit: gs(E, ["prevent"])
+				onSubmit: gs(D, ["prevent"])
 			}, [L(U("input", {
 				type: "search",
 				"aria-label": "搜索历史问题",
 				"onUpdate:modelValue": t[1] ||= (e) => n.value = e,
 				placeholder: "搜索历史问题",
 				maxlength: "500",
-				onSearch: E
+				onSearch: D
 			}, null, 544), [[J, n.value]]), U("button", Gb, [W(I(Tc), { size: 18 })])], 32),
 			U("div", Kb, [U("h3", null, [W(I(xc), { size: 16 }), t[8] ||= G("我的提问", -1)]), U("small", null, "共 " + M(i.value) + " 条", 1)]),
 			U("div", qb, [(B(!0), V(z, null, R(r.value, (e) => (B(), V("button", {
@@ -9492,17 +9493,17 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 			i.value > _x ? (B(), V("div", Yb, [
 				U("button", {
 					disabled: !a.value || l.value || c.value,
-					onClick: t[2] ||= (e) => w(a.value - _x)
+					onClick: t[2] ||= (e) => T(a.value - _x)
 				}, "上一页", 8, Xb),
 				U("small", null, M(1 + a.value / _x) + " / " + M(Math.ceil(i.value / _x)), 1),
 				U("button", {
 					disabled: a.value + _x >= i.value || l.value || c.value,
-					onClick: t[3] ||= (e) => w(a.value + _x)
+					onClick: t[3] ||= (e) => T(a.value + _x)
 				}, " 下一页 ", 8, Zb)
 			])) : K("", !0)
 		]), U("section", Qb, [d.value ? (B(), V("div", $b, [U("p", null, M(d.value), 1), U("button", {
 			type: "button",
-			onClick: T
+			onClick: E
 		}, "重试加载")])) : s.value ? (B(), V(z, { key: 1 }, [
 			U("div", ex, [U("span", tx, M(x(s.value.mode)), 1), U("small", null, M(S(s.value.created_at)), 1)]),
 			U("h2", null, M(s.value.question), 1),
@@ -9518,7 +9519,7 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 			}, "↳ 追问 · " + M(e.question), 9, ax))), 128))])) : K("", !0),
 			s.value.topics.length ? (B(), V("div", ox, [t[9] ||= U("small", null, "接着问", -1), (B(!0), V(z, null, R(s.value.topics, (e) => (B(), V("button", {
 				key: e.id,
-				onClick: (t) => O(e.id),
+				onClick: (t) => k(e.id),
 				disabled: l.value
 			}, [G(M(e.name) + " ", 1), W(I(Is), { size: 14 })], 8, sx))), 128))])) : K("", !0),
 			(B(!0), V(z, null, R(s.value.responses, (e, t) => (B(), V("article", { key: t }, [U("h3", null, [
@@ -9540,10 +9541,10 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 			]))), 128))]))), 128)),
 			U("div", fx, [U("button", {
 				class: "primary",
-				onClick: k,
+				onClick: ee,
 				disabled: l.value || u.value
 			}, [W(I(Sc), { size: 15 }), t[10] ||= G("重新提问", -1)], 8, px), U("button", {
-				onClick: t[5] ||= (e) => D(!1),
+				onClick: t[5] ||= (e) => O(!1),
 				disabled: l.value
 			}, [W(I(Pc), { size: 15 }), t[11] ||= G("删除记录", -1)], 8, mx)])
 		], 64)) : c.value || o.value ? (B(), V("p", hx, "正在读取记录…")) : (B(), V("div", gx, [

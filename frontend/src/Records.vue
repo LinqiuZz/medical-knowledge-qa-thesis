@@ -72,7 +72,9 @@ async function select(id) {
     turn.end()
   }
 }
+let lastListStart = 0
 async function list(start = 0, id = null) {
+  lastListStart = start
   cancelAgain()
   const turn = listChannel.start()
   detailChannel.cancel()
@@ -102,7 +104,7 @@ async function list(start = 0, id = null) {
   }
 }
 function retryList() {
-  return list(offset.value, active.value)
+  return list(lastListStart, active.value)
 }
 function search() {
   term = query.value.trim()
