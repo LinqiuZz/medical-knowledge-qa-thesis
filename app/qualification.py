@@ -81,6 +81,12 @@ __all__ = [
     "REASON_DESCRIPTIONS",
     "HARD_REASONS",
     "REVIEWABLE_REASONS",
+    "HARD_PROPERTY_REASONS",
+    "SOFT_PROPERTY_REASONS",
+    "HARD_FILTER_REASONS",
+    "SOFT_FILTER_REASONS",
+    "classify_retrieval_candidate",
+    "build_qualification_trace",
     "qualify",
     "is_hard_reason",
     "may_override_with_semantic_review",
@@ -979,3 +985,126 @@ def qualify(
         candidate_count=len(all_candidates),
         candidate_budget=budget,
     )
+
+
+# Authoritative mapping between retrieval/property verdicts and the two-tier
+# P1 qualification boundary (hard deterministic vetoes vs. soft semantic
+# uncertainty). Hard vetoes can never be overridden by a semantic model.
+HARD_PROPERTY_REASONS = frozenset(
+    {
+        "subject",
+        "negation",
+        "answer_binding",
+        "cardinality",
+        "category",
+        "empty",
+        "qualifier",
+    }
+)
+SOFT_PROPERTY_REASONS = frozenset({"constraint", "sentence"})
+
+HARD_FILTER_REASONS = frozenset(
+    {
+        "EXCLUDED",
+        "ENTITY_OR_RELATION",
+        "PRIMARY_ENTITY",
+        "ATTRIBUTE_MISMATCH",
+    }
+)
+SOFT_FILTER_REASONS = frozenset(
+    {
+        "PROPERTY_MISMATCH",
+        "NON_ALIAS_TERM",
+        "INTENT_OR_COVERAGE",
+    }
+)
+
+
+def classify_retrieval_candidate(
+    *,
+    filter_reason: str,
+    property_verdict: str | None = None,
+    entity_match: bool = True,
+    primary_match: bool = True,
+    excluded: bool = False,
+    aspect_match: bool = True,
+    required_match: bool = True,
+) -> tuple[str, str]:
+    """Classify one retrieval candidate as ``supported``, ``soft_uncertain``, or ``hard_reject``.
+
+    Returns ``(tier, canonical_reason)``. Only ``soft_uncertain`` candidates
+    may be escalated to a bounded semantic evidence reviewer.
+    """
+    if excluded or filter_reason == "EXCLUDED":
+        return "hard_reject", "explicit_exclusion"
+    if not entity_match or filter_reason == "ENTITY_OR_RELATION":
+        return "hard_reject", "subject_conflict"
+    if not aspect_match:
+        return "hard_reject", "missing_attribute_hard"
+    if property_verdict in HARD_PROPERTY_REASONS:
+        mapped = {
+            "subject": "subject_conflict",
+            "negation": "negation_conflict",
+            "answer_binding": "direction_conflict",
+            "cardinality": "quantity_conflict",
+            "category": "category_conflict",
+            "empty": "value_conflict",
+            "qualifier": "qualifier_conflict",
+        }[property_verdict]
+        return "hard_reject", mapped
+    if filter_reason == "eligible":
+        return "supported", SUPPORTED
+    if not primary_match or filter_reason == "PRIMARY_ENTITY":
+        return "hard_reject", "subject_conflict"
+    if not required_match or filter_reason == "ATTRIBUTE_MISMATCH":
+        return "hard_reject", "attribute_mismatch"
+    if filter_reason == "PROPERTY_MISMATCH":
+        if property_verdict in SOFT_PROPERTY_REASONS:
+            return "soft_uncertain", "semantic_uncertain"
+        return "hard_reject", "property_conflict"
+    if filter_reason in SOFT_FILTER_REASONS:
+        return "soft_uncertain", "semantic_uncertain"
+    return "hard_reject", "filtered_out"
+
+
+def build_qualification_trace(
+    candidates: Sequence[Mapping[str, Any]],
+    *,
+    wanted: Iterable[str],
+    evidence_filter: Mapping[str, str],
+    filter_rows: Sequence[Mapping[str, Any]],
+    property_checks: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Build a compact JSON-safe two-tier qualification summary for ``trace``."""
+    wanted_set = set(wanted)
+    row_by_id = {row["id"]: row for row in filter_rows}
+    checks = property_checks or {}
+    supported: list[str] = []
+    soft_uncertain: list[dict[str, str]] = []
+    hard_rejected: list[dict[str, str]] = []
+    for card in candidates:
+        pid = card["id"]
+        row = row_by_id.get(pid, {})
+        primary = card["entities"][0] if card.get("entities") else None
+        primary_match = not wanted_set or primary in wanted_set
+        tier, reason = classify_retrieval_candidate(
+            filter_reason=evidence_filter.get(pid, "filtered_out"),
+            property_verdict=checks.get(pid),
+            entity_match=bool(row.get("entity_match", True)),
+            primary_match=primary_match,
+            excluded=bool(row.get("excluded", False)),
+            aspect_match=bool(row.get("aspect_match", True)),
+            required_match=bool(row.get("required_match", True)),
+        )
+        if tier == "supported":
+            supported.append(pid)
+        elif tier == "soft_uncertain":
+            soft_uncertain.append({"id": pid, "reason": reason})
+        else:
+            hard_rejected.append({"id": pid, "reason": reason})
+    return {
+        "schema": 1,
+        "supported": supported,
+        "soft_uncertain": soft_uncertain,
+        "hard_rejected": hard_rejected,
+    }

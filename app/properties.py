@@ -150,14 +150,14 @@ class PropertyMatch:
                     # opposite order. Require both in one sentence.
                     first, comma, second = tail.partition(",")
                     if before or not comma or "," in second or _NEGATIVE.search(tail):
-                        reason = "constraint"
+                        reason = "qualifier"
                         continue
                     if _normalize(first) == self.qualifier:
                         tail = second.removeprefix("它")
                     elif _normalize(second) == self.qualifier:
                         tail = first
                     else:
-                        reason = "constraint"
+                        reason = "qualifier"
                         continue
                     if not tail.startswith("是"):
                         reason = "subject"

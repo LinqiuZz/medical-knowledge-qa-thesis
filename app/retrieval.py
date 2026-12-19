@@ -4,8 +4,8 @@ import re
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-from . import chain, entity_roles, qualification_adapter, store
-from .focus import FUNCTION_EVIDENCE
+from . import chain, entity_roles, qualification, qualification_adapter, store
+from .focus import FUNCTION_EVIDENCE, detail_request
 from .planning import Gap, parse
 from .recall import collect
 from .terms import norm
@@ -266,7 +266,10 @@ def retrieve(q, recall, trace):
         else:
             intent = trace["intent"] = "context"
             required = None
-    functional = bool(re.search(r"作用|功能|负责|干什么的|做什么的", question))
+    detail_req = detail_request(q.question)
+    functional = bool(re.search(r"作用|功能|负责|干什么的|做什么的", question)) or (
+        detail_req is not None and detail_req.kind == "role_synonym"
+    )
     if (
         not check_property
         and len(ids) == 1
@@ -470,6 +473,13 @@ def retrieve(q, recall, trace):
         aspect=aspect,
         excluded=excluded,
         paths=paths,
+    )
+    trace["qualification"] = qualification.build_qualification_trace(
+        candidates,
+        wanted=wanted,
+        evidence_filter=trace["evidence_filter"],
+        filter_rows=trace["filter"]["candidates"],
+        property_checks=trace.get("property_checks"),
     )
     trace["candidates"] = {
         "budget": budget,

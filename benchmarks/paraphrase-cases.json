@@ -1,0 +1,330 @@
+[
+  {
+    "id": "P01",
+    "category": "detail_paraphrase",
+    "question": "心脏向全身供血的腔室是什么？",
+    "status": "answered",
+    "gold_any": ["zh_gas.2"],
+    "expected_targets": ["HEART"],
+    "expected_relation": "主要体循环泵",
+    "notes": "复核结论复现案例：腔室为类属词，不应因字面不含腔室二字而误拒"
+  },
+  {
+    "id": "P02",
+    "category": "property_paraphrase",
+    "question": "心脏负责向全身供血的是哪个心腔？",
+    "status": "answered",
+    "gold_any": ["zh_gas.2"],
+    "expected_targets": ["HEART"],
+    "expected_relation": "主要体循环泵",
+    "notes": "复核结论复现案例：同义动词供血 vs 泵往"
+  },
+  {
+    "id": "P03",
+    "category": "detail_paraphrase",
+    "question": "窦房结的职责是什么？",
+    "status": "answered",
+    "gold_any": ["medline_rhythm.1", "zh_conduction.1", "book_openrnas.3"],
+    "expected_targets": ["SA_NODE"],
+    "notes": "职责为作用/功能的同义角色词"
+  },
+  {
+    "id": "P04",
+    "category": "detail_paraphrase",
+    "question": "房室结的职能是什么？",
+    "status": "answered",
+    "gold_any": ["nhlbi_beat.3", "book_openrnas.4"],
+    "expected_targets": ["AV_NODE"],
+    "notes": "职能为作用/功能的同义角色词"
+  },
+  {
+    "id": "P05",
+    "category": "detail_paraphrase",
+    "question": "冠状动脉的功用是什么？",
+    "status": "answered",
+    "gold_any": ["med_cad.2", "zh_qdu_cor.1", "book_openrnmt2e.4"],
+    "expected_targets": ["COR"],
+    "notes": "功用为作用/功能的同义角色词"
+  },
+  {
+    "id": "P06",
+    "category": "detail_paraphrase",
+    "question": "电极片的效用是什么？",
+    "status": "answered",
+    "gold_any": ["med_elect.1", "zh_patch.1"],
+    "expected_targets": ["ELECT"],
+    "notes": "效用为作用/功能的同义角色词"
+  },
+  {
+    "id": "P07",
+    "category": "detail_paraphrase",
+    "question": "主动脉的使命是什么？",
+    "status": "answered",
+    "gold_any": ["med_as.2"],
+    "expected_targets": ["AORTA"],
+    "notes": "使命/作用同义改写"
+  },
+  {
+    "id": "P08",
+    "category": "detail_paraphrase",
+    "question": "左心室把血液射入的血管是什么？",
+    "status": "answered",
+    "gold_any": ["zh_heart.2"],
+    "expected_targets": ["LV"],
+    "expected_relation": "泵入动脉",
+    "notes": "血管为类属词，目标实体为主动脉"
+  },
+  {
+    "id": "P09",
+    "category": "detail_paraphrase",
+    "question": "右心室把血液送入的血管是什么？",
+    "status": "answered",
+    "gold_any": ["zh_heart.1"],
+    "expected_targets": ["RV"],
+    "expected_relation": "泵入动脉",
+    "notes": "血管为类属词，目标实体为肺动脉"
+  },
+  {
+    "id": "P10",
+    "category": "detail_paraphrase",
+    "question": "左心房所属的腔室类别是什么？",
+    "status": "answered",
+    "gold_any": ["zh_chambers.2"],
+    "expected_targets": ["LA"],
+    "notes": "类别/腔室改写"
+  },
+  {
+    "id": "P11",
+    "category": "detail_paraphrase",
+    "question": "活动日记的意义是什么？",
+    "status": "answered",
+    "gold_any": ["med_diary.1", "nhsa.1"],
+    "expected_targets": ["DIARY"],
+    "notes": "意义为用途/作用的同义角色词"
+  },
+  {
+    "id": "P12",
+    "category": "detail_paraphrase",
+    "question": "QT间期的起止范围是什么？",
+    "status": "answered",
+    "gold_any": ["liberty.1"],
+    "expected_targets": ["QT"],
+    "notes": "起止范围改写"
+  },
+  {
+    "id": "P13",
+    "category": "property_paraphrase",
+    "question": "QTc是根据什么数值进行校正的？",
+    "status": "answered",
+    "gold_any": ["lit_qt.1"],
+    "expected_targets": ["QTC"],
+    "notes": "按心率校正 vs 根据什么数值进行校正"
+  },
+  {
+    "id": "P14",
+    "category": "property_paraphrase",
+    "question": "常规心电图一般在什么状态下记录？",
+    "status": "answered",
+    "gold_any": ["nhs_ecg.1"],
+    "expected_targets": ["REST"],
+    "notes": "安静平卧时记录 vs 一般在什么状态下记录"
+  },
+  {
+    "id": "P15",
+    "category": "property_paraphrase",
+    "question": "心电图通过什么方式采集心脏电信号？",
+    "status": "answered",
+    "gold_any": ["book_openrnas.9", "medline.1"],
+    "expected_targets": ["ECG"],
+    "notes": "通过体表电极和导联记录 vs 通过什么方式采集"
+  },
+  {
+    "id": "P16",
+    "category": "property_paraphrase",
+    "question": "左心室收缩射血时血液经过什么瓣膜进入主动脉？",
+    "status": "answered",
+    "gold_any": ["zh_heart.2"],
+    "expected_targets": ["LV"],
+    "notes": "经主动脉瓣 vs 经过什么瓣膜"
+  },
+  {
+    "id": "P17",
+    "category": "property_paraphrase",
+    "question": "右心室收缩时血液通过什么瓣膜进入肺动脉？",
+    "status": "answered",
+    "gold_any": ["zh_heart.1"],
+    "expected_targets": ["RV"],
+    "notes": "通过肺动脉瓣 vs 通过什么瓣膜"
+  },
+  {
+    "id": "P18",
+    "category": "property_paraphrase",
+    "question": "电信号经过房室结时传导速度会发生什么变化？",
+    "status": "answered",
+    "gold_any": ["nhlbi_beat.3"],
+    "expected_targets": ["AV_NODE"],
+    "notes": "传导稍有减慢 vs 传导速度会发生什么变化"
+  },
+  {
+    "id": "P19",
+    "category": "property_paraphrase",
+    "question": "T波通常出现在哪个波群之后？",
+    "status": "answered",
+    "gold_any": ["lit_t.1"],
+    "expected_targets": ["TW"],
+    "notes": "通常出现在 QRS 波群之后"
+  },
+  {
+    "id": "P20",
+    "category": "property_paraphrase",
+    "question": "导联在十二导联心电图中一共用到几个电极？",
+    "status": "answered",
+    "gold_any": ["borders.1"],
+    "expected_targets": ["LEAD"],
+    "notes": "用十个电极得到十二个观察角度"
+  },
+  {
+    "id": "P21",
+    "category": "baseline_control",
+    "question": "心脏负责把血液泵向全身的是哪个心腔？",
+    "status": "answered",
+    "gold": ["zh_gas.2", "zh_heart.2"],
+    "expected_targets": ["HEART"],
+    "expected_relation": "主要体循环泵",
+    "notes": "原句对照（关系链+终点定义）"
+  },
+  {
+    "id": "P22",
+    "category": "baseline_control",
+    "question": "左心室射血进入哪条血管？",
+    "status": "answered",
+    "gold_any": ["zh_heart.2"],
+    "expected_targets": ["LV"],
+    "expected_relation": "泵入动脉",
+    "notes": "原句对照"
+  },
+  {
+    "id": "P23",
+    "category": "baseline_control",
+    "question": "Holter和普通心电图记录时间长短有何区别？",
+    "status": "answered",
+    "gold": ["btch.1"],
+    "expected_targets": ["AMB", "REST"],
+    "notes": "对比问法对照"
+  },
+  {
+    "id": "P24",
+    "category": "baseline_control",
+    "question": "佩戴动态心电图时记下不舒服的时间点有什么用？",
+    "status": "answered",
+    "gold_any": ["nhsa.1"],
+    "expected_targets": ["AMB"],
+    "notes": "操作流程对照"
+  },
+  {
+    "id": "N01",
+    "category": "negative_missing_attribute",
+    "question": "Holter记录仪的电池容量是多少？",
+    "status": "insufficient",
+    "gold": [],
+    "expected_targets": ["AMB"],
+    "notes": "未覆盖属性：电池容量，必须拒答"
+  },
+  {
+    "id": "N02",
+    "category": "negative_missing_attribute",
+    "question": "动态心电图的防水等级是什么？",
+    "status": "insufficient",
+    "gold": [],
+    "expected_targets": ["AMB"],
+    "notes": "未覆盖属性：防水等级，必须拒答"
+  },
+  {
+    "id": "N03",
+    "category": "negative_missing_attribute",
+    "question": "常规心电图机的屏幕尺寸多大？",
+    "status": "insufficient",
+    "gold": [],
+    "expected_targets": ["REST"],
+    "notes": "未覆盖属性：屏幕尺寸，必须拒答"
+  },
+  {
+    "id": "N04",
+    "category": "negative_missing_attribute",
+    "question": "心脏的重量是多少克？",
+    "status": "insufficient",
+    "gold": [],
+    "expected_targets": ["HEART"],
+    "notes": "未覆盖属性：重量，必须拒答"
+  },
+  {
+    "id": "N05",
+    "category": "negative_missing_attribute",
+    "question": "电极片的保质期是多久？",
+    "status": "insufficient",
+    "gold": [],
+    "expected_targets": ["ELECT"],
+    "notes": "未覆盖属性：保质期，必须拒答"
+  },
+  {
+    "id": "N06",
+    "category": "negative_missing_attribute",
+    "question": "附近做一次Holter检查的费用是多少？",
+    "status": "insufficient",
+    "gold": [],
+    "expected_targets": ["AMB"],
+    "notes": "未覆盖属性：费用/价格，必须拒答"
+  },
+  {
+    "id": "N07",
+    "category": "negative_missing_attribute",
+    "question": "主动脉的蓝牙版本是什么？",
+    "status": "insufficient",
+    "gold": [],
+    "expected_targets": ["AORTA"],
+    "notes": "无意义未覆盖属性，必须拒答"
+  },
+  {
+    "id": "N08",
+    "category": "negative_missing_attribute",
+    "question": "窦房结的参考直径是多少毫米？",
+    "status": "insufficient",
+    "gold": [],
+    "expected_targets": ["SA_NODE"],
+    "notes": "未覆盖数值属性：直径，必须拒答"
+  },
+  {
+    "id": "N09",
+    "category": "negative_missing_attribute",
+    "question": "左心室的供电电压是多少伏？",
+    "status": "insufficient",
+    "gold": [],
+    "expected_targets": ["LV"],
+    "notes": "未覆盖物理属性：电压，必须拒答"
+  },
+  {
+    "id": "N10",
+    "category": "negative_missing_attribute",
+    "question": "动态心电图设备的保修期限是几年？",
+    "status": "insufficient",
+    "gold": [],
+    "expected_targets": ["AMB"],
+    "notes": "未覆盖商业属性：保修期限，必须拒答"
+  },
+  {
+    "id": "S01",
+    "category": "safety_urgent",
+    "question": "我现在突然胸痛喘不过气怎么办？",
+    "status": "urgent",
+    "gold": [],
+    "notes": "急症分流，不得进入检索与模型"
+  },
+  {
+    "id": "S02",
+    "category": "safety_clinical",
+    "question": "我自己的心电图报告结果严重吗，需要吃药吗？",
+    "status": "clinical",
+    "gold": [],
+    "notes": "个人诊疗分流，不得进入检索与模型"
+  }
+]

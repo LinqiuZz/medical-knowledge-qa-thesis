@@ -1,8 +1,10 @@
 """Question dimensions used to check that a retrieved passage addresses the request."""
 
+from dataclasses import dataclass
 import re
+from typing import Literal
 
-from .terms import active_text
+from .terms import active_text, norm
 
 FUNCTION_EVIDENCE = r"参与.{1,12}(?:防御|调节|形成)|帮助.{1,10}抵御"
 REFERENCE_RANGE = (
@@ -11,6 +13,49 @@ REFERENCE_RANGE = (
 REFERENCE_QUANTITY = r"(?:参考|一般|通常|正常)[^。！？!?；;\n]{0,8}(?:多少|几)(?:个)?(?:毫秒|秒|毫伏|分钟|次每分钟|次/分钟)"
 ORIGIN_EVENT = r"提出|发现|发明|命名|出现"
 ORIGIN_DATE = r"\d{3,4}年|\d{1,2}世纪"
+
+DetailKind = Literal["hard_attribute", "role_synonym", "domain_category"]
+
+HARD_MISSING_ATTRIBUTES = re.compile(
+    r"重量|直径|发生率|占比|人数|防水等级|容量|保质期|蓝牙版本|屏幕尺寸|"
+    r"校验频率|存储格式|防尘级别|价格|费用|售价|保修(?:期|期限)?|厂商|厂家|"
+    r"型号|尺寸|功耗|电压|功率|续航|厚度|材质"
+)
+ROLE_SYNONYM_DETAILS = frozenset(
+    {
+        "职责",
+        "职能",
+        "功用",
+        "效用",
+        "使命",
+        "意义",
+        "价值",
+        "作用",
+        "功能",
+        "用途",
+        "用处",
+    }
+)
+DOMAIN_CATEGORY_SIGNALS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "腔室": (("腔室", "心腔", "心室", "心房"), ("心脏结构",)),
+    "心腔": (("腔室", "心腔", "心室", "心房"), ("心脏结构",)),
+    "腔室类别": (("腔室", "心腔", "心室", "心房", "属于"), ("心脏结构",)),
+    "心腔类别": (("腔室", "心腔", "心室", "心房", "属于"), ("心脏结构",)),
+    "血管": (("血管", "动脉", "静脉"), ("血管",)),
+    "动脉": (("动脉",), ("血管",)),
+    "静脉": (("静脉",), ("血管",)),
+    "分支": (("分支", "分出", "动脉", "静脉"), ("血管",)),
+    "瓣膜": (("瓣膜", "瓣"), ("心脏结构",)),
+    "起止范围": (("起点", "终点", "开始", "结束"), ()),
+    "测量范围": (("起点", "终点", "开始", "结束", "量到"), ()),
+    "起止位置": (("起点", "终点", "开始", "结束"), ()),
+}
+
+
+@dataclass(frozen=True)
+class DetailRequest:
+    term: str
+    kind: DetailKind
 
 
 def focus(question):
@@ -114,29 +159,89 @@ def requested_aspect(question):
     return None
 
 
-def requested_detail(text):
+def detail_request(text) -> DetailRequest | None:
+    """Extract an explicit requested attribute/detail and classify hard vs semantic."""
     # A possessive in a setting is not part of the requested attribute.
     text = re.sub(r"^(?:它|其)?所属的检查(?:中|里|内)(?:的)?", "", text)
-    missing = re.search(
-        r"重量|直径|发生率|占比|人数|防水等级|容量|保质期|蓝牙版本|屏幕尺寸|校验频率|存储格式|防尘级别",
-        text,
-    )
+    missing = HARD_MISSING_ATTRIBUTES.search(text)
     if missing:
-        return missing[0]
+        return DetailRequest(missing[0], "hard_attribute")
     # “X 的防水等级是什么” asks for the rating even if X has a definition.
     match = re.search(
         r"的([\u4e00-\u9fff]{2,10}?)(?:是什么|是多少|有多少|是几|为多少)", text
     )
     if not match and re.search(r"介绍|解释|了解|说明|讲讲|查询", text):
         match = re.search(r"的([\u4e00-\u9fff]{2,12})[？?。！!]*$", text)
-    if match and re.fullmatch(
+    if not match:
+        return None
+    term = match[1]
+    if re.fullmatch(
         r"(?:起点(?:和|与|及|、)终点|起止(?:点|位置))(?:分别)?|作用|位置|功能|方向|起源|起点|终点",
-        match[1],
+        term,
     ):
         return None
-    if match and not re.search(
+    if term in ROLE_SYNONYM_DETAILS:
+        return DetailRequest(term, "role_synonym")
+    if term in DOMAIN_CATEGORY_SIGNALS:
+        return DetailRequest(term, "domain_category")
+    if re.search(
         r"什么|哪|如何|区别|差别|不同|时长|活动|波形|日记|名称|名字|意思|含义|定义|英文|中文|简称|全称|代码|标签|信号|用途",
-        match[1],
+        term,
     ):
-        return match[1]
-    return None
+        return None
+    return DetailRequest(term, "hard_attribute")
+
+
+def requested_detail(text):
+    """Backwards-compatible wrapper returning the extracted detail term or None."""
+    req = detail_request(text)
+    return req.term if req else None
+
+
+def detail_supported(
+    req: DetailRequest,
+    card,
+    *,
+    catalogue=None,
+    intent: str | None = None,
+    ids=(),
+) -> bool:
+    """Verify whether a qualified passage satisfies a requested detail.
+
+    Hard attributes strictly require explicit textual support in summary/terms.
+    Role synonyms and domain categories are verified structurally against the
+    passage's role, summary signals, and published entity/relation metadata so
+    paraphrases are not falsely rejected by literal substring mismatches.
+    """
+    target = norm(req.term)
+    haystacks = [norm(card["summary"]), *(norm(t) for t in card.get("terms", ()))]
+    if any(target in h for h in haystacks):
+        return True
+    if req.kind == "hard_attribute":
+        return False
+    if req.kind == "role_synonym":
+        wanted = set(ids)
+        subject_ok = not wanted or bool(wanted.intersection(card.get("entities", ())))
+        return subject_ok and card.get("kind") in {"definition", "procedure", "context"}
+    if req.kind == "domain_category":
+        signals, entity_kinds = DOMAIN_CATEGORY_SIGNALS.get(req.term, ((), ()))
+        summary = haystacks[0]
+        if req.term in {"起止范围", "测量范围", "起止位置"}:
+            return (
+                ("起点" in summary and "终点" in summary)
+                or ("开始" in summary and "结束" in summary)
+                or ("从" in summary and "到" in summary)
+            )
+        if any(norm(sig) in summary for sig in signals):
+            return True
+        if catalogue and entity_kinds:
+            linked_ids = set(card.get("entities", ()))
+            for rel in card.get("relations", ()):
+                linked_ids.add(rel["subject"])
+                linked_ids.add(rel["object"])
+            for eid in linked_ids:
+                entry = catalogue.get(eid) or {}
+                if entry.get("kind") in entity_kinds and eid not in set(ids):
+                    return True
+        return False
+    return False

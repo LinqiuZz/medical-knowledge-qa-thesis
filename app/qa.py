@@ -7,7 +7,7 @@ import httpx
 
 from . import store, textbooks
 from .decision import boundary
-from .focus import requested_detail
+from .focus import detail_request, detail_supported, requested_detail
 from .planning import Gap
 from .recall import Recall
 from .retrieval import retrieve
@@ -161,22 +161,39 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
         picked, trace["review"] = reviewer.select(q.question, context, picked)
         if not picked and trace["review"]["decision"] != "reject":
             return done("insufficient", "本次证据复核未完成，请稍后重试。")
-    detail = None if result.proof else requested_detail(q._plan.get("query",q.question))
+    detail_req = None if result.proof else detail_request(q._plan.get("query", q.question))
     # In “提到的 X 是什么” X itself may be an alias. Only exempt an
     # exact match for the single resolved definition, never a partial name.
     if (
-        detail
+        detail_req
         and intent == "definition"
         and len(ids) == 1
-        and norm(detail) in {norm(alias) for alias in catalogue[ids[0]]["aliases"]}
+        and norm(detail_req.term)
+        in {norm(alias) for alias in catalogue[ids[0]]["aliases"]}
     ):
-        detail = None
-    if detail:
-        picked = [
-            c
-            for c in picked
-            if any(norm(detail) in norm(t) for t in [c["summary"], *c["terms"]])
-        ]
+        detail_req = None
+    if detail_req and (picked or detail_req.kind == "hard_attribute"):
+        before_detail = len(picked)
+        # Never let a non-hard semantic detail check overturn an explicit
+        # reviewer verdict; hard missing attributes always remain enforced.
+        if reviewer is not None and detail_req.kind != "hard_attribute":
+            detail_kept = picked
+        else:
+            detail_kept = [
+                c
+                for c in picked
+                if detail_supported(
+                    detail_req, c, catalogue=catalogue, intent=intent, ids=ids
+                )
+            ]
+        qual = trace.setdefault("qualification", {"schema": 1})
+        qual["detail"] = {
+            "term": detail_req.term,
+            "kind": detail_req.kind,
+            "before": before_detail,
+            "after": len(detail_kept),
+        }
+        picked = detail_kept
         if not picked:
             trace.setdefault("gap", "attribute")
             return done("insufficient", "已发布资料缺少该属性的直接依据。")
