@@ -26,6 +26,8 @@ import {
 } from '@lucide/vue'
 import Login from './Login.vue'
 import Mark from './Mark.vue'
+import LiquidCanvas from './webgpu/LiquidCanvas.vue'
+import { startSpecularTracking } from './motion.js'
 import { health, refresh, message, api, fail, account, restore } from './service.js'
 import Ask from './Ask.vue'
 import Wiki from './Wiki.vue'
@@ -98,6 +100,13 @@ function href(key) {
   return ['books', 'eval'].includes(key) ? '/ui/' + key + '.html' : (staticPage ? '/' : '') + '#' + key
 }
 const atLogin = computed(() => route.value.page === 'login')
+const shaderMode = computed(() => {
+  if (route.value.page === 'ecg') return 'biopulse'
+  if (route.value.page === 'network') return 'prism'
+  return 'clinical'
+})
+const gpuRenderer = ref('')
+let stopSpecular = null
 const section = computed(() =>
   groups.value.find(([, rows]) => rows.some(([key]) => key === route.value.page)),
 )
@@ -178,6 +187,7 @@ onMounted(() => {
   window.addEventListener('hashchange', change)
   window.addEventListener('keydown', escape)
   small.addEventListener('change', resize)
+  stopSpecular = startSpecularTracking()
   restore()
     .catch(fail)
     .finally(() => {
@@ -189,9 +199,16 @@ onUnmounted(() => {
   window.removeEventListener('hashchange', change)
   window.removeEventListener('keydown', escape)
   small.removeEventListener('change', resize)
+  stopSpecular?.()
 })
 </script>
 <template>
+  <LiquidCanvas
+    :dark="dark"
+    :quiet="quiet"
+    :mode="shaderMode"
+    @renderer="(kind) => (gpuRenderer = kind)"
+  />
   <div v-if="!restored" class="loading">正在连接心知…</div>
   <Login v-else-if="atLogin" :quiet="quiet" :dark="dark" @theme="dark = !dark" />
   <div v-else class="shell" :class="{ collapsed: compact && !narrow, drawer: menu }" @click="click">
@@ -259,6 +276,13 @@ onUnmounted(() => {
           >
             <UserRound :size="16" /><span>{{ account?.nickname || '登录' }}</span>
           </a>
+          <span
+            v-if="gpuRenderer && gpuRenderer !== 'css'"
+            class="gpu-pill"
+            :title="'液态玻璃着色器后端：' + gpuRenderer.toUpperCase()"
+          >
+            <i></i>{{ quiet ? '静谧' : gpuRenderer === 'webgpu' ? 'WebGPU' : 'WebGL2' }}
+          </span>
           <span class="online" :class="{ offline: health.neo4j !== 'ready' }"
             ><i></i>{{ health.neo4j === 'ready' ? '图谱在线' : ready ? '文档模式' : '连接中' }}</span
           >
