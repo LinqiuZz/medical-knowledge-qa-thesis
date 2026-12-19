@@ -1,4 +1,4 @@
-// ../../../../frontend/node_modules/@vue/shared/dist/shared.esm-bundler.js
+// node_modules/@vue/shared/dist/shared.esm-bundler.js
 // @__NO_SIDE_EFFECTS__
 function e(e) {
 	let t = /* @__PURE__ */ Object.create(null);
@@ -917,7 +917,7 @@ function ln(e, t = Infinity, n) {
 	}
 	return e;
 }
-// ../../../../frontend/node_modules/@vue/runtime-core/dist/runtime-core.esm-bundler.js
+// node_modules/@vue/runtime-core/dist/runtime-core.esm-bundler.js
 function un(e, t, n, r) {
 	try {
 		return r ? e(...r) : e();
@@ -3360,7 +3360,7 @@ function bs(e) {
 function xs(e) {
 	return g(e) ? document.querySelector(e) : e;
 }
-// ../../../../frontend/node_modules/@lucide/vue/dist/esm/shared/src/build/defaultAttributes.mjs
+// node_modules/@lucide/vue/dist/esm/shared/src/build/defaultAttributes.mjs
 var Ss = {
 	xmlns: "http://www.w3.org/2000/svg",
 	width: 24,
@@ -3376,7 +3376,7 @@ var Ss = {
 	for (let n of e) if (typeof n == "string") for (let e of n.split(/\s+/)) e && t.add(e);
 	return [...t].join(" ");
 };
-// ../../../../frontend/node_modules/@lucide/vue/dist/esm/shared/src/build/buildLucideIconNode.mjs
+// node_modules/@lucide/vue/dist/esm/shared/src/build/buildLucideIconNode.mjs
 function ws(e) {
 	return e != null;
 }
@@ -3416,7 +3416,7 @@ function Ts(e, t = {}) {
 		})
 	];
 }
-// ../../../../frontend/node_modules/@lucide/vue/dist/esm/shared/src/utils/hasA11yProp.mjs
+// node_modules/@lucide/vue/dist/esm/shared/src/utils/hasA11yProp.mjs
 var Es = (e) => {
 	if (typeof e != "object" || !e) return !1;
 	for (let t in e) if (Object.prototype.hasOwnProperty.call(e, t) && (t.startsWith("aria-") || t === "role" || t === "title") && e[t] != null) return !0;
@@ -3425,7 +3425,7 @@ var Es = (e) => {
 function As() {
 	return Rn(ks, {});
 }
-// ../../../../frontend/node_modules/@lucide/vue/dist/esm/Icon.mjs
+// node_modules/@lucide/vue/dist/esm/Icon.mjs
 var js = (...e) => {
 	let t = e.find((e) => e != null);
 	return Ds(t) || t === !0;
@@ -3450,7 +3450,7 @@ var js = (...e) => {
 	});
 	return Va("svg", T, [...ee.map(([e, t]) => Va(e, t)), ...w ?? []]);
 };
-// ../../../../frontend/node_modules/@lucide/vue/dist/esm/createLucideIcon.mjs
+// node_modules/@lucide/vue/dist/esm/createLucideIcon.mjs
 function X(e, t = []) {
 	let n = typeof e == "string" ? {
 		name: e,
@@ -5048,7 +5048,7 @@ function Ql(e) {
 function $l(e) {
 	return e === "biopulse" ? 1 : e === "prism" ? 2 : 0;
 }
-var eu = "\nstruct Uniforms {\n  res: vec2f,\n  mouse: vec2f,\n  time: f32,\n  dayMode: f32,\n  mode: f32,\n  bpm: f32,\n  ripples: array<vec4f, 4>,\n};\n@group(0) @binding(0) var<uniform> u: Uniforms;\n\nstruct VSOut {\n  @builtin(position) pos: vec4f,\n  @location(0) uv: vec2f,\n};\n\n@vertex\nfn vs_main(@builtin(vertex_index) idx: u32) -> VSOut {\n  var pts = array<vec2f, 3>(\n    vec2f(-1.0, -1.0),\n    vec2f(3.0, -1.0),\n    vec2f(-1.0, 3.0)\n  );\n  var out: VSOut;\n  out.pos = vec4f(pts[idx], 0.0, 1.0);\n  out.uv = pts[idx] * 0.5 + 0.5;\n  return out;\n}\n\nfn smin(a: f32, b: f32, k: f32) -> f32 {\n  let h = clamp(0.5 + 0.5 * (b - a) / max(0.001, k), 0.0, 1.0);\n  return mix(b, a, h) - k * h * (1.0 - h);\n}\n\nfn clinicalField(p: vec2f, t: f32, day: f32) -> vec3f {\n  // Serene medical porcelain + sky-cyan wash (Day) / calm obsidian sapphire (Night)\n  let l1 = vec2f(-0.46 + sin(t * 0.14) * 0.08, 0.34 + cos(t * 0.12) * 0.05);\n  let l2 = vec2f(0.48 + cos(t * 0.11) * 0.09, -0.28 + sin(t * 0.13) * 0.06);\n  let g1 = exp(-dot(p - l1, p - l1) * 1.35);\n  let g2 = exp(-dot(p - l2, p - l2) * 1.25);\n\n  let dayCol = vec3f(0.968, 0.980, 0.994)\n    + vec3f(-0.085, -0.020, 0.012) * g1\n    + vec3f(-0.040, -0.008, 0.010) * g2;\n\n  let nightCol = vec3f(0.026, 0.036, 0.072)\n    + vec3f(0.025, 0.095, 0.195) * g1\n    + vec3f(0.045, 0.065, 0.170) * g2;\n\n  return mix(nightCol, dayCol, day);\n}\n\nfn silkField(p: vec2f, t: f32, day: f32) -> vec3f {\n  // Sculpted studio glass-silk ribbons for Spatial Knowledge Graph\n  let s1 = sin(p.x * 1.75 + p.y * 0.90 + t * 0.18);\n  let s2 = cos(p.x * 1.20 - p.y * 1.55 - t * 0.14);\n  let fold1 = exp(-pow((p.y + 0.16 * s1 - 0.10 * p.x) * 2.1, 2.0));\n  let fold2 = exp(-pow((p.y - 0.20 * s2 + 0.24 * p.x - 0.06) * 1.85, 2.0));\n  let sheen = pow(clamp(0.5 + 0.5 * sin(p.x * 2.4 - p.y * 1.8 + s1 * 1.2 + t * 0.12), 0.0, 1.0), 3.0);\n\n  let dBg = vec3f(0.958, 0.974, 0.994);\n  var dCol = mix(dBg, vec3f(0.76, 0.89, 0.995), fold1 * 0.48);\n  dCol = mix(dCol, vec3f(0.68, 0.84, 0.99), fold2 * 0.26);\n  dCol = mix(dCol, vec3f(0.95, 0.97, 1.0), sheen * 0.22);\n\n  let nBg = vec3f(0.020, 0.028, 0.060);\n  var nCol = nBg + vec3f(0.06, 0.22, 0.50) * fold1 * 0.72 + vec3f(0.16, 0.18, 0.50) * fold2 * 0.46;\n  nCol += vec3f(0.10, 0.44, 0.72) * pow(fold1, 2.5) * 0.34;\n\n  return mix(nCol, dCol, day);\n}\n\nfn biopulseField(p: vec2f, m: vec2f, t: f32, day: f32) -> vec3f {\n  // SDF smooth-min liquid glass metaballs refracting a clean clinical telemetry field\n  let bp = fract(t * (u.bpm / 60.0));\n  let beat = exp(-pow((bp - 0.15) * 10.0, 2.0));\n\n  let c1 = vec2f(sin(t * 0.34) * 0.48, cos(t * 0.29) * 0.25);\n  let c2 = vec2f(cos(t * 0.26 + 1.5) * 0.58, sin(t * 0.31 + 0.7) * 0.28);\n  var d = length(p - m) - (0.16 + beat * 0.018);\n  d = smin(d, length(p - c1) - 0.21, 0.34);\n  d = smin(d, length(p - c2) - 0.18, 0.34);\n\n  let inside = smoothstep(0.015, -0.025, d);\n  let edge = exp(-abs(d) * 50.0);\n\n  let base = clinicalField(p, t, day);\n  let grid = abs(fract(p * 7.0 - 0.5) - 0.5);\n  let gridLine = smoothstep(0.028, 0.0, min(grid.x, grid.y));\n\n  // Subtle flowing cardiac wave ribbon\n  let x = fract(p.x * 0.55 - t * (u.bpm / 125.0));\n  let wv = exp(-pow((x - 0.48) * 30.0, 2.0)) * 0.18\n         - exp(-pow((x - 0.52) * 34.0, 2.0)) * 0.07\n         + exp(-pow((x - 0.35) * 14.0, 2.0)) * 0.035\n         + exp(-pow((x - 0.67) * 11.0, 2.0)) * 0.055;\n  let ecgGlow = exp(-abs(p.y + 0.06 - wv) * 36.0);\n\n  var col = base;\n  let gridTint = mix(vec3f(0.14, 0.85, 0.75), vec3f(0.00, 0.45, 0.85), day);\n  col += gridTint * gridLine * mix(0.065, 0.032, day);\n  col += mix(vec3f(0.18, 0.96, 0.78), vec3f(0.04, 0.55, 0.88), day) * ecgGlow * mix(0.24, 0.10, day);\n  col += mix(vec3f(0.35, 0.90, 0.92), vec3f(0.85, 0.95, 1.0), day) * edge * mix(0.28, 0.18, day);\n  col += mix(vec3f(0.05, 0.14, 0.24), vec3f(-0.02, 0.01, 0.03), day) * inside * 0.35;\n  return col;\n}\n\n@fragment\nfn fs_main(in: VSOut) -> @location(0) vec4f {\n  let asp = u.res.x / max(1.0, u.res.y);\n  let p0 = (in.uv - 0.5) * vec2f(asp, 1.0);\n  let m = (u.mouse - 0.5) * vec2f(asp, 1.0);\n\n  // 4-source concentric water ripples with distance attenuation\n  var waveDisp = vec2f(0.0, 0.0);\n  var specSum = 0.0;\n  let lightDir = normalize(vec2f(-0.58, 0.81));\n\n  for (var i = 0; i < 4; i++) {\n    let rp = u.ripples[i];\n    if (rp.w > 0.001 && rp.z < 3.4) {\n      let c = (rp.xy - 0.5) * vec2f(asp, 1.0);\n      let diff = p0 - c;\n      let dist = length(diff);\n      let front = rp.z * 0.50;\n      let delta = dist - front;\n      let distAtten = exp(-dist * 2.2) / (1.0 + dist * dist * 5.2);\n      let timeAtten = exp(-rp.z * 0.78);\n      let env = exp(-delta * delta * 34.0) * distAtten * timeAtten * rp.w;\n      let dir = diff / max(0.001, dist);\n      let slope = cos(delta * 40.0) * env;\n      waveDisp += dir * slope * 0.095;\n      specSum += dot(dir, lightDir) * slope;\n    }\n  }\n\n  let p = p0 + waveDisp;\n  let ca = waveDisp * 0.36;\n  var col = vec3f(0.0);\n\n  if (u.mode > 1.5) {\n    let r = silkField(p + ca, u.time, u.dayMode).r;\n    let g = silkField(p, u.time, u.dayMode).g;\n    let b = silkField(p - ca, u.time, u.dayMode).b;\n    col = vec3f(r, g, b);\n  } else if (u.mode > 0.5) {\n    col = biopulseField(p, m, u.time, u.dayMode);\n  } else {\n    let r = clinicalField(p + ca, u.time, u.dayMode).r;\n    let g = clinicalField(p, u.time, u.dayMode).g;\n    let b = clinicalField(p - ca, u.time, u.dayMode).b;\n    col = vec3f(r, g, b);\n  }\n\n  col += vec3f(0.86, 0.94, 1.0) * max(0.0, specSum) * mix(0.32, 0.16, u.dayMode);\n  col -= vec3f(0.14, 0.24, 0.40) * max(0.0, -specSum) * mix(0.09, 0.055, u.dayMode);\n\n  return vec4f(clamp(col, vec3f(0.0), vec3f(1.0)), 1.0);\n}\n", tu = "#version 300 es\nout vec2 vUv;\nvoid main(){\n  vec2 pts[3] = vec2[3](vec2(-1.0,-1.0), vec2(3.0,-1.0), vec2(-1.0,3.0));\n  gl_Position = vec4(pts[gl_VertexID], 0.0, 1.0);\n  vUv = pts[gl_VertexID] * 0.5 + 0.5;\n}", nu = "#version 300 es\nprecision highp float;\nin vec2 vUv;\nout vec4 fragColor;\nuniform vec2 uRes, uMouse;\nuniform float uTime, uDay, uMode, uBpm;\nuniform vec4 uRipples[4];\n\nfloat smin(float a, float b, float k){\n  float h = clamp(0.5 + 0.5*(b-a)/max(0.001,k), 0.0, 1.0);\n  return mix(b, a, h) - k*h*(1.0-h);\n}\nvec3 clinicalField(vec2 p, float t, float day){\n  vec2 l1 = vec2(-0.46 + sin(t*0.14)*0.08, 0.34 + cos(t*0.12)*0.05);\n  vec2 l2 = vec2(0.48 + cos(t*0.11)*0.09, -0.28 + sin(t*0.13)*0.06);\n  float g1 = exp(-dot(p-l1,p-l1)*1.35), g2 = exp(-dot(p-l2,p-l2)*1.25);\n  vec3 dayCol = vec3(0.968,0.980,0.994) + vec3(-0.085,-0.020,0.012)*g1 + vec3(-0.040,-0.008,0.010)*g2;\n  vec3 nightCol = vec3(0.026,0.036,0.072) + vec3(0.025,0.095,0.195)*g1 + vec3(0.045,0.065,0.170)*g2;\n  return mix(nightCol, dayCol, day);\n}\nvec3 silkField(vec2 p, float t, float day){\n  float s1 = sin(p.x*1.75 + p.y*0.90 + t*0.18);\n  float s2 = cos(p.x*1.20 - p.y*1.55 - t*0.14);\n  float f1 = exp(-pow((p.y + 0.16*s1 - 0.10*p.x)*2.1, 2.0));\n  float f2 = exp(-pow((p.y - 0.20*s2 + 0.24*p.x - 0.06)*1.85, 2.0));\n  float sh = pow(clamp(0.5 + 0.5*sin(p.x*2.4 - p.y*1.8 + s1*1.2 + t*0.12), 0.0, 1.0), 3.0);\n  vec3 dCol = mix(vec3(0.958,0.974,0.994), vec3(0.76,0.89,0.995), f1*0.48);\n  dCol = mix(dCol, vec3(0.68,0.84,0.99), f2*0.26);\n  dCol = mix(dCol, vec3(0.95,0.97,1.0), sh*0.22);\n  vec3 nCol = vec3(0.020,0.028,0.060) + vec3(0.06,0.22,0.50)*f1*0.72 + vec3(0.16,0.18,0.50)*f2*0.46 + vec3(0.10,0.44,0.72)*pow(f1,2.5)*0.34;\n  return mix(nCol, dCol, day);\n}\nvec3 biopulseField(vec2 p, vec2 m, float t, float day){\n  float bp = fract(t*(uBpm/60.0));\n  float beat = exp(-pow((bp-0.15)*10.0, 2.0));\n  float d = length(p-m) - (0.16 + beat*0.018);\n  d = smin(d, length(p - vec2(sin(t*0.34)*0.48, cos(t*0.29)*0.25)) - 0.21, 0.34);\n  d = smin(d, length(p - vec2(cos(t*0.26+1.5)*0.58, sin(t*0.31+0.7)*0.28)) - 0.18, 0.34);\n  float inside = smoothstep(0.015, -0.025, d);\n  float edge = exp(-abs(d)*50.0);\n  vec3 col = clinicalField(p, t, day);\n  vec2 grid = abs(fract(p*7.0 - 0.5) - 0.5);\n  col += mix(vec3(0.14,0.85,0.75), vec3(0.00,0.45,0.85), day) * smoothstep(0.028,0.0,min(grid.x,grid.y)) * mix(0.065,0.032,day);\n  float x = fract(p.x*0.55 - t*(uBpm/125.0));\n  float wv = exp(-pow((x-0.48)*30.0,2.0))*0.18 - exp(-pow((x-0.52)*34.0,2.0))*0.07 + exp(-pow((x-0.35)*14.0,2.0))*0.035 + exp(-pow((x-0.67)*11.0,2.0))*0.055;\n  col += mix(vec3(0.18,0.96,0.78), vec3(0.04,0.55,0.88), day) * exp(-abs(p.y+0.06-wv)*36.0) * mix(0.24,0.10,day);\n  col += mix(vec3(0.35,0.90,0.92), vec3(0.85,0.95,1.0), day) * edge * mix(0.28,0.18,day);\n  col += mix(vec3(0.05,0.14,0.24), vec3(-0.02,0.01,0.03), day) * inside * 0.35;\n  return col;\n}\nvoid main(){\n  float asp = uRes.x / max(1.0, uRes.y);\n  vec2 p0 = (vUv - 0.5)*vec2(asp, 1.0);\n  vec2 m = (uMouse - 0.5)*vec2(asp, 1.0);\n  vec2 waveDisp = vec2(0.0); float specSum = 0.0;\n  vec2 ld = normalize(vec2(-0.58, 0.81));\n  for(int i=0;i<4;i++){\n    vec4 rp = uRipples[i];\n    if(rp.w > 0.001 && rp.z < 3.4){\n      vec2 c = (rp.xy - 0.5)*vec2(asp, 1.0);\n      vec2 diff = p0 - c; float dist = length(diff);\n      float delta = dist - rp.z*0.50;\n      float env = exp(-delta*delta*34.0)*(exp(-dist*2.2)/(1.0+dist*dist*5.2))*exp(-rp.z*0.78)*rp.w;\n      vec2 dir = diff / max(0.001, dist);\n      float slope = cos(delta*40.0)*env;\n      waveDisp += dir*slope*0.095; specSum += dot(dir, ld)*slope;\n    }\n  }\n  vec2 p = p0 + waveDisp; vec2 ca = waveDisp*0.36;\n  vec3 col;\n  if(uMode > 1.5){\n    col = vec3(silkField(p+ca,uTime,uDay).r, silkField(p,uTime,uDay).g, silkField(p-ca,uTime,uDay).b);\n  } else if(uMode > 0.5){\n    col = biopulseField(p, m, uTime, uDay);\n  } else {\n    col = vec3(clinicalField(p+ca,uTime,uDay).r, clinicalField(p,uTime,uDay).g, clinicalField(p-ca,uTime,uDay).b);\n  }\n  col += vec3(0.86,0.94,1.0)*max(0.0,specSum)*mix(0.32,0.16,uDay);\n  col -= vec3(0.14,0.24,0.40)*max(0.0,-specSum)*mix(0.09,0.055,uDay);\n  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);\n}";
+var eu = "\nstruct Uniforms {\n  res: vec2f,\n  mouse: vec2f,\n  time: f32,\n  dayMode: f32,\n  mode: f32,\n  bpm: f32,\n  ripples: array<vec4f, 4>,\n};\n@group(0) @binding(0) var<uniform> u: Uniforms;\n\nstruct VSOut {\n  @builtin(position) pos: vec4f,\n  @location(0) uv: vec2f,\n};\n\n@vertex\nfn vs_main(@builtin(vertex_index) idx: u32) -> VSOut {\n  var pts = array<vec2f, 3>(\n    vec2f(-1.0, -1.0),\n    vec2f(3.0, -1.0),\n    vec2f(-1.0, 3.0)\n  );\n  var out: VSOut;\n  out.pos = vec4f(pts[idx], 0.0, 1.0);\n  out.uv = pts[idx] * 0.5 + 0.5;\n  return out;\n}\n\nfn smin(a: f32, b: f32, k: f32) -> f32 {\n  let h = clamp(0.5 + 0.5 * (b - a) / max(0.001, k), 0.0, 1.0);\n  return mix(b, a, h) - k * h * (1.0 - h);\n}\n\nfn square(x: f32) -> f32 { return x * x; }\n\nfn clinicalField(p: vec2f, t: f32, day: f32) -> vec3f {\n  // Serene medical porcelain + sky-cyan wash (Day) / calm obsidian sapphire (Night)\n  let l1 = vec2f(-0.46 + sin(t * 0.14) * 0.08, 0.34 + cos(t * 0.12) * 0.05);\n  let l2 = vec2f(0.48 + cos(t * 0.11) * 0.09, -0.28 + sin(t * 0.13) * 0.06);\n  let g1 = exp(-dot(p - l1, p - l1) * 1.35);\n  let g2 = exp(-dot(p - l2, p - l2) * 1.25);\n\n  let dayCol = vec3f(0.968, 0.980, 0.994)\n    + vec3f(-0.085, -0.020, 0.012) * g1\n    + vec3f(-0.040, -0.008, 0.010) * g2;\n\n  let nightCol = vec3f(0.026, 0.036, 0.072)\n    + vec3f(0.025, 0.095, 0.195) * g1\n    + vec3f(0.045, 0.065, 0.170) * g2;\n\n  return mix(nightCol, dayCol, day);\n}\n\nfn silkField(p: vec2f, t: f32, day: f32) -> vec3f {\n  // Sculpted studio glass-silk ribbons for Spatial Knowledge Graph\n  let s1 = sin(p.x * 1.75 + p.y * 0.90 + t * 0.18);\n  let s2 = cos(p.x * 1.20 - p.y * 1.55 - t * 0.14);\n  let fold1 = exp(-square((p.y + 0.16 * s1 - 0.10 * p.x) * 2.1));\n  let fold2 = exp(-square((p.y - 0.20 * s2 + 0.24 * p.x - 0.06) * 1.85));\n  let sheen = pow(clamp(0.5 + 0.5 * sin(p.x * 2.4 - p.y * 1.8 + s1 * 1.2 + t * 0.12), 0.0, 1.0), 3.0);\n\n  let dBg = vec3f(0.958, 0.974, 0.994);\n  var dCol = mix(dBg, vec3f(0.76, 0.89, 0.995), fold1 * 0.48);\n  dCol = mix(dCol, vec3f(0.68, 0.84, 0.99), fold2 * 0.26);\n  dCol = mix(dCol, vec3f(0.95, 0.97, 1.0), sheen * 0.22);\n\n  let nBg = vec3f(0.020, 0.028, 0.060);\n  var nCol = nBg + vec3f(0.06, 0.22, 0.50) * fold1 * 0.72 + vec3f(0.16, 0.18, 0.50) * fold2 * 0.46;\n  nCol += vec3f(0.10, 0.44, 0.72) * pow(fold1, 2.5) * 0.34;\n\n  return mix(nCol, dCol, day);\n}\n\nfn biopulseField(p: vec2f, m: vec2f, t: f32, day: f32) -> vec3f {\n  // SDF smooth-min liquid glass metaballs refracting a clean clinical telemetry field\n  let bp = fract(t * (u.bpm / 60.0));\n  let beat = exp(-square((bp - 0.15) * 10.0));\n\n  let c1 = vec2f(sin(t * 0.34) * 0.48, cos(t * 0.29) * 0.25);\n  let c2 = vec2f(cos(t * 0.26 + 1.5) * 0.58, sin(t * 0.31 + 0.7) * 0.28);\n  var d = length(p - m) - (0.16 + beat * 0.018);\n  d = smin(d, length(p - c1) - 0.21, 0.34);\n  d = smin(d, length(p - c2) - 0.18, 0.34);\n\n  let inside = smoothstep(0.015, -0.025, d);\n  let edge = exp(-abs(d) * 50.0);\n\n  let base = clinicalField(p, t, day);\n  let grid = abs(fract(p * 7.0 - 0.5) - 0.5);\n  let gridLine = smoothstep(0.028, 0.0, min(grid.x, grid.y));\n\n  // Subtle flowing cardiac wave ribbon\n  let x = fract(p.x * 0.55 - t * (u.bpm / 125.0));\n  let wv = exp(-square((x - 0.48) * 30.0)) * 0.18\n         - exp(-square((x - 0.52) * 34.0)) * 0.07\n         + exp(-square((x - 0.35) * 14.0)) * 0.035\n         + exp(-square((x - 0.67) * 11.0)) * 0.055;\n  let ecgGlow = exp(-abs(p.y + 0.06 - wv) * 36.0);\n\n  var col = base;\n  let gridTint = mix(vec3f(0.14, 0.85, 0.75), vec3f(0.00, 0.45, 0.85), day);\n  col += gridTint * gridLine * mix(0.065, 0.032, day);\n  col += mix(vec3f(0.18, 0.96, 0.78), vec3f(0.04, 0.55, 0.88), day) * ecgGlow * mix(0.24, 0.10, day);\n  col += mix(vec3f(0.35, 0.90, 0.92), vec3f(0.85, 0.95, 1.0), day) * edge * mix(0.28, 0.18, day);\n  col += mix(vec3f(0.05, 0.14, 0.24), vec3f(-0.02, 0.01, 0.03), day) * inside * 0.35;\n  return col;\n}\n\n@fragment\nfn fs_main(in: VSOut) -> @location(0) vec4f {\n  let asp = u.res.x / max(1.0, u.res.y);\n  let p0 = (in.uv - 0.5) * vec2f(asp, 1.0);\n  let m = (u.mouse - 0.5) * vec2f(asp, 1.0);\n\n  // Packed ripples have no gaps. Without displacement all three channels\n  // sample the same point, so evaluate the field just once.\n  if (u.ripples[0].w == 0.0) {\n    var base = vec3f(0.0);\n    if (u.mode > 1.5) {\n      base = silkField(p0, u.time, u.dayMode);\n    } else if (u.mode > 0.5) {\n      base = biopulseField(p0, m, u.time, u.dayMode);\n    } else {\n      base = clinicalField(p0, u.time, u.dayMode);\n    }\n    return vec4f(clamp(base, vec3f(0.0), vec3f(1.0)), 1.0);\n  }\n\n  // 4-source concentric water ripples with distance attenuation\n  var waveDisp = vec2f(0.0, 0.0);\n  var specSum = 0.0;\n  let lightDir = normalize(vec2f(-0.58, 0.81));\n\n  for (var i = 0; i < 4; i++) {\n    let rp = u.ripples[i];\n    if (rp.w > 0.001 && rp.z < 3.4) {\n      let c = (rp.xy - 0.5) * vec2f(asp, 1.0);\n      let diff = p0 - c;\n      let dist = length(diff);\n      let front = rp.z * 0.50;\n      let delta = dist - front;\n      let distAtten = exp(-dist * 2.2) / (1.0 + dist * dist * 5.2);\n      let timeAtten = exp(-rp.z * 0.78);\n      let env = exp(-delta * delta * 34.0) * distAtten * timeAtten * rp.w;\n      let dir = diff / max(0.001, dist);\n      let slope = cos(delta * 40.0) * env;\n      waveDisp += dir * slope * 0.095;\n      specSum += dot(dir, lightDir) * slope;\n    }\n  }\n\n  let p = p0 + waveDisp;\n  let ca = waveDisp * 0.36;\n  var col = vec3f(0.0);\n\n  if (u.mode > 1.5) {\n    let r = silkField(p + ca, u.time, u.dayMode).r;\n    let g = silkField(p, u.time, u.dayMode).g;\n    let b = silkField(p - ca, u.time, u.dayMode).b;\n    col = vec3f(r, g, b);\n  } else if (u.mode > 0.5) {\n    col = biopulseField(p, m, u.time, u.dayMode);\n  } else {\n    let r = clinicalField(p + ca, u.time, u.dayMode).r;\n    let g = clinicalField(p, u.time, u.dayMode).g;\n    let b = clinicalField(p - ca, u.time, u.dayMode).b;\n    col = vec3f(r, g, b);\n  }\n\n  col += vec3f(0.86, 0.94, 1.0) * max(0.0, specSum) * mix(0.32, 0.16, u.dayMode);\n  col -= vec3f(0.14, 0.24, 0.40) * max(0.0, -specSum) * mix(0.09, 0.055, u.dayMode);\n\n  return vec4f(clamp(col, vec3f(0.0), vec3f(1.0)), 1.0);\n}\n", tu = "#version 300 es\nout vec2 vUv;\nvoid main(){\n  vec2 pts[3] = vec2[3](vec2(-1.0,-1.0), vec2(3.0,-1.0), vec2(-1.0,3.0));\n  gl_Position = vec4(pts[gl_VertexID], 0.0, 1.0);\n  vUv = pts[gl_VertexID] * 0.5 + 0.5;\n}", nu = "#version 300 es\nprecision highp float;\nin vec2 vUv;\nout vec4 fragColor;\nuniform vec2 uRes, uMouse;\nuniform float uTime, uDay, uMode, uBpm;\nuniform vec4 uRipples[4];\n\nfloat smin(float a, float b, float k){\n  float h = clamp(0.5 + 0.5*(b-a)/max(0.001,k), 0.0, 1.0);\n  return mix(b, a, h) - k*h*(1.0-h);\n}\nfloat square(float x) { return x * x; }\n\nvec3 clinicalField(vec2 p, float t, float day){\n  vec2 l1 = vec2(-0.46 + sin(t*0.14)*0.08, 0.34 + cos(t*0.12)*0.05);\n  vec2 l2 = vec2(0.48 + cos(t*0.11)*0.09, -0.28 + sin(t*0.13)*0.06);\n  float g1 = exp(-dot(p-l1,p-l1)*1.35), g2 = exp(-dot(p-l2,p-l2)*1.25);\n  vec3 dayCol = vec3(0.968,0.980,0.994) + vec3(-0.085,-0.020,0.012)*g1 + vec3(-0.040,-0.008,0.010)*g2;\n  vec3 nightCol = vec3(0.026,0.036,0.072) + vec3(0.025,0.095,0.195)*g1 + vec3(0.045,0.065,0.170)*g2;\n  return mix(nightCol, dayCol, day);\n}\nvec3 silkField(vec2 p, float t, float day){\n  float s1 = sin(p.x*1.75 + p.y*0.90 + t*0.18);\n  float s2 = cos(p.x*1.20 - p.y*1.55 - t*0.14);\n  float f1 = exp(-square((p.y + 0.16*s1 - 0.10*p.x)*2.1));\n  float f2 = exp(-square((p.y - 0.20*s2 + 0.24*p.x - 0.06)*1.85));\n  float sh = pow(clamp(0.5 + 0.5*sin(p.x*2.4 - p.y*1.8 + s1*1.2 + t*0.12), 0.0, 1.0), 3.0);\n  vec3 dCol = mix(vec3(0.958,0.974,0.994), vec3(0.76,0.89,0.995), f1*0.48);\n  dCol = mix(dCol, vec3(0.68,0.84,0.99), f2*0.26);\n  dCol = mix(dCol, vec3(0.95,0.97,1.0), sh*0.22);\n  vec3 nCol = vec3(0.020,0.028,0.060) + vec3(0.06,0.22,0.50)*f1*0.72 + vec3(0.16,0.18,0.50)*f2*0.46 + vec3(0.10,0.44,0.72)*pow(f1,2.5)*0.34;\n  return mix(nCol, dCol, day);\n}\nvec3 biopulseField(vec2 p, vec2 m, float t, float day){\n  float bp = fract(t*(uBpm/60.0));\n  float beat = exp(-square((bp-0.15)*10.0));\n  float d = length(p-m) - (0.16 + beat*0.018);\n  d = smin(d, length(p - vec2(sin(t*0.34)*0.48, cos(t*0.29)*0.25)) - 0.21, 0.34);\n  d = smin(d, length(p - vec2(cos(t*0.26+1.5)*0.58, sin(t*0.31+0.7)*0.28)) - 0.18, 0.34);\n  float inside = smoothstep(0.015, -0.025, d);\n  float edge = exp(-abs(d)*50.0);\n  vec3 col = clinicalField(p, t, day);\n  vec2 grid = abs(fract(p*7.0 - 0.5) - 0.5);\n  col += mix(vec3(0.14,0.85,0.75), vec3(0.00,0.45,0.85), day) * smoothstep(0.028,0.0,min(grid.x,grid.y)) * mix(0.065,0.032,day);\n  float x = fract(p.x*0.55 - t*(uBpm/125.0));\n  float wv = exp(-square((x-0.48)*30.0))*0.18 - exp(-square((x-0.52)*34.0))*0.07 + exp(-square((x-0.35)*14.0))*0.035 + exp(-square((x-0.67)*11.0))*0.055;\n  col += mix(vec3(0.18,0.96,0.78), vec3(0.04,0.55,0.88), day) * exp(-abs(p.y+0.06-wv)*36.0) * mix(0.24,0.10,day);\n  col += mix(vec3(0.35,0.90,0.92), vec3(0.85,0.95,1.0), day) * edge * mix(0.28,0.18,day);\n  col += mix(vec3(0.05,0.14,0.24), vec3(-0.02,0.01,0.03), day) * inside * 0.35;\n  return col;\n}\nvoid main(){\n  float asp = uRes.x / max(1.0, uRes.y);\n  vec2 p0 = (vUv - 0.5)*vec2(asp, 1.0);\n  vec2 m = (uMouse - 0.5)*vec2(asp, 1.0);\n  if (uRipples[0].w == 0.0) {\n    vec3 base;\n    if (uMode > 1.5) base = silkField(p0,uTime,uDay);\n    else if (uMode > 0.5) base = biopulseField(p0,m,uTime,uDay);\n    else base = clinicalField(p0,uTime,uDay);\n    fragColor = vec4(clamp(base, 0.0, 1.0), 1.0);\n    return;\n  }\n  vec2 waveDisp = vec2(0.0); float specSum = 0.0;\n  vec2 ld = normalize(vec2(-0.58, 0.81));\n  for(int i=0;i<4;i++){\n    vec4 rp = uRipples[i];\n    if(rp.w > 0.001 && rp.z < 3.4){\n      vec2 c = (rp.xy - 0.5)*vec2(asp, 1.0);\n      vec2 diff = p0 - c; float dist = length(diff);\n      float delta = dist - rp.z*0.50;\n      float env = exp(-delta*delta*34.0)*(exp(-dist*2.2)/(1.0+dist*dist*5.2))*exp(-rp.z*0.78)*rp.w;\n      vec2 dir = diff / max(0.001, dist);\n      float slope = cos(delta*40.0)*env;\n      waveDisp += dir*slope*0.095; specSum += dot(dir, ld)*slope;\n    }\n  }\n  vec2 p = p0 + waveDisp; vec2 ca = waveDisp*0.36;\n  vec3 col;\n  if(uMode > 1.5){\n    col = vec3(silkField(p+ca,uTime,uDay).r, silkField(p,uTime,uDay).g, silkField(p-ca,uTime,uDay).b);\n  } else if(uMode > 0.5){\n    col = biopulseField(p, m, uTime, uDay);\n  } else {\n    col = vec3(clinicalField(p+ca,uTime,uDay).r, clinicalField(p,uTime,uDay).g, clinicalField(p-ca,uTime,uDay).b);\n  }\n  col += vec3(0.86,0.94,1.0)*max(0.0,specSum)*mix(0.32,0.16,uDay);\n  col -= vec3(0.14,0.24,0.40)*max(0.0,-specSum)*mix(0.09,0.055,uDay);\n  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);\n}";
 async function ru(e, t = {}) {
 	let n = {
 		dark: !!t.dark,
@@ -5060,142 +5060,157 @@ async function ru(e, t = {}) {
 		my: .45,
 		tx: .5,
 		ty: .45
-	}, i = !1, a = 0, o = 0, s = performance.now(), c = () => {}, l = (e) => {
+	}, i = !1, a = 0, o = 0, s = performance.now(), c = 0, l = () => {}, u = (e) => {
 		r.tx = e.clientX / Math.max(1, window.innerWidth), r.ty = 1 - e.clientY / Math.max(1, window.innerHeight);
-	};
-	window.addEventListener("pointermove", l, { passive: !0 });
-	let u = () => n.quiet || window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-	function d() {
-		i || a || (s = performance.now(), a = requestAnimationFrame(f));
+	}, d = window.matchMedia?.("(prefers-reduced-motion: reduce)"), f = () => n.quiet || d?.matches, p = () => typeof document < "u" && document.hidden;
+	function m() {
+		i || a || p() || f() || (s = performance.now(), c = 0, a = requestAnimationFrame(g));
 	}
-	function f(e) {
-		if (a = 0, i) return;
-		let t = Math.min(.05, Math.max(.001, (e - s) / 1e3));
+	function h(t, r, o) {
+		let s = !1, c = 0;
+		function h() {
+			if (c = 0, i || p()) return;
+			let t = Math.max(1, window.innerWidth), n = Math.max(1, window.innerHeight), a = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2073600 / (t * n))), o = Math.max(1, Math.floor(t * a)), u = Math.max(1, Math.floor(n * a));
+			if (!(s && e.width === o && e.height === u)) return e.width = o, e.height = u, r(), s = !0, l(), !0;
+		}
+		function g() {
+			c || p() || i || (c = requestAnimationFrame(h));
+		}
+		function _() {
+			if (a && cancelAnimationFrame(a), c && cancelAnimationFrame(c), a = c = 0, i || p()) return;
+			let e = h();
+			f() && !e && l(), m();
+		}
+		return h(), window.addEventListener("pointermove", u, { passive: !0 }), window.addEventListener("resize", g), d?.addEventListener?.("change", _), typeof document < "u" && document.addEventListener("visibilitychange", _), m(), {
+			renderer: t,
+			setOptions(e) {
+				Object.assign(n, e), _();
+			},
+			destroy() {
+				i || (i = !0, a && cancelAnimationFrame(a), c && cancelAnimationFrame(c), window.removeEventListener("pointermove", u), window.removeEventListener("resize", g), d?.removeEventListener?.("change", _), typeof document < "u" && document.removeEventListener("visibilitychange", _), o());
+			}
+		};
+	}
+	function g(e) {
+		if (a = 0, i || p()) return;
+		if (e + .5 < c) {
+			a = requestAnimationFrame(g);
+			return;
+		}
+		let t = 1e3 / 60;
+		c = (e - c >= t ? e : c) + t;
+		let n = Math.min(.05, Math.max(.001, (e - s) / 1e3));
 		s = e;
-		let n = u();
-		n || (o += t, Ql(t)), r.mx += (r.tx - r.mx) * .08, r.my += (r.ty - r.my) * .08, c(), n || (a = requestAnimationFrame(f));
+		let u = f();
+		u || (o += n, Ql(n));
+		let d = 1 - .92 ** (n * 60);
+		r.mx += (r.tx - r.mx) * d, r.my += (r.ty - r.my) * d, l(), u || (a = requestAnimationFrame(g));
 	}
-	if (typeof navigator < "u" && navigator.gpu) try {
-		let t = await navigator.gpu.requestAdapter();
-		if (t && !i) {
-			let s = await t.requestDevice(), f = e.getContext("webgpu");
-			if (f && !i) {
-				let t = navigator.gpu.getPreferredCanvasFormat(), p = () => {
-					let n = Math.min(window.devicePixelRatio || 1, 2);
-					e.width = Math.max(1, Math.floor(window.innerWidth * n)), e.height = Math.max(1, Math.floor(window.innerHeight * n)), f.configure({
-						device: s,
-						format: t,
-						alphaMode: "opaque"
-					}), c();
-				}, m = s.createShaderModule({ code: eu }), h = s.createRenderPipeline({
+	if (typeof navigator < "u" && navigator.gpu) {
+		let t;
+		try {
+			let a = await navigator.gpu.requestAdapter();
+			if (a && !i) {
+				t = await a.requestDevice();
+				let s = navigator.gpu.getPreferredCanvasFormat(), c = t.createShaderModule({ code: eu }), u = await t.createRenderPipelineAsync({
 					layout: "auto",
 					vertex: {
-						module: m,
+						module: c,
 						entryPoint: "vs_main"
 					},
 					fragment: {
-						module: m,
+						module: c,
 						entryPoint: "fs_main",
-						targets: [{ format: t }]
+						targets: [{ format: s }]
 					},
 					primitive: { topology: "triangle-list" }
-				}), g = s.createBuffer({
-					size: 96,
-					usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
-				}), _ = s.createBindGroup({
-					layout: h.getBindGroupLayout(0),
-					entries: [{
-						binding: 0,
-						resource: { buffer: g }
-					}]
-				}), v = /* @__PURE__ */ new Float32Array(24);
-				return c = () => {
-					if (i) return;
-					v[0] = e.width, v[1] = e.height, v[2] = r.mx, v[3] = r.my, v[4] = o, v[5] = +!n.dark, v[6] = $l(n.mode), v[7] = n.bpm;
-					let t = Xl.slice(-4);
-					for (let e = 0; e < Yl; e++) {
-						let n = 8 + e * 4, r = t[e];
-						r ? (v[n] = r.ux, v[n + 1] = r.uy, v[n + 2] = r.age, v[n + 3] = r.strength) : (v[n] = 0, v[n + 1] = 0, v[n + 2] = 9, v[n + 3] = 0);
-					}
-					s.queue.writeBuffer(g, 0, v);
-					let a = s.createCommandEncoder(), c = a.beginRenderPass({ colorAttachments: [{
-						view: f.getCurrentTexture().createView(),
-						loadOp: "clear",
-						storeOp: "store",
-						clearValue: n.dark ? {
-							r: .025,
-							g: .035,
-							b: .07,
-							a: 1
-						} : {
-							r: .968,
-							g: .98,
-							b: .994,
-							a: 1
+				}), d = e.getContext("webgpu");
+				if (d && !i) {
+					let a = t.createBuffer({
+						size: 96,
+						usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+					}), c = t.createBindGroup({
+						layout: u.getBindGroupLayout(0),
+						entries: [{
+							binding: 0,
+							resource: { buffer: a }
+						}]
+					}), f = /* @__PURE__ */ new Float32Array(24);
+					l = () => {
+						if (i) return;
+						f[0] = e.width, f[1] = e.height, f[2] = r.mx, f[3] = r.my, f[4] = o, f[5] = +!n.dark, f[6] = $l(n.mode), f[7] = n.bpm;
+						let s = Math.max(0, Xl.length - Yl);
+						for (let e = 0; e < Yl; e++) {
+							let t = 8 + e * 4, n = Xl[s + e];
+							n ? (f[t] = n.ux, f[t + 1] = n.uy, f[t + 2] = n.age, f[t + 3] = n.strength) : (f[t] = 0, f[t + 1] = 0, f[t + 2] = 9, f[t + 3] = 0);
 						}
-					}] });
-					c.setPipeline(h), c.setBindGroup(0, _), c.draw(3), c.end(), s.queue.submit([a.finish()]);
-				}, p(), window.addEventListener("resize", p), d(), {
-					renderer: "webgpu",
-					setOptions(e) {
-						Object.assign(n, e), c(), u() || d();
-					},
-					destroy() {
-						i = !0, cancelAnimationFrame(a), window.removeEventListener("pointermove", l), window.removeEventListener("resize", p);
-						try {
-							g.destroy();
-						} catch {}
-					}
-				};
+						t.queue.writeBuffer(a, 0, f);
+						let l = t.createCommandEncoder(), p = l.beginRenderPass({ colorAttachments: [{
+							view: d.getCurrentTexture().createView(),
+							loadOp: "clear",
+							storeOp: "store",
+							clearValue: n.dark ? {
+								r: .025,
+								g: .035,
+								b: .07,
+								a: 1
+							} : {
+								r: .968,
+								g: .98,
+								b: .994,
+								a: 1
+							}
+						}] });
+						p.setPipeline(u), p.setBindGroup(0, c), p.draw(3), p.end(), t.queue.submit([l.finish()]);
+					};
+					let p = h("webgpu", () => d.configure({
+						device: t,
+						format: s,
+						alphaMode: "opaque"
+					}), () => {
+						a.destroy(), d.unconfigure(), t.destroy();
+					});
+					return t.lost.then(() => p.destroy()), p;
+				}
+				t.destroy();
 			}
+		} catch {
+			t?.destroy();
 		}
-	} catch {}
-	let p = e.getContext("webgl2");
-	if (p && !i) {
+	}
+	let _ = e.getContext("webgl2");
+	if (_ && !i) {
 		let t = (e, t) => {
-			let n = p.createShader(e);
-			return p.shaderSource(n, t), p.compileShader(n), n;
-		}, s = p.createProgram();
-		p.attachShader(s, t(p.VERTEX_SHADER, tu)), p.attachShader(s, t(p.FRAGMENT_SHADER, nu)), p.linkProgram(s), p.useProgram(s);
-		let f = {
-			res: p.getUniformLocation(s, "uRes"),
-			mouse: p.getUniformLocation(s, "uMouse"),
-			time: p.getUniformLocation(s, "uTime"),
-			day: p.getUniformLocation(s, "uDay"),
-			mode: p.getUniformLocation(s, "uMode"),
-			bpm: p.getUniformLocation(s, "uBpm"),
-			ripples: p.getUniformLocation(s, "uRipples[0]")
-		}, m = /* @__PURE__ */ new Float32Array(16);
-		c = () => {
+			let n = _.createShader(e);
+			_.shaderSource(n, t), _.compileShader(n), _.attachShader(a, n), _.deleteShader(n);
+		}, a = _.createProgram();
+		t(_.VERTEX_SHADER, tu), t(_.FRAGMENT_SHADER, nu), _.linkProgram(a), _.useProgram(a);
+		let s = {
+			res: _.getUniformLocation(a, "uRes"),
+			mouse: _.getUniformLocation(a, "uMouse"),
+			time: _.getUniformLocation(a, "uTime"),
+			day: _.getUniformLocation(a, "uDay"),
+			mode: _.getUniformLocation(a, "uMode"),
+			bpm: _.getUniformLocation(a, "uBpm"),
+			ripples: _.getUniformLocation(a, "uRipples[0]")
+		}, c = /* @__PURE__ */ new Float32Array(16);
+		return l = () => {
 			if (i) return;
-			p.uniform2f(f.res, e.width, e.height), p.uniform2f(f.mouse, r.mx, r.my), p.uniform1f(f.time, o), p.uniform1f(f.day, +!n.dark), p.uniform1f(f.mode, $l(n.mode)), p.uniform1f(f.bpm, n.bpm);
-			let t = Xl.slice(-4);
+			_.uniform2f(s.res, e.width, e.height), _.uniform2f(s.mouse, r.mx, r.my), _.uniform1f(s.time, o), _.uniform1f(s.day, +!n.dark), _.uniform1f(s.mode, $l(n.mode)), _.uniform1f(s.bpm, n.bpm);
+			let t = Math.max(0, Xl.length - Yl);
 			for (let e = 0; e < Yl; e++) {
-				let n = t[e];
-				m[e * 4] = n ? n.ux : 0, m[e * 4 + 1] = n ? n.uy : 0, m[e * 4 + 2] = n ? n.age : 9, m[e * 4 + 3] = n ? n.strength : 0;
+				let n = Xl[t + e];
+				c[e * 4] = n ? n.ux : 0, c[e * 4 + 1] = n ? n.uy : 0, c[e * 4 + 2] = n ? n.age : 9, c[e * 4 + 3] = n ? n.strength : 0;
 			}
-			p.uniform4fv(f.ripples, m), p.drawArrays(p.TRIANGLES, 0, 3);
-		};
-		let h = () => {
-			let t = Math.min(window.devicePixelRatio || 1, 2);
-			e.width = Math.max(1, Math.floor(window.innerWidth * t)), e.height = Math.max(1, Math.floor(window.innerHeight * t)), p.viewport(0, 0, e.width, e.height), c();
-		};
-		return h(), window.addEventListener("resize", h), d(), {
-			renderer: "webgl2",
-			setOptions(e) {
-				Object.assign(n, e), c(), u() || d();
-			},
-			destroy() {
-				i = !0, cancelAnimationFrame(a), window.removeEventListener("pointermove", l), window.removeEventListener("resize", h);
-			}
-		};
+			_.uniform4fv(s.ripples, c), _.drawArrays(_.TRIANGLES, 0, 3);
+		}, h("webgl2", () => _.viewport(0, 0, e.width, e.height), () => {
+			_.useProgram(null), _.deleteProgram(a);
+		});
 	}
 	return {
 		renderer: "css",
 		setOptions() {},
-		destroy() {
-			i = !0, window.removeEventListener("pointermove", l);
-		}
+		destroy() {}
 	};
 }
 var iu = /*#__PURE__*/ ll({
@@ -5210,7 +5225,7 @@ var iu = /*#__PURE__*/ ll({
 	},
 	emits: ["renderer"],
 	setup(e, { emit: t }) {
-		let n = e, r = t, i = /* @__PURE__ */ I(null), a = null;
+		let n = e, r = t, i = /* @__PURE__ */ I(null), a = null, o = !1;
 		return Vn(() => [
 			n.dark,
 			n.quiet,
@@ -5222,13 +5237,11 @@ var iu = /*#__PURE__*/ ll({
 				mode: n
 			});
 		}), Sr(async () => {
-			i.value && (a = await ru(i.value, {
-				dark: n.dark,
-				quiet: n.quiet,
-				mode: n.mode
-			}), r("renderer", a.renderer));
+			if (!i.value) return;
+			let e = { ...n }, t = await ru(i.value, e);
+			o ? t.destroy() : (a = t, Object.keys(e).some((t) => e[t] !== n[t]) && a.setOptions(n), r("renderer", a.renderer));
 		}), Er(() => {
-			a?.destroy(), a = null;
+			o = !0, a?.destroy(), a = null;
 		}), (e, t) => (V(), H("canvas", {
 			ref_key: "canvas",
 			ref: i,
@@ -5236,7 +5249,7 @@ var iu = /*#__PURE__*/ ll({
 			"aria-hidden": "true"
 		}, null, 512));
 	}
-}, [["__scopeId", "data-v-4136b57a"]]);
+}, [["__scopeId", "data-v-c0c90236"]]);
 // src/motion.js
 function au() {
 	return typeof document < "u" && document.documentElement.classList.contains("still") ? !0 : typeof window < "u" && window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)").matches : !1;
@@ -5245,20 +5258,27 @@ function ou(e, t = 175, n = 520) {
 	let r = Math.max(0, Number(e) || 0);
 	return 1 / (1 + (r / t) ** 1.85) * Math.exp(-r / n);
 }
-function su(e = ".panel, .side, header.bar, dialog, .db-widget, .login-card, .glass-surface") {
+function su(e = ".panel, .db-widget") {
 	if (typeof window > "u") return () => {};
-	let t = 0, n = null, r = () => {
+	let t = 0, n = null, r = /* @__PURE__ */ new WeakSet(), i = () => {
 		if (t = 0, !n || au()) return;
-		let { clientX: r, clientY: i } = n, a = document.querySelectorAll(e);
-		for (let e of a) {
+		let { clientX: i, clientY: a } = n, o = [], s = document.querySelectorAll(e);
+		for (let e of s) {
 			let t = e.getBoundingClientRect();
-			t.width !== 0 && t.height !== 0 && (t.bottom < -120 || t.top > window.innerHeight + 120 || (e.style.setProperty("--mx", (r - t.left).toFixed(1) + "px"), e.style.setProperty("--my", (i - t.top).toFixed(1) + "px")));
+			t.width !== 0 && t.height !== 0 && (t.bottom < -120 || t.top > window.innerHeight + 120 || o.push({
+				el: e,
+				r: t
+			}));
 		}
-	}, i = (e) => {
-		n = e, t ||= requestAnimationFrame(r);
+		for (let { el: e, r: t } of o) if (i < t.left - 300 || i > t.right + 300 || a < t.top - 300 || a > t.bottom + 300) {
+			if (r.has(e)) continue;
+			r.add(e), e.style.setProperty("--mx", "-400px"), e.style.setProperty("--my", "-400px");
+		} else r.delete(e), e.style.setProperty("--mx", (i - t.left).toFixed(1) + "px"), e.style.setProperty("--my", (a - t.top).toFixed(1) + "px");
+	}, a = (e) => {
+		n = e, t ||= requestAnimationFrame(i);
 	};
-	return window.addEventListener("pointermove", i, { passive: !0 }), () => {
-		window.removeEventListener("pointermove", i), t && cancelAnimationFrame(t);
+	return window.addEventListener("pointermove", a, { passive: !0 }), () => {
+		window.removeEventListener("pointermove", a), t && cancelAnimationFrame(t);
 	};
 }
 function cu(e, t = 2.8) {
@@ -5266,7 +5286,13 @@ function cu(e, t = 2.8) {
 	let n = 0, r = 0, i = 0, a = 0, o = 0, s = 0, c = 0, l = 0, u = !1;
 	function d(t) {
 		let f = Math.min(.032, Math.max(.001, (t - l) / 1e3));
-		l = t, au() ? (e.style.transform = "", c = 0) : (i += (-190 * (n - o) - 17 * i) * f, a += (-190 * (r - s) - 17 * a) * f, n += i * f, r += a * f, !u && Math.abs(n) < .015 && Math.abs(r) < .015 && Math.abs(i) < .05 && Math.abs(a) < .05 ? (e.style.transform = "", c = 0) : (e.style.transform = `perspective(1050px) rotateX(${n.toFixed(2)}deg) rotateY(${r.toFixed(2)}deg) translateZ(0)`, c = requestAnimationFrame(d)));
+		if (l = t, au()) {
+			e.style.transform = "", c = 0;
+			return;
+		}
+		i += (-190 * (n - o) - 17 * i) * f, a += (-190 * (r - s) - 17 * a) * f, n += i * f, r += a * f;
+		let p = Math.abs(n - o) < .015 && Math.abs(r - s) < .015 && Math.abs(i) < .05 && Math.abs(a) < .05;
+		p && (n = o, r = s, i = a = 0), p && !u ? (e.style.transform = "", c = 0) : (e.style.transform = `perspective(1050px) rotateX(${n.toFixed(2)}deg) rotateY(${r.toFixed(2)}deg) translateZ(0)`, c = p ? 0 : requestAnimationFrame(d));
 	}
 	let f = (n) => {
 		if (au()) return;

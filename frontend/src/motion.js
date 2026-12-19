@@ -26,21 +26,38 @@ export function waterDistanceAttenuation(dist, radius = 175, decayLength = 520) 
  * Tracks pointer position on visible glass panels to drive subtle specular rim highlights.
  */
 export function startSpecularTracking(
-  selector = '.panel, .side, header.bar, dialog, .db-widget, .login-card, .glass-surface',
+  selector = '.panel, .db-widget',
 ) {
   if (typeof window === 'undefined') return () => {}
   let raf = 0
   let lastEvent = null
+  const outside = new WeakSet()
 
   const update = () => {
     raf = 0
     if (!lastEvent || isMotionReduced()) return
     const { clientX, clientY } = lastEvent
+    // Finish all geometry reads before changing inherited CSS variables.
+    const visible = []
     const els = document.querySelectorAll(selector)
     for (const el of els) {
       const r = el.getBoundingClientRect()
       if (r.width === 0 || r.height === 0) continue
       if (r.bottom < -120 || r.top > window.innerHeight + 120) continue
+      visible.push({ el, r })
+    }
+    for (const { el, r } of visible) {
+      // The widest rim fades to transparent before 300px. Clear it once
+      // when leaving that area, then avoid invalidating distant panels.
+      if (clientX < r.left - 300 || clientX > r.right + 300 ||
+          clientY < r.top - 300 || clientY > r.bottom + 300) {
+        if (outside.has(el)) continue
+        outside.add(el)
+        el.style.setProperty('--mx', '-400px')
+        el.style.setProperty('--my', '-400px')
+        continue
+      }
+      outside.delete(el)
       el.style.setProperty('--mx', (clientX - r.left).toFixed(1) + 'px')
       el.style.setProperty('--my', (clientY - r.top).toFixed(1) + 'px')
     }
@@ -89,13 +106,20 @@ export function attachSpringTilt(el, maxDeg = 2.8) {
     rx += vrx * dt
     ry += vry * dt
 
-    if (!active && Math.abs(rx) < 0.015 && Math.abs(ry) < 0.015 && Math.abs(vrx) < 0.05 && Math.abs(vry) < 0.05) {
+    const settled = Math.abs(rx - trx) < 0.015 && Math.abs(ry - try_) < 0.015
+      && Math.abs(vrx) < 0.05 && Math.abs(vry) < 0.05
+    if (settled) {
+      rx = trx
+      ry = try_
+      vrx = vry = 0
+    }
+    if (settled && !active) {
       el.style.transform = ''
       raf = 0
       return
     }
     el.style.transform = `perspective(1050px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateZ(0)`
-    raf = requestAnimationFrame(step)
+    raf = settled ? 0 : requestAnimationFrame(step)
   }
 
   const onMove = (e) => {

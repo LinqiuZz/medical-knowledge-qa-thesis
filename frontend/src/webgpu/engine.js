@@ -75,6 +75,8 @@ fn smin(a: f32, b: f32, k: f32) -> f32 {
   return mix(b, a, h) - k * h * (1.0 - h);
 }
 
+fn square(x: f32) -> f32 { return x * x; }
+
 fn clinicalField(p: vec2f, t: f32, day: f32) -> vec3f {
   // Serene medical porcelain + sky-cyan wash (Day) / calm obsidian sapphire (Night)
   let l1 = vec2f(-0.46 + sin(t * 0.14) * 0.08, 0.34 + cos(t * 0.12) * 0.05);
@@ -97,8 +99,8 @@ fn silkField(p: vec2f, t: f32, day: f32) -> vec3f {
   // Sculpted studio glass-silk ribbons for Spatial Knowledge Graph
   let s1 = sin(p.x * 1.75 + p.y * 0.90 + t * 0.18);
   let s2 = cos(p.x * 1.20 - p.y * 1.55 - t * 0.14);
-  let fold1 = exp(-pow((p.y + 0.16 * s1 - 0.10 * p.x) * 2.1, 2.0));
-  let fold2 = exp(-pow((p.y - 0.20 * s2 + 0.24 * p.x - 0.06) * 1.85, 2.0));
+  let fold1 = exp(-square((p.y + 0.16 * s1 - 0.10 * p.x) * 2.1));
+  let fold2 = exp(-square((p.y - 0.20 * s2 + 0.24 * p.x - 0.06) * 1.85));
   let sheen = pow(clamp(0.5 + 0.5 * sin(p.x * 2.4 - p.y * 1.8 + s1 * 1.2 + t * 0.12), 0.0, 1.0), 3.0);
 
   let dBg = vec3f(0.958, 0.974, 0.994);
@@ -116,7 +118,7 @@ fn silkField(p: vec2f, t: f32, day: f32) -> vec3f {
 fn biopulseField(p: vec2f, m: vec2f, t: f32, day: f32) -> vec3f {
   // SDF smooth-min liquid glass metaballs refracting a clean clinical telemetry field
   let bp = fract(t * (u.bpm / 60.0));
-  let beat = exp(-pow((bp - 0.15) * 10.0, 2.0));
+  let beat = exp(-square((bp - 0.15) * 10.0));
 
   let c1 = vec2f(sin(t * 0.34) * 0.48, cos(t * 0.29) * 0.25);
   let c2 = vec2f(cos(t * 0.26 + 1.5) * 0.58, sin(t * 0.31 + 0.7) * 0.28);
@@ -133,10 +135,10 @@ fn biopulseField(p: vec2f, m: vec2f, t: f32, day: f32) -> vec3f {
 
   // Subtle flowing cardiac wave ribbon
   let x = fract(p.x * 0.55 - t * (u.bpm / 125.0));
-  let wv = exp(-pow((x - 0.48) * 30.0, 2.0)) * 0.18
-         - exp(-pow((x - 0.52) * 34.0, 2.0)) * 0.07
-         + exp(-pow((x - 0.35) * 14.0, 2.0)) * 0.035
-         + exp(-pow((x - 0.67) * 11.0, 2.0)) * 0.055;
+  let wv = exp(-square((x - 0.48) * 30.0)) * 0.18
+         - exp(-square((x - 0.52) * 34.0)) * 0.07
+         + exp(-square((x - 0.35) * 14.0)) * 0.035
+         + exp(-square((x - 0.67) * 11.0)) * 0.055;
   let ecgGlow = exp(-abs(p.y + 0.06 - wv) * 36.0);
 
   var col = base;
@@ -153,6 +155,20 @@ fn fs_main(in: VSOut) -> @location(0) vec4f {
   let asp = u.res.x / max(1.0, u.res.y);
   let p0 = (in.uv - 0.5) * vec2f(asp, 1.0);
   let m = (u.mouse - 0.5) * vec2f(asp, 1.0);
+
+  // Packed ripples have no gaps. Without displacement all three channels
+  // sample the same point, so evaluate the field just once.
+  if (u.ripples[0].w == 0.0) {
+    var base = vec3f(0.0);
+    if (u.mode > 1.5) {
+      base = silkField(p0, u.time, u.dayMode);
+    } else if (u.mode > 0.5) {
+      base = biopulseField(p0, m, u.time, u.dayMode);
+    } else {
+      base = clinicalField(p0, u.time, u.dayMode);
+    }
+    return vec4f(clamp(base, vec3f(0.0), vec3f(1.0)), 1.0);
+  }
 
   // 4-source concentric water ripples with distance attenuation
   var waveDisp = vec2f(0.0, 0.0);
@@ -222,6 +238,8 @@ float smin(float a, float b, float k){
   float h = clamp(0.5 + 0.5*(b-a)/max(0.001,k), 0.0, 1.0);
   return mix(b, a, h) - k*h*(1.0-h);
 }
+float square(float x) { return x * x; }
+
 vec3 clinicalField(vec2 p, float t, float day){
   vec2 l1 = vec2(-0.46 + sin(t*0.14)*0.08, 0.34 + cos(t*0.12)*0.05);
   vec2 l2 = vec2(0.48 + cos(t*0.11)*0.09, -0.28 + sin(t*0.13)*0.06);
@@ -233,8 +251,8 @@ vec3 clinicalField(vec2 p, float t, float day){
 vec3 silkField(vec2 p, float t, float day){
   float s1 = sin(p.x*1.75 + p.y*0.90 + t*0.18);
   float s2 = cos(p.x*1.20 - p.y*1.55 - t*0.14);
-  float f1 = exp(-pow((p.y + 0.16*s1 - 0.10*p.x)*2.1, 2.0));
-  float f2 = exp(-pow((p.y - 0.20*s2 + 0.24*p.x - 0.06)*1.85, 2.0));
+  float f1 = exp(-square((p.y + 0.16*s1 - 0.10*p.x)*2.1));
+  float f2 = exp(-square((p.y - 0.20*s2 + 0.24*p.x - 0.06)*1.85));
   float sh = pow(clamp(0.5 + 0.5*sin(p.x*2.4 - p.y*1.8 + s1*1.2 + t*0.12), 0.0, 1.0), 3.0);
   vec3 dCol = mix(vec3(0.958,0.974,0.994), vec3(0.76,0.89,0.995), f1*0.48);
   dCol = mix(dCol, vec3(0.68,0.84,0.99), f2*0.26);
@@ -244,7 +262,7 @@ vec3 silkField(vec2 p, float t, float day){
 }
 vec3 biopulseField(vec2 p, vec2 m, float t, float day){
   float bp = fract(t*(uBpm/60.0));
-  float beat = exp(-pow((bp-0.15)*10.0, 2.0));
+  float beat = exp(-square((bp-0.15)*10.0));
   float d = length(p-m) - (0.16 + beat*0.018);
   d = smin(d, length(p - vec2(sin(t*0.34)*0.48, cos(t*0.29)*0.25)) - 0.21, 0.34);
   d = smin(d, length(p - vec2(cos(t*0.26+1.5)*0.58, sin(t*0.31+0.7)*0.28)) - 0.18, 0.34);
@@ -254,7 +272,7 @@ vec3 biopulseField(vec2 p, vec2 m, float t, float day){
   vec2 grid = abs(fract(p*7.0 - 0.5) - 0.5);
   col += mix(vec3(0.14,0.85,0.75), vec3(0.00,0.45,0.85), day) * smoothstep(0.028,0.0,min(grid.x,grid.y)) * mix(0.065,0.032,day);
   float x = fract(p.x*0.55 - t*(uBpm/125.0));
-  float wv = exp(-pow((x-0.48)*30.0,2.0))*0.18 - exp(-pow((x-0.52)*34.0,2.0))*0.07 + exp(-pow((x-0.35)*14.0,2.0))*0.035 + exp(-pow((x-0.67)*11.0,2.0))*0.055;
+  float wv = exp(-square((x-0.48)*30.0))*0.18 - exp(-square((x-0.52)*34.0))*0.07 + exp(-square((x-0.35)*14.0))*0.035 + exp(-square((x-0.67)*11.0))*0.055;
   col += mix(vec3(0.18,0.96,0.78), vec3(0.04,0.55,0.88), day) * exp(-abs(p.y+0.06-wv)*36.0) * mix(0.24,0.10,day);
   col += mix(vec3(0.35,0.90,0.92), vec3(0.85,0.95,1.0), day) * edge * mix(0.28,0.18,day);
   col += mix(vec3(0.05,0.14,0.24), vec3(-0.02,0.01,0.03), day) * inside * 0.35;
@@ -264,6 +282,14 @@ void main(){
   float asp = uRes.x / max(1.0, uRes.y);
   vec2 p0 = (vUv - 0.5)*vec2(asp, 1.0);
   vec2 m = (uMouse - 0.5)*vec2(asp, 1.0);
+  if (uRipples[0].w == 0.0) {
+    vec3 base;
+    if (uMode > 1.5) base = silkField(p0,uTime,uDay);
+    else if (uMode > 0.5) base = biopulseField(p0,m,uTime,uDay);
+    else base = clinicalField(p0,uTime,uDay);
+    fragColor = vec4(clamp(base, 0.0, 1.0), 1.0);
+    return;
+  }
   vec2 waveDisp = vec2(0.0); float specSum = 0.0;
   vec2 ld = normalize(vec2(-0.58, 0.81));
   for(int i=0;i<4;i++){
@@ -304,26 +330,94 @@ export async function mountLiquidShader(canvas, initialOpts = {}) {
   let rafId = 0
   let simTime = 0
   let lastNow = performance.now()
+  let nextDraw = 0
   let drawOnce = () => {}
 
   const onPointer = (e) => {
     pointer.tx = e.clientX / Math.max(1, window.innerWidth)
     pointer.ty = 1 - e.clientY / Math.max(1, window.innerHeight)
   }
-  window.addEventListener('pointermove', onPointer, { passive: true })
-
-  const reduced = () =>
-    opts.quiet || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+  const reduced = () => opts.quiet || motion?.matches
+  const hidden = () => typeof document !== 'undefined' && document.hidden
 
   function schedule() {
-    if (destroyed || rafId) return
+    if (destroyed || rafId || hidden() || reduced()) return
     lastNow = performance.now()
+    nextDraw = 0
     rafId = requestAnimationFrame(loop)
+  }
+
+  function start(renderer, configure, dispose) {
+    let configured = false
+    let resizeFrame = 0
+    function resize() {
+      resizeFrame = 0
+      if (destroyed || hidden()) return
+      const w = Math.max(1, window.innerWidth)
+      const h = Math.max(1, window.innerHeight)
+      // Only the decorative canvas is resolution-limited, never the UI or SVG.
+      const scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((1920 * 1080) / (w * h)))
+      const width = Math.max(1, Math.floor(w * scale))
+      const height = Math.max(1, Math.floor(h * scale))
+      if (configured && canvas.width === width && canvas.height === height) return
+      canvas.width = width
+      canvas.height = height
+      configure()
+      configured = true
+      drawOnce()
+      return true
+    }
+    function queueResize() {
+      if (!resizeFrame && !hidden() && !destroyed) resizeFrame = requestAnimationFrame(resize)
+    }
+    function sync() {
+      if (rafId) cancelAnimationFrame(rafId)
+      if (resizeFrame) cancelAnimationFrame(resizeFrame)
+      rafId = resizeFrame = 0
+      if (destroyed || hidden()) return
+      const redrawn = resize()
+      if (reduced() && !redrawn) drawOnce()
+      schedule()
+    }
+    resize()
+    window.addEventListener('pointermove', onPointer, { passive: true })
+    window.addEventListener('resize', queueResize)
+    motion?.addEventListener?.('change', sync)
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', sync)
+    schedule()
+
+    return {
+      renderer,
+      setOptions(next) {
+        Object.assign(opts, next)
+        sync()
+      },
+      destroy() {
+        if (destroyed) return
+        destroyed = true
+        if (rafId) cancelAnimationFrame(rafId)
+        if (resizeFrame) cancelAnimationFrame(resizeFrame)
+        window.removeEventListener('pointermove', onPointer)
+        window.removeEventListener('resize', queueResize)
+        motion?.removeEventListener?.('change', sync)
+        if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', sync)
+        dispose()
+      },
+    }
   }
 
   function loop(now) {
     rafId = 0
-    if (destroyed) return
+    if (destroyed || hidden()) return
+    // The background runs at most 60 times/s even on high-refresh displays.
+    // Carry the phase forward so 90/144 Hz panels don't fall back to 45/48.
+    if (now + 0.5 < nextDraw) {
+      rafId = requestAnimationFrame(loop)
+      return
+    }
+    const interval = 1000 / 60
+    nextDraw = (now - nextDraw >= interval ? now : nextDraw) + interval
     const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000))
     lastNow = now
     const isStill = reduced()
@@ -331,8 +425,9 @@ export async function mountLiquidShader(canvas, initialOpts = {}) {
       simTime += dt
       advanceRipples(dt)
     }
-    pointer.mx += (pointer.tx - pointer.mx) * 0.08
-    pointer.my += (pointer.ty - pointer.my) * 0.08
+    const easing = 1 - Math.pow(0.92, dt * 60)
+    pointer.mx += (pointer.tx - pointer.mx) * easing
+    pointer.my += (pointer.ty - pointer.my) * easing
     drawOnce()
     if (!isStill) {
       rafId = requestAnimationFrame(loop)
@@ -341,27 +436,22 @@ export async function mountLiquidShader(canvas, initialOpts = {}) {
 
   // 1. Try native WebGPU WGSL first
   if (typeof navigator !== 'undefined' && navigator.gpu) {
+    let device
     try {
       const adapter = await navigator.gpu.requestAdapter()
       if (adapter && !destroyed) {
-        const device = await adapter.requestDevice()
+        device = await adapter.requestDevice()
+        const format = navigator.gpu.getPreferredCanvasFormat()
+        const mod = device.createShaderModule({ code: WGSL_SOURCE })
+        // Compile before claiming the canvas so failure can still use WebGL2.
+        const pipe = await device.createRenderPipelineAsync({
+          layout: 'auto',
+          vertex: { module: mod, entryPoint: 'vs_main' },
+          fragment: { module: mod, entryPoint: 'fs_main', targets: [{ format }] },
+          primitive: { topology: 'triangle-list' },
+        })
         const ctx = canvas.getContext('webgpu')
         if (ctx && !destroyed) {
-          const format = navigator.gpu.getPreferredCanvasFormat()
-          const resize = () => {
-            const dpr = Math.min(window.devicePixelRatio || 1, 2)
-            canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr))
-            canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr))
-            ctx.configure({ device, format, alphaMode: 'opaque' })
-            drawOnce()
-          }
-          const mod = device.createShaderModule({ code: WGSL_SOURCE })
-          const pipe = device.createRenderPipeline({
-            layout: 'auto',
-            vertex: { module: mod, entryPoint: 'vs_main' },
-            fragment: { module: mod, entryPoint: 'fs_main', targets: [{ format }] },
-            primitive: { topology: 'triangle-list' },
-          })
           const uniformBuf = device.createBuffer({
             size: 96,
             usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -382,10 +472,10 @@ export async function mountLiquidShader(canvas, initialOpts = {}) {
             arr[5] = opts.dark ? 0 : 1
             arr[6] = modeToIndex(opts.mode)
             arr[7] = opts.bpm
-            const recent = ripples.slice(-MAX_RIPPLES)
+            const offset = Math.max(0, ripples.length - MAX_RIPPLES)
             for (let i = 0; i < MAX_RIPPLES; i++) {
               const b = 8 + i * 4
-              const r = recent[i]
+              const r = ripples[offset + i]
               if (r) {
                 arr[b] = r.ux
                 arr[b + 1] = r.uy
@@ -419,30 +509,22 @@ export async function mountLiquidShader(canvas, initialOpts = {}) {
             device.queue.submit([enc.finish()])
           }
 
-          resize()
-          window.addEventListener('resize', resize)
-          schedule()
-
-          return {
-            renderer: 'webgpu',
-            setOptions(next) {
-              Object.assign(opts, next)
-              drawOnce()
-              if (!reduced()) schedule()
+          const handle = start(
+            'webgpu',
+            () => ctx.configure({ device, format, alphaMode: 'opaque' }),
+            () => {
+              uniformBuf.destroy()
+              ctx.unconfigure()
+              device.destroy()
             },
-            destroy() {
-              destroyed = true
-              cancelAnimationFrame(rafId)
-              window.removeEventListener('pointermove', onPointer)
-              window.removeEventListener('resize', resize)
-              try {
-                uniformBuf.destroy()
-              } catch {}
-            },
-          }
+          )
+          device.lost.then(() => handle.destroy())
+          return handle
         }
+        device.destroy()
       }
     } catch {
+      device?.destroy()
       // Silent fallback to WebGL2
     }
   }
@@ -454,11 +536,12 @@ export async function mountLiquidShader(canvas, initialOpts = {}) {
       const sh = gl.createShader(type)
       gl.shaderSource(sh, src)
       gl.compileShader(sh)
-      return sh
+      gl.attachShader(prog, sh)
+      gl.deleteShader(sh)
     }
     const prog = gl.createProgram()
-    gl.attachShader(prog, compile(gl.VERTEX_SHADER, GLSL_VS))
-    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, GLSL_FS))
+    compile(gl.VERTEX_SHADER, GLSL_VS)
+    compile(gl.FRAGMENT_SHADER, GLSL_FS)
     gl.linkProgram(prog)
     gl.useProgram(prog)
 
@@ -481,9 +564,9 @@ export async function mountLiquidShader(canvas, initialOpts = {}) {
       gl.uniform1f(loc.day, opts.dark ? 0 : 1)
       gl.uniform1f(loc.mode, modeToIndex(opts.mode))
       gl.uniform1f(loc.bpm, opts.bpm)
-      const recent = ripples.slice(-MAX_RIPPLES)
+      const offset = Math.max(0, ripples.length - MAX_RIPPLES)
       for (let i = 0; i < MAX_RIPPLES; i++) {
-        const r = recent[i]
+        const r = ripples[offset + i]
         rFlat[i * 4] = r ? r.ux : 0
         rFlat[i * 4 + 1] = r ? r.uy : 0
         rFlat[i * 4 + 2] = r ? r.age : 9
@@ -493,40 +576,20 @@ export async function mountLiquidShader(canvas, initialOpts = {}) {
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     }
 
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr))
-      canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr))
-      gl.viewport(0, 0, canvas.width, canvas.height)
-      drawOnce()
-    }
-    resize()
-    window.addEventListener('resize', resize)
-    schedule()
-
-    return {
-      renderer: 'webgl2',
-      setOptions(next) {
-        Object.assign(opts, next)
-        drawOnce()
-        if (!reduced()) schedule()
+    return start(
+      'webgl2',
+      () => gl.viewport(0, 0, canvas.width, canvas.height),
+      () => {
+        gl.useProgram(null)
+        gl.deleteProgram(prog)
       },
-      destroy() {
-        destroyed = true
-        cancelAnimationFrame(rafId)
-        window.removeEventListener('pointermove', onPointer)
-        window.removeEventListener('resize', resize)
-      },
-    }
+    )
   }
 
   // 3. Pure CSS ambient fallback
   return {
     renderer: 'css',
     setOptions() {},
-    destroy() {
-      destroyed = true
-      window.removeEventListener('pointermove', onPointer)
-    },
+    destroy() {},
   }
 }

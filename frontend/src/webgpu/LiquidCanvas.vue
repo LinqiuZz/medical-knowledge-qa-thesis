@@ -10,6 +10,7 @@ const props = defineProps({
 const emit = defineEmits(['renderer'])
 const canvas = ref(null)
 let handle = null
+let disposed = false
 
 watch(
   () => [props.dark, props.quiet, props.mode],
@@ -20,15 +21,19 @@ watch(
 
 onMounted(async () => {
   if (!canvas.value) return
-  handle = await mountLiquidShader(canvas.value, {
-    dark: props.dark,
-    quiet: props.quiet,
-    mode: props.mode,
-  })
+  const initial = { ...props }
+  const mounted = await mountLiquidShader(canvas.value, initial)
+  if (disposed) {
+    mounted.destroy()
+    return
+  }
+  handle = mounted
+  if (Object.keys(initial).some(key => initial[key] !== props[key])) handle.setOptions(props)
   emit('renderer', handle.renderer)
 })
 
 onUnmounted(() => {
+  disposed = true
   handle?.destroy()
   handle = null
 })

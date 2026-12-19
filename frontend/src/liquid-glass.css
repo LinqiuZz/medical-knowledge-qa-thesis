@@ -3,6 +3,18 @@
    Inspired by Apple Liquid Glass HIG + 医引通 clinical clarity.
    ========================================================================== */
 
+/* Pointer coordinates belong to the glass rim, not the entire panel tree. */
+@property --mx {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 50%;
+}
+@property --my {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
 :root {
   --ink: #0f172a;
   --body: #334155;
@@ -28,12 +40,11 @@
   );
   --glass-border: rgba(255, 255, 255, 0.88);
   --glass-inset: inset 0 1px 0.5px rgba(255, 255, 255, 0.96), inset 0 -1px 1px rgba(148, 163, 184, 0.12);
-  --glass-rim: radial-gradient(
-    280px circle at var(--mx, 50%) var(--my, 0%),
+  --rim-radius: 280px;
+  --rim-stops:
     rgba(255, 255, 255, 0.96),
     rgba(0, 113, 227, 0.16) 36%,
-    transparent 70%
-  );
+    transparent 70%;
   --glass-blur: 24px;
 }
 
@@ -63,12 +74,11 @@
   );
   --glass-border: rgba(255, 255, 255, 0.16);
   --glass-inset: inset 0 1px 0.5px rgba(255, 255, 255, 0.24), inset 0 -1px 1px rgba(45, 245, 200, 0.1);
-  --glass-rim: radial-gradient(
-    300px circle at var(--mx, 50%) var(--my, 0%),
+  --rim-radius: 300px;
+  --rim-stops:
     rgba(45, 245, 200, 0.68),
     rgba(56, 152, 255, 0.28) 38%,
-    transparent 72%
-  );
+    transparent 72%;
 }
 
 html,
@@ -122,7 +132,9 @@ dialog {
   inset: 0;
   border-radius: inherit;
   padding: 1px;
-  background: var(--glass-rim);
+  --mx: inherit;
+  --my: inherit;
+  background: radial-gradient(var(--rim-radius) circle at var(--mx, 50%) var(--my, 0%), var(--rim-stops));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
