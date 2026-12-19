@@ -333,6 +333,7 @@ class Lease:
         # Window generations captured at reservation time.  A never-sent lease
         # that is cancelled after a window rollover must not refund usage in
         # the new window.
+        self._guest_refund = None
         self._identity_until: float = 0.0
         self._category_until: float = 0.0
         self._service_until: float = 0.0
@@ -635,13 +636,6 @@ class Governor:
             state.used = 0
 
     def _identity_window_locked(self, window_key: str) -> _WindowState:
-        if (
-            window_key not in self._identity_windows
-            and len(self._identity_windows) >= 8192
-        ):
-            # Bound memory: drop the oldest bucket when full.  Active
-            # leases keep their own window_key and release safely.
-            self._identity_windows.pop(next(iter(self._identity_windows)), None)
         return self._identity_windows.setdefault(window_key, _WindowState())
 
     @staticmethod
@@ -796,6 +790,22 @@ class Governor:
         while True:
             with self._lock:
                 now = self.clock()
+                if window_key not in self._identity_windows and len(self._identity_windows) >= 8192:
+                    # Active leases must retain their bucket across window rollover.
+                    expired = [
+                        key for key, state in self._identity_windows.items()
+                        if (state.until <= now or not state.used)
+                        and not self._identity_concurrency.get(key)
+                    ]
+                    if not expired:
+                        self._deny_locked(
+                            self._identity_quota_reason(kind), category=category,
+                            identity_kind=kind, identity_hash=digest,
+                            retry_after=min(w.until for w in self._identity_windows.values()) - now,
+                            scope="identity",
+                        )
+                    for key in expired:
+                        del self._identity_windows[key]
                 identity_state = self._identity_window_locked(window_key)
                 category_state = self._category_windows[category]
                 service_state = self._service_window
@@ -865,8 +875,9 @@ class Governor:
 
                 # The legacy per-IP guest window is consulted inside the same
                 # atomic decision so pre-send denials reserve nothing.
+                guest_refund = None
                 if kind == "guest" and category == "cloud":
-                    guest_delay = _take_legacy_guest_window()
+                    guest_delay, guest_refund = _take_legacy_guest_window()
                     if guest_delay:
                         self._deny_locked(
                             "guest_quota",
@@ -897,6 +908,7 @@ class Governor:
                     request_id=request_id,
                     limits=category_limits,
                 )
+                lease._guest_refund = guest_refund
                 lease._identity_until = identity_state.until
                 lease._category_until = category_state.until
                 lease._service_until = service_state.until
@@ -990,6 +1002,8 @@ class Governor:
     def _release_locked(self, lease: Lease) -> None:
         category = lease.category
         if not lease._started:
+            if lease._guest_refund is not None:
+                lease._guest_refund()
             # Nothing was sent: refresh windows first so an expired reservation
             # is neither refunded into a fresh window nor counted as refunded.
             now = self.clock()
@@ -1125,18 +1139,18 @@ def identity_from_budget(budget: Any) -> tuple[str | None, str] | None:
     return "guest", str(getattr(budget, "ip", "unknown"))
 
 
-def _take_legacy_guest_window() -> int:
+def _take_legacy_guest_window():
     try:
         from . import gateway
     except Exception:  # pragma: no cover - import cycle fallback
-        return 0
+        return 0, None
     scope = gateway.budget.get()
     if scope is None or getattr(scope, "authenticated", False):
-        return 0
+        return 0, None
     guests = getattr(scope, "guests", None)
     if guests is None:
-        return 0
-    return int(guests.take(scope.ip))
+        return 0, None
+    return guests.reserve(scope.ip)
 
 
 def _request_id() -> str | None:
@@ -1181,6 +1195,10 @@ def _resolve_identity(override: tuple[str, str] | None = None) -> tuple[str, str
         return "system", "unattached"
     identity = identity_from_budget(gateway.budget.get())
     if identity is None:
+        from .retrieval import experiment
+
+        if experiment.get() is not None:
+            return "experiment", "retrieval"
         return "system", "unattached"
     return identity
 

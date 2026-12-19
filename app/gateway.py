@@ -65,17 +65,30 @@ class Window:
         self.lock = threading.Lock()
 
     def take(self, key):
+        return self.reserve(key)[0]
+
+    def reserve(self, key):
+        """Return retry delay and a cancellation callback for this generation."""
         with self.lock:
             now = self.clock()
             while self.windows and next(iter(self.windows.values()))[0] <= now:
                 self.windows.popitem(last=False)
             if key not in self.windows and len(self.windows) >= 8192:
-                return 60
+                return 60, None
             end, count = self.windows.get(key, (now + 60, 0))
             if count >= self.limit:
-                return max(1, math.ceil(end - now))
+                return max(1, math.ceil(end - now)), None
             self.windows[key] = (end, count + 1)
-            return 0
+            return 0, lambda: self._refund(key, end)
+
+    def _refund(self, key, end):
+        with self.lock:
+            current = self.windows.get(key)
+            if current and current[0] == end and self.clock() < end:
+                if current[1] == 1:
+                    del self.windows[key]
+                else:
+                    self.windows[key] = (end, current[1] - 1)
 
 
 @dataclass

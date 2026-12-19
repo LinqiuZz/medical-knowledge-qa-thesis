@@ -1255,3 +1255,53 @@ def test_local_generation_quota_reaches_qa_transports(tmp_path, monkeypatch, gen
     assert events[-1]["detail"] == plain.json()["detail"]
     counts = usage_governance.report()["categories"]["local_generation"]["counts"]
     assert counts["denied"] == 3 and counts["attempts"] == 0
+
+
+def test_guest_unsent_refunds_only_its_legacy_window():
+    governor = usage_governance.Governor(make_config())
+    with budget(guest_limit=1):
+        scope = gateway.budget.get()
+        now = [0.0]
+        scope.guests.clock = lambda: now[0]
+        governor.admit().release()
+        pending = governor.admit()
+        now[0] = 61.0
+        use_once(governor)
+        pending.release()
+        with pytest.raises(QuotaExceeded):
+            use_once(governor)
+
+
+def test_full_identity_table_keeps_live_quota_until_expiry():
+    now = [10.0]
+    governor = usage_governance.Governor(
+        make_config(identities={"user": Limits(1, 10)}), clock=lambda: now[0]
+    )
+    use_once(governor, identity=("user", "first"))
+    for i in range(8191):
+        governor._identity_windows[str(i)] = usage_governance._WindowState(until=70, used=1)
+    with pytest.raises(QuotaExceeded):
+        use_once(governor, identity=("user", "new"))
+    with pytest.raises(QuotaExceeded):
+        use_once(governor, identity=("user", "first"))
+    now[0] = 71
+    use_once(governor, identity=("user", "new"))
+    assert len(governor._identity_windows) <= 8192
+
+
+def test_unbound_retrieval_experiment_uses_shared_experiment_quota():
+    from app.retrieval import experiment
+
+    governor = usage_governance.Governor(
+        make_config(identities={"experiment": Limits(1, 10)})
+    )
+    token = experiment.set(object())
+    try:
+        use_once(governor)
+        with pytest.raises(QuotaExceeded) as denied:
+            use_once(governor)
+        assert denied.value.reason == "experiment_quota"
+        with budget():
+            assert governor.identity_key()[0] == "guest"
+    finally:
+        experiment.reset(token)
