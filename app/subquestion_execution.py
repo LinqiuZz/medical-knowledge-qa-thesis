@@ -13,7 +13,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from . import chain, entity_roles, model_budget, qa, subquestion_result
+from . import chain, entity_roles, model_budget, qa, review_assembly, subquestion_result
 from .compound import QUESTION_WORD, context_for, needs_previous as _compound_needs_previous
 from .gateway import check_stage, stage_cancel
 from .graph import GraphUnavailable
@@ -216,7 +216,13 @@ def used_citations(parts):
 
 
 def attach_plan_trace(item, role_plan, planner):
-    """Attach main's per-subquestion role/plan identity to one result trace."""
+    """Attach main's per-subquestion role/plan identity to one result trace.
+
+    The #28 business contract is authoritative; the trace update below is the
+    optional diagnostic projection.  ``target_entities`` keeps the contract's
+    string shape and the review-shadow flag uses the single #20 entry point
+    (``review_assembly.shadow_enabled``) after #25.
+    """
     trace = item.setdefault("trace", {})
     contract = subquestion_result.get(item)
     if contract is not None:
@@ -233,9 +239,9 @@ def attach_plan_trace(item, role_plan, planner):
         trace.update(
             depends_on=role_plan["depends_on"], reference=role_plan["reference"]
         )
-    if qa.subquestion_review_shadow_enabled():
-        # Record only what the legacy planner already resolved.  The #11
-        # shadow view reads these fields; the answer path never does.
+    if review_assembly.shadow_enabled():
+        # Record only what the legacy planner already resolved.  The #11/#20
+        # review shadow reads these fields; the answer path never does.
         reference_failed = (
             contract.get("reference_failed")
             if contract is not None
@@ -278,7 +284,6 @@ def merge_part(parts, units, current, explicit, result, context_sources=None):
         "question": units[sub_id - 1],
         **result,
     }
-
 
 def initial_stage_limit(q_limit, used, unit_count, stage):
     """Conservative shared probe budget for one independent stage."""

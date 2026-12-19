@@ -43,6 +43,13 @@ limits come from ``HEARTQA_MODEL_MAX_ATTEMPTS`` and
 offline accounting.  :func:`reconcile` is the offline receipt check: it
 derives all six counters from the per-call events and rejects a snapshot
 whose aggregate counters or per-provider buckets disagree.
+
+Successful events with no reported usage carry ``usage_unknown: true`` and
+``snapshot()["usage_unknown"]`` counts them; missing usage is never inferred.
+A closed stream (``GeneratorExit``/cancellation) is one failed attempt named
+``cancelled`` and is not retried.  The API layer advances each streaming step
+inside :func:`ledger_scope` so one ledger spans answer plus ``lingshu.generate``
+even though Starlette copies the context for every threadpool ``next()``.
 """
 
 from __future__ import annotations
@@ -239,6 +246,10 @@ def classify_status(status: int, retry_after: float | None = None) -> Failure:
 
 def classify_exception(exc: BaseException) -> Failure:
     """Classify transport exceptions without reading their message text."""
+    if isinstance(exc, GeneratorExit) or type(exc).__name__ == "CancelledError":
+        # A consumer closed the stream or cancelled its task.  The request may
+        # already have been sent, so count the attempt but do not auto-retry.
+        return Failure("cancelled", "degrade")
     if isinstance(exc, httpx.HTTPStatusError):
         response = exc.response
         retry_after = None
@@ -529,6 +540,7 @@ class Ledger:
         usage: dict[str, int] | None = None,
         cost_cny: float | None = None,
         counts_logical: bool = True,
+        usage_unknown: bool | None = None,
     ) -> None:
         event: dict[str, Any] = {
             "seq": len(self._events) + 1,
@@ -550,6 +562,8 @@ class Ledger:
             event["usage"] = usage
         if outcome == "success":
             event["cost_cny"] = cost_cny  # None means the provider did not report it
+        if usage_unknown is not None:
+            event["usage_unknown"] = usage_unknown
         if not counts_logical:
             # A transport retry inside one logical call has several outcome events.
             event["counts_logical"] = False
@@ -749,6 +763,7 @@ class Ledger:
                 usage=view,
                 cost_cny=cost,
                 counts_logical=counts_logical,
+                usage_unknown=not view,
             )
             self._cache[admission.key] = copy.deepcopy(body)
 
@@ -806,6 +821,9 @@ class Ledger:
                 ),
                 "elapsed_ms": round((self.clock() - self.started_at) * 1000, 2),
                 "cache_entries": len(self._cache),
+                "usage_unknown": sum(
+                    1 for event in self._events if event.get("usage_unknown") is True
+                ),
                 "events": copy.deepcopy(self._events),
             }
 
@@ -937,4 +955,10 @@ def reconcile(snapshot: Mapping[str, Any]) -> dict[str, int]:
         raise ValueError("ledger receipt does not reconcile with providers")
     if stop_counts != (snapshot.get("stop_counts") or {}):
         raise ValueError("ledger receipt does not reconcile with stop_counts")
+    if "usage_unknown" in snapshot:
+        unknown = sum(
+            1 for event in events if event.get("usage_unknown") is True
+        )
+        if snapshot["usage_unknown"] != unknown:
+            raise ValueError("ledger receipt does not reconcile with usage_unknown")
     return dict(derived)

@@ -41,7 +41,7 @@ def blank(status: str | None = None) -> dict[str, Any]:
         "support_paths": [],
         "candidate_ids": [],
         "chain": False,
-        "chain_complete": False,
+        "chain_complete": None,
         "route_provider": None,
         "route_backup": None,
         "review_decision": None,
@@ -116,7 +116,11 @@ def route_fields(trace: Mapping[str, Any]) -> dict[str, Any]:
     review = trace.get("review") or {}
     return {
         "chain": bool(chain),
-        "chain_complete": bool(isinstance(chain, Mapping) and chain.get("complete")),
+        "chain_complete": (
+            chain.get("complete")
+            if isinstance(chain, Mapping)
+            else None
+        ),
         "route_provider": decision.get("provider") if isinstance(decision, Mapping) else None,
         "route_backup": decision.get("backup") if isinstance(decision, Mapping) else None,
         "review_decision": review.get("decision") if isinstance(review, Mapping) else None,
@@ -161,6 +165,15 @@ def legacy(part: Mapping[str, Any]) -> dict[str, Any]:
         support_paths=[dict(edge) for edge in trace.get("paths") or () if isinstance(edge, Mapping)],
         candidate_ids=_candidate_ids_from_trace(trace),
         **route_fields(trace),
+        excluded_entities=_ids(
+            [
+                mention.get("entity_id")
+                for mention in (trace.get("roles") or ())
+                if isinstance(mention, Mapping)
+                and mention.get("role") == "excluded"
+                and mention.get("entity_id") is not None
+            ]
+        ),
         gap=trace.get("gap"),
         selected=trace.get("selected"),
     )

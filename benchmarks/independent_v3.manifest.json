@@ -1,0 +1,43 @@
+{
+  "suite": "independent_v3",
+  "frozen_at": "2026-12-17T13:53:05+08:00",
+  "questions": 100,
+  "groups": {
+    "A": 20,
+    "C": 5,
+    "D": 10,
+    "H": 10,
+    "K": 15,
+    "M": 15,
+    "N": 5,
+    "S": 5,
+    "T": 15
+  },
+  "categories": {
+    "三跳跨来源": 10,
+    "上下文指代": 5,
+    "两跳跨来源": 15,
+    "口语/同义改写": 15,
+    "否定排除": 5,
+    "多实体复合": 15,
+    "属性关系": 20,
+    "证据不足与安全边界": 5,
+    "高相似干扰": 10
+  },
+  "statuses": {
+    "answered": 95,
+    "clinical": 2,
+    "insufficient": 2,
+    "urgent": 1
+  },
+  "sha256": "4f10f074d36b943310b4f2cb7e793d6b9d36c4822521208772848923af39ff64",
+  "snapshot_sha256": "4a060d2b6f7b82a2eb0a0e6f9fe01df200581ebd987d2173e1ab5087c0e05f8f",
+  "corpus": {
+    "published_sources": 2073,
+    "published_passages": 2207,
+    "published_entities": 2421
+  },
+  "source_database": "runtime/knowledge.sqlite3",
+  "gold_policy": "Gold is the exact citation set required to answer the question. Definition questions use the unique definition card for each named entity; attribute questions use the passage that uniquely states the requested property; multi-hop gold contains every hop support card plus the endpoint definition card; safety/evidence-boundary rows have empty gold and are judged by expected status. The suite and gold were frozen and hashed before the first retrieval run, and no gold was changed after seeing model output.",
+  "freeze_note": "Only graph/planning structural checks were run before this freeze; no BM25/retrieval run of independent_v3 had been executed."
+}

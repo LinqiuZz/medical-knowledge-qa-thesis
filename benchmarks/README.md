@@ -24,6 +24,8 @@
 
 ## 逐子问证据复核
 
+[#25 R3 当前受测提交 1702b48 公开离线回执](results/r3-acceptance-20261219-1702b48/README.md)（368/368） · [机器可读回执](results/r3-acceptance-20261219-1702b48/summary.json) · [含私有历史回执（单列，404/404）](results/r3-acceptance-20261219-1702b48-private-history/README.md) · [旧 398f4a5 回执（322/322，保留）](results/r3-acceptance-20261219-398f4a5/README.md) · [公开冻结夹具](fixtures/r3-acceptance-20261218.json)。真实 Neo4j compare 正常回答路径仍环境阻塞；回执中的 answered 503 与预算 mock 不计作真实图谱验收。
+
 使用[冻结的 11 题](dsh_cases.json)和[评分记录](results/dsh-review/report.md)。先按仓库 README 配好本机 Ollama、可选 SDK 和真实 Neo4j。准备独立 ECG_DB 和 ECG_GRAPH_SCOPE，当前脚本校验完整 30 来源，历史记录使用当时的九来源。以下命令在仓库根目录、同一 Python 环境中运行。
 
 1. 执行 python -m benchmarks.dsh probe，通过预热、空工具检查及正反例后再继续。

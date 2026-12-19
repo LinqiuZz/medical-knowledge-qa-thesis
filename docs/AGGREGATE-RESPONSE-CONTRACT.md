@@ -96,7 +96,21 @@
 保留 `contract_ok=True`，并用 `scoring_errors`、`scoring_failed_fields` 给出字段，
 不再在评分里抛 `KeyError`。
 
-### 留给 #25 集成：候选分支 `benchmarks/r3_acceptance.py`
+### 已接入：#25 集成分支 `benchmarks/r3_acceptance.py::validate_paired`
+
+本集成分支 `codex/conv25-plus26-20261218` 已在 `validate_paired` 的逐 case 循环接入
+与 `benchmarks.dsh` 同一个 `validate`：每个 case 的 `plain`/`stream` ×
+`baseline`/`candidate_off`/`candidate_on` 共 6 条，外加 `workflow` 的
+`candidate_off`/`candidate_on` 共 2 条，5 个 fixture case 新增 40 条
+`*:aggregate_contract` check；原 check 与 `formal_view` 比较不变。
+
+> 最终集成修复补充：`formal_view` 默认保留 #28 additive `contract`（单问顶层/每个
+> `subanswers[i]`），只有 `baseline==off` 用 `legacy_formal_view`（`include_contract=False`）
+> 比对旧版正式视图；candidate 的 contract 存在性、status 一致性与 off==on 相等另有
+> 显式 check（5 个 case 新增 30 条 `*:contract_present` 与 15 条 `*:contract_off==on`）。
+> 详见 [R3-ACCEPTANCE-20261218.md](R3-ACCEPTANCE-20261218.md) 文末补充。
+
+以下为候选分支的接入说明（代码形状即已接入内容）：
 
 候选 a113218 的 `candidate_phase`（约 343 行）把 `plain` / `stream`（SSE 最后
 `result`）/ `workflow` 的响应收进 `phases`，`validate_paired`（约 561 行）目前只比
@@ -126,6 +140,10 @@ SSE 必须使用最终 `result` 对象；`plain` 与 `stream` 都调用同一个
 额外检查会让 5 个既有 fixture case × 路径 × 阶段的 `checks` 增加布尔项；不改
 fixture、旧回执或旧成绩文件。
 
+`tests/test_r3_acceptance.py` 用合成 phases 验证上述 8 条 check 的生成位置，并验证
+deepcopy 后清空顶层 `claims`、或给 `answer` 追加一行，会让对应 `aggregate_contract`
+check fail。
+
 ### #2 holdout 合并注意事项（#25）
 
 `origin/feat/dsh-holdout-eval` 的 `holdout_acceptable` 会仅凭
@@ -149,4 +167,6 @@ fixture、旧回执或旧成绩文件。
   单问安全响应、畸形输入、版本与独立性）。
 - 真实响应：`tests/test_dsh.py` 的 S4 原始与 8 种响应副本变异、M1 部分回答、
   B1/B2 正常拒答、#2 的 HM1 字面题、`summary_ok` 门禁。
+- 配对验收：`tests/test_r3_acceptance.py` 的 8 条聚合契约 check 与响应副本变异
+  （清空顶层 claims / 追加正文行）。
 - 测试只对 `/api/qa` 返回的 `deepcopy` 做变异，不改冻结题集或旧成绩。
