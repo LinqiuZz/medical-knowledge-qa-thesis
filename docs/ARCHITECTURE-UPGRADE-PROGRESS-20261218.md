@@ -1,5 +1,7 @@
 # 架构升级九票交付记录（2026-12-20 更新）
 
+> 推送后记（2026-12-20）：本页 §1 ～ 修复阶段快照中的“未 push / 无新远端 CI”均指写作当时；该修复分支随后已由 lead 快进推送，当前 head、CI 与合并状态以 GitHub PR #31 页面及仓库 Actions 记录为准。
+
 Round 9 首测按首次发布版本归档（`efce199` 恢复了被后续轮次误写的首测文件，并把 Round 13–31 的维护记录单列到 [#14 交付摘要维护记录](../benchmarks/results/architecture-ablation-delivery-round31-20261218/report.md)；该交付摘要仍停在 Round 31 封签值 `c5d46d5b…`，未重新封签 Round 32–34 的文字/计数）。下文各轮保留当时的提交和回执。
 
 R2 基线已经通过 [PR #22](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/22) 合入 `main`（squash 提交 `e406126`）。下表记录 `e406126` 之上、提交到 [PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级状态（架构代码 `bd7412a`，独立审查后的修复 `7fc4c93`、混合排除严格性修正 `0ebc70a`、合同回归补充 `0ff5adf`、#12 召回账本修正 `16eb6bc`、#12 fusion 贡献 ids 与最终顺序修正 `81f668d`、#12 本地快照图谱四臂补齐 `ab3b9d9`）；默认策略没有切换，新契约/资格/复核/校准/消融均保持独立、shadow 或 opt-in 路径。逐票审计报告与未公开复现材料只留在本机 `runtime/`，不提交。R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)。
