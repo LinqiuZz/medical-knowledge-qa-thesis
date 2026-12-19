@@ -219,3 +219,30 @@ class KnowledgeGraph:
             ).data()
 
         return self.run(read)
+
+
+def revision_sync_status(graph) -> str:
+    """Classify whether ``graph`` can verify materialized revision IDs.
+
+    ``supported`` means ``synced_revisions`` can be queried, either through a
+    custom adapter method or a configured :class:`KnowledgeGraph` driver;
+    ``not_configured`` is the default implementation without a driver, and
+    ``unsupported`` is an adapter that does not expose the capability."""
+    if not hasattr(graph, "synced_revisions"):
+        return "unsupported"
+    is_default = (
+        getattr(type(graph), "synced_revisions", None)
+        is KnowledgeGraph.synced_revisions
+        and "synced_revisions" not in getattr(graph, "__dict__", {})
+    )
+    if not is_default:
+        return "supported"
+    driver = getattr(graph, "driver", None)
+    if driver is None:
+        return "not_configured"
+    return "supported" if hasattr(driver, "session") else "unsupported"
+
+
+def can_verify_revisions(graph) -> bool:
+    """Single capability predicate for publication, jobs and availability."""
+    return revision_sync_status(graph) == "supported"

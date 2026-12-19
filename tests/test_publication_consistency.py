@@ -7,10 +7,13 @@ local mode, real-path concurrent readers & writers, shared-entity single-source
 withdrawal across QA/Wiki/Explore/Graph/Evidence/Relation trace, mock-driver
 KnowledgeGraph.synced_revisions (including empty-set outage), SimpleNamespace
 graph adapter compatibility, and an opt-in ECG_TEST_BOLT live Neo4j case.
+Structured batch-outcome audit, the single graph revision-capability predicate,
+and the shared single-revision publish/rollback transition are covered too.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import threading
@@ -186,7 +189,9 @@ def _contract_payload(item: Article) -> dict:
     }
 
 
-def _register_and_approve(item: Article, reviewer: str = "editor") -> str:
+def _register_and_approve(
+    item: Article, reviewer: str = "editor", *, approve: bool = True
+) -> str:
     digest = source_contract.article_digest(item)
     decl = source_contract.make_declaration(
         item,
@@ -207,8 +212,13 @@ def _register_and_approve(item: Article, reviewer: str = "editor") -> str:
     )
     with store.database(True) as db:
         source_contract.register(db, decl)
-        source_contract.approve(db, item.source, digest, reviewer, "核对通过")
+        if approve:
+            source_contract.approve(db, item.source, digest, reviewer, "核对通过")
     return digest
+
+
+def _register_pending(item: Article) -> str:
+    return _register_and_approve(item, approve=False)
 
 
 def _seed_fake_graph() -> FakeGraph:
@@ -2036,3 +2046,326 @@ def test_vector_build_purges_old_dimension_rows_on_dimension_switch(kb, monkeypa
     hits, meta = vector_index.search("P波是什么？", cards, 5)
     assert meta["status"] == "ready"
     assert len(hits) > 0
+
+def test_mixed_batch_audit_records_created_skipped_and_rejected_outcomes(kb):
+    ok = _article("audit_mix_ok", "amok", "v1")
+    bad = _article("audit_mix_bad", "ambad", "v1")
+    pending = _article("audit_mix_pend", "ampd", "v1")
+    skipped = _article("audit_mix_skip", "amsk", "v1")
+    _register_and_approve(ok)
+    _register_pending(pending)
+    _register_and_approve(skipped)
+    graph = _seed_fake_graph()
+    first = publication.publish_batch([skipped], "editor", graph)
+    assert len(first["created"]) == 1
+
+    with store.database() as db:
+        start = db.execute("SELECT coalesce(max(id),0) FROM audit").fetchone()[0]
+    mixed = publication.publish_batch([ok, bad, pending, skipped], "editor", graph)
+    assert len(mixed["created"]) == 1
+    assert mixed["skipped"] == {"audit_mix_skip": "already_published"}
+    assert mixed["rejected"] == {
+        "audit_mix_bad": ["unregistered_contract"],
+        "audit_mix_pend": ["unreviewed"],
+    }
+
+    with store.database() as db:
+        rows = [
+            dict(r)
+            for r in db.execute(
+                "SELECT action,target FROM audit WHERE id>? "
+                "AND action LIKE 'batch_publish%' ORDER BY id",
+                (start,),
+            )
+        ]
+    assert [r["action"] for r in rows] == ["batch_publish"]
+    recorded = json.loads(rows[0]["target"])
+    assert recorded == {
+        "batch_id": mixed["batch_id"],
+        "created": mixed["created"],
+        "skipped": mixed["skipped"],
+        "rejected": mixed["rejected"],
+        "publication_before": mixed["publication_before"],
+        "publication": mixed["publication"],
+    }
+    assert recorded["batch_id"]
+    assert recorded["publication"] != recorded["publication_before"]
+    # Rejected/skipped sources and reasons stay reconstructable after the request.
+    assert "audit_mix_bad" in rows[0]["target"]
+    assert "unregistered_contract" in rows[0]["target"]
+    assert "audit_mix_pend" in rows[0]["target"]
+    assert "unreviewed" in rows[0]["target"]
+    assert "audit_mix_skip" in rows[0]["target"]
+    assert "already_published" in rows[0]["target"]
+
+
+def test_all_rejected_batch_audit_is_structured_and_untruncated(kb):
+    items = [
+        _article(("audit_rej_" + ch * 48)[:64], "rj" + str(i), "v1")
+        for i, ch in enumerate("abcd")
+    ]
+    graph = _seed_fake_graph()
+    with store.database() as db:
+        before = source_contract.publication_digest(db)
+        start = db.execute("SELECT coalesce(max(id),0) FROM audit").fetchone()[0]
+    out = publication.publish_batch(items, "editor", graph)
+    assert out["batch_id"] is None
+    assert out["created"] == []
+    assert out["skipped"] == {}
+    assert out["rejected"] == {
+        item.source: ["unregistered_contract"] for item in items
+    }
+    assert out["publication_before"] == out["publication"] == before
+    assert graph.sync_calls == []
+
+    with store.database() as db:
+        rows = [
+            dict(r)
+            for r in db.execute(
+                "SELECT action,target FROM audit WHERE id>? "
+                "AND action LIKE 'batch_publish%' ORDER BY id",
+                (start,),
+            )
+        ]
+    assert [r["action"] for r in rows] == ["batch_publish_rejected"]
+    target = rows[0]["target"]
+    assert len(target) > 240  # the old summary was truncated at 240 characters
+    recorded = json.loads(target)
+    assert recorded == {
+        "batch_id": None,
+        "created": [],
+        "skipped": {},
+        "rejected": out["rejected"],
+        "publication_before": before,
+        "publication": before,
+    }
+    assert all(item.source in target for item in items)
+
+
+def test_skip_only_replay_audit_records_outcomes_without_state_change(kb):
+    item = _article("audit_skip_only", "aso", "v1")
+    _register_and_approve(item)
+    graph = _seed_fake_graph()
+    first = publication.publish_batch([item], "editor", graph)
+    assert len(first["created"]) == 1
+    with store.database() as db:
+        before = source_contract.publication_digest(db)
+        start = db.execute("SELECT coalesce(max(id),0) FROM audit").fetchone()[0]
+
+    replay = publication.publish_batch([item], "editor", graph)
+    assert replay["batch_id"] is None
+    assert replay["created"] == []
+    assert replay["skipped"] == {"audit_skip_only": "already_published"}
+    assert replay["rejected"] == {}
+    assert replay["publication_before"] == replay["publication"] == before
+    with store.database() as db:
+        rows = [
+            dict(r)
+            for r in db.execute(
+                "SELECT action,target FROM audit WHERE id>? "
+                "AND action LIKE 'batch_publish%' ORDER BY id",
+                (start,),
+            )
+        ]
+    assert [r["action"] for r in rows] == ["batch_publish_skipped"]
+    assert json.loads(rows[0]["target"]) == {
+        "batch_id": None,
+        "created": [],
+        "skipped": replay["skipped"],
+        "rejected": {},
+        "publication_before": before,
+        "publication": before,
+    }
+
+
+def test_graph_revision_capability_is_one_shared_predicate(kb):
+    from app import graph as graph_module
+    from app import jobs
+
+    # One public capability heuristic lives beside the graph protocol; the
+    # former private publication helper must not survive as a second copy.
+    assert not hasattr(publication, "_can_verify_graph_revisions")
+    assert hasattr(graph_module, "revision_sync_status")
+    assert hasattr(graph_module, "can_verify_revisions")
+    assert graph_module.revision_sync_status(None) == "unsupported"
+    assert graph_module.can_verify_revisions(None) is False
+    assert graph_module.revision_sync_status(object()) == "unsupported"
+    assert graph_module.can_verify_revisions(object()) is False
+
+    unconfigured = KnowledgeGraph()
+    assert graph_module.revision_sync_status(unconfigured) == "not_configured"
+    assert graph_module.can_verify_revisions(unconfigured) is False
+    with store.database() as db:
+        avail = source_contract.index_availability(db, unconfigured)["neo4j"]
+    assert avail["state"] == "unavailable"
+    assert avail["reason"] == "not_configured"
+    with pytest.raises(GraphUnavailable, match="Neo4j 未配置"):
+        jobs.synchronize(unconfigured)
+
+    class DriverWithSession:
+        def session(self, database=None):
+            raise AssertionError("the capability predicate must not open a session")
+
+    configured = KnowledgeGraph()
+    configured.driver = DriverWithSession()
+    assert graph_module.revision_sync_status(configured) == "supported"
+    assert graph_module.can_verify_revisions(configured) is True
+
+    broken = KnowledgeGraph()
+    broken.driver = object()
+    assert graph_module.revision_sync_status(broken) == "unsupported"
+    assert graph_module.can_verify_revisions(broken) is False
+
+    class OverrideGraph(KnowledgeGraph):
+        def __init__(self):
+            self.driver = None
+
+        def synced_revisions(self, revisions):
+            return set(revisions)
+
+    override = OverrideGraph()
+    assert graph_module.revision_sync_status(override) == "supported"
+    assert graph_module.can_verify_revisions(override) is True
+
+    instance_override = SimpleNamespace(
+        driver=None, synced_revisions=lambda revisions: set(revisions)
+    )
+    assert graph_module.revision_sync_status(instance_override) == "supported"
+    assert graph_module.can_verify_revisions(instance_override) is True
+
+    legacy = SimpleNamespace(
+        driver=object(),
+        sync=lambda batch: None,
+        retrieve=lambda anchors, revisions, limit: [],
+    )
+    assert graph_module.revision_sync_status(legacy) == "unsupported"
+    assert graph_module.can_verify_revisions(legacy) is False
+    with store.database() as db:
+        fallback = source_contract.index_availability(db, legacy)["neo4j"]
+    assert fallback["state"] == "ready"
+    assert fallback["synced"] == fallback["expected"]
+
+
+def test_graph_capability_consumers_agree_on_missing_revisions(kb):
+    from app import jobs
+
+    item = _article("cap_consume", "cc", "v1")
+    _register_and_approve(item)
+    graph = _seed_fake_graph()
+    published_out = publication.publish_batch([item], "editor", graph)
+    assert len(published_out["created"]) == 1
+    rid1 = published_out["created"][0]
+
+    class PartialGraph(FakeGraph):
+        """Report every requested revision except the last one as materialized."""
+
+        def synced_revisions(self, revisions):
+            ordered = sorted(str(r) for r in revisions)
+            return set(ordered[:-1])
+
+    partial = PartialGraph()
+    with store.database() as db:
+        active_ids = set(store.published(db))
+        avail = source_contract.index_availability(db, partial)["neo4j"]
+    expected_missing = sorted(active_ids - set(sorted(active_ids)[:-1]))
+    assert expected_missing
+    assert avail["state"] == "stale"
+    assert avail["reason"] == "missing_revisions"
+    assert avail["expected"] == len(active_ids)
+    assert avail["synced"] == len(active_ids) - len(expected_missing)
+    assert avail["missing"] == expected_missing
+
+    # jobs.synchronize consumes the same predicate and fails closed.
+    with pytest.raises(GraphUnavailable, match="缺少目标资料版本"):
+        jobs.synchronize(partial)
+
+    # publish_batch (via _stage_graph) consumes the same predicate before SQLite switch.
+    v2 = _article("cap_consume", "cc", "v2")
+    _register_and_approve(v2)
+    with pytest.raises(GraphUnavailable, match="缺少目标资料版本"):
+        publication.publish_batch([v2], "editor", partial)
+    with store.database() as db:
+        assert store.active(db, "cap_consume") == rid1
+        states = [
+            r["state"]
+            for r in db.execute(
+                "SELECT state FROM revision WHERE source='cap_consume'"
+            )
+        ]
+    assert states == ["published"]
+
+
+def test_single_publish_and_rollback_share_transition_helper_and_recheck_heads(
+    kb, monkeypatch
+):
+    graph = _seed_fake_graph()
+    seen: list[str] = []
+    original = publication._single_transition
+
+    def traced(*args, **kwargs):
+        seen.append(kwargs["conflict_detail"])
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(publication, "_single_transition", traced)
+
+    v1 = _article("single_tr", "st", "v1")
+    v2 = _article("single_tr", "st", "v2")
+    v3 = _article("single_tr", "st", "v3")
+    with store.database(True) as db:
+        rid1 = store.create(db, v1, None, "editor")
+    assert publication.publish(rid1, "editor", graph) is True
+    assert publication.publish(rid1, "editor", graph) is False
+    with store.database(True) as db:
+        rid2 = store.create(db, v2, rid1, "editor")
+    assert publication.publish(rid2, "editor", graph) is True
+    assert publication.rollback(rid1, "editor", graph) is True
+    assert publication.rollback(rid1, "editor", graph) is False
+    assert seen == [
+        "发布内容或知识库已变化，请刷新后重试",
+        "发布内容或知识库已变化，请刷新后重试",
+        "发布内容或知识库已变化，请刷新后重试",
+        "知识库已变化，请刷新后重试",
+        "知识库已变化，请刷新后重试",
+    ]
+
+    other = _article("single_tr_other", "sto", "v1")
+    with store.database(True) as db:
+        rid3 = store.create(db, v3, rid1, "editor")
+        other_rid = store.create(db, other, None, "editor")
+    original_sync = graph.sync
+
+    def publish_other_during_sync(batch):
+        original_sync(batch)
+        with store.database(True) as db:
+            store.publish(db, other_rid, "editor")
+
+    monkeypatch.setattr(graph, "sync", publish_other_during_sync)
+    with pytest.raises(HTTPException) as exc:
+        publication.publish(rid3, "editor", graph)
+    assert exc.value.status_code == 409
+    with store.database() as db:
+        assert store.active(db, "single_tr") == rid1
+        assert store.info(db, rid3)["state"] == "draft"
+        assert store.active(db, "single_tr_other") == other_rid
+
+    other2 = _article("single_tr_other2", "sto2", "v1")
+    with store.database(True) as db:
+        other2_rid = store.create(db, other2, None, "editor")
+
+    def publish_other2_during_sync(batch):
+        original_sync(batch)
+        with store.database(True) as db:
+            store.publish(db, other2_rid, "editor")
+
+    monkeypatch.setattr(graph, "sync", publish_other2_during_sync)
+    with pytest.raises(HTTPException) as exc:
+        publication.rollback(rid2, "editor", graph)
+    assert exc.value.status_code == 409
+    with store.database() as db:
+        assert store.active(db, "single_tr") == rid1
+        assert store.info(db, rid2)["state"] == "superseded"
+        assert store.active(db, "single_tr_other2") == other2_rid
+    assert seen[-2:] == [
+        "发布内容或知识库已变化，请刷新后重试",
+        "知识库已变化，请刷新后重试",
+    ]

@@ -4,35 +4,25 @@ Every state transition (single publish, batch contract import, withdraw and
 rollback) shares the same process mutex, pre-change SQLite backup and optimistic
 head verification. Publishing and rollback stage graph projections before the
 SQLite switch. Withdrawal only removes visibility through active revision IDs.
-Vector refresh runs separately after a successful change.
+Vector refresh runs separately after a successful change. Batch audit entries
+are structured JSON with the batch id, created revisions, skipped/rejected
+outcomes and the publication digests before and after the switch.
 """
 
+import json
 from threading import Lock
 from uuid import uuid4
 
 from fastapi import HTTPException
 
 from . import backup, embeddings, source_contract, store
-from .graph import GraphUnavailable, KnowledgeGraph
+from .graph import GraphUnavailable, can_verify_revisions
 
 _changes = Lock()
 
 
 def _heads(db):
     return {r[0] for r in db.execute("SELECT id FROM revision WHERE state='published'")}
-
-
-def _can_verify_graph_revisions(graph) -> bool:
-    if not hasattr(graph, "synced_revisions"):
-        return False
-    is_default = (
-        getattr(type(graph), "synced_revisions", None)
-        is KnowledgeGraph.synced_revisions
-        and "synced_revisions" not in getattr(graph, "__dict__", {})
-    )
-    if not is_default:
-        return True
-    return hasattr(getattr(graph, "driver", None), "session")
 
 
 def _stage_graph(graph, staged, *, expected_active=None):
@@ -47,17 +37,40 @@ def _stage_graph(graph, staged, *, expected_active=None):
         return
     to_sync = dict(staged)
     target_ids = list(expected_active) if expected_active else list(staged)
-    if _can_verify_graph_revisions(graph) and expected_active:
+    if can_verify_revisions(graph) and expected_active:
         already = set(graph.synced_revisions(target_ids))
         for rid, article in expected_active.items():
             if rid not in already:
                 to_sync[rid] = article
     graph.sync(to_sync)
-    if _can_verify_graph_revisions(graph):
+    if can_verify_revisions(graph):
         synced = set(graph.synced_revisions(target_ids))
         missing = sorted(set(target_ids) - synced)
         if missing:
             raise GraphUnavailable("图谱同步后缺少目标资料版本：" + ",".join(missing))
+
+
+def _batch_outcome(
+    *, batch_id, created, skipped, rejected, publication_before, publication
+):
+    """Structured, untruncated batch result persisted to the audit trail."""
+    return {
+        "batch_id": batch_id,
+        "created": list(created),
+        "skipped": dict(skipped),
+        "rejected": {source: list(reasons) for source, reasons in rejected.items()},
+        "publication_before": publication_before,
+        "publication": publication,
+    }
+
+
+def _log_batch_outcome(db, actor, action, outcome):
+    store.log(
+        db,
+        actor,
+        action,
+        json.dumps(outcome, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+    )
 
 
 def trigger_refresh(jobs, actor="system") -> str:
@@ -76,7 +89,13 @@ def trigger_refresh(jobs, actor="system") -> str:
     return "queued" if embeddings.enabled() else "disabled"
 
 
-def publish(rid, actor, graph):
+def _single_transition(rid, actor, graph, *, prepare, commit, conflict_detail):
+    """Shared publish/rollback orchestration.
+
+    ``prepare(db, rid, retained)`` validates the read-only pre-state and returns
+    ``(article, seed_catalogue)``; ``commit(db, rid, actor, seed_catalogue)``
+    performs the state switch after the write-transaction recheck.
+    """
     with _changes:
         with store.database() as db:
             row = store.info(db, rid)
@@ -84,8 +103,7 @@ def publish(rid, actor, graph):
                 return False
             articles = store.published(db)
             retained = {k: a for k, a in articles.items() if a.source != row["source"]}
-            others = store.catalogue(retained)
-            _, _, article = store.validate_publication(db, rid, others)
+            article, seed_catalogue = prepare(db, rid, retained)
             expected_active = {**retained, rid: article}
         backup.snapshot()
         _stage_graph(graph, {rid: article}, expected_active=expected_active)
@@ -96,9 +114,30 @@ def publish(rid, actor, graph):
             if current["state"] == "published":
                 return False
             if _heads(db) != articles.keys() or current["article"] != row["article"]:
-                raise HTTPException(409, "发布内容或知识库已变化，请刷新后重试")
-            store.publish(db, rid, actor, _seed_catalogue=others)
+                raise HTTPException(409, conflict_detail)
+            commit(db, rid, actor, seed_catalogue)
         return True
+
+
+def _prepare_publication(db, rid, retained):
+    others = store.catalogue(retained)
+    _, _, article = store.validate_publication(db, rid, others)
+    return article, others
+
+
+def _commit_publication(db, rid, actor, seed_catalogue):
+    store.publish(db, rid, actor, _seed_catalogue=seed_catalogue)
+
+
+def publish(rid, actor, graph):
+    return _single_transition(
+        rid,
+        actor,
+        graph,
+        prepare=_prepare_publication,
+        commit=_commit_publication,
+        conflict_detail="发布内容或知识库已变化，请刷新后重试",
+    )
 
 
 def publish_batch(articles, actor, graph, *, jobs=None):
@@ -123,13 +162,22 @@ def publish_batch(articles, actor, graph, *, jobs=None):
                 }
                 expected_active = {**retained, **staged_articles}
         if not plan.accepted:
-            if plan.rejected:
+            if plan.rejected or plan.skipped:
+                action = (
+                    "batch_publish_rejected"
+                    if plan.rejected
+                    else "batch_publish_skipped"
+                )
+                outcome = _batch_outcome(
+                    batch_id=None,
+                    created=[],
+                    skipped=plan.skipped,
+                    rejected=plan.rejected,
+                    publication_before=before_publication,
+                    publication=before_publication,
+                )
                 with store.database(True) as wdb:
-                    summary = ",".join(
-                        f"{src}:{'+'.join(reasons)}"
-                        for src, reasons in sorted(plan.rejected.items())
-                    )
-                    store.log(wdb, actor, "batch_publish_rejected", summary[:240])
+                    _log_batch_outcome(wdb, actor, action, outcome)
             return {
                 "batch_id": None,
                 "created": [],
@@ -156,10 +204,20 @@ def publish_batch(articles, actor, graph, *, jobs=None):
             result = source_contract.apply_batch(
                 db, items, actor, _staged_rids=staged_rids, _plan=recheck
             )
-            store.log(
-                db, actor, "batch_publish", f"{batch_id}:{','.join(result['created'])}"
-            )
             after_publication = source_contract.publication_digest(db)
+            _log_batch_outcome(
+                db,
+                actor,
+                "batch_publish",
+                _batch_outcome(
+                    batch_id=batch_id,
+                    created=result["created"],
+                    skipped=result["skipped"],
+                    rejected=result["rejected"],
+                    publication_before=before_publication,
+                    publication=after_publication,
+                ),
+            )
     vector_refresh = trigger_refresh(jobs, actor)
     return {
         "batch_id": batch_id,
@@ -189,6 +247,15 @@ def withdraw(rid, actor):
         return True
 
 
+def _prepare_reinstatement(db, rid, retained):
+    _, article = store.validate_reinstatement(db, rid, store.catalogue(retained))
+    return article, None
+
+
+def _commit_reinstatement(db, rid, actor, _seed_catalogue):
+    store.reinstate(db, rid, actor)
+
+
 def rollback(rid, actor, graph):
     """Reinstate an earlier published revision of the same source.
 
@@ -196,23 +263,11 @@ def rollback(rid, actor, graph):
     current revision IDs).  SQLite state and the FTS projection switch atomically;
     the content-addressed vector index reports its own availability until the
     caller rebuilds it (``vector_index.availability`` / ``jobs.refresh``)."""
-    with _changes:
-        with store.database() as db:
-            row = store.info(db, rid)
-            if row["state"] == "published":
-                return False
-            articles = store.published(db)
-            retained = {k: a for k, a in articles.items() if a.source != row["source"]}
-            _, article = store.validate_reinstatement(db, rid)
-            heads = set(articles)
-            expected_active = {**retained, rid: article}
-        backup.snapshot()
-        _stage_graph(graph, {rid: article}, expected_active=expected_active)
-        with store.database(True) as db:
-            current = store.info(db, rid)
-            if current["state"] == "published":
-                return False
-            if _heads(db) != heads or current["article"] != row["article"]:
-                raise HTTPException(409, "知识库已变化，请刷新后重试")
-            store.reinstate(db, rid, actor)
-        return True
+    return _single_transition(
+        rid,
+        actor,
+        graph,
+        prepare=_prepare_reinstatement,
+        commit=_commit_reinstatement,
+        conflict_detail="知识库已变化，请刷新后重试",
+    )

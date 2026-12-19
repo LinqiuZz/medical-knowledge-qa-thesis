@@ -717,55 +717,50 @@ def index_availability(con: sqlite3.Connection, graph=None) -> dict:
         "neo4j": {"state": "not_checked"},
     }
     if graph is not None:
-        from .graph import GraphUnavailable, KnowledgeGraph
+        from .graph import GraphUnavailable, revision_sync_status
 
         expected_revs = list(articles)
-        is_default_kg_method = (
-            getattr(type(graph), "synced_revisions", None)
-            is KnowledgeGraph.synced_revisions
-            and "synced_revisions" not in getattr(graph, "__dict__", {})
-        )
-        if hasattr(graph, "synced_revisions"):
-            if not getattr(graph, "driver", None) and is_default_kg_method:
+        capability = revision_sync_status(graph)
+        if capability == "not_configured":
+            result["neo4j"] = {
+                "state": "unavailable",
+                "reason": "not_configured",
+                "expected": len(expected_revs),
+                "synced": 0,
+                "missing": expected_revs[:20],
+            }
+        elif capability == "supported":
+            try:
+                synced = set(graph.synced_revisions(expected_revs))
+            except Exception as exc:
+                if not isinstance(exc, GraphUnavailable):
+                    raise
                 result["neo4j"] = {
                     "state": "unavailable",
-                    "reason": "not_configured",
+                    "reason": "graph_unavailable",
+                    "detail": str(exc),
                     "expected": len(expected_revs),
                     "synced": 0,
                     "missing": expected_revs[:20],
                 }
             else:
-                try:
-                    synced = set(graph.synced_revisions(expected_revs))
-                except Exception as exc:
-                    if not isinstance(exc, GraphUnavailable):
-                        raise
+                matched = set(expected_revs) & synced
+                missing_revs = sorted(set(expected_revs) - synced)
+                if not missing_revs:
                     result["neo4j"] = {
-                        "state": "unavailable",
-                        "reason": "graph_unavailable",
-                        "detail": str(exc),
+                        "state": "ready",
                         "expected": len(expected_revs),
-                        "synced": 0,
-                        "missing": expected_revs[:20],
+                        "synced": len(matched),
+                        "missing": [],
                     }
                 else:
-                    matched = set(expected_revs) & synced
-                    missing_revs = sorted(set(expected_revs) - synced)
-                    if not missing_revs:
-                        result["neo4j"] = {
-                            "state": "ready",
-                            "expected": len(expected_revs),
-                            "synced": len(matched),
-                            "missing": [],
-                        }
-                    else:
-                        result["neo4j"] = {
-                            "state": "stale",
-                            "reason": "missing_revisions",
-                            "expected": len(expected_revs),
-                            "synced": len(matched),
-                            "missing": missing_revs[:20],
-                        }
+                    result["neo4j"] = {
+                        "state": "stale",
+                        "reason": "missing_revisions",
+                        "expected": len(expected_revs),
+                        "synced": len(matched),
+                        "missing": missing_revs[:20],
+                    }
         else:
             try:
                 graph.retrieve([], expected_revs, 1)

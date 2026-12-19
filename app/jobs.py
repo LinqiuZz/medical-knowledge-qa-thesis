@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from pydantic import Field, model_validator
 
 from . import embeddings, source_contract, store, vector_index
-from .graph import GraphUnavailable
+from .graph import GraphUnavailable, can_verify_revisions
 from .models import Draft, Model
 
 
@@ -28,12 +28,10 @@ class JobSpec(Model):
 
 
 def synchronize(graph):
-    from . import publication
-
     with store.database() as db:
         articles = store.published(db)
     graph.sync(articles)
-    if publication._can_verify_graph_revisions(graph):
+    if can_verify_revisions(graph):
         target_ids = list(articles)
         synced = set(graph.synced_revisions(target_ids))
         missing = sorted(set(target_ids) - synced)
