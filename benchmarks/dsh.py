@@ -134,7 +134,7 @@ def _scoring_precondition_errors(parts, body):
                     }
                 )
         review = trace.get("review")
-        if review is not None and not isinstance(review, Mapping):
+        if "review" in trace and not isinstance(review, Mapping):
             errors.append(
                 {
                     "field": prefix + "trace.review",
