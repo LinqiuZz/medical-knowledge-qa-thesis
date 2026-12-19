@@ -124,6 +124,8 @@ $env:NEO4J_PASSWORD = Read-Host -MaskInput 'Neo4j 密码'
 
 ## 问答附件
 
+参见[附件治理测试记录与桌面、移动端对照](docs/ATTACHMENT-GOVERNANCE-VERIFICATION-20261219.md)。
+
 “知识问答”的提问框支持拖入、粘贴或选择图片和文件，作为本次问题的检索参考。支持 PNG、JPG、JPEG、WEBP、GIF 图片，以及 PDF、DOCX、TXT、MD、CSV、JSON 文档；前端会从 `GET /api/attachments/limits` 读取当前限制并在已选附件上展示预计到期时间。
 
 上传接口为 `POST /api/attachments`（multipart 字段 `file`），返回附件 ID、原文件地址、文字索引信息及 `expires_at`。`POST /api/qa` 可通过 `attachments` 传入最多 5 个附件 ID；`DELETE /api/attachments/{id}` 支持同属主幂等删除。PDF、DOCX 和文本文件会在本地提取文字、切分；图片会随回答以原图参考展示。附件只作为本次提问的参考，不写入已发布知识库；可选 Lingshu 阅读图中文字与非诊断性画面信息，模型观察不作为临床判读。
