@@ -782,7 +782,6 @@ def test_auto_retry_attempts_are_accounted_with_the_same_subquestion_binding(
 def test_run_parallel_timeout_cancels_pending_and_keeps_parent_context(monkeypatch):
     ledger = Ledger(question="timeout-question")
     q = Question(question="P波是什么")
-    release = threading.Event()
     both_done = threading.Event()
     lock = threading.Lock()
     started = []
@@ -797,7 +796,7 @@ def test_run_parallel_timeout_cancels_pending_and_keeps_parent_context(monkeypat
             }
             with lock:
                 started.append(item)
-            release.wait(5)
+            assert gateway.stage_cancel.get().wait(5)
         with lock:
             finished.append(item)
             if len(finished) == 2:
@@ -815,8 +814,7 @@ def test_run_parallel_timeout_cancels_pending_and_keeps_parent_context(monkeypat
             True,
             True,
         ]
-    release.set()
-    assert both_done.wait(5)
+    assert both_done.is_set()
     assert len(started) == 2
     assert ledger._binding.get() is None
 
@@ -1062,3 +1060,42 @@ def test_finite_max_attempts_keeps_serial_answer_order(client, monkeypatch, stre
     assert parallel_snap["remaining_attempts"] == 0
     assert parallel_snap["reserved_attempts"] == 0
     assert reconcile(parallel_snap) == parallel_snap["counts"]
+
+
+def test_timeout_drains_started_workers_before_return_and_blocks_late_send():
+    transport = gateway.Gateway(2)
+    finished = threading.Event()
+    sent = []
+    rendezvous = threading.Barrier(2, timeout=3)
+
+    def worker(index):
+        rendezvous.wait()
+        assert gateway.stage_cancel.get().wait(3)
+        try:
+            with transport.attempt("jev"):
+                sent.append(index)
+        finally:
+            finished.set()
+
+    with pytest.raises(sx.StageTimeout):
+        sx.run_parallel([0, 1], worker, timeout=0.3)
+    assert finished.is_set()
+    assert not sent
+    assert transport.stats["jev"]["attempts"] == 0
+
+
+def test_parallel_failure_drains_sibling_and_preserves_original_error():
+    ready = threading.Barrier(2, timeout=3)
+    drained = threading.Event()
+
+    def worker(index):
+        ready.wait()
+        if index == 0:
+            raise ValueError("failed subquestion")
+        assert gateway.stage_cancel.get().wait(3)
+        drained.set()
+
+    with pytest.raises(ValueError, match="failed subquestion"):
+        sx.run_parallel([0, 1], worker)
+    assert drained.is_set()
+    assert gateway.stage_cancel.get() is None

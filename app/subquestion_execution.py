@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import threading
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import contextmanager
@@ -14,6 +15,7 @@ from fastapi import HTTPException
 
 from . import chain, entity_roles, model_budget, qa, subquestion_result
 from .compound import QUESTION_WORD, context_for, needs_previous as _compound_needs_previous
+from .gateway import check_stage, stage_cancel
 from .graph import GraphUnavailable
 
 
@@ -367,12 +369,14 @@ def run_parallel(items, run, *, max_workers=4, timeout=None, context=None):
     not inherit them.  Every copy shares the same ledger object (the budget
     is request-wide), while subquestion bindings stay task-local.  On
     timeout or a raised exception, pending futures are cancelled and the
-    executor is not waited on indefinitely.  Results keep input order.
+    gateway rejects new sends. Running tasks drain before returning, so
+    timeout signals cancellation rather than bounding cleanup duration.
+    Results keep input order.
     """
     items = list(items)
     if not items:
         return []
-    if len(items) == 1:
+    if len(items) == 1 and timeout is None:
         return [run(items[0])]
     parent = context if context is not None else copy_context()
     executor = ThreadPoolExecutor(
@@ -381,10 +385,19 @@ def run_parallel(items, run, *, max_workers=4, timeout=None, context=None):
     )
     pending = {}
     results: list[Any] = [None] * len(items)
-    aborted = False
+    cancelled = threading.Event()
+
+    def worker(item):
+        token = stage_cancel.set(cancelled)
+        try:
+            check_stage()
+            return run(item)
+        finally:
+            stage_cancel.reset(token)
+
     try:
         for position, item in enumerate(items):
-            future = executor.submit(parent.copy().run, run, item)
+            future = executor.submit(parent.copy().run, worker, item)
             pending[future] = position
         deadline = None if timeout is None else time.monotonic() + max(0.0, timeout)
         while pending:
@@ -395,7 +408,6 @@ def run_parallel(items, run, *, max_workers=4, timeout=None, context=None):
                 set(pending), timeout=remaining, return_when=FIRST_COMPLETED
             )
             if not done:
-                aborted = True
                 raise StageTimeout(
                     f"subquestion stage exceeded {timeout}s"
                 )
@@ -404,9 +416,9 @@ def run_parallel(items, run, *, max_workers=4, timeout=None, context=None):
                 results[position] = future.result()
         return results
     except BaseException:
-        aborted = True
+        cancelled.set()
         for future in list(pending):
             future.cancel()
         raise
     finally:
-        executor.shutdown(wait=not aborted, cancel_futures=True)
+        executor.shutdown(wait=True, cancel_futures=True)
