@@ -7845,7 +7845,7 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 			try {
 				let r = await $("/api/admin/jobs", t, void 0, { signal: n.signal });
 				if (!n.current()) return;
-				d.value = [r, ...d.value.filter((e) => e.id !== r.id)], f.value = !0, h.value = "", g.value = "", _.value = !1, u = 0, e === "import" && (x.value = "", S.value && (S.value.value = "")), $c(e === "import" ? "已提交导入任务" : "已提交维护任务"), O(600);
+				i.cancel(), p.value = m.value = !1, d.value = [r, ...d.value.filter((e) => e.id !== r.id)], f.value = !0, h.value = "", g.value = "", _.value = !1, u = 0, e === "import" && (x.value = "", S.value && (S.value.value = "")), $c(e === "import" ? "已提交导入任务" : "已提交维护任务"), O(600);
 			} catch (e) {
 				if (X(e) || !n.current()) return;
 				e.status === 404 ? y.value = "当前后端暂不支持后台任务接口。" : y.value = e.message, e.status === 429 && Number.isFinite(e.retryAfterMs) && re(e.retryAfterMs);
@@ -7950,7 +7950,7 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 			_.value ? (B(), V("p", Dg, "已暂停自动刷新，后台任务仍在运行。")) : K("", !0)
 		]));
 	}
-}, [["__scopeId", "data-v-c756eb06"]]), kg = {
+}, [["__scopeId", "data-v-827825da"]]), kg = {
 	class: "panel source-approval",
 	id: "source-approval",
 	"aria-labelledby": "source-approval-title"
@@ -8486,18 +8486,18 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 }, Iv = {
 	__name: "Admin",
 	setup(e) {
-		let t = /* @__PURE__ */ F(!1), n = /* @__PURE__ */ F(""), r = /* @__PURE__ */ F(""), i = /* @__PURE__ */ F(!1), a = /* @__PURE__ */ Zt(null), o = /* @__PURE__ */ Zt(null), s = /* @__PURE__ */ F(!1), c = /* @__PURE__ */ F(), l = /* @__PURE__ */ F(!0), u = /* @__PURE__ */ F(""), d = Jc(), f = d.channel(), p = d.channel(), m = /* @__PURE__ */ new Set(), h = 0, g = q(() => a.value?.sources.map((e) => ({
+		let t = /* @__PURE__ */ F(!1), n = /* @__PURE__ */ F(""), r = /* @__PURE__ */ F(""), i = /* @__PURE__ */ F(!1), a = /* @__PURE__ */ Zt(null), o = /* @__PURE__ */ Zt(null), s = /* @__PURE__ */ F(!1), c = /* @__PURE__ */ F(), l = /* @__PURE__ */ F(!0), u = /* @__PURE__ */ F(""), d = Jc(), f = d.channel(), p = d.channel(), m = d.channel(), h = /* @__PURE__ */ new Set(), g = 0, _ = q(() => a.value?.sources.map((e) => ({
 			...e,
 			match: _l(e.source + " " + (e.title || "") + " " + e.source.replace(/^hpo_/, "HP:"))
-		})) || []), _ = q(() => g.value.filter((e) => e.match.includes(_l(r.value)))), v = q(() => o.value?.current), y = q(() => v.value?.state === "draft");
+		})) || []), v = q(() => _.value.filter((e) => e.match.includes(_l(r.value)))), y = q(() => o.value?.current), b = q(() => y.value?.state === "draft");
 		Dr(() => {
-			for (let e of m) e.dispose();
-			m.clear(), d.dispose();
+			for (let e of h) e.dispose();
+			h.clear(), d.dispose();
 		});
-		function b(e) {
+		function x(e) {
 			X(e) || (e.status === 401 && (a.value = null, o.value = null), el(e));
 		}
-		async function x(e = !1) {
+		async function S(e = !1) {
 			let t = f.start();
 			try {
 				let [e, n, r, i] = await Gc(() => Promise.all([
@@ -8525,32 +8525,47 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 		}
 		Cr(async () => {
 			try {
-				await x(!0);
+				await S(!0);
 			} catch (e) {
-				e.status === 401 && b(e);
+				e.status === 401 && x(e);
 			}
 		});
-		async function S() {
+		async function C() {
 			l.value = !0, u.value = "";
 			try {
-				await x(!0);
+				await S(!0);
 			} catch (e) {
-				e.status === 401 && b(e);
+				e.status === 401 && x(e);
 			} finally {
 				l.value = !1;
 			}
 		}
-		async function C() {
-			if (a.value) try {
-				await x();
-			} catch (e) {
-				e.status === 401 && b(e);
+		async function w() {
+			if (!a.value) return;
+			let e = p.start();
+			try {
+				if (!await S() || !e.current()) return;
+				let t = o.value;
+				if (!t?.id) return;
+				let n = (t) => $(t, void 0, void 0, { signal: e.signal }), [r, a] = await Promise.all([n("/api/revisions/" + t.id), n("/api/sources/" + t.article.source + "/history")]), s = a.find((e) => e.state === "published")?.id || null, c = s ? (await n("/api/revisions/" + s)).article : null;
+				if (!e.current() || o.value !== t) return;
+				o.value = {
+					...t,
+					current: r,
+					history: a,
+					live: c,
+					base: i.value ? t.base : s
+				};
+			} catch (t) {
+				e.current() && x(t);
+			} finally {
+				e.end();
 			}
 		}
-		async function w(e) {
+		async function T(e) {
 			let t = Jc();
-			m.add(t);
-			let r = t.channel().start(), a = ++h;
+			h.add(t);
+			let r = t.channel().start(), a = ++g;
 			s.value = !0, o.value = null, n.value = "", i.value = !1;
 			try {
 				let t = e ? await $("/api/revisions/" + e, void 0, void 0, { signal: r.signal }) : null, n = t?.article || {
@@ -8574,7 +8589,7 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 						kind: "definition"
 					}]
 				}, i = e ? await $("/api/sources/" + n.source + "/history", void 0, void 0, { signal: r.signal }) : [], l = i.find((e) => e.state === "published")?.id || null, u = l ? (await $("/api/revisions/" + l, void 0, void 0, { signal: r.signal })).article : null;
-				if (!r.current() || a !== h) return;
+				if (!r.current() || a !== g) return;
 				o.value = {
 					current: t,
 					article: n,
@@ -8583,19 +8598,19 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 					live: u,
 					id: e,
 					ticket: a
-				}, s.value = !1, await Sn(), r.current() && a === h && c.value?.scrollIntoView({ block: "nearest" });
+				}, s.value = !1, await Sn(), r.current() && a === g && c.value?.scrollIntoView({ block: "nearest" });
 			} catch (e) {
-				if (!r.current() || a !== h || X(e)) return;
-				s.value = !1, b(e);
+				if (!r.current() || a !== g || X(e)) return;
+				s.value = !1, x(e);
 			} finally {
-				r.end(), t.dispose(), m.delete(t);
+				r.end(), t.dispose(), h.delete(t);
 			}
 		}
-		async function T(e, c) {
+		async function E(e, c) {
 			if (t.value) return;
 			let l = o.value;
 			t.value = !0;
-			let d = p.start();
+			let d = m.start();
 			try {
 				if (e === "sync") {
 					if (await $("/api/admin/graph/sync", {}, void 0, { signal: d.signal }), !d.current()) return;
@@ -8603,9 +8618,9 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 					return;
 				}
 				if (e === "logout") {
-					await cl(), h++;
-					for (let e of m) e.dispose();
-					m.clear(), f.cancel(), o.value = null, a.value = null, u.value = "", r.value = "", s.value = !1;
+					await cl(), g++;
+					for (let e of h) e.dispose();
+					h.clear(), f.cancel(), o.value = null, a.value = null, u.value = "", r.value = "", s.value = !1;
 					return;
 				}
 				if (!l || i.value && e !== "save") return;
@@ -8632,14 +8647,14 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 					} else if (!confirm("确认" + (e === "publish" ? "发布" : "下架") + " " + l.article.source + " v" + l.current.version + "？")) return;
 					await $("/api/revisions/" + t + "/" + e, {}, void 0, { signal: d.signal });
 				} else return;
-				if (!d.current() || (await x(), !d.current())) return;
-				l === o.value && await w(t), [
+				if (!d.current() || (await S(), !d.current())) return;
+				l === o.value && await T(t), [
 					"publish",
 					"withdraw",
 					"rollback"
 				].includes(e) && await xl(), d.current() && $c("操作已记录");
 			} catch (e) {
-				d.current() && !X(e) && b(e);
+				d.current() && !X(e) && x(e);
 			} finally {
 				t.value = !1, d.end();
 			}
@@ -8650,16 +8665,16 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 				U("button", {
 					"data-action": "new",
 					class: "primary",
-					onClick: d[0] ||= (e) => w()
+					onClick: d[0] ||= (e) => T()
 				}, [W(I(yc), { size: 16 }), d[12] ||= G("新增资料", -1)]),
 				U("button", {
 					"data-action": "sync",
-					onClick: d[1] ||= (e) => T("sync"),
+					onClick: d[1] ||= (e) => E("sync"),
 					disabled: t.value
 				}, [W(I(bc), { size: 15 }), d[13] ||= G("同步 Neo4j", -1)], 8, U_),
 				U("button", {
 					"data-action": "logout",
-					onClick: d[2] ||= (e) => T("logout"),
+					onClick: d[2] ||= (e) => E("logout"),
 					disabled: t.value
 				}, [W(I(fc), { size: 15 }), d[14] ||= G("退出登录 ", -1)], 8, W_)
 			]),
@@ -8668,16 +8683,16 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 				G(M(u.value) + " ", 1),
 				U("button", {
 					type: "button",
-					onClick: S,
+					onClick: C,
 					disabled: l.value
 				}, "重试", 8, K_)
 			])) : K("", !0),
-			W(Og, { onChanged: C }),
+			W(Og, { onChanged: w }),
 			U("div", q_, [U("aside", J_, [
 				U("div", Y_, [d[16] ||= U("h3", null, "修订队列", -1), U("div", X_, [(B(!0), V(z, null, R(a.value.drafts, (e) => (B(), V("button", {
 					key: e.id,
 					"data-open": e.id,
-					onClick: (t) => w(e.id)
+					onClick: (t) => T(e.id)
 				}, [G(M(e.source) + " v" + M(e.version) + " ", 1), U("span", Q_, M(I(dl)[e.review] || e.review), 1)], 8, Z_))), 128)), a.value.drafts.length ? K("", !0) : (B(), V("small", $_, "暂无草稿"))])]),
 				U("div", ev, [
 					d[17] ||= U("h3", null, "发布中的来源", -1),
@@ -8688,16 +8703,16 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 						placeholder: "输入标题、来源编号或 HP 编号",
 						"onUpdate:modelValue": d[3] ||= (e) => r.value = e
 					}, null, 512), [[J, r.value]]),
-					U("div", tv, [(B(!0), V(z, null, R(_.value, (e) => (B(), V("button", {
+					U("div", tv, [(B(!0), V(z, null, R(v.value, (e) => (B(), V("button", {
 						key: e.id,
 						"data-open": e.id,
-						onClick: (t) => w(e.id)
-					}, [G(M(e.source) + " ", 1), U("small", null, "v" + M(e.version) + " →", 1)], 8, nv))), 128)), _.value.length ? K("", !0) : (B(), V("small", rv, "暂无匹配来源"))])
+						onClick: (t) => T(e.id)
+					}, [G(M(e.source) + " ", 1), U("small", null, "v" + M(e.version) + " →", 1)], 8, nv))), 128)), v.value.length ? K("", !0) : (B(), V("small", rv, "暂无匹配来源"))])
 				]),
 				U("div", iv, [d[18] ||= U("h3", null, "已下架的来源", -1), U("div", av, [(B(!0), V(z, null, R(a.value.archive, (e) => (B(), V("button", {
 					key: e.id,
 					"data-open": e.id,
-					onClick: (t) => w(e.id)
+					onClick: (t) => T(e.id)
 				}, [G(M(e.source) + " ", 1), U("small", null, "v" + M(e.version) + " →", 1)], 8, ov))), 128)), a.value.archive.length ? K("", !0) : (B(), V("small", sv, "暂无下架资料"))])])
 			]), U("div", cv, [
 				U("section", {
@@ -8706,13 +8721,13 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 					ref_key: "editor",
 					ref: c
 				}, [s.value ? (B(), V("p", lv, "正在读取所选版本…")) : o.value ? (B(), V(z, { key: 1 }, [
-					U("div", uv, [U("h2", null, M(v.value ? o.value.article.source + "　v" + v.value.version : "新建来源"), 1), U("span", dv, M(I(dl)[v.value?.state] || "待录入"), 1)]),
+					U("div", uv, [U("h2", null, M(y.value ? o.value.article.source + "　v" + y.value.version : "新建来源"), 1), U("span", dv, M(I(dl)[y.value?.state] || "待录入"), 1)]),
 					U("div", fv, [(B(!0), V(z, null, R(o.value.history, (e) => (B(), V("button", {
 						key: e.id,
 						"data-open": e.id,
-						onClick: (t) => w(e.id)
+						onClick: (t) => T(e.id)
 					}, " v" + M(e.version) + " " + M(I(dl)[e.state]), 9, pv))), 128))]),
-					U("div", mv, [(B(!0), V(z, null, R([o.value.live, v.value?.article], (e, t) => (B(), V("div", { key: t }, [U("h3", null, M(t ? "选定版本" : "当前发布内容"), 1), e ? (B(), V(z, { key: 0 }, [
+					U("div", mv, [(B(!0), V(z, null, R([o.value.live, y.value?.article], (e, t) => (B(), V("div", { key: t }, [U("h3", null, M(t ? "选定版本" : "当前发布内容"), 1), e ? (B(), V(z, { key: 0 }, [
 						G(M(e.title) + " ", 1),
 						U("p", hv, M(e.entities.length) + " 个实体，" + M(e.passages.length) + " 个段落，" + M(e.passages.reduce((e, t) => e + t.relations.length, 0)) + " 条关系 ", 1),
 						(B(!0), V(z, null, R(e.passages, (e) => (B(), V("p", { key: e.section }, M(e.summary), 1))), 128))
@@ -8724,14 +8739,14 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 						existing: !!o.value.id,
 						inert: t.value,
 						onDirty: d[4] ||= (e) => i.value = !0,
-						onSave: d[5] ||= (e) => T("save", e)
+						onSave: d[5] ||= (e) => E("save", e)
 					}, null, 8, [
 						"article",
 						"existing",
 						"inert"
 					])),
-					i.value ? (B(), V("p", vv, "编辑内容尚未保存。请先提交新草稿，或重新选择已保存版本。")) : y.value ? (B(), V("p", yv, "审核与发布仅针对已保存的 v" + M(v.value.version) + "。", 1)) : K("", !0),
-					y.value && !v.value.review ? (B(), V(z, { key: 3 }, [L(U("textarea", {
+					i.value ? (B(), V("p", vv, "编辑内容尚未保存。请先提交新草稿，或重新选择已保存版本。")) : b.value ? (B(), V("p", yv, "审核与发布仅针对已保存的 v" + M(y.value.version) + "。", 1)) : K("", !0),
+					b.value && !y.value.review ? (B(), V(z, { key: 3 }, [L(U("textarea", {
 						class: "line",
 						id: "note",
 						placeholder: "填写审核意见",
@@ -8739,41 +8754,41 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 					}, null, 512), [[J, n.value]]), U("div", bv, [U("button", {
 						"data-action": "approved",
 						disabled: t.value || i.value,
-						onClick: d[7] ||= (e) => T("approved")
+						onClick: d[7] ||= (e) => E("approved")
 					}, " 审核通过", 8, xv), U("button", {
 						"data-action": "rejected",
 						disabled: t.value || i.value,
-						onClick: d[8] ||= (e) => T("rejected")
+						onClick: d[8] ||= (e) => E("rejected")
 					}, " 退回 ", 8, Sv)])], 64)) : K("", !0),
-					v.value?.review ? (B(), V("p", Cv, [U("span", wv, M(I(dl)[v.value.review.decision]), 1), G("　" + M(v.value.review.note), 1)])) : K("", !0),
-					y.value && v.value.review?.decision === "approved" ? (B(), V("button", {
+					y.value?.review ? (B(), V("p", Cv, [U("span", wv, M(I(dl)[y.value.review.decision]), 1), G("　" + M(y.value.review.note), 1)])) : K("", !0),
+					b.value && y.value.review?.decision === "approved" ? (B(), V("button", {
 						key: 5,
 						class: "primary",
 						"data-action": "publish",
 						disabled: t.value || i.value,
-						onClick: d[9] ||= (e) => T("publish")
+						onClick: d[9] ||= (e) => E("publish")
 					}, " 发布此版本 ", 8, Tv)) : K("", !0),
-					v.value?.state === "published" ? (B(), V("button", {
+					y.value?.state === "published" ? (B(), V("button", {
 						key: 6,
 						class: "danger line",
 						"data-action": "withdraw",
 						disabled: t.value || i.value,
-						onClick: d[10] ||= (e) => T("withdraw")
+						onClick: d[10] ||= (e) => E("withdraw")
 					}, " 下架此版本 ", 8, Ev)) : K("", !0),
-					I(Q)?.role === "admin" && I(ph)(v.value?.state) ? (B(), V("button", {
+					I(Q)?.role === "admin" && I(ph)(y.value?.state) ? (B(), V("button", {
 						key: 7,
 						class: "line",
 						"data-action": "rollback",
 						disabled: t.value || i.value,
-						onClick: d[11] ||= (e) => T("rollback")
+						onClick: d[11] ||= (e) => E("rollback")
 					}, " 回滚到此历史版本 ", 8, Dv)) : K("", !0),
-					I(ph)(v.value?.state) ? (B(), V("p", Ov, " 回滚会以这个已下架或被替代的历史版本替换当前发布内容，并保留当前版本为历史。需要确认后才会执行。 ")) : K("", !0)
+					I(ph)(y.value?.state) ? (B(), V("p", Ov, " 回滚会以这个已下架或被替代的历史版本替换当前发布内容，并保留当前版本为历史。需要确认后才会执行。 ")) : K("", !0)
 				], 64)) : (B(), V(z, { key: 2 }, [d[19] ||= U("h2", null, "选择要维护的版本", -1), d[20] ||= U("p", null, "新建资料或选择来源。可通过下方审计记录查看已下架资料。", -1)], 64))], 512),
 				W(B_, {
 					article: o.value?.article || null,
-					digest: v.value?.digest || "",
-					version: v.value?.version || 0,
-					onChanged: C
+					digest: y.value?.digest || "",
+					version: y.value?.version || 0,
+					onChanged: w
 				}, null, 8, [
 					"article",
 					"digest",
@@ -8786,7 +8801,7 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 					key: 0,
 					style: { width: "auto" },
 					"data-open": e.target,
-					onClick: (t) => w(e.target)
+					onClick: (t) => T(e.target)
 				}, M(e.action) + " · " + M(e.target.slice(0, 8)), 9, jv)) : (B(), V("span", Mv, M(e.action), 1))]))), 128))])])
 			])])
 		], 64)) : u.value ? (B(), V("div", Nv, [
@@ -8794,7 +8809,7 @@ var _h = ["open"], vh = { class: "form-grid" }, yh = [
 			U("p", null, M(u.value), 1),
 			U("button", {
 				type: "button",
-				onClick: S,
+				onClick: C,
 				disabled: l.value
 			}, M(l.value ? "正在重试…" : "重试"), 9, Pv)
 		])) : (B(), V("div", Fv, "正在加载维护资料…"))]));
