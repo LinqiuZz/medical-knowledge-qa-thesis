@@ -133,6 +133,7 @@ def test_auto_retry_only_for_retrieved_gap(client, monkeypatch):
         item["trace"].update(
             selected=mode, decision={"provider": "local", "mode": "rag"}
         )
+        item["contract"].update(selected=mode, route_provider="local")
         return item
 
     monkeypatch.setattr(qa, "_answer_one", fake)

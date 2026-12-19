@@ -92,7 +92,7 @@ $env:NEO4J_PASSWORD = Read-Host -MaskInput 'Neo4j 密码'
 
 1. 调用 GET /api/samples 选择一个样例。GET /api/samples/ptbxl-00009 返回公开的测试折波形、dataset_annotations 和 inference。需要验证导入接口时，仅将已去标识的公开教学样例中同一格式的 wave 对象提交到 POST /api/ecg/analyze。输入单位为 mV，采样率 100 Hz，12 个导联各 1000 点。
 2. 打开 inference.candidates 中的 wiki_url 查看标签定义和来源。score、threshold 和 model_version 来自实际模型。没有标签达到验证集阈值时返回 insufficient。GET /api/ecg/model 提供当前模型卡、导联顺序和内置模型的测试成绩。
-3. 在 POST /api/qa 提交以下示例。context_entity 填上一步选中的实体 ID。复合回答按顺序返回 subanswers，每个子问附有状态、直接引用和 trace。GET /api/evidence/{id} 可以打开当前发布的原文段落、链接和版本。
+3. 在 POST /api/qa 提交以下示例。context_entity 填上一步选中的实体 ID。复合回答按顺序返回 subanswers，每个子问含原有状态、回答、引用与诊断 trace，并附 `contract.version=1` 的正式元数据。单问在结果顶层返回同一契约，流式接口在最终结果事件中返回对应结构。通过 GET /api/evidence/{id} 查看当前发布的原文段落、链接和版本。字段与历史兼容行为见[子问结果契约](docs/ARCHITECTURE.md#子问结果契约)。
 
 ~~~json
 {"question":"这个标签的中文含义是什么？心电图记录的是什么信号？","context_entity":"SR","mode":"auto","generator":"extract"}

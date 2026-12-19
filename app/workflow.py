@@ -369,6 +369,20 @@ def retrieve(s: State, runtime: Runtime[Services]):
     }
 
 
+_needs_retry = subquestion_execution.needs_retry
+
+
+def _retry_result(current, original, compound, recall, reviewer, index):
+    return subquestion_execution.retry_result(
+        current,
+        original,
+        index,
+        recall=recall,
+        reviewer=reviewer,
+        compound=compound,
+    )
+
+
 def next_retrieval(s: State):
     return (
         "retry"

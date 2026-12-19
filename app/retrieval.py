@@ -69,7 +69,7 @@ def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, p
     }
 
 
-def retrieve(q, recall, trace, *, shadow=None):
+def retrieve(q, recall, trace, *, shadow=None, contract=None):
     if q._plan:
         q = q.model_copy(update={"question": q._plan["query"]})
     with store.database() as db:
@@ -77,6 +77,9 @@ def retrieve(q, recall, trace, *, shadow=None):
     query = parse(q, catalogue, evidence, vocabulary)
     if isinstance(query, Gap):
         return query
+    if contract is not None:
+        contract["entities"] = [str(item) for item in query.ids]
+        contract["intent"] = query.intent
     trial = experiment.get()
     pool = collect(q, recall, query, articles, catalogue, evidence, trace, trial=trial)
     if trial and hasattr(trial, "channels"):

@@ -72,20 +72,19 @@ def answer_attempt(
 
 def needs_retry(question, result):
     """Main's auto-mode backup decision, shared by both schedules."""
-    trace = result["trace"]
-    choice = trace["decision"]
-    jev = choice.get("provider") == "jev"
+    view = subquestion_result.view(result)
+    jev = view.get("route_provider") == "jev"
     return (
         question.mode == "auto"
         and result["status"] == "insufficient"
         and (
-            choice.get("backup") in {"rag", "sag", "hybrid"}
+            view.get("route_backup") in {"rag", "sag", "hybrid"}
             if jev
-            else trace["selected"] in {"rag", "sag"}
+            else view.get("selected") in {"rag", "sag"}
         )
-        and trace.get("review", {}).get("decision") in {None, "reject", "accept"}
-        and trace.get("gap") != "unsupported_aspect"
-        and not trace.get("fallback")
+        and view.get("review_decision") in {None, "reject", "accept"}
+        and view.get("gap") != "unsupported_aspect"
+        and not view.get("fallback")
     )
 
 
@@ -100,10 +99,13 @@ def retry_result(
     ledger=_UNSET,
 ):
     """Run main's backup mode and return the chosen result with attempt trace."""
-    first = original["trace"]["selected"]
-    decision = original["trace"]["decision"]
-    jev = decision["provider"] == "jev"
-    other = decision["backup"] if jev else ("sag" if first == "rag" else "rag")
+    view = subquestion_result.view(original)
+    orig_trace = (
+        original.get("trace") if isinstance(original.get("trace"), dict) else {}
+    )
+    first = view.get("selected")
+    jev = view.get("route_provider") == "jev"
+    other = view.get("route_backup") if jev else ("sag" if first == "rag" else "rag")
     second = current.model_copy(
         update={"mode": other, "decision": "jev" if jev else "local"}
     )
@@ -126,23 +128,34 @@ def retry_result(
 
     def attempt(mode, item):
         step = {"mode": mode, "status": item["status"] if item else "unavailable"}
-        if item and "review" in item["trace"]:
-            step["review"] = item["trace"]["review"]
-        if item:
-            for field in ("rerank_decision", "rerank", "retrieval_api_calls"):
-                if field in item["trace"]:
-                    step[field] = item["trace"][field]
+        trace = (
+            item.get("trace")
+            if isinstance(item, dict) and isinstance(item.get("trace"), dict)
+            else {}
+        )
+        if "review" in trace:
+            step["review"] = trace["review"]
+        for field in ("rerank_decision", "rerank", "retrieval_api_calls"):
+            if field in trace:
+                step[field] = trace[field]
         return step
 
     durations = [
-        x["trace"]["retrieval_ms"]
+        t["retrieval_ms"]
         for x in (original, candidate)
-        if x and x["trace"]["retrieval_ms"] is not None
+        if isinstance(x, dict)
+        for t in (x.get("trace") if isinstance(x.get("trace"), dict) else {},)
+        if t.get("retrieval_ms") is not None
     ]
-    chosen["trace"].update(
+    decision = orig_trace.get("decision")
+    if not isinstance(decision, dict):
+        decision = {"provider": view.get("route_provider") or "none"}
+        if view.get("route_backup") is not None:
+            decision["backup"] = view["route_backup"]
+    chosen.setdefault("trace", {}).update(
         requested="auto",
-        decision=original["trace"]["decision"],
-        decision_ms=original["trace"].get("decision_ms"),
+        decision=decision,
+        decision_ms=orig_trace.get("decision_ms"),
         attempts=[attempt(first, original), attempt(other, candidate)],
         retrieval_api_calls=qa.call_totals([original, candidate]),
         retrieval_ms=round(sum(durations), 3) if durations else None,

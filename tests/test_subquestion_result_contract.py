@@ -406,3 +406,96 @@ def test_history_semantics_survive_trace_redaction(core_store, monkeypatch):
         ).json()
         assert {topic["id"] for topic in detail["topics"]} == {"PW"}
         assert detail["responses"][0]["parts"][0]["entities"] == ["PW"]
+
+
+def test_gap_keeps_parsed_business_fields():
+    with frozen_database():
+        part = _ask("P波是什么？P波代表什么？心电图的导联和电极有什么区别？")["subanswers"][2]
+    assert part["status"] == "clarify"
+    assert part["contract"]["intent"] == "comparison"
+    assert part["contract"]["entities"] == ["LEAD"]
+
+
+def test_retry_and_grounded_do_not_require_trace(monkeypatch):
+    from app import lingshu, subquestion_result
+
+    q = Question(question="终点是什么？", mode="auto")
+    contract = subquestion_result.blank("insufficient")
+    contract.update(selected="rag", chain_complete=True)
+    part = {"contract": contract, "status": "insufficient"}
+    assert workflow._needs_retry(q, part)
+    contract["fallback"] = True
+    assert not workflow._needs_retry(q, part)
+    part.update(status="answered", claims=[
+        {"text": "桥接。", "citations": ["1"]},
+        {"text": "终点。", "citations": ["2"]},
+    ])
+    contract["status"] = "answered"
+
+    def tokens(prompt, system):
+        assert "桥接。" not in prompt
+        yield "终点。"
+
+    monkeypatch.setattr(lingshu, "tokens", tokens)
+    list(lingshu.grounded(q, part))
+    assert part["lead"] == {"text": "终点。", "citations": ["2"]}
+
+
+def test_retry_result_reads_contract_and_ignores_poisoned_trace(monkeypatch):
+    q = Question(question="P波是什么？", mode="auto")
+    contract = subquestion_result.blank("insufficient")
+    contract.update(selected="rag", route_provider="jev", route_backup="hybrid")
+    original = {
+        "status": "insufficient",
+        "contract": contract,
+        "trace": {
+            "selected": "sag",
+            "decision": {"provider": "local", "backup": "stop"},
+        },
+    }
+    assert workflow._needs_retry(q, original)
+
+    seen = []
+
+    def fake_answer(second, recall, *, reviewer, compound=False):
+        seen.append((second.mode, second.decision))
+        ans_contract = subquestion_result.blank("answered")
+        ans_contract.update(selected=second.mode, route_provider="jev")
+        return {
+            "status": "answered",
+            "answer": "ok",
+            "claims": [],
+            "citations": [],
+            "contract": ans_contract,
+        }
+
+    monkeypatch.setattr(workflow.qa, "_answer_one", fake_answer)
+    chosen = workflow._retry_result(q, original, False, None, None, 0)
+    assert seen == [("hybrid", "jev")]
+    assert chosen["status"] == "answered"
+    assert [step["mode"] for step in chosen["trace"]["attempts"]] == ["rag", "hybrid"]
+
+    # Without any trace at all, local rag retries with sag purely from contract.
+    seen.clear()
+    local_contract = subquestion_result.blank("insufficient")
+    local_contract.update(selected="rag", route_provider="local")
+    traceless = {"status": "insufficient", "contract": local_contract}
+    assert workflow._needs_retry(q, traceless)
+    chosen_local = workflow._retry_result(q, traceless, False, None, None, 0)
+    assert seen == [("sag", "local")]
+    assert [step["mode"] for step in chosen_local["trace"]["attempts"]] == ["rag", "sag"]
+
+    # Legacy inputs without a v1 contract still fall back to trace.
+    seen.clear()
+    legacy_only = {
+        "status": "insufficient",
+        "trace": {
+            "selected": "rag",
+            "decision": {"provider": "local"},
+            "retrieval_ms": 5.0,
+        },
+    }
+    assert workflow._needs_retry(q, legacy_only)
+    chosen_legacy = workflow._retry_result(q, legacy_only, False, None, None, 0)
+    assert seen == [("sag", "local")]
+    assert chosen_legacy["trace"]["retrieval_ms"] == 5.0
