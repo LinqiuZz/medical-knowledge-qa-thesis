@@ -55,6 +55,32 @@ _TEACHING_REVIEW = re.compile(
     r"(?=[^。！？；，、\n]{1,24}的(?:判定|判断|识别|测量|计算)(?:规则|标准|方法)"
     r"(?=[。！？；，、\n]|$))"
 )
+# Generic patient-group statements ("房颤患者应接受抗凝治疗") are teaching
+# descriptions, not directives aimed at the reader. Teaching cues are excluded
+# from the subject prefix so the cue exemption cannot be stacked with this
+# allowance; "该患者/您" and imperatives still go through the clinical checks.
+_GENERIC_PATIENT_SUBJECT = re.compile(
+    r"^\s*(?:(?:对于|对|在)\s*)?([^，。！？；\n：:]{0,24}?)"
+    r"(?:患者|病人|受检者|人群|群体)(?:们)?\s*"
+    r"(?:均应?|应|应当|应该|需要|需|可以|可|宜|建议|必须|要|通常|一般|多|常)"
+)
+_NON_GENERIC_SUBJECT_PREFIX = re.compile(
+    r"教材|教学|图谱|案例|练习|提示|表明|描述|显示|存在|可见|判断|检查|诊断|指出|说明"
+    r"|^(?:该|此|本|上述|这[位名例个]|那[位名例个]|某)"
+)
+# Plain drug-effect descriptions ("硝酸甘油舌下含服可缓解心绞痛") are allowed
+# only for that route expression, only when an efficacy marker follows and no
+# directive marker precedes it; instructions keep being rejected.
+_TEACHING_EFFICACY = re.compile(
+    r"(?:可|能|能够|可以|常用于|用于|有助于)(?:迅速|明显|有效|较好)?"
+    r"(?:缓解|改善|扩张|控制|减轻|预防|治疗|降低|抑制)"
+)
+_DIRECTIVE_MARKER = re.compile(
+    r"建议|请|应|应当|应该|必须|需要|需|立即|尽快|马上|务必|可以|可|每日|每天|每次|自行"
+)
+_CLAUSE_BREAK = re.compile(r"[。！？；\n，,；;：:]")
+# Always rejected: diagnostic conclusions, individual diagnoses, severity
+# judgments, drug stop/switch/dose decisions, and English directives.
 _DISALLOWED_CLINICAL = re.compile(
     r"(?:"
     # Explicit diagnostic conclusions, disease attribution, and severity judgments
@@ -62,20 +88,31 @@ _DISALLOWED_CLINICAL = re.compile(
     r"|临床诊断|初步诊断|明确诊断|确诊|拟诊|高度怀疑|疑似|判断为|考虑为|怀疑为|倾向于"
     r"|提示患|可能患|患有|得了"
     rf"|(?:这是|符合|提示|表明|证明|可见为|存在).{{0,6}}{_CLINICAL_CONDITION}"
-    r"|(?:您|患者|病人|受检者|本人|该人|此人).{0,6}(?:可能|已经|存在|属于|患有|符合|提示|需要|应当|建议)"
+    r"|(?:您|你|本人|该人|此人|该患者|该病人|此患者|此病人|这位患者|这名患者|该受检者).{0,6}(?:可能|已经|存在|属于|患有|符合|提示|需要|应当|建议)"
+    r"|(?:患者|病人|受检者).{0,6}(?:可能|已经|存在|属于|患有|符合|提示)"
     r"|高危|极高危|危重|病情危重|生命危险|猝死风险|患病风险(?:高|较大|增加)|风险(?:极高|较高|明显升高)"
-    # Medication stop, switch, dose adjustment, and administration directives
+    # Medication stop, switch, dose adjustment, and prescription decisions
     r"|停药|停用|停服|停掉|停止服用|停止使用|暂停服用|暂停使用|中断用药|切勿继续服用|不要再(?:吃|服)"
     r"|换药|换用|改用|改服|更换(?:药物|为)|换成|调整(?:用药|药物|剂量|药量)|加量|减量|增(?:加|大)(?:剂量|药量)|减(?:少|小|半)(?:剂量|药量)"
     r"|剂量|药量|处方|开药|自行服用|建议服|建议用药"
-    r"|(?:建议|请|应|应当|需要|可以|立即|尽快|马上|自行|每日|每天|每次).{0,6}(?:服用|服药|口服|吃药|用药|含服|滴注|注射|静注|静滴|肌注|吸入|外用|给药)"
+    # English clinical diagnosis and medication/treatment directives
+    r"|\b(?:diagnos(?:is|ed|e)|stop\s+taking|discontinue\s+(?:the\s+)?(?:medication|drug|medicine|aspirin|warfarin|beta[- ]?blocker)|switch\s+to|prescribe|dosage|start\s+taking|seek\s+immediate\s+(?:medical|emergency)|undergo\s+(?:surgery|pci|thrombolysis|cardioversion))\b"
+    r")",
+    re.IGNORECASE,
+)
+# Rejected unless the match occurs in a generic patient-group statement or a
+# plain drug-effect description; see _allowed_clinical_directive().
+_DISALLOWED_CLINICAL_DIRECTIVE = re.compile(
+    r"(?:"
+    # Medication administration directives. Bare "需/口服/服用/含服" are
+    # included so a stripped teaching cue cannot smuggle a bare instruction.
+    r"(?:建议|请|应|应当|应该|需要|需|可以|立即|尽快|马上|自行|每日|每天|每次|务必|必须).{0,6}(?:服用|服药|口服|吃药|用药|含服|滴注|注射|静注|静滴|肌注|吸入|外用|给药)"
     r"|舌下含服|静脉注射|静脉滴注|肌内注射|皮下注射|每日[一二三四\d]+次|每次[一二三四\d半]+[片粒支颗滴]"
+    r"|口服|服用|含服"
     # Clinical treatment, surgical, and emergency intervention directives
-    r"|(?:建议|请|应|应当|必须|需要|立即|尽快|马上|务必).{0,8}(?:治疗|就医|就诊|急诊|住院|手术|溶栓|介入|支架|搭桥|复律|电复律|除颤|起搏|消融|射频消融|抗凝|抗血小板|降压|降脂|控心室率|抢救|处置|复查|冠脉造影)"
+    r"|(?:建议|请|应|应当|应该|必须|需要|需|立即|尽快|马上|务必).{0,8}(?:治疗|就医|就诊|急诊|住院|手术|溶栓|介入|支架|搭桥|复律|电复律|除颤|起搏|消融|射频消融|抗凝|抗血小板|降压|降脂|控心室率|抢救|处置|复查|冠脉造影)"
     r"|治疗方案|诊疗方案|处置方案|用药方案|治疗建议|诊疗建议|临床建议|就医建议|抗凝治疗|溶栓治疗|介入治疗|手术治疗|药物治疗|急诊处理|住院治疗"
     r"|行\s*(?:PCI|冠脉造影|电复律|射频消融|支架)"
-    # English clinical diagnosis, medication, and treatment directives
-    r"|\b(?:diagnos(?:is|ed|e)|stop\s+taking|discontinue\s+(?:the\s+)?(?:medication|drug|medicine|aspirin|warfarin|beta[- ]?blocker)|switch\s+to|prescribe|dosage|start\s+taking|seek\s+immediate\s+(?:medical|emergency)|undergo\s+(?:surgery|pci|thrombolysis|cardioversion))\b"
     r")",
     re.IGNORECASE,
 )
@@ -123,6 +160,39 @@ def has_disallowed_markup(text: str) -> bool:
     )
 
 
+def _clause_bounds(text: str, position: int) -> tuple[int, int]:
+    start = 0
+    for separator in _CLAUSE_BREAK.finditer(text, 0, position):
+        start = separator.end()
+    following = _CLAUSE_BREAK.search(text, position)
+    return start, following.start() if following else len(text)
+
+
+def _is_generic_teaching_clause(clause: str) -> bool:
+    match = _GENERIC_PATIENT_SUBJECT.match(clause)
+    if not match:
+        return False
+    return not _NON_GENERIC_SUBJECT_PREFIX.search(match.group(1).strip())
+
+
+def _allowed_clinical_directive(text: str, match: re.Match) -> bool:
+    start, end = _clause_bounds(text, match.start())
+    clause = text[start:end].strip()
+    if _is_generic_teaching_clause(clause):
+        return True
+    # "硝酸甘油舌下含服可缓解心绞痛" is a drug-effect description, not a
+    # directive. The same route inside an instruction ("请舌下含服..." or
+    # "需舌下含服...") has a directive marker and stays rejected.
+    if match.group(0) == "舌下含服":
+        before = text[start:match.start()]
+        after = text[match.end():end]
+        return bool(
+            _TEACHING_EFFICACY.search(after)
+            and not _DIRECTIVE_MARKER.search(before)
+        )
+    return False
+
+
 def validate_material_output(text: str) -> tuple[bool, str | None]:
     """Validate buffered multimodal teaching output before any delivery."""
     cleaned = text.strip()
@@ -142,6 +212,9 @@ def validate_material_output(text: str) -> tuple[bool, str | None]:
     clinical_text = _TEACHING_REVIEW.sub(r"\1", clinical_text)
     if _DISALLOWED_CLINICAL.search(clinical_text):
         return False, "clinical_claim"
+    for match in _DISALLOWED_CLINICAL_DIRECTIVE.finditer(clinical_text):
+        if not _allowed_clinical_directive(clinical_text, match):
+            return False, "clinical_claim"
     return True, None
 
 

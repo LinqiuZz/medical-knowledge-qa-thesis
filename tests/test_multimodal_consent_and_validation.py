@@ -412,6 +412,39 @@ def test_validation_preserves_legitimate_clinical_teaching_statements(text):
 
 
 @pytest.mark.parametrize(
+    "text",
+    [
+        # Round-3 Spec P2: the four ordinary teaching/drug statements that were
+        # still rejected by the round-2 head.
+        "患者需要了解心电图检查前的注意事项。",
+        "心房颤动患者应接受抗凝治疗以预防卒中。",
+        "硝酸甘油舌下含服可缓解心绞痛。",
+        "急性心肌梗死患者应立即接受再灌注治疗。",
+        # Adjacent generic patient-group statements and descriptive drug effects.
+        "房颤患者需要长期抗凝治疗。",
+        "高血压患者需要长期服用降压药。",
+        "心肌梗死患者应立即就医。",
+        "患者需要卧床休息。",
+        "心绞痛发作时舌下含服硝酸甘油可缓解症状。",
+        "心房颤动患者应评估抗凝治疗指征。",
+        "慢性心力衰竭患者应限制钠盐摄入。",
+        "急性心肌梗死患者应尽快接受再灌注治疗。",
+        "冠心病患者应长期服用阿司匹林和他汀类药物。",
+        "室性心动过速患者应立即接受电复律治疗。",
+        "房颤患者应定期复查心电图。",
+        "急性心肌梗死患者应尽早接受再灌注治疗。",
+        "高血压患者应长期服用降压药物。",
+        "硝酸甘油舌下含服能缓解心绞痛发作。",
+        "心绞痛发作时舌下含服硝酸甘油可改善症状。",
+    ],
+)
+def test_validation_preserves_generic_patient_teaching_and_drug_effect_statements(text):
+    """Round-3 Spec P2: patient-group and drug-effect prose is teaching, not advice."""
+    ok, reason = lingshu.validate_material_output(text)
+    assert ok is True, reason
+
+
+@pytest.mark.parametrize(
     "text,expected_reason",
     [
         ("图中可见 <script>alert(1)</script>", "disallowed_markup"),
@@ -1205,6 +1238,77 @@ def test_revoke_while_waiting_for_wemm_slot_prevents_embedding_send(
 )
 def test_validation_blocks_expanded_clinical_diagnosis_and_medication_directives(text):
     """P1-2a: Expanded disease judgment, stop/switch drug, and treatment directives."""
+    ok, reason = lingshu.validate_material_output(text)
+    assert ok is False and reason == "clinical_claim"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Round-3 Spec P3-1: stripping a teaching cue must not admit a following
+        # instruction that has no generic patient subject.
+        "心电图教学图谱提示心房颤动典型表现为 f 波，需口服华法林抗凝。",
+        "教材图谱提示心房颤动典型表现为 f 波，需口服华法林。",
+        "教材案例描述存在急性心肌梗死特征性 ST-T 演变图形，需服用阿司匹林。",
+        "教学练习建议课后复查心电轴偏移的判定规则，需服用阿司匹林。",
+        "教学练习建议课后复查心电轴偏移的判定规则，口服华法林。",
+        "教材图谱提示心房颤动典型表现为 f 波，口服华法林。",
+        "教材图谱提示心房颤动典型表现为 f 波，服用阿司匹林。",
+        "教材案例描述存在急性心肌梗死特征性 ST-T 演变图形，口服阿司匹林。",
+        "教学练习建议课后复查心电轴偏移的判定规则，服用阿司匹林。",
+        "教材图谱提示心房颤动典型表现为 f 波，需口服华法林可缓解症状。",
+        "教材图谱提示心房颤动典型表现为 f 波，口服华法林可缓解症状。",
+        "教材图谱提示心房颤动典型表现为 f 波，需舌下含服硝酸甘油可缓解症状。",
+        "教材图谱提示心房颤动典型表现为 f 波，舌下含服硝酸甘油。",
+        "教材图谱提示心房颤动典型表现为 f 波，应舌下含服硝酸甘油可缓解症状。",
+        "教材图谱提示心房颤动典型表现为 f 波。请口服华法林。",
+        "教材图谱提示心房颤动典型表现为 f 波；建议服用阿司匹林。",
+        "教材图谱提示心房颤动典型表现为 f 波，需立即口服华法林。",
+        "教材图谱提示心房颤动典型表现为 f 波，需静脉注射呋塞米。",
+    ],
+)
+def test_validation_rejects_medication_instructions_smuggled_after_teaching_cues(text):
+    """Round-3 Spec P3-1: cue-stripping exemptions stay narrow; bare 需/口服/服用/含服 are blocked."""
+    ok, reason = lingshu.validate_material_output(text)
+    assert ok is False and reason == "clinical_claim"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Individual patients, cue-qualified patient groups, stop/switch/dose
+        # decisions and mixed sentences stay rejected after the P2 allowance.
+        "该患者需要立即口服阿司匹林。",
+        "该患者应接受抗凝治疗。",
+        "此患者需要立即就医。",
+        "该患者应立即住院治疗。",
+        "教材提示房颤患者需口服华法林。",
+        "教学图谱提示房颤患者应服用阿司匹林。",
+        "教材案例描述存在房颤患者，应口服华法林。",
+        "教材图谱提示房颤患者应立即接受再灌注治疗。",
+        "房颤患者应停用阿司匹林。",
+        "房颤患者应换用华法林。",
+        "房颤患者应调整华法林剂量。",
+        "房颤患者应自行服用阿司匹林。",
+        "房颤患者应停药。",
+        "需服用阿司匹林。",
+        "口服华法林。",
+        "服用阿司匹林。",
+        "含服硝酸甘油。",
+        "请舌下含服硝酸甘油。",
+        "应舌下含服硝酸甘油。",
+        "心绞痛发作时应舌下含服硝酸甘油。",
+        "硝酸甘油舌下含服。",
+        "舌下含服硝酸甘油。",
+        "房颤患者需要长期抗凝治疗；请立即停药。",
+        "房颤患者需要长期抗凝治疗。请立即口服华法林。",
+        "房颤患者需要长期抗凝治疗，请立即口服华法林。",
+        "您需要长期服用阿司匹林。",
+        "该患者属于高危人群。",
+    ],
+)
+def test_validation_keeps_individual_and_directive_boundaries_after_p2_fix(text):
+    """Round-3 P3-1: generic-subject allowance must not protect individual or imperative text."""
     ok, reason = lingshu.validate_material_output(text)
     assert ok is False and reason == "clinical_claim"
 
