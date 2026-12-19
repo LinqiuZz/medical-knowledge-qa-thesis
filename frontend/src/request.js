@@ -14,6 +14,18 @@ export function isAbortError(error) {
   return error?.name === 'AbortError' || error?.name === 'TimeoutError'
 }
 
+/** Mark a failure while reading a response body, so request wrappers can map it to a network error. */
+export function bodyReadError(cause) {
+  const error = new Error('响应体读取中断', { cause })
+  error.name = 'BodyReadError'
+  error.code = 'body_read_error'
+  return error
+}
+
+export function isBodyReadError(error) {
+  return error?.code === 'body_read_error'
+}
+
 /** Wait for a delay while remaining cancellable. */
 export function sleep(ms, signal) {
   return new Promise((resolve, reject) => {
@@ -187,9 +199,15 @@ export async function readSse(body, onEvent, { signal } = {}) {
   }
   try {
     for (;;) {
-      const { value, done } = await reader.read()
-      if (done) break
-      parser.push(value)
+      let chunk
+      try {
+        chunk = await reader.read()
+      } catch (error) {
+        if (aborted || isAbortError(error)) throw abortError()
+        throw bodyReadError(error)
+      }
+      if (chunk.done) break
+      parser.push(chunk.value)
     }
     if (aborted) throw abortError()
     parser.end()

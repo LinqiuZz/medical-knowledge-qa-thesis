@@ -16,7 +16,7 @@ node --test tests/browser/request-lifecycle-browser.test.cjs
 
 脚本会检测切换版本时的操作状态、审核记录归属、出处回包乱序和关闭出处弹窗后的状态。模拟图谱读取期间资料换版，验证 Wiki 会重新取当前资料。另走一遍公开心电图、术语与问答链路。需要对照旧版本时，把 HEARTQA_CHECKOUT 指向干净的旧版目录，仍从当前目录运行同一测试。
 
-`request-lifecycle.test.mjs` 不需要浏览器，直接验证 SSE 任意分片、CRLF/LF/CR、缺少终止事件、429 等待、过期 401 和取消/卸载清理。`request-lifecycle-browser.test.cjs` 用临时库和 Playwright 拦截流式响应，核对缺终止事件不会渲染成功，以及 429 等待提示和重试恢复。
+`request-lifecycle.test.mjs` 不需要浏览器，直接验证 SSE 任意分片、CRLF/LF/CR、缺少终止事件、429 等待、过期 401、取消/卸载清理，以及 SSE/JSON/下载响应体读取中途失败归一为可重试网络错误、非法 JSON 不返回 `{}` 且不误报网络错误、JSON 读取中途取消仍抛 `AbortError`。`request-lifecycle-browser.test.cjs` 用临时库和 Playwright 拦截流式响应，核对缺终止事件不会渲染成功，以及 429 等待提示和重试恢复。
 
 `attachments.test.cjs` 使用隔离的临时库和附件目录，在问答页上传文本与图片，核对“附件参考”区、图片实际加载、提交后清空待发送附件以及页面没有横向溢出。不设置 `NEO4J_URI` 时只走本地文档模式。
 

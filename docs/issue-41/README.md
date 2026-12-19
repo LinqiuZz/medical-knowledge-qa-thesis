@@ -10,7 +10,7 @@
 | `/api/qa/stream` 429 事件 / 429 HTTP 响应 | 丢弃 `retry_after` 头，页面只说“请求过于频繁” | Error 保留 `status`、`retryAfterMs`；429 文案追加“约 N 秒后重试” | 同上，以及 `api... HTTP responses...` |
 | 401 与快速切换账号 | HTTP 与下载检查发出请求时的 `marker`；SSE 事件只抛出正文错误 | HTTP 响应、SSE `error` 事件、下载统一使用过期会话守卫；过期 401 保留新会话，当前会话 401 跳转登录 | `request-lifecycle.test.mjs` 分别注入 HTTP、SSE 事件和下载 401 |
 | 任意取消 / 页面卸载 | 各组件自建 ticket/timeout；卸载后继续写 state | 新增 `createScope()`：按通道取消旧 ticket、abort 在途 fetch、清定时器与监听；`withRetries()` 只在幂等读任务上按退避或 `Retry-After` 重试 | `a request scope...`, `withRetries...` |
-| 网络断开 | 裸 TypeError 文本 | API 层统一成 `status: 0`、可重试的中文网络错误 | 直接拒绝 `fetch`，验证 API 与下载的错误字段和中文提示 |
+| 网络断开（含响应体读取中途） | 裸 TypeError 文本；JSON 读取中断被吞成 `{}` | fetch 拒绝与 SSE/JSON/下载响应体读取中断统一成 `status: 0`、可重试的中文网络错误；非法 JSON 明确报错而不返回 `{}`，非 JSON 的 HTTP 错误保留原状态码 | 直接拒绝 `fetch`、SSE 事件后断流、JSON 与下载响应体读至一半失败、非法 JSON 响应及 HTML 错误页；另覆盖 JSON 响应体读取中途取消仍抛 `AbortError` |
 
 ### 截图（1440×900 与 390×844）
 

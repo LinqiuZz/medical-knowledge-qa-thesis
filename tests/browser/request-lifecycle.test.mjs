@@ -14,6 +14,7 @@ const {
   sleep,
   withRetries,
   readSse,
+  isTransient,
 } = await import('../../frontend/src/request.js')
 const { api, download, authorize, account } = await import('../../frontend/src/service.js')
 
@@ -33,6 +34,16 @@ function streamResponse(chunks, { status = 200, headers = {} } = {}) {
   return new Response(stream, {
     status,
     headers: { 'content-type': 'text/event-stream', ...headers },
+  })
+}
+
+function brokenBody(chunks, error) {
+  let index = 0
+  return new ReadableStream({
+    pull(controller) {
+      if (index < chunks.length) controller.enqueue(encoder.encode(chunks[index++]))
+      else controller.error(error)
+    },
   })
 }
 
@@ -234,6 +245,101 @@ test('API and download translate fetch rejection into a retryable network error'
   await assert.rejects(download('/api/history/export', 'history.json'), networkError)
 })
 
+test('an SSE connection that breaks after events becomes a retryable network error', async () => {
+  session('session-stream-drop')
+  const received = []
+  globalThis.fetch = async () =>
+    new Response(
+      brokenBody([eventLine({ type: 'stage', stage: 'retrieval' })], new TypeError('network error')),
+      { status: 200, headers: { 'content-type': 'text/event-stream' } },
+    )
+  const error = await api('/api/qa/stream', {}, 'POST', {
+    receive: (event) => received.push(event),
+  }).then(
+    (value) => assert.fail(`expected the interrupted stream to reject, got ${JSON.stringify(value)}`),
+    (failure) => failure,
+  )
+  assert.deepEqual(received, [{ type: 'stage', stage: 'retrieval' }])
+  assert.equal(error.status, 0)
+  assert.equal(error.network, true)
+  assert.match(error.message, /网络/)
+  assert.equal(error.cause?.name, 'TypeError')
+  assert.equal(isTransient(error), true)
+})
+
+test('a JSON body read failure is a retryable network error instead of an empty object', async () => {
+  session('session-json-drop')
+  globalThis.fetch = async () =>
+    new Response(brokenBody(['{"answer":"P 波'], new TypeError('network error')), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    })
+  const error = await api('/api/history').then(
+    (value) => assert.fail(`expected the broken response body to reject, got ${JSON.stringify(value)}`),
+    (failure) => failure,
+  )
+  assert.equal(error.status, 0)
+  assert.equal(error.network, true)
+  assert.match(error.message, /网络/)
+  assert.equal(error.cause?.name, 'TypeError')
+  assert.equal(isTransient(error), true)
+})
+
+test('a download body read failure becomes a retryable network error', async () => {
+  globalThis.fetch = async () =>
+    new Response(brokenBody(['partial archive'], new TypeError('network error')), { status: 200 })
+  const error = await download('/api/history/export', 'history.json').then(
+    (value) => assert.fail(`expected the broken download body to reject, got ${JSON.stringify(value)}`),
+    (failure) => failure,
+  )
+  assert.equal(error.status, 0)
+  assert.equal(error.network, true)
+  assert.match(error.message, /网络/)
+  assert.equal(error.cause?.name, 'TypeError')
+  assert.equal(isTransient(error), true)
+})
+
+test('a malformed success response is not swallowed as an empty object or a network error', async () => {
+  session('session-invalid-json')
+  globalThis.fetch = async () =>
+    new Response('{"answer":', { status: 200, headers: { 'content-type': 'application/json' } })
+  const error = await api('/api/history').then(
+    (value) => assert.fail(`expected malformed JSON to reject, got ${JSON.stringify(value)}`),
+    (failure) => failure,
+  )
+  assert.equal(error.code, 'invalid_response')
+  assert.equal(error.status, 200)
+  assert.notEqual(error.network, true)
+  assert.match(error.message, /无法识别/)
+  assert.equal(isTransient(error), false)
+})
+
+test('a non-JSON HTTP error keeps its status instead of becoming a network error', async () => {
+  session('session-html-error')
+  globalThis.fetch = async () =>
+    new Response('<html>Bad Gateway</html>', {
+      status: 502,
+      headers: { 'content-type': 'text/html' },
+    })
+  const apiError = await api('/api/history').then(
+    (value) => assert.fail(`expected the HTTP error to reject, got ${JSON.stringify(value)}`),
+    (failure) => failure,
+  )
+  assert.equal(apiError.status, 502)
+  assert.notEqual(apiError.network, true)
+  assert.match(apiError.message, /请求失败/)
+  assert.equal(isTransient(apiError), true)
+  globalThis.fetch = async () =>
+    new Response('Bad Gateway', { status: 502, headers: { 'content-type': 'text/plain' } })
+  const downloadError = await download('/api/history/export', 'history.json').then(
+    (value) => assert.fail(`expected the download error to reject, got ${JSON.stringify(value)}`),
+    (failure) => failure,
+  )
+  assert.equal(downloadError.status, 502)
+  assert.notEqual(downloadError.network, true)
+  assert.match(downloadError.message, /导出失败/)
+})
+
 test('aborting a request or a body reader rejects with AbortError', async () => {
   session('session-abort')
   const controller = new AbortController()
@@ -264,6 +370,28 @@ test('aborting a request or a body reader rejects with AbortError', async () => 
   })
   setTimeout(() => streaming.abort(), 5)
   await assert.rejects(running, { name: 'AbortError' })
+})
+
+test('aborting while a JSON response body is being read rejects with AbortError', async () => {
+  session('session-abort-json')
+  const controller = new AbortController()
+  globalThis.fetch = async (_, options) =>
+    new Response(
+      new ReadableStream({
+        start(stream) {
+          stream.enqueue(encoder.encode('{"answer":'))
+          options.signal.addEventListener(
+            'abort',
+            () => stream.error(Object.assign(new Error('aborted'), { name: 'AbortError' })),
+            { once: true },
+          )
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )
+  const pending = api('/api/history', undefined, undefined, { signal: controller.signal })
+  setTimeout(() => controller.abort(), 5)
+  await assert.rejects(pending, { name: 'AbortError' })
 })
 
 test('retry waits respect Retry-After and only transient failures retry', async () => {
