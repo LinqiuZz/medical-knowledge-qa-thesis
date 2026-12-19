@@ -37,7 +37,7 @@ from typing import Any, Iterable, Mapping
 BASE = Path(__file__).resolve().parent
 FIXTURE_DIR = BASE / "fixtures" / "architecture_ablation"
 PUBLIC_FIXTURE = FIXTURE_DIR / "public_fixture.json"
-DELIVERIES_FIXTURE = FIXTURE_DIR / "deliveries.json"
+DELIVERIES_FIXTURE = FIXTURE_DIR / "deliveries-round31.json"
 
 SCHEMA = "architecture-ablation-v1"
 REPORT_SCHEMA = "architecture-ablation-report-v1"

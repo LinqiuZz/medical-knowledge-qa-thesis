@@ -1,5 +1,7 @@
 # 架构升级测试记录（2026-12-18 更新）
 
+Round 9 首测按首次发布版本归档。Round 13–31 的后续变动与可重算摘要见 [#14 交付摘要维护记录](../benchmarks/results/architecture-ablation-delivery-round31-20261218/report.md)。下文各轮保留当时的提交和回执。
+
 环境：Windows，`.venv` Python 3.12.7；基于 `main` 的 R2 基线 `e406126`（PR #22）和 [PR #23](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/23) 的架构升级分支（架构代码 `bd7412a`；独立审查后的修复 `7fc4c93`；混合排除严格性修正 `0ebc70a`；合同回归补充 `0ff5adf`；#12 召回账本修正 `16eb6bc`；#12 fusion 贡献 ids 与最终顺序修正 `81f668d`、#12 本地快照图谱四臂 `ab3b9d9`）。全部测试无云端密钥、无付费模型调用；新增验收只使用合成/公开夹具或本机脱敏汇总。PR #23 已由维护者 squash-merge 为 `e74361d`；PR #24 已由维护者合并为 main `41180af`（Round 6–9，合并时 head `8e954ae`）；PR #24 合并后 Round 10 的两个提交从 main 重放到 [Draft PR #31](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/31)（`4c55b02` → `e21b93f`），本次 Round 11 另含合并后的状态文字/SHA 更正与 #8 固定计划离线资格配对回放；Round 12 加 #14 的机器可读预注册校验与 fail-closed evidence_class 门。
 
 ## 全量结果

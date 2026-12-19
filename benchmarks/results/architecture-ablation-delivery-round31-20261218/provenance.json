@@ -1,0 +1,66 @@
+{
+  "schema": "architecture-ablation-delivery-summary-provenance-v1",
+  "scope": "Round 31 delivery summary replay from a frozen public delivery metadata input; no four-arm or timing rerun",
+  "source_commit": "30f4acfea5b34bb478c0b781b128c5ac897b648a",
+  "reviewed_head": "3a78904bcecec7f4f791e10a2e7d576f371261d0",
+  "round9_release_commit": "41180af528a327a76cf05a875554093a39d25674",
+  "round9_report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7",
+  "round9_delivery_digest": "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa",
+  "summary_digest": "c5d46d5b94301fe501de83d4871884ed89179e8f591db32c4d8edbd06807374b",
+  "hashing": "SHA-256 over UTF-8 bytes with CRLF normalized to LF",
+  "inputs": {
+    "deliveries": {
+      "path": "benchmarks/fixtures/architecture_ablation/deliveries-round31.json",
+      "bytes": 8121,
+      "sha256": "3f417b260acc9ccff42eb10c0b71ee5863f6a897cd3ca9102ca051da985d9a98"
+    }
+  },
+  "artifacts": {
+    "delivery_summary": {
+      "path": "benchmarks/results/architecture-ablation-delivery-round31-20261218/delivery-summary.json",
+      "bytes": 7895,
+      "sha256": "47fb2d63c50c0389fb4ec28de1254ffe0033acf1d6419f5756d5b693fa0bfa53"
+    },
+    "report": {
+      "path": "benchmarks/results/architecture-ablation-delivery-round31-20261218/report.md",
+      "bytes": 6546,
+      "sha256": "e9c92e47ccc198fe918fe53741cd9a81816344924b8d666360dbb5793f834c24"
+    }
+  },
+  "verification": {
+    "checked_at": "2026-12-19T15:47:35+08:00",
+    "executor": "Codex",
+    "python": "3.12.7",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "worktree": "isolated checkout with the proposed changes",
+    "command": "python -m pytest -q tests/test_architecture_ablation.py",
+    "pytest": {
+      "passed": 101,
+      "skipped": 0
+    }
+  },
+  "delivery_history": {
+    "stale_delivery_summary_digest": "f33f6ac7ec9d0271992a87d9f202ff7ca44cb8efee4f280d9489f7c16f515f36",
+    "reason": "previous delivery summary described Round 2 status; refreshed after Round 8 shadow/ledger/snapshot/API deliverables",
+    "round9_delivery_summary_digest": "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa",
+    "round13_reason": "Round 11 #8 qualification replay made the Round 9 #8 delivery text stale; only delivery summary/report.md/provenance refreshed.",
+    "round15_delivery_summary_digest": "4a06ec75154fb7a6d215d1906e8d78790837e5d883a12417734a4b613105f214",
+    "round18_reason": "Round 18 only refreshed #11 delivery test count 70→79 after the signed-number hard-limit regression; sealed ablation report unchanged.",
+    "round18_delivery_summary_digest": "586770eb5c79b81998a5d20c45eb6953cbd41fae17e5ad9cb51bb9b7cfb65978",
+    "round19_reason": "Round 19 only refreshed #11 delivery path-support hard-limit gate and test count 79→82; sealed ablation report unchanged.",
+    "round19_delivery_summary_digest": "c98129c79791d4ab19a1e87ad89340828f2534ddecc5c988f5fb9832f4d64fe5",
+    "round20_reason": "Round 20 strengthened #8 offline gate with absolute gold false-positive/false-negative blockers and refreshed #8 replay report digest (5ce85acd…→9facd79a…) plus tests 78→80; sealed ablation report unchanged.",
+    "round23_reason": "Round 23 adds the #11 duplicate-candidate-id hard-limit gate and raises #11 tests 82→84; refreshed in Round 24 after the missing delivery refresh was found. Round 24 also fixes #14 safety scoring for uncited claims without changing the sealed ablation report.",
+    "round23_delivery_summary_digest": "1df4275e2ef8616d3648c3f2dd56da933705e794c118fe48e26d84da6f6fc984",
+    "round24_delivery_summary_digest": "44b12fe70f5c483495ab4b4b2b1c9bece6afa6a5699d992ffae7d95d23940871",
+    "round26_reason": "Round 26 adds the #11 missing-revision active_ids hard-limit gate and raises #11 delivery tests 84→86; sealed ablation report unchanged.",
+    "round26_delivery_summary_digest": "85fa676fa6cfcd25705b3f42b0de8da97f2c01269909a53bb99f543795fdad84",
+    "round27_reason": "Round 27 fixes #8 quantity_conflict being skipped when local is semantic_uncertain; #8 delivery tests 87→90 and delivery text now also records Round25 negation-scope fix; sealed ablation report unchanged.",
+    "round27_delivery_summary_digest": "dced8299b00bb0c59357840d044fd9b757489e7fe7c67de3782759e39156d2fa",
+    "round29_reason": "Round 29 fixes #9 buffered gateway.post recording success after the total deadline; #9 delivery tests 37→39 and text now records the post-response JSON deadline check; sealed ablation report unchanged.",
+    "round29_delivery_summary_digest": "c61ce16aeb5c630c1c2cc4fe524b25221fb32ca6a8861709b803dd47672b4056",
+    "round30_reason": "Round 30 makes #9 invalid numeric max-attempts/deadline and invalid traffic env values fail closed instead of silently disabling limits or coercing to online; #9 delivery tests 39→44; sealed ablation report unchanged.",
+    "round30_delivery_summary_digest": "71ad7a9464b168b69b8771a261fd6ded209978d57a1ef023ad28024d2e4fde2c",
+    "round31_reason": "Round 31 fixes #10 malformed extra answer-key prefixes crashing decode_receipt instead of invalid_structure fallback, #12 semantic production fusion mislabelling vector-only hits as lexical, and #13 duplicate source batch partially publishing first version; #10 tests 56→59, #12 68→69, #13 13→15; sealed ablation report unchanged."
+  }
+}
