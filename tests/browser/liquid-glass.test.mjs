@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import test from 'node:test'
+
+const root = dirname(fileURLToPath(import.meta.url))
+const repoRoot = join(root, '..', '..')
+const wgslPath = join(repoRoot, 'frontend', 'src', 'webgpu', 'shaders', 'liquidGlass.wgsl')
+const controllerPath = join(repoRoot, 'frontend', 'src', 'webgpu', 'liquidGlass.js')
+
+// Load pure helpers from liquidGlass.js without requiring Vite's ?raw query loader in Node.
+const rawModule = readFileSync(controllerPath, 'utf8').replace(
+  /^import shaderSource from .*$/m,
+  'const shaderSource = "";',
+)
+const mod = await import('data:text/javascript;base64,' + Buffer.from(rawModule).toString('base64'))
+
+test('WGSL shader defines required entry points and 12-float Uniforms layout', () => {
+  const wgsl = readFileSync(wgslPath, 'utf8')
+  assert.match(wgsl, /struct Uniforms\s*\{/)
+  assert.match(wgsl, /@vertex[\s\S]*fn vs_main/)
+  assert.match(wgsl, /@fragment[\s\S]*fn fs_main/)
+  assert.match(wgsl, /fn smin\s*\(/)
+  assert.match(wgsl, /fn ecgWave\s*\(/)
+  assert.equal(mod.UNIFORM_FLOAT_COUNT, 12)
+  assert.equal(mod.UNIFORM_BYTE_SIZE, 64)
+})
+
+test('supportsWebGPU safely detects missing navigator.gpu', () => {
+  assert.equal(mod.supportsWebGPU(undefined), false)
+  assert.equal(mod.supportsWebGPU({}), false)
+  assert.equal(mod.supportsWebGPU({ gpu: {} }), false)
+  assert.equal(mod.supportsWebGPU({ gpu: { requestAdapter: async () => null } }), true)
+})
+
+test('mountLiquidGlass returns silent no-op controller when WebGPU is absent', async () => {
+  const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', {
+    value: {},
+    configurable: true,
+    writable: true,
+  })
+  try {
+    const controller = await mod.mountLiquidGlass({}, { variant: 'hero' })
+    assert.equal(controller.active, false)
+    assert.doesNotThrow(() => {
+      controller.setPointer(0.3, 0.4, true)
+      controller.setTheme(true)
+      controller.setPaused(true)
+      controller.destroy()
+    })
+  } finally {
+    if (prevDescriptor) {
+      Object.defineProperty(globalThis, 'navigator', prevDescriptor)
+    } else {
+      delete globalThis.navigator
+    }
+  }
+})
+
+test('computeCardiacPulse stays bounded in [0, 1] and peaks on systole', () => {
+  const samples = []
+  for (let i = 0; i < 200; i += 1) {
+    const v = mod.computeCardiacPulse(i * 0.01)
+    assert.ok(v >= 0 && v <= 1, `out of range: ${v}`)
+    samples.push(v)
+  }
+  assert.ok(Math.max(...samples) > 0.85)
+  assert.ok(Math.min(...samples) < 0.05)
+})
+
+test('stepSpring converges smoothly toward pointer target without overshooting wildly', () => {
+  const state = { x: 0.8, y: 0.5, vx: 0, vy: 0 }
+  for (let i = 0; i < 120; i += 1) {
+    mod.stepSpring(state, 0.25, 0.65, 1 / 60)
+  }
+  assert.ok(Math.abs(state.x - 0.25) < 0.01, `x did not converge: ${state.x}`)
+  assert.ok(Math.abs(state.y - 0.65) < 0.01, `y did not converge: ${state.y}`)
+})
+
+test('packUniforms writes clamped values into expected 12-float slots', () => {
+  const buf = new Float32Array(mod.UNIFORM_FLOAT_COUNT)
+  mod.packUniforms(buf, {
+    width: 1200,
+    height: 480,
+    pointerX: 0.4,
+    pointerY: 0.6,
+    vx: 2.5,
+    vy: -4.0,
+    time: 3.25,
+    hover: 0.8,
+    dark: true,
+    variant: 'login',
+    beat: 0.5,
+  })
+  assert.equal(buf[0], 1200)
+  assert.equal(buf[1], 480)
+  assert.ok(Math.abs(buf[2] - 0.4) < 1e-6)
+  assert.ok(Math.abs(buf[3] - 0.6) < 1e-6)
+  assert.ok(Math.abs(buf[4] - 0.35) < 1e-6)
+  assert.ok(Math.abs(buf[5] - -0.35) < 1e-6)
+  assert.equal(buf[6], 3.25)
+  assert.ok(Math.abs(buf[7] - 0.8) < 1e-6)
+  assert.equal(buf[8], 1)
+  assert.equal(buf[9], 1)
+  assert.equal(buf[10], 0.5)
+  assert.equal(buf[11], 0)
+})
