@@ -172,7 +172,11 @@ python -m pytest -q
   pytest 9.2.0、starlette 1.10.0。未调用模型；`ECG_SEED_PROFILE=full`，临时 SQLite，
   53 published；seed 30703，rounds 24，warmup 3；语料 sha256 `7807c8cf…cb11`、
   题集 sha256 `5d559734…1f43`。
-- 主判据（warm+serial+shadow off，n=96/arm）：P95 84.310→31.759 ms（−62.33%，达标），
+- 主判据（首测 `5791638`，2026-12-18，warm+serial+shadow off，n=96/arm）：P95 84.310→31.759 ms（−62.33%，达标），
   每请求读库连接 16.75→1.00（−94.03%，达标），shadow 额外 P95 +12.80%→+22.36%
   （≤20% 目标**未达标**）。质量 38/38 digest、六个 facet 全部相等。
-- 失败项与限制（shadow 观察器 CPU 占比、黑盒范围、未做的 FTS/别名/向量评估）见报告。
+- 修复后复测（`32b67d18317ab73c1187aa5a2f1609b1ccbc6829`，2026-12-19，工作树 clean，同脚本/同语料/同种子/同口径，不覆盖首测）：
+  主延迟 P95 84.310→32.301 ms（−61.69%，达标；P50 35.973→15.125 ms），每请求读库连接 16.75→1.00（−94.03%，达标），
+  shadow 额外 P95 降至 **+7.21%**（32.301→34.630 ms，≤20% 目标**达标**，16 对细分单元 0 对超 20%），
+  质量 38/38 digest、六个 facet 全部相等。详见 `benchmarks/results/retrieval-snapshot-20261219/report.md`。
+- 失败项历史与限制（黑盒范围、未做的 FTS/别名/向量评估及与 PR #44 冲突核查）见首测与复测报告。

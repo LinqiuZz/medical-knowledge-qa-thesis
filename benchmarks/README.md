@@ -98,6 +98,5 @@ python benchmarks/run.py --jev --output benchmarks/results/my-jev-run
 
 ## 请求级发布快照复用（#40）
 
-2026-12-18 的离线、临时 SQLite 基准：[测量报告](results/retrieval-snapshot-20261218/report.md) · [baseline.json](results/retrieval-snapshot-20261218/baseline.json) · [after.json](results/retrieval-snapshot-20261218/after.json) · [comparison.json](results/retrieval-snapshot-20261218/comparison.json)。协议与判据在测量前冻结：[docs/RETRIEVAL-SNAPSHOT.md](../docs/RETRIEVAL-SNAPSHOT.md)。
-
-同一请求的 1/2/4/8 子问、串行/并行与 shadow 开关矩阵，每单元 24 轮（768 条/arm）。主切片 warm+serial+shadow off 的 P95 从 84.31 ms 降到 31.76 ms（−62.33%），每请求读库连接 16.75→1.00（−94.03%）；38/38 质量对照 digest 相等。shadow 额外 P95 耗时 +22.36%，未达 ≤20% 的目标。完整口径、限制与失败项见报告。
+- 2026-12-18 首测（离线、临时 SQLite）：[首测报告](results/retrieval-snapshot-20261218/report.md) · [baseline.json](results/retrieval-snapshot-20261218/baseline.json) · [after.json](results/retrieval-snapshot-20261218/after.json) · [comparison.json](results/retrieval-snapshot-20261218/comparison.json)。协议与判据在测量前冻结：[docs/RETRIEVAL-SNAPSHOT.md](../docs/RETRIEVAL-SNAPSHOT.md)。首测主切片 P95 84.31→31.76 ms（−62.33%）、读库连接 16.75→1.00（−94.03%）、38/38 质量等价；shadow 额外 P95 +22.36% 未达 ≤20% 目标。
+- 2026-12-19 修复后复测（同冻结输入与口径，保留首测不覆盖）：[修复后复测报告](results/retrieval-snapshot-20261219/report.md) · [after.json](results/retrieval-snapshot-20261219/after.json) · [vs 基线 comparison.json](results/retrieval-snapshot-20261219/comparison.json) · [vs 首测 comparison-vs-first-after.json](results/retrieval-snapshot-20261219/comparison-vs-first-after.json)。主切片 P95 84.31→32.30 ms（−61.69%）、读库连接 16.75→1.00（−94.03%）、shadow 额外 P95 降至 **+7.21%**（≤20% 达标，全部 16 对 shadow 细分单元均 ≤20%）、38/38 质量对照 digest 与六个 facet 全部相等。
