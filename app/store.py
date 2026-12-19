@@ -535,8 +535,13 @@ def _publication_version(con):
             ).fetchone()
         except sqlite3.OperationalError:
             return None
-        return (int(row[0]), "") if row is not None else None
-    return (int(row[0]), str(row[1] or "")) if row is not None else None
+        version = (int(row[0]), "") if row is not None else None
+    else:
+        version = (int(row[0]), str(row[1] or "")) if row is not None else None
+    if version is not None:
+        # Benchmark-only attribution: which publication epoch this stage read.
+        db_trace.observe_version(version[0])
+    return version
 
 
 def publication_epoch(con):

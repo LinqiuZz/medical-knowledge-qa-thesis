@@ -130,6 +130,26 @@ N ∈ {1, 2, 4, 8} × 温度 {cold, warm} × 调度 {serial, parallel} × shadow
 - **FTS 去重**：`Recall.lexical` 已有请求内 per-question key 的查询缓存（`fts_queries` 与
   命中数可见）。按基线确认其是否已去重；不重复实现。
 
+### 3.7 补充计量：分阶段账与强制业务重试（2026-12-20 追加，独立于 32 格主矩阵）
+
+32 格主矩阵与既有结果不改；以下补充计量用于量化 plan/prepare/召回/资格/组装各阶段的读库、版本、扫描量与峰值，并在真实业务重试下统计跨子问、跨重试的重复工作。新结果单列于 `benchmarks/results/retrieval-snapshot-20261220-stages-retry/`，不重算、不替代 §3.4 的主判据。
+
+**分阶段手臂（`stages` 子命令）**
+
+- 固定输入同 §3.1：临时 SQLite、`ECG_SEED_PROFILE=full`、同一 payload、N∈{1,2,4,8}、seed=30703、rounds=3、warmup=1、serial-only、shadow∈{off,on}、temperature∈{cold,warm}；cold 清理与 warm 规则同 §3.2。每个 pass 有 16 单元×3 轮=48 条样本，`top` 与 `nested` 两个 pass 合计 96 条/arm；另有 2 条全局预热与每 warm 单元 1 条预热。
+- 每个样本在 `db_trace.collect(peaks=<pass>, hierarchy=True)` 中运行，`tracemalloc` 在两条全局预热之后启动。`stage_events` 按发生顺序记录每次阶段出现的 `stage`、`depth`、`elapsed_ms`、`own`、`subtree`、`observed_epochs` 与峰值。
+- `own` 是该阶段直接发生的量（与既有 `stages` 的“只统计该阶段内发生”口径一致）；`subtree` 额外包含嵌套子阶段的量（如 `retry`/`retrieve` 下的 `recall`、`qualification`）。计数定义沿用 §3.3。
+- 版本：`observed_epochs` 是该阶段内 `store._publication_version` 实际读到/确认的 epoch（按最内层阶段归属）；阶段整体使用的版本由样本的 `publication_epoch` 记录。优化后 qualification `skipped` 时不读库、不探测 epoch，其 `observed_epochs` 为空，但 `request_epochs` 仍记请求视图的同一 epoch。基线没有 `publication_epoch` 表，epoch 记 `null`，仅比较 digest。
+- 峰值：以阶段进入时的 `tracemalloc` 当前值为基线，记 `peak_delta_bytes = max(0, peak_bytes − current_at_entry)` 与 `peak_bytes`。因 tracemalloc 的峰值是全局的，分两个独立 pass 采集：`top` 只在 depth=0 的阶段进入时 reset，报告顶层阶段峰值（嵌套阶段峰值为 `null`）；`nested` 只在 depth>0 的子阶段进入时 reset，报告 `recall`/`qualification` 的峰值（顶层阶段峰值为 `null`）。每样本阶段峰值取该阶段各次出现的最大值；切片报告 `median/p95/max`。样本另记 `whole_request_peak_delta_bytes`（在 `client.post()` 前 reset）。
+- 阶段耗时含 tracemalloc 与计量钩子开销，**只用于分阶段归因，不与 §3.4 的冻结延迟数字混比**。报告选取 warm+serial+shadow off 的顶层阶段与 warm+serial+shadow on 的 qualification；cold 与全部切片在 JSON 中。汇总行按 `(pass, temperature, shadow, stage)` 给出 n、出现次数均值、耗时均值/中位、峰值中位/p95/max、逐样本计数均值（own/subtree）、观测 epoch 与请求 epoch。
+
+**强制业务重试手臂（`retry` 子命令）**
+
+- 使用真实业务路径而非 monkeypatch：`mode=auto`、`decision=local`、`generator=extract`、其余 payload 同 §3.1。单问固定为 `心肌梗死的表现是什么？`（首轮 rag 判为 insufficient，业务重试 sag）；复合问为 `P波是什么？QRS波群是什么？窦性心律是什么？心肌梗死的表现是什么？`。每个样本断言响应 `trace.attempts`/对应子问 `trace.attempts` 的 mode 恰为 `["rag", "sag"]`，否则中止；不注入故障、不改判定。离线环境没有 Neo4j，sag 重试的状态为 `unavailable`（不代表重试未发生）。
+- 场景：`single_serial`、`single_serial_shadow`、`compound_serial`、`compound_serial_shadow`、`compound_parallel`、`compound_parallel_shadow`；shadow 与调度设置同 §3.2，warm 缓存。每场景 2 条预热 + 5 轮计时；每轮用 seed 打乱场景顺序；合计 30 条样本/arm。`ms` 仍为 `client.post()` 前到 `response.json()` 返回后的墙钟毫秒（同 §3.3），但本手臂是补充观察，不进入主矩阵延迟判据。
+- 每样本记录 `attempts`（位置、mode、status）、整体 `counters`、各阶段 `own`/`subtree`、`stage_events` 与版本。跨重试重复工作看 `retry` 阶段 `subtree`（含嵌套 recall/qualification 的建连、快照/active 校验、语句、VM 步等）；跨子问重复工作看 `compound_serial − single_serial` 的整体计数与阶段增量。`compare-retry` 给出 before/after 值与下降率。
+- 对照基线臂使用 `3d701807` 导出树，仅叠加计量补丁（新 `app/db_trace.py` 与 `benchmarks/retrieval_snapshot.py`，存补丁与 SHA-256）；其读库语义与 `3d701807` 相同，仅多出 dormant 的计量钩子。优化后臂用本分支 clean worktree。
+
 ## 4. 复现命令
 
 ```powershell
@@ -140,6 +160,20 @@ python -m benchmarks.retrieval_snapshot run --rounds 24 --warmup 3 --seed 30703 
 python -m benchmarks.retrieval_snapshot compare --before .../baseline.json \
   --after .../after.json --output .../comparison.json
 python -m pytest -q
+```
+
+补充计量（2026-12-20 追加；独立输出，不覆盖历史结果）：
+
+```powershell
+# 在 3d701807 导出树叠加 instrumentation-only.patch 后运行基线臂；优化臂在本分支运行
+python -m benchmarks.retrieval_snapshot stages --rounds 3 --warmup 1 --seed 30703 \
+  --request-snapshot <0 / 1> --output benchmarks/results/retrieval-snapshot-20261220-stages-retry/<baseline|after>-stages.json
+python -m benchmarks.retrieval_snapshot retry --rounds 5 --warmup 2 --seed 30703 \
+  --request-snapshot <0 / 1> --output benchmarks/results/retrieval-snapshot-20261220-stages-retry/<baseline|after>-retry.json
+python -m benchmarks.retrieval_snapshot compare-stages --before .../baseline-stages.json \
+  --after .../after-stages.json --output .../stages-comparison.json
+python -m benchmarks.retrieval_snapshot compare-retry --before .../baseline-retry.json \
+  --after .../after-retry.json --output .../retry-comparison.json
 ```
 
 测量记录见 §6；结果、逐格数据和限制见

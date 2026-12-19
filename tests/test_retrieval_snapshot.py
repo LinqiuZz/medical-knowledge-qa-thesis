@@ -667,3 +667,210 @@ def test_benchmark_wall_time_includes_response_json_decoding(monkeypatch):
     monkeypatch.setattr(retrieval_snapshot, "perf_counter", lambda: elapsed)
     monkeypatch.setattr(retrieval_snapshot, "_set_modes", lambda *_: None)
     assert retrieval_snapshot._measure(Client(), 1, False, False)["ms"] == 10.0
+
+
+def test_db_trace_stage_events_capture_hierarchy_peaks_and_versions():
+    import tracemalloc
+
+    with db_trace.collect(hierarchy=True) as collector:
+        with db_trace.stage("outer"):
+            db_trace.count("statements", 2)
+            with db_trace.stage("inner"):
+                db_trace.count("statements", 3)
+                db_trace.observe_version(53)
+            db_trace.observe_version(54)
+    summary = collector.summary()
+    events = {event["stage"]: event for event in summary["stage_events"]}
+    assert set(events) == {"outer", "inner"}
+    assert events["inner"]["depth"] == 1 and events["outer"]["depth"] == 0
+    assert events["inner"]["own"]["statements"] == 3
+    assert events["inner"]["subtree"]["statements"] == 3
+    assert events["outer"]["own"]["statements"] == 2
+    assert events["outer"]["subtree"]["statements"] == 5
+    assert events["inner"]["observed_epochs"] == [53]
+    assert events["outer"]["observed_epochs"] == [54]
+    # The frozen stages view keeps its original innermost-stage attribution.
+    assert summary["stages"]["inner"]["statements"] == 3
+    assert summary["stages"]["outer"]["statements"] == 2
+
+    tracemalloc.start()
+    try:
+        with db_trace.collect(peaks="top", hierarchy=True) as top:
+            with db_trace.stage("outer"):
+                payload = bytearray(4096)
+                with db_trace.stage("inner"):
+                    inner = bytearray(2048)
+                    del inner
+                del payload
+        with db_trace.collect(peaks="nested", hierarchy=True) as nested:
+            with db_trace.stage("outer"):
+                payload = bytearray(4096)
+                with db_trace.stage("inner"):
+                    inner = bytearray(2048)
+                    del inner
+                del payload
+    finally:
+        tracemalloc.stop()
+    top_events = {event["stage"]: event for event in top.summary()["stage_events"]}
+    nested_events = {
+        event["stage"]: event for event in nested.summary()["stage_events"]
+    }
+    assert top_events["outer"]["peak_delta_bytes"] > 0
+    assert top_events["inner"]["peak_delta_bytes"] is None
+    assert nested_events["outer"]["peak_delta_bytes"] is None
+    assert nested_events["inner"]["peak_delta_bytes"] > 0
+
+
+def test_stage_accounting_records_peaks_versions_and_reads():
+    from benchmarks import retrieval_snapshot
+
+    result = retrieval_snapshot.run_stages(
+        rounds=1,
+        warmup=1,
+        subquestions=(2,),
+        shadows=(False, True),
+        passes=("top", "nested"),
+    )
+    manifest = result["manifest"]
+    assert manifest["format"] == "heartqa.retrieval_stage_accounting.v1"
+    assert manifest["state_before"] == manifest["state_after"]
+    epoch = manifest["state_before"]["epoch"]
+    assert epoch is not None and manifest["state_before"]["published"] > 0
+    assert len(result["samples"]) == 8
+    by_key = {
+        (row["pass"], row["temperature"], row["shadow"], row["stage"]): row
+        for row in result["summary"]
+    }
+    plan = by_key[("top", "warm", False, "plan")]
+    assert plan["n"] == 1 and plan["n_present"] == 1
+    assert plan["peak_delta_bytes_median"] > 0
+    assert plan["own"]["connection_opens"] == 1.0
+    assert plan["own"]["epoch_probes"] >= 1.0
+    assert plan["observed_epochs"] == [epoch]
+    assert plan["request_epochs"] == [epoch]
+    retrieve_top = by_key[("top", "warm", False, "retrieve")]
+    retrieve_nested = by_key[("nested", "warm", False, "retrieve")]
+    assert retrieve_top["peak_delta_bytes_median"] > 0
+    assert retrieve_nested["peak_delta_bytes_median"] is None
+    recall = by_key[("nested", "warm", False, "recall")]
+    assert recall["peak_delta_bytes_median"] > 0
+    assert recall["own"]["statements"] > 0 and recall["own"]["vm_steps"] > 0
+    assert recall["observed_epochs"] == [epoch]
+    assert all(
+        row["stage"] != "qualification"
+        for row in result["summary"]
+        if row["shadow"] is False
+    )
+    qualification = by_key[("nested", "warm", True, "qualification")]
+    assert qualification["n"] == 1
+    assert qualification["peak_delta_bytes_median"] > 0
+    assert qualification["request_epochs"] == [epoch]
+    assert qualification["own"].get("statements", 0) == 0
+    assert qualification["own"].get("epoch_probes", 0) == 0
+    warm = next(
+        sample
+        for sample in result["samples"]
+        if sample["pass"] == "top" and sample["temperature"] == "warm" and not sample["shadow"]
+    )
+    assert warm["whole_request_peak_delta_bytes"] > 0
+    assert any(event["stage"] == "recall" for event in warm["stage_events"])
+
+
+def test_forced_retry_accounting_uses_real_business_retry():
+    from benchmarks import retrieval_snapshot
+
+    result = retrieval_snapshot.run_retry(
+        rounds=1,
+        warmup=1,
+        scenarios=("single_serial", "compound_serial", "compound_parallel"),
+    )
+    manifest = result["manifest"]
+    assert manifest["state_before"] == manifest["state_after"]
+    assert len(result["samples"]) == 3
+    summary = {row["scenario"]: row for row in result["summary"]}
+    for name in ("single_serial", "compound_serial", "compound_parallel"):
+        row = summary[name]
+        assert row["attempts"] and row["attempts"][0]["modes"] == ["rag", "sag"]
+        assert row["counters"]["connection_opens"] == 1.0
+        assert row["counters"].get("snapshot_reads", 0) == 0
+        assert row["counters"].get("active_checks", 0) == 0
+        assert row["counters"]["epoch_probes"] > 0
+    assert summary["single_serial"]["attempts"][0]["where"] == "top"
+    assert summary["compound_serial"]["attempts"][0]["where"] == "subanswer[4]"
+    retry_single = summary["single_serial"]["stages"]["retry"]
+    assert retry_single["occurrences_mean"] == 1.0
+    assert retry_single["subtree"].get("connection_opens", 0) == 0
+    assert retry_single["subtree"].get("snapshot_reads", 0) == 0
+    assert retry_single["subtree"].get("active_checks", 0) == 0
+    assert retry_single["subtree"].get("epoch_probes", 0) >= 1
+    retry_compound = summary["compound_serial"]["stages"]["retry"]
+    assert retry_compound["occurrences_mean"] == 1.0
+    assert retry_compound["subtree"].get("connection_opens", 0) == 0
+    assert retry_compound["subtree"].get("snapshot_reads", 0) == 0
+    compound = next(
+        sample for sample in result["samples"] if sample["scenario"] == "compound_serial"
+    )
+    assert any(event["stage"] == "retry" for event in compound["stage_events"])
+    comparison = retrieval_snapshot.compare_retry_runs(result, result)
+    cross = comparison["cross_subquestion"]["after"]
+    assert cross["counters"]["epoch_probes"] > 0
+    assert cross["counters"]["statements"] > 0
+    assert cross["counters"].get("connection_opens", 0) == 0
+
+
+def test_compare_stage_and_retry_runs_expose_before_after_reductions():
+    from benchmarks import retrieval_snapshot
+
+    off_stages = retrieval_snapshot.run_stages(
+        rounds=1,
+        warmup=1,
+        subquestions=(2,),
+        shadows=(False, True),
+        passes=("top",),
+        request_snapshot="0",
+    )
+    on_stages = retrieval_snapshot.run_stages(
+        rounds=1,
+        warmup=1,
+        subquestions=(2,),
+        shadows=(False, True),
+        passes=("top",),
+        request_snapshot="1",
+    )
+    stage_comparison = retrieval_snapshot.compare_stage_runs(off_stages, on_stages)
+    plan = next(
+        row
+        for row in stage_comparison["rows"]
+        if row["pass"] == "top"
+        and row["temperature"] == "warm"
+        and row["shadow"] is False
+        and row["stage"] == "plan"
+    )
+    assert plan["before"]["own"]["connection_opens"] == 1.0
+    assert plan["after"]["own"]["connection_opens"] == 1.0
+    assert plan["before"]["peak_delta_bytes_median"] > 0
+    assert plan["after"]["peak_delta_bytes_median"] > 0
+    assert plan["after"]["observed_epochs"] == [on_stages["manifest"]["state_before"]["epoch"]]
+    assert stage_comparison["versions"]["after"]["request_snapshot_env"] == "1"
+
+    off_retry = retrieval_snapshot.run_retry(
+        rounds=1,
+        warmup=1,
+        scenarios=("single_serial", "compound_serial"),
+        request_snapshot="0",
+    )
+    on_retry = retrieval_snapshot.run_retry(
+        rounds=1,
+        warmup=1,
+        scenarios=("single_serial", "compound_serial"),
+        request_snapshot="1",
+    )
+    retry_comparison = retrieval_snapshot.compare_retry_runs(off_retry, on_retry)
+    single = retry_comparison["scenarios"]["single_serial"]
+    assert single["before"]["counters"]["connection_opens"] > 1.0
+    assert single["after"]["counters"]["connection_opens"] == 1.0
+    assert single["counters"]["connection_opens"]["reduction"] > 0
+    assert single["stages"]["retry"]["before"]["subtree"].get("snapshot_reads", 0) == 1.0
+    assert single["stages"]["retry"]["after"]["subtree"].get("snapshot_reads", 0) == 0
+    assert retry_comparison["cross_subquestion"]["before"]["counters"]["connection_opens"] > 0
+    assert retry_comparison["cross_subquestion"]["after"]["counters"].get("connection_opens", 0) == 0
