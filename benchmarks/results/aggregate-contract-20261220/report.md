@@ -1,7 +1,7 @@
 # 聚合响应契约收严离线配对复测（#26，修复后复测）
 
 2026-12-20 03:48:32–03:48:36（Asia/Shanghai），在 PR #48 修复分支 `r3-fix-48` 的代码提交
-`a8f96f06d4d15ba8035238444ef44474eac80d3a`（基于 `80c3faf802d1dba7988464b2a1b796968ef6d901`）上运行。
+`95cc03d31c064092555ea65c1da4e062df588f6c`（基于 `80c3faf802d1dba7988464b2a1b796968ef6d901`）上运行。
 运行时工作树干净（`worktree_clean=true`，tracked diff 为空），基线为 `80c3faf`。
 
 这是 [docs/AGGREGATE-RESPONSE-CONTRACT.md](../../../docs/AGGREGATE-RESPONSE-CONTRACT.md)
@@ -92,7 +92,7 @@
 
 - 机器可读：同目录 `retest.json`（43 条 paired 行、分组汇总、`provenance`、`controls`、
   `limitations`）与 `environment.json`（Python 3.12.7、Windows-11-10.0.26200-SP0 及已装包）。
-- `provenance`：`code_commit=a8f96f0…`、`baseline_commit=80c3faf…`、`branch=r3-fix-48`、
+- `provenance`：`code_commit=95cc03d…`、`baseline_commit=80c3faf…`、`branch=r3-fix-48`、
   `worktree_clean=true`、执行时间、命令、corpus 四文件 SHA-256、`dsh_cases.json` 摘要、
   旧评分器与 `aggregate_contract.py` 的 LF SHA-256。
 - 复跑（仓库根目录、项目 Python 3.12 环境）：

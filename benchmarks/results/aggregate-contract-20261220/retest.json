@@ -1403,7 +1403,7 @@
    },
    "baseline": {
     "ok": false,
-    "raised": "KeyError: 'b182729658274f5da1845aeda9f93503.2'"
+    "raised": "KeyError ('b182729658274f5da1845aeda9f93503.2')"
    },
    "candidate": {
     "ok": false,
@@ -1438,7 +1438,7 @@
    },
    "baseline": {
     "ok": false,
-    "raised": "ValueError: 引用与抽取摘要不符"
+    "raised": "ValueError (引用与抽取摘要不符)"
    },
    "candidate": {
     "ok": false,
@@ -1474,7 +1474,7 @@
    },
    "baseline": {
     "ok": false,
-    "raised": "ValueError: 引用与抽取摘要不符"
+    "raised": "ValueError (引用与抽取摘要不符)"
    },
    "candidate": {
     "ok": false,
@@ -1508,7 +1508,7 @@
    },
    "baseline": {
     "ok": false,
-    "raised": "AttributeError: 'NoneType' object has no attribute 'get'"
+    "raised": "AttributeError ('NoneType' object has no attribute 'get')"
    },
    "candidate": {
     "ok": false,
@@ -1540,7 +1540,7 @@
    },
    "baseline": {
     "ok": false,
-    "raised": "AttributeError: 'NoneType' object has no attribute 'get'"
+    "raised": "AttributeError ('NoneType' object has no attribute 'get')"
    },
    "candidate": {
     "ok": false,
@@ -1572,7 +1572,7 @@
    },
    "baseline": {
     "ok": false,
-    "raised": "AttributeError: 'list' object has no attribute 'get'"
+    "raised": "AttributeError ('list' object has no attribute 'get')"
    },
    "candidate": {
     "ok": false,
@@ -1604,7 +1604,7 @@
    },
    "baseline": {
     "ok": false,
-    "raised": "KeyError: 'trace'"
+    "raised": "KeyError ('trace')"
    },
    "candidate": {
     "ok": false,
@@ -1636,7 +1636,7 @@
    },
    "baseline": {
     "ok": false,
-    "raised": "KeyError: 'selected'"
+    "raised": "KeyError ('selected')"
    },
    "candidate": {
     "ok": false,
@@ -1668,7 +1668,7 @@
    },
    "baseline": {
     "ok": false,
-    "raised": "KeyError: 'summary'"
+    "raised": "KeyError ('summary')"
    },
    "candidate": {
     "ok": false,
@@ -1700,7 +1700,7 @@
    },
    "baseline": {
     "ok": false,
-    "raised": "KeyError: 'source'"
+    "raised": "KeyError ('source')"
    },
    "candidate": {
     "ok": false,
@@ -1736,7 +1736,7 @@
    },
    "baseline": {
     "ok": false,
-    "raised": "KeyError: 'b182729658274f5da1845aeda9f93503.2'"
+    "raised": "KeyError ('b182729658274f5da1845aeda9f93503.2')"
    },
    "candidate": {
     "ok": false,
@@ -1812,7 +1812,7 @@
   "正式 DSH 11 题与 #25 R3 离线配对验收的模型/Neo4j 重跑仍需对应环境；本目录只覆盖结构校验与评分收严的离线对照。"
  ],
  "provenance": {
-  "code_commit": "a8f96f06d4d15ba8035238444ef44474eac80d3a",
+  "code_commit": "95cc03d31c064092555ea65c1da4e062df588f6c",
   "baseline_commit": "80c3faf802d1dba7988464b2a1b796968ef6d901",
   "branch": "r3-fix-48",
   "worktree_clean": true,
