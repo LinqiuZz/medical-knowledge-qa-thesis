@@ -250,6 +250,16 @@ def test_numeric_value_conflict_is_hard_not_semantic_uncertainty():
 # ---------------------------------------------------------------------------
 
 
+def test_uppercase_object_id_keeps_structured_conflict():
+    verdict, _ = reason_of(
+        "甲酶抑制ABC。",
+        Constraint(predicate="抑制", value="ABC"),
+        snap=snapshot(aliases={**ALIASES, "ABC": ("别名",)}),
+        relations=[{"subject": "a", "predicate": "抑制", "object": "b"}],
+    )
+    assert verdict.reason == "value_conflict"
+
+
 def test_shared_target_name_is_ambiguous_and_never_guessed():
     snap = PublishedSnapshot(
         revisions={"p1": REVISION},

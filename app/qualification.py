@@ -857,7 +857,7 @@ def _evaluate_candidate(
     constraints = subquestion.constraints or (Constraint(),)
     gathered: set[str] = set()
     for constraint in constraints:
-        value_ids = _value_owner_ids(_text(constraint.value), snapshot, owners)
+        value_ids = _value_owner_ids(constraint.value, snapshot, owners)
         direction_reason = _relation_direction_reason(
             candidate,
             subquestion.target,
