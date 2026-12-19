@@ -88,6 +88,9 @@ GUEST_TTL_SECONDS = _env_int("HEARTQA_ATTACHMENT_GUEST_TTL_SECONDS", 2 * 60 * 60
 ORPHAN_GRACE_SECONDS = _env_int("HEARTQA_ATTACHMENT_ORPHAN_GRACE_SECONDS", 3600)
 CLEANUP_INTERVAL_SECONDS = _env_float("HEARTQA_ATTACHMENT_CLEANUP_INTERVAL", 30.0)
 CLEANUP_BATCH_SIZE = _env_int("HEARTQA_ATTACHMENT_CLEANUP_BATCH", 32)
+FULL_CLEANUP_COOLDOWN_SECONDS = _env_float(
+    "HEARTQA_ATTACHMENT_FULL_CLEANUP_COOLDOWN", 2.0
+)
 
 # Storage and rate quotas (configurable via HEARTQA_ATTACHMENT_* env vars or monkeypatch).
 MAX_TOTAL_BYTES = _env_int(
@@ -131,9 +134,11 @@ _MEDIA = {
 _ID = re.compile(r"^[0-9a-f]{32}$")
 
 _LOCK = Lock()
+_RATE_LOCK = Lock()
 _IMAGE_LOCK = Lock()
 _CLEANUP_LOCK = Lock()
 _LAST_CLEANUP = 0.0
+_LAST_FULL_CLEANUP = float("-inf")
 _CLEANUP_CURSOR: str | None = None
 _COMMITTED_DIR: Path | None = None
 _COMMITTED: dict[str, tuple[str | None, int]] = {}
@@ -202,7 +207,7 @@ def _parse_semaphore() -> BoundedSemaphore:
 
 def reset_runtime_state() -> None:
     """Reset in-memory quota ledger, rate windows, cleanup cursor and parse slots."""
-    global _LAST_CLEANUP, _CLEANUP_CURSOR, _COMMITTED_DIR
+    global _LAST_CLEANUP, _LAST_FULL_CLEANUP, _CLEANUP_CURSOR, _COMMITTED_DIR
     global _USER_UPLOAD_WINDOW, _GUEST_UPLOAD_WINDOW, _TOTAL_UPLOAD_WINDOW
     global _PARSE_SLOTS, _ACTIVE_PARSE_LIMIT
     with _LOCK:
@@ -210,12 +215,14 @@ def reset_runtime_state() -> None:
         _COMMITTED.clear()
         _COMMITTED_DIR = None
         _LAST_CLEANUP = 0.0
+        _LAST_FULL_CLEANUP = float("-inf")
         _CLEANUP_CURSOR = None
         _ACTIVE_PARSE_LIMIT = max(1, int(MAX_PARSE_CONCURRENCY))
         _PARSE_SLOTS = BoundedSemaphore(_ACTIVE_PARSE_LIMIT)
-        _USER_UPLOAD_WINDOW = gateway.Window(max(1, int(UPLOAD_PER_MINUTE_USER)))
-        _GUEST_UPLOAD_WINDOW = gateway.Window(max(1, int(UPLOAD_PER_MINUTE_GUEST)))
-        _TOTAL_UPLOAD_WINDOW = gateway.Window(max(1, int(UPLOAD_PER_MINUTE_TOTAL)))
+        with _RATE_LOCK:
+            _USER_UPLOAD_WINDOW = gateway.Window(max(1, int(UPLOAD_PER_MINUTE_USER)))
+            _GUEST_UPLOAD_WINDOW = gateway.Window(max(1, int(UPLOAD_PER_MINUTE_GUEST)))
+            _TOTAL_UPLOAD_WINDOW = gateway.Window(max(1, int(UPLOAD_PER_MINUTE_TOTAL)))
 
 
 def limits(*, authenticated: bool | None = None) -> dict:
@@ -328,14 +335,18 @@ def _write_json(path: Path, value) -> None:
 
 def _is_expired(meta: dict, now: float | None = None) -> bool:
     created = meta.get("created_at")
-    if not isinstance(created, (int, float)):
+    if not isinstance(created, (int, float)) or isinstance(created, bool):
         return False
     current = time.time() if now is None else now
     ttl = _ttl_for(meta.get("owner"))
     if (current - float(created)) > ttl:
         return True
     expires = meta.get("expires_at")
-    if isinstance(expires, (int, float)) and current > float(expires):
+    if (
+        isinstance(expires, (int, float))
+        and not isinstance(expires, bool)
+        and current > float(expires)
+    ):
         return True
     return False
 
@@ -385,6 +396,17 @@ def _load_chunks(aid: str) -> list[dict]:
     ]
 
 
+def _expires_at(meta: dict) -> float | None:
+    created = meta.get("created_at")
+    if not isinstance(created, (int, float)) or isinstance(created, bool):
+        return None
+    computed = float(created) + _ttl_for(meta.get("owner"))
+    stored = meta.get("expires_at")
+    if isinstance(stored, (int, float)) and not isinstance(stored, bool):
+        return min(float(stored), computed)
+    return computed
+
+
 def _public(meta: dict) -> dict:
     fields = (
         "id",
@@ -401,53 +423,57 @@ def _public(meta: dict) -> dict:
         "created_at",
     )
     result = {key: meta.get(key) for key in fields}
-    created = meta.get("created_at")
     ttl = _ttl_for(meta.get("owner"))
-    if isinstance(created, (int, float)):
-        computed = float(created) + ttl
-        stored = meta.get("expires_at")
-        result["expires_at"] = (
-            min(float(stored), computed)
-            if isinstance(stored, (int, float))
-            else computed
-        )
-    else:
-        result["expires_at"] = None
+    result["expires_at"] = _expires_at(meta)
     result["ttl_seconds"] = ttl
     result["has_text"] = bool(meta.get("chunks"))
     return result
 
 
+def _refund_window(window: gateway.Window, key: str) -> None:
+    with window.lock:
+        entry = window.windows.get(key)
+        if entry is None:
+            return
+        end, count = entry
+        if count <= 1:
+            window.windows.pop(key, None)
+        else:
+            window.windows[key] = (end, count - 1)
+
+
 def _check_upload_rate(owner: str | None, client_key: str) -> None:
-    window = _USER_UPLOAD_WINDOW if owner is not None else _GUEST_UPLOAD_WINDOW
-    limit = max(
-        1,
-        int(UPLOAD_PER_MINUTE_USER if owner is not None else UPLOAD_PER_MINUTE_GUEST),
-    )
-    if window.limit != limit:
-        window.limit = limit
-    key = f"user:{owner}" if owner is not None else f"guest:{client_key or 'unknown'}"
-    delay = window.take(key)
-    if delay:
-        raise _error(
-            429,
-            f"附件上传过于频繁，请 {delay} 秒后重试。",
-            retryable=True,
-            retry_after=delay,
-            code="rate_limited",
+    with _RATE_LOCK:
+        window = _USER_UPLOAD_WINDOW if owner is not None else _GUEST_UPLOAD_WINDOW
+        limit = max(
+            1,
+            int(UPLOAD_PER_MINUTE_USER if owner is not None else UPLOAD_PER_MINUTE_GUEST),
         )
-    total_limit = max(1, int(UPLOAD_PER_MINUTE_TOTAL))
-    if _TOTAL_UPLOAD_WINDOW.limit != total_limit:
-        _TOTAL_UPLOAD_WINDOW.limit = total_limit
-    total_delay = _TOTAL_UPLOAD_WINDOW.take("total")
-    if total_delay:
-        raise _error(
-            429,
-            f"当前服务附件上传频率已达上限，请 {total_delay} 秒后重试。",
-            retryable=True,
-            retry_after=total_delay,
-            code="service_rate_limited",
-        )
+        if window.limit != limit:
+            window.limit = limit
+        key = f"user:{owner}" if owner is not None else f"guest:{client_key or 'unknown'}"
+        delay = window.take(key)
+        if delay:
+            raise _error(
+                429,
+                f"附件上传过于频繁，请 {delay} 秒后重试。",
+                retryable=True,
+                retry_after=delay,
+                code="rate_limited",
+            )
+        total_limit = max(1, int(UPLOAD_PER_MINUTE_TOTAL))
+        if _TOTAL_UPLOAD_WINDOW.limit != total_limit:
+            _TOTAL_UPLOAD_WINDOW.limit = total_limit
+        total_delay = _TOTAL_UPLOAD_WINDOW.take("total")
+        if total_delay:
+            _refund_window(window, key)
+            raise _error(
+                429,
+                f"当前服务附件上传频率已达上限，请 {total_delay} 秒后重试。",
+                retryable=True,
+                retry_after=total_delay,
+                code="service_rate_limited",
+            )
 
 
 def _try_reserve_locked(
@@ -519,46 +545,70 @@ def _raise_quota_error(reason: str | None, limit_value: int) -> None:
     )
 
 
+def _should_trigger_full_cleanup_locked(now: float) -> bool:
+    global _LAST_FULL_CLEANUP
+    cooldown = max(0.0, float(FULL_CLEANUP_COOLDOWN_SECONDS))
+    if (now - _LAST_FULL_CLEANUP) < cooldown:
+        return False
+    _LAST_FULL_CLEANUP = now
+    return True
+
+
 def _check_storage_quota(
     folder: Path, owner: str | None, aid: str, pending_bytes: int, *, check_count: bool = False
 ) -> None:
     """Enforce global and per-owner storage and file-count budgets atomically in memory."""
+    global _LAST_FULL_CLEANUP
     with _LOCK:
         ok, reason, limit_value = _try_reserve_locked(
             folder, owner, aid, pending_bytes, check_count=check_count
         )
-    if ok:
-        return
-    # Reclaim expired attachments once outside _LOCK, then recheck atomically.
-    cleanup(force=True, batch_size=0)
-    with _LOCK:
-        ok, reason, limit_value = _try_reserve_locked(
-            folder, owner, aid, pending_bytes, check_count=check_count
-        )
-    if not ok:
-        _raise_quota_error(reason, limit_value)
+        if ok:
+            return
+        run_cleanup = _should_trigger_full_cleanup_locked(time.monotonic())
+    if run_cleanup:
+        # Reclaim expired attachments once outside _LOCK, then recheck atomically.
+        cleanup(force=True, batch_size=0)
+        with _LOCK:
+            _LAST_FULL_CLEANUP = time.monotonic()
+            ok, reason, limit_value = _try_reserve_locked(
+                folder, owner, aid, pending_bytes, check_count=check_count
+            )
+        if ok:
+            return
+    _raise_quota_error(reason, limit_value)
 
 
 async def _check_storage_quota_async(
     folder: Path, owner: str | None, aid: str, pending_bytes: int, *, check_count: bool = False
 ) -> None:
     """Non-blocking quota reservation for async handlers (offloads cleanup if needed)."""
+    global _LAST_FULL_CLEANUP
     with _LOCK:
         ok, reason, limit_value = _try_reserve_locked(
             folder, owner, aid, pending_bytes, check_count=check_count
         )
-    if ok:
-        return
-    await run_in_threadpool(cleanup, force=True, batch_size=0)
-    with _LOCK:
-        ok, reason, limit_value = _try_reserve_locked(
-            folder, owner, aid, pending_bytes, check_count=check_count
-        )
-    if not ok:
-        _raise_quota_error(reason, limit_value)
+        if ok:
+            return
+        run_cleanup = _should_trigger_full_cleanup_locked(time.monotonic())
+    if run_cleanup:
+        await run_in_threadpool(cleanup, force=True, batch_size=0)
+        with _LOCK:
+            _LAST_FULL_CLEANUP = time.monotonic()
+            ok, reason, limit_value = _try_reserve_locked(
+                folder, owner, aid, pending_bytes, check_count=check_count
+            )
+        if ok:
+            return
+    _raise_quota_error(reason, limit_value)
 
 
-def cleanup(*, force: bool = False, batch_size: int | None = None) -> dict:
+def cleanup(
+    *,
+    force: bool = False,
+    batch_size: int | None = None,
+    respect_interval: bool = True,
+) -> dict:
     """Drop expired uploads and abandoned partial directories in round-robin batches.
 
     Runs outside the global quota lock so concurrent uploads and QA reads are
@@ -569,7 +619,7 @@ def cleanup(*, force: bool = False, batch_size: int | None = None) -> dict:
     global _LAST_CLEANUP, _CLEANUP_CURSOR
     effective_batch = CLEANUP_BATCH_SIZE if batch_size is None else batch_size
     now = time.time()
-    if not force:
+    if not force and respect_interval:
         with _LOCK:
             if now - _LAST_CLEANUP < CLEANUP_INTERVAL_SECONDS:
                 return {"scanned": 0, "removed": 0, "reclaimed_bytes": 0, "throttled": True}
@@ -612,10 +662,17 @@ def cleanup(*, force: bool = False, batch_size: int | None = None) -> dict:
             expired = False
             try:
                 data = json.loads(meta.read_text("utf-8"))
+                created = data.get("created_at") if isinstance(data, dict) else None
+                if (
+                    not isinstance(data, dict)
+                    or not isinstance(created, (int, float))
+                    or isinstance(created, bool)
+                ):
+                    raise ValueError("invalid meta.json")
                 size_hint = max(0, int(data.get("size", 0)))
                 expired = _is_expired(data, now=now)
-            except (OSError, ValueError, TypeError, KeyError):
-                # Orphan partial directory without meta.json uses its own grace window.
+            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                # Orphan or corrupted meta.json directory uses its own grace window.
                 try:
                     age = now - child.stat().st_mtime
                 except OSError:
@@ -631,6 +688,22 @@ def cleanup(*, force: bool = False, batch_size: int | None = None) -> dict:
                     with _LOCK:
                         if _COMMITTED_DIR == folder:
                             _COMMITTED.pop(child.name, None)
+
+        if effective_batch <= 0:
+            with _LOCK:
+                if _COMMITTED_DIR == folder:
+                    phantom_candidates = [
+                        aid for aid in _COMMITTED if aid not in _INFLIGHT
+                    ]
+                else:
+                    phantom_candidates = []
+            missing = [aid for aid in phantom_candidates if not (folder / aid).exists()]
+            if missing:
+                with _LOCK:
+                    if _COMMITTED_DIR == folder:
+                        for aid in missing:
+                            if aid not in _INFLIGHT and not (folder / aid).exists():
+                                _COMMITTED.pop(aid, None)
 
         with _LOCK:
             _LAST_CLEANUP = time.time()
@@ -684,8 +757,9 @@ class AttachmentCleaner:
 
     def run_once(self, *, force: bool = False) -> dict:
         batch = CLEANUP_BATCH_SIZE if self._batch_size is None else self._batch_size
-        report = cleanup(force=force, batch_size=batch)
-        self.runs += 1
+        report = cleanup(force=force, batch_size=batch, respect_interval=False)
+        if not report.get("throttled"):
+            self.runs += 1
         self.last_report = report
         return report
 
@@ -763,6 +837,9 @@ def delete(aid: str, *, owner: str | None = None, idempotent: bool = False) -> b
     folder = root / aid
     with _LOCK:
         if aid in _INFLIGHT:
+            inflight_owner, _ = _INFLIGHT[aid]
+            if inflight_owner != owner:
+                raise _error(404, "附件不存在或已过期，请重新上传。", retryable=False)
             raise _error(
                 409,
                 "附件仍在上传处理中，请稍后重试删除。",
@@ -982,7 +1059,7 @@ def _pdf_blocks(
             reader = PdfReader(fp)
             if reader.is_encrypted:
                 try:
-                    reader.decrypt("")
+                    decrypted = reader.decrypt("")
                 except (
                     ValueError,
                     TypeError,
@@ -990,11 +1067,14 @@ def _pdf_blocks(
                     PyPdfError,
                     NotImplementedError,
                 ):
+                    decrypted = False
+                if not decrypted:
                     raise _error(
                         415,
                         "PDF 已加密，请解除密码保护后重新上传。",
                         retryable=False,
-                    ) from None
+                        code="pdf_encrypted",
+                    )
             blocks: list[tuple[str, str]] = []
             total = 0
             truncated = False
@@ -1002,11 +1082,11 @@ def _pdf_blocks(
             for number, page in enumerate(reader.pages, 1):
                 if cancel is not None and cancel.is_set():
                     raise _UploadCancelled()
-                if number > MAX_PDF_PAGES:
-                    truncated = True
-                    break
                 if (time.monotonic() - started) > PARSE_TIMEOUT_SECONDS:
                     timed_out = True
+                    break
+                if number > MAX_PDF_PAGES:
+                    truncated = True
                     break
                 try:
                     text = _clean_text(page.extract_text() or "")
@@ -1021,6 +1101,11 @@ def _pdf_blocks(
                     RecursionError,
                 ):
                     text = ""
+                if cancel is not None and cancel.is_set():
+                    raise _UploadCancelled()
+                if (time.monotonic() - started) > PARSE_TIMEOUT_SECONDS:
+                    timed_out = True
+                    break
                 if not text:
                     continue
                 if total >= MAX_INDEX_CHARS:
@@ -1032,6 +1117,8 @@ def _pdf_blocks(
                 if text:
                     blocks.append((f"第 {number} 页", text))
                     total += len(text)
+            if not timed_out and (time.monotonic() - started) > PARSE_TIMEOUT_SECONDS:
+                timed_out = True
         if timed_out:
             raise _error(
                 408,
@@ -1065,21 +1152,71 @@ def _pdf_blocks(
         ) from None
 
 
-def _parse_xml_strict(raw: bytes) -> ElementTree.Element:
-    """Parse XML while forbidding DTD and entity declarations across all encodings (incl. UTF-16)."""
+def _parse_xml_strict(
+    raw: bytes,
+    *,
+    max_elements: int | None = None,
+    cancel: Event | None = None,
+    started: float | None = None,
+) -> ElementTree.Element:
+    """Parse XML while forbidding DTD/entity declarations and enforcing streaming element caps."""
+    element_limit = max(
+        1, int(MAX_DOCX_ELEMENTS if max_elements is None else max_elements)
+    )
+    deadline = (
+        None if started is None else started + max(0.01, float(PARSE_TIMEOUT_SECONDS))
+    )
+    elements = 0
 
     def _forbid(*_args, **_kwargs):
         raise _UnsafeXmlError("XML DTD/entity declarations are forbidden")
 
+    def _check_budget() -> None:
+        if cancel is not None and cancel.is_set():
+            raise _UploadCancelled()
+        if deadline is not None and time.monotonic() > deadline:
+            raise _error(
+                408,
+                "DOCX 解析超时，请简化或拆分文档后重试。",
+                retryable=True,
+                retry_after=5,
+                code="parse_timeout",
+            )
+
+    def _on_start_element(_name, _attrs) -> None:
+        nonlocal elements
+        elements += 1
+        if elements > element_limit:
+            raise _error(
+                413,
+                f"DOCX 结构元素数量超过上限（{element_limit}），请拆分文档后重试。",
+                retryable=False,
+                code="docx_elements_exceeded",
+            )
+        if (elements & 4095) == 0:
+            _check_budget()
+
+    _check_budget()
     checker = expat.ParserCreate()
     checker.StartDoctypeDeclHandler = _forbid
     checker.EntityDeclHandler = _forbid
     checker.UnparsedEntityDeclHandler = _forbid
     checker.ExternalEntityRefHandler = _forbid
+    checker.StartElementHandler = _on_start_element
     try:
-        checker.Parse(raw, True)
+        view = memoryview(raw)
+        step = 65536
+        total = len(view)
+        if total == 0:
+            checker.Parse(b"", True)
+        else:
+            for offset in range(0, total, step):
+                _check_budget()
+                end = min(total, offset + step)
+                checker.Parse(view[offset:end], end >= total)
     except expat.ExpatError as exc:
         raise ElementTree.ParseError(str(exc)) from exc
+    _check_budget()
     return ElementTree.fromstring(raw)
 
 
@@ -1122,7 +1259,12 @@ def _docx_blocks(
                             retryable=False,
                         )
             raw = bytes(buf)
-        root = _parse_xml_strict(raw)
+        root = _parse_xml_strict(
+            raw,
+            max_elements=MAX_DOCX_ELEMENTS,
+            cancel=cancel,
+            started=started,
+        )
     except (HTTPException, _UploadCancelled):
         raise
     except _UnsafeXmlError:
@@ -1147,15 +1289,6 @@ def _docx_blocks(
         ) from None
     namespace = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
     paragraphs = []
-    elements = 0
-    for _node in root.iter():
-        elements += 1
-        if elements > MAX_DOCX_ELEMENTS:
-            raise _error(
-                413,
-                f"DOCX 结构元素数量超过上限（{MAX_DOCX_ELEMENTS}），请拆分文档后重试。",
-                retryable=False,
-            )
     for paragraph in root.iter(namespace + "p"):
         text = "".join(
             node.text or "" for node in paragraph.iter(namespace + "t")
@@ -1262,34 +1395,39 @@ def _index(
         )
     committed = False
     try:
-        if cancel is not None and cancel.is_set():
-            raise _UploadCancelled()
         kind = "image" if fmt in _IMAGE_FORMATS else "document"
         warning = None
         chunks: list[dict] = []
         chars = 0
         embedded = False
-        if kind == "image":
-            _validate_image(target, cancel=cancel)
-        else:
-            if fmt == "pdf":
-                blocks, warning = _pdf_blocks(target, cancel=cancel)
-            elif fmt == "docx":
-                blocks, warning = _docx_blocks(target, cancel=cancel)
+        try:
+            if cancel is not None and cancel.is_set():
+                raise _UploadCancelled()
+            if kind == "image":
+                _validate_image(target, cancel=cancel)
             else:
-                text, warning = _read_text(target)
-                blocks = [("正文", text)] if text.strip() else []
-            if cancel is not None and cancel.is_set():
-                raise _UploadCancelled()
-            chunks, chars, truncated = _chunks(blocks)
-            if truncated and warning is None:
-                warning = (
-                    f"正文较长，只索引了前 {MAX_INDEX_CHARS} 个字符、{MAX_CHUNKS} 段或 {MAX_PDF_PAGES} 页。"
-                )
-            if not chunks and warning is None:
-                warning = "未提取到可检索文字，仍作为附件参考保留。"
-            if cancel is not None and cancel.is_set():
-                raise _UploadCancelled()
+                if fmt == "pdf":
+                    blocks, warning = _pdf_blocks(target, cancel=cancel)
+                elif fmt == "docx":
+                    blocks, warning = _docx_blocks(target, cancel=cancel)
+                else:
+                    text, warning = _read_text(target)
+                    blocks = [("正文", text)] if text.strip() else []
+                if cancel is not None and cancel.is_set():
+                    raise _UploadCancelled()
+                chunks, chars, truncated = _chunks(blocks)
+                if truncated and warning is None:
+                    warning = (
+                        f"正文较长，只索引了前 {MAX_INDEX_CHARS} 个字符、{MAX_CHUNKS} 段或 {MAX_PDF_PAGES} 页。"
+                    )
+                if not chunks and warning is None:
+                    warning = "未提取到可检索文字，仍作为附件参考保留。"
+        finally:
+            sem.release()
+
+        if cancel is not None and cancel.is_set():
+            raise _UploadCancelled()
+        if kind != "image":
             try:
                 embedded = semantic and _embed_chunks(chunks)
             except embeddings.EmbeddingError:
@@ -1334,8 +1472,6 @@ def _index(
                 _INFLIGHT.pop(aid, None)
             _remove_dir(folder)
         raise
-    finally:
-        sem.release()
 
 
 async def save(
@@ -1395,14 +1531,17 @@ async def save(
         return result
     except BaseException:
         cancel.set()
-        _remove_dir(folder)
         raise
     finally:
-        with _LOCK:
-            _INFLIGHT.pop(aid, None)
-        if not committed:
-            _remove_dir(folder)
-        await upload.close()
+        try:
+            with _LOCK:
+                _INFLIGHT.pop(aid, None)
+                if not committed and _COMMITTED_DIR == root:
+                    _COMMITTED.pop(aid, None)
+            if not committed:
+                await run_in_threadpool(_remove_dir, folder)
+        finally:
+            await upload.close()
 
 
 def _terms(text: str) -> Counter:
@@ -1419,6 +1558,7 @@ def _reference_text(meta: dict, chunk: dict, index: int) -> dict:
         "kind": "text",
         "format": meta.get("format"),
         "url": meta["url"],
+        "expires_at": _expires_at(meta),
         "section": chunk.get("section", ""),
         "text": chunk.get("text", ""),
     }
@@ -1546,6 +1686,7 @@ def _image_references(
             "kind": "image",
             "format": meta.get("format"),
             "url": meta["url"],
+            "expires_at": _expires_at(meta),
             "section": "",
             "text": "",
             "score": overlap,
@@ -1641,6 +1782,7 @@ def references_report(
                 "kind": "file",
                 "format": meta.get("format"),
                 "url": meta["url"],
+                "expires_at": _expires_at(meta),
                 "section": "",
                 "text": "",
                 "score": 0,

@@ -923,3 +923,424 @@ def test_compatibility_with_safety_screen_semantic_flag_and_peak_resource_budget
     assert peak_bytes < 64 * 1024 * 1024
     assert elapsed_ms < 15_000
     assert attachments.inflight_snapshot() == {}
+
+
+def test_commit_window_cancellation_cleans_committed_ledger_and_phantom_pruning(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("ECG_ATTACHMENT_DIR", str(tmp_path / "commit_cancel"))
+    monkeypatch.setattr(attachments, "MAX_USER_BYTES", 32)
+    monkeypatch.setattr(attachments, "MAX_USER_FILES", 1)
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_USER", 100)
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_TOTAL", 100)
+    attachments.reset_runtime_state()
+
+    real_run = attachments.run_in_threadpool
+    remove_offloaded = []
+
+    async def cancel_after_index(func, *args, **kwargs):
+        if func is attachments._index:
+            # Execute _index to completion (writes meta.json & adds to _COMMITTED),
+            # then simulate task cancellation right before `committed = True`.
+            await real_run(func, *args, **kwargs)
+            raise asyncio.CancelledError()
+        if func is attachments._remove_dir:
+            remove_offloaded.append(args[0])
+        return await real_run(func, *args, **kwargs)
+
+    monkeypatch.setattr(attachments, "run_in_threadpool", cancel_after_index)
+
+    class SimpleUpload:
+        def __init__(self, filename: str, payload: bytes):
+            self.filename = filename
+            self._payload = payload
+            self._sent = False
+            self.closed = False
+
+        async def read(self, size: int = -1) -> bytes:
+            if self._sent:
+                return b""
+            self._sent = True
+            return self._payload
+
+        async def close(self):
+            self.closed = True
+
+    up = SimpleUpload("race.txt", b"x" * 24)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(attachments.save(up, owner="alice", semantic=False))
+
+    assert up.closed is True
+    assert len(remove_offloaded) == 1
+    assert attachments.inflight_snapshot() == {}
+    assert attachments._COMMITTED == {}
+    assert list(attachments.directory().iterdir()) == []
+
+    # Quota was not leaked: Alice can immediately upload a full-quota file.
+    monkeypatch.setattr(attachments, "run_in_threadpool", real_run)
+    up2 = SimpleUpload("ok.txt", b"y" * 24)
+    meta = asyncio.run(attachments.save(up2, owner="alice", semantic=False))
+    assert meta["size"] == 24
+
+    # Full cleanup prunes phantom _COMMITTED entries whose dirs disappeared, without touching _INFLIGHT.
+    phantom_id = uuid4().hex
+    inflight_id = uuid4().hex
+    with attachments._LOCK:
+        attachments._COMMITTED[phantom_id] = ("alice", 10)
+        attachments._INFLIGHT[inflight_id] = ("bob", 10)
+    try:
+        attachments.cleanup(force=True, batch_size=0)
+        with attachments._LOCK:
+            assert phantom_id not in attachments._COMMITTED
+            assert meta["id"] in attachments._COMMITTED
+            assert inflight_id in attachments._INFLIGHT
+    finally:
+        with attachments._LOCK:
+            attachments._INFLIGHT.pop(inflight_id, None)
+
+
+def test_docx_streaming_element_cap_aborts_before_elementtree_dom(client, monkeypatch):
+    import tracemalloc
+
+    monkeypatch.setattr(attachments, "MAX_DOCX_XML", 2 * 1024 * 1024)
+    monkeypatch.setattr(attachments, "MAX_DOCX_ELEMENTS", 100)
+
+    xml_many = (
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+        + "<w:p><w:r><w:t>a</w:t></w:r></w:p>" * 2000
+        + "</w:body></w:document>"
+    )
+    payload = _make_docx(xml_many)
+
+    fromstring_calls = []
+    real_fromstring = attachments.ElementTree.fromstring
+
+    def fail_if_called(raw):
+        fromstring_calls.append(len(raw))
+        return real_fromstring(raw)
+
+    tracemalloc.start()
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(attachments.ElementTree, "fromstring", fail_if_called)
+            resp = client.post(
+                "/api/attachments?semantic=false",
+                files={"file": ("many.docx", payload, "application/octet-stream")},
+            )
+        _, peak_bytes = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert resp.status_code == 413
+    assert resp.headers["x-heartqa-error-code"] == "docx_elements_exceeded"
+    assert fromstring_calls == []
+    assert peak_bytes < 16 * 1024 * 1024
+    assert list(attachments.directory().iterdir()) == []
+
+    # Cooperative cancel and timeout checks inside _parse_xml_strict.
+    raw_5000 = (
+        b'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        + b"<a/>" * 5000
+        + b"</w:document>"
+    )
+    cancel = threading.Event()
+    cancel.set()
+    with pytest.raises(attachments._UploadCancelled):
+        attachments._parse_xml_strict(raw_5000, max_elements=10000, cancel=cancel)
+
+    monkeypatch.setattr(attachments, "PARSE_TIMEOUT_SECONDS", 0.01)
+    with pytest.raises(attachments.HTTPException) as exc_info:
+        attachments._parse_xml_strict(
+            raw_5000, max_elements=10000, started=time.monotonic() - 1.0
+        )
+    assert exc_info.value.status_code == 408
+    assert exc_info.value.headers["X-HeartQA-Error-Code"] == "parse_timeout"
+
+
+def test_pdf_single_page_and_page_cap_timeout_and_encrypted_pdf_error(client, monkeypatch):
+    from pypdf._page import PageObject
+
+    real_extract = PageObject.extract_text
+
+    # 1) Single-page slow PDF must return 408 parse_timeout and leave no temp dir.
+    def slow_single(self, *args, **kwargs):
+        time.sleep(0.08)
+        return real_extract(self, *args, **kwargs)
+
+    monkeypatch.setattr(attachments, "PARSE_TIMEOUT_SECONDS", 0.04)
+    with monkeypatch.context() as patch:
+        patch.setattr(PageObject, "extract_text", slow_single)
+        r1 = client.post(
+            "/api/attachments?semantic=false",
+            files={"file": ("single-slow.pdf", _make_pdf(1), "application/pdf")},
+        )
+    assert r1.status_code == 408
+    assert r1.headers["x-heartqa-error-code"] == "parse_timeout"
+    assert attachments.inflight_snapshot() == {}
+    assert list(attachments.directory().iterdir()) == []
+
+    # 2) Multi-page PDF hitting MAX_PDF_PAGES whose final indexed page exceeds timeout -> 408 (not 200 truncated).
+    monkeypatch.setattr(attachments, "MAX_PDF_PAGES", 2)
+    calls = {"n": 0}
+
+    def slow_on_second_page(self, *args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            time.sleep(0.08)
+        return real_extract(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(PageObject, "extract_text", slow_on_second_page)
+        r2 = client.post(
+            "/api/attachments?semantic=false",
+            files={"file": ("cap-slow.pdf", _make_pdf(3), "application/pdf")},
+        )
+    assert r2.status_code == 408
+    assert r2.headers["x-heartqa-error-code"] == "parse_timeout"
+    assert attachments.inflight_snapshot() == {}
+    assert list(attachments.directory().iterdir()) == []
+
+    # 3) Password-protected encrypted PDF returns dedicated 415 message (not generic corrupt error).
+    monkeypatch.setattr(attachments, "PARSE_TIMEOUT_SECONDS", 15.0)
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    writer.encrypt("secret-pass")
+    buf = io.BytesIO()
+    writer.write(buf)
+    r_enc = client.post(
+        "/api/attachments?semantic=false",
+        files={"file": ("locked.pdf", buf.getvalue(), "application/pdf")},
+    )
+    assert r_enc.status_code == 415
+    assert "PDF 已加密" in r_enc.json()["detail"]
+    assert r_enc.headers["x-heartqa-error-code"] == "pdf_encrypted"
+    assert list(attachments.directory().iterdir()) == []
+
+
+def test_slow_wemm_embedding_does_not_occupy_parse_slots(client, monkeypatch):
+    monkeypatch.setattr(attachments, "MAX_PARSE_CONCURRENCY", 1)
+    monkeypatch.setattr(attachments, "PARSE_WAIT_SECONDS", 0.05)
+    attachments.reset_runtime_state()
+
+    entered = threading.Event()
+    release = threading.Event()
+
+    def slow_embed_texts(texts):
+        entered.set()
+        release.wait(timeout=5)
+        return [[1.0, 0.0] for _ in texts]
+
+    monkeypatch.setattr(embeddings, "enabled", lambda: True)
+    monkeypatch.setattr(embeddings, "embed_texts", slow_embed_texts)
+
+    first = {}
+
+    def upload_semantic():
+        first["resp"] = client.post(
+            "/api/attachments?semantic=true",
+            files={"file": ("wemm.txt", b"P wave atrial depolarization", "text/plain")},
+        )
+
+    t = threading.Thread(target=upload_semantic)
+    t.start()
+    assert entered.wait(timeout=5)
+    try:
+        # While slow WeMM network I/O is pending, local semantic=false upload must not hit 429 parse_busy.
+        fast = client.post(
+            "/api/attachments?semantic=false",
+            files={"file": ("local.txt", b"QRS ventricular depolarization", "text/plain")},
+        )
+        assert fast.status_code == 200
+    finally:
+        release.set()
+        t.join(timeout=5)
+
+    assert first["resp"].status_code == 200
+    assert first["resp"].json()["embedded"] is True
+    assert attachments.inflight_snapshot() == {}
+
+
+def test_cross_account_delete_inflight_returns_404_not_409(client, monkeypatch):
+    alice = _register(client, "inflight_alice")
+    bob = _register(client, "inflight_bob")
+
+    entered = threading.Event()
+    release = threading.Event()
+    captured = {}
+    real_read = attachments._read_text
+
+    def blocking_read(path):
+        captured["aid"] = path.parent.name
+        entered.set()
+        release.wait(timeout=5)
+        return real_read(path)
+
+    monkeypatch.setattr(attachments, "_read_text", blocking_read)
+    result = {}
+
+    def alice_upload():
+        result["resp"] = client.post(
+            "/api/attachments?semantic=false",
+            headers=alice,
+            files={"file": ("hold.txt", b"in-flight-body", "text/plain")},
+        )
+
+    t = threading.Thread(target=alice_upload)
+    t.start()
+    assert entered.wait(timeout=5)
+    try:
+        aid = captured["aid"]
+        # Cross-account & guest must get 404 (never leak 409 for another user's in-flight upload).
+        assert client.delete(f"/api/attachments/{aid}", headers=bob).status_code == 404
+        assert client.delete(f"/api/attachments/{aid}").status_code == 404
+        # Owner gets 409 while still in-flight.
+        owner_del = client.delete(f"/api/attachments/{aid}", headers=alice)
+        assert owner_del.status_code == 409
+    finally:
+        release.set()
+        t.join(timeout=5)
+
+    assert result["resp"].status_code == 200
+    assert client.delete(f"/api/attachments/{captured['aid']}", headers=alice).status_code == 200
+
+
+def test_quota_saturation_cooldown_prevents_full_cleanup_thundering_herd(client, monkeypatch):
+    alice = _register(client, "herd_alice")
+    monkeypatch.setattr(attachments, "MAX_USER_FILES", 1)
+    monkeypatch.setattr(attachments, "FULL_CLEANUP_COOLDOWN_SECONDS", 2.0)
+    attachments.reset_runtime_state()
+
+    first = client.post(
+        "/api/attachments?semantic=false",
+        headers=alice,
+        files={"file": ("seed.txt", b"seed", "text/plain")},
+    )
+    assert first.status_code == 200
+
+    full_calls = []
+    real_cleanup = attachments.cleanup
+
+    def spy_cleanup(*args, **kwargs):
+        if kwargs.get("force") and kwargs.get("batch_size") == 0:
+            full_calls.append(1)
+        return real_cleanup(*args, **kwargs)
+
+    monkeypatch.setattr(attachments, "cleanup", spy_cleanup)
+    barrier = threading.Barrier(6)
+    statuses = []
+
+    def flood():
+        barrier.wait()
+        r = client.post(
+            "/api/attachments?semantic=false",
+            headers=alice,
+            files={"file": ("over.txt", b"x", "text/plain")},
+        )
+        statuses.append(r.status_code)
+
+    threads = [threading.Thread(target=flood) for _ in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=5)
+
+    assert statuses == [413] * 6
+    assert len(full_calls) == 1
+
+
+def test_global_rate_limit_rejection_does_not_deduct_personal_window(client, monkeypatch):
+    alice = _register(client, "rate_alice")
+    bob = _register(client, "rate_bob")
+
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_USER", 1)
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_TOTAL", 1)
+    attachments.reset_runtime_state()
+
+    # Alice consumes the 1 global slot.
+    assert (
+        client.post(
+            "/api/attachments?semantic=false",
+            headers=alice,
+            files={"file": ("a.txt", b"1", "text/plain")},
+        ).status_code
+        == 200
+    )
+    # Bob is rejected by the global rate limit, NOT his personal limit.
+    denied = client.post(
+        "/api/attachments?semantic=false",
+        headers=bob,
+        files={"file": ("b1.txt", b"2", "text/plain")},
+    )
+    assert denied.status_code == 429
+    assert denied.headers["x-heartqa-error-code"] == "service_rate_limited"
+
+    # Once global capacity opens up (without resetting Bob's personal window), Bob still has his 1 personal slot.
+    monkeypatch.setattr(attachments, "UPLOAD_PER_MINUTE_TOTAL", 10)
+    retry = client.post(
+        "/api/attachments?semantic=false",
+        headers=bob,
+        files={"file": ("b2.txt", b"3", "text/plain")},
+    )
+    assert retry.status_code == 200
+
+
+def test_corrupted_meta_missing_created_at_reclaimed_and_cleaner_skips_foreground_throttle(
+    client, monkeypatch
+):
+    monkeypatch.setattr(attachments, "TTL_SECONDS", 86400)
+    monkeypatch.setattr(attachments, "ORPHAN_GRACE_SECONDS", 3600)
+    monkeypatch.setattr(attachments, "CLEANUP_INTERVAL_SECONDS", 300.0)
+    root = attachments.directory()
+
+    old_ts = time.time() - 7200
+    missing_ts_dir = root / uuid4().hex
+    missing_ts_dir.mkdir()
+    (missing_ts_dir / "meta.json").write_text(json.dumps({"id": missing_ts_dir.name, "size": 5}), "utf-8")
+    os.utime(missing_ts_dir, (old_ts, old_ts))
+
+    bad_ts_dir = root / uuid4().hex
+    bad_ts_dir.mkdir()
+    (bad_ts_dir / "meta.json").write_text(
+        json.dumps({"id": bad_ts_dir.name, "created_at": "invalid", "size": 5}), "utf-8"
+    )
+    os.utime(bad_ts_dir, (old_ts, old_ts))
+
+    fresh_corrupt_dir = root / uuid4().hex
+    fresh_corrupt_dir.mkdir()
+    (fresh_corrupt_dir / "meta.json").write_text("{}", "utf-8")
+
+    # Foreground cleanup sets _LAST_CLEANUP; AttachmentCleaner.run_once(force=False)
+    # must still execute (not time-throttled) and reclaim both aged corrupted directories.
+    attachments.cleanup(force=True, batch_size=0)
+    assert not missing_ts_dir.exists()
+    assert not bad_ts_dir.exists()
+    assert fresh_corrupt_dir.exists()
+
+    # Verify AttachmentCleaner skips _LAST_CLEANUP time throttle and does not count throttled runs.
+    cleaner = attachments.AttachmentCleaner(interval=0.1, batch_size=10)
+    report = cleaner.run_once(force=False)
+    assert report["throttled"] is False
+    assert cleaner.runs == 1
+
+    # When _CLEANUP_LOCK is held, run_once(force=False) returns throttled=True without incrementing runs.
+    assert attachments._CLEANUP_LOCK.acquire(blocking=False) is True
+    try:
+        skipped = cleaner.run_once(force=False)
+        assert skipped["throttled"] is True
+        assert cleaner.runs == 1
+    finally:
+        attachments._CLEANUP_LOCK.release()
+
+    # Also verify references_report exposes expires_at consistently for text, image, and file references.
+    r_txt = client.post("/api/attachments?semantic=false", files={"file": ("t.txt", b"P wave note", "text/plain")})
+    r_img = client.post("/api/attachments?semantic=false", files={"file": ("i.png", _make_png(8, 8), "image/png")})
+    r_file = client.post("/api/attachments?semantic=false", files={"file": ("f.txt", b"   \n", "text/plain")})
+    refs, _ = attachments.references_report(
+        [r_txt.json()["id"], r_img.json()["id"], r_file.json()["id"]],
+        "P wave",
+        semantic=False,
+    )
+    assert len(refs) == 3
+    for ref in refs:
+        assert isinstance(ref.get("expires_at"), (int, float))
+        assert ref["expires_at"] > time.time()

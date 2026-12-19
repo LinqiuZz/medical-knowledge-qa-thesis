@@ -25,6 +25,7 @@ $env:ECG_GRAPH_SCOPE = 'heartqa-local'
 # $env:HEARTQA_ATTACHMENT_ORPHAN_GRACE_SECONDS = '3600'   # 1 h abandoned partial dir grace
 # $env:HEARTQA_ATTACHMENT_CLEANUP_INTERVAL = '30'         # background cleanup interval (s)
 # $env:HEARTQA_ATTACHMENT_CLEANUP_BATCH = '32'            # max dirs scanned per cleanup batch
+# $env:HEARTQA_ATTACHMENT_FULL_CLEANUP_COOLDOWN = '2'     # min seconds between quota-triggered full cleanups
 # $env:HEARTQA_ATTACHMENT_PARSE_CONCURRENCY = '4'
 # $env:HEARTQA_ATTACHMENT_PARSE_TIMEOUT = '15'
 # $env:HEARTQA_ATTACHMENT_PARSE_WAIT = '5'

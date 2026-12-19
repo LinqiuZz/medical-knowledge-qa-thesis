@@ -79,28 +79,38 @@ const DEFAULT_LIMITS = {
   upload_per_minute_guest: 15,
 }
 const attachmentLimits = shallowRef(DEFAULT_LIMITS)
+let limitsTicket = 0
 const maxFiles = computed(() => Number(attachmentLimits.value?.max_files_per_question) || 5)
 const maxBytes = computed(() => Number(attachmentLimits.value?.max_bytes) || 50 * 1024 * 1024)
+const matchingEffectiveLimits = computed(() => {
+  const cfg = attachmentLimits.value
+  const role = account.value ? 'user' : 'guest'
+  return cfg?.effective?.role === role ? cfg.effective : null
+})
 const effectiveTtlSeconds = computed(() => {
   const cfg = attachmentLimits.value || DEFAULT_LIMITS
-  if (cfg.effective?.ttl_seconds) return Number(cfg.effective.ttl_seconds)
+  if (matchingEffectiveLimits.value?.ttl_seconds)
+    return Number(matchingEffectiveLimits.value.ttl_seconds)
   return account.value ? Number(cfg.ttl_seconds) || 86400 : Number(cfg.guest_ttl_seconds) || 7200
 })
 const effectiveAccountFiles = computed(() => {
   const cfg = attachmentLimits.value || DEFAULT_LIMITS
-  if (cfg.effective?.max_account_files) return Number(cfg.effective.max_account_files)
+  if (matchingEffectiveLimits.value?.max_account_files)
+    return Number(matchingEffectiveLimits.value.max_account_files)
   return account.value ? Number(cfg.max_user_files) || 40 : Number(cfg.max_guest_files) || 20
 })
 const effectiveAccountBytes = computed(() => {
   const cfg = attachmentLimits.value || DEFAULT_LIMITS
-  if (cfg.effective?.max_account_bytes) return Number(cfg.effective.max_account_bytes)
+  if (matchingEffectiveLimits.value?.max_account_bytes)
+    return Number(matchingEffectiveLimits.value.max_account_bytes)
   return account.value
     ? Number(cfg.max_user_bytes) || 200 * 1024 * 1024
     : Number(cfg.max_guest_bytes) || 100 * 1024 * 1024
 })
 const effectiveUploadRate = computed(() => {
   const cfg = attachmentLimits.value || DEFAULT_LIMITS
-  if (cfg.effective?.upload_per_minute) return Number(cfg.effective.upload_per_minute)
+  if (matchingEffectiveLimits.value?.upload_per_minute)
+    return Number(matchingEffectiveLimits.value.upload_per_minute)
   return account.value
     ? Number(cfg.upload_per_minute_user) || 30
     : Number(cfg.upload_per_minute_guest) || 15
@@ -288,6 +298,7 @@ function durationLabel(seconds) {
 function expiryLabel(expiresAt) {
   const ts = Number(expiresAt)
   if (!Number.isFinite(ts) || ts <= 0) return ''
+  if (ts * 1000 <= Date.now()) return '已过期'
   const date = new Date(ts * 1000)
   const pad = (n) => String(n).padStart(2, '0')
   const now = new Date()
@@ -302,7 +313,8 @@ function expiryLabel(expiresAt) {
 function expiryFull(expiresAt) {
   const ts = Number(expiresAt)
   if (!Number.isFinite(ts) || ts <= 0) return ''
-  return '预计到期时间：' + new Date(ts * 1000).toLocaleString('zh-CN', { hour12: false })
+  const formatted = new Date(ts * 1000).toLocaleString('zh-CN', { hour12: false })
+  return ts * 1000 <= Date.now() ? '已过期（原到期时间：' + formatted + '）' : '预计到期时间：' + formatted
 }
 function attachmentMetaLine(item) {
   if (item.uploading) return '上传中…'
@@ -311,12 +323,14 @@ function attachmentMetaLine(item) {
   if (size) parts.push(size)
   const exp = expiryLabel(item.expires_at)
   if (exp) parts.push(exp)
-  if (item.warning) return item.warning + (exp ? ` · ${exp}` : '')
   return parts.join(' · ')
 }
 async function loadAttachmentLimits() {
+  const ticket = ++limitsTicket
   try {
-    attachmentLimits.value = { ...DEFAULT_LIMITS, ...(await api('/api/attachments/limits')) }
+    const data = await api('/api/attachments/limits')
+    if (ticket !== limitsTicket) return
+    attachmentLimits.value = { ...DEFAULT_LIMITS, ...data }
   } catch {
     // Keep defaults if limits endpoint is temporarily unreachable.
   }
@@ -559,8 +573,11 @@ onMounted(() => {
               </span>
               <span class="attachment-copy">
                 <b :title="item.name">{{ item.name }}</b>
-                <small :title="[item.warning, expiryFull(item.expires_at)].filter(Boolean).join('；')">{{
+                <small class="attachment-meta" :title="expiryFull(item.expires_at)">{{
                   attachmentMetaLine(item)
+                }}</small>
+                <small v-if="!item.uploading && item.warning" class="attachment-warning" :title="item.warning">{{
+                  item.warning
                 }}</small>
               </span>
               <button
@@ -942,7 +959,12 @@ onMounted(() => {
           <div class="attachment-texts" v-if="textReferences.length">
             <article class="attachment-text" v-for="item in textReferences" :key="item.id">
               <div class="spread">
-                <a :href="item.url" :title="item.name" target="_blank" rel="noreferrer">
+                <a
+                  :href="item.url"
+                  :title="[item.name, expiryFull(item.expires_at)].filter(Boolean).join(' · ')"
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   <FileText :size="15" />{{ item.name }}
                 </a>
                 <small class="muted">{{ item.match === 'preview' ? '正文预览' : item.section }}</small>
@@ -1169,6 +1191,12 @@ onMounted(() => {
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.attachment-copy .attachment-meta {
+  flex: 0 0 auto;
+}
+.attachment-copy .attachment-warning {
+  color: var(--highlight);
 }
 .attachment-remove {
   padding: 5px;
