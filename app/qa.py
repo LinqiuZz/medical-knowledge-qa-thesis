@@ -325,6 +325,11 @@ _QUALIFICATION_HARD_LIMIT_MAP = {
     "explicit_exclusion": "excluded",
     "quantity_conflict": "numeric_conflict",
     "value_conflict": "numeric_conflict",
+    "direction_conflict": "direction_conflict",
+    "negation_conflict": "negation_conflict",
+    "qualifier_conflict": "qualifier_conflict",
+    "ambiguous_relation": "ambiguous_relation",
+    "cross_sentence": "cross_sentence",
 }
 _VALID_ROLES = frozenset({"direct", "support", "background"})
 
@@ -517,6 +522,13 @@ def _subquestion_shadow_record_with_meta(part, index, question, evidence, cards)
             role = "background"
         elif is_support_only:
             role = "support"
+        elif qual_hard:
+            # A qualification hard reject is unusable as direct evidence even
+            # when the legacy answer already cited it.  Keeping the hard limits
+            # on the candidate lets the review layer explain and enforce the
+            # specific rejection reason instead of silently accepting the legacy
+            # citation.
+            role = "background"
         elif legacy_cited or direct_eligible or reviewable_for_direct:
             role = "direct"
         elif in_support_path:
@@ -720,9 +732,19 @@ def subquestion_review_shadow(
     for part in aggregated.get("subanswers") or ():
         sid = str(part["id"])
         meta_rows = meta_by_sid.get(sid) or []
-        pool_map = {row["candidate_id"]: row for row in pool_by_sid.get(sid) or ()}
+        pool_rows = pool_by_sid.get(sid) or ()
+        pool_map = {row["candidate_id"]: row for row in pool_rows}
+        pool_ids = {
+            row["candidate_id"] for row in pool_rows if row.get("in_review_pool")
+        }
         request = requests_by_sid.get(sid)
-        sent_ids = set(request["candidate_ids"]) if request else set()
+        # A candidate in the frozen review pool is only "sent" when a review
+        # call actually happened.  Building a request while no reviewer or
+        # decision was supplied stays confined to the pool (not_called).
+        review_called = int((part.get("review") or {}).get("calls") or 0) > 0
+        sent_ids = (
+            set(request["candidate_ids"]) if request and review_called else set()
+        )
         direct_cites = set(part.get("direct_citations") or ())
         support_cites = set(part.get("support_citations") or ())
         background_ids = set(part.get("background") or ())
@@ -770,7 +792,7 @@ def subquestion_review_shadow(
                 final_disposition = "direct_cited"
             elif cited_support:
                 final_disposition = "support_cited"
-            elif cid in sent_ids:
+            elif cid in pool_ids:
                 final_disposition = "review_pool"
             elif adap["direct_eligible"]:
                 final_disposition = "eligible_uncited"
@@ -850,8 +872,11 @@ def subquestion_review_shadow(
             }
         )
 
+    # "reviewable" means a non-empty frozen pool (a request could be built),
+    # not that the request was dispatched.  The dispatched counts are
+    # sent_to_review_count / review_calls / extra_requests.
     reviewable_requests = sum(
-        1 for item in audit if item["counts"]["sent_to_review_count"] > 0
+        1 for item in audit if item["counts"]["review_pool_count"] > 0
     )
     summary = {
         "candidate_count": sum(item["counts"]["candidate_count"] for item in audit),

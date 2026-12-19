@@ -1004,6 +1004,62 @@ def test_b02_shared_passage_enforces_independent_roles_attribution_and_hard_limi
     assert "subject_conflict" in by_id(reviewed)["s2"]["review"]["hard_limits"]
 
 
+@pytest.mark.parametrize(
+    "limit",
+    [
+        "direction_conflict",
+        "negation_conflict",
+        "qualifier_conflict",
+        "ambiguous_relation",
+        "cross_sentence",
+    ],
+)
+def test_b02_qualification_only_hard_limits_cannot_be_selected_or_override_claim(limit):
+    sub = {
+        "id": "s1",
+        "question": "A 抑制 B 吗？",
+        "required": True,
+        "target_entities": ["A"],
+        "status": "answered",
+        "candidates": [
+            candidate(
+                "c_hard",
+                summary="A 抑制 B。",
+                revision="r1",
+                hard_limits=[limit],
+                reviewable=True,
+            ),
+            candidate(
+                "c_good", summary="A 抑制 B。", revision="r1", reviewable=True
+            ),
+        ],
+        "claims": [{"text": "A 抑制 B。", "citations": ["c_hard"]}],
+    }
+    active = {"r1"}
+    pool = {
+        row["candidate_id"]: row
+        for row in sr.explain_review_pool(sub, active_ids=active)
+    }
+    assert pool["c_hard"]["in_review_pool"] is False
+    assert pool["c_hard"]["drop_reason"] == limit
+    assert pool["c_good"]["in_review_pool"] is True
+    assert limit in sr.hard_limit_reasons(
+        sub["candidates"][0], subquestion=sub, active_ids=active
+    )
+    assert sr.build_request(sub, active_ids=active)["candidate_ids"] == ["c_good"]
+
+    reviewed = sr.review_subquestion(
+        sub, {"action": "select", "candidate_id": "c_hard"}, active_ids=active
+    )
+    assert reviewed["status"] == "insufficient"
+    assert reviewed["claims"] == []
+    assert reviewed["direct_citations"] == []
+    assert reviewed["reason"] == limit
+    assert reviewed["review"]["status"] == "invalid"
+    assert reviewed["review"]["reason"] == "hard_limit"
+    assert limit in reviewed["review"]["hard_limits"]
+
+
 @pytest.mark.parametrize("bad_id", [None, "", "   "])
 def test_b02_missing_candidate_or_subquestion_id_is_rejected(bad_id):
     sub_missing_cid = {

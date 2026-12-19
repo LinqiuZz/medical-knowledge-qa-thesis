@@ -48,7 +48,17 @@ from .numeric import (
 )
 
 ACTIONS = frozenset({"keep", "select", "abstain"})
-HARD_LIMITS = ("unpublished", "subject_conflict", "excluded", "numeric_conflict")
+HARD_LIMITS = (
+    "unpublished",
+    "subject_conflict",
+    "excluded",
+    "numeric_conflict",
+    "direction_conflict",
+    "negation_conflict",
+    "qualifier_conflict",
+    "ambiguous_relation",
+    "cross_sentence",
+)
 DEFAULT_MAX_OPTIONS = 4
 DEFAULT_CITATION_BUDGET = 4
 
@@ -64,6 +74,11 @@ _MIS_CITATION_REASONS = frozenset(
         "unpublished",
         "subject_conflict",
         "excluded",
+        "direction_conflict",
+        "negation_conflict",
+        "qualifier_conflict",
+        "ambiguous_relation",
+        "cross_sentence",
     }
 )
 
@@ -514,6 +529,19 @@ def _verify_subquestion(
                     "cross_subquestion_citation" if cid in foreign_ids else "unknown_citation"
                 )
                 issues.append(_issue(part, index, cid, reason))
+                continue
+            # Explicit qualification hard limits are candidate-wide and outrank
+            # role labels.  Report them before support/background handling so a
+            # hard-rejected candidate that the legacy answer still cites fails
+            # with its real reason instead of a generic role reason.
+            declared = candidate.get("hard_limits") or ()
+            if isinstance(declared, str):
+                declared = (declared,)
+            if any(name in HARD_LIMITS for name in declared):
+                for name in hard_limit_reasons(
+                    candidate, subquestion=part, active_ids=active_ids
+                ):
+                    issues.append(_issue(part, index, cid, name, hard_limit=True))
                 continue
             role = _role(candidate)
             if role == "support":

@@ -12,6 +12,13 @@ from app import gateway, qa, qualification_adapter, store, workflow
 from app import subquestion_review as review
 from app.main import create_app
 from app.models import Question
+from app.qualification import (
+    HARD_REASONS,
+    Constraint,
+    PublishedSnapshot,
+    Subquestion,
+    qualify,
+)
 from app.recall import Recall
 
 SHADOW_ENV = "HEARTQA_SUBQUESTION_REVIEW"
@@ -785,17 +792,382 @@ def test_b02_dual_endpoints_compare_counts_and_preserve_user_output_and_default_
     qa_review = on_qa["trace"]["subquestion_review"]
     stream_review = on_stream["trace"]["subquestion_review"]
 
-    # Both endpoints report identical candidate count, eligible count, sent-to-review count, and rejection reasons.
+    # Both endpoints report identical candidate/pool/dispatched counts and
+    # rejection reasons.  No reviewer/decisions were supplied, so the single
+    # reviewable candidate stays in the frozen pool without a review call.
     assert qa_review["summary"] == stream_review["summary"]
     assert qa_review["summary"]["candidate_count"] > 2
     assert qa_review["summary"]["eligible_count"] == 1
-    assert qa_review["summary"]["sent_to_review_count"] == 1
+    assert qa_review["summary"]["review_pool_count"] == 1
+    assert qa_review["summary"]["sent_to_review_count"] == 0
+    assert qa_review["summary"]["review_calls"] == 0
+    assert qa_review["reviewable_requests"] == 1
     assert qa_review["summary"]["rejection_reasons"].get("subject_conflict", 0) >= 1
+    pooled = [
+        row
+        for audit in qa_review["audit"]
+        for row in audit["candidates"]
+        if row["review_entry"]["in_review_pool"]
+    ]
+    assert len(pooled) == 1
+    assert pooled[0]["review_entry"]["sent_to_review"] is False
     assert qa_review["audit"] == stream_review["audit"]
     assert qa_review["terminal_signature"] == stream_review["terminal_signature"]
     assert qa_review["extra_requests"] == stream_review["extra_requests"] == 0
 
     # Zero real model / network calls.
+    attempts = {
+        name: counts.get("attempts", 0)
+        for name, counts in gateway.transport.report()["providers"].items()
+    }
+    assert not any(attempts.values()), attempts
+
+
+# ---------------------------------------------------------------------------
+# Round 3 fix: every qualification hard reason reaches the adapter/review
+# hard limits, legacy citations cannot revive a hard-rejected candidate,
+# sent_to_review counts only actual review calls, and the real dual endpoint
+# path runs real qualification without a synthetic receipt.
+# ---------------------------------------------------------------------------
+
+
+HARD_LIMIT_EXPECTATIONS = {
+    "withdrawn": "unpublished",
+    "unpublished": "unpublished",
+    "revision_mismatch": "unpublished",
+    "subject_conflict": "subject_conflict",
+    "ambiguous_subject": "subject_conflict",
+    "explicit_exclusion": "excluded",
+    "quantity_conflict": "numeric_conflict",
+    "value_conflict": "numeric_conflict",
+    "direction_conflict": "direction_conflict",
+    "negation_conflict": "negation_conflict",
+    "qualifier_conflict": "qualifier_conflict",
+    "ambiguous_relation": "ambiguous_relation",
+    "cross_sentence": "cross_sentence",
+}
+
+
+def test_b02_qualification_hard_limit_map_covers_every_hard_reason():
+    assert set(HARD_REASONS) == set(HARD_LIMIT_EXPECTATIONS)
+    assert qa._QUALIFICATION_HARD_LIMIT_MAP == HARD_LIMIT_EXPECTATIONS
+    assert set(HARD_LIMIT_EXPECTATIONS.values()) <= set(review.HARD_LIMITS)
+
+
+@pytest.mark.parametrize("reason,limit", sorted(HARD_LIMIT_EXPECTATIONS.items()))
+def test_b02_every_qualification_hard_reason_blocks_legacy_cited_candidate(
+    reason, limit
+):
+    q = Question(question="A 抑制 B 吗？", decision="local", save_history=False, limit=4)
+    evidence = {"c1": {"revision": "r1", "entities": ["A"], "summary": "A 抑制 B。"}}
+    legacy_result = {
+        "status": "answered",
+        "answer": "A 抑制 B。",
+        "claims": [{"text": "A 抑制 B。", "citations": ["c1"]}],
+        "citations": [{"id": "c1", "revision": "r1", "summary": "A 抑制 B。"}],
+        "trace": {
+            "entities": ["A"],
+            "target_entities": ["A"],
+            "filter": {"candidates": [{"id": "c1", "entities": ["A"]}]},
+            "qualification_shadow": {
+                "status": "ok",
+                "mode": "shadow",
+                "eligible_ids": [],
+                "reviewable_ids": [],
+                "verdicts": [
+                    {
+                        "candidate_id": "c1",
+                        "revision": "r1",
+                        "eligible": False,
+                        "reason": reason,
+                        "hard": True,
+                        "reviewable": False,
+                    }
+                ],
+                "candidate_count": 1,
+            },
+        },
+    }
+    shadow = qa.subquestion_review_shadow(
+        q, legacy_result, evidence=evidence, active_ids={"r1"}
+    )
+
+    assert shadow["actual_status"] == "answered"
+    assert shadow["projected_status"] == "insufficient"
+    part = shadow["subanswers"][0]
+    assert part["status"] == "insufficient"
+    assert part["reason"] == limit
+    assert part["claims"] == []
+    assert part["direct_citations"] == []
+    row = shadow["audit"][0]["candidates"][0]
+    adapter = row["adapter"]
+    assert adapter["legacy_cited"] is True
+    assert adapter["direct_eligible"] is False
+    assert adapter["reviewable"] is False
+    assert adapter["role"] != "direct"
+    assert adapter["hard_limits"] == [limit]
+    assert adapter["drop_reason"] == reason
+    assert row["review_entry"]["in_review_pool"] is False
+    assert row["review_entry"]["hard_limits"] == [limit]
+    assert row["review_entry"]["drop_reason"] == limit
+    assert row["elimination_stage"] == "qualification"
+    assert row["elimination_reason"] == reason
+    assert row["final_disposition"] == "eliminated"
+    assert shadow["summary"]["sent_to_review_count"] == 0
+    assert shadow["summary"]["review_pool_count"] == 0
+    assert shadow["summary"]["rejection_reasons"] == {reason: 1}
+
+    # Supplying a decision cannot revive the hard-rejected candidate.
+    attempted = qa.subquestion_review_shadow(
+        q,
+        legacy_result,
+        evidence=evidence,
+        active_ids={"r1"},
+        decisions={"1": {"action": "select", "candidate_id": "c1"}},
+    )
+    assert attempted["projected_status"] == "insufficient"
+    assert attempted["subanswers"][0]["direct_citations"] == []
+    assert attempted["subanswers"][0]["claims"] == []
+    assert attempted["audit"][0]["candidates"][0]["review_entry"]["in_review_pool"] is False
+
+
+@pytest.mark.parametrize(
+    "summary,constraint,expected",
+    [
+        (
+            "乙酶抑制甲酶。",
+            Constraint(predicate="抑制", value="乙酶"),
+            "direction_conflict",
+        ),
+        (
+            "甲酶不抑制乙酶。",
+            Constraint(predicate="抑制", value="乙酶"),
+            "negation_conflict",
+        ),
+        (
+            "甲酶不依赖钙离子即可抑制乙酶。",
+            Constraint(predicate="抑制", value="乙酶"),
+            "supported",
+        ),
+    ],
+)
+def test_b02_real_qualify_hard_verdicts_reach_review_aggregate(
+    summary, constraint, expected
+):
+    snapshot = PublishedSnapshot(
+        revisions={"c1": "r1"}, aliases={"A": ("甲酶",), "B": ("乙酶",)}
+    )
+    q = Question(question="甲酶抑制乙酶吗？", decision="local", save_history=False, limit=4)
+    subquestion = Subquestion(
+        text=q.question, target="A", constraints=(constraint,)
+    )
+    candidate = {
+        "id": "c1",
+        "revision": "r1",
+        "entities": ["A"],
+        "summary": summary,
+    }
+    verdict = qualify(subquestion, snapshot, [candidate]).verdicts[0].as_dict()
+    assert verdict["reason"] == expected
+    assert verdict["eligible"] is (expected == "supported")
+    assert verdict["hard"] is (expected != "supported")
+
+    legacy_result = {
+        "status": "answered",
+        "answer": "甲酶抑制乙酶。",
+        "claims": [{"text": "甲酶抑制乙酶。", "citations": ["c1"]}],
+        "citations": [{"id": "c1", "revision": "r1", "summary": summary}],
+        "trace": {
+            "entities": ["A"],
+            "target_entities": ["A"],
+            "filter": {"candidates": [{"id": "c1", "entities": ["A"]}]},
+            "qualification_shadow": {
+                "status": "ok",
+                "mode": "shadow",
+                "eligible_ids": ["c1"] if verdict["eligible"] else [],
+                "reviewable_ids": [],
+                "verdicts": [verdict],
+                "candidate_count": 1,
+            },
+        },
+    }
+    shadow = qa.subquestion_review_shadow(
+        q, legacy_result, evidence={"c1": candidate}, active_ids={"r1"}
+    )
+    row = shadow["audit"][0]["candidates"][0]
+    part = shadow["subanswers"][0]
+    if expected == "supported":
+        assert shadow["projected_status"] == "answered"
+        assert part["status"] == "answered" and part["reason"] is None
+        assert part["direct_citations"] == ["c1"]
+        assert row["adapter"]["role"] == "direct"
+        assert row["adapter"]["direct_eligible"] is True
+        assert row["adapter"]["hard_limits"] == []
+        assert row["review_entry"]["hard_limits"] == []
+    else:
+        assert shadow["projected_status"] == "insufficient"
+        assert part["status"] == "insufficient"
+        assert part["reason"] == expected
+        assert part["claims"] == []
+        assert part["direct_citations"] == []
+        assert row["adapter"]["role"] != "direct"
+        assert row["adapter"]["hard_limits"] == [expected]
+        assert row["review_entry"]["in_review_pool"] is False
+        assert row["review_entry"]["hard_limits"] == [expected]
+        assert row["elimination_stage"] == "qualification"
+        assert row["elimination_reason"] == expected
+
+
+def test_b02_sent_to_review_counts_only_actual_review_calls():
+    q = Question(question="A 的阈值是多少？", decision="local", save_history=False, limit=4)
+    evidence = {
+        "c1": {"revision": "r1", "entities": ["A"], "summary": "A 的阈值为 5。"}
+    }
+    legacy_result = {
+        "status": "insufficient",
+        "answer": "未找到足够依据。",
+        "claims": [],
+        "citations": [],
+        "trace": {
+            "entities": ["A"],
+            "target_entities": ["A"],
+            "filter": {"candidates": [{"id": "c1", "entities": ["A"]}]},
+            "qualification_shadow": {
+                "status": "ok",
+                "mode": "shadow",
+                "eligible_ids": [],
+                "reviewable_ids": ["c1"],
+                "verdicts": [
+                    {
+                        "candidate_id": "c1",
+                        "revision": "r1",
+                        "eligible": False,
+                        "reason": "semantic_uncertain",
+                        "hard": False,
+                        "reviewable": True,
+                    }
+                ],
+                "candidate_count": 1,
+            },
+        },
+    }
+
+    # No reviewer/decisions: pool is populated, but nothing is sent.
+    default = qa.subquestion_review_shadow(
+        q, legacy_result, evidence=evidence, active_ids={"r1"}
+    )
+    assert default["summary"] == {
+        "candidate_count": 1,
+        "eligible_count": 0,
+        "legacy_cited_count": 0,
+        "review_pool_count": 1,
+        "sent_to_review_count": 0,
+        "review_calls": 0,
+        "rejection_reasons": {},
+    }
+    assert default["reviewable_requests"] == 1
+    assert default["extra_requests"] == 0
+    assert default["projected_status"] == "insufficient"
+    part = default["subanswers"][0]
+    assert part["review"]["status"] == "not_called"
+    assert part["review"]["calls"] == 0
+    row = default["audit"][0]["candidates"][0]
+    assert row["review_entry"]["in_review_pool"] is True
+    assert row["review_entry"]["sent_to_review"] is False
+    assert row["final_disposition"] == "review_pool"
+
+    # An actual reviewer call (even keep, which does not promote an answer)
+    # moves the candidate from the pool into the dispatched count.
+    received = []
+
+    def reviewer(request):
+        received.append(request["candidate_ids"])
+        return {"action": "keep"}
+
+    reviewed = qa.subquestion_review_shadow(
+        q,
+        legacy_result,
+        evidence=evidence,
+        active_ids={"r1"},
+        reviewer=reviewer,
+    )
+    assert received == [["c1"]]
+    assert reviewed["reviewable_requests"] == 1
+    assert reviewed["extra_requests"] == 1
+    assert reviewed["summary"]["review_pool_count"] == 1
+    assert reviewed["summary"]["sent_to_review_count"] == 1
+    assert reviewed["summary"]["review_calls"] == 1
+    assert reviewed["projected_status"] == "insufficient"
+    part = reviewed["subanswers"][0]
+    assert part["review"]["status"] == "reviewed"
+    assert part["review"]["action"] == "keep"
+    row = reviewed["audit"][0]["candidates"][0]
+    assert row["review_entry"]["in_review_pool"] is True
+    assert row["review_entry"]["sent_to_review"] is True
+
+
+def test_b02_real_dual_endpoints_run_qualification_and_review_chain(
+    core_store, monkeypatch
+):
+    payload = {
+        "question": "P波和QRS波群是什么？",
+        "decision": "local",
+        "generator": "extract",
+        "semantic": False,
+        "rerank": False,
+        "save_history": False,
+        "candidate_limit": 4,
+    }
+    monkeypatch.setattr(gateway, "transport", gateway.Gateway(2))
+    with TestClient(create_app()) as client:
+        baseline = client.post("/api/qa", json=payload).json()
+
+    monkeypatch.setenv("HEARTQA_EVIDENCE_QUALIFY", "shadow")
+    monkeypatch.setenv(SHADOW_ENV, "shadow")
+    with TestClient(create_app()) as client:
+        on_qa = client.post("/api/qa", json=payload).json()
+        on_stream = _stream_result(client.post("/api/qa/stream", json=payload))
+
+    assert on_qa["status"] == on_stream["status"] == baseline["status"] == "answered"
+    assert _visible_answer(on_qa) == _visible_answer(baseline)
+    assert _visible_answer(on_stream) == _visible_answer(baseline)
+
+    for result in (on_qa, on_stream):
+        assert len(result["subanswers"]) == 2
+        for part in result["subanswers"]:
+            qualification = part["trace"]["qualification_shadow"]
+            assert qualification["status"] == "ok"
+            assert qualification["mapping"] == "query.definition"
+            assert qualification["candidate_count"] == len(qualification["verdicts"]) > 0
+            assert any(
+                verdict["reason"] == "supported"
+                for verdict in qualification["verdicts"]
+            )
+        shadow = result["trace"]["subquestion_review"]
+        assert shadow["status"] == "ok"
+        assert shadow["actual_status"] == shadow["projected_status"] == "answered"
+        assert shadow["summary"]["eligible_count"] == 2
+        assert shadow["summary"]["legacy_cited_count"] == 2
+        assert shadow["summary"]["review_pool_count"] == 0
+        assert shadow["summary"]["sent_to_review_count"] == 0
+        assert shadow["summary"]["review_calls"] == 0
+        assert shadow["reviewable_requests"] == 0
+        assert shadow["summary"]["rejection_reasons"].get("subject_conflict", 0) >= 1
+        rows = [row for audit in shadow["audit"] for row in audit["candidates"]]
+        eligible_rows = [row for row in rows if row["qualification"]["eligible"]]
+        assert len(eligible_rows) == 2
+        for row in eligible_rows:
+            assert row["qualification"]["status"] == "ok"
+            assert row["adapter"]["direct_eligible"] is True
+            assert row["adapter"]["legacy_cited"] is True
+            assert row["adapter"]["hard_limits"] == []
+
+    qa_review = on_qa["trace"]["subquestion_review"]
+    stream_review = on_stream["trace"]["subquestion_review"]
+    assert qa_review["summary"] == stream_review["summary"]
+    assert qa_review["audit"] == stream_review["audit"]
+    assert qa_review["terminal_signature"] == stream_review["terminal_signature"]
+    assert qa_review["extra_requests"] == stream_review["extra_requests"] == 0
     attempts = {
         name: counts.get("attempts", 0)
         for name, counts in gateway.transport.report()["providers"].items()
