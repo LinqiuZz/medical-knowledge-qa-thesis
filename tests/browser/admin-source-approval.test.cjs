@@ -313,6 +313,71 @@ test('contract batch UI distinguishes created, rejected and skipped counts, sour
   }
 });
 
+test('publishing the selected source in a batch refreshes its revision without losing the editor draft', { timeout: 60000 }, async () => {
+  const oldItem = makeArticle('browserselected', '批量选中来源');
+  const newItem = makeArticle(oldItem.source, '批量选中来源', 'v2');
+  const rid = await approveAndPublish(oldItem);
+  await approveContract(newItem);
+  const page = await browser.newPage();
+  try {
+    await loginAdmin(page);
+    await page.locator(`[data-open="${rid}"]`).first().click();
+    await page.locator('[data-action="withdraw"]').waitFor();
+    await page.locator('#editor .revision-form summary').click();
+    const title = page.locator('#editor [data-key=title]');
+    await title.fill('尚未保存的合成修改');
+    await page.locator('#contract-batch').fill(JSON.stringify([newItem]));
+    const imported = page.waitForResponse(r => r.url().endsWith('/api/admin/source-contracts/import') && r.request().method() === 'POST');
+    await page.locator('[data-action="contract-import"]').click();
+    const response = await imported;
+    assert.equal(response.status(), 200);
+    const [created] = (await response.json()).created;
+    assert.ok(created, 'a new revision must be published');
+    await page.locator('#editor [data-action="rollback"]').waitFor({ timeout: 4000 });
+    assert.equal(await page.locator('[data-action="withdraw"]').count(), 0);
+    assert.equal(await page.locator('[data-action="rollback"]').isDisabled(), true);
+    assert.equal(await title.inputValue(), '尚未保存的合成修改');
+    assert.equal((await requestJson('/api/revisions/' + rid)).state, 'superseded');
+  } finally {
+    await page.close();
+  }
+});
+
+test('a late jobs snapshot cannot replace a submitted job or cancel its polling', { timeout: 60000 }, async () => {
+  const job = { id: 'b'.repeat(32), kind: 'vectors', state: 'queued', created: new Date().toISOString() };
+  let gets = 0;
+  let received;
+  let release;
+  const firstGet = new Promise(resolve => { received = resolve; });
+  const blocked = new Promise(resolve => { release = resolve; });
+  const page = await browser.newPage();
+  await page.route(host + '/api/admin/jobs', async route => {
+    if (route.request().method() === 'POST') return route.fulfill({ status: 202, json: job });
+    gets++;
+    if (gets === 1) {
+      received();
+      await blocked;
+      await route.fulfill({ json: [] }).catch(() => {});
+      return;
+    }
+    return route.fulfill({ json: [{ ...job, state: 'succeeded', result: { indexed: 1 } }] });
+  });
+  try {
+    await loginAdmin(page);
+    await firstGet;
+    await page.locator('[data-action="job-vectors"]').click();
+    const row = page.locator(`[data-job-id="${job.id}"]`);
+    await row.waitFor();
+    release();
+    await row.getByText('已完成', { exact: true }).waitFor({ timeout: 4000 });
+    assert.equal(await page.locator('#jobs-empty').count(), 0);
+    assert.equal(gets, 2);
+  } finally {
+    release();
+    await page.close();
+  }
+});
+
 test('a real failed import job shows its safe failure code, not an empty list', { timeout: 60000 }, async () => {
   const item = makeArticle('browserjobfail', '后台失败任务');
   const accepted = await requestJson('/api/admin/jobs', {

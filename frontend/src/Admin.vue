@@ -19,6 +19,7 @@ const dashboard = shallowRef(null),
   dashboardError = ref('')
 const scope = createScope()
 const reloadChannel = scope.channel()
+const revisionChannel = scope.channel()
 const actionChannel = scope.channel()
 const editScopes = new Set()
 let editTicket = 0
@@ -96,10 +97,25 @@ async function retryReload() {
 }
 async function reloadAfterBackground() {
   if (!dashboard.value) return
+  const turn = revisionChannel.start()
   try {
-    await reload()
+    if (!(await reload()) || !turn.current()) return
+    const selected = selection.value
+    if (!selected?.id) return
+    const get = (url) => api(url, undefined, undefined, { signal: turn.signal })
+    const [current, history] = await Promise.all([
+      get('/api/revisions/' + selected.id),
+      get('/api/sources/' + selected.article.source + '/history'),
+    ])
+    const base = history.find((row) => row.state === 'published')?.id || null
+    const live = base ? (await get('/api/revisions/' + base)).article : null
+    if (!turn.current() || selection.value !== selected) return
+    // Keep the editor ticket and its original draft base during background changes.
+    selection.value = { ...selected, current, history, live, base: dirty.value ? selected.base : base }
   } catch (e) {
-    if (e.status === 401) handle(e)
+    if (turn.current()) handle(e)
+  } finally {
+    turn.end()
   }
 }
 async function edit(id) {

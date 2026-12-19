@@ -169,6 +169,8 @@ async function submit(kind) {
   try {
     const job = await api('/api/admin/jobs', body, undefined, { signal: turn.signal })
     if (!turn.current()) return
+    jobsChannel.cancel()
+    loading.value = refreshing.value = false
     jobs.value = [job, ...jobs.value.filter((item) => item.id !== job.id)]
     loaded.value = true
     initialError.value = ''
