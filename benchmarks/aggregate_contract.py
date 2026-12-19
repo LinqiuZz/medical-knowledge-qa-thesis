@@ -17,10 +17,12 @@ Public API::
 
     assert_valid(body)        # raises AggregateContractError
 
-Both DSH acceptance (``benchmarks/dsh.py``) and the offline paired acceptance
-(candidate ``benchmarks/r3_acceptance.py``) use this same validator.  Their
-golden sources, expected status, review decisions and generator policies stay
-local to each evaluator.
+DSH acceptance (``benchmarks/dsh.py``) and offline paired acceptance use this
+same validator: the minimal paired retest entry
+``benchmarks/aggregate_contract_retest.py`` in this branch, and the full #25 R3
+runner ``benchmarks/r3_acceptance.py`` in PR #51.  Their golden sources,
+expected status, review decisions and generator policies stay local to each
+evaluator.
 
 CHANGELOG
 ---------
