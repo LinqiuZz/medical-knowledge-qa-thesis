@@ -108,6 +108,9 @@ def resolve(text, previous, prior_question, prior_cards, catalogue, evidence):
     # The assembler can only bind earlier direct citations. Never borrow a
     # matching relation from a card the prior answer did not cite.
     cards = [card for card in prior_cards if card and card["id"] in evidence]
+    # An explicit demonstrative that cannot be bound to a cited relation is an
+    # unresolved reference: ask the caller to clarify instead of letting the
+    # workflow treat the text as standalone and fall back to lexical matching.
     if "所属的检查" in text:
         parents, sources = _check_parents(previous, cards, catalogue)
         if len(parents) == 1:
@@ -129,7 +132,7 @@ def resolve(text, previous, prior_question, prior_cards, catalogue, evidence):
             return Resolution(found.pop(), tuple(sorted(sources)))
         if found:
             return Resolution(None, tuple(sorted(sources)), True, "multiple_waveforms")
-        return Resolution(None, (), False, "no_waveform_parent")
+        return Resolution(None, (), True, "no_waveform_parent")
 
     if re.search(r"(?:这一|这个|该|这种|此)(?:心律|节律)", text):
         selected = _prefer_previous(text, previous, catalogue)
@@ -141,7 +144,7 @@ def resolve(text, previous, prior_question, prior_cards, catalogue, evidence):
             ]
             if len(candidates) == 1:
                 return Resolution(candidates[0], (), False, "previous_rhythm")
-        return Resolution(None, (), False, "no_rhythm_reference")
+        return Resolution(None, (), True, "no_rhythm_reference")
 
     if re.search(r"(?:这个|该|这项|这种|此)(?:检查|记录|监测)", text):
         candidates = [
@@ -153,7 +156,7 @@ def resolve(text, previous, prior_question, prior_cards, catalogue, evidence):
             return Resolution(candidates[0], (), False, "previous_check")
         if len(candidates) > 1:
             return Resolution(None, (), True, "multiple_checks")
-        return Resolution(None, (), False, "no_check_reference")
+        return Resolution(None, (), True, "no_check_reference")
 
     if re.search(r"(?:这种|这个|该)(?:现象|干扰)", text):
         candidates = [
@@ -163,7 +166,7 @@ def resolve(text, previous, prior_question, prior_cards, catalogue, evidence):
             return Resolution(candidates[0], (), False, "previous_phenomenon")
         if len(candidates) > 1:
             return Resolution(None, (), True, "multiple_phenomena")
-        return Resolution(None, (), False, "no_phenomenon_reference")
+        return Resolution(None, (), True, "no_phenomenon_reference")
 
     if re.search(r"它|它们", text):
         selected = _prefer_previous(text, previous, catalogue)
@@ -171,7 +174,7 @@ def resolve(text, previous, prior_question, prior_cards, catalogue, evidence):
             return Resolution(selected, (), False, "pronoun_single")
         if len(previous) > 1:
             return Resolution(None, (), True, "pronoun_ambiguous")
-        return Resolution(None, (), False, "no_pronoun_reference")
+        return Resolution(None, (), True, "no_pronoun_reference")
     return Resolution(None, (), False, "no_reference")
 
 
