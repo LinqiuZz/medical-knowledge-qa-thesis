@@ -171,7 +171,7 @@ def _run_scorer(check, client, case, body, reviewer):
     try:
         row = check(BodyClient(client, copy.deepcopy(body)), case, "rag", reviewer)
     except Exception as exc:  # noqa: BLE001 - old scoring exceptions are recorded
-        return {"ok": False, "raised": f"{type(exc).__name__}: {exc}"}
+        return {"ok": False, "raised": f"{type(exc).__name__} ({exc})"}
     return {
         "ok": bool(row["ok"]),
         "raised": None,
