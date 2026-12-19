@@ -5,7 +5,10 @@ import hashlib
 import json
 import os
 import platform
+import subprocess
 import tempfile
+from datetime import datetime, timezone
+from importlib.metadata import version
 from pathlib import Path
 from statistics import median
 from time import perf_counter
@@ -342,7 +345,32 @@ def run(client, suite="frozen"):
     return result
 
 
+def _run_metadata(suite):
+    def git(*args):
+        return subprocess.check_output(
+            ["git", *args], cwd=ROOT, stderr=subprocess.DEVNULL
+        ).strip()
+
+    try:
+        commit = git("rev-parse", "HEAD").decode("ascii")
+        clean = not git("status", "--porcelain")
+    except (OSError, subprocess.CalledProcessError):
+        commit = clean = None
+    return {
+        "commit": commit,
+        "worktree_clean": clean,
+        "started_utc": datetime.now(timezone.utc).isoformat(),
+        "executor": os.getenv("DSH_EXECUTOR", "unspecified"),
+        "command": f"python -m benchmarks.dsh offline --suite {suite}",
+        "dependencies": {pkg: version(pkg) for pkg in ("fastapi", "httpx", "langgraph", "pydantic", "starlette")},
+        "model": None,
+        "random_seed": None,
+        "index": "temporary SQLite, full seed profile",
+    }
+
+
 def offline(suite="holdout"):
+    provenance = _run_metadata(suite)
     previous = {
         name: os.environ.get(name)
         for name in ("ECG_DB", "ECG_SEED_PROFILE", "NEO4J_URI")
@@ -373,6 +401,7 @@ def offline(suite="holdout"):
             else "benchmarks/dsh_cases.json",
             "suite_sha256": HOLDOUT_DIGEST if suite == "holdout" else DIGEST,
             "group": "rag-none",
+            "provenance": provenance,
             "transport": "FastAPI TestClient (in-process, offline baseline; no Uvicorn/Neo4j/DSH)",
             "seed_profile": "full",
             "python": platform.python_version(),
