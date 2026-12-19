@@ -211,6 +211,8 @@ Moark 的自动选路在一次请求中给出首选路径和备用方案。仅�
 
 启动真实 Neo4j 与 API 后，按[评测说明](benchmarks/README.md)运行正式对照。
 
+**影子诊断（默认关闭）**　设置 `HEARTQA_EVIDENCE_QUALIFY=shadow` 与 `HEARTQA_SUBQUESTION_REVIEW=shadow` 时，只向 trace 追加 `qualification_shadow` 与 `subquestion_review` 诊断，不改变用户可见回答、不调用真实模型。硬限制映射、复核池与送审计数口径、真实端点适配范围及验证限制见[资格层与子问复核影子诊断](docs/B02-QUALIFICATION-REVIEW.md)。
+
 ## 用户与个人问答
 
 前端入口、账号创建及演示流程见 [操作手册](START_HERE.md)。旧版仅支持管理员，首次使用新版时启动程序会将原有账号标为管理员。此后公开注册仅能创建普通账号。升级前使用 `python -m app.backup` 备份，避免旧版本服务同时访问已升级的数据库。
