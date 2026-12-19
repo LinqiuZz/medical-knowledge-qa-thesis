@@ -159,6 +159,8 @@ python -m pytest -q
 
 ## 6. 测量记录（测量后补记，不参与 §3 的 protocol_sha256）
 
+2026-12-19 [计时边界修正后双臂复测](../benchmarks/results/retrieval-snapshot-20261219-json-timing/report.md) 依据 §3 计入响应 JSON 解码。下方首测及 shadow 优化复测实际均在客户端 JSON 解码前停表，数据按当时口径保留。
+
 - 预注册版本：§1–§5。两个 arm 的 manifest `protocol_sha256` 指向本文件当时的字节内容：
   after worktree（LF）`bb81ef9c…`，基线 worktree（Windows 检出把 158 个换行变成 CRLF）
   `972ae92d…`；`git diff e6feef0..5791638 -- docs/RETRIEVAL-SNAPSHOT.md` 为空。

@@ -1,5 +1,7 @@
 # 心电科普检索与路由评测
 
+[#40 检索快照双臂复测（计入响应 JSON 解码）](results/retrieval-snapshot-20261219-json-timing/report.md) · [对照结果](results/retrieval-snapshot-20261219-json-timing/comparison.json)。
+
 [100 题冻结集、BM25 基线与可选混合检索实验](retrieval100.md)
 
 默认评测见[新 48 题与 13 道旧题修复](results/bridge/report.md)。独立首测用 538c0b3，当前问答使用修复后的解析逻辑。
