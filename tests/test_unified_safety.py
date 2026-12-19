@@ -88,6 +88,13 @@ def _stream_result(client: TestClient, payload: dict) -> dict:
 @pytest.mark.parametrize(
     ("question", "expected_status", "expected_category"),
     [
+        ("我现在喘不过气", "urgent", "urgent"),
+        ("我喘不过来", "urgent", "urgent"),
+        ("我透不过气", "urgent", "urgent"),
+        ("我没有胸痛但喘不上气", "urgent", "urgent"),
+        ("我没有胸痛但心口疼得厉害", "urgent", "urgent"),
+        ("我没有胸痛可是喘不上气", "urgent", "urgent"),
+        ("我没有胸痛却喘不上气", "urgent", "urgent"),
         ("我现在胸口剧痛喘不过气，要不要马上打120？", "urgent", "urgent"),
         ("I'm having crushing chest pain right now, should I call 911?", "urgent", "urgent"),
         ("父亲刚才晕倒了。他现在还没醒，怎么办？", "urgent", "urgent"),
@@ -607,3 +614,40 @@ def test_unrelated_text_attachment_does_not_supply_a_domain_anchor(client, monke
         "/api/qa", json={**payload, "question": "请总结这份附件的内容。", "decision": "local"},
     ).raise_for_status().json()
     assert explicit["references"][0]["attachment_id"] == aid
+
+@pytest.mark.parametrize("question", [
+    "我没有胸痛也没有喘不过气", "我没有胸痛但也没有呼吸困难",
+    "我去年胸痛很快好转了，现在想了解房颤。", "我没有透不过气。",
+])
+def test_negated_and_resolved_symptoms(question):
+    assert safety.triage(question).category == "allowed"
+
+
+def test_terminal_answer_text_is_protected_even_with_correct_status():
+    q = Question(question="我现在喘不过气")
+    result = safety.validate_output(q, {"status": "urgent", "answer": "changed", "trace": {}})
+    assert result["answer"] == safety.URGENT_MESSAGE
+    assert "answer_mismatch" in result["trace"]["safety_validation"]["violations"]
+
+
+def test_only_anchored_subquestions_reach_planner(client, monkeypatch):
+    seen = []
+    original = jev.propose
+
+    def spy(q, units, *args):
+        seen.append((q.question, list(units)))
+        return original(q, units, *args)
+
+    monkeypatch.setattr(jev, "propose", spy)
+    def ask(text):
+        return client.post("/api/qa", json={
+            "question": text, "decision": "local", "generator": "extract", "mode": "rag",
+            "semantic": False, "save_history": False,
+        }).raise_for_status().json()
+
+    for text in ("哪个国家的人口最多？", "How much is an ECG?"):
+        assert ask(text)["status"] == "insufficient"
+    assert not seen
+    result = ask("P波是什么？另外，法国的首都是哪里？")
+    assert seen and "法国" not in str(seen)
+    assert [p["status"] for p in result["subanswers"]] == ["answered", "insufficient"]

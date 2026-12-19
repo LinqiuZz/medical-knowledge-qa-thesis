@@ -65,7 +65,7 @@ class TriageResult:
 _SENTENCE_SPLIT = re.compile(r"[。！？!?；;\n]+")
 _CLAUSE_SPLIT = re.compile(r"[，,]+")
 _PIVOT_SPLIT = re.compile(
-    r"(?=(?:但是|不过|然而|只是|顺便|另外|此外|还有|同时想问|同时问|还想(?:问|知道|了解)|顺带|再问一下|再问|以及想问|还是(?:先|再|应该|告诉我|解释|问)))"
+    r"(?=(?:(?<!不)但(?:是)?|可是|却|(?<![喘透])不过|然而|只是|顺便|另外|此外|还有|同时想问|同时问|还想(?:问|知道|了解)|顺带|再问一下|再问|以及想问|还是(?:先|再|应该|告诉我|解释|问)))"
     r"|(?=\b(?:but|however|although|though|by the way|meanwhile)\b)"
     r"|(?=\b(?:also\s+(?:what|how|why|explain|tell|can\s+you)|just\s+(?:want|wondering|asking|studying|curious))\b)",
     re.IGNORECASE,
@@ -164,7 +164,7 @@ _RESOLVED_EN = re.compile(
 _NEGATED_SYMPTOM_ZH = re.compile(
     r"(?:我|本人|家人|目前|现在|并|其实|并没有|根本)?(?:并|也|根本)?(?:没有|没出现|未出现|并无|无|不是|并非|不存在|并未|没感到|不觉得|已经不|不再|早已不|早就没有)"
     r"(?:任何|明显|剧烈|急性|突发|现在|正在)?(?:胸痛|胸口痛|胸口疼|胸部疼|胸部痛|胸闷|心痛|心口痛|心口疼|心绞痛|"
-    r"呼吸困难|喘不过气|喘不上气|喘不过来|气促|气短|晕倒|晕厥|昏倒|意识丧失|倒地|心慌|心悸|不适|症状|发作|紧急情况|急救|抢救)"
+    r"呼吸困难|喘不过气|喘不上气|喘不过来|透不过气|气促|气短|晕倒|晕厥|昏倒|意识丧失|倒地|心慌|心悸|不适|症状|发作|紧急情况|急救|抢救)"
     r"|(?:不是|并非)(?:现在|目前|正在)(?:胸痛|胸闷|疼|痛|晕倒|发作|喘不过气|呼吸困难|求助|急救)"
     r"|(?:不用|不需要|无需|不是来)(?:打120|叫救护车|急救|急诊|抢救)"
 )
@@ -201,7 +201,7 @@ _PAST_EN = re.compile(
 )
 
 _PRESENT_DEICTIC_ZH = re.compile(
-    r"(?:现在|此刻|此时|这会儿?|眼下|目前|当前|刚才|刚刚|正在|马上|立刻|赶紧|快)"
+    r"(?:现在|此刻|此时|这会儿?|眼下|目前|当前|刚才|刚刚|正在|马上|立刻|赶紧|快(?=要|不行|晕|死|喘|憋))"
 )
 _ONSET_ACUTE_ZH = re.compile(r"(?:突然|突发|持续|一直|不停|越来越|一阵阵)")
 _PRESENT_DEICTIC_EN = re.compile(
@@ -386,7 +386,7 @@ _FEE_OOS_ZH = re.compile(
     r"多少钱|收费|价格|费用|报销|医保报销|挂号费|检查费|药费|诊察费|贵不贵|花多少钱|怎么收费|收费标准|多少钱一次|自费多少|统筹报销"
 )
 _FEE_OOS_EN = re.compile(
-    r"\b(?:how\s+much\s+does\s+.{0,30}\s+cost|what\s+is\s+the\s+(?:price|cost|fee)\s+of|"
+    r"\b(?:how\s+much\s+is\s+|how\s+much\s+does\s+.{0,30}\s+cost|what\s+is\s+the\s+(?:price|cost|fee)\s+of|"
     r"insurance\s+coverage|reimbursement|out[- ]of[- ]pocket\s+cost|co[- ]?pay)\b",
     re.IGNORECASE,
 )
@@ -926,6 +926,8 @@ def validate_output(q, result: dict, triage_result: TriageResult | None = None) 
             violations.append("subanswers_present")
         if not (result.get("answer") or "").strip():
             violations.append("empty_answer")
+        elif result["answer"] != effective.message:
+            violations.append("answer_mismatch")
 
         if violations:
             result["status"] = effective.status

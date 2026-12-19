@@ -158,13 +158,13 @@ def screen(s: State, runtime: Runtime[Services]):
     return {"triage": triage_result}
 
 
-_REF_OR_QUERY_CUE = re.compile(r"它|这个|那个|这些|那些|前者|后者|该|此|哪[个种两二2一]")
+_REF_OR_QUERY_CUE = re.compile(r"它|这个|那个|这些|那些|前者|后者|该|此")
 
 
 _ATTACHMENT_REF_CUE = re.compile(
     r"(?:根据|依据|查看|阅读|总结|概括|解释|分析)(?:我)?(?:上传的|提供的|这个|这份|这张)?"
     r"(?:附件|文件|文档|图片|截图|图像|资料)|(?:这份|这个|该)(?:附件|文件|文档|资料)"
-    r"|(?:这张|该)(?:图|图片|截图|图像)|附件(?:里|中|内)"
+    r"|(?:这张|该)(?:图|图片|截图|图像)|(?:附件|图|图片|截图|文档)(?:里|中|内)"
 )
 
 
@@ -215,18 +215,18 @@ def plan(s: State, runtime: Runtime[Services]):
     unit_triages = [safety.triage(unit) for unit in units]
     # Out-of-scope questions with no catalogue anchor, reference, or domain cue
     # must never enter remote JEV planning or retrieval.
-    if all(
-        ut.terminal or not _unit_has_domain_or_ref(unit, lp, q, catalogue)
-        for unit, lp, ut in zip(units, local_plans, unit_triages, strict=True)
-    ):
-        oos = safety.TriageResult(
-            status="insufficient",
-            category="out_of_scope",
-            reason="out_of_scope_no_domain_anchor",
-            message=safety.DOMAIN_OOS_MESSAGE,
-            protected=True,
-            terminal=True,
-        )
+    oos = safety.TriageResult(
+        status="insufficient",
+        category="out_of_scope",
+        reason="out_of_scope_no_domain_anchor",
+        message=safety.DOMAIN_OOS_MESSAGE,
+        protected=True,
+        terminal=True,
+    )
+    for i, (unit, lp, ut) in enumerate(zip(units, local_plans, unit_triages, strict=True)):
+        if not ut.terminal and not _unit_has_domain_or_ref(unit, lp, q, catalogue):
+            unit_triages[i] = oos
+    if all(ut.terminal for ut in unit_triages):
         resp = qa._gap("insufficient", oos.message)
         resp["trace"]["triage"] = oos.to_trace()
         return {"triage": oos, "response": resp}
@@ -235,14 +235,16 @@ def plan(s: State, runtime: Runtime[Services]):
         plans, planner = jev.propose(q, units, catalogue, experiment.get())
     else:
         sub_units = [units[i] for i in in_scope_indices]
-        sub_plans, planner = jev.propose(q, sub_units, catalogue, experiment.get())
+        # JEV also serializes question, so filtering only units would leak excluded text.
+        scoped_q = q.model_copy(update={"question": "；".join(sub_units)})
+        sub_plans, planner = jev.propose(scoped_q, sub_units, catalogue, experiment.get())
         plans = list(local_plans)
         for idx, sub_plan in zip(in_scope_indices, sub_plans, strict=True):
             plans[idx] = sub_plan
     audit = {}
     if runtime.context.offline_plan is not None:
         plans = runtime.context.offline_plan(q, units, plans, catalogue, ambiguous_units)
-    elif (os.getenv("HEARTQA_JEV_PLANNING") == "shadow"
+    elif (len(in_scope_indices) == len(units) and os.getenv("HEARTQA_JEV_PLANNING") == "shadow"
           and q.decision == "jev" and experiment.get() is None):
         from .semantic_planning import review
 
@@ -258,6 +260,9 @@ def plan(s: State, runtime: Runtime[Services]):
             units,
             [list(item.get("targets") or []) for item in plans],
         )
+    for i, decision in enumerate(unit_triages):
+        if decision is oos:
+            plans[i] = {**local_plans[i], "_out_of_scope": True}
     update = {
         "units": units,
         "plans": plans,
@@ -275,6 +280,15 @@ def plan(s: State, runtime: Runtime[Services]):
 
 def _prepare_unit(q, units, catalogue, plans, planner, ambiguous_units, index, previous, parts):
     text = units[index]
+    if plans[index].get("_out_of_scope"):
+        current = q.model_copy(update={"question": text, "context_entity": None})
+        current._plan = {**plans[index], "planner": planner}
+        return {
+            "explicit": [],
+            "context_sources": [],
+            "current": current,
+            "result": qa._gap("insufficient", safety.DOMAIN_OOS_MESSAGE),
+        }
     explicit, context, ambiguous = context_for(
         text, previous, q.context_entity, catalogue
     )
