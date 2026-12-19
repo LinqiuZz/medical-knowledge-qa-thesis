@@ -873,8 +873,6 @@ def _evaluate_candidate(
             if len(objects) > 1:
                 gathered.add("ambiguous_relation")
 
-    # Only publication-level contradictions apply to every candidate span.
-    structured = gathered.intersection(HARD_REASONS)
     sentences = list(_iter_sentences(summary))
     for sentence_index, (sentence, sentence_start, sentence_end) in enumerate(sentences):
         for clause, _, _ in _iter_clauses(sentence, 0):
@@ -894,7 +892,7 @@ def _evaluate_candidate(
             if all(not reasons for reasons in outcomes):
                 # Soft failures from other clauses never block a fully bound
                 # clause. Only a structured HARD contradiction survives here.
-                hard = structured
+                hard = {reason for reason in gathered if reason in HARD_REASONS}
                 if not hard:
                     span = EvidenceSpan(
                         candidate_id=candidate_id,
