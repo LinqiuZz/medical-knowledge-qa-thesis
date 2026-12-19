@@ -1,7 +1,10 @@
 """Resolve directed, source-backed questions against retrieved passages only."""
 
+import os
 import re
+import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 
 from .phenotypes import UP
 from .store import Evidence
@@ -92,10 +95,16 @@ CUES = [
     (r"沿后续通路传至的?结构", Step("经后续通路传至")),
     (r"原始间期|校正前的间期|校正的间期|原始的间期", Step("校正的原始间期")),
     (r"(?:它)?校正的是?哪(?:个|一)?间期", Step("校正的原始间期")),
-    (r"起点|开始处|起始处|起始位置|起始波群|起点所在波群|开始波群", Step("起点位于")),
-    (r"终点|结束处|末端|结束位置", Step("终点位于")),
+    (
+        r"起点(?:所在)?的?波群|起点|开始处|起始处|起始位置|起始波群|开始波群",
+        Step("起点位于"),
+    ),
+    (
+        r"终点(?:所在)?的?波群|终点|结束处|末端|结束位置",
+        Step("终点位于"),
+    ),
     (r"标志哪(?:个|一)?波群结束", Step("标志结束")),
-    (r"所属的?波群|(?<!起点)(?<!终点)所在的?波群|归属的?波群", Step("所属波群")),
+    (r"所属的?波群|所在的?波群|归属的?波群", Step("所属波群")),
     (r"描述的?波群|标记的?波群|涉及的?波群", Step("描述低电压的波群")),
     (r"起源(?:于)?的|发源(?:于)?的|源自的", Step("起源于")),
     (r"(?<!窦性)起搏点|起搏结构", Step("是窦性心律的起搏点", True)),
@@ -149,35 +158,511 @@ CUES = [
 ]
 
 
+PLAN_MODE_ENV = "ECG_CHAIN_PLAN"
+_LEGACY_MODES = {"legacy", "old", "v1"}
+
+REASON_COMPARISON = "comparison"
+REASON_NO_CUE = "no_relation_cue"
+REASON_LEADING = "leading_relation"
+REASON_SUFFIX = "unsupported_suffix"
+REASON_TARGET = "missing_target_type"
+REASON_RELATION_CONFLICT = "relation_conflict"
+REASON_EXPLICIT_CONFLICT = "explicit_conflict"
+REASON_EXPLICIT_RANGE = "explicit_count_out_of_range"
+
+CLARIFY_MESSAGES = {
+    REASON_RELATION_CONFLICT: "关系短语存在重叠且语义冲突，请明确要查询的关系。",
+    REASON_EXPLICIT_CONFLICT: "显式层数与关系短语的含义冲突，请明确要查询几级关系。",
+    REASON_EXPLICIT_RANGE: "显式层数超出支持范围，请填写 1 到 10 之间的级数。",
+}
+CLARIFY_REASONS = frozenset(CLARIFY_MESSAGES)
+
+_COUNT_VALUES = {
+    "一": 1,
+    "二": 2,
+    "两": 2,
+    "三": 3,
+    "四": 4,
+    "五": 5,
+    "六": 6,
+    "七": 7,
+    "八": 8,
+    "九": 9,
+    "十": 10,
+}
+_MAX_EXPLICIT = 10
+_ARABIC_COUNT_RE = r"\d+(?:[,，]\d{3})*(?:[.．]\d+)?"
+_CHINESE_COUNT_RE = (
+    r"[零〇一两二三四五六七八九十百千万亿壹贰叁肆伍陆柒捌玖拾佰仟]+"
+    r"(?:点[零〇一二三四五六七八九]+)?"
+)
+_EXPLICIT_COUNT_RE = (
+    rf"(?:(?:[+＋\-－−–—负]\s*)?(?:{_ARABIC_COUNT_RE}|{_CHINESE_COUNT_RE}|半))"
+)
+_EXPLICIT_RE = re.compile(
+    r"(?:向上|往上|上溯|上推|上查|上数|上移|回溯)"
+    r"(?:查|追溯|找|推|数)?\s*"
+    rf"({_EXPLICIT_COUNT_RE})\s*"
+    r"(?:级|层|阶)(?:半)?"
+)
+_CONNECTOR_RE = re.compile(
+    r"^(?:[\s，,。；;：:、！!?？()（）\[\]【】“”‘’「」『』/／\"\x27]|"
+    r"以后|然后|后|的|之|了|到|至|达|到达|得到|归入|对应|即|最后|最终|那)*$"
+)
+_LEADING_ANCHOR_RE = re.compile(
+    r"^(?:请问[，,\s]*|请列出|请说明|请解释|请|那么|那|对于|关于|针对|"
+    r"在[^，,；;。]*?中[，,\s]*|按[^，,；;。]*?[，,\s]+|"
+    r"从|由|自|把|将|对|在|评估|测量)\s*"
+)
+_TRAILING_ANCHOR_RE = re.compile(
+    r"(?:的|之|出发|来说|而言|正常|异常|主要|通常|一般|查一下|查其|查询|查|问|\s)+$"
+)
+
+TARGET_RE = re.compile(
+    r"方式|检查|阶段|时相|读数|器官|分支|组织|间期|方法|上位表型|父类|父级|上一级|上一层|"
+    r"[一两二三四五六七八九十\d]\s*[层级阶]|所在|对应|涉及|所指|所属|波形|波群|波之间的|波之间|"
+    r"波峰|心腔|结构|类别|大类|类型|贴片|传感器|电极片|起搏点|心律问题|配合|部位|位置|"
+    r"在哪里|在哪个|测量的|校正前|动脉|血管|瓣膜|设备|指标|物质|成分|参数|静息阶段|心室|"
+    r"蛋白|气体"
+)
+_LEGACY_TARGET_RE = re.compile(
+    r"方式|检查|阶段|时相|读数|器官|分支|组织|间期|方法|上位表型|父类|父级|上一级|上一层|"
+    r"[两二三23][层级]|所在|对应|涉及|所指|所属|波形|波群|波之间的|波之间|波峰|心腔|结构|"
+    r"类别|大类|类型|贴片|传感器|电极片|起搏点|心律问题|配合|部位|位置|在哪里|在哪个|"
+    r"测量的|校正前|动脉|血管|瓣膜|设备|指标|物质|成分|参数|静息阶段|心室|蛋白|气体"
+)
+SUFFIX_RE = re.compile(
+    r"反映|代表|含义|作用|功能|负责|用来|做什么|指什么|有什么用|什么意思|位于|在哪里|"
+    r"在哪个|什么位置|在哪儿|如何定义|怎么定义|有何意义|表示什么|是什么|怎样定义|怎么理解|"
+    r"什么含义|对应|记录(?:什么|哪些)|观察(?:什么|哪些)|检查(?:什么|哪些)|"
+    r"监测(?:什么|哪些)|采集|之间的时间|间的时间|间隔|时程|时长|"
+    r"有什么(?:英文名|别名|中文名|名称|名字|简称|全称|缩写|代码|标签)|"
+    r"(?:英文名|别名|中文名|名称|名字|简称|全称|缩写|代码|标签)(?:是什么|叫什么)?"
+)
+COMPARISON_RE = re.compile(
+    r"起点(?:和|与|及|、)终点|起止|比较|区别|不同|各自|分别"
+)
+TAXONOMY_SUFFIX_RE = re.compile(
+    r"指的是|归入|哪一类|哪类|哪种|定义|叫什么|哪个表型|哪项|哪个类别"
+)
+INSTRUMENT_RE = re.compile(
+    r"^(?:请问[，, ]*)?(?:评估|测量)[^，,。？?；;]+?(?<!测量)(?<!评估)"
+    r"(时(?:所)?(?:采用|使用|用)的?检查)"
+)
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """One relation interpretation with exact question coordinates."""
+
+    start: int
+    end: int
+    relation: str
+    reverse: bool = False
+    count: int = 1
+    kind: str = "relation"
+    text: str = ""
+
+    @property
+    def span(self):
+        return (self.start, self.end)
+
+    @property
+    def direction(self):
+        return "reverse" if self.reverse else "forward"
+
+
 @dataclass(frozen=True)
 class Plan:
     steps: tuple[Step, ...]
     detail: str | None
     spans: tuple[tuple[int, int], ...] = ()
+    anchor: str | None = None
+    anchor_span: tuple[int, int] | None = None
+    reason: str | None = None
+    candidates: tuple[Candidate, ...] = ()
+
+    @property
+    def hop_count(self):
+        return len(self.steps)
+
+    @property
+    def predicates(self):
+        return tuple(step.predicate for step in self.steps)
+
+    @property
+    def directions(self):
+        return tuple(step.reverse for step in self.steps)
 
 
-def plan(question, *, leading=False):
-    if re.search(r"起点(?:和|与|及|、)终点|起止|比较|区别|不同|各自|分别", question):
+@lru_cache(maxsize=None)
+def _cue_branches(pattern):
+    """Split top-level regex alternatives so short prefixes cannot hide long cues."""
+    branches = []
+    depth = 0
+    in_class = False
+    start = 0
+    i = 0
+    while i < len(pattern):
+        ch = pattern[i]
+        if ch == "\\":
+            i += 2
+            continue
+        if in_class:
+            if ch == "]":
+                in_class = False
+        elif ch == "[":
+            in_class = True
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch == "|" and depth == 0:
+            branch = pattern[start:i]
+            if branch:
+                branches.append(branch)
+            start = i + 1
+        i += 1
+    branch = pattern[start:]
+    if branch:
+        branches.append(branch)
+    return tuple(re.compile(branch) for branch in branches)
+
+
+def _parse_count(match):
+    if match.group(0).endswith("半"):
+        return None
+    raw = unicodedata.normalize("NFKC", match.group(1)).strip()
+    if re.fullmatch(r"[0-9]+", raw):
+        return int(raw)
+    return _COUNT_VALUES.get(raw.translate(str.maketrans("壹贰叁肆伍陆柒捌玖拾", "一二三四五六七八九十")))
+
+
+def _catalogue_mentions(question, catalogue):
+    if not catalogue:
+        return ()
+    from .terms import spans as mention_spans
+
+    return tuple((a, b) for a, b, _ids in mention_spans(question, catalogue))
+
+
+def _inside_mention(candidate, mentions):
+    return any(
+        a <= candidate.start
+        and candidate.end <= b
+        and (candidate.start, candidate.end) != (a, b)
+        for a, b in mentions
+    )
+
+
+def _splits_mention(candidate, mentions):
+    return any(
+        (a < candidate.start < b) or (a < candidate.end < b) for a, b in mentions
+    )
+
+
+def _anchor_hit(question, start, mentions):
+    return any(
+        b <= start and _CONNECTOR_RE.match(question[b:start]) for a, b in mentions
+    )
+
+
+def _anchor(question, span_start, mentions=()):
+    """Return the cleaned subject surface before the first relation phrase."""
+    best = None
+    for a, b in mentions:
+        if b <= span_start and _CONNECTOR_RE.match(question[b:span_start]):
+            if best is None or b >= best[1]:
+                best = (a, b)
+    if best is not None:
+        return question[best[0] : best[1]], best
+    start, end = 0, span_start
+    trimmed = question[:end]
+    trail = re.search(r"[\s，,。；;：:、！!?？]+$", trimmed)
+    if trail:
+        end = trail.start()
+    segment = question[start:end]
+    last_sep = -1
+    for sep in (",", "，", "；", ";", "。", "\n"):
+        pos = segment.rfind(sep)
+        if pos > last_sep:
+            last_sep = pos
+    if last_sep >= 0:
+        new_start = start + last_sep + 1
+        while new_start < end and question[new_start].isspace():
+            new_start += 1
+        if new_start < end:
+            start = new_start
+    changed = True
+    while changed and start < end:
+        changed = False
+        chunk = question[start:end]
+        lead = _LEADING_ANCHOR_RE.match(chunk)
+        if lead and lead.end() > 0:
+            start += lead.end()
+            changed = True
+        if start < end:
+            chunk = question[start:end]
+            tail = _TRAILING_ANCHOR_RE.search(chunk)
+            if tail and tail.start() > 0:
+                end -= len(chunk) - tail.start()
+                changed = True
+    while start < end and question[start].isspace():
+        start += 1
+    while end > start and (
+        question[end - 1].isspace() or question[end - 1] in "，,。；;：:、的"
+    ):
+        end -= 1
+    if start >= end:
+        return None, None
+    return question[start:end], (start, end)
+
+
+def _collect_candidates(question):
+    items = []
+    priority = 0
+    for pattern, step in CUES:
+        for regex in _cue_branches(pattern):
+            for match in regex.finditer(question):
+                if match.group(0):
+                    items.append(
+                        (
+                            priority,
+                            Candidate(
+                                match.start(),
+                                match.end(),
+                                step.predicate,
+                                step.reverse,
+                                1,
+                                "relation",
+                                match.group(0),
+                            ),
+                        )
+                    )
+        priority += 1
+    explicit_bad = None
+    for match in _EXPLICIT_RE.finditer(question):
+        count = _parse_count(match)
+        if count is None or not 1 <= count <= _MAX_EXPLICIT:
+            explicit_bad = REASON_EXPLICIT_RANGE
+            continue
+        items.append(
+            (
+                priority + 1000,
+                Candidate(
+                    match.start(),
+                    match.end(),
+                    UP,
+                    False,
+                    count,
+                    "explicit",
+                    match.group(0),
+                ),
+            )
+        )
+    instrument = INSTRUMENT_RE.match(question)
+    if instrument:
+        start, end = instrument.span(1)
+        items.append(
+            (
+                priority + 2000,
+                Candidate(
+                    start,
+                    end,
+                    "可通过测量",
+                    False,
+                    1,
+                    "instrument",
+                    instrument.group(1),
+                ),
+            )
+        )
+    items.sort(key=lambda item: (item[1].start, item[1].end, item[0]))
+    return items, explicit_bad
+
+
+def _merge_explicit(items, question):
+    """Let one explicit count own a directly following compatible relation name."""
+    relations = [(priority, c) for priority, c in items if c.kind == "relation"]
+    explicit = [c for priority, c in items if c.kind == "explicit"]
+    others = [c for priority, c in items if c.kind not in ("relation", "explicit")]
+    consumed = set()
+    merged = []
+    for candidate in sorted(explicit, key=lambda c: (c.start, c.end)):
+        following = [
+            (priority, c)
+            for priority, c in relations
+            if c.start >= candidate.end and id(c) not in consumed
+        ]
+        if following:
+            priority, relation = min(
+                following,
+                key=lambda item: (
+                    item[1].start,
+                    -(item[1].end - item[1].start),
+                    item[1].end,
+                    item[0],
+                ),
+            )
+            gap = question[candidate.end : relation.start]
+            if (
+                relation.relation == candidate.relation
+                and relation.reverse == candidate.reverse
+                and _CONNECTOR_RE.match(gap)
+            ):
+                if relation.text.startswith(("直接", "上一级", "上一层", "父级")) and candidate.count != 1:
+                    return None, REASON_EXPLICIT_CONFLICT
+                consumed.add(id(relation))
+                merged.append(
+                    Candidate(
+                        candidate.start,
+                        relation.end,
+                        candidate.relation,
+                        candidate.reverse,
+                        candidate.count,
+                        "explicit",
+                        question[candidate.start : relation.end],
+                    )
+                )
+                continue
+        merged.append(candidate)
+    result = [(0, c) for c in others]
+    result.extend((priority, c) for priority, c in relations if id(c) not in consumed)
+    result.extend((0, c) for c in merged)
+    result.sort(key=lambda item: (item[1].start, item[1].end))
+    return result, None
+
+
+def _resolve_candidates(items, question, mentions):
+    """Interpret each overlapping semantic fragment once; keep disjoint steps."""
+    ordered = []
+    seen = set()
+    for priority, candidate in items:
+        key = (
+            candidate.start,
+            candidate.end,
+            candidate.relation,
+            candidate.reverse,
+            candidate.count,
+            candidate.kind,
+        )
+        if key in seen:
+            continue
+        seen.add(key)
+        ordered.append(candidate)
+    ordered.sort(key=lambda c: (c.start, c.end))
+    components = []
+    for candidate in ordered:
+        if components and candidate.start < components[-1][1]:
+            component = components[-1]
+            component[2].append(candidate)
+            component[1] = max(component[1], candidate.end)
+        else:
+            components.append([candidate.start, candidate.end, [candidate]])
+    selected = []
+    for _, _, group in components:
+        remaining = [
+            candidate
+            for candidate in group
+            if not _inside_mention(candidate, mentions)
+        ]
+        if not remaining:
+            continue
+        viable = [
+            candidate
+            for candidate in remaining
+            if not _splits_mention(candidate, mentions)
+        ] or remaining
+        by_span = {}
+        for candidate in viable:
+            key = (candidate.start, candidate.end)
+            previous = by_span.get(key)
+            signature = (
+                candidate.relation,
+                candidate.reverse,
+                candidate.count,
+            )
+            if previous is not None and previous != signature:
+                return [], REASON_RELATION_CONFLICT
+            by_span[key] = signature
+        if len(viable) == 1:
+            selected.append(viable[0])
+            continue
+
+        def score(candidate):
+            return (
+                _anchor_hit(question, candidate.start, mentions),
+                candidate.end - candidate.start,
+            )
+
+        best = max(viable, key=score)
+        for candidate in viable:
+            if candidate is best:
+                continue
+            if best.start <= candidate.start and candidate.end <= best.end:
+                continue
+            return [], REASON_RELATION_CONFLICT
+        selected.append(best)
+    selected.sort(key=lambda c: (c.start, c.end))
+    return selected, None
+
+
+def _invalid_plan(reason, question, candidates, mentions):
+    normalized = [
+        candidate if isinstance(candidate, Candidate) else candidate[1]
+        for candidate in candidates
+    ]
+    earliest = min(normalized, key=lambda c: (c.start, c.end), default=None)
+    if earliest is None:
+        return Plan((), None, reason=reason)
+    anchor, anchor_span = _anchor(question, earliest.start, mentions)
+    return Plan(
+        (),
+        None,
+        (),
+        anchor=anchor,
+        anchor_span=anchor_span,
+        reason=reason,
+        candidates=tuple(normalized),
+    )
+
+
+def _legacy_cues():
+    """Original cue patterns before the unified span resolver (#39)."""
+    restored = {
+        "起点位于": r"起点|开始处|起始处|起始位置|起始波群|起点所在波群|开始波群",
+        "终点位于": r"终点|结束处|末端|结束位置",
+        "所属波群": r"所属的?波群|(?<!起点)(?<!终点)所在的?波群|归属的?波群",
+    }
+    return [
+        (restored.get(step.predicate, pattern), step) if step.predicate in restored
+        else (pattern, step)
+        for pattern, step in CUES
+    ]
+
+
+def _legacy_plan(question, *, leading=False):
+    """Pre-20261218 plan implementation kept for rollback comparisons."""
+    if COMPARISON_RE.search(question):
         return None
     matches = sorted(
         (match.start(), match.end(), step)
-        for pattern, step in CUES
+        for pattern, step in _legacy_cues()
         for match in re.finditer(pattern, question)
     )
     # With a verb-first measurement the anchor sits between the verb and
     # the instrument cue. Keep its span visible to the entity resolver.
-    instrument = re.match(
-        r"^(?:请问[，, ]*)?(?:评估|测量)[^，,。？?；;]+?(?<!测量)(?<!评估)"
-        r"(时(?:所)?(?:采用|使用|用)的?检查)",
-        question,
-    )
+    instrument = INSTRUMENT_RE.match(question)
     if instrument:
         matches.append((*instrument.span(1), Step("可通过测量")))
-    for m in re.finditer(
+    for match in re.finditer(
         r"(?:向上|往上|上溯|上推|上查|上数|上移|回溯)(?:查|追溯|找|推|数)?([两二三23])(?:级|层)",
         question,
     ):
-        matches.extend([(m.start(), m.end(), Step(UP))] * (3 if m[1] in "三3" else 2))
+        matches.extend(
+            [(match.start(), match.end(), Step(UP))]
+            * (3 if match[1] in "三3" else 2)
+        )
     matches.sort(key=lambda item: item[:2])
     if not matches or (matches[0][0] == 0 and not leading):
         return None
@@ -189,29 +674,20 @@ def plan(question, *, leading=False):
     embedded = re.search(r"哪|什么", last) and not tail.strip("？?。！! ")
     if (
         not embedded
-        and not (
-            taxonomic
-            and re.search(
-                "指的是|归入|哪一类|哪类|哪种|定义|叫什么|哪个表型|哪项|哪个类别", tail
-            )
-        )
-        and not re.search(
-            r"反映|代表|含义|作用|功能|负责|用来|做什么|指什么|有什么用|什么意思|位于|在哪里|在哪个|什么位置|在哪儿|如何定义|怎么定义|有何意义|表示什么|是什么|怎样定义|怎么理解|什么含义|对应|记录(?:什么|哪些)|观察(?:什么|哪些)|检查(?:什么|哪些)|监测(?:什么|哪些)|采集|之间的时间|间的时间|间隔|时程|时长|有什么(?:英文名|别名|中文名|名称|名字|简称|全称|缩写|代码|标签)|(?:英文名|别名|中文名|名称|名字|简称|全称|缩写|代码|标签)(?:是什么|叫什么)?",
-            tail,
-        )
+        and not (taxonomic and TAXONOMY_SUFFIX_RE.search(tail))
+        and not SUFFIX_RE.search(tail)
     ):
         return None
-    if not re.search(
-        r"方式|检查|阶段|时相|读数|器官|分支|组织|间期|方法|上位表型|父类|父级|上一级|上一层|[两二三23][层级]|所在|对应|涉及|所指|所属|波形|波群|波之间的|波之间|波峰|心腔|结构|类别|大类|类型|贴片|传感器|电极片|起搏点|心律问题|配合|部位|位置|在哪里|在哪个|测量的|校正前|动脉|血管|瓣膜|设备|指标|物质|成分|参数|静息阶段|心室|蛋白|气体",
-        question,
-    ):
+    if not _LEGACY_TARGET_RE.search(question):
         return None
     if re.search(r"位置|位于|在哪里|在哪个|在哪儿", tail):
         detail = r"位于|上方|下方|交界"
     elif re.search(r"反映|代表|表示什么", tail):
         detail = r"反映|代表|表示"
     elif re.search(r"作用|功能|负责|用来|做什么|有什么用", tail):
-        detail = r"传递|传导|接收|泵向|采集|记录|调节|起搏|对照|校正|输送|估计|用于|方向|生成"
+        detail = (
+            r"传递|传导|接收|泵向|采集|记录|调节|起搏|对照|校正|输送|估计|用于|方向|生成"
+        )
     else:
         detail = None
     if re.search("除极|去极化", tail):
@@ -223,6 +699,90 @@ def plan(question, *, leading=False):
         detail,
         tuple((start, end) for start, end, _ in matches),
     )
+
+
+def inspect_plan(question, *, leading=False, catalogue=None, legacy=None):
+    """Parse a chain question into a testable plan, including a failure reason."""
+    if legacy is None:
+        legacy = os.getenv(PLAN_MODE_ENV, "").strip().lower() in _LEGACY_MODES
+    if legacy:
+        previous = _legacy_plan(question, leading=leading)
+        if previous is None:
+            return Plan((), None, reason="legacy_no_plan")
+        return previous
+    if COMPARISON_RE.search(question):
+        return Plan((), None, reason=REASON_COMPARISON)
+    mentions = _catalogue_mentions(question, catalogue)
+    items, explicit_bad = _collect_candidates(question)
+    if explicit_bad:
+        return _invalid_plan(explicit_bad, question, items, mentions)
+    merged, conflict = _merge_explicit(items, question)
+    if conflict:
+        return _invalid_plan(conflict, question, items, mentions)
+    selected, conflict = _resolve_candidates(merged, question, mentions)
+    if conflict:
+        return _invalid_plan(conflict, question, merged, mentions)
+    if not selected:
+        return Plan((), None, reason=REASON_NO_CUE)
+    selected_spans = tuple(sorted({candidate.span for candidate in selected}))
+    if selected_spans[0][0] == 0 and not leading:
+        return Plan(
+            (),
+            None,
+            selected_spans,
+            reason=REASON_LEADING,
+            candidates=tuple(selected),
+        )
+    tail = question[selected_spans[-1][1] :]
+    taxonomic = any(candidate.relation == UP for candidate in selected)
+    last_start, last_end = selected_spans[-1]
+    last = question[last_start:last_end]
+    embedded = bool(re.search(r"哪|什么", last)) and not tail.strip("？?。！! ")
+    if (
+        not embedded
+        and not (taxonomic and TAXONOMY_SUFFIX_RE.search(tail))
+        and not SUFFIX_RE.search(tail)
+    ):
+        return _invalid_plan(REASON_SUFFIX, question, [(0, c) for c in selected], mentions)
+    if not TARGET_RE.search(question):
+        return _invalid_plan(REASON_TARGET, question, [(0, c) for c in selected], mentions)
+    anchor, anchor_span = _anchor(question, selected_spans[0][0], mentions)
+    if re.search(r"位置|位于|在哪里|在哪个|在哪儿", tail):
+        detail = r"位于|上方|下方|交界"
+    elif re.search(r"反映|代表|表示什么", tail):
+        detail = r"反映|代表|表示"
+    elif re.search(r"作用|功能|负责|用来|做什么|有什么用", tail):
+        detail = (
+            r"传递|传导|接收|泵向|采集|记录|调节|起搏|对照|校正|输送|估计|用于|方向|生成"
+        )
+    else:
+        detail = None
+    if re.search("除极|去极化", tail):
+        detail = "除极"
+    elif "复极" in tail:
+        detail = "复极"
+    steps = []
+    for candidate in selected:
+        steps.extend(
+            [Step(candidate.relation, candidate.reverse)] * candidate.count
+        )
+    return Plan(
+        tuple(steps),
+        detail,
+        selected_spans,
+        anchor=anchor,
+        anchor_span=anchor_span,
+        candidates=tuple(selected),
+    )
+
+
+def plan(question, *, leading=False, catalogue=None, legacy=None):
+    parsed = inspect_plan(
+        question, leading=leading, catalogue=catalogue, legacy=legacy
+    )
+    if parsed.reason or not parsed.steps:
+        return None
+    return parsed
 
 
 def branches(index, current, steps):
