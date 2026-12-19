@@ -539,8 +539,8 @@ def _measure(client, n, shadow, parallel):
     with db_trace.collect() as collector:
         started = perf_counter()
         response = client.post("/api/qa", json=payload)
-        elapsed_ms = (perf_counter() - started) * 1000.0
         body = response.json()
+        elapsed_ms = (perf_counter() - started) * 1000.0
         summary = collector.summary()
     if response.status_code != 200:
         raise RuntimeError("QA request failed: %s %s" % (response.status_code, body))

@@ -645,3 +645,25 @@ def test_subquestion_review_single_pass_matches_stepwise_for_dependencies_and_bu
         stepwise_reviewed, citation_budget=1, enabled=True, active_ids=active
     )
     assert fast == expected
+def test_benchmark_wall_time_includes_response_json_decoding(monkeypatch):
+    from benchmarks import retrieval_snapshot
+
+    elapsed = 0.0
+
+    class Response:
+        status_code = 200
+
+        def json(self):
+            nonlocal elapsed
+            elapsed += 0.003
+            return {"status": "answered"}
+
+    class Client:
+        def post(self, path, json):
+            nonlocal elapsed
+            elapsed += 0.007
+            return Response()
+
+    monkeypatch.setattr(retrieval_snapshot, "perf_counter", lambda: elapsed)
+    monkeypatch.setattr(retrieval_snapshot, "_set_modes", lambda *_: None)
+    assert retrieval_snapshot._measure(Client(), 1, False, False)["ms"] == 10.0
