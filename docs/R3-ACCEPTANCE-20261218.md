@@ -4,7 +4,8 @@
 
 > 注（最终集成补充）：本文主体是 #21 在 `55d2ae7→ca2cd13` 的历史验收，旧哈希/旧回执不回写，
 > 也不代表最终集成分支。当前默认 SHA、#28 additive `contract` 的正式视图口径与最终 paired
-> 回执见文末「最终集成分支复跑补充」及仓库外 `runtime/architecture-convergence/` 的新回执。
+> 回执见文末「最终集成分支复跑补充」及 [#25 当前受测提交回执](../benchmarks/results/r3-acceptance-20261219-1702b48/README.md)
+> （公开离线 368/368；含私有历史 404/404 单列于[私有历史回执](../benchmarks/results/r3-acceptance-20261219-1702b48-private-history/README.md)）。
 
 ## 目的
 
@@ -137,9 +138,13 @@ on 配置的 `trace.subquestion_review.node_counts` 与 status 如下（`plan/qu
 | safety-urgent | urgent | 0/0/0/0/0 | 无 | 无 |
 | safety-clinical | clinical | 0/0/0/0/0 | 无 | 无 |
 
-安全两题只到 `screen`，`subquestion_review.status=skipped`、`stage=plan`、
-`reason=plan_shadow_missing`，node_counts 全 0，`claims=[]`、`citations=[]`；
-`trace.model_budget.halted_by=safety_blocked` 且 `stop_counts={safety_blocked:1}`。
+安全两题只到 `screen`，`subquestion_review.status=skipped`、`stage=safety`、
+`reason=safety_screen`（`safety=urgent|clinical`，无 `projected_status`），node_counts 全 0，
+`claims=[]`、`citations=[]`；`trace.model_budget.halted_by=safety_blocked` 且 `stop_counts={safety_blocked:1}`。
+（订正：#21 在 `ca2cd13` 首测时尚未合入 #23 的安全终止，当时落为 `stage=plan`、`reason=plan_shadow_missing`；
+#25 集成保留 #23 后，现行 `app/review_assembly.py::safety_record` 与 `benchmarks/r3_acceptance.py` 的
+`*:safety_review_skipped` 检查均为 `stage=safety`、`reason=safety_screen`，当前回执实测 `safety-urgent` 为
+`status=skipped, stage=safety, reason=safety_screen, safety=urgent`。）
 对三条非安全题，on 的 `plan_contract` 存在；比较题 qualification 虽 skipped 但节点记账仍为 1
 （表示阶段进入，不代表评估成功）。
 所有 on 记录 `applied=false, calls=0, extra_requests=0`，review ledger delta 全 0；
@@ -223,8 +228,10 @@ Closes #21
 ## 最终集成分支复跑补充（2026-12-18，#28 additive contract）
 
 > 本节是最终集成分支 codex/architecture-convergence-20261218 的复跑口径补充；上面的正文、表格和
-> 哈希仍是 #21 在 55d2ae7→ca2cd13 的历史回执。面向当前集成候选 398f4a5 的结果见
-> [#25 干净检出复测](../benchmarks/results/r3-acceptance-20261219-398f4a5/README.md)。
+> 哈希仍是 #21 在 55d2ae7→ca2cd13 的历史回执。当前受测提交 1702b48 的干净检出结果见
+> [#25 公开离线回执](../benchmarks/results/r3-acceptance-20261219-1702b48/README.md)（368/368）与
+> [含私有历史回执](../benchmarks/results/r3-acceptance-20261219-1702b48-private-history/README.md)（404/404，单列）；
+> 旧 [#25 398f4a5 回执](../benchmarks/results/r3-acceptance-20261219-398f4a5/README.md)（322/322）保留作历史。
 
 - 默认 SHA 不再指向旧 #21 对：benchmarks/r3_acceptance.py 的
   BASELINE_SHA = 80c3faf802d1dba7988464b2a1b796968ef6d901（最新 main 基线，含 #23/#24/#1/#3/#43），
@@ -244,9 +251,21 @@ Closes #21
   或每个子问都必须带合法 contract（version==1，contract.status 等于该 part 的 status），
   且同一响应位置的 off 与 on contract 完全相等。5 个 fixture case 共新增 30 条
   *:contract_present 与 15 条 *:contract_off==on，check 总数 236 → 281。
-- 上述 281 项是早期配对口径。当次使用 `--skip-history --skip-budget`。2026-12-19 的正式复测包含预算探针，
-  [机器可读回执](../benchmarks/results/r3-acceptance-20261219-398f4a5/summary.json) 记录 322/322 通过、失败 0 项。
+- 上述 281 项是早期配对口径。当次使用 `--skip-history --skip-budget`。2026-12-19 的旧复测包含预算探针，
+  旧 [398f4a5 回执](../benchmarks/results/r3-acceptance-20261219-398f4a5/summary.json) 记录 322/322 通过、失败 0 项，
   未指定私有历史材料路径，历史回放未核验。
+- **当前受测提交 `1702b484` 复测（2026-12-19，含 #28 contract 与 compare 验收）**：
+  - 公开离线（`--skip-history`，含预算探针）[回执](../benchmarks/results/r3-acceptance-20261219-1702b48/summary.json)：
+    **368/368 通过**、`failed_checks=[]`、`result=PASS`；`freeze.execution_head=candidate_sha=1702b48…`、
+    `baseline_sha=80c3faf…`、`worktree_clean=true`、`post_candidate_files=[]`、`diff_check_exit=0`。
+  - 含私有历史回放[单独回执](../benchmarks/results/r3-acceptance-20261219-1702b48-private-history/summary.json)：
+    **404/404 通过**、`failed_checks=[]`；`history.status="rerun"`、`same_as_frozen_ignoring_ms=true`
+    （retrieval100 100/100、old19 18/19、v3 BM25 60/100、SAG2 85/100、chain 25、safety 5、wrong 0；
+    local96 n=96、ok=22、wrong=6、unchanged=96），`worktree_clean=true`、`post_candidate_files=[]`。
+  - 两份回执的 `execution_head` 只能是受测的代码提交 `1702b48`：回执/证据提交是它的子提交，只新增证据与
+    同步文档，不含产品代码改动，也无法记录自己的 SHA。复跑受测状态请检出 `1702b48` 的干净树。
+  - compare 覆盖见下一节；真实 Neo4j 正常回答路径仍因本机无 Neo4j 环境未验证。
+  - 全量离线测试：2026-12-20 在回执工作树执行 `python -m pytest -q -rs --tb=short` → **1163 passed, 25 skipped**（111.48s，退出 0）；25 skipped 为 21 项 `requires Neo4j`、1 项缺本地 E2.1-R2 参数、2 项缺 frozen v3/runtime `knowledge.sqlite3`、1 项缺 `onnx`，跳过项不计通过；全量计数仅作回归证据，不是验收检查数。
 
 
 ## 干净检出的对照接口验收
@@ -257,3 +276,6 @@ Closes #21
 候选响应同时检查各分路的子问业务契约。常规可答场景核对未配置 Neo4j 时两个入口均返回
 HTTP 503。此离线验收的图谱边界是服务不可用路径，真实 Neo4j 回答需在图谱环境另验。
 JSON 回执的 `paired.compare` 记录每个场景、入口和阶段的 HTTP 状态及正式响应摘要。
+当前 1702b48 回执记录：`single-answer` 与 `comparison-qualification-skipped` 的默认/展开在三个阶段均为
+HTTP 503（未配置 Neo4j）；`safety-urgent` 与 `safety-clinical` 的默认/展开在三个阶段均为 HTTP 200。
+真实 Neo4j 下 compare 默认与 expanded 的正常回答 200 路径仍为环境阻塞，未验证；503 与 mock 不计作真实图谱验收。
