@@ -38,6 +38,7 @@ insufficient with reason ``review_abstain``.  Audit fields are under
 from __future__ import annotations
 
 import copy
+from functools import lru_cache
 import re
 from collections.abc import Mapping
 from decimal import Decimal, localcontext
@@ -85,6 +86,7 @@ def _role(candidate: Mapping[str, Any]) -> str:
     return str(candidate.get("role") or "direct")
 
 
+@lru_cache(maxsize=512)
 def _canonical_number(token: str) -> str:
     """Canonical plain-decimal text, so 5.0/5 and 1,000/1000 compare equal."""
 
@@ -99,17 +101,46 @@ def _canonical_number(token: str) -> str:
     return format(normalised, "f")
 
 
+@lru_cache(maxsize=1024)
+def _numbers_frozen(text: str) -> frozenset[str]:
+    if not text or not any(ch.isdigit() for ch in text):
+        return frozenset()
+    return frozenset(
+        _canonical_number(match.group(0))
+        for match in _NUMBER.finditer(text)
+    )
+
+
 def _numbers(text: Any) -> set[str]:
     """Return canonical decimal strings; borders never split a number."""
 
-    return {
-        _canonical_number(match.group(0))
-        for match in _NUMBER.finditer(str(text or ""))
-    }
+    return set(_numbers_frozen(str(text or "")))
+
+
+def _clone_json(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: _clone_json(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_clone_json(v) for v in value]
+    if isinstance(value, tuple):
+        return tuple(_clone_json(v) for v in value)
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return copy.deepcopy(value)
+
+
+def _normalize_active_ids(active_ids: Any) -> frozenset[str] | set[str] | None:
+    if active_ids is None:
+        return None
+    if isinstance(active_ids, (frozenset, set)) and all(
+        isinstance(v, str) for v in active_ids
+    ):
+        return active_ids
+    return frozenset(str(v) for v in active_ids)
 
 
 def _normalise(subquestion: Mapping[str, Any]) -> dict[str, Any]:
-    part = copy.deepcopy(dict(subquestion))
+    part = _clone_json(dict(subquestion))
     if part.get("id") is None:
         raise ValueError("subquestion id is required")
     part["id"] = str(part["id"])
@@ -167,9 +198,10 @@ def hard_limit_reasons(
 
     if candidate.get("published") is False:
         found.add("unpublished")
-    if active_ids is not None:
+    active_set = _normalize_active_ids(active_ids)
+    if active_set is not None:
         revision = candidate.get("revision")
-        if revision is not None and str(revision) not in {str(v) for v in active_ids}:
+        if revision is not None and str(revision) not in active_set:
             found.add("unpublished")
 
     entities = _entities(candidate.get("entities"))
@@ -193,7 +225,9 @@ def hard_limit_reasons(
     if candidate.get("numeric_conflict") is True:
         found.add("numeric_conflict")
     elif claim_text is not None:
-        if _numbers(claim_text) - _numbers(candidate.get("summary") or ""):
+        if _numbers_frozen(str(claim_text or "")) - _numbers_frozen(
+            str(candidate.get("summary") or "")
+        ):
             found.add("numeric_conflict")
 
     return tuple(name for name in HARD_LIMITS if name in found)
@@ -234,15 +268,12 @@ def reviewable_candidate_ids(
     return unique[:max_options]
 
 
-def build_request(
-    subquestion: Mapping[str, Any],
+def _build_request_from_part(
+    part: Mapping[str, Any],
     *,
     active_ids: Any = None,
     max_options: int | None = DEFAULT_MAX_OPTIONS,
 ) -> dict[str, Any] | None:
-    """Build the closed-choice request, or None when nothing is reviewable."""
-
-    part = _normalise(subquestion)
     candidate_ids = reviewable_candidate_ids(
         part, active_ids=active_ids, max_options=max_options
     )
@@ -262,6 +293,22 @@ def build_request(
         "allow_keep": True,
         "allow_abstain": True,
     }
+
+
+def build_request(
+    subquestion: Mapping[str, Any],
+    *,
+    active_ids: Any = None,
+    max_options: int | None = DEFAULT_MAX_OPTIONS,
+) -> dict[str, Any] | None:
+    """Build the closed-choice request, or None when nothing is reviewable."""
+
+    part = _normalise(subquestion)
+    return _build_request_from_part(
+        part,
+        active_ids=_normalize_active_ids(active_ids),
+        max_options=max_options,
+    )
 
 
 def _issue(
@@ -448,14 +495,22 @@ def _verify_subquestion(
             ):
                 issues.append(_issue(part, index, cid, name, hard_limit=True))
         if usable:
-            numbers: set[str] = set()
-            for _, candidate in usable:
-                numbers |= _numbers(candidate.get("summary") or "")
-            missing_numbers = sorted(_numbers(text) - numbers)
-            if missing_numbers:
-                issues.append(
-                    _issue(part, index, None, "numeric_conflict", numbers=missing_numbers)
-                )
+            claim_numbers = _numbers_frozen(text)
+            if claim_numbers:
+                numbers: set[str] = set()
+                for _, candidate in usable:
+                    numbers |= _numbers_frozen(str(candidate.get("summary") or ""))
+                missing_numbers = sorted(claim_numbers - numbers)
+                if missing_numbers:
+                    issues.append(
+                        _issue(
+                            part,
+                            index,
+                            None,
+                            "numeric_conflict",
+                            numbers=missing_numbers,
+                        )
+                    )
 
     if issues:
         return _fail(part, issues)
@@ -500,7 +555,7 @@ def _fail(
     return issues
 
 
-def review_subquestion(
+def _review_subquestion_internal(
     subquestion: Mapping[str, Any],
     decision: Mapping[str, Any] | str | None = None,
     *,
@@ -508,19 +563,15 @@ def review_subquestion(
     active_ids: Any = None,
     max_options: int | None = DEFAULT_MAX_OPTIONS,
     foreign_candidate_ids: Any = (),
+    verify: bool = True,
 ) -> dict[str, Any]:
-    """Apply one JEV keep / select / abstain decision to one subquestion.
-
-    ``decision`` is the closed-choice response (or None when no call was made).
-    A mapping with ``status=timeout`` / ``timed_out=True`` /
-    ``action="timeout"`` is a timeout.  Selecting a candidate outside the
-    frozen review pool is rejected and falls back to ``keep``; the attempted
-    choice is preserved only in the audit record.  All state changes happen
-    on a deep copy, so a fallback cannot pollute another subquestion.
-    """
-
     part = _normalise(subquestion)
-    foreign = {str(item) for item in foreign_candidate_ids or ()}
+    active_set = _normalize_active_ids(active_ids)
+    foreign = (
+        foreign_candidate_ids
+        if isinstance(foreign_candidate_ids, (set, frozenset))
+        else {str(item) for item in foreign_candidate_ids or ()}
+    )
     if not enabled:
         part["review"] = {
             "enabled": False,
@@ -544,10 +595,13 @@ def review_subquestion(
     part["extra_requests"] = 0
 
     def finish() -> dict[str, Any]:
-        _verify_subquestion(part, active_ids=active_ids, foreign_ids=foreign)
+        if verify:
+            _verify_subquestion(part, active_ids=active_set, foreign_ids=foreign)
         return part
 
-    request = build_request(part, active_ids=active_ids, max_options=max_options)
+    request = _build_request_from_part(
+        part, active_ids=active_set, max_options=max_options
+    )
     review["option_count"] = len(request["candidate_ids"]) if request else 0
     if request is None:
         review["reason"] = "no_reviewable_conflict"
@@ -607,7 +661,7 @@ def review_subquestion(
     if selected not in pool:
         candidate = by_id.get(selected)
         limits = (
-            hard_limit_reasons(candidate, subquestion=part, active_ids=active_ids)
+            hard_limit_reasons(candidate, subquestion=part, active_ids=active_set)
             if candidate is not None
             else ()
         )
@@ -630,6 +684,36 @@ def review_subquestion(
     part["claims"] = [{"text": claim_text, "citations": [selected]}]
     review.update(status="reviewed", action="select", selected=selected)
     return finish()
+
+
+def review_subquestion(
+    subquestion: Mapping[str, Any],
+    decision: Mapping[str, Any] | str | None = None,
+    *,
+    enabled: bool = True,
+    active_ids: Any = None,
+    max_options: int | None = DEFAULT_MAX_OPTIONS,
+    foreign_candidate_ids: Any = (),
+) -> dict[str, Any]:
+    """Apply one JEV keep / select / abstain decision to one subquestion.
+
+    ``decision`` is the closed-choice response (or None when no call was made).
+    A mapping with ``status=timeout`` / ``timed_out=True`` /
+    ``action="timeout"`` is a timeout.  Selecting a candidate outside the
+    frozen review pool is rejected and falls back to ``keep``; the attempted
+    choice is preserved only in the audit record.  All state changes happen
+    on a deep copy, so a fallback cannot pollute another subquestion.
+    """
+
+    return _review_subquestion_internal(
+        subquestion,
+        decision,
+        enabled=enabled,
+        active_ids=active_ids,
+        max_options=max_options,
+        foreign_candidate_ids=foreign_candidate_ids,
+        verify=True,
+    )
 
 
 def _topological_order(
@@ -659,6 +743,19 @@ def _topological_order(
 
 
 def _block(part: dict[str, Any], reason: str, **extra: Any) -> None:
+    if "background" not in part:
+        seen: set[str] = set()
+        background: list[str] = []
+        for candidate in part.get("candidates") or []:
+            if candidate.get("id") is None:
+                continue
+            cid = str(candidate["id"])
+            if cid in seen:
+                continue
+            seen.add(cid)
+            if _role(candidate) == "background":
+                background.append(cid)
+        part["background"] = background
     part["status"] = "insufficient"
     part["reason"] = reason
     part["claims"] = []
@@ -731,35 +828,28 @@ def _aggregate_baseline(
     }
 
 
-def aggregate(
-    subquestions: list[Mapping[str, Any]] | tuple[Mapping[str, Any], ...],
+def _aggregate_parts(
+    parts: list[dict[str, Any]],
     *,
     citation_budget: int | None = DEFAULT_CITATION_BUDGET,
     enabled: bool = True,
     active_ids: Any = None,
 ) -> dict[str, Any]:
-    """Strictly aggregate reviewed subquestion states.
-
-    With ``enabled=False`` this is a pure pass-through of the legacy status
-    and claims (the fixed baseline).  With the review enabled, every assertion
-    is checked against its own subquestion's candidates, dependencies are
-    processed in order, and distinct direct citations share one budget.  An
-    over-budget or unresolved subquestion is demoted to insufficient with its
-    reason, never silently marked answered.
-    """
-
     if citation_budget is not None and citation_budget < 0:
         raise ValueError("citation_budget must be non-negative")
-    parts = [_normalise(item) for item in subquestions]
     ids = [part["id"] for part in parts]
     if len(set(ids)) != len(ids):
         raise ValueError("duplicate subquestion id")
     if not enabled:
         return _aggregate_baseline(parts, citation_budget)
 
+    active_set = _normalize_active_ids(active_ids)
     by_id = {part["id"]: part for part in parts}
     order, leftovers = _topological_order(parts)
-    universe = _candidate_universe(parts)
+    own_by_id = {part["id"]: _own_candidate_ids(part) for part in parts}
+    universe: set[str] = set()
+    for own in own_by_id.values():
+        universe |= own
 
     all_issues: list[dict[str, Any]] = []
     used: set[str] = set()
@@ -786,9 +876,8 @@ def aggregate(
             all_issues.extend(part["issues"])
             continue
 
-        own = _own_candidate_ids(part)
         issues = _verify_subquestion(
-            part, active_ids=active_ids, foreign_ids=universe - own
+            part, active_ids=active_set, foreign_ids=universe - own_by_id[sid]
         )
         all_issues.extend(issues)
         if part.get("status") != "answered":
@@ -822,7 +911,7 @@ def aggregate(
         status = "insufficient"
 
     claims = [
-        copy.deepcopy(claim)
+        _clone_json(claim)
         for part in parts
         if part.get("status") == "answered"
         for claim in part.get("claims") or []
@@ -847,6 +936,34 @@ def aggregate(
     }
 
 
+def aggregate(
+    subquestions: list[Mapping[str, Any]] | tuple[Mapping[str, Any], ...],
+    *,
+    citation_budget: int | None = DEFAULT_CITATION_BUDGET,
+    enabled: bool = True,
+    active_ids: Any = None,
+) -> dict[str, Any]:
+    """Strictly aggregate reviewed subquestion states.
+
+    With ``enabled=False`` this is a pure pass-through of the legacy status
+    and claims (the fixed baseline).  With the review enabled, every assertion
+    is checked against its own subquestion's candidates, dependencies are
+    processed in order, and distinct direct citations share one budget.  An
+    over-budget or unresolved subquestion is demoted to insufficient with its
+    reason, never silently marked answered.
+    """
+
+    if citation_budget is not None and citation_budget < 0:
+        raise ValueError("citation_budget must be non-negative")
+    parts = [_normalise(item) for item in subquestions]
+    return _aggregate_parts(
+        parts,
+        citation_budget=citation_budget,
+        enabled=enabled,
+        active_ids=active_ids,
+    )
+
+
 def review_subquestions(
     subquestions: list[Mapping[str, Any]] | tuple[Mapping[str, Any], ...],
     decisions: Mapping[str, Any] | None = None,
@@ -859,24 +976,24 @@ def review_subquestions(
     """Convenience: apply per-id decisions, then strictly aggregate."""
 
     decisions = decisions or {}
-    universe = _candidate_universe(subquestions)
+    active_set = _normalize_active_ids(active_ids)
     reviewed = []
     for subquestion in subquestions:
         reviewed.append(
-            review_subquestion(
+            _review_subquestion_internal(
                 subquestion,
                 decisions.get(str(subquestion.get("id"))),
                 enabled=enabled,
-                active_ids=active_ids,
+                active_ids=active_set,
                 max_options=max_options,
-                foreign_candidate_ids=universe - _own_candidate_ids(subquestion),
+                verify=False,
             )
         )
-    return aggregate(
+    return _aggregate_parts(
         reviewed,
         citation_budget=citation_budget,
         enabled=enabled,
-        active_ids=active_ids,
+        active_ids=active_set,
     )
 
 

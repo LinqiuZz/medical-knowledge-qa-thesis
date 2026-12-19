@@ -79,5 +79,6 @@ LangGraph 节点在真实执行期间分别建立 `node.screen`、`node.plan`、
 
 - 检索层返回候选、排序依据、路径及版本。属性类请求在分配引用前校验所问内容，定义不能自动满足具体属性。最终输出仍受独立的整题引用预算约束。
 - 在 SQLite 短事务里获取已发布版本。每个进程根据库路径和非草稿版本状态缓存一份只读目录。JEV 决策和查询图谱前已释放检索阶段的 SQLite 事务。发布前先校验草稿，再在写事务外备份和同步图谱，最后取得写锁复核发布集合、版本及审核结果，提交全文索引和发布状态。汇总时重查可见版本。详见[模型网关与维护任务](PLATFORM-ACCEPTANCE-20261216.md)。
+- 同一问答请求的多个子问、重试和 shadow 观察器共享一个请求级发布快照视图（一个连接、一份不可变 payload，active ids 与 withdrawn ids 复用）；每次使用前读 `publication_epoch`（附带库实例随机 `token` 防止同路径换库碰撞），epoch 由 revision 状态触发器维护，变化即整份重载，不跨请求复用；非请求快照与请求视图共享进程级缓存键并同步失效。`HEARTQA_REQUEST_SNAPSHOT=0` 关闭并回退逐次读库。发布版本仍以 `source_contract.publication_digest` 为准。详见[检索请求级快照复用](RETRIEVAL-SNAPSHOT.md)、[首测报告](../benchmarks/results/retrieval-snapshot-20261218/report.md)与[修复后复测报告](../benchmarks/results/retrieval-snapshot-20261219/report.md)。
 - 同源浏览器页面复用 HTTP 合约。修改资料前保存 SQLite 快照，恢复时新建目标库、撤销会话、重建全文索引。Neo4j 是可重建投影。
 - [14 题与合成负载](../benchmarks/results/acceptance/report.md)用于回归。检索规则仍受措辞影响，尤其需要未见属性、多候选冲突、关系缺边的盲测。独立 Bolt、Uvicorn 和 SDK 正例需单独验证。子问依赖仍按阶段隔离；独立子问可并发，共享预算按串行语义收口。2026-12-18 合并 main 后 3 轮复跑 38/38 一致、22 道分阶段，P50 串行 19.55 ms、并行 23.10 ms（并行未加速），细节见[并行实验](../benchmarks/results/parallel/report.md)。

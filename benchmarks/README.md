@@ -1,5 +1,7 @@
 # 心电科普检索与路由评测
 
+[#40 检索快照双臂复测（计入响应 JSON 解码）](results/retrieval-snapshot-20261219-json-timing/report.md) · [对照结果](results/retrieval-snapshot-20261219-json-timing/comparison.json)。
+
 [100 题冻结集、BM25 基线与可选混合检索实验](retrieval100.md)
 
 默认评测见[新 48 题与 13 道旧题修复](results/bridge/report.md)。独立首测用 538c0b3，当前问答使用修复后的解析逻辑。
@@ -95,3 +97,8 @@ python benchmarks/run.py --jev --output benchmarks/results/my-jev-run
 脚本在执行前后核对当前段落与版本。手动 SAG 故障会中止评测。结果分别保存最终用到的路径、提供方、模型返回的选择（新版服务）、可用的模型名和置信度、回退原因、直接证据、路径和计时。Jev 接通后，应再同时报告收到有效模型选择的覆盖率、在有效选择中的路由正确率和最终直接证据覆盖；低置信回退不能当作模型成功选中本地路径。
 
 每题在 outcomes.jsonl 的 `routing_units` 按原顺序保存每个单问或子问的路由决定、实际检索路径、回退和重试。summary.json 的 `unit_routing` 按首次运行统计。模型返回覆盖率的分子是实际收到有效选择的次数（包括低置信回退），分母是需要选路的次数；前置分流单列。采用次数指提供方为 Jev 的决策。冻结题只有整题偏好，所以模型匹配率只在有单一路径标注、未拆分且有有效返回的题目上计算。复合题的子问可逐次查阅，不计入这项匹配率。无可评分样本时报告保留空分母。
+
+## 请求级发布快照复用（#40）
+
+- 2026-12-18 首测（离线、临时 SQLite）：[首测报告](results/retrieval-snapshot-20261218/report.md) · [baseline.json](results/retrieval-snapshot-20261218/baseline.json) · [after.json](results/retrieval-snapshot-20261218/after.json) · [comparison.json](results/retrieval-snapshot-20261218/comparison.json)。协议与判据在测量前冻结：[docs/RETRIEVAL-SNAPSHOT.md](../docs/RETRIEVAL-SNAPSHOT.md)。首测主切片 P95 84.31→31.76 ms（−62.33%）、读库连接 16.75→1.00（−94.03%）、38/38 质量等价；shadow 额外 P95 +22.36% 未达 ≤20% 目标。
+- 2026-12-19 修复后复测（同冻结输入与口径，保留首测不覆盖）：[修复后复测报告](results/retrieval-snapshot-20261219/report.md) · [after.json](results/retrieval-snapshot-20261219/after.json) · [vs 基线 comparison.json](results/retrieval-snapshot-20261219/comparison.json) · [vs 首测 comparison-vs-first-after.json](results/retrieval-snapshot-20261219/comparison-vs-first-after.json)。主切片 P95 84.31→32.30 ms（−61.69%）、读库连接 16.75→1.00（−94.03%）、shadow 额外 P95 降至 **+7.21%**（≤20% 达标，全部 16 对 shadow 细分单元均 ≤20%）、38/38 质量对照 digest 与六个 facet 全部相等。

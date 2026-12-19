@@ -4,7 +4,7 @@ import re
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-from . import chain, entity_roles, qualification_adapter, store
+from . import chain, db_trace, entity_roles, qualification_adapter, store
 from .focus import FUNCTION_EVIDENCE
 from .planning import Gap, parse
 from .recall import collect
@@ -72,13 +72,15 @@ def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, p
 def retrieve(q, recall, trace):
     if q._plan:
         q = q.model_copy(update={"question": q._plan["query"]})
-    with store.database() as db:
-        articles, catalogue, evidence, vocabulary = store.snapshot(db)
+    articles, catalogue, evidence, vocabulary = store.request_snapshot()
     query = parse(q, catalogue, evidence, vocabulary)
     if isinstance(query, Gap):
         return query
     trial = experiment.get()
-    pool = collect(q, recall, query, articles, catalogue, evidence, trace, trial=trial)
+    with db_trace.stage("recall"):
+        pool = collect(
+            q, recall, query, articles, catalogue, evidence, trace, trial=trial
+        )
     if trial and hasattr(trial, "channels"):
         trace["retrieved_by"] = trial.channels
         trace["reranked"] = trial.reranked
@@ -100,9 +102,9 @@ def retrieve(q, recall, trace):
     # and published snapshot; it cannot filter, reorder or change eligibility.
     if qualification_adapter.shadow_enabled():
         try:
-            with store.database() as db:
+            with db_trace.stage("qualification"):
                 trace["qualification_shadow"] = qualification_adapter.shadow_record(
-                    db,
+                    None,
                     query,
                     q.question,
                     candidates,
@@ -110,6 +112,7 @@ def retrieve(q, recall, trace):
                     catalogue=catalogue,
                     evidence=evidence,
                     budget=budget,
+                    withdrawn=store.request_withdrawn_ids,
                 )
         except Exception as error:
             # A diagnostic must never affect the legacy answer path.

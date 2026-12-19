@@ -17,6 +17,7 @@ from langsmith import tracing_context
 from . import (
     attachments,
     chain,
+    db_trace,
     entity_roles,
     jev,
     model_budget,
@@ -124,7 +125,11 @@ def _traced(name, function):
             runtime.context.observer, f"node.{name}", metadata
         ) as span:
             try:
-                update = function(s, runtime)
+                if db_trace.active() is None:
+                    update = function(s, runtime)
+                else:
+                    with db_trace.stage(name):
+                        update = function(s, runtime)
             except BaseException:
                 step.update(
                     status="error",
@@ -155,8 +160,7 @@ def screen(s: State, runtime: Runtime[Services]):
 
 def plan(s: State, runtime: Runtime[Services]):
     q = s["question"]
-    with store.database() as db:
-        catalogue = store.snapshot(db)[1]
+    catalogue = store.request_snapshot()[1]
     if q.context_entity and q.context_entity not in catalogue:
         raise HTTPException(422, "上下文实体不存在或已下架")
     ambiguous_units = []
@@ -231,8 +235,7 @@ def _prepare_unit(q, units, catalogue, plans, planner, ambiguous_units, index, p
     elif context in excluded:
         context = None
         ambiguous = not role_plan["targets"]
-    with store.database() as db:
-        evidence = store.snapshot(db)[2]
+    evidence = store.request_snapshot()[2]
     chain_leading = False
     if not explicit and len(previous) == 1 and previous[0] not in excluded:
         path = chain.plan(text, leading=True)
@@ -752,6 +755,11 @@ def answer(q, recall: Recall, observer=None, *, offline_plan=None):
 
 
 def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
+    with store.request_scope():
+        return _answer_in_scope(q, recall, observer, offline_plan=offline_plan)
+
+
+def _answer_in_scope(q, recall: Recall, observer=None, *, offline_plan=None):
     start = perf_counter()
     guard = boundary(q.question)
     references = None
@@ -837,9 +845,8 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
             }
         else:
             try:
-                with store.database() as db:
-                    evidence = store.snapshot(db)[2]
-                    active_ids = store.active_ids(db)
+                payload, active_ids = store.request_snapshot_and_active()
+                evidence = payload[2]
                 result["trace"]["subquestion_review"] = qa.subquestion_review_shadow(
                     q, result, evidence=evidence, active_ids=active_ids
                 )

@@ -3,7 +3,7 @@ import re
 from contextlib import nullcontext
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from .. import attachments, auth, dialogue, lingshu, observability, personal, store
 from .. import model_budget
@@ -103,7 +103,7 @@ def qa(q: Question, request: Request, actor: auth.OptionalActor):
     trace_metadata = _trace_metadata(request)
     for event in _events(q, request.app.state.graph, actor, choices, trace_metadata):
         if event["type"] == "result":
-            return event["data"]
+            return JSONResponse(content=event["data"])
     raise HTTPException(503, "问答未完成")
 
 

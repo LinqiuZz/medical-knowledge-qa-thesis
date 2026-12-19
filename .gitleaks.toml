@@ -1,0 +1,35 @@
+# Keep the default rules. Only the four measured synthetic label digests in
+# the #40 benchmark history qualify, including the original baseline run.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Synthetic evidence label digest for #40"
+condition = "AND"
+regexTarget = "match"
+paths = ['''^benchmarks/results/retrieval-snapshot-20261218/after\.json$''']
+regexes = [
+    '''^tokens_sha256":\x20"50c2efc2f820d4a22a528a4aa286d822952646f88dd2fa03e5b5fe88d3fbf521"$''',
+]
+
+[[rules.allowlists]]
+description = "Synthetic evidence label digest for #40"
+condition = "AND"
+regexTarget = "match"
+paths = ['''^benchmarks/results/retrieval-snapshot-20261218/baseline\.json$''']
+regexes = [
+    '''^tokens_sha256":\x20"22773b9b5a57e29bdaa4098f524393bb3eef1288c85669c112fb5c3f028e96dd"$''',
+    '''^tokens_sha256":\x20"b21e63c31c73535b55d4019e2c64ae019198622303405f4fffbe395ca5cce10a"$''',
+]
+
+[[rules.allowlists]]
+description = "Synthetic evidence label digest for #40"
+condition = "AND"
+regexTarget = "match"
+paths = ['''^benchmarks/results/retrieval-snapshot-20261219/after\.json$''']
+regexes = [
+    '''^tokens_sha256":\x20"2f206ed3668c35d1fffd109fbf1a3c074352424da7d1492da6d16ff1082339d6"$''',
+]

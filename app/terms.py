@@ -4,6 +4,8 @@ import re
 import unicodedata
 from functools import cached_property
 
+from . import db_trace
+
 # Published spelling variants that are safe to normalize on the question side.
 # These are terminology aliases, not question-specific mappings: the canonical
 # spelling still has to exist in the current catalogue.
@@ -68,6 +70,7 @@ class AliasIndex:
     """Index spellings, never query strings or retrieval results."""
 
     def __init__(self, catalogue):
+        db_trace.count("alias_index_builds")
         names = {}
         self.lengths = {}
         self.spellings = {
