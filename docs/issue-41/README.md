@@ -8,9 +8,9 @@
 | --- | --- | --- | --- |
 | `/api/qa/stream` 缺 `result` 终止事件 | 仅能按 `\n\n` 分隔；流结束即 accept，页面显示“流式回答中断，请重新提问。” | 增量解析 CRLF/LF/CR、任意分片、多行 `data:`；只有 `result`（或携带 result 的 `done`）算成功，缺终止事件明确报未完成，页面不渲染正文 | `request-lifecycle.test.mjs`, `request-lifecycle-browser.test.cjs` |
 | `/api/qa/stream` 429 事件 / 429 HTTP 响应 | 丢弃 `retry_after` 头，页面只说“请求过于频繁” | Error 保留 `status`、`retryAfterMs`；429 文案追加“约 N 秒后重试” | 同上，以及 `api... HTTP responses...` |
-| 401 与快速切换账号 | 只比较发出请求时的 `marker`，但下载与流式事件路径有缺口 | HTTP 响应、SSE `error` 事件、下载均统一使用同一个过期会话守卫；过期 401 不清掉新会话、不重定向 | `a late 401 cannot clear...` |
+| 401 与快速切换账号 | HTTP 与下载检查发出请求时的 `marker`；SSE 事件只抛出正文错误 | HTTP 响应、SSE `error` 事件、下载统一使用过期会话守卫；过期 401 保留新会话，当前会话 401 跳转登录 | `request-lifecycle.test.mjs` 分别注入 HTTP、SSE 事件和下载 401 |
 | 任意取消 / 页面卸载 | 各组件自建 ticket/timeout；卸载后继续写 state | 新增 `createScope()`：按通道取消旧 ticket、abort 在途 fetch、清定时器与监听；`withRetries()` 只在幂等读任务上按退避或 `Retry-After` 重试 | `a request scope...`, `withRetries...` |
-| 网络断开 | 裸 TypeError 文本 | API 层统一成 `status: 0`、可重试的中文网络错误 | 单元测试 |
+| 网络断开 | 裸 TypeError 文本 | API 层统一成 `status: 0`、可重试的中文网络错误 | 直接拒绝 `fetch`，验证 API 与下载的错误字段和中文提示 |
 
 ### 截图（1440×900 与 390×844）
 
