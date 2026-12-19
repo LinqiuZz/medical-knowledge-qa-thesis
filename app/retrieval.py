@@ -71,7 +71,10 @@ def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, p
 
 def retrieve(q, recall, trace):
     if q._plan:
-        q = q.model_copy(update={"question": q._plan["query"]})
+        update = {"question": q._plan["query"]}
+        if q.context_entity in entity_roles.excluded_entities(q._plan):
+            update["context_entity"] = None
+        q = q.model_copy(update=update)
     with store.database() as db:
         articles, catalogue, evidence, vocabulary = store.snapshot(db)
     query = parse(q, catalogue, evidence, vocabulary)
