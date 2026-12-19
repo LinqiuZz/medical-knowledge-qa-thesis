@@ -7,6 +7,8 @@ from time import perf_counter
 import httpx
 from fastapi import HTTPException
 
+from .model_budget import ModelCallStopped
+
 from . import decision, entity_roles, store, terms
 
 MODEL = "AutoTrust-JEV-27B-v1.1"
@@ -237,7 +239,7 @@ def review(q, units, plans, catalogue, ambiguous, *, client=None):
             reason="ok",
         )
         return updated, log
-    except (HTTPException, httpx.PoolTimeout):
+    except (HTTPException, httpx.PoolTimeout, ModelCallStopped):
         log.update(reason="budget", calls=0)
     except (TimeoutError, httpx.TimeoutException):
         log.update(reason="timeout")
