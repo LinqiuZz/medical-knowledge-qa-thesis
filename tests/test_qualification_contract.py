@@ -211,6 +211,31 @@ def test_quantity_must_match_the_same_clause_exactly(summary, quantity, expected
         assert verdict.hard and not verdict.reviewable
 
 
+@pytest.mark.parametrize(
+    ("summary", "expected"),
+    [
+        ("甲酶抑制丙酶。", "quantity_conflict"),
+        ("甲酶抑制丙酶、丁酶和戊酶。", "quantity_conflict"),
+        ("甲酶抑制丙酶和丁酶。", "semantic_uncertain"),
+    ],
+)
+def test_quantity_conflict_cannot_be_hidden_by_a_soft_value_mismatch(summary, expected):
+    # Asking for value 乙酶 makes value absent -> semantic_uncertain.  That soft
+    # failure must not suppress an independent hard count mismatch; only the
+    # row whose actual count equals the requested quantity stays reviewable.
+    verdict, _ = reason_of(
+        summary, Constraint(predicate="抑制", value="乙酶", quantity=2)
+    )
+    assert verdict.reason == expected
+    assert verdict.eligible is False
+    if expected == "quantity_conflict":
+        assert verdict.hard and not verdict.reviewable
+        assert not may_override_with_semantic_review(verdict.reason)
+    else:
+        assert not verdict.hard and verdict.reviewable
+        assert may_override_with_semantic_review(verdict.reason)
+
+
 def test_negation_conflict_and_requested_negation():
     positive = question(Constraint(predicate="抑制", value="乙酶"))
     negative = question(Constraint(predicate="抑制", value="乙酶", negated=True))
@@ -223,6 +248,46 @@ def test_negation_conflict_and_requested_negation():
 
     negative_bad, _ = reason_of("甲酶抑制乙酶。", negative.constraints[0], q=negative)
     assert negative_bad.reason == "negation_conflict" and negative_bad.hard
+
+
+def test_negation_scope_is_not_truncated_by_a_character_window():
+    positive = Constraint(predicate="抑制", value="乙酶")
+    negative = Constraint(predicate="抑制", value="乙酶", negated=True)
+    for summary in (
+        "甲酶并不会在正常生理状态下抑制乙酶。",
+        "甲酶并未在正常生理状态下抑制乙酶。",
+        "甲酶无法在正常生理状态下抑制乙酶。",
+    ):
+        verdict, _ = reason_of(summary, positive)
+        assert verdict.reason == "negation_conflict", summary
+        assert verdict.hard and not verdict.eligible
+        accepted, _ = reason_of(summary, negative)
+        assert accepted.eligible, summary
+
+
+def test_negation_scope_stops_at_contrast_or_coordination():
+    positive = Constraint(predicate="抑制", value="乙酶")
+    negative = Constraint(predicate="抑制", value="乙酶", negated=True)
+    for summary in (
+        "甲酶不含铁但抑制乙酶。",
+        "甲酶不结合铁并抑制乙酶。",
+        "甲酶不结合铁而且抑制乙酶。",
+    ):
+        verdict, _ = reason_of(summary, positive)
+        assert verdict.eligible, summary
+        opposite, _ = reason_of(summary, negative)
+        assert opposite.reason == "negation_conflict", summary
+        assert opposite.hard
+
+
+def test_negation_scope_does_not_split_the_negation_token_itself():
+    positive = Constraint(predicate="抑制", value="乙酶")
+    negative = Constraint(predicate="抑制", value="乙酶", negated=True)
+    # 并非 contains 并: the coordination boundary must not strip it.
+    verdict, _ = reason_of("甲酶并非抑制乙酶。", positive)
+    assert verdict.reason == "negation_conflict" and verdict.hard
+    accepted, _ = reason_of("甲酶并非抑制乙酶。", negative)
+    assert accepted.eligible
 
 
 def test_modifier_and_qualifier_are_bound_in_the_same_clause():
@@ -243,6 +308,26 @@ def test_numeric_value_conflict_is_hard_not_semantic_uncertainty():
     verdict, _ = reason_of("甲酶有3个亚基。", Constraint(predicate="有", value="4"))
     assert verdict.reason == "value_conflict"
     assert verdict.hard and not verdict.reviewable
+
+
+def test_numeric_value_is_not_a_substring_of_another_number():
+    constraint = Constraint(predicate="有", value="4")
+    for summary in (
+        "甲酶有14个亚基。",
+        "甲酶有40个亚基。",
+        "甲酶有4.5个亚基。",
+        "14被甲酶有9个亚基。",
+        "4.5被甲酶有9个亚基。",
+    ):
+        verdict, _ = reason_of(summary, constraint)
+        assert verdict.reason == "value_conflict", summary
+        assert verdict.hard and not verdict.reviewable
+
+
+def test_equivalent_numeric_value_forms_are_supported():
+    for summary in ("甲酶有4个亚基。", "甲酶有4.0个亚基。", "甲酶有04个亚基。"):
+        verdict, _ = reason_of(summary, Constraint(predicate="有", value="4"))
+        assert verdict.eligible and verdict.reason == "supported", summary
 
 
 # ---------------------------------------------------------------------------
@@ -502,3 +587,166 @@ def test_earlier_hard_failure_suppresses_later_predicate_success():
     assert not verdict.eligible
     assert verdict.reason == "qualifier_conflict"
     assert verdict.hard and not verdict.reviewable
+
+
+@pytest.mark.parametrize(
+    "raw,value,expected_reason,expected_eligible",
+    [
+        ("5-7", "-7", "value_conflict", False),
+        ("5-7", "7", "supported", True),
+        ("5-7", "5", "supported", True),
+        ("5\u22127", "-7", "value_conflict", False),
+        ("5\u22127", "7", "supported", True),
+        ("1,000", "1", "value_conflict", False),
+        ("1,000", "1000", "supported", True),
+        ("1,000", "1,000", "supported", True),
+        ("1,234,567.50", "1234567.5", "supported", True),
+        ("1,234,567.50", "1", "value_conflict", False),
+        ("-7", "-7", "supported", True),
+        ("\u22127", "-7", "supported", True),
+        ("-7", "\u22127", "supported", True),
+        ("-7", "7", "value_conflict", False),
+        ("\uff0d\uff17", "7", "value_conflict", False),
+        ("\uff0d\uff17", "-7", "supported", True),
+        ("\uff0d\uff17", "\u22127", "supported", True),
+        ("\ufe637", "7", "value_conflict", False),
+        ("\ufe637", "-7", "supported", True),
+        ("\uff0b\uff17", "7", "supported", True),
+        ("\uff0b\uff17", "-7", "value_conflict", False),
+        ("5\uff5e7", "7", "supported", True),
+        ("5\u20137", "7", "supported", True),
+        ("5\u20137", "-7", "value_conflict", False),
+        ("-5--3", "-5", "supported", True),
+        ("-5--3", "-3", "supported", True),
+        ("-5--3", "3", "value_conflict", False),
+        ("5 7", "57", "value_conflict", False),
+        ("5 7", "5", "supported", True),
+        ("5 7", "7", "supported", True),
+        ("- 7", "-7", "value_conflict", False),
+        ("- 7", "7", "supported", True),
+        ("5 .7", "5.7", "value_conflict", False),
+        ("5. 7", "5.7", "value_conflict", False),
+        ("10\u00b2", "102", "value_conflict", False),
+        ("10\u00b2", "10", "supported", True),
+        ("5\u76847", "57", "value_conflict", False),
+        ("50%", "50", "supported", True),
+        ("-5\u2103", "-5", "supported", True),
+        ("-5\u2103", "5", "value_conflict", False),
+        ("10mg", "10", "supported", True),
+        ("10mg", "1", "value_conflict", False),
+        ("\uff0d\uff17mg", "7mg", "semantic_uncertain", False),
+        ("\uff0d\uff17mg", "-7mg", "supported", True),
+        ("5-7mg", "7mg", "supported", True),
+        ("5-7mg", "-7mg", "semantic_uncertain", False),
+        ("5mg-7mg", "7mg", "supported", True),
+        ("5mg-7mg", "-7mg", "semantic_uncertain", False),
+        ("5mg-7mg", "7", "supported", True),
+        ("5mg-7mg", "-7", "value_conflict", False),
+        ("5mg\u22127mg", "7mg", "supported", True),
+        ("5mg\u22127mg", "-7mg", "semantic_uncertain", False),
+        ("5mg\u20137mg", "7mg", "supported", True),
+        ("5mg\u20147mg", "7mg", "supported", True),
+        ("5mg~7mg", "7mg", "supported", True),
+        ("5mg\uff5e7mg", "7mg", "supported", True),
+        ("5mg至7mg", "7mg", "supported", True),
+        ("5mg到7mg", "7mg", "supported", True),
+        ("5次-7次", "7次", "supported", True),
+        ("5次-7次", "-7次", "semantic_uncertain", False),
+        ("5次-7次", "-7", "value_conflict", False),
+        ("-7mg", "-7mg", "supported", True),
+        ("-7mg", "7mg", "semantic_uncertain", False),
+        ("\u22127mg", "-7mg", "supported", True),
+        ("\u22127mg", "7mg", "semantic_uncertain", False),
+        ("-0.5mV", "-0.5mV", "supported", True),
+        ("-0.5mV", "0.5mV", "semantic_uncertain", False),
+        ("第1次测得-0.5mV", "-0.5mV", "supported", True),
+        ("第1次测得-0.5mV", "0.5mV", "semantic_uncertain", False),
+        ("-10℃至-5℃", "-5℃", "supported", True),
+        ("-10℃至-5℃", "5℃", "semantic_uncertain", False),
+        ("-10--5", "-5", "supported", True),
+        ("-10--5", "5", "value_conflict", False),
+        ("-10~-5", "-5", "supported", True),
+        ("-10~-5", "5", "value_conflict", False),
+        ("0.12s-0.20s", "0.20s", "supported", True),
+        ("0.12s-0.20s", "-0.20s", "semantic_uncertain", False),
+        ("3:2", "3:2", "supported", True),
+        ("13:20", "3:2", "semantic_uncertain", False),
+        ("1.5%", "1.5%", "supported", True),
+        ("1.5%", "5%", "semantic_uncertain", False),
+        ("4×10^9/L-10×10^9/L", "10^9/L", "supported", True),
+        ("5mm²-7mm²", "7mm²", "supported", True),
+        ("5mm²-7mm²", "-7mm²", "semantic_uncertain", False),
+        ("5m²-7m²", "7m²", "supported", True),
+        ("5m²-7m²", "-7m²", "semantic_uncertain", False),
+        ("10³-10⁴", "10⁴", "supported", True),
+        ("10³-10⁴", "-10⁴", "semantic_uncertain", False),
+        ("1,000mg", "1000mg", "supported", True),
+        ("14mg", "4mg", "semantic_uncertain", False),
+        ("14", "4", "value_conflict", False),
+        ("4", "14", "value_conflict", False),
+        ("4/14", "4", "supported", True),
+        ("4/14", "14", "supported", True),
+        ("4/14", "414", "value_conflict", False),
+    ],
+)
+def test_numeric_ranges_thousands_and_signed_values_agree_with_subquestion_review(
+    raw, value, expected_reason, expected_eligible
+):
+    from app import subquestion_review as sr
+
+    text = f"甲酶有{raw}个亚基。"
+    verdict, _ = reason_of(text, Constraint(predicate="有", value=value))
+    assert verdict.eligible is expected_eligible
+    assert verdict.reason == expected_reason
+
+    part = {
+        "id": "s1",
+        "question": "甲酶有多少亚基？",
+        "target_entities": ["A"],
+        "candidates": [
+            {"id": "p1", "summary": text, "entities": ["A"], "revision": "r1"}
+        ],
+        "claims": [{"text": f"甲酶有{value}个亚基。", "citations": ["p1"]}],
+    }
+    agg = sr.aggregate([part], citation_budget=4)
+    assert agg["status"] == ("answered" if expected_eligible else "insufficient")
+
+
+@pytest.mark.parametrize("raw,value,eligible", [
+    ("5mg -7mg", "7mg", False),
+    ("5mg -7mg", "-7mg", True),
+    ("5mg　−7mg", "-7mg", True),
+])
+def test_separate_signed_values_preserve_sign_in_both_checks(raw, value, eligible):
+    from app import subquestion_review as sr
+
+    text = f"甲酶有{raw}个亚基。"
+    verdict, _ = reason_of(text, Constraint(predicate="有", value=value))
+    assert verdict.eligible is eligible
+    assert (verdict.reason == "supported") is eligible
+    part = {
+        "id": "s1", "question": "甲酶有多少亚基？", "target_entities": ["A"],
+        "candidates": [{"id": "p1", "summary": text, "entities": ["A"], "revision": "r1"}],
+        "claims": [{"text": f"甲酶有{value}个亚基。", "citations": ["p1"]}],
+    }
+    result = sr.aggregate([part], citation_budget=4)
+    assert result["status"] == ("answered" if eligible else "insufficient")
+
+
+def test_ordinary_ascii_comma_still_splits_clauses_without_splitting_thousands():
+    text = "甲酶有1,000个亚基,乙酶有2个亚基。"
+    supported, _ = reason_of(text, Constraint(predicate="有", value="1000"))
+    assert supported.eligible and supported.reason == "supported"
+
+    # The ordinary comma separates 甲酶's clause from 乙酶's clause: 2 must not
+    # match 甲酶 in the first clause, nor must 1,000 split into 1.
+    wrong_one, _ = reason_of(text, Constraint(predicate="有", value="1"))
+    assert not wrong_one.eligible and wrong_one.reason == "value_conflict"
+
+    cross_clause, _ = reason_of(text, Constraint(predicate="有", value="2"))
+    assert not cross_clause.eligible
+    assert cross_clause.reason in {"value_conflict", "cross_sentence", "subject_conflict"}
+
+    # Non-thousands comma with space must not merge 1 and 000 into 1000.
+    spaced, _ = reason_of("甲酶有1, 000个亚基。", Constraint(predicate="有", value="1000"))
+    assert not spaced.eligible and spaced.reason == "value_conflict"

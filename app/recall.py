@@ -84,6 +84,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             lexical = recall.lexical[key]
     original_lexical = lexical
     vector_hits = []
+    round1_vector_survived = []
     semantic = (
         q.semantic
         if q.semantic is not None
@@ -106,6 +107,8 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
                 if set(articles) != store.active_ids(db):
                     return Gap("insufficient", "向量检索期间资料发生变化，请重新查询。")
             lexical = sag2.combine(lexical, [{"id": pid} for pid in hits])[:budget]
+            surviving_round1 = set(lexical)
+            round1_vector_survived = [pid for pid in vector_hits if pid in surviving_round1]
     # A follow-up chain starts from the entity just discussed.  Resolve the
     # next entity from the already-published relations, then do a second
     # bounded lexical lookup restricted to that endpoint's own passages.  The
@@ -291,16 +294,59 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
     candidates = [r["id"] for r in graphrows] if mode == "sag" else lexical
     if mode in {"fusion", "hybrid"}:
         candidates = sag2.combine(lexical, graphrows)[:budget]
+        graph_ids = [r["id"] for r in graphrows]
+        surviving_lexical_set = set(lexical)
+        surviving_vector = [
+            pid for pid in round1_vector_survived if pid in surviving_lexical_set
+        ]
+        surviving_bm25 = [
+            pid for pid in original_lexical if pid in surviving_lexical_set
+        ]
         trace["fusion"] = {
             "bm25": len(original_lexical),
             "graph": len(graphrows),
-            "shared": len(set(original_lexical) & {r["id"] for r in graphrows}),
+            "shared": len(set(original_lexical) & set(graph_ids)),
+            "raw_hits": {
+                "lexical": list(original_lexical),
+                "vector": list(vector_hits),
+                "graph": list(graph_ids),
+            },
+            "round1_survived": {
+                "pool": list(lexical),
+                "lexical": surviving_bm25,
+                "vector": surviving_vector,
+            },
+            "round1_truncated": {
+                "lexical": [
+                    pid for pid in original_lexical if pid not in surviving_lexical_set
+                ],
+                "vector": [
+                    pid for pid in vector_hits if pid not in set(surviving_vector)
+                ],
+            },
         }
+        fusion_inputs = {"lexical": list(lexical), "graph": list(graph_ids)}
+        if vector_hits:
+            chain_trace = trace.get("context_chain") or {}
+            non_vector = {
+                *original_lexical,
+                *(chain_trace.get("target_hits") or []),
+                *(chain_trace.get("support") or []),
+                *(trace.get("focus_definition") or []),
+            }
+            # Only vector hits that actually survived round-1 truncation into
+            # ``lexical`` contributed to round-2 fusion; a vector hit dropped in
+            # round 1 and later re-introduced by graph must be attributed only
+            # to graph in round 2 (while ``raw_hits['vector']`` preserves the
+            # original vector output).
+            vector_only = set(surviving_vector) - non_vector
+            fusion_inputs = {
+                "lexical": [pid for pid in lexical if pid not in vector_only],
+                "vector": surviving_vector,
+                "graph": list(graph_ids),
+            }
         trace["fusion"].update(
-            fusion_provenance(
-                {"lexical": list(lexical), "graph": [r["id"] for r in graphrows]},
-                candidates,
-            )
+            fusion_provenance(fusion_inputs, candidates)
         )
     policy = q.rerank
     if policy is None:

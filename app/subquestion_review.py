@@ -38,21 +38,20 @@ insufficient with reason ``review_abstain``.  Audit fields are under
 from __future__ import annotations
 
 import copy
-import re
 from collections.abc import Mapping
-from decimal import Decimal, localcontext
 from typing import Any
+
+from .numeric import (
+    NUMBER_TOKEN as _NUMBER,
+    canonical_number as _canonical_number,
+    numeric_tokens as _numbers,
+)
 
 ACTIONS = frozenset({"keep", "select", "abstain"})
 HARD_LIMITS = ("unpublished", "subject_conflict", "excluded", "numeric_conflict")
 DEFAULT_MAX_OPTIONS = 4
 DEFAULT_CITATION_BUDGET = 4
 
-_NUMBER = re.compile(
-    r"(?<![\d.])"
-    r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
-    r"(?!\d)(?!\.\d)"
-)
 _MIS_CITATION_REASONS = frozenset(
     {
         "cross_subquestion_citation",
@@ -85,27 +84,21 @@ def _role(candidate: Mapping[str, Any]) -> str:
     return str(candidate.get("role") or "direct")
 
 
-def _canonical_number(token: str) -> str:
-    """Canonical plain-decimal text, so 5.0/5 and 1,000/1000 compare equal."""
+def _candidate_index(candidates: Any) -> dict[str, Mapping[str, Any]]:
+    """Map candidate ids after rejecting ambiguous duplicate ownership.
 
-    value = Decimal(token.replace(",", ""))
-    with localcontext() as context:
-        # Decimal.normalize() rounds to the context precision; keep every
-        # significant digit of the token instead of silently truncating it.
-        context.prec = max(len(value.as_tuple().digits), 28)
-        normalised = value.normalize()
-    if normalised == 0:
-        return "0"
-    return format(normalised, "f")
+    Different select/verify paths used to pick opposite twins (first vs last)
+    for the same id.  An id must name exactly one candidate for a pool, a
+    summary or a verified citation to be meaningful.
+    """
 
-
-def _numbers(text: Any) -> set[str]:
-    """Return canonical decimal strings; borders never split a number."""
-
-    return {
-        _canonical_number(match.group(0))
-        for match in _NUMBER.finditer(str(text or ""))
-    }
+    by_id: dict[str, Mapping[str, Any]] = {}
+    for candidate in candidates or []:
+        cid = str(candidate.get("id"))
+        if cid in by_id:
+            raise ValueError(f"duplicate candidate id: {cid}")
+        by_id[cid] = candidate
+    return by_id
 
 
 def _normalise(subquestion: Mapping[str, Any]) -> dict[str, Any]:
@@ -117,6 +110,7 @@ def _normalise(subquestion: Mapping[str, Any]) -> dict[str, Any]:
     part.setdefault("required", True)
     part["depends_on"] = list(_ids(part.get("depends_on")))
     part.setdefault("candidates", [])
+    _candidate_index(part.get("candidates") or [])
     part.setdefault("claims", [])
     part.setdefault("paths", [])
     part.setdefault("required_entities", [])
@@ -154,9 +148,10 @@ def hard_limit_reasons(
     """Return the hard limits of one candidate in a stable order.
 
     ``active_ids`` is the set of currently published revision ids (the same
-    value as ``store.active_ids``).  When provided, a candidate revision that
-    is not in the set is unpublished.  ``claim_text`` adds the numeric check
-    for the claim that would cite this candidate.
+    value as ``store.active_ids``).  When provided, a candidate with no
+    explicit revision (it cannot be matched to a published revision) or a
+    revision not in the set is unpublished.  ``claim_text`` adds the numeric
+    check for the claim that would cite this candidate.
     """
 
     found: set[str] = set()
@@ -169,7 +164,7 @@ def hard_limit_reasons(
         found.add("unpublished")
     if active_ids is not None:
         revision = candidate.get("revision")
-        if revision is not None and str(revision) not in {str(v) for v in active_ids}:
+        if revision is None or str(revision) not in {str(v) for v in active_ids}:
             found.add("unpublished")
 
     entities = _entities(candidate.get("entities"))
@@ -220,7 +215,7 @@ def reviewable_candidate_ids(
     """
 
     ordered: list[str] = []
-    for candidate in subquestion.get("candidates") or []:
+    for candidate in _candidate_index(subquestion.get("candidates") or []).values():
         if not _wants_review(candidate):
             continue
         if _role(candidate) != "direct":
@@ -231,6 +226,8 @@ def reviewable_candidate_ids(
     unique = tuple(dict.fromkeys(ordered))
     if max_options is None:
         return unique
+    if type(max_options) is not int or max_options < 0:
+        raise ValueError("max_options must be a non-negative integer or None")
     return unique[:max_options]
 
 
@@ -249,7 +246,7 @@ def build_request(
     if not candidate_ids:
         return None
     labels = {f"p{i}": cid for i, cid in enumerate(candidate_ids, 1)}
-    by_id = {str(c.get("id")): c for c in part.get("candidates") or []}
+    by_id = _candidate_index(part.get("candidates") or [])
     return {
         "subquestion_id": part["id"],
         "kind": "closed_choice",
@@ -294,6 +291,25 @@ def _required_paths(part: Mapping[str, Any]) -> list[tuple[str, ...]]:
     return paths
 
 
+def _path_hard_limit_reasons(
+    part: Mapping[str, Any],
+    candidate: Mapping[str, Any],
+    active_ids: Any,
+) -> tuple[str, ...]:
+    """Hard limits for path support that may legitimately name intermediate entities.
+
+    A path edge's support often describes an intermediate node rather than the
+    final target, so target_entity inference would reject normal chains.  Other
+    hard limits (including the subquestion's explicit exclusions) still apply.
+    """
+
+    return hard_limit_reasons(
+        candidate,
+        subquestion={"excluded_entities": part.get("excluded_entities") or ()},
+        active_ids=active_ids,
+    )
+
+
 def _check_paths(
     part: dict[str, Any],
     by_id: Mapping[str, Mapping[str, Any]],
@@ -305,14 +321,19 @@ def _check_paths(
     required_paths = _required_paths(part)
     if not required_paths:
         supports: set[str] = set()
+        valid_edges: list[Mapping[str, Any]] = []
         for edge in edges:
             support = edge.get("support")
             if support is None:
                 continue
             candidate = by_id.get(str(support))
-            if candidate is not None and _role(candidate) != "background":
-                supports.add(str(support))
-        part["support_paths"] = edges
+            if candidate is None or _role(candidate) == "background":
+                continue
+            if _path_hard_limit_reasons(part, candidate, active_ids):
+                continue
+            valid_edges.append(edge)
+            supports.add(str(support))
+        part["support_paths"] = valid_edges
         part["support_citations"] = sorted(supports)
         return []
 
@@ -348,7 +369,7 @@ def _check_paths(
                         part, None, support_id, "background_only", hop=[start, end]
                     )
                     continue
-                limits = hard_limit_reasons(candidate, active_ids=active_ids)
+                limits = _path_hard_limit_reasons(part, candidate, active_ids)
                 if limits:
                     invalid = _issue(
                         part, None, support_id, limits[0], hop=[start, end],
@@ -395,10 +416,7 @@ def _verify_subquestion(
     leak into an aggregate.  A non-answered state keeps its existing issue.
     """
 
-    by_id: dict[str, Mapping[str, Any]] = {}
-    for candidate in part.get("candidates") or []:
-        if candidate.get("id") is not None:
-            by_id.setdefault(str(candidate["id"]), candidate)
+    by_id = _candidate_index(part.get("candidates") or [])
 
     part["background"] = [
         cid for cid, candidate in by_id.items() if _role(candidate) == "background"
@@ -603,7 +621,7 @@ def review_subquestion(
     review["requested"] = raw
     selected = request["options"].get(raw, raw)
     pool = set(request["candidate_ids"])
-    by_id = {str(c.get("id")): c for c in part.get("candidates") or []}
+    by_id = _candidate_index(part.get("candidates") or [])
     if selected not in pool:
         candidate = by_id.get(selected)
         limits = (
@@ -748,7 +766,9 @@ def aggregate(
     reason, never silently marked answered.
     """
 
-    if citation_budget is not None and citation_budget < 0:
+    if citation_budget is not None and (
+        type(citation_budget) is not int or citation_budget < 0
+    ):
         raise ValueError("citation_budget must be non-negative")
     parts = [_normalise(item) for item in subquestions]
     ids = [part["id"] for part in parts]

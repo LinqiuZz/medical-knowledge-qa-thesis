@@ -206,7 +206,7 @@ def preflight(article: Article, declaration: SourceDeclaration) -> tuple[str, ..
     by_ordinal: dict[int, PassageLocation] = {}
     for location in declaration.locations:
         ordinal = location.passage
-        if not isinstance(ordinal, int) or not 1 <= ordinal <= total:
+        if type(ordinal) is not int or not 1 <= ordinal <= total:
             reject("invalid_provenance")
             continue
         if ordinal in by_ordinal:
@@ -355,17 +355,21 @@ def preflight_batch(
     An already-published identical digest is a no-op (``skipped``), not a new
     import.  Contract violations and a changed digest without a new approved
     contract are rejected and therefore never enter the published snapshot.
+    A source repeated in the batch is rejected in full, never partly imported.
     """
     accepted: list[Article] = []
     skipped: dict[str, str] = {}
     rejected: dict[str, tuple[str, ...]] = {}
-    seen: set[str] = set()
-    for article in articles:
+    items = list(articles)
+    counts: dict[str, int] = {}
+    for article in items:
+        counts[article.source] = counts.get(article.source, 0) + 1
+    duplicates = {source for source, count in counts.items() if count > 1}
+    for article in items:
         source = article.source
-        if source in seen:
+        if source in duplicates:
             rejected[source] = ("duplicate_source_in_batch",)
             continue
-        seen.add(source)
         digest = article_digest(article)
         declaration = contract(con, source, digest)
         if declaration is None:
@@ -524,7 +528,7 @@ def trace_relation(con: sqlite3.Connection, pid: str, index: int = 0) -> dict:
     """Resolve a relation to the same-version passage that directly supports it."""
     row, article, number, declaration, location = _locate(con, pid)
     relations = article.passages[number - 1].relations
-    if not isinstance(index, int) or not 0 <= index < len(relations):
+    if type(index) is not int or not 0 <= index < len(relations):
         raise CitationUnavailable(pid)
     relation = relations[index].model_dump()
     result = trace_citation(con, pid)

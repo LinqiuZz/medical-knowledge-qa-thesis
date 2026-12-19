@@ -5,8 +5,17 @@ from contextlib import nullcontext
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from .. import attachments, auth, dialogue, lingshu, observability, personal, store
-from .. import model_budget
+from .. import (
+    attachments,
+    auth,
+    decision,
+    dialogue,
+    lingshu,
+    model_budget,
+    observability,
+    personal,
+    store,
+)
 from ..models import Question
 from ..qa import _gap
 from ..recall import Recall
@@ -65,13 +74,43 @@ def _with_ledger(events, ledger, *, binding=None):
         yield event
 
 
+def _is_safety_question(q) -> bool:
+    guard = decision.boundary(q.question)
+    return bool(guard and guard[0] in {"urgent", "clinical"})
+
+
+def _check_budget_for_request(q) -> None:
+    """Validate runtime budget config for non-safety HTTP requests.
+
+    Safety triage remains independently available with zero model calls;
+    non-safety requests fail cleanly with HTTP 503 instead of an unhandled 500
+    or a misleading 200 SSE stream if env config was corrupted at runtime.
+    """
+    if _is_safety_question(q):
+        return
+    try:
+        model_budget.load_env_config()
+    except model_budget.BudgetConfigError as exc:
+        raise HTTPException(503, f"模型预算配置无效：{exc}") from None
+
+
+def _request_ledger(q):
+    try:
+        model_budget.load_env_config()
+    except model_budget.BudgetConfigError as exc:
+        if _is_safety_question(q):
+            return nullcontext(None)
+        raise HTTPException(503, f"模型预算配置无效：{exc}") from None
+    return model_budget.answer_ledger(q)
+
+
 def _events(q, graph, actor, choices, trace_metadata=None):
     if choices:
         yield {"type": "result", "data": _choose_topic(q, choices)}
         return
     with observability.trace(trace_metadata) as span:
         yield {"type": "stage", "stage": "retrieval"}
-        with model_budget.answer_ledger(q) as ledger:
+        with _request_ledger(q) as ledger:
             identity = (
                 ledger.bind(user=actor.name if actor else None)
                 if ledger is not None
@@ -101,6 +140,8 @@ def qa(q: Question, request: Request, actor: auth.OptionalActor):
     """默认 auto + jev。设置 decision=local、semantic=false、generator=extract 使用本地问答。"""
     q, choices = _prepare(q, actor)
     trace_metadata = _trace_metadata(request)
+    if not choices:
+        _check_budget_for_request(q)
     for event in _events(q, request.app.state.graph, actor, choices, trace_metadata):
         if event["type"] == "result":
             return event["data"]
@@ -112,6 +153,8 @@ def stream(q: Question, request: Request, actor: auth.OptionalActor):
     """POST SSE. Only the terminal result is authoritative and saved."""
     q, choices = _prepare(q, actor)
     trace_metadata = _trace_metadata(request)
+    if not choices:
+        _check_budget_for_request(q)
 
     def encode(event):
         return "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
@@ -167,8 +210,9 @@ def compare(
         before = store.active_ids(db)
     recall = Recall(request.app.state.graph)
     trace_metadata = _trace_metadata(request)
+    _check_budget_for_request(q)
     result = {}
-    with model_budget.answer_ledger(q) as ledger:
+    with _request_ledger(q) as ledger:
         identity = (
             ledger.bind(user=actor.name if actor else None)
             if ledger is not None
