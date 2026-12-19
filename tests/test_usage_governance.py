@@ -1305,3 +1305,52 @@ def test_unbound_retrieval_experiment_uses_shared_experiment_quota():
             assert governor.identity_key()[0] == "guest"
     finally:
         experiment.reset(token)
+
+
+def test_reconnect_key_blocks_second_http_model_send(monkeypatch, tmp_path):
+    for name in NO_KEYS:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "reconnect.sqlite3"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "core")
+    monkeypatch.setenv("JEV_API_KEY", "dummy")
+    monkeypatch.setattr(gateway, "transport", gateway.Gateway(2))
+    sent = []
+
+    def offline(url, **kwargs):
+        sent.append(url)
+        return httpx.Response(503, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", offline)
+    payload = dict(question="P波是什么？", generator="extract", semantic=False,
+                   decision="jev", save_history=False)
+    headers = {"Idempotency-Key": "client-attempt-1"}
+    with TestClient(create_app()) as client:
+        response = client.post("/api/qa/stream", json=payload, headers=headers)
+        assert response.status_code == 200 and sent
+        count = len(sent)
+        for path in ("/api/qa/stream", "/api/qa", "/api/qa/compare"):
+            assert client.post(path, json=payload, headers=headers).status_code == 409
+        assert len(sent) == count
+        headers["Idempotency-Key"] = "client-attempt-2"
+        assert client.post("/api/qa", json=payload, headers=headers).status_code == 200
+        assert len(sent) > count
+
+
+def test_request_keys_keep_active_entries_and_expire_after_completion():
+    from app.api.questions import RequestKeys
+    from fastapi import HTTPException
+
+    now = [0]
+    keys = RequestKeys(clock=lambda: now[0], capacity=1)
+    keys.begin("a")
+    now[0] = 600
+    with pytest.raises(HTTPException) as duplicate:
+        keys.begin("a")
+    assert duplicate.value.status_code == 409
+    keys.finish("a")
+    now[0] = 899
+    with pytest.raises(HTTPException) as full:
+        keys.begin("b")
+    assert full.value.status_code == 429
+    now[0] = 900
+    keys.begin("a")
