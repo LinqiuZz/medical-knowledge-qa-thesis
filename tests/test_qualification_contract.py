@@ -330,6 +330,51 @@ def test_equivalent_numeric_value_forms_are_supported():
         assert verdict.eligible and verdict.reason == "supported", summary
 
 
+@pytest.mark.parametrize(
+    ("summary", "value", "expected_reason", "expected_eligible"),
+    [
+        ("甲酶有7mg。", "7g", "value_conflict", False),
+        ("甲酶有7mg。", "0.007g", "supported", True),
+        ("甲酶有7mg/mL。", "7mg", "value_conflict", False),
+        ("甲酶有1000ms。", "1s", "supported", True),
+        ("甲酶有7mV。", "7", "value_insufficient", False),
+        ("甲酶有7。", "7mV", "value_insufficient", False),
+        ("甲酶有7xyz。", "7xyz", "value_insufficient", False),
+        ("甲酶有7xyz。", "7", "value_insufficient", False),
+        ("甲酶有7。", "7xyz", "value_insufficient", False),
+        ("甲酶有5mg-7mg。", "6mg", "supported", True),
+        ("甲酶有5mg-7mg。", "-7mg", "value_conflict", False),
+        ("甲酶有5次-7次。", "6次", "supported", True),
+        ("甲酶有5次-7次。", "-7次", "value_conflict", False),
+        ("甲酶有7℃。", "280.15K", "supported", True),
+        ("甲酶有7℃。", "7K", "value_conflict", False),
+    ],
+)
+def test_structured_numeric_semantics_are_hard_and_not_reviewable(
+    summary, value, expected_reason, expected_eligible
+):
+    verdict, _ = reason_of(summary, Constraint(predicate="有", value=value))
+    assert verdict.reason == expected_reason
+    assert verdict.eligible is expected_eligible
+    if expected_eligible:
+        assert not verdict.hard
+    else:
+        assert verdict.hard and not verdict.reviewable
+        assert not may_override_with_semantic_review(verdict.reason)
+
+
+def test_value_insufficient_is_a_hard_reason_not_a_soft_uncertainty():
+    assert "value_insufficient" in HARD_REASONS
+    assert "value_insufficient" in REASON_DESCRIPTIONS
+    assert "value_insufficient" not in REVIEWABLE_REASONS
+    assert is_hard_reason("value_insufficient")
+    assert not may_override_with_semantic_review("value_insufficient")
+    verdict, result = reason_of("甲酶有7mg。", Constraint(predicate="有", value="7"))
+    assert verdict.reason == "value_insufficient"
+    assert verdict.hard and not verdict.reviewable
+    assert result.reviewable_ids == ()
+
+
 # ---------------------------------------------------------------------------
 # Homonyms, unique relations and multi-parent relations
 # ---------------------------------------------------------------------------
@@ -627,23 +672,31 @@ def test_earlier_hard_failure_suppresses_later_predicate_success():
         ("5 .7", "5.7", "value_conflict", False),
         ("5. 7", "5.7", "value_conflict", False),
         ("10\u00b2", "102", "value_conflict", False),
-        ("10\u00b2", "10", "supported", True),
+        # 10² is the number 100 under #47 structured powers, not a bare 10.
+        ("10\u00b2", "10", "value_conflict", False),
         ("5\u76847", "57", "value_conflict", False),
         ("50%", "50", "supported", True),
-        ("-5\u2103", "-5", "supported", True),
-        ("-5\u2103", "5", "value_conflict", False),
-        ("10mg", "10", "supported", True),
-        ("10mg", "1", "value_conflict", False),
-        ("\uff0d\uff17mg", "7mg", "semantic_uncertain", False),
+        # Physical units (temperature/mass) against a bare value are now a
+        # structured hard insufficient-unit result, not a pure numeric match.
+        ("-5\u2103", "-5", "value_insufficient", False),
+        ("-5\u2103", "5", "value_insufficient", False),
+        ("10mg", "10", "value_insufficient", False),
+        ("10mg", "1", "value_insufficient", False),
+        # Same-dimension values that differ (including sign) are hard conflicts.
+        ("\uff0d\uff17mg", "7mg", "value_conflict", False),
         ("\uff0d\uff17mg", "-7mg", "supported", True),
         ("5-7mg", "7mg", "supported", True),
-        ("5-7mg", "-7mg", "semantic_uncertain", False),
+        # #47 structured semantics: unitless claims against a physical unit are
+        # value_insufficient; disjoint signed ranges are hard value_conflict.
+        # The unit-bearing range rows added on PR #31 keep their supported
+        # endpoints (and superscript ranges/powers follow the same comparator).
+        ("5-7mg", "-7mg", "value_conflict", False),
         ("5mg-7mg", "7mg", "supported", True),
-        ("5mg-7mg", "-7mg", "semantic_uncertain", False),
-        ("5mg-7mg", "7", "supported", True),
-        ("5mg-7mg", "-7", "value_conflict", False),
+        ("5mg-7mg", "-7mg", "value_conflict", False),
+        ("5mg-7mg", "7", "value_insufficient", False),
+        ("5mg-7mg", "-7", "value_insufficient", False),
         ("5mg\u22127mg", "7mg", "supported", True),
-        ("5mg\u22127mg", "-7mg", "semantic_uncertain", False),
+        ("5mg\u22127mg", "-7mg", "value_conflict", False),
         ("5mg\u20137mg", "7mg", "supported", True),
         ("5mg\u20147mg", "7mg", "supported", True),
         ("5mg~7mg", "7mg", "supported", True),
@@ -651,37 +704,37 @@ def test_earlier_hard_failure_suppresses_later_predicate_success():
         ("5mg至7mg", "7mg", "supported", True),
         ("5mg到7mg", "7mg", "supported", True),
         ("5次-7次", "7次", "supported", True),
-        ("5次-7次", "-7次", "semantic_uncertain", False),
+        ("5次-7次", "-7次", "value_conflict", False),
         ("5次-7次", "-7", "value_conflict", False),
         ("-7mg", "-7mg", "supported", True),
-        ("-7mg", "7mg", "semantic_uncertain", False),
+        ("-7mg", "7mg", "value_conflict", False),
         ("\u22127mg", "-7mg", "supported", True),
-        ("\u22127mg", "7mg", "semantic_uncertain", False),
+        ("\u22127mg", "7mg", "value_conflict", False),
         ("-0.5mV", "-0.5mV", "supported", True),
-        ("-0.5mV", "0.5mV", "semantic_uncertain", False),
+        ("-0.5mV", "0.5mV", "value_conflict", False),
         ("第1次测得-0.5mV", "-0.5mV", "supported", True),
-        ("第1次测得-0.5mV", "0.5mV", "semantic_uncertain", False),
+        ("第1次测得-0.5mV", "0.5mV", "value_conflict", False),
         ("-10℃至-5℃", "-5℃", "supported", True),
-        ("-10℃至-5℃", "5℃", "semantic_uncertain", False),
+        ("-10℃至-5℃", "5℃", "value_conflict", False),
         ("-10--5", "-5", "supported", True),
         ("-10--5", "5", "value_conflict", False),
         ("-10~-5", "-5", "supported", True),
         ("-10~-5", "5", "value_conflict", False),
         ("0.12s-0.20s", "0.20s", "supported", True),
-        ("0.12s-0.20s", "-0.20s", "semantic_uncertain", False),
+        ("0.12s-0.20s", "-0.20s", "value_conflict", False),
         ("3:2", "3:2", "supported", True),
-        ("13:20", "3:2", "semantic_uncertain", False),
+        ("13:20", "3:2", "value_conflict", False),
         ("1.5%", "1.5%", "supported", True),
-        ("1.5%", "5%", "semantic_uncertain", False),
+        ("1.5%", "5%", "value_conflict", False),
         ("4×10^9/L-10×10^9/L", "10^9/L", "supported", True),
         ("5mm²-7mm²", "7mm²", "supported", True),
-        ("5mm²-7mm²", "-7mm²", "semantic_uncertain", False),
+        ("5mm²-7mm²", "-7mm²", "value_conflict", False),
         ("5m²-7m²", "7m²", "supported", True),
-        ("5m²-7m²", "-7m²", "semantic_uncertain", False),
+        ("5m²-7m²", "-7m²", "value_conflict", False),
         ("10³-10⁴", "10⁴", "supported", True),
-        ("10³-10⁴", "-10⁴", "semantic_uncertain", False),
+        ("10³-10⁴", "-10⁴", "value_conflict", False),
         ("1,000mg", "1000mg", "supported", True),
-        ("14mg", "4mg", "semantic_uncertain", False),
+        ("14mg", "4mg", "value_conflict", False),
         ("14", "4", "value_conflict", False),
         ("4", "14", "value_conflict", False),
         ("4/14", "4", "supported", True),

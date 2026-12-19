@@ -476,6 +476,7 @@ def test_timeout_and_out_of_bounds_do_not_pollute_another_subquestion():
         ("subject_conflict", {"subject_conflict": True, "revision": "new"}, {"new"}),
         ("excluded", {"excluded": True, "revision": "new"}, {"new"}),
         ("numeric_conflict", {"numeric_conflict": True, "revision": "new"}, {"new"}),
+        ("numeric_insufficient", {"numeric_insufficient": True, "revision": "new"}, {"new"}),
     ],
 )
 def test_jev_select_cannot_override_a_hard_limit(limit, bad_extra, active_ids):
@@ -979,8 +980,10 @@ def test_numeric_check_keeps_asymmetric_boundary_of_claim_numbers_only():
         ("- 7", "-7", "insufficient"),
         ("5 .7", "5.7", "insufficient"),
         ("10\u00b2", "102", "insufficient"),
-        ("10\u00b2", "10", "answered"),
-        ("-5\u2103", "-5", "answered"),
+        # 10² is the number 100 under #47 structured powers, not a bare 10.
+        ("10\u00b2", "10", "insufficient"),
+        # Temperature is a physical dimension: a bare count ("个") cannot prove it.
+        ("-5\u2103", "-5", "insufficient"),
         ("-5\u2103", "5", "insufficient"),
         ("\uff0d\uff17mg", "7mg", "insufficient"),
         ("\uff0d\uff17mg", "-7mg", "answered"),
@@ -1052,3 +1055,111 @@ def test_subquestion_review_rejects_bool_budgets_and_max_options(bad_bool):
         sr.aggregate([deepcopy(part)], citation_budget=bad_bool)
     with pytest.raises(ValueError, match="max_options"):
         sr.reviewable_candidate_ids(part, max_options=bad_bool)
+
+
+# ---------------------------------------------------------------------------
+# Structured numeric semantics (#47): units, comparators, binding and hard limits
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("summary", "claim", "expected_reason"),
+    [
+        ("A 的阈值为 7mg。", "A 的阈值为 7g。", "numeric_conflict"),
+        ("A 的阈值为 7mg。", "A 的阈值为 0.007g。", None),
+        ("A 的阈值为 7mg/mL。", "A 的阈值为 7mg。", "numeric_conflict"),
+        ("A 的阈值为 1000ms。", "A 的阈值为 1s。", None),
+        ("A 的阈值为 7mV。", "A 的阈值为 7。", "numeric_insufficient"),
+        ("A 的阈值为 7。", "A 的阈值为 7mV。", "numeric_insufficient"),
+        ("A 的阈值为 7xyz。", "A 的阈值为 7xyz。", "numeric_insufficient"),
+        ("A 的阈值为 7xyz。", "A 的阈值为 7。", "numeric_insufficient"),
+        ("A 的阈值为 7。", "A 的阈值为 7xyz。", "numeric_insufficient"),
+        ("A 的阈值为 5-7mg。", "A 的阈值为 6mg。", None),
+        ("A 的阈值为 5-7mg。", "A 的阈值为 -7mg。", "numeric_conflict"),
+        ("A 的阈值为 -5℃。", "A 的阈值为 268.15K。", None),
+        ("A 的阈值为 -5℃。", "A 的阈值为 -5。", "numeric_insufficient"),
+    ],
+)
+def test_structured_numeric_semantics_in_review(summary, claim, expected_reason):
+    part = one_answer("s1", "p1", text=summary)
+    part["claims"][0]["text"] = claim
+    result = sr.aggregate([part], citation_budget=4)
+    state = result["subanswers"][0]
+    if expected_reason is None:
+        assert result["status"] == "answered"
+        assert state["status"] == "answered"
+    else:
+        assert result["status"] == "insufficient"
+        assert state["reason"] == expected_reason
+    reasons = sr.hard_limit_reasons(
+        part["candidates"][0], subquestion=part, claim_text=claim
+    )
+    if expected_reason is None:
+        assert "numeric_conflict" not in reasons
+        assert "numeric_insufficient" not in reasons
+    else:
+        assert expected_reason in reasons
+
+
+def test_numeric_insufficient_flag_is_hard_and_not_selectable():
+    bad = candidate(
+        "bad",
+        summary="A 的阈值为 7mV。",
+        semantic_conflict=True,
+        numeric_insufficient=True,
+        revision="new",
+    )
+    good = candidate(
+        "good",
+        summary="A 的阈值为 5mV。",
+        semantic_conflict=True,
+        revision="new",
+    )
+    sub = {
+        "id": "s1",
+        "question": "A 的阈值是多少？",
+        "target_entities": ["A"],
+        "candidates": [bad, good],
+        "claims": [{"text": "A 的阈值为 5mV。", "citations": ["good"]}],
+        "status": "answered",
+    }
+    assert "numeric_insufficient" in sr.HARD_LIMITS
+    assert sr.reviewable_candidate_ids(sub, active_ids={"new"}) == ("good",)
+    reviewed = sr.review_subquestion(
+        sub, {"action": "select", "candidate_id": "bad"}, active_ids={"new"}
+    )
+    assert reviewed["review"]["status"] == "invalid"
+    assert reviewed["review"]["reason"] == "hard_limit"
+    assert "numeric_insufficient" in reviewed["review"]["hard_limits"]
+    assert reviewed["status"] == "answered"
+    assert reviewed["claims"] == sub["claims"]
+    assert reviewed["direct_citations"] == ["good"]
+
+
+def test_cross_subject_factor_cannot_rescue_a_numeric_claim():
+    part = one_answer("s1", "p1", text="A 为 7mg，B 为 10mg。")
+    part["claims"] = [{"text": "A 为 10mg。", "citations": ["p1"]}]
+    result = sr.aggregate([part], citation_budget=4)
+    state = result["subanswers"][0]
+    assert result["status"] == "insufficient"
+    assert state["reason"] == "numeric_conflict"
+    issue = next(item for item in state["issues"] if item["reason"] == "numeric_conflict")
+    assert issue["numbers"] == ["10"]
+
+
+def test_same_number_under_another_attribute_does_not_verify_the_claim():
+    part = one_answer("s1", "p1", text="A 的剂量为 7mg，A 的半衰期为 10h。")
+    part["claims"] = [{"text": "A 的半衰期为 10h。", "citations": ["p1"]}]
+    assert sr.aggregate([part], citation_budget=4)["status"] == "answered"
+    part["claims"] = [{"text": "A 的剂量为 10h。", "citations": ["p1"]}]
+    result = sr.aggregate([part], citation_budget=4)
+    assert result["status"] == "insufficient"
+    assert result["subanswers"][0]["reason"] == "numeric_conflict"
+
+
+def test_ambiguous_parallel_numeric_subjects_stay_insufficient():
+    part = one_answer("s1", "p1", text="A 和 B 分别为 7mg 和 10mg。")
+    part["claims"] = [{"text": "A 为 7mg。", "citations": ["p1"]}]
+    result = sr.aggregate([part], citation_budget=4)
+    assert result["status"] == "insufficient"
+    assert result["subanswers"][0]["reason"] == "numeric_insufficient"
