@@ -74,6 +74,7 @@ from .numeric import (
     canonical_number as _canonical_number,
     normalize_numeric_text as _normalize_numeric_text,
     numeric_phrase_present as _numeric_phrase_present,
+    numeric_sign_conflict as _numeric_sign_conflict,
     numeric_spans as _numeric_spans,
     numeric_tokens as _numeric_tokens,
     numeric_value as _numeric_value,
@@ -773,6 +774,11 @@ def _clause_reasons(
                 if _value_present(value, left):
                     local.add("direction_conflict")
                 elif _numeric_value(value) is not None and _numeric_tokens(after):
+                    local.add("value_conflict")
+                elif _numeric_sign_conflict(value, after):
+                    # A unit-bearing value contradicting an explicit range or
+                    # sign (5-7mg vs -7mg, 5mg -7mg vs 7mg) is a hard numeric
+                    # conflict, not a reviewable uncertainty (#8).
                     local.add("value_conflict")
                 else:
                     # Missing is not a contradiction by itself: it remains the

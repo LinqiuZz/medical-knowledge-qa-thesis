@@ -7,6 +7,7 @@ import pytest
 from app.numeric import (
     canonicalize_numeric_text,
     numeric_phrase_present,
+    numeric_sign_conflict,
     numeric_spans,
     numeric_tokens,
     numeric_value,
@@ -159,3 +160,35 @@ def test_canonicalize_and_numeric_value_preserve_range_operators():
     assert numeric_value("\u22120.50") == "-0.5"
     assert numeric_value("5mg-7mg") is None
     assert numeric_value("5-7") is None
+
+
+@pytest.mark.parametrize(
+    "value, text, expected",
+    [
+        # Positive range bounds contradict a requested negative value.
+        ("-7mg", "甲酶有5-7mg个亚基。", True),
+        ("-7mg", "甲酶有5mg-7mg个亚基。", True),
+        ("-7mg", "甲酶有5mg\u22127mg个亚基。", True),
+        ("-7次", "甲酶有5次-7次。", True),
+        ("-0.20s", "间期0.12s-0.20s。", True),
+        ("-10\u2074", "数量10\u00b3-10\u2074。", True),
+        # A negative explicit value contradicts a requested positive one.
+        ("7mg", "甲酶有5mg -7mg个亚基。", True),
+        ("7mg", "甲酶有-7mg个亚基。", True),
+        ("0.5mV", "ST段压低-0.5mV。", True),
+        ("5\u2103", "温度-10\u2103至-5\u2103。", True),
+        # Same sign (or a supported endpoint) is not a conflict.
+        ("7mg", "甲酶有5-7mg个亚基。", False),
+        ("-7mg", "甲酶有5mg -7mg个亚基。", False),
+        ("-7mg", "甲酶有-7mg个亚基。", False),
+        # A magnitude that never occurs is a missing value, not a sign conflict.
+        ("4mg", "甲酶有14mg个亚基。", False),
+        ("4", "甲酶有14个亚基。", False),
+        ("5mg", "甲酶有5-7mg个亚基。", False),
+        ("7mg", "甲酶有7mg个亚基。", False),
+        ("", "甲酶有7mg个亚基。", False),
+        ("7mg", "", False),
+    ],
+)
+def test_numeric_sign_conflict_requires_opposite_sign_magnitude(value, text, expected):
+    assert numeric_sign_conflict(value, text) is expected

@@ -83,6 +83,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             recall.lexical[key] = store.lexical(db, search_text, budget, phrases, comparison)
             lexical = recall.lexical[key]
     original_lexical = lexical
+    round1_lexical = list(lexical)
     vector_hits = []
     round1_vector_survived = []
     semantic = (
@@ -107,7 +108,8 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
                 if set(articles) != store.active_ids(db):
                     return Gap("insufficient", "向量检索期间资料发生变化，请重新查询。")
             lexical = sag2.combine(lexical, [{"id": pid} for pid in hits])[:budget]
-            surviving_round1 = set(lexical)
+            round1_lexical = list(lexical)
+            surviving_round1 = set(round1_lexical)
             round1_vector_survived = [pid for pid in vector_hits if pid in surviving_round1]
     # A follow-up chain starts from the entity just discussed.  Resolve the
     # next entity from the already-published relations, then do a second
@@ -295,7 +297,10 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
     if mode in {"fusion", "hybrid"}:
         candidates = sag2.combine(lexical, graphrows)[:budget]
         graph_ids = [r["id"] for r in graphrows]
-        surviving_lexical_set = set(lexical)
+        # Round-1 survival is frozen before context_chain / focus_definition
+        # rewrite the lexical pool.  Later rewrites are reported separately so
+        # a focus-dropped vector hit is not misreported as round-1 truncated.
+        surviving_lexical_set = set(round1_lexical)
         surviving_vector = [
             pid for pid in round1_vector_survived if pid in surviving_lexical_set
         ]
@@ -312,7 +317,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
                 "graph": list(graph_ids),
             },
             "round1_survived": {
-                "pool": list(lexical),
+                "pool": list(round1_lexical),
                 "lexical": surviving_bm25,
                 "vector": surviving_vector,
             },
@@ -322,6 +327,14 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
                 ],
                 "vector": [
                     pid for pid in vector_hits if pid not in set(surviving_vector)
+                ],
+            },
+            "post_round1_dropped": {
+                "lexical": [
+                    pid for pid in round1_lexical if pid not in set(lexical)
+                ],
+                "vector": [
+                    pid for pid in surviving_vector if pid not in set(lexical)
                 ],
             },
         }
@@ -339,10 +352,13 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             # round 1 and later re-introduced by graph must be attributed only
             # to graph in round 2 (while ``raw_hits['vector']`` preserves the
             # original vector output).
-            vector_only = set(surviving_vector) - non_vector
+            final_vector = [
+                pid for pid in surviving_vector if pid in set(lexical)
+            ]
+            vector_only = set(final_vector) - non_vector
             fusion_inputs = {
                 "lexical": [pid for pid in lexical if pid not in vector_only],
-                "vector": surviving_vector,
+                "vector": final_vector,
                 "graph": list(graph_ids),
             }
         trace["fusion"].update(

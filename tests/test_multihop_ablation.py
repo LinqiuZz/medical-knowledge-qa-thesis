@@ -1032,6 +1032,104 @@ def test_round1_truncated_vector_hit_is_not_credited_as_round2_vector_contributo
         assert len(trace_s["final_candidates"]) <= 4
 
 
+def test_round1_survival_is_frozen_before_focus_definition_rewrites_lexical(
+    monkeypatch,
+):
+    from types import SimpleNamespace
+
+    from app import recall as recall_mod
+    from app.recall import Recall, collect
+
+    class DB:
+        def __enter__(self):
+            return None
+
+        def __exit__(self, *args):
+            return False
+
+    class EmptyGraph:
+        def retrieve(self, ids, articles, budget):
+            return []
+
+    monkeypatch.setattr(recall_mod.store, "database", lambda: DB())
+    monkeypatch.setattr(recall_mod.store, "active_ids", lambda db: {"p1"})
+    monkeypatch.setattr(
+        recall_mod.store,
+        "lexical",
+        lambda *args, **kwargs: ["pB1", "pB2", "pB3", "pB4"],
+    )
+    meta = {"status": "ready", "indexed": 8, "total": 8}
+    monkeypatch.setattr(
+        recall_mod.vector_index,
+        "search",
+        lambda *args, **kwargs: (["v1", "v2", "v3", "v4"], meta),
+    )
+    evidence = {
+        pid: {"id": pid, "entities": ["b"], "kind": "context", "summary": "s"}
+        for pid in ("pB1", "pB2", "pB3", "pB4", "v1", "v2", "v3", "v4")
+    }
+    evidence["pDef"] = {
+        "id": "pDef",
+        "entities": ["a"],
+        "kind": "definition",
+        "summary": "甲酶定义",
+    }
+    catalogue = {"a": {"aliases": ["甲酶"], "name": "甲酶"}}
+    question = SimpleNamespace(
+        question="甲酶是什么",
+        decision="local",
+        mode="fusion",
+        semantic=True,
+        rerank=False,
+        candidate_limit=4,
+        ids=["a"],
+        intent="definition",
+        path=None,
+        context_entity=None,
+        scorer=None,
+        endpoint_lookup=None,
+        relation_lookup=None,
+    )
+    trace = {}
+    collect(
+        question,
+        Recall(EmptyGraph()),
+        SimpleNamespace(ids=["a"], intent="definition", path=None, context=()),
+        {"p1": "r1"},
+        catalogue,
+        evidence,
+        trace,
+    )
+
+    fusion = trace["fusion"]
+    # v2 survives the round-1 top-k cut, then focus_definition pushes it out of
+    # the rewritten lexical pool.  It must count as round-1 survived and as
+    # post-round-1 dropped, never as round-1 truncated.
+    assert fusion["raw_hits"]["vector"] == ["v1", "v2", "v3", "v4"]
+    assert fusion["round1_survived"] == {
+        "pool": ["pB1", "v1", "pB2", "v2"],
+        "lexical": ["pB1", "pB2"],
+        "vector": ["v1", "v2"],
+    }
+    assert fusion["round1_truncated"] == {
+        "lexical": ["pB3", "pB4"],
+        "vector": ["v3", "v4"],
+    }
+    assert fusion["post_round1_dropped"] == {
+        "lexical": ["v2"],
+        "vector": ["v2"],
+    }
+    assert trace["focus_definition"] == ["pDef"]
+    assert fusion["inputs"]["vector"] == ["v1"]
+    assert fusion["inputs"]["lexical"] == ["pDef", "pB1", "pB2"]
+    assert "v2" not in fusion["contributors"]
+    ledger = trace["recall_ledger"]
+    entry = next(e for e in ledger["entries"] if e["stage"] == "fusion")
+    assert entry["detail"]["round1_survived"] == fusion["round1_survived"]
+    assert entry["detail"]["round1_truncated"] == fusion["round1_truncated"]
+    assert entry["detail"]["post_round1_dropped"] == fusion["post_round1_dropped"]
+
+
 def _snapshot_article(source, passages):
     from app.models import Article
 
