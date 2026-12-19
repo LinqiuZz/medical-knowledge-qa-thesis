@@ -136,7 +136,7 @@ GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1]
 
 - 按 README 安装 requirements-dsh.txt，先运行 python -m benchmarks.dsh probe。通过后在正式 HTTP 服务运行[冻结题对照和超时验收](../benchmarks/README.md)。切勿把同权重直推成绩记为 SDK 成绩。
 - app/workflow.py 为每次工作流创建复核服务。app/review.py 管理共享时限、提示词和严格编号校验。app/dsh.py 管理一次 SDK 会话和本机消息转发。app/qa.py 保留证据覆盖、生成及版本校验。关闭复核时不需要 SDK。
-- 下一步用独立标注的留出题评估复核增益和误拒。当时 TypeSafe 未配置、真实 Jev 有效样本为 0；现在可用 Moark JEV_API_KEY 重跑评测。LoRA 追加训练暂缓。
+- 已新增另行编写的 [21 道留出题](../benchmarks/dsh_holdout.json) 与 `python -m benchmarks.dsh compare --suite holdout`，并记录离线 RAG 基线（1 个缺证误答）；复核增益与误拒的真实 DSH 组待补跑。题由作者编写，没有外部盲标。见[留出题实验记录](../benchmarks/results/dsh-holdout/report.md)。当时 TypeSafe 未配置、真实 Jev 有效样本为 0；现在可用 Moark JEV_API_KEY 重跑评测。LoRA 追加训练暂缓。
 
 ## Jev 复验
 

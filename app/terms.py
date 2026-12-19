@@ -18,6 +18,30 @@ def norm(text):
     return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text).casefold())
 
 
+_QUESTION_INTRO = re.compile(
+    r"^(?:(?:请问,?)?(?P<learning>我?想(?:知道|了解|看懂|弄懂)),?|请问,?)"
+)
+_LEADING_LOCATIVE = re.compile(r"(?:在[^,。;?!]+|《[^《》,。;?!]+》)[中里内上]")
+
+
+def has_leading_locative(clause):
+    """Recognize a standalone scope clause, even after a conversational lead-in."""
+    text = _QUESTION_INTRO.sub("", norm(clause), count=1)
+    return _LEADING_LOCATIVE.fullmatch(text) is not None
+
+
+def strip_question_intro(text):
+    """Remove a conversational lead-in from an already normalized question."""
+    intro = _QUESTION_INTRO.match(text)
+    if not intro:
+        return text
+    remainder = text[intro.end() :]
+    first, comma, question = remainder.partition(",")
+    if intro["learning"] and comma and not has_leading_locative(first):
+        return question
+    return remainder
+
+
 EXCLUDED_CLAUSE = re.compile(
     r"^\s*(?:请问[，,]?\s*)?(?:(?:我)?没问|不是|并非|不问|不用说|不讲|不要问|不要解释|"
     r"不必解释|无需解释|先不讲|排除|别讲|别说|不谈|不讨论|不考虑|不用问)"

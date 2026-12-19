@@ -30,6 +30,10 @@
 2. 启动 API。在第二个终端执行 python -m benchmarks.dsh compare > runtime/dsh-compare.json。默认端口 8791，可用 --port 覆盖。检查退出码。程序在各组间核对语料、版本、逐项引用和生成器，分开报告固定 RAG、固定 SAG 各自的默认组及 DSH 组。输出包含每题的直接出处、耗时、SDK 状态和分数。复核失败、工具状态不明、未覆盖或复核组未达到预期时返回非零退出码。
 3. 另启隔离测试服务，将服务进程的 ECG_DSH_TIMEOUT 设为 0.05，端口设为 8792。执行 python -m benchmarks.dsh timeout --port 8792。应返回 insufficient、timeout 且无直接引文。不要将超时实验混入正常组。
 
+已有 11 题在开发中公开，只适合回归。独立措辞的[21 道留出题](dsh_holdout.json)用于衡量复核增益与误拒代价，运行方式为 `python -m benchmarks.dsh compare --port 8791 --suite holdout > runtime/dsh-holdout.json`。留出题组的 `scores` 额外报告 `answerable_answered`、`false_rejects`、`gap_misanswered`、`gap_reviewed`、`gap_unreviewed` 等子问级计数；只豁免可答子问的模型误拒，其他失败仍使命令非零退出。无候选的缺口不会调用 reviewer，复核覆盖检查只要求实际有候选的非边界子问完成复核，`review_skipped` 记录跳过数量。
+
+本机无 Ollama 时，用 `python -m benchmarks.dsh offline --suite holdout --output benchmarks/results/dsh-holdout/<new-run>.json` 生成仅 RAG、关闭复核的离线基线；复跑请写新文件，不要覆盖已保留的首测 `baseline-rag-none.json`。协议及 2026-12-18 合并 main 后的 [holdout](results/dsh-holdout/baseline-rag-none-20261218.json)、[frozen](results/dsh-holdout/frozen-rag-none-20261218.json) 复跑见 [留出题实验结果](results/dsh-holdout/report.md)。
+
 ## LangGraph 版本验收
 
 基线 e3a6f17 已支持分项回答。新后端 cde03b1 引入 LangGraph，并修订术语识别、指代和依赖已引关系的追问。配对评测使用相同五来源、同一批已发布版本、真实 Neo4j、相同直接引用上限与抽取式生成器。每题依次请求四组，轮换起始组。已用于定位缺陷的复合题集计为回归，18 道可完整回答题的 RAG 从 16/18 至 18/18，SAG 从 15/18 至 18/18。[复合题逐题结果](results/langgraph/compound-v2/report.md)
