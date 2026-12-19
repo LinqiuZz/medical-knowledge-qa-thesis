@@ -74,10 +74,14 @@ from typing import Any, Iterable, Mapping, Sequence
 from .numeric import (
     normalize_numeric_text as _normalize_numeric_text,
     numeric_phrase_present as _numeric_phrase_present,
-    numeric_spans as _numeric_spans,
 )
 from .properties import _EQUIVALENTS, _FILLERS, _NEGATIVE
-from .numeric_semantics import Outcome as _NumericOutcome, assess_value_text as _assess_value_text
+from .numeric_semantics import (
+    Outcome as _NumericOutcome,
+    assess_value_text as _assess_value_text,
+    bracket_range_spans as _bracket_range_spans,
+    numeric_expression_spans as _numeric_expression_spans,
+)
 from .terms import norm
 
 __all__ = [
@@ -180,7 +184,7 @@ _NUMERIC_EDGE_CHAR = frozenset("0123456789.+-")
 def _protect_numeric_boundaries(raw: str) -> str:
     """Keep non-thousands commas and spaces between numeric chars from merging."""
     normalized = _normalize_numeric_text(raw)
-    spans = _numeric_spans(normalized)
+    spans = _numeric_expression_spans(normalized)
 
     def _replace_comma(match: re.Match[str]) -> str:
         pos = match.start()
@@ -218,13 +222,28 @@ def _norm_preserving_other_numbers(text: str, normalizer=norm) -> str:
 
 def _normalize_preserving_numeric_boundaries(text: str) -> str:
     """Apply lexical normalization without gluing numbers separated by fillers."""
+    # × is both a prose equivalence (乘以/乘) and a unit product operator
+    # (5 mg×s).  Convert it to * only inside a numeric unit expression so
+    # structured comparison still sees the product dimension.
+    if "×" in text:
+        chars = list(text)
+        for span_start, span_end in _numeric_expression_spans(text):
+            for index in range(span_start, min(span_end, len(chars))):
+                if chars[index] == "×":
+                    chars[index] = "*"
+        text = "".join(chars)
     for before, after in _EQUIVALENTS:
         text = text.replace(before, after)
-    spans = _numeric_spans(text)
+    spans = _numeric_expression_spans(text)
+    bracket_spans = _bracket_range_spans(text)
 
     def _replace_filler(match: re.Match[str]) -> str:
         start, end = match.start(), match.end()
         if match.group(0) == "," and any(s < start < e for s, e in spans):
+            # Keep the comma of an explicit interval [5,7]; thousands
+            # separators are still removed for the lexical comparison.
+            if any(s < start < e for s, e in bracket_spans):
+                return ","
             return ""
         prev_ch = text[start - 1] if start > 0 else ""
         next_ch = text[end] if end < len(text) else ""
@@ -424,6 +443,9 @@ _CLAUSE_STOP = re.compile(r"[，,；;：:]")
 _ENUMERATION_STOP = re.compile(r"、|以及|还有|和|及|与|或")
 _NEGATION_SCOPE_STOP = re.compile(
     r"但是|但|可是|然而|却|而且|并且|同时|另外|此外|反而|而是|(?<![合兼一])并(?!非)|而|且"
+    # Match normalized capability cues (可→能 in _EQUIVALENTS), excluding
+    # negation of the cue itself so 仍可/并非仍可 still bind to the predicate.
+    r"|(?<![不未])(?<!并非)(?<!无法)(?<!无需)(?<!禁止)(?:即能|仍能|才能)"
 )
 
 
@@ -454,10 +476,12 @@ def _iter_clauses(sentence: str, base: int) -> Iterable[tuple[str, int, int]]:
     # 1,000 or 1,234,567.5) and numeric ratios (e.g. 3:2) while still splitting
     # on ordinary clause commas and colons.
     normalized = _normalize_numeric_text(sentence)
-    protected = _numeric_spans(normalized)
+    # Whole expressions include [5,7] intervals and unit products: their
+    # internal commas must not split the clause before numeric comparison.
+    protected = _numeric_expression_spans(sentence)
     start = 0
     for match in _CLAUSE_STOP.finditer(sentence):
-        if match.group() == "," and any(
+        if match.group() in {",", "，"} and any(
             span_start < match.start() < span_end for span_start, span_end in protected
         ):
             continue

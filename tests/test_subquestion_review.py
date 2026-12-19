@@ -1163,3 +1163,42 @@ def test_ambiguous_parallel_numeric_subjects_stay_insufficient():
     result = sr.aggregate([part], citation_budget=4)
     assert result["status"] == "insufficient"
     assert result["subanswers"][0]["reason"] == "numeric_insufficient"
+
+
+@pytest.mark.parametrize(
+    "summary,claim,expected_reason",
+    [
+        ("A 的阈值为 [5,7]mg。", "A 的阈值为 6mg。", None),
+        ("A 的阈值为 [5,7)mg。", "A 的阈值为 7mg。", "numeric_conflict"),
+        ("A 的阈值为 5 mg×s。", "A 的阈值为 5mg。", "numeric_conflict"),
+        ("A 的阈值为 5 mg·(s)。", "A 的阈值为 5mg。", "numeric_insufficient"),
+        ("A 为 CD4+。", "A 为 4。", "numeric_insufficient"),
+        ("A 为 IL-6。", "A 为 -6。", "numeric_insufficient"),
+        ("A 为 SpO2 98%。", "A 为 2。", "numeric_conflict"),
+        ("A 为 SpO2 98%。", "A 为 98%。", None),
+        ("A 为 98%。", "A 为 SpO2 98%。", None),
+        ("A 有7个小时。", "A 有7小时。", None),
+        ("A 有7周岁。", "A 有7周。", "numeric_insufficient"),
+    ],
+)
+def test_bracket_products_identifiers_and_cjk_units_in_review(
+    summary, claim, expected_reason
+):
+    part = one_answer("s1", "p1", text=summary)
+    part["claims"][0]["text"] = claim
+    result = sr.aggregate([part], citation_budget=4)
+    state = result["subanswers"][0]
+    if expected_reason is None:
+        assert result["status"] == "answered"
+        assert state["status"] == "answered"
+    else:
+        assert result["status"] == "insufficient"
+        assert state["reason"] == expected_reason
+    reasons = sr.hard_limit_reasons(
+        part["candidates"][0], subquestion=part, claim_text=claim
+    )
+    if expected_reason is None:
+        assert "numeric_conflict" not in reasons
+        assert "numeric_insufficient" not in reasons
+    else:
+        assert expected_reason in reasons

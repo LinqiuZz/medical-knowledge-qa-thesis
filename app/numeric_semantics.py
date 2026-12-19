@@ -229,14 +229,14 @@ _ATOM_ROWS: list[tuple[str, str, str | Decimal, str, tuple[str, ...]]] = [
     ("μL", "volume", "0.000001", "0", ("μL", "µL", "uL", "ul", "微升")),
     ("nL", "volume", "0.000000001", "0", ("nL", "nl", "纳升")),
     # time, base s
-    ("h", "time", "3600", "0", ("h", "hr", "hrs", "小时")),
+    ("h", "time", "3600", "0", ("h", "hr", "hrs", "小时", "个小时", "个钟头")),
     ("min", "time", "60", "0", ("min", "mins", "分钟", "分")),
     ("s", "time", "1", "0", ("s", "秒")),
     ("ms", "time", "0.001", "0", ("ms", "毫秒")),
     ("μs", "time", "0.000001", "0", ("μs", "µs", "us", "微秒")),
     ("ns", "time", "0.000000001", "0", ("ns", "纳秒")),
     ("d", "time", "86400", "0", ("d", "day", "days", "天", "日")),
-    ("周", "time", "604800", "0", ("周", "星期")),
+    ("周", "time", "604800", "0", ("周", "星期", "个星期", "个礼拜")),
     # amount of substance, base mol
     ("mol", "amount", "1", "0", ("mol", "摩尔")),
     ("mmol", "amount", "0.001", "0", ("mmol", "毫摩尔")),
@@ -331,15 +331,25 @@ _CJK_SURFACES = tuple(
         reverse=True,
     )
 )
+# CJK compounds that begin with a known one-character atom (个/周) but are not
+# that unit: 7个月 is not 7个 and 7周岁 is not 7周.  They must be matched before
+# the shorter known atom and stay an unknown unit (conservative insufficient).
+_CJK_UNKNOWN_COMPOUNDS = ("个月", "周岁")
 _SUPERSCRIPT_CHARS = "⁰¹²³⁴⁵⁶⁷⁸⁹"
 _SUPERSCRIPT_TABLE = str.maketrans(_SUPERSCRIPT_CHARS, "0123456789")
 _UNIT_RUN_RE = re.compile(r"[A-Za-zµμ%‰℃°⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+")
 _DIMENSIONLESS_DIMENSIONS = frozenset({"count", "percent"})
+_UNIT_OPERATORS = "/／·•⋅*×＊∙・"
+_UNIT_OPENERS = "([（【"
+_UNIT_CLOSERS = ")]）】"
+_UNIT_OPEN_TO_CLOSE = {"(": ")", "[": "]", "（": "）", "【": "】"}
 
 
 def _normalize_unit_key(text: str) -> str:
     key = str(text or "").strip()
-    key = key.replace("／", "/").replace("·", "*").replace("•", "*").replace("⋅", "*")
+    key = key.replace("／", "/")
+    for product_symbol in ("·", "•", "⋅", "×", "＊", "∙", "・"):
+        key = key.replace(product_symbol, "*")
     return re.sub(r"\s+", "", key)
 
 
@@ -558,6 +568,9 @@ def _match_atom(text: str, pos: int) -> tuple[str, int, bool] | None:
         surface = run.group(0)
         return surface, run.end(), lookup_unit(surface) is not None
     if any(ord(ch) > 0x2E7F for ch in char):
+        for surface in _CJK_UNKNOWN_COMPOUNDS:
+            if text.startswith(surface, pos):
+                return surface, pos + len(surface), False
         for surface in _CJK_SURFACES:
             if text.startswith(surface, pos):
                 return surface, pos + len(surface), True
@@ -567,12 +580,34 @@ def _match_atom(text: str, pos: int) -> tuple[str, int, bool] | None:
     return None
 
 
+def _unit_group_end(text: str, pos: int) -> int | None:
+    """Return the end of a balanced bracket group at pos, if one starts there."""
+
+    if pos >= len(text) or text[pos] not in _UNIT_OPENERS:
+        return None
+    stack: list[str] = []
+    for index in range(pos, len(text)):
+        char = text[index]
+        if char in _UNIT_OPENERS:
+            stack.append(_UNIT_OPEN_TO_CLOSE[char])
+        elif char in _UNIT_CLOSERS:
+            if not stack or char != stack[-1]:
+                return None
+            stack.pop()
+            if not stack:
+                return index + 1
+    return len(text)
+
+
 def _match_unit_prefix(text: str, pos: int) -> tuple[Unit | None, int]:
     """Match the longest unit expression starting at/after pos.
 
     Returns (None, pos) when there is no unit at all; an unrecognised
     Latin-looking suffix is returned as an unknown Unit (never as a bare
-    number) so that 7xyz cannot silently fall back to 7.
+    number) so that 7xyz cannot silently fall back to 7.  Every product
+    operator in the same family (×, ＊, ∙, ・, ·, •, ⋅, * and spaced x) is
+    parsed as multiplication; an operator or parenthesised tail the whitelist
+    cannot parse fails closed as an unknown unit instead of being dropped.
     """
 
     start = _skip_ws(text, pos)
@@ -590,11 +625,29 @@ def _match_unit_prefix(text: str, pos: int) -> tuple[Unit | None, int]:
         best_unit = lookup_unit(atom)
     while True:
         cursor = _skip_ws(text, full_end)
-        if cursor < len(text) and text[cursor] in "/／·•⋅*":
-            operator = "/" if text[cursor] in "/／" else "*"
+        if cursor >= len(text):
+            break
+        char = text[cursor]
+        # Whitespace-separated x/X is multiplication (5 mg x s); if no atom
+        # follows it still consumes the x so a dangling operator fails closed.
+        spaced_x = char in "xX" and cursor > full_end
+        if char in _UNIT_OPERATORS or spaced_x:
+            operator = "/" if char in "/／" else "*"
             nxt_pos = _skip_ws(text, cursor + 1)
             nxt = _match_atom(text, nxt_pos)
             if nxt is None:
+                # No atom follows: consume the tail so unknown composites
+                # such as 5 mg·(s), 5 mg/(kg·d) or 5 mg/ cannot fail open.
+                group_end = _unit_group_end(text, nxt_pos)
+                if group_end is not None:
+                    full_end = group_end
+                else:
+                    tail = re.match(r"[^\s，。；;、,;！？!?]+", text[cursor + 1 :])
+                    full_end = cursor + 1 + (tail.end() if tail else 0)
+                expression = (
+                    f"{expression}{operator}"
+                    + text[cursor + 1 : full_end].replace(" ", "")
+                )
                 break
             next_atom, next_end, next_known = nxt
             expression = f"{expression}{operator}{next_atom}"
@@ -603,8 +656,27 @@ def _match_unit_prefix(text: str, pos: int) -> tuple[Unit | None, int]:
                 candidate = lookup_unit(expression)
                 if candidate is not None:
                     best_unit, best_end = candidate, next_end
+            continue
+        if char in "（(":
+            group_end = _unit_group_end(text, cursor)
+            if group_end is not None:
+                full_end = group_end
+                expression += text[cursor:full_end].replace(" ", "")
+                break
+        if cursor > full_end:
+            nxt = _match_atom(text, cursor)
+            if nxt is not None:
+                next_atom, next_end, next_known = nxt
+                if next_known and (atom.isascii() or next_atom.isascii()):
+                    expression = f"{expression}*{next_atom}"
+                    full_end = next_end
+                    candidate = lookup_unit(expression)
+                    if candidate is not None:
+                        best_unit, best_end = candidate, next_end
+                    continue
         else:
             break
+        break
     if best_unit is not None:
         if full_end > best_end:
             return Unit(text[start:full_end].replace(" ", ""), None), full_end
@@ -1045,6 +1117,49 @@ def _norm_binding(value: str | None) -> str | None:
     return re.sub(r"\s+", "", unicodedata.normalize("NFKC", value)).casefold()
 
 
+def _is_identifier_token(
+    norm: str, token: re.Match[str], previous: re.Match[str] | None
+) -> bool:
+    """Whether a numeric token is part of an alphanumeric identifier.
+
+    CD4+, IL-6, SpO2, HbA1c, p53, 25-OH-VD and friends are names, not numeric
+    expressions.  A token preceded by an ASCII letter is part of the name,
+    except for a signed range bound after a unit (5mg-7mg).  A hyphen followed
+    by ASCII letters after the token (25-OH-VD) is an identifier as well.
+    """
+
+    start, end = token.start(), token.end()
+    if start > 0:
+        before = norm[start - 1]
+        if before.isascii() and (before.isalpha() or before == "_"):
+            if (
+                previous is not None
+                and token.group("sign")
+                and _range_mode(norm, previous, token) is not None
+            ):
+                return False
+            return True
+    if (
+        end + 1 < len(norm)
+        and norm[end] == "-"
+        and norm[end + 1].isascii()
+        and norm[end + 1].isalpha()
+    ):
+        return True
+    return False
+
+
+def _filter_identifier_tokens(
+    norm: str, tokens: list[re.Match[str]]
+) -> list[re.Match[str]]:
+    kept: list[re.Match[str]] = []
+    for token in tokens:
+        if _is_identifier_token(norm, token, kept[-1] if kept else None):
+            continue
+        kept.append(token)
+    return kept
+
+
 def parse_mentions(
     text: Any, *, subjects: Iterable[str] = ()
 ) -> tuple[QuantityMention, ...]:
@@ -1058,7 +1173,7 @@ def parse_mentions(
 
     raw = str(text or "")
     norm = normalize_numeric_text(raw)
-    tokens = list(NUMBER_TOKEN.finditer(norm))
+    tokens = _filter_identifier_tokens(norm, list(NUMBER_TOKEN.finditer(norm)))
     if not tokens:
         return ()
     known = tuple(dict.fromkeys(str(item) for item in subjects if str(item).strip()))
@@ -1715,6 +1830,37 @@ def _parse_bracket_quantity(raw: str) -> Quantity | None:
         raw=raw,
         well_formed=well_formed,
     )
+
+
+def bracket_range_spans(text: Any) -> tuple[tuple[int, int], ...]:
+    """Return spans of explicit [a,b] / (a,b) intervals in normalized text.
+
+    Qualification uses this to keep interval commas out of its clause splitter
+    and filler removal; normalizing numeric glyphs is length preserving.
+    """
+
+    norm = normalize_numeric_text(str(text or ""))
+    return tuple((match.start(), match.end()) for match in _BRACKET_SPAN.finditer(norm))
+
+
+def numeric_expression_spans(text: Any) -> tuple[tuple[int, int], ...]:
+    """Return non-overlapping spans of whole numeric expressions in text.
+
+    Each span includes the number, any unit expression and bracket interval,
+    matching parse_mentions.  It is used only for lexical protection (commas
+    inside [5,7], product symbols inside a unit expression), not for matching.
+    """
+
+    norm = normalize_numeric_text(str(text or ""))
+    tokens = _filter_identifier_tokens(norm, list(NUMBER_TOKEN.finditer(norm)))
+    if not tokens:
+        return ()
+    spans: list[tuple[int, int]] = []
+    for start, end, _ in _build_groups(norm, tokens):
+        if spans and start < spans[-1][1]:
+            continue
+        spans.append((start, end))
+    return tuple(spans)
 
 
 def parse_quantity(value: Any) -> Quantity | None:

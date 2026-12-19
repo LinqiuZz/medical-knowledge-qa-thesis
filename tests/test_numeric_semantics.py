@@ -494,3 +494,71 @@ def test_zero_to_non_positive_superscript_power_is_conservative():
     parsed = parse_quantity("0⁻²")
     assert parsed is not None and parsed.well_formed is False
     assert outcome("0⁻²", "0") is Outcome.INSUFFICIENT
+
+
+@pytest.mark.parametrize(
+    "evidence,claim,expected",
+    [
+        ("5 mg×s", "5 mg*s", Outcome.EQUIVALENT),
+        ("5 mg＊s", "5 mg*s", Outcome.EQUIVALENT),
+        ("5 mg∙s", "5 mg*s", Outcome.EQUIVALENT),
+        ("5 mg・s", "5 mg*s", Outcome.EQUIVALENT),
+        ("5 mg·s", "5 mg*s", Outcome.EQUIVALENT),
+        ("5 mg x s", "5 mg*s", Outcome.EQUIVALENT),
+        ("5 mg×s", "5 mg", Outcome.CONFLICT),
+        ("5 mg＊s", "5 mg", Outcome.CONFLICT),
+        ("5 mg∙s", "5 mg", Outcome.CONFLICT),
+        ("5 mg・s", "5 mg", Outcome.CONFLICT),
+        ("5 mg x s", "5 mg", Outcome.CONFLICT),
+    ],
+)
+def test_all_product_operator_spellings_carry_the_same_dimension(evidence, claim, expected):
+    assert outcome(evidence, claim) is expected
+
+
+@pytest.mark.parametrize("text", ["5 mg·(s)", "5 mg/(kg·d)", "5 mg/", "5 mg（秒）"])
+def test_unparseable_unit_tails_fail_closed_instead_of_truncating(text):
+    mentions = parse_mentions(text)
+    assert len(mentions) == 1
+    unit = mentions[0].quantity.unit
+    assert unit is not None and unit.known is False
+    assert mentions[0].end == len(text)
+    assert outcome(text, "5 mg") is Outcome.INSUFFICIENT
+
+
+def test_cjk_compound_units_keep_the_longest_meaning():
+    assert outcome("7个小时", "7小时") is Outcome.EQUIVALENT
+    assert outcome("7个小时", "7个") is Outcome.CONFLICT
+    assert outcome("7个星期", "7周") is Outcome.EQUIVALENT
+    assert outcome("4个亚基", "4个亚基") is Outcome.EQUIVALENT
+    for text in ("7周岁", "7个月"):
+        unit = parse_mentions(text)[0].quantity.unit
+        assert unit is not None and unit.known is False
+    assert outcome("7周岁", "7周") is Outcome.INSUFFICIENT
+    assert outcome("7个月", "7个") is Outcome.INSUFFICIENT
+
+
+def test_identifier_digits_are_never_extracted_as_numeric_mentions():
+    assert parse_mentions("CD4+") == ()
+    assert parse_mentions("IL-6") == ()
+    mentions = parse_mentions("SpO2 98%。")
+    assert [(m.text, m.quantity.unit.symbol) for m in mentions] == [("98%", "%")]
+    # A bare number after a whitespace separator is still a mention.
+    assert [m.text for m in parse_mentions("CD4+ 4个")] == ["4个"]
+    for claim, evidence in (
+        ("A 为 4。", "A 为 CD4+。"),
+        ("A 为 -6。", "A 为 IL-6。"),
+        ("A 为 2。", "A 为 SpO2 98%。"),
+    ):
+        check = check_claim_text(claim, [evidence], subjects=("A",))
+        assert check.outcome is not Outcome.EQUIVALENT
+        assert check.mismatches
+    assert (
+        check_claim_text("A 为 98%。", ["A 为 SpO2 98%。"], subjects=("A",)).outcome
+        is Outcome.EQUIVALENT
+    )
+    # Unit ranges must not be filtered out as identifiers (5mg-7mg).
+    assert (
+        check_claim_text("A 为 7mg。", ["A 为 5mg-7mg。"], subjects=("A",)).outcome
+        is Outcome.EQUIVALENT
+    )

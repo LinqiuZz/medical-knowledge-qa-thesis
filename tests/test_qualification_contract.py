@@ -865,3 +865,56 @@ def test_superscript_powers_and_product_units_agree_in_both_checks(
     }
     result = sr.aggregate([part], citation_budget=4)
     assert result["status"] == ("answered" if expected_eligible else "insufficient")
+
+
+@pytest.mark.parametrize(
+    "summary,predicate,value,expected_reason,expected_eligible",
+    [
+        ("甲酶有[5,7]mg。", "有", "6mg", "supported", True),
+        ("甲酶有[5,7]mg。", "有", "7mg", "supported", True),
+        ("甲酶有[5,7]mg。", "有", "8mg", "value_conflict", False),
+        ("甲酶有 [5, 7] mg。", "有", "6mg", "supported", True),
+        ("甲酶有[5，7]mg。", "有", "6mg", "supported", True),
+        ("甲酶有[5,7)mg。", "有", "5mg", "supported", True),
+        ("甲酶有[5,7)mg。", "有", "7mg", "value_conflict", False),
+        ("甲酶有(5,7]mg。", "有", "5mg", "value_conflict", False),
+        ("甲酶的阈值为[5,7]mg。", "为", "6mg", "supported", True),
+        ("甲酶的阈值为 [5,7]mg。", "阈值为", "6mg", "supported", True),
+    ],
+)
+def test_bracket_intervals_are_bound_in_qualification(
+    summary, predicate, value, expected_reason, expected_eligible
+):
+    verdict, _ = reason_of(
+        summary, Constraint(predicate=predicate, value=value)
+    )
+    assert verdict.reason == expected_reason
+    assert verdict.eligible is expected_eligible
+    assert verdict.hard is (not expected_eligible)
+    assert verdict.reviewable is False
+
+
+@pytest.mark.parametrize(
+    "summary,constraint,expected_reason,expected_eligible",
+    [
+        ("甲酶有5 mg×s。", Constraint(predicate="有", value="5mg"), "value_conflict", False),
+        ("甲酶有5 mg＊s。", Constraint(predicate="有", value="5mg"), "value_conflict", False),
+        ("甲酶有5 mg∙s。", Constraint(predicate="有", value="5mg"), "value_conflict", False),
+        ("甲酶有5 mg・s。", Constraint(predicate="有", value="5mg"), "value_conflict", False),
+        ("甲酶有5 mg·(s)。", Constraint(predicate="有", value="5mg"), "value_insufficient", False),
+        ("甲酶有5 mg×s。", Constraint(predicate="有", value="5mg*s"), "supported", True),
+        ("甲酶有CD4+。", Constraint(predicate="有", value="4"), "value_insufficient", False),
+        ("甲酶有IL-6。", Constraint(predicate="有", value="-6"), "value_insufficient", False),
+        ("甲酶有SpO2 98%。", Constraint(predicate="有", value="2"), "value_conflict", False),
+        ("甲酶有SpO2 98%。", Constraint(predicate="有", value="98%"), "supported", True),
+        ("甲酶有7个小时。", Constraint(predicate="有", value="7小时"), "supported", True),
+        ("甲酶有7周岁。", Constraint(predicate="有", value="7周"), "value_insufficient", False),
+    ],
+)
+def test_product_identifiers_and_cjk_units_are_shared_in_qualification(
+    summary, constraint, expected_reason, expected_eligible
+):
+    verdict, _ = reason_of(summary, constraint)
+    assert verdict.reason == expected_reason
+    assert verdict.eligible is expected_eligible
+    assert verdict.hard is (not expected_eligible)
