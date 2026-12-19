@@ -25,6 +25,7 @@ from . import (
     references,
     semantic,
     store,
+    usage_governance,
 )
 from .compound import RELATION, context_for, needs_previous, split_question
 from .decision import boundary
@@ -174,7 +175,8 @@ def plan(s: State, runtime: Runtime[Services]):
           and q.decision == "jev" and experiment.get() is None):
         from .semantic_planning import review
 
-        _, log = review(q, units, plans, catalogue, ambiguous_units)
+        with usage_governance.category_scope("shadow"):
+            _, log = review(q, units, plans, catalogue, ambiguous_units)
         audit = {k: log[k] for k in ("version", "status", "reason", "calls", "elapsed_ms")}
     contract_shadow = None
     if os.getenv("HEARTQA_PLAN_CONTRACT") == "shadow":
@@ -786,7 +788,8 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
         and q.decision == "jev"
         and experiment.get() is None
     ):
-        audit = semantic.review(q, result)
+        with usage_governance.category_scope("shadow"):
+            audit = semantic.review(q, result)
         result["trace"]["semantic_evidence"] = audit
         result["trace"].setdefault("retrieval_api_calls", {})["jev_evidence"] = audit["calls"]
     if audit := state.get("planning_audit"):
