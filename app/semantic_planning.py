@@ -7,8 +7,6 @@ from time import perf_counter
 import httpx
 from fastapi import HTTPException
 
-from .model_budget import ModelCallStopped
-
 from . import decision, entity_roles, store, terms
 
 MODEL = "AutoTrust-JEV-27B-v1.1"
@@ -198,6 +196,8 @@ def validate(proposal, units, plans, vocabulary, ambiguous):
 
 
 def review(q, units, plans, catalogue, ambiguous, *, client=None):
+    from .model_budget import ModelCallStopped
+
     started = perf_counter()
     log = {"version": "E2.1", "status": "skipped", "reason": "out_of_scope", "calls": 0}
     try:

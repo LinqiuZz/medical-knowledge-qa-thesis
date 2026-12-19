@@ -6,8 +6,8 @@ from time import perf_counter
 
 import httpx
 
-from . import gateway, router
 from .model_budget import ModelCallStopped
+from . import gateway, router
 from .terms import active_text, norm
 
 DEFAULT_JEV_URL = "https://api.moark.com/v1/systemone"
