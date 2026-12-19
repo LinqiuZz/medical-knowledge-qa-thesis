@@ -196,6 +196,8 @@ def validate(proposal, units, plans, vocabulary, ambiguous):
 
 
 def review(q, units, plans, catalogue, ambiguous, *, client=None):
+    from .model_budget import ModelCallStopped
+
     started = perf_counter()
     log = {"version": "E2.1", "status": "skipped", "reason": "out_of_scope", "calls": 0}
     try:
@@ -237,7 +239,7 @@ def review(q, units, plans, catalogue, ambiguous, *, client=None):
             reason="ok",
         )
         return updated, log
-    except (HTTPException, httpx.PoolTimeout):
+    except (HTTPException, httpx.PoolTimeout, ModelCallStopped):
         log.update(reason="budget", calls=0)
     except (TimeoutError, httpx.TimeoutException):
         log.update(reason="timeout")

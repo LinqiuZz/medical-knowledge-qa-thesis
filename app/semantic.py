@@ -5,6 +5,8 @@ from time import perf_counter
 import httpx
 from fastapi import HTTPException
 
+from .model_budget import ModelCallStopped
+
 from . import decision, store
 
 MIN_CONFIDENCE = 0.80
@@ -134,7 +136,7 @@ def review(q, result, *, client=None):
     log = {"schema": 1, "status": "skipped", "action": "keep", "calls": 0}
     try:
         _judge(q, result, client, log)
-    except (HTTPException, httpx.PoolTimeout):
+    except (HTTPException, httpx.PoolTimeout, ModelCallStopped):
         log.update(status="budget", calls=0)
     except httpx.HTTPError:
         log.update(status="unavailable")
