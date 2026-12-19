@@ -36,17 +36,6 @@ def _kind(catalogue, ident):
     return catalogue.get(ident, {}).get("kind")
 
 
-def _cards_for(previous, prior_cards, evidence, *, all_evidence=False):
-    cards = [card for card in prior_cards if card]
-    if all_evidence or not cards:
-        cards = [
-            card
-            for card in evidence.values()
-            if set(card["entities"]) & set(previous)
-        ]
-    return cards
-
-
 def _relations(cards):
     for card in cards:
         for relation in card["relations"]:
@@ -116,12 +105,11 @@ def _prefer_previous(text, previous, catalogue):
 
 def resolve(text, previous, prior_question, prior_cards, catalogue, evidence):
     previous = list(previous or [])
-    cards = _cards_for(previous, prior_cards, evidence)
-    all_cards = _cards_for(previous, prior_cards, evidence, all_evidence=True)
+    # The assembler can only bind earlier direct citations. Never borrow a
+    # matching relation from a card the prior answer did not cite.
+    cards = [card for card in prior_cards if card and card["id"] in evidence]
     if "所属的检查" in text:
         parents, sources = _check_parents(previous, cards, catalogue)
-        if not parents:
-            parents, sources = _check_parents(previous, all_cards, catalogue)
         if len(parents) == 1:
             return Resolution(parents.pop(), tuple(sorted(sources)))
         if parents:

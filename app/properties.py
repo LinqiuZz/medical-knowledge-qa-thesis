@@ -281,11 +281,18 @@ class DirectProperty:
             return False
         for sentence in re.split(r"[。;!?]", norm(card["summary"])):
             before, found, value = sentence.partition(norm(self.predicate))
-            if not found or _NEGATIVE.search(before + value):
+            if not found:
+                continue
+            # The exact subject and object checks below consume full aliases.
+            # A negative character within an alias is not a negated relation.
+            # Keep checking any subsequent clause for an explicit denial.
+            if _NEGATIVE.search(value.partition(",")[2]):
                 continue
             head = before.removesuffix("的")
             if head.endswith(")") and "(" in head:
-                head = head.rpartition("(")[0]
+                head, _, note = head.rpartition("(")
+                if _NEGATIVE.search(note):
+                    continue
             # Do not bind a different subject or pick up a value in a later clause.
             answer = value.removeprefix("为").removeprefix("是").lstrip(":")
             if head in self.subject_names and answer.partition(",")[0] in self.names:
