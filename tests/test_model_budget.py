@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import CancelledError, ThreadPoolExecutor
 from contextlib import contextmanager
 from types import SimpleNamespace
 
@@ -407,6 +407,50 @@ def test_connection_error_is_retry_safe_but_a_sent_call_without_receipt_halts():
         assert ledger.counts["retry"] == 1
         assert ledger.counts["success"] == 1
         assert ledger.counts["failure"] == 1
+
+
+def test_stage_cancellation_is_not_charged_as_an_attempt():
+    failure = classify_exception(CancelledError("stage cancelled"))
+    assert failure.reason == "stage_cancelled" and failure.action == "degrade"
+
+    ledger = Ledger(max_attempts=2, question="cancel-accounting")
+    body = payload(documents=("a",))
+    key = ledger.http_request_key(provider="qwen", payload=body)
+    admission = ledger.admit(key, provider="qwen", model=body["model"])
+    ledger.attempt_started(admission)
+    assert ledger.counts["attempts"] == 1
+    ledger.attempt_cancelled(admission)
+    snapshot = ledger.snapshot()
+    assert snapshot["counts"] == dict.fromkeys(model_budget.ACCOUNTS, 0)
+    assert snapshot["stop_counts"] == {"stage_cancelled": 1}
+    assert snapshot["reserved_attempts"] == 0
+    assert snapshot["remaining_attempts"] == 2
+    assert reconcile(snapshot) == snapshot["counts"]
+
+    # A cancelled retry keeps the earlier failed attempt and releases only
+    # the retry slot, so the receipt still reconciles.
+    admission = ledger.admit(key, provider="qwen", model=body["model"])
+    ledger.attempt_started(admission)
+    ledger.attempt_failed(
+        admission, httpx.ConnectError("offline", request=httpx.Request("POST", URL))
+    )
+    ledger.reserve_attempt(admission)
+    ledger.attempt_started(admission)
+    assert ledger.counts["attempts"] == 2 and ledger.counts["retry"] == 1
+    ledger.attempt_cancelled(admission)
+    snapshot = ledger.snapshot()
+    assert snapshot["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snapshot["stop_counts"] == {"stage_cancelled": 2}
+    assert snapshot["reserved_attempts"] == 0
+    assert snapshot["remaining_attempts"] == 1
+    assert reconcile(snapshot) == snapshot["counts"]
 
 
 def test_snapshot_contains_only_sanitized_fields_and_provider_usage():

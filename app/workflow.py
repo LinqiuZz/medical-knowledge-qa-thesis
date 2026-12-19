@@ -4,7 +4,7 @@ import os
 import re
 from dataclasses import dataclass
 from time import perf_counter
-from typing import TypedDict
+from typing import NamedTuple, TypedDict
 
 from fastapi import HTTPException
 from langgraph.graph import END, START, StateGraph
@@ -22,7 +22,6 @@ from . import (
     references,
     semantic,
     store,
-    subquestion_result,
 )
 from .compound import RELATION, context_for, split_question
 from .decision import boundary
@@ -344,18 +343,6 @@ def _prepare_unit(
 
 
 
-def prepare(s: State, runtime: Runtime[Services]):
-    return _prepare_unit(
-        s["question"],
-        s["units"],
-        s["catalogue"],
-        s["plans"],
-        s["planner"],
-        s["ambiguous_units"],
-        len(s["parts"]),
-        s["previous"],
-        s["parts"],
-    )
 
 def retrieve(s: State, runtime: Runtime[Services]):
     return {
@@ -404,78 +391,47 @@ def retry(s: State, runtime: Runtime[Services]):
     }
 
 
-def _write_contract(item, current, units, sub_id, context_sources, multiple):
-    """Write the #28 business contract for one settled subquestion result."""
-    role_plan = current._plan
-    contract = subquestion_result.ensure(item)
-    entities = [str(entity) for entity in contract.get("entities") or ()]
-    targets = [
-        str(entity) for entity in (role_plan.get("targets") or ())
-    ] or entities
-    contract["id"] = sub_id
-    contract["question"] = units[sub_id - 1]
-    contract["status"] = item.get("status")
-    contract["entities"] = entities
-    contract["target_entities"] = targets
-    contract["excluded_entities"] = [
-        str(mention.get("entity_id"))
-        for mention in role_plan.get("mentions") or ()
-        if isinstance(mention, dict)
-        and mention.get("role") == "excluded"
-        and mention.get("entity_id") is not None
-    ]
-    contract["reference"] = role_plan.get("reference")
-    contract["reference_failed"] = bool(role_plan.get("missing_context"))
-    if role_plan.get("depends_on") is not None:
-        depends = role_plan.get("depends_on")
-        if isinstance(depends, (list, tuple, set)):
-            contract["depends_on"] = [int(value) for value in depends]
-        else:
-            contract["depends_on"] = [int(depends)]
-    elif role_plan.get("antecedent") is not None:
-        contract["depends_on"] = [int(role_plan["antecedent"]) + 1]
-    if multiple:
-        contract["context_sources"] = [
-            str(pid) for pid in (context_sources or ())
-        ]
-    item["contract"] = contract
-    return contract
-
-
 def collect(s: State, runtime: Runtime[Services]):
-    item = s["result"]
-    sub_id = len(s.get("parts", [])) + 1
-    contract = _write_contract(
-        item,
-        s["current"],
-        s["units"],
-        sub_id,
-        s.get("context_sources"),
-        len(s["units"]) > 1,
+    settled = subquestion_execution.settle_result(
+        s["result"],
+        parts=s["parts"],
+        units=s["units"],
+        current=s["current"],
+        explicit=s["explicit"],
+        planner=s["planner"],
+        context_sources=s.get("context_sources"),
+        merge=len(s["units"]) > 1,
     )
-    subquestion_execution.attach_plan_trace(item, s["current"]._plan, s["planner"])
-    shadow_inputs = item.pop("_shadow_inputs", None)
-    if len(s["units"]) == 1:
+    if settled.part is None:
         return {
-            "response": item,
-            "qualification_shadows": [shadow_inputs],
+            "response": s["result"],
+            "qualification_shadows": [settled.shadow_inputs],
         }
-    previous, part = subquestion_execution.merge_part(
-        s["parts"],
-        s["units"],
-        s["current"],
-        s["explicit"],
-        item,
-        contract.get("context_sources"),
-    )
     return {
-        "previous": previous,
-        "parts": [*s["parts"], part],
+        "previous": settled.previous,
+        "parts": [*s["parts"], settled.part],
         "qualification_shadows": [
             *s.get("qualification_shadows", []),
-            shadow_inputs,
+            settled.shadow_inputs,
         ],
     }
+
+
+class PreparedUnit(NamedTuple):
+    """One prepared subquestion of an independent stage."""
+
+    index: int
+    item: dict
+    current: Question
+    initial: int | None
+
+
+class ParallelJob(NamedTuple):
+    """One unit dispatched to the shared parallel runner."""
+
+    position: int
+    index: int
+    current: Question
 
 
 def batch(s: State, runtime: Runtime[Services]):
@@ -486,6 +442,7 @@ def batch(s: State, runtime: Runtime[Services]):
     recall = runtime.context.recall
     reviewer = runtime.context.reviewer
     ledger = model_budget.current()
+    timeout = subquestion_execution.stage_timeout()
     parts, previous = [], []
     shadows = []
     for stage in stages:
@@ -494,7 +451,7 @@ def batch(s: State, runtime: Runtime[Services]):
             q.limit, used, len(units), stage
         )
         prepared = []
-        for position, index in enumerate(stage):
+        for index in stage:
             item = _prepare_unit(
                 q,
                 units,
@@ -511,42 +468,45 @@ def batch(s: State, runtime: Runtime[Services]):
             if not item["result"]:
                 initial = min(current.limit, initial_limit)
                 current = current.model_copy(update={"limit": initial})
-            prepared.append(
-                {"item": item, "current": current, "initial": initial}
-            )
+            prepared.append(PreparedUnit(index, item, current, initial))
         results = [
-            entry["item"]["result"] if entry["initial"] is None else None
+            entry.item["result"] if entry.initial is None else None
             for entry in prepared
         ]
         jobs = [
-            (position, stage[position], entry["current"], ledger)
+            ParallelJob(position, entry.index, entry.current)
             for position, entry in enumerate(prepared)
-            if entry["initial"] is not None
+            if entry.initial is not None
         ]
         if jobs:
-            values = subquestion_execution.run_parallel(
-                jobs,
-                lambda job: subquestion_execution.run_unit(
-                    job[2],
-                    job[1],
-                    recall=recall,
-                    reviewer=reviewer,
-                    compound=True,
-                    ledger=job[3],
-                ),
-            )
+            try:
+                values = subquestion_execution.run_parallel(
+                    jobs,
+                    lambda job: subquestion_execution.run_unit(
+                        job.current,
+                        job.index,
+                        recall=recall,
+                        reviewer=reviewer,
+                        compound=True,
+                        ledger=ledger,
+                    ),
+                    timeout=timeout,
+                )
+            except subquestion_execution.StageTimeout as exc:
+                # run_parallel has already cancelled and drained the stage.
+                raise HTTPException(504, "子问并行阶段超时，请重试。") from exc
             for job, value in zip(jobs, values):
-                results[job[0]] = value
+                results[job.position] = value
         remaining = available
         seen = set(used)
         for position, entry in enumerate(prepared):
-            item = entry["item"]
+            item = entry.item
             result = results[position]
-            if entry["initial"] is not None:
+            if entry.initial is not None:
                 allowed = subquestion_execution.settled_limit(
                     item["current"].limit, remaining, len(stage), position
                 )
-                if entry["initial"] != allowed:
+                if entry.initial != allowed:
                     current = item["current"].model_copy(update={"limit": allowed})
                     result = subquestion_execution.run_unit(
                         current,
@@ -561,30 +521,18 @@ def batch(s: State, runtime: Runtime[Services]):
             seen.update(new_ids)
             remaining -= len(new_ids)
         for position, entry in enumerate(prepared):
-            result = results[position]
-            item = entry["item"]
-            sub_id = len(parts) + 1
-            contract = _write_contract(
-                result,
-                item["current"],
-                units,
-                sub_id,
-                item.get("context_sources"),
-                len(units) > 1,
+            settled = subquestion_execution.settle_result(
+                results[position],
+                parts=parts,
+                units=units,
+                current=entry.item["current"],
+                explicit=entry.item["explicit"],
+                planner=s["planner"],
+                context_sources=entry.item.get("context_sources"),
             )
-            subquestion_execution.attach_plan_trace(
-                result, item["current"]._plan, s["planner"]
-            )
-            shadows.append(result.pop("_shadow_inputs", None))
-            previous, part = subquestion_execution.merge_part(
-                parts,
-                units,
-                item["current"],
-                item["explicit"],
-                result,
-                contract.get("context_sources"),
-            )
-            parts.append(part)
+            shadows.append(settled.shadow_inputs)
+            previous = settled.previous
+            parts.append(settled.part)
     response = qa.assemble(q, parts, s["start"])
     response["trace"]["parallel_stages"] = [
         [index + 1 for index in stage] for stage in stages

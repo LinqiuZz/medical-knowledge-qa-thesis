@@ -23,13 +23,64 @@ class Policy:
     retries: int = 0
 
 
+class StageCancel:
+    """Cooperative cancellation flag shared with one parallel stage.
+
+    ``set`` and ``sending`` are serialized by a lock: once ``set`` returns,
+    ``sending`` refuses every new transport call.  A call that entered
+    ``sending`` before ``set`` is already in flight; ``run_parallel`` drains
+    started workers before it returns.
+    """
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._event = threading.Event()
+
+    def set(self):
+        with self._lock:
+            self._event.set()
+
+    def is_set(self):
+        return self._event.is_set()
+
+    def wait(self, timeout=None):
+        return self._event.wait(timeout)
+
+    def check(self):
+        if self._event.is_set():
+            raise CancelledError("subquestion stage cancelled")
+
+    @contextmanager
+    def sending(self):
+        with self._lock:
+            if self._event.is_set():
+                raise CancelledError("subquestion stage cancelled")
+        yield
+
+
 stage_cancel = ContextVar("subquestion_stage_cancel", default=None)
 
 
 def check_stage():
     signal = stage_cancel.get()
-    if signal is not None and signal.is_set():
-        raise CancelledError("subquestion stage cancelled")
+    if signal is not None:
+        signal.check()
+
+
+@contextmanager
+def stage_sending():
+    """Atomically enter one transport call while a stage may cancel.
+
+    The check and the stage's ``set`` share a lock, so a call either commits
+    before the cancellation is published or refuses before the request is
+    sent.  It never holds the lock across the network call itself.
+    """
+    signal = stage_cancel.get()
+    if signal is None:
+        yield
+        return
+    with signal.sending():
+        yield
 
 
 POLICIES = {
@@ -245,6 +296,7 @@ def post(provider, url, *, client=None, timeout=None, **options):
                     )
 
             started = False
+            committed = False
             recorded = False
             try:
                 with transport.attempt(
@@ -252,7 +304,9 @@ def post(provider, url, *, client=None, timeout=None, **options):
                 ) as usage:
                     ledger.attempt_started(admission)
                     started = True
-                    response = (client or httpx).post(url, **options)
+                    with stage_sending():
+                        committed = True
+                        response = (client or httpx).post(url, **options)
                     response.raise_for_status()
                     body = response.json()
                     if isinstance(body, dict) and isinstance(body.get("usage"), dict):
@@ -263,11 +317,16 @@ def post(provider, url, *, client=None, timeout=None, **options):
             except BaseException as exc:
                 if not started:
                     ledger.abandon(admission, reason=_abandon_reason(exc))
+                elif not committed:
+                    ledger.attempt_cancelled(
+                        admission, reason=_abandon_reason(exc)
+                    )
                 elif not recorded:
                     ledger.attempt_failed(admission, exc)
                 raise
     with transport.attempt(provider, retry=_index_retry.get()) as usage:
-        response = (client or httpx).post(url, **options)
+        with stage_sending():
+            response = (client or httpx).post(url, **options)
         response.raise_for_status()
         body = response.json()
         if isinstance(body, dict) and isinstance(body.get("usage"), dict):
@@ -287,6 +346,7 @@ def stream(provider, url, decode, **options):
         try:
             with (
                 transport.attempt(provider, retry=attempt > 0) as usage,
+                stage_sending(),
                 httpx.stream("POST", url, **options) as response,
             ):
                 response.raise_for_status()
@@ -324,6 +384,7 @@ def _stream_with_ledger(ledger, provider, url, decode, options):
             if attempt > 0:
                 ledger.reserve_attempt(admission)
             begun = False
+            committed = False
             emitted = False
             recorded = False
 
@@ -338,12 +399,14 @@ def _stream_with_ledger(ledger, provider, url, decode, options):
                 ) as usage:
                     ledger.attempt_started(admission)
                     begun = True
-                    with httpx.stream("POST", url, **options) as response:
-                        response.raise_for_status()
-                        for token in decode(response, usage):
-                            collected.append(token)
-                            emitted = True
-                            yield token
+                    with stage_sending():
+                        committed = True
+                        with httpx.stream("POST", url, **options) as response:
+                            response.raise_for_status()
+                            for token in decode(response, usage):
+                                collected.append(token)
+                                emitted = True
+                                yield token
                 ledger.attempt_succeeded(admission, collected, usage)
                 recorded = True
                 return
@@ -370,6 +433,10 @@ def _stream_with_ledger(ledger, provider, url, decode, options):
             except BaseException as exc:
                 if not begun:
                     ledger.abandon(admission, reason=_abandon_reason(exc))
+                elif not committed:
+                    ledger.attempt_cancelled(
+                        admission, reason=_abandon_reason(exc)
+                    )
                 elif not recorded:
                     ledger.attempt_failed(admission, exc)
                 raise
