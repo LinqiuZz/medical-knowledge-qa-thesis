@@ -1,10 +1,10 @@
 # 结构化数值语义与统一比较器（Issue #47）
 
-- 状态：实现、测试与文档完成，提交为独立 Draft PR（stacked on PR #31）。
+- 状态：Round 32 的实现、测试与文档已完成，提交为独立 Draft PR（stacked on PR #31）；Round 2 复审后于本地 `r3-fix-61` 完成 Round 33 修复（S-P2-1..4 与 #31 否定作用域移植，未 push）。
 - 基线：原 Issue 开发起点为 PR #31 head `7a659a602a5968b0534a26fe94b8c8cba1f9087a`；PR #31 随后前进到
-  `3a78904bcecec7f4f791e10a2e7d576f371261d0`（分支 `codex/architecture-upgrade-20261218-round10`），
-  本提交已重定基到 `3a78904` 并重跑全部测试。
-- 分支：`codex/47-structured-numeric-semantics`。
+  `3a78904bcecec7f4f791e10a2e7d576f371261d0` 后已重定基并重跑全部测试。Round 2 复审 head 为 PR #61 的
+  `3c31e30afd715d20d6bc5fbbf748255ded8bceba`；Round 33 本地修复基于该提交。
+- 分支：原开发分支 `codex/47-structured-numeric-semantics`；本轮本地修复分支 `r3-fix-61`（worktree `runtime/wt-r2/pr-61`）。
 - 关联：[#47](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/47)、#8、#11、#31。
 - 评测纪律：所有新增样例均为公开合成字符串或既有离线测试；未修改冻结题集、金标、评分器、benchmark 夹具或其摘要；未调用真实模型。
 
@@ -96,8 +96,10 @@
 
 复合单位由 `/` 与 `*` 组合通用构造（如 `mg/mL`、`mmol/L`、`mm/s`、`IU/L`、`mg/kg`、`mL/min`、`mg/kg/d`、`mV·s`、`mg·h/L`），
 并要求各原子均在白名单；`mg/100mL`、`mg*xyz` 这类白名单无法精确表达的单位保持 `known=False`，判 `INSUFFICIENT`。
-`·`/`•`/`⋅`/`*` 保留乘法量纲，`/`/`／` 保留除法量纲（因此 `mV·s` 与 `mV/s` 判量纲冲突）。
-未知后缀（`xyz`、`7mg/100mL`、`7cmH2O`）不会退化为裸数字。
+`×`/`＊`/`∙`/`・`/`·`/`•`/`⋅`/`*` 与空白分隔的 `x/X` 保留乘法量纲，`/`/`／` 保留除法量纲（因此 `mV·s` 与 `mV/s` 判量纲冲突；`5 mg×s`、`5 mg x s` 与 `5 mg*s` 等价）。
+未知后缀（`xyz`、`7mg/100mL`、`7cmH2O`）不会退化为裸数字；无法解析的括号/残尾（`5 mg·(s)`、`5 mg/(kg·d)`、`5 mg/`、`5 mg（秒）`、`5 mg x`）消费到组尾并标 unknown unit（fail-closed），不再静默截断为 `5mg`。
+
+- CJK 复合单位：`7个小时`/`7个钟头` 归 `h`（与 `7小时`/`7h` 等价），`7个星期`/`7个礼拜` 归 `周`；`7周岁`、`7个月` 在短原子之前作为 unknown compound 匹配（不取 `7周`/`7个` 的短命中），保持 `unknown_unit` insufficient。`4个亚基` 仍为 count。
 
 - 上标单位幂：白名单中的非仿射原子后接上标指数（如 `mm²`、`m²`、`cm²`，指数 1–4）由 `lookup_unit`
   通用生成 `dimension^N` 与 `factor^N`；`5mm²-7mm²` 与 `7mm²` 走同一区间/量纲比较，`m²` 与 `mm²` 可换算。
@@ -111,7 +113,7 @@
   - 同一子句内 `A 的剂量为7mg和10mg` 继承 `A/剂量`；
   - 连接词 `和/与/及/或/、` 命中的并列结构不猜测：`A 和 B 分别为 7mg 和 10mg` 的数值 mention 均标
     `subject_ambiguous=True`，`attribute_ambiguous` 同理；
-  - 仅标点/空白/数字的上下文不会成为主体；带数字的实体名（`CD4+`、`IL-6`、`2型糖尿病`）不当作纯数值表达式；
+  - 仅标点/空白/数字的上下文不会成为主体；带数字的实体名（`CD4+`、`IL-6`、`2型糖尿病`）不当作纯数值表达式——Round 33 在 `parse_mentions` 用 `_filter_identifier_tokens` 过滤紧邻 ASCII 字母/下划线的数字（`CD4+`、`IL-6`、`SpO2`、`HbA1c`、`p53`、`25-OH-VD` 等），`SpO2 98%` 只保留 `98%`，但保留 `5mg-7mg` 的单位后区间带符号界与 `CD4+ 4个` 的空格后裸数；
     `第` 等序数助词与 `测得` 等测量动词不误当主体，`第1次测得-0.5mV` 中的 `-0.5mV` 继承前面的 `甲酶`。
 - `check_claim_text(claim_text, evidence_texts, subjects=...)`：逐条声称中的数值 mention 与证据 mentions 比较：
   - 声称带主体/属性时，优先限制到相同主体/属性的证据；`A 为 10mg` 不会被证据 `B 为 10mg` 救回；
@@ -179,34 +181,35 @@
 
 ## 8. 测试与验证
 
-新增 `tests/test_numeric_semantics.py`（129 条）：单位/量纲真值表、区间与开闭边界、比较符前缀/后缀、
+Round 32 初版新增 `tests/test_numeric_semantics.py`（129 条）：单位/量纲真值表、区间与开闭边界、比较符前缀/后缀、
 全角与大写单位、复合单位、Decimal 精确换算、主体/属性绑定、claim 检查；以及标准库 `random.Random(20261219)`
 驱动的属性测试（不依赖 hypothesis）：同量纲换算等价不变性、异量纲必冲突、自反/对称性、负数/全角/千分位规范化、
 区间包含与负数区间、比较符开闭边界、未知单位恒不足。
 
-`tests/test_qualification_contract.py` 共 147 条：本 PR 新增 16 条（结构化真值表 15 条 + `value_insufficient` hard 边界 1 条）；
-重定基带入 PR #31 的 42 条单位/符号区间与上标行，并按 #47 契约更新其中旧“纯数字集合”期望。
-`tests/test_subquestion_review.py` 共 163 条：本 PR 新增 18 条（结构化 review 真值表 13 条
-+ `numeric_insufficient` flag select 保护 1 条 + 跨主体/多属性/歧义 3 条 + 既有 hard-limit 参数化 1 行）；
-重定基带入 PR #31 的 31 条（含严格布尔参数校验）并同步迁移旧数值期望。
-`tests/test_numeric.py` 的 105 条为 PR #31 新增（重定基后一并运行）；`tests/test_qualification_replay.py` 因 #31 增加 2 条而为 19 条。
+Round 32 初版计数：`tests/test_qualification_contract.py` 147 条（本 PR 新增 16 条；重定基带入 PR #31 的 42 条单位/符号区间与上标行）；
+`tests/test_subquestion_review.py` 163 条（本 PR 新增 18 条；#31 带入 31 条）；`tests/test_numeric.py` 105 条（#31 新增）；
+`tests/test_qualification_replay.py` 19 条。Round 2 复审 head `3c31e30` 实测：`test_numeric_semantics.py` 154、
+`test_qualification_contract.py` 168、`test_subquestion_review.py` 163、`test_numeric.py` 105；全量 1591 passed, 25 skipped（429.60s）。
 
-验证命令（在 `E:/毕设/runtime/worktrees/fix-47`，Python 3.12.7）：
+Round 33 本地修复后当前：`test_numeric_semantics.py` **171**（+17：乘积符号/失败残尾、CJK 复合单位、标识符数字与区间带符号界）；
+`test_qualification_contract.py` **190**（+22：方括号区间 10 行 + 乘积/标识符/CJK 12 行）；`test_subquestion_review.py` **174**（+11）；
+`test_qualification_negation_scope.py` **5**（#31 `add17ef` 移植）；`test_numeric.py` **105**；`test_qualification_replay.py` 19。
+18 个架构升级测试文件合计 **1099** 条（全仓库 `--collect-only -q` 为 **1671** 条）。
+
+验证命令（在 PR #61 本地 worktree `runtime/wt-r2/pr-61`、分支 `r3-fix-61`，Windows，Python 3.12.7；`.venv` 在仓库根）：
 
 ```powershell
-E:/毕设/.venv/Scripts/python.exe -m pytest -q tests/test_numeric.py tests/test_numeric_semantics.py `
-  tests/test_qualification_contract.py tests/test_subquestion_review.py `
-  tests/test_qualification_replay.py tests/test_qualification_adapter.py `
-  tests/test_subquestion_review_integration.py tests/test_parallel_context.py --tb=short
-# 614 passed
+.venv/Scripts/python.exe -m pytest -q tests/test_numeric.py tests/test_numeric_semantics.py `
+  tests/test_qualification_contract.py tests/test_qualification_negation_scope.py tests/test_subquestion_review.py --tb=short
+# 645 passed in 0.60s
 
-E:/毕设/.venv/Scripts/python.exe -m pytest -q -rs --tb=short
-# 1544 passed, 25 skipped in 93.55s (0:01:33)
+.venv/Scripts/python.exe -m pytest -q -rs --tb=short
+# 1671 tests collected；1646 passed, 25 skipped in 220.83s
 ```
 
-重定基前同工作树 `7a659a6` 的基线为 1190 passed / 25 skipped（119.27s）。PR #31 的 `3a78904` 另带入 191 条测试；
-与本 PR 的 163 条新增合计后，重定基后的全量结果为 1544 passed / 25 skipped（93.55s）。`-rs` 的 skip 原因与基线同类：
-本机 Neo4j/私有输入/onnx 等条件项，未计为通过。
+Round 32 当轮（重定基后，历史记录）相关 8 文件 **614 passed**（1.99s）；全量 **1544 passed, 25 skipped in 93.55s（0:01:33）**。
+重定基前同工作树 `7a659a6` 的基线为 1190 passed / 25 skipped（119.27s）；PR #31 的 `3a78904` 带入 191 条测试，与 Round 32 初版 163 条新增合计为 1544。
+Round 33 全量 1671 collected / 1646 passed / 25 skipped（220.83s）；skip 原因与基线同类：Neo4j 21、onnx 1、本地 E2.1-R2 1、冻结 v3/本地库 2，未计为通过。本轮只在本地 worktree 验证，未 push。
 
 ## 9. 回退、依赖与局限
 
@@ -218,13 +221,14 @@ E:/毕设/.venv/Scripts/python.exe -m pytest -q -rs --tb=short
   `4×10^9/L` 等 `^` 写法仍依赖旧词法兼容。
 - 绑定基于词面线索与 target/required 实体词表，不是通用指代解析；并列、多属性、多主体不能唯一定位时保守降级；
   该保守性会降低 recall，符合数值安全优先。
-- 本提交基于 PR #31 当前 head `3a78904` 栈式开发（原开发起点 `7a659a6`；#31 前进后已重定基并重跑全量测试），
-  不改 PR #31 分支、不改 main、不修改冻结题集/金标/夹具摘要；待 #31 合入后需由维护者将本 PR 重定基到最新 main 再评审。
+- Round 32 基于 PR #31 `3a78904` 栈式开发（原起点 `7a659a6`）；Round 2 复审 head `3c31e30`，Round 33 本地修复基于该提交并已移植 #31 `add17ef` 的否定作用域线索；最终合并预演基于 #31 最新 head `e11a0ec`（见 Round 33 报告）。
+  不改 PR #31 分支、不改 main、不修改冻结题集/金标/夹具摘要；待 #31 合入后由维护者最终重放并解决文档合并。
+- Round 33 未修 S-P3：全角括号区间 `（5，7）mg` 仍不进 bracket parser（ASCII 括号内全角逗号 `[5，7]` 已支持）、全角 `％` 未统一为 `%`、`5 (mg)` 仍不识别括号单位、悬挂上标 `10⁻` 仍被当 10；`4×10^9/L` 等 `^` 旧路径未改。
 
 ## 10. 相关文件
 
 - `app/numeric_semantics.py`（新增，共享实现）
 - `app/numeric.py`（1:1 全角翻译扩展）
 - `app/qualification.py`、`app/subquestion_review.py`（集成）
-- `tests/test_numeric_semantics.py`（新增）、`tests/test_qualification_contract.py`、`tests/test_subquestion_review.py`
+- `tests/test_numeric_semantics.py`（新增）、`tests/test_qualification_contract.py`、`tests/test_subquestion_review.py`、`tests/test_qualification_negation_scope.py`（#31 移植）
 - `docs/NUMERIC-SEMANTICS-20261218.md`（本文）、`docs/HANDOFF.md`、`docs/ARCHITECTURE-UPGRADE-PROGRESS-20261218.md`
