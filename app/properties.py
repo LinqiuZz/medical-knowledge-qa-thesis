@@ -8,7 +8,9 @@ from .terms import norm
 
 # Interrogative syntax is independent of the subject and of the corpus.
 _SLOT = re.compile(
-    r"什么时候|什么样的|什么|哪些|哪儿|哪里|何处|怎样|(?P<quantity>几[个种项条类])|哪一侧|哪(?:[一几][个种项条类]|(?P<count>[两二三四234])?[种项个条类]?)"
+    r"什么时候|什么样的|什么|哪些|哪儿|哪里|何处|怎样"
+    r"|(?P<quantity>几[个种项条类次]|多少次)"
+    r"|哪一侧|哪(?:[一几][个种项条类]|(?P<count>[两二三四234])?[种项个条类]?)"
 )
 _COORD = re.compile(r"、|(?<!参)与|或|和|及|左右|乘")
 _NEGATIVE = re.compile(r"不(?!同|适|足)|无法|并非|无需|未|禁止")
@@ -449,7 +451,7 @@ def property_filter(question, wanted, catalogue, *, context=()):
             setting_id,
             catalogue,
             modifier,
-            (slot["quantity"] or "")[1:],
+            (slot["quantity"] or "")[-1:],
             qualifier,
         )
     return None

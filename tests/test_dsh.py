@@ -422,8 +422,7 @@ def test_holdout_review_coverage_skips_no_candidate_gaps(client, monkeypatch):
         for row in rows
         if any(part["decision"] == "skipped" for part in row["parts"])
     }
-    # After syncing main, HG3 is also a no-candidate gap (unsupported_aspect).
-    assert skipped == {"HG1", "HG2", "HG3", "HG5", "HM1", "HM2", "HM3"}
+    assert skipped == {"HG1", "HG2", "HG3", "HG4", "HG5", "HM1", "HM2", "HM3"}
     assert all(
         part["review_skipped"] == "no_candidates"
         for row in rows
@@ -431,8 +430,8 @@ def test_holdout_review_coverage_skips_no_candidate_gaps(client, monkeypatch):
         if part["decision"] == "skipped"
     )
     scores = summarize(rows)
-    assert scores["review_skipped"] == 7
-    assert scores["gap_reviewed"] == 1 and scores["gap_unreviewed"] == 7
+    assert scores["review_skipped"] == 8
+    assert scores["gap_reviewed"] == 0 and scores["gap_unreviewed"] == 8
     bad = copy.deepcopy(rows)
     for row in bad:
         for part in row["parts"]:
@@ -861,8 +860,8 @@ def test_scope_eligibility_tracks_active_published_revision(client):
     assert not after["claims"] and not after["citations"]
 
 
-def test_offline_baseline_is_reproducible(tmp_path, monkeypatch):
-    output = tmp_path / "baseline.json"
+def test_offline_holdout_retest_preserves_suite_and_denominators(tmp_path, monkeypatch):
+    output = tmp_path / "retest.json"
     monkeypatch.setattr(
         sys,
         "argv",
@@ -886,7 +885,7 @@ def test_offline_baseline_is_reproducible(tmp_path, monkeypatch):
     assert data["scores"]["answerable"] == 15
     assert data["scores"]["answerable_answered"] == 15
     assert data["scores"]["gap_subquestions"] == 8
-    assert data["scores"]["gap_misanswered"] == 1
+    assert data["scores"]["gap_misanswered"] == 0
     assert data["scores"]["unscored_gaps"] == 0
     assert data["scores"]["review_skipped"] == 0
     assert data["scores"]["gap_reviewed"] == 0
