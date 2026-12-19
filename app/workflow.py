@@ -374,6 +374,8 @@ def _needs_retry(question, result):
     trace = result["trace"]
     choice = trace["decision"]
     jev = choice.get("provider") == "jev"
+    if choice.get("backup") == "sag" and not trace.get("entities"):
+        return False
     return (
         question.mode == "auto"
         and result["status"] == "insufficient"
@@ -397,9 +399,10 @@ def _retry_result(current, original, compound, recall, reviewer, index):
     decision = original["trace"]["decision"]
     jev = decision["provider"] == "jev"
     other = decision["backup"] if jev else ("sag" if first == "rag" else "rag")
-    second = current.model_copy(
-        update={"mode": other, "decision": "jev" if jev else "local"}
-    )
+    update = {"mode": other, "decision": "jev" if jev else "local"}
+    if jev and current.semantic is None:
+        update["semantic"] = current.mode in {"auto", "hybrid"} and current.decision == "jev"
+    second = current.model_copy(update=update)
     try:
         with _bind_subquestion(current, index):
             candidate = qa._answer_one(

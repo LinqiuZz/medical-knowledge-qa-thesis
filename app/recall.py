@@ -346,7 +346,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
                 if q.relation_lookup is None
                 else q.relation_lookup,
             )
-    if mode in {"fusion", "hybrid", "sag2"}:
+    if mode in {"sag", "fusion", "hybrid", "sag2"}:
         ranking = {pid: i for i, pid in enumerate(candidates)}
     paths = {r["id"]: r["paths"] for r in graphrows}
     if not trial:
