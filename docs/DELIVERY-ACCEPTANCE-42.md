@@ -55,7 +55,7 @@
 
 ## 3. 核心文档口径对齐核查（端口、版本、语料统计与可选服务）
 
-核查 `origin/main`（`80c3faf`）中 `README.md`、`START_HERE.md`、`docs/ARCHITECTURE.md`、`docs/HANDOFF.md`、`benchmarks/README.md` 与实际运行时 `/health` 返回值，识别出以下已对齐项与**现存文档漂移（待最终集成合入时或对应维护者同步）**：
+核查 `origin/main`（`80c3faf`）中 `README.md`、`START_HERE.md`、`docs/ARCHITECTURE.md`、`docs/HANDOFF.md`、`benchmarks/README.md` 与实际运行时 `/health` 返回值，下表保留原基线核查结果。本分支已对齐默认种子、语料统计和 evaluate.py 运行前提。静态审计遇到断链、外部 CDN 或交付目录违规时返回非零。目录检查仅识别常见风险，交付仍需密钥扫描和人工隐私复核。
 
 | 核对维度 | 运行时真实值（`80c3faf` 实测） | `README.md` / `START_HERE.md` | `docs/ARCHITECTURE.md` | `docs/HANDOFF.md` | `benchmarks/README.md` | 核对结论 |
 |---|---|---|---|---|---|---|

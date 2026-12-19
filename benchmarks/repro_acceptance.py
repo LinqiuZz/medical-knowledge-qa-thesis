@@ -199,8 +199,31 @@ def check_powershell_compatibility(root: Path) -> dict[str, Any]:
 
 
 def check_delivery_hygiene(root: Path) -> dict[str, Any]:
-    """Verify no secrets, private runtime artifacts, or personal config exist in export."""
-    present_forbidden = [name for name in FORBIDDEN_DELIVERY_FILES if (root / name).exists()]
+    """Check common export hazards. Keep full secret scanning as a separate gate."""
+    present_forbidden = []
+    sensitive = re.compile(
+        rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|"
+        rb"(?i:(?:api_key|access_token|password)\s*[:=]\s*['\"]?(?:sk-|ghp_|github_pat_)[\w-]{16,})"
+    )
+    for base, directories, files in os.walk(root):
+        for name in directories[:]:
+            if name in {".git", "__pycache__", "node_modules", ".pytest_cache"}:
+                directories.remove(name)
+            elif name.lower() in {"private", "sealed", ".venv", "venv", "runtime"}:
+                directories.remove(name)
+                present_forbidden.append((Path(base) / name).relative_to(root).as_posix())
+        for name in files:
+            path = Path(base) / name
+            lower = name.lower()
+            if (path.is_symlink() or lower in FORBIDDEN_DELIVERY_FILES
+                    or re.search(r"\.(?:sqlite\d*|db)(?:-(?:wal|shm|journal))?$", lower)
+                    or re.search(r"(?:^|[-_.])gold(?:[-_.]labels?)?\.(?:jsonl?|csv|enc|key)(?:\.enc)?$", lower)):
+                present_forbidden.append(path.relative_to(root).as_posix())
+            elif path.suffix.lower() in {".py", ".json", ".jsonl", ".txt", ".yaml", ".yml", ".ps1", ".env", ".toml", ".ini", ".js"}:
+                with path.open("rb") as source:
+                    if any(sensitive.search(line) for line in source):
+                        present_forbidden.append(path.relative_to(root).as_posix())
+    present_forbidden.sort()
     runtime_present = (root / "runtime").exists()
     venv_present = (root / ".venv").exists()
     return {
@@ -763,6 +786,11 @@ def verify_live_offline(
                 and qa_cli.get("status") == "clinical"
                 and len(qa_cli.get("citations") or []) == 0
                 and qa_tr_code == 200
+                and qa_tr.get("status") == "answered"
+                and qa_tr.get("trace", {}).get("decision", {}).get("provider") == "trained"
+                and qa_tr.get("trace", {}).get("selected") == "rag"
+                and fu_code == 200
+                and fu_status == "clarify"
                 and cmp_code == 503
                 and st_code == 200
                 and has_sse_result
@@ -778,6 +806,8 @@ def verify_live_offline(
             "urgent_status": qa_urg.get("status"),
             "clinical_status": qa_cli.get("status"),
             "trained_router_status": qa_tr.get("status"),
+            "trained_provider": qa_tr.get("trace", {}).get("decision", {}).get("provider"),
+            "trained_route": qa_tr.get("trace", {}).get("selected"),
             "compare_without_neo4j_status": cmp_code,
             "stream_status": st_code,
             "stream_sse_ok": has_sse_result,
@@ -1005,6 +1035,12 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(rendered)
 
+    if args.command == "audit" and (
+        not payload["browser_cdn"]["passed"]
+        or not payload["delivery_hygiene"]["passed"]
+        or payload["doc_links"]["broken_count"]
+    ):
+        return 1
     if args.command == "verify-live" and not payload.get("all_executed_passed"):
         return 1
     return 0

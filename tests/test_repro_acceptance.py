@@ -96,3 +96,16 @@ def test_cli_audit_writes_json_file(tmp_path):
     payload = json.loads(out.read_text(encoding="utf-8"))
     assert payload["browser_cdn"]["passed"] is True
     assert "committed_metrics" in payload
+
+
+def test_audit_rejects_nested_private_files_and_broken_links(tmp_path):
+    for name in ("a/store.sqlite3", "a/private/fixture", "sealed/data", ".venv/tool", "a/gold.jsonl"):
+        root = tmp_path / str(len(list(tmp_path.iterdir())))
+        target = root / name
+        target.parent.mkdir(parents=True)
+        target.touch()
+        assert not ra.check_delivery_hygiene(root)["passed"]
+    root = tmp_path / "broken"
+    root.mkdir()
+    (root / "README.md").write_text("[missing](absent.md)", encoding="utf8")
+    assert ra.main(["audit", "--root", str(root)]) == 1
