@@ -206,8 +206,8 @@ _EXPLICIT_RE = re.compile(
     r"(?:级|层|阶)(?:半)?"
 )
 _CONNECTOR_RE = re.compile(
-    r"^(?:[\s，,。；;：:、！!?？()（）\[\]【】]|"
-    r"的|之|了|到|至|达|到达|得到|归入|对应|即|最后|最终|那)*$"
+    r"^(?:[\s，,。；;：:、！!?？()（）\[\]【】“”‘’「」『』/／\"\x27]|"
+    r"以后|然后|后|的|之|了|到|至|达|到达|得到|归入|对应|即|最后|最终|那)*$"
 )
 _LEADING_ANCHOR_RE = re.compile(
     r"^(?:请问[，,\s]*|请列出|请说明|请解释|请|那么|那|对于|关于|针对|"
@@ -335,7 +335,7 @@ def _parse_count(match):
     raw = unicodedata.normalize("NFKC", match.group(1)).strip()
     if re.fullmatch(r"[0-9]+", raw):
         return int(raw)
-    return _COUNT_VALUES.get(raw)
+    return _COUNT_VALUES.get(raw.translate(str.maketrans("壹贰叁肆伍陆柒捌玖拾", "一二三四五六七八九十")))
 
 
 def _catalogue_mentions(question, catalogue):
@@ -510,7 +510,7 @@ def _merge_explicit(items, question):
                 and relation.reverse == candidate.reverse
                 and _CONNECTOR_RE.match(gap)
             ):
-                if "直接" in relation.text and candidate.count != 1:
+                if relation.text.startswith(("直接", "上一级", "上一层", "父级")) and candidate.count != 1:
                     return None, REASON_EXPLICIT_CONFLICT
                 consumed.add(id(relation))
                 merged.append(

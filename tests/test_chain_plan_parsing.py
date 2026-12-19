@@ -48,7 +48,7 @@ def test_explicit_hops_merge_with_trailing_relation_and_match_plain():
         ("高血压上溯2级上位表型是什么？", "高血压", 2),
         ("高血压向上查二级上位表型是什么？", "高血压", 2),
         ("高血压向上查两级，上位表型是什么？", "高血压", 2),
-        ("高血压 向上查两级 上一级表型是什么？", "高血压", 2),
+        ("高血压 向上查两级 上位表型是什么？", "高血压", 2),
         ("高血压向上查三级上位表型是什么？", "高血压", 3),
         ("高血压往上查3层上位表型是什么？", "高血压", 3),
         ("高血压向上查一级上位表型是什么？", "高血压", 1),
@@ -534,3 +534,20 @@ def test_legacy_plan_fallback_is_explicit_and_env_controlled(monkeypatch):
     legacy_qt = chain.inspect_plan("QT间期起点所在波群是什么", legacy=True)
     assert legacy_qt.spans == ((4, 6),)
     assert chain.inspect_plan("QT间期起点所在波群是什么").spans == ((4, 10),)
+
+@pytest.mark.parametrize("gap", ["后的", "之后的", "以后", "然后", "“", "/", "后，"])
+def test_connector_preserves_explicit_count(gap):
+    plan = chain.inspect_plan(f"心房颤动向上查两级{gap}上位表型是什么？")
+    assert plan.hop_count == 2
+    assert len(plan.spans) == 1
+
+
+@pytest.mark.parametrize("label", ["上一层表型", "上一级表型", "父级表型", "上一级分类", "直接父类"])
+def test_single_level_conflicts(label):
+    assert chain.inspect_plan(f"心房颤动向上查两级{label}是什么").reason == chain.REASON_EXPLICIT_CONFLICT
+    assert chain.inspect_plan(f"心房颤动向上查壹级{label}是什么").hop_count == 1
+
+
+def test_formal_count_boundary():
+    assert chain.inspect_plan("心房颤动向上查拾级上位表型是什么").hop_count == 10
+    assert chain.inspect_plan("心房颤动向上查拾壹级上位表型是什么").reason == chain.REASON_EXPLICIT_RANGE
