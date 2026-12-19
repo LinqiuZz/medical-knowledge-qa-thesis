@@ -156,6 +156,13 @@ async function approveContract(item) {
   return preflight.digest;
 }
 
+async function registerPendingContract(item) {
+  const preflight = await requestJson('/api/admin/source-contracts/preflight', contractFor(item));
+  const registered = await requestJson('/api/admin/source-contracts', contractFor(item));
+  assert.equal(registered.review_status, 'pending');
+  return preflight.digest;
+}
+
 async function createDraft(item, baseRevision = null) {
   return (await requestJson('/api/revisions', { article: item, base_revision: baseRevision })).revision;
 }
@@ -313,12 +320,15 @@ test('contract batch UI distinguishes created, rejected and skipped counts, sour
   }
 });
 
-test('publishing the selected source in a batch refreshes its revision without losing the editor draft', { timeout: 60000 }, async () => {
+test('publishing the selected source in a batch refreshes its revision and rebases the preserved draft', { timeout: 90000 }, async () => {
   const oldItem = makeArticle('browserselected', '批量选中来源');
   const newItem = makeArticle(oldItem.source, '批量选中来源', 'v2');
   const rid = await approveAndPublish(oldItem);
   await approveContract(newItem);
   const page = await browser.newPage();
+  const pageErrors = [];
+  page.on('pageerror', e => pageErrors.push(e.message));
+  page.setDefaultTimeout(12000);
   try {
     await loginAdmin(page);
     await page.locator(`[data-open="${rid}"]`).first().click();
@@ -338,6 +348,169 @@ test('publishing the selected source in a batch refreshes its revision without l
     assert.equal(await page.locator('[data-action="rollback"]').isDisabled(), true);
     assert.equal(await title.inputValue(), '尚未保存的合成修改');
     assert.equal((await requestJson('/api/revisions/' + rid)).state, 'superseded');
+
+    // The editor still holds the unsaved v1 form. Its base must follow the new
+    // live revision, otherwise every save is rejected with 409 until discarded.
+    const rebased = page.locator('#draft-rebased');
+    await rebased.waitFor({ timeout: 4000 });
+    assert.match(await rebased.innerText(), /v2/);
+    assert.match(await rebased.innerText(), /未保存的编辑已保留/);
+    const save = page.waitForResponse(r => r.url().endsWith('/api/revisions') && r.request().method() === 'POST');
+    await page.locator('#editor [data-action="save"]').click();
+    const saved = await save;
+    assert.equal(saved.status(), 201, 'the preserved dirty draft must save against the new base');
+    const savedId = (await saved.json()).revision;
+    const savedRevision = await requestJson('/api/revisions/' + savedId);
+    assert.equal(savedRevision.state, 'draft');
+    assert.equal(savedRevision.base, created);
+    assert.equal(savedRevision.article.title, '尚未保存的合成修改');
+    await page.locator('#editor h2').filter({ hasText: /v3/ }).waitFor({ timeout: 8000 });
+    await page.waitForFunction(() => document.querySelector('#editor .tag')?.textContent.includes('草稿'));
+    assert.equal(await page.locator('#draft-rebased').count(), 0);
+    assert.equal(await page.locator('#editor [data-key=title]').inputValue(), '尚未保存的合成修改');
+    const history = await requestJson('/api/sources/' + oldItem.source + '/history');
+    assert.deepEqual(history.map(row => [row.version, row.state]), [[3, 'draft'], [2, 'published'], [1, 'superseded']]);
+    assert.equal(history[0].base, created);
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    await page.close();
+  }
+});
+
+test('late source-contract register and review responses for a previous selection are ignored', { timeout: 90000 }, async () => {
+  const a = makeArticle('browserraceaa', '迟到登记来源');
+  const b = makeArticle('browserracebb', '迟到切换来源');
+  const ridA = await createDraft(a);
+  const ridB = await createDraft(b);
+  const revisionA = await requestJson('/api/revisions/' + ridA);
+  const revisionB = await requestJson('/api/revisions/' + ridB);
+  const c = makeArticle('browserracecc', '迟到审核来源');
+  const d = makeArticle('browserracedd', '迟到审核切换');
+  const ridC = await createDraft(c);
+  const ridD = await createDraft(d);
+  const revisionC = await requestJson('/api/revisions/' + ridC);
+  const revisionD = await requestJson('/api/revisions/' + ridD);
+  await registerPendingContract(c);
+  await registerPendingContract(d);
+
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  const pageErrors = [];
+  page.on('pageerror', e => pageErrors.push(e.message));
+  page.setDefaultTimeout(12000);
+  let registerReached;
+  let releaseRegister;
+  const heldRegister = new Promise(resolve => { registerReached = resolve; });
+  const registerGate = new Promise(resolve => { releaseRegister = resolve; });
+  let heldRegisters = 0;
+  await page.route(host + '/api/admin/source-contracts', async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    heldRegisters += 1;
+    const response = await route.fetch();
+    const body = await response.text();
+    registerReached();
+    await registerGate;
+    await route.fulfill({ response, body }).catch(() => {});
+  });
+  let reviewReached;
+  let releaseReview;
+  const heldReview = new Promise(resolve => { reviewReached = resolve; });
+  const reviewGate = new Promise(resolve => { releaseReview = resolve; });
+  let heldReviews = 0;
+  await page.route(/\/api\/admin\/source-contracts\/[^/]+\/[^/]+\/review$/, async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    heldReviews += 1;
+    const response = await route.fetch();
+    const body = await response.text();
+    reviewReached();
+    await reviewGate;
+    await route.fulfill({ response, body }).catch(() => {});
+  });
+  try {
+    await loginAdmin(page);
+    await page.locator(`[data-open="${ridA}"]`).first().click();
+    await page.locator('#editor h2').filter({ hasText: a.source }).waitFor();
+    await page.locator('#contract-form').waitFor();
+    assert.equal((await page.locator('#contract-digest').innerText()).trim(), revisionA.digest);
+    await page.locator('#contract-license').fill('CC BY 4.0 竞态登记');
+    await page.locator('#contract-edition').fill('2024 第1版');
+    await page.locator('#contract-responsible').fill('竞态维护员');
+    await page.locator('#contract-page-0').fill('p.21');
+    await page.locator('#contract-locator-0').fill('https://example.org/issue41/browserraceaa/p1');
+    await page.locator('[data-action="register-contract"]').click();
+    await heldRegister;
+    await page.locator(`[data-open="${ridB}"]`).first().click();
+    await page.locator('#editor h2').filter({ hasText: b.source }).waitFor();
+    assert.equal((await page.locator('#contract-digest').innerText()).trim(), revisionB.digest);
+    releaseRegister();
+    await page.waitForTimeout(900);
+    assert.equal(await page.locator('#contract-active').count(), 0);
+    assert.equal(await page.locator('#contract-list button[aria-pressed="true"]').count(), 0);
+    assert.equal((await page.locator('#contract-digest').innerText()).trim(), revisionB.digest);
+    assert.doesNotMatch(await page.locator('body').innerText(), /来源契约已登记/);
+
+    // A pending contract review for C must not report success after moving to D.
+    await page.locator(`[data-open="${ridC}"]`).first().click();
+    await page.locator('#editor h2').filter({ hasText: c.source }).waitFor();
+    await page.locator('#contract-active').filter({ hasText: c.source }).waitFor();
+    assert.equal((await page.locator('#contract-digest').innerText()).trim(), revisionC.digest);
+    await page.locator('#contract-review-note').fill('竞态审核意见');
+    await page.locator('[data-action="contract-approved"]').click();
+    await heldReview;
+    await page.locator(`[data-open="${ridD}"]`).first().click();
+    await page.locator('#editor h2').filter({ hasText: d.source }).waitFor();
+    await page.locator('#contract-active').filter({ hasText: d.source }).waitFor();
+    assert.equal((await page.locator('#contract-digest').innerText()).trim(), revisionD.digest);
+    releaseReview();
+    await page.waitForTimeout(900);
+    const activeText = await page.locator('#contract-active').innerText();
+    assert.match(activeText, new RegExp(d.source));
+    assert.doesNotMatch(activeText, new RegExp(c.source));
+    assert.match(activeText, /待审核/);
+    assert.doesNotMatch(await page.locator('body').innerText(), /来源契约已审核通过/);
+    assert.equal((await page.locator('#contract-digest').innerText()).trim(), revisionD.digest);
+    assert.equal(heldRegisters, 1);
+    assert.equal(heldReviews, 1);
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    releaseRegister();
+    releaseReview();
+    await page.close();
+  }
+});
+
+test('created revision metadata failures stay visible and can be retried', { timeout: 60000 }, async () => {
+  const item = makeArticle('browsermetafail', '元数据重试来源');
+  await approveContract(item);
+  let failMeta = true;
+  let metaCalls = 0;
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  page.setDefaultTimeout(12000);
+  await page.route(/\/api\/revisions\/[0-9a-f]{32}$/, async route => {
+    if (route.request().method() !== 'GET') return route.continue();
+    metaCalls += 1;
+    if (failMeta) {
+      return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: '修订详情暂时不可用' }) });
+    }
+    return route.continue();
+  });
+  try {
+    await loginAdmin(page);
+    await page.locator('#contract-batch').fill(JSON.stringify([item]));
+    const imported = page.waitForResponse(r => r.url().endsWith('/api/admin/source-contracts/import') && r.request().method() === 'POST');
+    await page.locator('[data-action="contract-import"]').click();
+    assert.equal((await imported).status(), 200);
+    const outcome = page.locator('#contract-batch-result');
+    await outcome.waitFor();
+    await page.locator('#batch-meta-failed').waitFor({ timeout: 8000 });
+    assert.match(await page.locator('#batch-meta-failed').innerText(), /来源信息未读取成功/);
+    assert.match(await outcome.innerText(), /修订/);
+    assert.equal(await outcome.getByText(item.source).count(), 0);
+    assert.equal(metaCalls, 2, 'one transient retry happens before the failure is surfaced');
+    failMeta = false;
+    await page.locator('[data-action="retry-batch-meta"]').click();
+    await page.waitForFunction(source => document.querySelector('#contract-batch-result')?.textContent.includes(source), item.source, { timeout: 8000 });
+    await page.locator('#batch-meta-failed').waitFor({ state: 'detached', timeout: 4000 });
+    assert.match(await outcome.innerText(), /v1/);
   } finally {
     await page.close();
   }

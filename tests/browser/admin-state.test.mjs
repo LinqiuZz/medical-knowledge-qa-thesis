@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-const { reasonLabel, batchSummary, rollbackable, jobResultSummary, parseDraftBatch, JOB_ERROR_LABELS } = await import(
-  '../../frontend/src/admin-state.js',
-)
+const {
+  reasonLabel,
+  batchSummary,
+  rollbackable,
+  jobResultSummary,
+  parseDraftBatch,
+  collectRevisionMeta,
+  readPickedFile,
+  JOB_ERROR_LABELS,
+} = await import('../../frontend/src/admin-state.js')
 
 test('admin reason labels keep the raw code visible and fall back safely', () => {
   assert.equal(reasonLabel('unreviewed'), '来源契约尚未审核通过')
@@ -48,6 +55,43 @@ test('rollback is only offered for historical published states', () => {
   assert.equal(rollbackable('draft'), false)
   assert.equal(rollbackable('published'), false)
   assert.equal(rollbackable(undefined), false)
+})
+
+test('collectRevisionMeta retries transient revision lookups and reports unrecoverable ids', async () => {
+  let calls = 0
+  const retried = await collectRevisionMeta(
+    ['a'],
+    async () => {
+      calls += 1
+      if (calls === 1) {
+        const error = Error('维护资料暂时不可用')
+        error.status = 503
+        throw error
+      }
+      return { source: 'src-a', version: 2, article: { title: '标题 A' } }
+    },
+    { base: 1 },
+  )
+  assert.equal(calls, 2)
+  assert.deepEqual(retried.meta.a, { source: 'src-a', version: 2, title: '标题 A' })
+  assert.deepEqual(retried.failed, [])
+  const partial = await collectRevisionMeta(
+    ['a', 'b'],
+    async (id) => {
+      if (id === 'a') return { source: 'src-a', version: 1, article: { title: '标题 A' } }
+      throw Error('修订详情暂时不可用')
+    },
+    { base: 1 },
+  )
+  assert.deepEqual(partial.failed, ['b'])
+  assert.deepEqual(Object.keys(partial.meta), ['a'])
+})
+
+test('readPickedFile returns the file text, resets the input and tolerates no file', async () => {
+  const event = { target: { files: [{ text: async () => '[]' }], value: 'C:\\fakepath\\batch.json' } }
+  assert.equal(await readPickedFile(event), '[]')
+  assert.equal(event.target.value, '')
+  assert.equal(await readPickedFile({ target: { files: [], value: '' } }), null)
 })
 
 test('parseDraftBatch accepts an array or wrapped drafts and validates size', () => {

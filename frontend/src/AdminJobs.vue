@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { api, notice } from './service.js'
 import { createScope, isAbortError, retryDelay, withRetries } from './request.js'
-import { JOB_STATES as states, JOB_KIND_LABELS as names, JOB_ERROR_LABELS as errors, jobResultSummary, parseDraftBatch } from './admin-state.js'
+import { JOB_STATES as states, JOB_KIND_LABELS as names, JOB_ERROR_LABELS as errors, jobResultSummary, parseDraftBatch, collectRevisionMeta, readPickedFile } from './admin-state.js'
 import BatchOutcome from './BatchOutcome.vue'
 
 const emit = defineEmits(['changed'])
@@ -28,6 +28,8 @@ const cooldown = ref(0)
 const draftText = ref('')
 const fileInput = ref()
 const createdMeta = ref({})
+const metaFailed = ref([])
+const metaBusy = ref(false)
 
 const isActive = (job) => job.state === 'queued' || job.state === 'running'
 const activeCount = computed(() => jobs.value.filter(isActive).length)
@@ -60,30 +62,43 @@ function manualLoad() {
   loadJobs()
 }
 
+async function loadMetaForIds(ids) {
+  const wanted = ids.filter((id) => !createdMeta.value[id])
+  if (!wanted.length) {
+    metaFailed.value = []
+    return
+  }
+  const turn = metaChannel.start()
+  metaBusy.value = true
+  try {
+    const { meta, failed } = await collectRevisionMeta(
+      wanted,
+      (id, abortSignal) => api('/api/revisions/' + encodeURIComponent(id), undefined, undefined, { signal: abortSignal }),
+      { signal: turn.signal },
+    )
+    if (!turn.current()) return
+    createdMeta.value = { ...createdMeta.value, ...meta }
+    metaFailed.value = failed
+  } finally {
+    if (turn.current()) metaBusy.value = false
+    turn.end()
+  }
+}
+
 async function loadMeta(rows) {
   const ids = rows
     .flatMap((job) => (job.state === 'succeeded' && Array.isArray(job.result?.drafts) ? job.result.drafts : []))
     .filter((id) => !createdMeta.value[id])
-  if (!ids.length) return
-  const turn = metaChannel.start()
-  try {
-    const entries = await Promise.all(
-      ids.map(async (id) => {
-        try {
-          const revision = await api('/api/revisions/' + encodeURIComponent(id), undefined, undefined, { signal: turn.signal })
-          return [id, { source: revision.source, version: revision.version, title: revision.article?.title }]
-        } catch {
-          return [id, null]
-        }
-      }),
-    )
-    if (!turn.current()) return
-    createdMeta.value = { ...createdMeta.value, ...Object.fromEntries(entries.filter(([, value]) => value)) }
-  } catch (error) {
-    if (!isAbortError(error)) return
-  } finally {
-    turn.end()
+  if (!ids.length) {
+    metaFailed.value = []
+    return
   }
+  await loadMetaForIds(ids)
+}
+
+function retryMeta() {
+  if (metaBusy.value || !metaFailed.value.length) return
+  loadMetaForIds([...metaFailed.value])
 }
 
 async function loadJobs(initial = false) {
@@ -195,15 +210,13 @@ async function submit(kind) {
 }
 
 async function readDraftFile(event) {
-  const file = event.target.files?.[0]
-  if (!file) return
   try {
-    draftText.value = await file.text()
+    const text = await readPickedFile(event)
+    if (text == null) return
+    draftText.value = text
     submitError.value = ''
   } catch {
     submitError.value = '无法读取这个 JSON 文件。'
-  } finally {
-    event.target.value = ''
   }
 }
 
@@ -281,6 +294,12 @@ onUnmounted(() => {
         </article>
       </div>
     </div>
+    <p v-if="metaFailed.length" id="jobs-meta-failed" class="warn">
+      有 {{ metaFailed.length }} 条已创建草稿的来源信息未读取成功。
+      <button type="button" data-action="retry-jobs-meta" :disabled="metaBusy" @click="retryMeta">
+        {{ metaBusy ? '正在重试…' : '重试读取来源信息' }}
+      </button>
+    </p>
     <div v-if="pollError && loaded" id="jobs-refresh-error" class="line warn" role="status">
       <b>任务刷新中断：</b>{{ pollError }}<br />
       <small>后台任务可能仍在运行；将自动重试，不会把列表当作空结果。</small>
