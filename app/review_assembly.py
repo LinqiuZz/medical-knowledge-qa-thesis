@@ -350,10 +350,21 @@ def _excluded_entities(
     excluded: list[str] = [
         str(value) for value in view.get("excluded_entities") or () if value is not None
     ]
+    excluded.extend(
+        str(mention["entity_id"])
+        for mention in structure.get("mentions") or ()
+        if isinstance(mention, Mapping)
+        and mention.get("role") == "excluded"
+        and mention.get("entity_id") is not None
+    )
     for qualifier in structure.get("qualifiers") or ():
         if not isinstance(qualifier, Mapping):
             continue
         if qualifier.get("kind") not in {"exclusion", "excluded", "negation"}:
+            continue
+        # Mixed qualifiers include attribute-only IDs. Mentions above
+        # distinguish the whole entities from their excluded attributes.
+        if qualifier.get("exclusion_scope") in {"attribute", "mixed"}:
             continue
         for value in qualifier.get("entity_ids") or ():
             excluded.append(str(value))

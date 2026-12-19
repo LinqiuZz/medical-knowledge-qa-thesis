@@ -1406,3 +1406,22 @@ def test_review_assembly_explicit_qualification_shadows_override_public_trace():
     assert missing["qualification"]["status"] == "missing"
     assert missing["status"] == "insufficient"
     assert missing["reason"] == "qualification_missing"
+
+def test_review_excludes_whole_entities_only_in_mixed_scope():
+    structure = {
+        "mentions": [
+            {"role": "excluded", "entity_id": "AFIB"},
+            {"role": "attribute_excluded", "entity_id": "Holter"},
+        ],
+        "qualifiers": [
+            {"kind": "exclusion", "exclusion_scope": "mixed",
+             "entity_ids": ["AFIB", "Holter"]},
+            {"kind": "exclusion", "exclusion_scope": "attribute",
+             "entity_ids": ["ECG"]},
+            {"kind": "negation", "entity_ids": ["legacy"]},
+        ],
+    }
+    assert ra._excluded_entities({"excluded_entities": ["AFIB"]}, structure) == [
+        "AFIB", "legacy"
+    ]
+    assert ra._excluded_entities({}, structure) == ["AFIB", "legacy"]
