@@ -12,10 +12,19 @@ router = APIRouter()
 async def add_attachment(
     actor: auth.OptionalActor,
     file: Annotated[UploadFile, File()],
-    semantic: bool = True,
+    semantic: bool | None = None,
+    consent_embedding: bool = False,
 ):
-    """上传图片或文档作为本次问答的检索参考；单文件不超过 50 MB。"""
-    return await attachments.save(file, actor.name if actor else None, semantic)
+    """上传图片或文档作为本次问答的检索参考；默认仅本地解析，显式授权后才调用云端向量化。"""
+    allow_embedding = bool(consent_embedding) and (semantic is not False)
+    return await attachments.save(file, actor.name if actor else None, allow_embedding)
+
+
+@router.post("/api/attachments/{aid}/revoke", tags=["问答"])
+def revoke_attachment(aid: str, actor: auth.OptionalActor):
+    """撤销指定附件的外部处理授权并清除已缓存的云端向量。"""
+    attachments.check_owner(aid, actor.name if actor else None)
+    return attachments.revoke(aid)
 
 
 @router.get("/api/attachments/{aid}/file", tags=["问答"])
