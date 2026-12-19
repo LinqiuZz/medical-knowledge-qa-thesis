@@ -55,6 +55,16 @@ function onMotionChange() {
   syncState()
 }
 
+function detachListeners() {
+  hostEl?.removeEventListener('pointermove', onPointerMove)
+  hostEl?.removeEventListener('pointerleave', onPointerLeave)
+  mediaQuery?.removeEventListener?.('change', onMotionChange)
+  themeObserver?.disconnect()
+  hostEl = null
+  mediaQuery = null
+  themeObserver = null
+}
+
 watch(
   () => props.active,
   () => {
@@ -63,23 +73,11 @@ watch(
 )
 
 onMounted(async () => {
-  if (!supportsWebGPU()) return
-  mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-  mediaQuery.addEventListener?.('change', onMotionChange)
-  reducedMotion.value = readStill()
-
-  themeObserver = new MutationObserver(() => syncState())
-  themeObserver.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['data-theme', 'class'],
-  })
-
   const canvas = canvasRef.value
-  if (!canvas) return
-  hostEl = canvas.parentElement
-  hostEl?.addEventListener('pointermove', onPointerMove, { passive: true })
-  hostEl?.addEventListener('pointerleave', onPointerLeave, { passive: true })
-
+  if (!canvas || !supportsWebGPU()) return
+  mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+  reducedMotion.value = readStill()
+  let fellBack = false
   const instance = await mountLiquidGlass(canvas, {
     variant: props.variant,
     dark: readDark(),
@@ -88,27 +86,36 @@ onMounted(async () => {
       if (!disposed) ready.value = true
     },
     onFallback() {
+      fellBack = true
+      detachListeners()
+      controller = null
       if (!disposed) ready.value = false
     },
   })
 
-  if (disposed) {
+  if (disposed || fellBack || !instance.active) {
     instance.destroy()
+    detachListeners()
     return
   }
   controller = instance
+  hostEl = canvas.parentElement
+  hostEl?.addEventListener('pointermove', onPointerMove, { passive: true })
+  hostEl?.addEventListener('pointerleave', onPointerLeave, { passive: true })
+  mediaQuery.addEventListener?.('change', onMotionChange)
+  themeObserver = new MutationObserver(() => syncState())
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme', 'class'],
+  })
   syncState()
 })
 
 onUnmounted(() => {
   disposed = true
-  hostEl?.removeEventListener('pointermove', onPointerMove)
-  hostEl?.removeEventListener('pointerleave', onPointerLeave)
-  mediaQuery?.removeEventListener?.('change', onMotionChange)
-  themeObserver?.disconnect()
+  detachListeners()
   controller?.destroy()
   controller = null
-  hostEl = null
 })
 </script>
 
