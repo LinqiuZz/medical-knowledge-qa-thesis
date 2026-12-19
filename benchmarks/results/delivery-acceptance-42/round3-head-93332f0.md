@@ -35,7 +35,7 @@ python -m benchmarks.repro_acceptance audit --root . --output round3-head-93332f
 | 论文/评测指标同分母复算 | 通过 | CNN 宏平均 AP `0.691515` / AUROC `0.916648` / F1 `0.64846`；ResNet `0.659745` / `0.917494` / `0.652236`；`recomputed_macro_metrics_match=true` |
 | 附件：C1 定向测试 | `34 passed in 12.92s`（`pytest tests/test_repro_acceptance.py -q -rs`，本机现有环境；运行记录见修复报告） | 覆盖卫生反例、PS 5.1 helper 实测、HTTP/multipart、export-clean、退出码与真实回环 provenance |
 
-`audit` 与 `verify-live` 的原始 JSON 保持不变；文件 SHA-256：`round3-head-93332f0-verify-live.json` = `2d0875dcb253d080bf1a351580722c2c2960bd084d1c215bb9c7cfdcf6d83f7a`，`round3-head-93332f0-audit.json` = `0fa6e07f0c950933f155b3f4c48f7cf9b05e7bdad400c81bff28ea17a0911be2`。
+`audit` 与 `verify-live` 的原始 JSON 保持不变；Git blob（LF 规范化，与历史 `clean-main-80c3faf.json` 同口径）的 SHA-256：`round3-head-93332f0-verify-live.json` = `d4d5dbe391a1651a348a340dee6caaee3b60340431cb84bcf863a6f6c039164a`，`round3-head-93332f0-audit.json` = `08fd9f2a2a56a8ec7700dc8f9f986ffd7241ddf9f6c5019d26ea505b38cc0a28`。在 Windows 工作区检出为 CRLF 行尾时，磁盘文件哈希会不同；需要比对时请使用 Git blob 哈希（`git show HEAD:<path>`）。
 
 ## 溯源字段（§9.2）
 

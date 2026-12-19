@@ -6,8 +6,8 @@
 
 - [clean-main-80c3faf.json](clean-main-80c3faf.json) 是 2026-12-19 的脱敏运行清单和回执，记录受测提交、环境、七模块回环、单元及浏览器测试与未实测项。Git 中原文件的 SHA-256 为 `2bf3d241550a2b593981546179b7032b757ebee2ccf9be276a1a9f39e08a434f`。**该历史文件不被 Round 3 覆盖。**
 - [round3-head-93332f0.md](round3-head-93332f0.md) 是 Round 3 复验说明：受测修复提交 `93332f0adb4f410a2f3609be74b58293d3d19e79`，**本机现有 Windows 11 工作环境（复用既有 `.venv`，非全新 Windows）**，含 §9.2 provenance 摘要与未宣称边界。
-- [round3-head-93332f0-verify-live.json](round3-head-93332f0-verify-live.json)（SHA-256 `2d0875dcb253d080bf1a351580722c2c2960bd084d1c215bb9c7cfdcf6d83f7a`）是干净导出上的 `verify-live` 原始回执：11/11、`all_executed_passed=true`，并带完整 `provenance` 与逐项 `checks` 观测值。
-- [round3-head-93332f0-audit.json](round3-head-93332f0-audit.json)（SHA-256 `0fa6e07f0c950933f155b3f4c48f7cf9b05e7bdad400c81bff28ea17a0911be2`）是同一干净导出上的 `audit` 回执：零 CDN、0 断链、PS 5.1 兼容 findings 为空、卫生通过、AP/AUROC/F1 同分母复算一致。
+- [round3-head-93332f0-verify-live.json](round3-head-93332f0-verify-live.json)（Git blob SHA-256 `d4d5dbe391a1651a348a340dee6caaee3b60340431cb84bcf863a6f6c039164a`）是干净导出上的 `verify-live` 原始回执：11/11、`all_executed_passed=true`，并带完整 `provenance` 与逐项 `checks` 观测值。
+- [round3-head-93332f0-audit.json](round3-head-93332f0-audit.json)（Git blob SHA-256 `08fd9f2a2a56a8ec7700dc8f9f986ffd7241ddf9f6c5019d26ea505b38cc0a28`）是同一干净导出上的 `audit` 回执：零 CDN、0 断链、PS 5.1 兼容 findings 为空、卫生通过、AP/AUROC/F1 同分母复算一致。
 
 ## 关联文档与复现命令
 
