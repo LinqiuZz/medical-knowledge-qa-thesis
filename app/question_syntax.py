@@ -2,6 +2,8 @@
 
 import re
 
+FIRST_ORDINALS = {"前者", "前一个", "前一种", "前一项", "第一个", "第1个"}
+
 PAIRS = dict(zip("（(【[《〈「『〔{｛“‘", "）)】]》〉」』〕}｝”’", strict=True))
 CLOSERS = set(PAIRS.values())
 SENTENCE_END = re.compile(r"[？?。!！；;\n]+")
@@ -121,6 +123,8 @@ def is_comparison(text, targets=()):
     objects = objects.lstrip()
     # Accept coordinated objects and unresolved requests (“请比较两种检查”).
     # A degree modifier in a definition is not an instruction to compare.
+    if objects.startswith(("适合", "适用", "容易", "常见", "明显", "难以", "少见")):
+        return False
     if any(join in objects for join in ("与", "和", "、", "跟", "以及")):
         return True
     if objects.startswith(("两", "这两", "它们", "二者", "一下", "下")):

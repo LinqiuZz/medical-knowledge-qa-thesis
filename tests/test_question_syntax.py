@@ -54,3 +54,12 @@ def test_exclusion_does_not_escape_parenthesis(note):
     assert result["targets"] == ["房颤"]
     assert result["query"] == text
     assert build(text, CAT).subquestions[0].targets == ["房颤"]
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("动态心电图为什么比较适合捕捉偶发和阵发心律失常？", False),
+    ("P波比较常见和明显吗？", False),
+    ("比较普通心电图和动态心电图的记录时长", True),
+])
+def test_revision_degree(text, expected):
+    assert (detect_intent(text) == "comparison") is expected

@@ -252,3 +252,46 @@ def test_syntax_to_evidence(reader, question, entities):
     assert response["trace"]["entities"] == entities
     assert response["citations"]
     assert len(response.get("subanswers", [])) == (2 if entities == ["PW", "TW"] else 0)
+
+
+@pytest.mark.parametrize("ordinal,key", [("第1个", "PW"), ("第2个", "TW")])
+def test_revision_numeric_ordinal(reader, ordinal, key):
+    from app.roles import analyze_with_catalogue
+
+    with store.database() as db:
+        cat = store.snapshot(db)[1]
+    assert analyze_with_catalogue(f"P波和T波，{ordinal}反映什么", cat).targets == (key,)
+    answer = ask(reader, f"P波和T波分别是什么？{ordinal}反映什么？")
+    assert answer["subanswers"][-1]["trace"]["entities"] == [key]
+
+
+@pytest.mark.parametrize("parallel", ["0", "1"])
+@pytest.mark.parametrize("first,last", [("前者", "后者"), ("后者", "前者")])
+def test_revision_pair_dependency(reader, monkeypatch, parallel, first, last):
+    monkeypatch.setenv("ECG_PARALLEL_SUBQUESTIONS", parallel)
+    result = ask(reader, f"普通心电图和Holter有什么区别？{first}是什么？{last}是什么？")
+    assert result["status"] == "answered"
+    source, *followups = result["subanswers"]
+    for part, word in zip(followups, [first, last], strict=True):
+        assert part["trace"]["entities"] == ["REST" if word == "前者" else "AMB"]
+        assert part["trace"]["depends_on"] == source["id"]
+        assert set(part["trace"]["context_sources"]) <= set(source["citation_ids"])
+
+
+@pytest.mark.parametrize("role", ["context", "excluded"])
+def test_revision_batched_roles_survive_parse(reader, role):
+    from app import entity_roles, planning
+    from app.models import Question
+
+    text = "心房颤动背景下心房扑动是什么意思"
+    with store.database() as db:
+        _, cat, evidence, vocabulary = store.snapshot(db)
+        plan = entity_roles.scope(text, cat)
+        plan["mentions"][0]["role"] = role
+        plan["mentions"][1]["role"] = "target"
+        plan.update(targets=["HP_0004749"], planner={"provider": "jev", "batched": True})
+        q = Question(question=text)
+        q._plan = plan
+        parsed = planning.parse(q, cat, evidence, vocabulary)
+    assert parsed.ids == ["HP_0004749"]
+    assert "AFIB" in (parsed.context if role == "context" else parsed.excluded)

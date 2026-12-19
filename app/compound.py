@@ -4,7 +4,7 @@ import re
 from itertools import pairwise
 
 from . import chain
-from .question_syntax import is_comparison, sentence_spans, surface
+from .question_syntax import FIRST_ORDINALS, is_comparison, sentence_spans, surface
 from .terms import EXCLUDED_CLAUSE, mentions
 
 SEPARATOR = re.compile(
@@ -203,12 +203,7 @@ def split_question(text, catalogue, *, ambiguous=None):
                     units.append(clause)
                     pair = []
                     return
-                value = (
-                    pair[0]
-                    if ordinal.group("which")
-                    in {"前者", "前一个", "前一种", "前一项", "第一个"}
-                    else pair[1]
-                )
+                value = pair[0 if ordinal.group("which") in FIRST_ORDINALS else 1]
                 clause = (
                     clause[: ordinal.start("which")]
                     + value

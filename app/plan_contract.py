@@ -196,7 +196,7 @@ _BACKGROUND_SPAN = re.compile(
     r"|(?:已知|提到|谈到|说到|学过|看过|顺便(?:提一下|说下)?)[^，,。!！?？；;\n]{0,40}"
 )
 _ANAPHOR = re.compile(
-    r"它们|它|前者|后者|前一个|后一个|前一种|后一种|前一项|后一项|"
+    r"它们|它|前者|后者|前一个|后一个|前一种|后一种|前一项|后一项|第[一二12]个|"
     r"该(?:疾病|病|检查|术语|结构|指标|实体|波形)|"
     r"这(?:个|种)(?:疾病|病|检查|术语|结构|指标|实体|波形)"
 )
@@ -246,9 +246,9 @@ def _exclusion_start(text: str) -> int | None:
 
 
 def _pointer(text: str) -> Pointer | None:
-    if re.search(r"前者|前一个|前一种|前一项|第一个", text):
+    if re.search(r"前者|前一个|前一种|前一项|第[一1]个", text):
         return "first"
-    if re.search(r"后者|后一个|后一种|后一项|第二个", text):
+    if re.search(r"后者|后一个|后一种|后一项|第[二2]个", text):
         return "last"
     return None
 

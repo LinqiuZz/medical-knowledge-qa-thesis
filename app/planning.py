@@ -271,7 +271,11 @@ def parse(q, catalogue, evidence, vocabulary):
         and q.context_entity not in context
     ):
         context.append(q.context_entity)
-    if roles.get("_e2") and not plan and roles["targets"]:
+    planner = roles.get("planner", {})
+    structured = roles.get("_e2") or (
+        planner.get("provider") == "jev" and planner.get("batched")
+    )
+    if structured and not plan and roles["targets"]:
         ids = roles["targets"][:]
         context = [m["entity_id"] for m in roles["mentions"] if m["role"] == "context"]
         excluded.extend(entity_roles.excluded_entities(roles))

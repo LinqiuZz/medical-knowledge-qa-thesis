@@ -253,6 +253,19 @@ def _prepare_unit(q, units, catalogue, plans, planner, ambiguous_units, index, p
             chain_leading = True
     if index and parts and not (prior_ordinal or chain_leading or role_plan["named_term"]):
         history = parts[: role_plan.get("antecedent", index) + 1]
+        # Consecutive ordinal questions are siblings. Follow the previous
+        # pointer's verified dependency, never an unrelated earlier pair.
+        if "antecedent" not in role_plan and len(ordinal_positions(text)) == 1:
+            last = history[-1]
+            origin = last["trace"].get("depends_on")
+            if (
+                last["status"] == "answered"
+                and len(ordinal_positions(last["question"])) == 1
+                and isinstance(origin, int) and 0 < origin < len(history)
+                and history[origin - 1]["trace"].get("intent") == "comparison"
+                and len(history[origin - 1]["trace"]["entities"]) == 2
+            ):
+                history = history[:origin]
         entity_roles.follow(role_plan, history, catalogue, evidence)
         if role_plan.get("reference"):
             context = role_plan["reference"]
