@@ -1,12 +1,23 @@
+import copy
 import json
 import re
-from contextlib import nullcontext
+import sys
+from contextlib import contextmanager, nullcontext
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from .. import attachments, auth, dialogue, lingshu, observability, personal, store
-from .. import model_budget
+from .. import (
+    attachments,
+    auth,
+    dialogue,
+    lingshu,
+    model_budget,
+    observability,
+    personal,
+    safety,
+    store,
+)
 from ..models import Question
 from ..qa import _gap
 from ..recall import Recall
@@ -27,8 +38,12 @@ def _choose_topic(q, choices):
 
 
 def _prepare(q, actor):
-    for aid in q.attachments:
-        attachments.check_owner(aid, actor.name if actor else None)
+    triage_result = safety.ensure_triage(q)
+    # A terminal safety screen must not touch attachment storage at all, not even
+    # for ownership metadata.  Only allowed questions proceed to ownership checks.
+    if not triage_result.terminal:
+        for aid in q.attachments:
+            attachments.check_owner(aid, actor.name if actor else None)
     return dialogue.resolve(actor, q)
 
 
@@ -65,13 +80,34 @@ def _with_ledger(events, ledger, *, binding=None):
         yield event
 
 
+@contextmanager
+def _open_ledger(q, triage_result):
+    """Open the optional model ledger while keeping terminal safety triage available on config errors."""
+    try:
+        cm = model_budget.answer_ledger(q)
+        ledger = cm.__enter__()
+    except ValueError:
+        if not triage_result.terminal:
+            raise
+        yield None
+        return
+    try:
+        yield ledger
+    except BaseException:
+        if not cm.__exit__(*sys.exc_info()):
+            raise
+    else:
+        cm.__exit__(None, None, None)
+
+
 def _events(q, graph, actor, choices, trace_metadata=None):
     if choices:
         yield {"type": "result", "data": _choose_topic(q, choices)}
         return
+    triage_result = safety.ensure_triage(q)
     with observability.trace(trace_metadata) as span:
         yield {"type": "stage", "stage": "retrieval"}
-        with model_budget.answer_ledger(q) as ledger:
+        with _open_ledger(q, triage_result) as ledger:
             identity = (
                 ledger.bind(user=actor.name if actor else None)
                 if ledger is not None
@@ -80,16 +116,20 @@ def _events(q, graph, actor, choices, trace_metadata=None):
             with identity:
                 result = answer(q, Recall(graph), observer=span)
         try:
-            for event in _with_ledger(
-                lingshu.generate(q, result),
-                ledger,
-                binding={"user": actor.name if actor else None},
-            ):
-                yield event
+            if not triage_result.terminal and not result.get("trace", {}).get(
+                "triage", {}
+            ).get("terminal"):
+                for event in _with_ledger(
+                    lingshu.generate(q, result),
+                    ledger,
+                    binding={"user": actor.name if actor else None},
+                ):
+                    yield event
         finally:
             if ledger is not None:
                 result.setdefault("trace", {})["model_budget"] = ledger.snapshot()
                 ledger.attach(span)
+        result = safety.validate_output(q, result, triage_result)
         if turn := personal.save(actor, q, {q.mode: result}, q.mode):
             result["conversation"] = turn
         observability.finish(span, result)
@@ -153,20 +193,47 @@ def compare(
 ):
     """固定同一语料与生成器，默认两路，expanded=true 时附加组合检索。图谱不可用时返回 503。"""
     q, choices = _prepare(q, actor)
+    modes = ("rag", "sag", "hybrid") if expanded else ("rag", "sag")
     if choices:
         gap = _choose_topic(q, choices)
         return {
             "revisions": [],
             "conversation": gap["conversation"],
-            **{
-                k: gap
-                for k in (("rag", "sag", "hybrid") if expanded else ("rag", "sag"))
-            },
+            **{k: gap for k in modes},
         }
+    triage_result = safety.ensure_triage(q)
+    trace_metadata = _trace_metadata(request)
+    if triage_result.terminal:
+        result = {}
+        with _open_ledger(q, triage_result) as ledger:
+            identity = (
+                ledger.bind(user=actor.name if actor else None)
+                if ledger is not None
+                else nullcontext()
+            )
+            with identity:
+                with observability.trace(trace_metadata) as span:
+                    base = answer(q, Recall(None), observer=span)
+                    if ledger is not None:
+                        base.setdefault("trace", {})["model_budget"] = ledger.snapshot()
+                        ledger.attach(span)
+                    base = safety.validate_output(q, base, triage_result)
+                    observability.finish(span, base)
+        for mode in modes:
+            item = copy.deepcopy(base)
+            item.setdefault("trace", {})["requested"] = mode
+            item_q = safety.carry_triage(
+                q, q.model_copy(update={"mode": mode, "decision": "local"})
+            )
+            result[mode] = safety.validate_output(item_q, item, triage_result)
+        if turn := personal.save(
+            actor, q, result, "compare3" if expanded else "compare"
+        ):
+            result["conversation"] = turn
+        return {"revisions": [], **result}
     with store.database() as db:
         before = store.active_ids(db)
     recall = Recall(request.app.state.graph)
-    trace_metadata = _trace_metadata(request)
     result = {}
     with model_budget.answer_ledger(q) as ledger:
         identity = (
@@ -175,16 +242,22 @@ def compare(
             else nullcontext()
         )
         with identity:
-            for mode in ("rag", "sag", "hybrid") if expanded else ("rag", "sag"):
-                item_q = q.model_copy(update={"mode": mode, "decision": "local"})
+            for mode in modes:
+                item_q = safety.carry_triage(
+                    q, q.model_copy(update={"mode": mode, "decision": "local"})
+                )
                 with observability.trace(trace_metadata) as span:
                     item = answer(item_q, recall, observer=span)
-                    if q.generator == "lingshu":
+                    if (
+                        q.generator == "lingshu"
+                        and not item.get("trace", {}).get("triage", {}).get("terminal")
+                    ):
                         for _ in lingshu.generate(q, item):
                             pass
                     if ledger is not None:
                         item.setdefault("trace", {})["model_budget"] = ledger.snapshot()
                         ledger.attach(span)
+                    item = safety.validate_output(item_q, item, triage_result)
                     observability.finish(span, item)
                     result[mode] = item
     with store.database() as db:

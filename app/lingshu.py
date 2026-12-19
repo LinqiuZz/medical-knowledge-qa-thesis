@@ -8,8 +8,7 @@ from time import perf_counter
 import httpx
 from fastapi import HTTPException
 
-from . import attachments, embeddings, gateway, model_budget, store
-from .decision import boundary
+from . import attachments, embeddings, gateway, model_budget, safety, store
 
 MODEL = "Lingshu-32B"
 ENDPOINT = "https://api.moark.com/v1/chat/completions"
@@ -181,7 +180,13 @@ def grounded(q, result):
 
 
 def generate(q, result):
-    if q.generator != "lingshu" or boundary(q.question):
+    triage_result = safety.ensure_triage(q)
+    if (
+        q.generator != "lingshu"
+        or triage_result.terminal
+        or result.get("status") in {"urgent", "clinical"}
+        or result.get("trace", {}).get("triage", {}).get("terminal")
+    ):
         return
     start = perf_counter()
     report = result["trace"]["lingshu"] = {"model": MODEL}

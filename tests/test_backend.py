@@ -651,7 +651,7 @@ def test_attachment_semantic_ranking_with_wemm(client, monkeypatch):
 
     result = ask(
         client,
-        "测试问题。",
+        "请根据附件解释测试问题。",
         mode="rag",
         attachments=[first["id"], second["id"]],
     ).json()
@@ -681,7 +681,7 @@ def test_image_attachment_embedding_marks_semantic_ranking(client, monkeypatch):
     ).json()
     assert meta["embedded"] is True
     result = ask(
-        client, "测试问题。", mode="rag", attachments=[meta["id"]]
+        client, "请根据这张截图解释测试问题。", mode="rag", attachments=[meta["id"]]
     ).json()
     assert result["trace"]["attachments"]["ranking"] == "wemm-embedding"
     assert any(item["url"] == meta["url"] for item in result["references"])

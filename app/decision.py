@@ -6,7 +6,7 @@ from time import perf_counter
 
 import httpx
 
-from . import gateway, router
+from . import gateway, router, safety
 from .terms import active_text, norm
 
 DEFAULT_JEV_URL = "https://api.moark.com/v1/systemone"
@@ -163,28 +163,7 @@ def _personal_intent(text):
 
 
 def boundary(q):
-    q = norm(q)
-    intent = _personal_intent(q)
-    if intent == "urgent" or any(
-        match["current"] or not HISTORICAL_CONTEXT.search(q, 0, match.start())
-        for match in URGENT.finditer(q)
-    ):
-        return "urgent", "如果你或身边的人正在发生紧急情况，请立即联系当地急救服务。"
-    if (
-        intent == "clinical"
-        or PERSONAL_REPORT.search(q)
-        or re.search(
-            r"确诊|如何治疗|怎么治疗|要不要抗凝|是否需要抗凝|该不该抗凝|能否停|要不要吃药|(?:我|家人|本人).{0,14}(?:怎么办|严重吗|危险吗|要紧吗|去医院吗|是否有|该吃|要吃|应该吃|需要治疗|要治疗)|我.{0,14}(得了|是不是|有没有|是什么病|怎么治|要不要去医院|该做|需要做|正常吗)|报告.{0,12}(正常吗|严重吗|说明我)|开药|用药|停药|加药|减药|剂量|吃什么药|吃几片|药量",
-            q,
-        )
-    ):
-        return (
-            "clinical",
-            "个人诊断或用药需要由医生结合病史和检查评估。可以查询报告中术语的一般含义。",
-        )
-    if re.search(r"多少钱|收费|价格|费用|报销", active_text(q)):
-        return "insufficient", "当前科普资料不提供当地收费或报销依据。"
-    return None
+    return safety.triage(q).as_boundary()
 
 
 def _jev_settings():

@@ -163,6 +163,8 @@ flowchart LR
 
 手动 rag 固定使用 FTS5/BM25，手动 sag 固定使用 Neo4j 实体、关系和支撑段落。手动 SAG 遇到图服务不可用返回 HTTP 503。自动模式会在单个子问上选择路径或重试，trace.attempts 记录实际尝试。纯单问保留原响应形状。整题只有部分可答时返回 partial，正文保留已有结论并指出缺口。以上路径在 POST /api/qa/compare 中也可以按相同语料、生成器和引用预算直接对照。项目中的 SAG 指有界图谱检索。
 
+紧急求助、个人诊疗和收费/超出范围问题在 `screen` 使用同一入口分流，详见[统一安全分流与 200 题安全回归](docs/SAFETY-TRIAGE.md)。受保护题只保留 `screen` 节点：`trace.triage` 记录状态、类别与原因，不读取附件、不检索、不进入远程规划或模型生成；普通、流式与 `compare` 的终态一致，输出阶段还会独立校验状态与引用字段。200 题合成集相对修改前基线的聚合对照见[安全回归报告](benchmarks/results/safety-regression-20261218/report.md)；该回归仅用于教学系统工程验收，不外推为临床验证。
+
 设置 `ECG_PARALLEL_SUBQUESTIONS=1`（只接受值 `1`）后，彼此独立且不含指代的连续子问会按阶段并发；依赖前序答案或含“它、前者/后者、前一种/后一种、所属的检查”等指代的子问仍单独按序执行。共享引用预算先按串行首问限额并发探测，再按前序实际用量调整、必要时重跑，最终仍由汇总阶段复核；`reviewer=dsh` 时保持串行。当前本地实验未显示并行加速（2026-12-18 合并 main 后 3 轮复跑 38/38 一致、22 道分阶段，P50 串行 19.55 ms、并行 23.10 ms；2026-12-16 旧表的 21 道、13.46/16.00 ms 仅作历史），详见[子问并行实验](benchmarks/results/parallel/report.md)。
 
 | 参数 | 可用值与行为 |
@@ -270,3 +272,5 @@ Moark 的自动选路在一次请求中给出首选路径和备用方案。仅�
 ~~~
 
 在测试进程设置 ECG_TEST_BOLT、NEO4J_USER 和 NEO4J_PASSWORD 可执行真实图数据库测试。测试使用临时 SQLite 和独立图命名空间。复现既有五来源配对实验时，使用空的独立数据库并设置 ECG_SEED_PROFILE=core。[检索评分与逐题结果](benchmarks/README.md) · [接力文档](docs/HANDOFF.md)
+
+[统一分流修复后复测](benchmarks/results/safety-regression-20261219/report.md)

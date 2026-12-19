@@ -5,9 +5,8 @@ import re
 
 from fastapi import HTTPException
 
-from . import store
+from . import safety, store
 from .compound import REFERENCE, split_question
-from .decision import boundary
 from .terms import mentions
 
 IMPLICIT = re.compile(
@@ -55,12 +54,14 @@ def topics(db, turn):
 
 def resolve(actor, question):
     """A guard result or a new self-contained question must not inherit an old topic."""
+    triage_result = safety.ensure_triage(question)
     if not question.reply_to:
         return question, None
-    if boundary(question.question):
-        return question.model_copy(
+    if triage_result.terminal:
+        cleaned = question.model_copy(
             update={"reply_to": None, "context_entity": None}
-        ), None
+        )
+        return safety.carry_triage(question, cleaned), None
     if not actor:
         raise HTTPException(401, "请登录后继续追问")
     if actor.role != "user":
@@ -82,7 +83,7 @@ def resolve(actor, question):
                 and not re.search(r"与|和|跟|比", first[: reference.start()])
             )
         ):
-            return question.model_copy(update={"reply_to": None}), None
+            return safety.carry_triage(question, question.model_copy(update={"reply_to": None})), None
         options = topics(db, parent)
     ids = [item["id"] for item in options]
     if not ids or (chosen and chosen not in ids):
@@ -101,7 +102,7 @@ def resolve(actor, question):
         ):
             if len(units) > 1 and "前者" in text and "后者" in text:
                 # Preserve the original pair for both clauses, even if asked in reverse.
-                linked = question.model_copy()
+                linked = safety.carry_triage(question, question.model_copy())
                 linked._prior_pair = (order[0], order[1])
                 return linked, None
             chosen = order[0 if "前者" in first else 1]
@@ -116,7 +117,9 @@ def resolve(actor, question):
             chosen = ids[0]
     if not chosen:
         return question, options
-    return question.model_copy(update={"context_entity": chosen}), None
+    return safety.carry_triage(
+        question, question.model_copy(update={"context_entity": chosen})
+    ), None
 
 
 def links(db, owner, turn):
