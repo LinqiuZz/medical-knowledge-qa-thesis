@@ -1,4 +1,5 @@
 import { shallowRef, ref as state, computed } from 'vue'
+import { parseRetryAfter, readSse, isAbortError } from './request.js'
 export const health = shallowRef({}),
   catalog = shallowRef([]),
   message = state('')
@@ -64,7 +65,71 @@ export const labels = {
   superseded: '历史版本',
 }
 export const tag = (s, k = '') => `<span class="tag ${k}">${esc(labels[s] || s)}</span>`
-export async function api(path, body, method, stream) {
+const fieldLabels = {
+  entities: '实体',
+  passages: '段落',
+  source: '来源编号',
+  title: '标题',
+  publisher: '发布机构',
+  url: '原文链接',
+  id: '编号',
+  name: '名称',
+  kind: '类别',
+  terms: '检索词',
+  aliases: '别名',
+  section: '章节或页码',
+  excerpt: '原文摘录',
+  summary: '中文摘要',
+  relations: '关系',
+  subject: '起点编号',
+  predicate: '关系名称',
+  object: '终点编号',
+  note: '审核意见',
+  file: '附件',
+  attachments: '附件',
+}
+/** Normalize FastAPI validation details and 429 wait hints into one Error shape. */
+export function requestError(status, detail, sent = marker, retryAfter) {
+  if (status === 401 && sent !== 'guest' && sent === marker) {
+    authorize(null)
+    location.replace('/#login')
+  }
+  const issue = Array.isArray(detail) ? detail[0] : null
+  const field = issue?.loc
+    ?.slice(1)
+    .filter((x) => x !== 'article')
+    .map((x) => (typeof x === 'number' ? String(x + 1) : fieldLabels[x] || x))
+    .join(' · ')
+  const reason =
+    issue?.type === 'value_error'
+      ? issue.msg.replace('Value error, ', '')
+      : field
+        ? '请检查' + field + '的格式或必填内容'
+        : issue?.msg
+  const error = Error(
+    (typeof detail === 'string' ? detail : detail?.message || reason) ||
+      '请求失败，请检查服务及输入格式',
+  )
+  error.status = status
+  if (Array.isArray(detail?.entities)) error.entities = detail.entities
+  const ms = parseRetryAfter(retryAfter)
+  if (ms != null) {
+    error.retryAfterMs = ms
+    if (status === 429) {
+      const seconds = Math.max(1, Math.ceil(ms / 1000))
+      error.message = `${error.message}（约 ${seconds} 秒后重试）`
+    }
+  }
+  return error
+}
+function networkError(cause) {
+  const error = Error('无法连接本地服务，请检查网络或稍后重试。')
+  error.status = 0
+  error.network = true
+  error.cause = cause
+  return error
+}
+export async function api(path, body, method, options = {}) {
   const opt = { headers: {}, cache: 'no-store' }
   const sent = marker
   opt.headers['X-HeartQA'] = path === '/api/auth/me' && !body ? 'restore' : sent
@@ -79,93 +144,86 @@ export async function api(path, body, method, stream) {
   } else if (method) {
     opt.method = method
   }
-  if (stream) opt.signal = stream.signal
-  const r = await fetch(path, opt)
-  if (r.status === 401 && sent !== 'guest' && sent === marker) {
-    authorize(null)
-    location.replace('/#login')
+  if (options?.signal) opt.signal = options.signal
+  let r
+  try {
+    r = await fetch(path, opt)
+  } catch (error) {
+    if (isAbortError(error)) throw error
+    throw networkError(error)
   }
-  if (stream && r.ok) {
-    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()
-    let buffer = ''
+  if (options?.receive && r.ok) {
+    const stop = Symbol('stream-result')
+    let result
+    let terminal = false
     try {
-      for (;;) {
-        const { value, done } = await reader.read()
-        if (done) throw Error('流式回答中断，请重新提问。')
-        buffer += value
-        let split
-        while ((split = buffer.indexOf('\n\n')) >= 0) {
-          const frame = buffer.slice(0, split)
-          buffer = buffer.slice(split + 2)
-          if (!frame.startsWith('data: ')) continue
-          const event = JSON.parse(frame.slice(6))
-          if (event.type === 'result') return event.data
-          if (event.type === 'error') throw Error(event.detail)
-          stream.receive(event)
-        }
-      }
-    } finally {
-      await reader.cancel().catch(() => {})
+      await readSse(
+        r.body,
+        (message) => {
+          if (message.data.trim() === '[DONE]') {
+            terminal = true
+            throw stop
+          }
+          let event
+          try {
+            event = JSON.parse(message.data)
+          } catch {
+            throw Error('服务返回了无法识别的流式消息。')
+          }
+          if (!event || typeof event !== 'object') return
+          if (event.type === 'result') {
+            result = event.data
+            terminal = true
+            throw stop
+          }
+          if (event.type === 'error') {
+            throw requestError(
+              event.status || r.status || 500,
+              event.detail,
+              sent,
+              event.retry_after,
+            )
+          }
+          if (event.type === 'done') {
+            terminal = true
+            throw stop
+          }
+          options.receive(event)
+        },
+        { signal: options.signal },
+      )
+    } catch (error) {
+      if (error !== stop) throw error
     }
-  }
-  const data = await r.json().catch(() => ({}))
-  if (!r.ok) {
-    const issue = data.detail?.[0]
-    const fields = {
-      entities: '实体',
-      passages: '段落',
-      source: '来源编号',
-      title: '标题',
-      publisher: '发布机构',
-      url: '原文链接',
-      id: '编号',
-      name: '名称',
-      kind: '类别',
-      terms: '检索词',
-      aliases: '别名',
-      section: '章节或页码',
-      excerpt: '原文摘录',
-      summary: '中文摘要',
-      relations: '关系',
-      subject: '起点编号',
-      predicate: '关系名称',
-      object: '终点编号',
-      note: '审核意见',
-      file: '附件',
-      attachments: '附件',
-    }
-    const field = issue?.loc
-      ?.slice(1)
-      .filter((x) => x !== 'article')
-      .map((x) => (typeof x === 'number' ? String(x + 1) : fields[x] || x))
-      .join(' · ')
-    const reason =
-      issue?.type === 'value_error'
-        ? issue.msg.replace('Value error, ', '')
-        : field
-          ? '请检查' + field + '的格式或必填内容'
-          : issue?.msg
-    const error = Error(
-      typeof data.detail === 'string' ? data.detail : reason || '请求失败，请检查服务及输入格式',
-    )
-    error.status = r.status
+    if (terminal && result !== undefined) return result
+    const error = Error('回答流在结束事件前中断，本次回答未完成，请重试。')
+    error.code = 'stream_incomplete'
     throw error
   }
+  const data = await r.json().catch(() => ({}))
+  if (!r.ok) throw requestError(r.status, data?.detail, sent, r.headers?.get?.('Retry-After'))
   return data
 }
 export async function download(path, filename) {
   const sent = marker
-  const response = await fetch(path, {
-    headers: { 'X-HeartQA': sent },
-    cache: 'no-store',
-  })
-  if (response.status === 401 && sent !== 'guest' && sent === marker) {
-    authorize(null)
-    location.replace('/#login')
+  let response
+  try {
+    response = await fetch(path, {
+      headers: { 'X-HeartQA': sent },
+      cache: 'no-store',
+    })
+  } catch (error) {
+    if (isAbortError(error)) throw error
+    throw networkError(error)
   }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}))
-    throw Error(data.detail || '导出失败，请稍后重试')
+    throw requestError(
+      response.status,
+      data?.detail || '导出失败，请稍后重试',
+      sent,
+      response.headers?.get?.('Retry-After'),
+    )
   }
   const url = URL.createObjectURL(await response.blob())
   const link = document.createElement('a')
@@ -178,13 +236,26 @@ export const normalizeTerm = (s) => s.normalize('NFKC').replace(/\s+/g, '').toLo
 export function sourceLabel(card) {
   return /^(?:hpo_\d{7}|zh_\w+|book_\w+)$/.test(card?.source) ? card.title : card?.publisher
 }
-
 let ticket = 0
+let refreshController = null
 export async function refresh() {
   const current = ++ticket
-  const [snapshot, entries] = await Promise.all([api('/health'), api('/api/wiki')])
-  if (current === ticket) {
-    health.value = snapshot
-    catalog.value = entries
+  refreshController?.abort()
+  const controller = new AbortController()
+  refreshController = controller
+  try {
+    const [snapshot, entries] = await Promise.all([
+      api('/health', undefined, undefined, { signal: controller.signal }),
+      api('/api/wiki', undefined, undefined, { signal: controller.signal }),
+    ])
+    if (current === ticket) {
+      health.value = snapshot
+      catalog.value = entries
+    }
+  } catch (error) {
+    if (isAbortError(error) && current !== ticket) return
+    throw error
+  } finally {
+    if (refreshController === controller) refreshController = null
   }
 }
