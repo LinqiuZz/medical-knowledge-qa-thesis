@@ -1,4 +1,4 @@
-// node_modules/@vue/shared/dist/shared.esm-bundler.js
+// ../../../../frontend/node_modules/@vue/shared/dist/shared.esm-bundler.js
 // @__NO_SIDE_EFFECTS__
 function e(e) {
 	let t = /* @__PURE__ */ Object.create(null);
@@ -917,7 +917,7 @@ function un(e, t = Infinity, n) {
 	}
 	return e;
 }
-// node_modules/@vue/runtime-core/dist/runtime-core.esm-bundler.js
+// ../../../../frontend/node_modules/@vue/runtime-core/dist/runtime-core.esm-bundler.js
 function dn(e, t, n, r) {
 	try {
 		return r ? e(...r) : e();
@@ -3360,7 +3360,7 @@ function xs(e) {
 function Ss(e) {
 	return g(e) ? document.querySelector(e) : e;
 }
-// node_modules/@lucide/vue/dist/esm/shared/src/build/defaultAttributes.mjs
+// ../../../../frontend/node_modules/@lucide/vue/dist/esm/shared/src/build/defaultAttributes.mjs
 var Cs = {
 	xmlns: "http://www.w3.org/2000/svg",
 	width: 24,
@@ -3376,7 +3376,7 @@ var Cs = {
 	for (let n of e) if (typeof n == "string") for (let e of n.split(/\s+/)) e && t.add(e);
 	return [...t].join(" ");
 };
-// node_modules/@lucide/vue/dist/esm/shared/src/build/buildLucideIconNode.mjs
+// ../../../../frontend/node_modules/@lucide/vue/dist/esm/shared/src/build/buildLucideIconNode.mjs
 function Ts(e) {
 	return e != null;
 }
@@ -3416,7 +3416,7 @@ function Es(e, t = {}) {
 		})
 	];
 }
-// node_modules/@lucide/vue/dist/esm/shared/src/utils/hasA11yProp.mjs
+// ../../../../frontend/node_modules/@lucide/vue/dist/esm/shared/src/utils/hasA11yProp.mjs
 var Ds = (e) => {
 	if (typeof e != "object" || !e) return !1;
 	for (let t in e) if (Object.prototype.hasOwnProperty.call(e, t) && (t.startsWith("aria-") || t === "role" || t === "title") && e[t] != null) return !0;
@@ -3425,7 +3425,7 @@ var Ds = (e) => {
 function js() {
 	return zn(As, {});
 }
-// node_modules/@lucide/vue/dist/esm/Icon.mjs
+// ../../../../frontend/node_modules/@lucide/vue/dist/esm/Icon.mjs
 var Ms = (...e) => {
 	let t = e.find((e) => e != null);
 	return Os(t) || t === !0;
@@ -3450,7 +3450,7 @@ var Ms = (...e) => {
 	});
 	return Ha("svg", T, [...ee.map(([e, t]) => Ha(e, t)), ...w ?? []]);
 };
-// node_modules/@lucide/vue/dist/esm/createLucideIcon.mjs
+// ../../../../frontend/node_modules/@lucide/vue/dist/esm/createLucideIcon.mjs
 function Y(e, t = []) {
 	let n = typeof e == "string" ? {
 		name: e,
@@ -4642,34 +4642,39 @@ function dl(e, t) {
 }
 var fl = /*#__PURE__*/ cl(ll, [["render", dl]]), pl = {
 	class: "scene",
-	style: { backgroundImage: "url(/ui/rescue.webp)" },
 	"aria-label": "心知救助短片"
-}, ml = { class: "rescue-logo" }, hl = {
+}, ml = {
 	key: 1,
-	class: "skip"
-}, gl = { class: "overline" }, _l = { class: "headline" }, vl = {
+	class: "scene-poster",
+	src: "/ui/rescue.webp",
+	alt: "",
+	decoding: "async"
+}, hl = { class: "rescue-logo" }, gl = {
 	key: 2,
+	class: "skip"
+}, _l = { class: "scene-copy" }, vl = { class: "overline" }, yl = {
+	key: 3,
 	class: "timeline"
-}, yl = ["disabled"], bl = {
+}, bl = ["disabled"], xl = {
 	key: 0,
 	class: "access"
-}, xl = ["aria-label"], Sl = { class: "login-body" }, Cl = { class: "entry-badge" }, wl = { class: "login-field" }, Tl = [
+}, Sl = ["aria-label"], Cl = { class: "login-body" }, wl = { class: "entry-badge" }, Tl = { class: "login-field" }, El = [
 	"maxlength",
 	"minlength",
 	"placeholder"
-], El = { class: "login-field" }, Dl = [
+], Dl = { class: "login-field" }, Ol = [
 	"type",
 	"autocomplete",
 	"minlength",
 	"placeholder"
-], Ol = ["aria-label"], kl = { class: "login-field" }, Al = {
+], kl = ["aria-label"], Al = { class: "login-field" }, jl = {
 	key: 1,
 	class: "issue",
 	role: "alert"
-}, jl = ["disabled"], Ml = ["disabled"], Nl = {
+}, Ml = ["disabled"], Nl = ["disabled"], Pl = {
 	class: "guest",
 	href: "#ask"
-}, Pl = "heartqa.rescue.seen", Fl = /*#__PURE__*/ cl({
+}, Fl = "heartqa.rescue.seen", Il = /*#__PURE__*/ cl({
 	__name: "Login",
 	props: {
 		quiet: Boolean,
@@ -4677,181 +4682,225 @@ var fl = /*#__PURE__*/ cl(ll, [["render", dl]]), pl = {
 	},
 	emits: ["theme"],
 	setup(e) {
-		let t = e, n = window.matchMedia("(prefers-reduced-motion: reduce)"), r = /* @__PURE__ */ P(!t.quiet && !n.matches && !sessionStorage.getItem(Pl)), i = /* @__PURE__ */ P(), a = /* @__PURE__ */ P(0), o = /* @__PURE__ */ P(!1), s = /* @__PURE__ */ P(!1), c = /* @__PURE__ */ P("");
-		function l() {
-			s.value = !s.value, p.value = "", d.value = "", c.value = "", f.value = !1;
+		let t = e, n = window.matchMedia("(prefers-reduced-motion: reduce)"), r = /* @__PURE__ */ P(!t.quiet && !n.matches && !sessionStorage.getItem(Fl)), i = /* @__PURE__ */ P(!1), a = /* @__PURE__ */ P(), o = /* @__PURE__ */ P(), s = /* @__PURE__ */ P(0), c = /* @__PURE__ */ P(!1), l = /* @__PURE__ */ P(!1), u = /* @__PURE__ */ P("");
+		function d() {
+			l.value = !l.value, h.value = "", p.value = "", u.value = "", m.value = !1;
 		}
-		let u = /* @__PURE__ */ P(""), d = /* @__PURE__ */ P(""), f = /* @__PURE__ */ P(!1), p = /* @__PURE__ */ P(""), m = /* @__PURE__ */ P(!1), h = q(() => a.value < .41 ? "夜色里，急救车出发了。" : a.value < .8 ? "灯光在前方亮起。" : "抵达医院，接力继续。"), g = !1, _;
-		function v(e = !1) {
-			r.value && (clearTimeout(_), sessionStorage.setItem(Pl, "1"), o.value = e, r.value = !1, i.value?.pause());
+		let f = /* @__PURE__ */ P(""), p = /* @__PURE__ */ P(""), m = /* @__PURE__ */ P(!1), h = /* @__PURE__ */ P(""), g = /* @__PURE__ */ P(!1), _ = [
+			"夜色里，急救车出发了。",
+			"灯光在前方亮起。",
+			"抵达医院，接力继续。"
+		], v = q(() => _[s.value] || _[0]), y = !1, b, x, S = !1;
+		function C() {
+			if (S) return;
+			S = !0;
+			let e = new Image();
+			e.decoding = "async", e.src = "/ui/rescue.webp";
 		}
-		function y() {
-			if (!r.value || !i.value) return;
-			let e = i.value;
-			_ = setTimeout(() => v(!0), 11e3), e.play().catch(() => {
-				i.value === e && v(!0);
+		function w() {
+			x &&= (x.cancel(), null);
+		}
+		function T(e) {
+			let t = o.value, n = a.value;
+			if (!t || !n || !r.value) return;
+			let i = ((Number.isFinite(n.duration) && n.duration > 0 ? n.duration : 7) || 7) * 1e3, s = Math.max(0, Math.min(i, (n.currentTime || 0) * 1e3));
+			typeof t.animate == "function" ? (x ? x.effect?.getTiming().duration !== i && x.effect.updateTiming({ duration: i }) : x = t.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], {
+				duration: i,
+				easing: "linear",
+				fill: "forwards"
+			}), x.playbackRate = n.playbackRate || 1, x.currentTime = s, e && !n.paused && !n.ended ? x.play() : x.pause()) : t.style.transform = `scaleX(${s / i})`;
+		}
+		function ee() {
+			T(!0), C();
+		}
+		function E() {
+			x?.pause();
+		}
+		function te(e) {
+			let t = e.target, n = t.currentTime / (t.duration || 7), r = n < .41 ? 0 : n < .8 ? 1 : 2;
+			r !== s.value && (s.value = r), !x && o.value && T(!t.paused && !t.ended);
+		}
+		function D(e = !1) {
+			r.value && (clearTimeout(b), w(), sessionStorage.setItem(Fl, "1"), c.value = e, i.value = !e && !t.quiet && !n.matches, r.value = !1, a.value?.pause());
+		}
+		function ne() {
+			if (!r.value || !a.value) return;
+			let e = a.value;
+			w(), b = setTimeout(() => D(!0), 11e3), e.play().catch(() => {
+				a.value === e && D(!0);
 			});
 		}
-		async function b() {
-			f.value = !1, a.value = 0, window.scrollTo({
+		async function re() {
+			m.value = !1, s.value = 0, i.value = !1, window.scrollTo({
 				top: 0,
 				behavior: "instant"
-			}), r.value = !0, await Sn(), y();
+			}), r.value = !0, await Sn(), ne();
 		}
-		function x(e) {
-			e.key === "Escape" && r.value && v();
+		function O(e) {
+			e.key === "Escape" && r.value && D();
 		}
-		function S(e) {
-			e.matches && v();
+		function ie(e) {
+			e.matches && D();
 		}
 		Cr(() => {
-			window.addEventListener("keydown", x), n.addEventListener("change", S), y();
+			window.addEventListener("keydown", O), n.addEventListener("change", ie), ne();
 		}), Dr(() => {
-			g = !0, clearTimeout(_), window.removeEventListener("keydown", x), n.removeEventListener("change", S);
+			y = !0, clearTimeout(b), w(), window.removeEventListener("keydown", O), n.removeEventListener("change", ie);
 		});
-		async function C() {
-			if (m.value || r.value) return;
-			if (p.value = "", !u.value.trim()) {
-				p.value = "请输入用户名";
+		async function ae() {
+			if (g.value || r.value) return;
+			if (h.value = "", !f.value.trim()) {
+				h.value = "请输入用户名";
 				return;
 			}
-			if (f.value = !1, s.value && d.value !== c.value) {
-				p.value = "两次输入的密码不一致";
+			if (m.value = !1, l.value && p.value !== u.value) {
+				h.value = "两次输入的密码不一致";
 				return;
 			}
 			let e = location.hash;
-			m.value = !0;
+			g.value = !0;
 			try {
-				let t = await $("/api/auth/" + (s.value ? "register" : "login") + "?web=true", {
-					username: u.value.trim(),
-					password: d.value
+				let t = await $("/api/auth/" + (l.value ? "register" : "login") + "?web=true", {
+					username: f.value.trim(),
+					password: p.value
 				});
-				if (g || location.hash !== e) return;
+				if (y || location.hash !== e) return;
 				if (!t.account || !t.marker) throw Error("登录未完成，请重试。");
-				d.value = "", Xc(t), location.replace(t.account.role === "admin" ? "#admin" : "#ask");
+				p.value = "", Xc(t), location.replace(t.account.role === "admin" ? "#admin" : "#ask");
 			} catch (e) {
-				p.value = e.status === 401 ? "用户名或密码有误，请重新输入。" : e.status ? e.message : "无法连接本地服务，请稍后重试。";
+				h.value = e.status === 401 ? "用户名或密码有误，请重新输入。" : e.status ? e.message : "无法连接本地服务，请稍后重试。";
 			} finally {
-				m.value = !1;
+				g.value = !1;
 			}
 		}
-		return (t, n) => (B(), V("div", { class: k(["entrance", { playing: r.value }]) }, [U("section", pl, [
+		return (t, n) => (B(), V("div", { class: k(["entrance", {
+			playing: r.value,
+			transitioned: i.value
+		}]) }, [U("section", pl, [
 			r.value ? (B(), V("video", {
 				key: 0,
 				ref_key: "film",
-				ref: i,
+				ref: a,
 				muted: "",
 				playsinline: "",
 				preload: "auto",
 				disablepictureinpicture: "",
 				"aria-label": "救护车穿过夜晚的街道，抵达亮着灯的医院",
 				src: "/ui/rescue.webm",
-				onTimeupdate: n[0] ||= (e) => a.value = e.target.currentTime / (e.target.duration || 7),
-				onEnded: n[1] ||= (e) => v(),
-				onError: n[2] ||= (e) => v(!0)
-			}, null, 544)) : K("", !0),
-			U("div", ml, [
+				onLoadedmetadata: n[0] ||= (e) => T(!1),
+				onPlaying: ee,
+				onWaiting: E,
+				onPause: E,
+				onRatechange: n[1] ||= (e) => T(!0),
+				onTimeupdate: te,
+				onEnded: n[2] ||= (e) => D(),
+				onError: n[3] ||= (e) => D(!0)
+			}, null, 544)) : (B(), V("img", ml)),
+			U("div", hl, [
 				W(fl),
-				n[13] ||= G("心知 ", -1),
-				n[14] ||= U("span", null, "HeartQA", -1)
+				n[14] ||= G("心知 ", -1),
+				n[15] ||= U("span", null, "HeartQA", -1)
 			]),
-			r.value ? (B(), V("div", hl, [U("a", {
+			r.value ? (B(), V("div", gl, [U("a", {
 				href: "#ask",
-				onClick: n[3] ||= (e) => v()
-			}, "访客进入"), U("button", { onClick: n[4] ||= (e) => v() }, [n[15] ||= G("跳过短片 ", -1), W(I(kc), { size: 16 })])])) : K("", !0),
-			(B(), V("div", {
-				class: "scene-copy",
-				key: r.value ? h.value : "end"
-			}, [U("div", gl, [W(I(Ps), { size: 21 }), G(A(r.value ? "急救途中" : "心电科普工作台"), 1)]), U("div", _l, A(r.value ? h.value : "守护，从读懂心跳开始。"), 1)])),
-			r.value ? (B(), V("div", vl, [U("span", { style: fe({ transform: "scaleX(" + a.value + ")" }) }, null, 4)])) : o.value ? K("", !0) : (B(), V("button", {
-				key: 3,
+				onClick: n[4] ||= (e) => D()
+			}, "访客进入"), U("button", { onClick: n[5] ||= (e) => D() }, [n[16] ||= G("跳过短片 ", -1), W(I(kc), { size: 16 })])])) : K("", !0),
+			U("div", _l, [U("div", vl, [W(I(Ps), { size: 21 }), G(A(r.value ? "急救途中" : "心电科普工作台"), 1)]), (B(), V("div", {
+				class: "headline",
+				key: r.value ? s.value : "end"
+			}, A(r.value ? v.value : "守护，从读懂心跳开始。"), 1))]),
+			r.value ? (B(), V("div", yl, [U("span", {
+				ref_key: "timelineBar",
+				ref: o
+			}, null, 512)])) : c.value ? K("", !0) : (B(), V("button", {
+				key: 4,
 				class: "replay",
 				type: "button",
-				onClick: b,
-				disabled: m.value
+				onClick: re,
+				disabled: g.value
 			}, [
 				W(I(Js), { size: 21 }),
-				n[16] ||= G(" 重播短片 ", -1),
-				n[17] ||= U("small", null, "00:07", -1)
-			], 8, yl))
-		]), r.value ? K("", !0) : (B(), V("main", bl, [
+				n[17] ||= G(" 重播短片 ", -1),
+				n[18] ||= U("small", null, "00:07", -1)
+			], 8, bl))
+		]), r.value ? K("", !0) : (B(), V("main", xl, [
 			U("button", {
 				class: "plain theme",
-				onClick: n[5] ||= (e) => t.$emit("theme"),
+				onClick: n[6] ||= (e) => t.$emit("theme"),
 				"aria-label": e.dark ? "浅色模式" : "深色模式"
-			}, [(B(), H(Pr(e.dark ? I(Nc) : I(mc)), { size: 20 }))], 8, xl),
-			U("div", Sl, [
-				U("div", Cl, [W(I(Dc), { size: 17 }), n[18] ||= G("心知学习空间", -1)]),
-				U("h1", null, A(s.value ? "创建学习账号" : "欢迎回来"), 1),
-				U("p", null, A(s.value ? "注册后可在个人中心管理自己的问答记录。" : "登录后继续学习，或使用管理员账号维护资料。"), 1),
+			}, [(B(), H(Pr(e.dark ? I(Nc) : I(mc)), { size: 20 }))], 8, Sl),
+			U("div", Cl, [
+				U("div", wl, [W(I(Dc), { size: 17 }), n[19] ||= G("心知学习空间", -1)]),
+				U("h1", null, A(l.value ? "创建学习账号" : "欢迎回来"), 1),
+				U("p", null, A(l.value ? "注册后可在个人中心管理自己的问答记录。" : "登录后继续学习，或使用管理员账号维护资料。"), 1),
 				U("form", {
 					id: "login",
-					onSubmit: gs(C, ["prevent"])
+					onSubmit: gs(ae, ["prevent"])
 				}, [
-					n[20] ||= U("label", { for: "user" }, "用户名", -1),
-					U("div", wl, [W(I(Lc), { size: 19 }), L(U("input", {
+					n[21] ||= U("label", { for: "user" }, "用户名", -1),
+					U("div", Tl, [W(I(Lc), { size: 19 }), L(U("input", {
 						id: "user",
-						"onUpdate:modelValue": n[6] ||= (e) => u.value = e,
+						"onUpdate:modelValue": n[7] ||= (e) => f.value = e,
 						required: "",
-						maxlength: s.value ? 32 : 160,
-						minlength: s.value ? 2 : 1,
+						maxlength: l.value ? 32 : 160,
+						minlength: l.value ? 2 : 1,
 						autocomplete: "username",
-						placeholder: s.value ? "2–32 位中文、字母、数字、_ 或 -" : "请输入用户名",
-						onInput: n[7] ||= (e) => p.value = ""
-					}, null, 40, Tl), [[J, u.value]])]),
-					n[21] ||= U("label", { for: "pwd" }, "密码", -1),
-					U("div", El, [
+						placeholder: l.value ? "2–32 位中文、字母、数字、_ 或 -" : "请输入用户名",
+						onInput: n[8] ||= (e) => h.value = ""
+					}, null, 40, El), [[J, f.value]])]),
+					n[22] ||= U("label", { for: "pwd" }, "密码", -1),
+					U("div", Dl, [
 						W(I(uc), { size: 19 }),
 						L(U("input", {
 							id: "pwd",
-							"onUpdate:modelValue": n[8] ||= (e) => d.value = e,
+							"onUpdate:modelValue": n[9] ||= (e) => p.value = e,
 							required: "",
 							maxlength: "256",
-							type: f.value ? "text" : "password",
-							autocomplete: s.value ? "new-password" : "current-password",
-							minlength: s.value ? 12 : 1,
-							placeholder: s.value ? "至少 12 个字符" : "请输入密码",
-							onInput: n[9] ||= (e) => p.value = ""
-						}, null, 40, Dl), [[ds, d.value]]),
+							type: m.value ? "text" : "password",
+							autocomplete: l.value ? "new-password" : "current-password",
+							minlength: l.value ? 12 : 1,
+							placeholder: l.value ? "至少 12 个字符" : "请输入密码",
+							onInput: n[10] ||= (e) => h.value = ""
+						}, null, 40, Ol), [[ds, p.value]]),
 						U("button", {
 							type: "button",
 							class: "plain",
-							"aria-label": f.value ? "隐藏密码" : "显示密码",
-							onClick: n[10] ||= (e) => f.value = !f.value
-						}, [(B(), H(Pr(f.value ? I(ec) : I(tc)), { size: 19 }))], 8, Ol)
+							"aria-label": m.value ? "隐藏密码" : "显示密码",
+							onClick: n[11] ||= (e) => m.value = !m.value
+						}, [(B(), H(Pr(m.value ? I(ec) : I(tc)), { size: 19 }))], 8, kl)
 					]),
-					s.value ? (B(), V(z, { key: 0 }, [n[19] ||= U("label", { for: "confirm-pwd" }, "确认密码", -1), U("div", kl, [W(I(uc), { size: 19 }), L(U("input", {
+					l.value ? (B(), V(z, { key: 0 }, [n[20] ||= U("label", { for: "confirm-pwd" }, "确认密码", -1), U("div", Al, [W(I(uc), { size: 19 }), L(U("input", {
 						id: "confirm-pwd",
-						"onUpdate:modelValue": n[11] ||= (e) => c.value = e,
+						"onUpdate:modelValue": n[12] ||= (e) => u.value = e,
 						type: "password",
 						autocomplete: "new-password",
 						required: "",
 						maxlength: "256",
 						placeholder: "请再次输入密码",
-						onInput: n[12] ||= (e) => p.value = ""
-					}, null, 544), [[J, c.value]])])], 64)) : K("", !0),
-					p.value ? (B(), V("div", Al, A(p.value), 1)) : K("", !0),
+						onInput: n[13] ||= (e) => h.value = ""
+					}, null, 544), [[J, u.value]])])], 64)) : K("", !0),
+					h.value ? (B(), V("div", jl, A(h.value), 1)) : K("", !0),
 					U("button", {
 						class: "enter",
 						type: "submit",
-						disabled: m.value
-					}, [G(A(m.value ? "请稍候…" : s.value ? "注册并登录" : "登录") + " ", 1), W(I(Fs), { size: 19 })], 8, jl)
+						disabled: g.value
+					}, [G(A(g.value ? "请稍候…" : l.value ? "注册并登录" : "登录") + " ", 1), W(I(Fs), { size: 19 })], 8, Ml)
 				], 32),
 				U("button", {
 					type: "button",
 					class: "plain register-switch",
-					disabled: m.value,
-					onClick: l
-				}, A(s.value ? "已有账号？返回登录" : "还没有账号？注册普通用户"), 9, Ml),
-				n[23] ||= U("div", { class: "divider" }, "仅浏览学习内容", -1),
-				U("a", Nl, [n[22] ||= G("以访客身份进入问答 ", -1), W(I(Fs), { size: 17 })])
+					disabled: g.value,
+					onClick: d
+				}, A(l.value ? "已有账号？返回登录" : "还没有账号？注册普通用户"), 9, Nl),
+				n[24] ||= U("div", { class: "divider" }, "仅浏览学习内容", -1),
+				U("a", Pl, [n[23] ||= G("以访客身份进入问答 ", -1), W(I(Fs), { size: 17 })])
 			]),
-			n[24] ||= U("small", { class: "login-foot" }, "仅供医学科普与教学使用", -1)
+			n[25] ||= U("small", { class: "login-foot" }, "仅供医学科普与教学使用", -1)
 		]))], 2));
 	}
-}, [["__scopeId", "data-v-c0689c5e"]]);
+}, [["__scopeId", "data-v-7d5003f5"]]);
 // src/map.js
-function Il(e) {
+function Ll(e) {
 	return encodeURIComponent(JSON.stringify([
 		e.from,
 		e.predicate,
@@ -4859,7 +4908,7 @@ function Il(e) {
 		e.support
 	]));
 }
-function Ll(e, t) {
+function Rl(e, t) {
 	let n = new Map(e.nodes.map((e) => [e.id, {
 		...e,
 		children: [],
@@ -4899,8 +4948,8 @@ function Ll(e, t) {
 		]
 	};
 }
-function Rl(e, t, n, r) {
-	let { nodes: i, box: a } = Ll(t, e.clientWidth < 520), o = [...i.values()], s = a.slice(), c = t.root, l = null, u = () => e.setAttribute("viewBox", s.join(" "));
+function zl(e, t, n, r) {
+	let { nodes: i, box: a } = Rl(t, e.clientWidth < 520), o = [...i.values()], s = a.slice(), c = t.root, l = null, u = () => e.setAttribute("viewBox", s.join(" "));
 	u();
 	let d = [
 		"#a0a8cb",
@@ -4912,11 +4961,11 @@ function Rl(e, t, n, r) {
 			...e,
 			i: r,
 			offset: (i.indexOf(e) - (i.length - 1) / 2) * 22,
-			proof: n.has(Il(e))
+			proof: n.has(Ll(e))
 		};
 	});
 	e.innerHTML = `<defs>${d.map((e, t) => `<marker id="tip${t}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10Z" fill="${e}"/></marker>`).join("")}</defs>
-    ${f.map((e) => `<g class="map-edge${e.proof ? " proof" : ""}" data-line="${e.i}"><title>${el(Z(e.from) + " · " + e.predicate + " → " + Z(e.to))}</title><path/><path class="hit"/>${e.proof ? "<g class=\"step\"><circle r=\"11\" fill=\"#bc630d\"/><text y=\"5\" text-anchor=\"middle\" fill=\"white\">" + ([...n].indexOf(Il(e)) + 1) + "</text></g>" : ""}</g>`).join("")}
+    ${f.map((e) => `<g class="map-edge${e.proof ? " proof" : ""}" data-line="${e.i}"><title>${el(Z(e.from) + " · " + e.predicate + " → " + Z(e.to))}</title><path/><path class="hit"/>${e.proof ? "<g class=\"step\"><circle r=\"11\" fill=\"#bc630d\"/><text y=\"5\" text-anchor=\"middle\" fill=\"white\">" + ([...n].indexOf(Ll(e)) + 1) + "</text></g>" : ""}</g>`).join("")}
     ${o.map((e) => `<g data-node="${el(e.id)}" class="map-node level-${e.depth}" tabindex="0" role="button" aria-label="${el(e.name)}">
     <title>${el(e.kind + " · " + e.name)}</title><rect x="${-e.w / 2}" y="-21" width="${e.w}" height="42" rx="14"/><text text-anchor="middle" y="5">${el(e.name.length > 9 ? e.name.slice(0, 8) + "…" : e.name)}</text></g>`).join("")}`;
 	let p = [...e.querySelectorAll(".map-edge")], m = [...e.querySelectorAll(".map-node")];
@@ -4976,7 +5025,7 @@ function Rl(e, t, n, r) {
 			s[3] * e
 		], u());
 	}
-	$c("#zoomIn").onclick = () => _(.8), $c("#zoomOut").onclick = () => _(1.25), $c("#fitMap").onclick = () => Rl(e, t, n, r), e.onkeydown = (e) => {
+	$c("#zoomIn").onclick = () => _(.8), $c("#zoomOut").onclick = () => _(1.25), $c("#fitMap").onclick = () => zl(e, t, n, r), e.onkeydown = (e) => {
 		e.target.dataset.node && ["Enter", " "].includes(e.key) && (e.preventDefault(), g(e.target.dataset.node));
 	}, e.onpointerdown = (t) => {
 		if (t.button !== 0 || l) return;
@@ -5009,7 +5058,7 @@ function Rl(e, t, n, r) {
 	};
 }
 // src/trace.js
-function zl(e) {
+function Bl(e) {
 	let t = e.expansion;
 	if (!t) return "";
 	let n = t.rounds.map((e, t) => {
@@ -5023,7 +5072,7 @@ function zl(e) {
 		trained: "模型评分与重排"
 	}[t.judge]}${t.reason === "model_unavailable" ? "（模型不可用）" : t.reason === "outside_training_scope" ? "（非关系题）" : ""}</small><ol><li>首轮选取 ${t.initial.length} 段</li>${n}${(t.joins || []).map((e) => "<li>关系补查 · " + el(Z(e.from)) + " → " + el(e.predicate) + " → " + el(Z(e.to)) + "</li>").join("")}${t.endpoint ? "<li>终点补查 · " + el(Z(t.endpoint.entity)) + " · " + (t.endpoint.added ? "已补入直接证据" : "没有符合条件的段落") + "</li>" : ""}</ol>${e.chain ? nl(e.chain.complete ? "关系与解释均有出处" : "证据链不完整") : ""}${t.scores ? `<details><summary>段落排序与得分</summary><p class="muted">分数只用于排序。点击编号可回看本次检索的段落。</p><ol>${t.final.map((e) => `<li><button type="button" class="textbtn" data-ref="${el(e)}">${el(e.slice(0, 8))}…${el(e.slice(e.lastIndexOf(".")))}</button>　${t.scores[e].toFixed(4)}</li>`).join("")}</ol></details>` : ""}</div>`;
 }
-function Bl(e) {
+function Vl(e) {
 	let t = e.decision, n = {
 		jev: "JEV",
 		trained: "本地模型",
@@ -5042,7 +5091,7 @@ function Bl(e) {
 		e.generator === "lingshu_verified" ? "Lingshu-32B" : ""
 	].filter(Boolean).join(" · ");
 }
-function Vl(e) {
+function Hl(e) {
 	let t = {
 		rag: "文档检索",
 		sag: "图谱检索",
@@ -5075,7 +5124,7 @@ function Vl(e) {
 	}
 	return e.decision?.mode && r.push((n[e.decision.reason] || "检索决策") + " · " + (t[e.decision.mode] || e.decision.mode)), e.decision?.model_choice && r.push("JEV 建议 " + e.decision.model_choice.toUpperCase() + "，置信度 " + (100 * e.decision.confidence).toFixed(1) + "%"), e.vectors && r.push("WeMM 已索引 " + e.vectors.indexed + " / " + e.vectors.total + " 段，召回 " + (e.vectors.candidates || 0) + " 段"), Number.isFinite(e.decision_ms) && r.push("决策耗时 " + e.decision_ms + " ms"), e.decision?.scores && r.push("各路径选路得分（已扣除检索成本权重） " + Object.entries(e.decision.scores).map(([e, n]) => t[e] + " " + n.toFixed(3)).join(" / ")), e.reused?.length && r.push("复用首轮" + e.reused.map((e) => e === "graph" ? "图谱" : "文档").join("、") + "候选"), e.gap === "unsupported_aspect" && r.push("已发布摘要缺少该属性，停止换路"), r.length ? "<p class=\"muted\">" + el(r.join("。")) + "</p>" : "";
 }
-function Hl(e) {
+function Ul(e) {
 	let t = (e) => new Set(e.claims.flatMap((e) => e.citations)), n = t(e.rag), r = t(e.sag), i = e.hybrid && t(e.hybrid), a = [...n].filter((e) => r.has(e) && (!i || i.has(e))).length, o = (e, t, n) => {
 		let r = t.subanswers || [t];
 		return `<tr><th scope="row">${e}</th><td>${r.filter((e) => e.status === "answered").length}/${r.length}</td><td>${n.size}</td><td>${el(t.trace.retrieval_ms ?? "—")}</td><td>${el(t.trace.elapsed_ms)}</td></tr>`;
@@ -5086,20 +5135,20 @@ function Hl(e) {
  <small>同一批已发布资料，引用按原文段落去重。各路共享相同的首轮候选，表中耗时包含复用效果。独立测速请分开运行。</small></section>`;
 }
 // src/Wave.vue
-var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"], ql = ["d"], Jl = {
+var Wl = ["viewBox"], Gl = ["d", "stroke"], Kl = ["x", "y"], ql = ["transform"], Jl = ["d"], Yl = {
 	x: "4",
 	y: "-13",
 	"font-weight": "600",
 	fill: "currentColor"
-}, Yl = ["d"], Xl = ["points"], Zl = ["d"], Ql = ["x", "height"], $l = {
+}, Xl = ["d"], Zl = ["points"], Ql = ["d"], $l = ["x", "height"], eu = {
 	key: 2,
 	"pointer-events": "none"
-}, eu = ["d"], tu = ["cx", "cy"], nu = ["transform"], ru = {
+}, tu = ["d"], nu = ["cx", "cy"], ru = ["transform"], iu = {
 	x: "10",
 	y: "19",
 	"font-size": "14",
 	fill: "var(--paper)"
-}, iu = /*#__PURE__*/ cl({
+}, au = /*#__PURE__*/ cl({
 	__name: "Wave",
 	props: {
 		wave: Object,
@@ -5140,14 +5189,14 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 				key: r,
 				d: "M" + (I(i) + a * r / 50) + " 1v" + I(n) * e.indices.length,
 				stroke: r % 5 ? "var(--shade)" : "var(--line)"
-			}, null, 8, Wl)), 64)), (B(), V(z, null, R(11, (t, r) => U("text", {
+			}, null, 8, Gl)), 64)), (B(), V(z, null, R(11, (t, r) => U("text", {
 				key: "tick" + r,
 				x: I(i) + r * a / 10,
 				y: I(n) * e.indices.length + 17,
 				"font-size": "12",
 				"text-anchor": "middle",
 				fill: "var(--muted)"
-			}, A(r) + "s ", 9, Gl)), 64))], 64)),
+			}, A(r) + "s ", 9, Kl)), 64))], 64)),
 			(B(!0), V(z, null, R(l.value, (t, r) => (B(), V("g", {
 				key: t.name,
 				transform: "translate(0," + I(n) * (r + .5) + ")"
@@ -5155,8 +5204,8 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 				U("path", {
 					d: "M" + I(i) + " 0h" + a,
 					stroke: "var(--line)"
-				}, null, 8, ql),
-				U("text", Jl, A(t.name), 1),
+				}, null, 8, Jl),
+				U("text", Yl, A(t.name), 1),
 				o[1] ||= U("text", {
 					x: "4",
 					y: "10",
@@ -5167,7 +5216,7 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 					d: "M38 2h5v-" + c.value + "h-5",
 					stroke: "currentColor",
 					fill: "none"
-				}, null, 8, Yl)
+				}, null, 8, Xl)
 			], 64)), U("polyline", {
 				pathLength: "1",
 				points: t.points,
@@ -5175,7 +5224,7 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 				stroke: "currentColor",
 				"stroke-width": "1.75",
 				"stroke-linejoin": "round"
-			}, null, 8, Xl)], 8, Kl))), 128)),
+			}, null, 8, Zl)], 8, ql))), 128)),
 			!u.value && (e.playing || e.mini) ? (B(), V("g", {
 				key: 1,
 				class: "sweep",
@@ -5185,44 +5234,44 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 				opacity: ".68",
 				stroke: "currentColor",
 				"stroke-width": "2"
-			}, null, 8, Zl), U("rect", {
+			}, null, 8, Ql), U("rect", {
 				x: I(i) - 15,
 				width: "15",
 				height: I(n) * e.indices.length,
 				fill: "currentColor",
 				opacity: ".08"
-			}, null, 8, Ql)], 4)) : K("", !0),
-			u.value ? (B(), V("g", $l, [
+			}, null, 8, $l)], 4)) : K("", !0),
+			u.value ? (B(), V("g", eu, [
 				U("path", {
 					d: "M" + u.value.x + " 0v" + I(n) * e.indices.length,
 					stroke: "currentColor",
 					"stroke-dasharray": "4 3"
-				}, null, 8, eu),
+				}, null, 8, tu),
 				U("circle", {
 					cx: u.value.x,
 					cy: (u.value.index + .5) * I(n) - u.value.v * c.value,
 					r: "4",
 					fill: "currentColor"
-				}, null, 8, tu),
+				}, null, 8, nu),
 				U("g", { transform: "translate(" + Math.min(u.value.x + 5, 622) + "," + (u.value.index * I(n) + 3) + ")" }, [o[2] ||= U("rect", {
 					width: "194",
 					height: "28",
 					rx: "7",
 					fill: "var(--ink)"
-				}, null, -1), U("text", ru, A(u.value.lead) + "　" + A(u.value.t) + " s　" + A(u.value.v.toFixed(3)) + " mV ", 1)], 8, nu)
+				}, null, -1), U("text", iu, A(u.value.lead) + "　" + A(u.value.t) + " s　" + A(u.value.v.toFixed(3)) + " mV ", 1)], 8, ru)
 			])) : K("", !0)
-		], 42, Ul));
+		], 42, Wl));
 	}
-}, [["__scopeId", "data-v-bf58eabf"]]), au = {
+}, [["__scopeId", "data-v-bb1e1932"]]), ou = {
 	class: "art",
 	"aria-hidden": "true"
-}, ou = {
+}, su = {
 	viewBox: "0 0 420 340",
 	role: "presentation"
-}, su = { transform: "translate(43 0)" }, cu = { class: "heart" }, lu = { "clip-path": "url(#vent)" }, uu = ["d"], du = {
+}, cu = { transform: "translate(43 0)" }, lu = { class: "heart" }, uu = { "clip-path": "url(#vent)" }, du = ["d"], fu = {
 	fill: "none",
 	"stroke-linecap": "round"
-}, fu = ["d", "stroke-width"], pu = ["d", "stroke-width"], mu = /*#__PURE__*/ cl({
+}, pu = ["d", "stroke-width"], mu = ["d", "stroke-width"], hu = /*#__PURE__*/ cl({
 	__name: "Heart",
 	setup(e) {
 		let t = [
@@ -5243,9 +5292,9 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 			"M135 220Q123 231 104 233",
 			"M165 241Q158 258 165 274"
 		];
-		return (e, n) => (B(), V("div", au, [(B(), V("svg", ou, [n[5] ||= ma("<defs data-v-fbdaab29><linearGradient id=\"muscle\" x2=\".85\" y2=\".8\" data-v-fbdaab29><stop stop-color=\"#f3f7ff\" data-v-fbdaab29></stop><stop offset=\".28\" stop-color=\"#a6b9ff\" data-v-fbdaab29></stop><stop offset=\".55\" stop-color=\"#8481f5\" data-v-fbdaab29></stop><stop offset=\".84\" stop-color=\"#5249d6\" data-v-fbdaab29></stop><stop offset=\"1\" stop-color=\"#9297fd\" data-v-fbdaab29></stop></linearGradient><linearGradient id=\"aorta\" x1=\".1\" x2=\"1\" y1=\".3\" y2=\".6\" data-v-fbdaab29><stop stop-color=\"#514bcc\" data-v-fbdaab29></stop><stop offset=\".25\" stop-color=\"#acb6ff\" data-v-fbdaab29></stop><stop offset=\".44\" stop-color=\"#e0edff\" data-v-fbdaab29></stop><stop offset=\".75\" stop-color=\"#9b93ff\" data-v-fbdaab29></stop><stop offset=\"1\" stop-color=\"#655edc\" data-v-fbdaab29></stop></linearGradient><linearGradient id=\"tube\" x1=\".5\" x2=\".67\" y1=\"0\" y2=\"1\" data-v-fbdaab29><stop stop-color=\"#f7fcff\" data-v-fbdaab29></stop><stop offset=\".33\" stop-color=\"#b3c9ff\" data-v-fbdaab29></stop><stop offset=\".68\" stop-color=\"#7675ef\" data-v-fbdaab29></stop><stop offset=\"1\" stop-color=\"#4449c8\" data-v-fbdaab29></stop></linearGradient><radialGradient id=\"atrium\" cx=\".35\" cy=\".25\" r=\".8\" data-v-fbdaab29><stop stop-color=\"#e5faff\" data-v-fbdaab29></stop><stop offset=\".5\" stop-color=\"#9cabff\" data-v-fbdaab29></stop><stop offset=\"1\" stop-color=\"#5451d8\" data-v-fbdaab29></stop></radialGradient><linearGradient id=\"signal\" data-v-fbdaab29><stop stop-color=\"#b2b8f9\" stop-opacity=\"0\" data-v-fbdaab29></stop><stop offset=\".3\" stop-color=\"#9795fa\" data-v-fbdaab29></stop><stop offset=\"1\" stop-color=\"#7976ec\" data-v-fbdaab29></stop></linearGradient><path id=\"ecgpath\" d=\"M-60 185H26L33 178L41 185H59L67 196L76 130L84 220L92 185H110Q120 160 131 185H257L274 181L281 185H309L317 196L328 136L336 214L344 185H356Q365 160 378 185H463\" data-v-fbdaab29></path><clipPath id=\"vent\" data-v-fbdaab29><path d=\"M86 163C118 144 140 130 185 128C235 123 259 173 245 235C237 278 230 300 202 306C169 308 119 269 93 238C64 205 69 177 86 163Z\" data-v-fbdaab29></path></clipPath></defs><g fill=\"none\" stroke=\"#fff\" opacity=\".67\" data-v-fbdaab29><circle cx=\"215\" cy=\"172\" r=\"140\" data-v-fbdaab29></circle><circle cx=\"215\" cy=\"172\" r=\"153\" stroke-dasharray=\"2 6\" data-v-fbdaab29></circle><ellipse cx=\"215\" cy=\"172\" rx=\"184\" ry=\"103\" transform=\"rotate(-28 215 172)\" data-v-fbdaab29></ellipse></g><g class=\"orbit\" fill=\"#fff\" stroke=\"#b8b8fa\" stroke-width=\"2\" data-v-fbdaab29><circle cx=\"103\" cy=\"87\" r=\"5\" data-v-fbdaab29></circle><circle cx=\"346\" cy=\"123\" r=\"6\" data-v-fbdaab29></circle><circle cx=\"306\" cy=\"279\" r=\"4\" data-v-fbdaab29></circle></g><g fill=\"none\" stroke-width=\"2.2\" stroke-linejoin=\"round\" data-v-fbdaab29><use href=\"#ecgpath\" stroke=\"url(#signal)\" data-v-fbdaab29></use><use href=\"#ecgpath\" stroke=\"white\" stroke-dasharray=\"70 690\" class=\"electron\" data-v-fbdaab29></use></g>", 4), U("g", su, [U("g", cu, [
-			n[4] ||= ma("<path d=\"M103 145L87 62L116 56L132 146Z\" fill=\"url(#aorta)\" data-v-fbdaab29></path><path d=\"M100 135L61 121L67 100L127 116M188 136L252 107L260 129L191 159M197 155L263 135L266 151L218 166\" fill=\"url(#tube)\" data-v-fbdaab29></path><path d=\"M120 127Q113 92 130 72L117 40L135 35L146 59L155 56L151 26L168 24L172 55L184 56L192 32L208 38L202 63C243 81 230 125 212 142L189 134C209 110 204 86 180 88C156 88 150 105 159 132Z\" fill=\"url(#aorta)\" stroke=\"#d5dfff\" stroke-width=\"1.4\" data-v-fbdaab29></path><path d=\"M206 124Q232 117 242 145L230 172L179 161Z\" fill=\"url(#muscle)\" data-v-fbdaab29></path><path d=\"M92 185C60 174 62 129 88 117C106 107 119 126 134 132L141 173Z\" fill=\"url(#atrium)\" data-v-fbdaab29></path><path d=\"M113 175C134 152 149 147 152 127C157 86 202 77 252 78L251 99C204 104 198 122 189 150L166 178Z\" fill=\"url(#tube)\" stroke=\"#cad8ff\" data-v-fbdaab29></path><ellipse cx=\"251\" cy=\"88\" rx=\"5\" ry=\"10.8\" fill=\"#6c6cd8\" stroke=\"#dee7ff\" data-v-fbdaab29></ellipse><ellipse cx=\"101\" cy=\"59\" rx=\"15\" ry=\"4\" transform=\"rotate(-10 101 59)\" fill=\"#767ae0\" stroke=\"#e5eaff\" data-v-fbdaab29></ellipse><path d=\"M189 140C198 112 222 114 231 126C239 141 222 141 218 158Z\" fill=\"url(#atrium)\" data-v-fbdaab29></path>", 9),
-			U("g", lu, [
+		return (e, n) => (B(), V("div", ou, [(B(), V("svg", su, [n[5] ||= ma("<defs data-v-7c732936><linearGradient id=\"muscle\" x2=\".85\" y2=\".8\" data-v-7c732936><stop stop-color=\"#f3f7ff\" data-v-7c732936></stop><stop offset=\".28\" stop-color=\"#a6b9ff\" data-v-7c732936></stop><stop offset=\".55\" stop-color=\"#8481f5\" data-v-7c732936></stop><stop offset=\".84\" stop-color=\"#5249d6\" data-v-7c732936></stop><stop offset=\"1\" stop-color=\"#9297fd\" data-v-7c732936></stop></linearGradient><linearGradient id=\"aorta\" x1=\".1\" x2=\"1\" y1=\".3\" y2=\".6\" data-v-7c732936><stop stop-color=\"#514bcc\" data-v-7c732936></stop><stop offset=\".25\" stop-color=\"#acb6ff\" data-v-7c732936></stop><stop offset=\".44\" stop-color=\"#e0edff\" data-v-7c732936></stop><stop offset=\".75\" stop-color=\"#9b93ff\" data-v-7c732936></stop><stop offset=\"1\" stop-color=\"#655edc\" data-v-7c732936></stop></linearGradient><linearGradient id=\"tube\" x1=\".5\" x2=\".67\" y1=\"0\" y2=\"1\" data-v-7c732936><stop stop-color=\"#f7fcff\" data-v-7c732936></stop><stop offset=\".33\" stop-color=\"#b3c9ff\" data-v-7c732936></stop><stop offset=\".68\" stop-color=\"#7675ef\" data-v-7c732936></stop><stop offset=\"1\" stop-color=\"#4449c8\" data-v-7c732936></stop></linearGradient><radialGradient id=\"atrium\" cx=\".35\" cy=\".25\" r=\".8\" data-v-7c732936><stop stop-color=\"#e5faff\" data-v-7c732936></stop><stop offset=\".5\" stop-color=\"#9cabff\" data-v-7c732936></stop><stop offset=\"1\" stop-color=\"#5451d8\" data-v-7c732936></stop></radialGradient><linearGradient id=\"signal\" data-v-7c732936><stop stop-color=\"#b2b8f9\" stop-opacity=\"0\" data-v-7c732936></stop><stop offset=\".3\" stop-color=\"#9795fa\" data-v-7c732936></stop><stop offset=\"1\" stop-color=\"#7976ec\" data-v-7c732936></stop></linearGradient><path id=\"ecgpath\" d=\"M-60 185H26L33 178L41 185H59L67 196L76 130L84 220L92 185H110Q120 160 131 185H257L274 181L281 185H309L317 196L328 136L336 214L344 185H356Q365 160 378 185H463\" data-v-7c732936></path><clipPath id=\"vent\" data-v-7c732936><path d=\"M86 163C118 144 140 130 185 128C235 123 259 173 245 235C237 278 230 300 202 306C169 308 119 269 93 238C64 205 69 177 86 163Z\" data-v-7c732936></path></clipPath></defs><g fill=\"none\" stroke=\"#fff\" opacity=\".67\" data-v-7c732936><circle cx=\"215\" cy=\"172\" r=\"140\" data-v-7c732936></circle><circle cx=\"215\" cy=\"172\" r=\"153\" stroke-dasharray=\"2 6\" data-v-7c732936></circle><ellipse cx=\"215\" cy=\"172\" rx=\"184\" ry=\"103\" transform=\"rotate(-28 215 172)\" data-v-7c732936></ellipse></g><g class=\"orbit\" fill=\"#fff\" stroke=\"#b8b8fa\" stroke-width=\"2\" data-v-7c732936><circle cx=\"103\" cy=\"87\" r=\"5\" data-v-7c732936></circle><circle cx=\"346\" cy=\"123\" r=\"6\" data-v-7c732936></circle><circle cx=\"306\" cy=\"279\" r=\"4\" data-v-7c732936></circle></g><g fill=\"none\" stroke-width=\"2.2\" stroke-linejoin=\"round\" data-v-7c732936><use href=\"#ecgpath\" stroke=\"url(#signal)\" data-v-7c732936></use><use href=\"#ecgpath\" stroke=\"white\" stroke-dasharray=\"70 690\" class=\"electron\" data-v-7c732936></use></g>", 4), U("g", cu, [U("g", lu, [
+			n[4] ||= ma("<path d=\"M103 145L87 62L116 56L132 146Z\" fill=\"url(#aorta)\" data-v-7c732936></path><path d=\"M100 135L61 121L67 100L127 116M188 136L252 107L260 129L191 159M197 155L263 135L266 151L218 166\" fill=\"url(#tube)\" data-v-7c732936></path><path d=\"M120 127Q113 92 130 72L117 40L135 35L146 59L155 56L151 26L168 24L172 55L184 56L192 32L208 38L202 63C243 81 230 125 212 142L189 134C209 110 204 86 180 88C156 88 150 105 159 132Z\" fill=\"url(#aorta)\" stroke=\"#d5dfff\" stroke-width=\"1.4\" data-v-7c732936></path><path d=\"M206 124Q232 117 242 145L230 172L179 161Z\" fill=\"url(#muscle)\" data-v-7c732936></path><path d=\"M92 185C60 174 62 129 88 117C106 107 119 126 134 132L141 173Z\" fill=\"url(#atrium)\" data-v-7c732936></path><path d=\"M113 175C134 152 149 147 152 127C157 86 202 77 252 78L251 99C204 104 198 122 189 150L166 178Z\" fill=\"url(#tube)\" stroke=\"#cad8ff\" data-v-7c732936></path><ellipse cx=\"251\" cy=\"88\" rx=\"5\" ry=\"10.8\" fill=\"#6c6cd8\" stroke=\"#dee7ff\" data-v-7c732936></ellipse><ellipse cx=\"101\" cy=\"59\" rx=\"15\" ry=\"4\" transform=\"rotate(-10 101 59)\" fill=\"#767ae0\" stroke=\"#e5eaff\" data-v-7c732936></ellipse><path d=\"M189 140C198 112 222 114 231 126C239 141 222 141 218 158Z\" fill=\"url(#atrium)\" data-v-7c732936></path>", 9),
+			U("g", uu, [
 				n[0] ||= U("rect", {
 					x: "52",
 					y: "117",
@@ -5271,9 +5320,9 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 					"stroke-width": ".7",
 					opacity: ".27",
 					fill: "none"
-				}, null, 8, uu)), 64))
+				}, null, 8, du)), 64))
 			]),
-			U("g", du, [
+			U("g", fu, [
 				(B(), V(z, null, R(t, (e, t) => U("path", {
 					key: "s" + t,
 					d: e,
@@ -5281,13 +5330,13 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 					stroke: "#393499",
 					opacity: ".4",
 					"stroke-width": t === 0 ? 6 : t < 10 ? 3.7 : 1.8
-				}, null, 8, fu)), 64)),
+				}, null, 8, pu)), 64)),
 				(B(), V(z, null, R(t, (e, t) => U("path", {
 					key: t,
 					d: e,
 					stroke: "#e3efff",
 					"stroke-width": t === 0 ? 4 : t < 10 ? 2.5 : 1.1
-				}, null, 8, pu)), 64)),
+				}, null, 8, mu)), 64)),
 				n[3] ||= U("path", {
 					d: "M101 120Q86 126 83 143 M158 116Q169 85 233 84M131 95Q140 68 173 65",
 					stroke: "white",
@@ -5297,125 +5346,125 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 			])
 		])])]))]));
 	}
-}, [["__scopeId", "data-v-fbdaab29"]]), hu = { class: "ask-page" }, gu = { class: "hero" }, _u = { class: "hero-content" }, vu = ["placeholder"], yu = {
+}, [["__scopeId", "data-v-7c732936"]]), gu = { class: "ask-page" }, _u = { class: "hero" }, vu = { class: "hero-content" }, yu = ["placeholder"], bu = {
 	key: 0,
 	class: "attachments",
 	"aria-label": "已选附件"
-}, bu = ["src", "alt"], xu = {
+}, xu = ["src", "alt"], Su = {
 	key: 1,
 	class: "attachment-icon"
-}, Su = { class: "attachment-copy" }, Cu = ["title"], wu = ["title"], Tu = [
+}, Cu = { class: "attachment-copy" }, wu = ["title"], Tu = ["title"], Eu = [
 	"aria-label",
 	"disabled",
 	"onClick"
-], Eu = {
+], Du = {
 	key: 1,
 	class: "attachment-error",
 	role: "alert"
-}, Du = { class: "toolbar" }, Ou = ["disabled"], ku = { class: "tool-select" }, Au = ["disabled"], ju = ["value"], Mu = { class: "tool-select context" }, Nu = ["disabled"], Pu = ["value"], Fu = { id: "options" }, Iu = {
+}, Ou = { class: "toolbar" }, ku = ["disabled"], Au = { class: "tool-select" }, ju = ["disabled"], Mu = ["value"], Nu = { class: "tool-select context" }, Pu = ["disabled"], Fu = ["value"], Iu = { id: "options" }, Lu = {
 	title: "问答设置",
 	"aria-label": "问答设置"
-}, Lu = { class: "settings" }, Ru = ["value"], zu = ["disabled"], Bu = { key: 0 }, Vu = ["disabled"], Hu = ["disabled"], Uu = {
+}, Ru = { class: "settings" }, zu = ["value"], Bu = ["disabled"], Vu = { key: 0 }, Hu = ["disabled"], Uu = ["disabled"], Wu = {
 	key: 0,
 	class: "provider-hint"
-}, Wu = {
+}, Gu = {
 	key: 1,
 	class: "save-choice"
-}, Gu = ["disabled"], Ku = {
+}, Ku = ["disabled"], qu = {
 	key: 0,
 	class: "follow",
 	"aria-label": "连续追问"
-}, qu = { class: "follow-top" }, Ju = ["href", "title"], Yu = ["disabled"], Xu = { class: "follow-options" }, Zu = [
+}, Ju = { class: "follow-top" }, Yu = ["href", "title"], Xu = ["disabled"], Zu = { class: "follow-options" }, Qu = [
 	"disabled",
 	"aria-pressed",
 	"onClick"
-], Qu = { class: "ask-grid" }, $u = {
+], $u = { class: "ask-grid" }, ed = {
 	class: "stack",
 	id: "answer",
 	"aria-live": "polite"
-}, ed = {
+}, td = {
 	key: 0,
 	class: "asked"
-}, td = { class: "question-title" }, nd = {
+}, nd = { class: "question-title" }, rd = {
 	key: 0,
 	class: "topic"
-}, rd = ["href"], id = {
+}, id = ["href"], ad = {
 	key: 0,
 	class: "asked-attachments"
-}, ad = ["href", "title"], od = {
+}, od = ["href", "title"], sd = {
 	key: 1,
 	class: "panel",
 	"aria-live": "polite"
-}, sd = { class: "spread" }, cd = { class: "row" }, ld = {
+}, cd = { class: "spread" }, ld = { class: "row" }, ud = {
 	key: 0,
-	class: "answer"
-}, ud = {
-	key: 1,
 	class: "answer"
 }, dd = {
+	key: 1,
+	class: "answer"
+}, fd = {
 	key: 2,
 	class: "panel"
-}, fd = {
+}, pd = {
 	key: 0,
 	class: "muted"
-}, pd = {
+}, md = {
 	key: 3,
 	class: "panel"
-}, md = ["innerHTML"], hd = { class: "spread" }, gd = { class: "row" }, _d = { class: "tile" }, vd = ["onClick"], yd = {
+}, hd = ["innerHTML"], gd = { class: "spread" }, _d = { class: "row" }, vd = { class: "tile" }, yd = ["onClick"], bd = {
 	key: 0,
 	class: "observation"
-}, bd = { class: "answer" }, xd = ["data-ref"], Sd = {
+}, xd = { class: "answer" }, Sd = ["data-ref"], Cd = {
 	key: 1,
 	class: "observation"
-}, Cd = { class: "answer" }, wd = {
+}, wd = { class: "answer" }, Td = {
 	key: 2,
 	class: "muted"
-}, Td = {
+}, Ed = {
 	key: 3,
 	class: "muted"
-}, Ed = { key: 0 }, Dd = {
+}, Dd = { key: 0 }, Od = {
 	key: 1,
 	class: "route-summary"
-}, Od = {
+}, kd = {
 	key: 2,
 	class: "answer"
-}, kd = {
+}, Ad = {
 	key: 3,
 	class: "muted"
-}, Ad = {
+}, jd = {
 	key: 4,
 	class: "row sources"
-}, jd = ["href"], Md = ["data-ref"], Nd = {
+}, Md = ["href"], Nd = ["data-ref"], Pd = {
 	key: 4,
 	class: "read-links row"
-}, Pd = ["href"], Fd = ["href"], Id = { class: "line trace" }, Ld = ["innerHTML"], Rd = {
+}, Fd = ["href"], Id = ["href"], Ld = { class: "line trace" }, Rd = ["innerHTML"], zd = {
 	key: 0,
 	class: "muted"
-}, zd = { class: "muted" }, Bd = ["innerHTML"], Vd = ["href"], Hd = ["href"], Ud = ["data-ref"], Wd = {
+}, Bd = { class: "muted" }, Vd = ["innerHTML"], Hd = ["href"], Ud = ["href"], Wd = ["data-ref"], Gd = {
 	key: 5,
 	class: "panel attachment-panel",
 	"aria-label": "附件参考"
-}, Gd = { class: "spread" }, Kd = { class: "muted" }, qd = {
+}, Kd = { class: "spread" }, qd = { class: "muted" }, Jd = {
 	key: 0,
 	class: "attachment-gallery"
-}, Jd = ["href", "title"], Yd = ["src", "alt"], Xd = {
+}, Yd = ["href", "title"], Xd = ["src", "alt"], Zd = {
 	key: 1,
 	class: "attachment-texts"
-}, Zd = { class: "spread" }, Qd = ["href", "title"], $d = { class: "muted" }, ef = {
+}, Qd = { class: "spread" }, $d = ["href", "title"], ef = { class: "muted" }, tf = {
 	key: 2,
 	class: "attachment-files"
-}, tf = ["href", "title"], nf = {
+}, nf = ["href", "title"], rf = {
 	key: 6,
 	class: "panel attachment-panel",
 	"aria-label": "附件参考"
-}, rf = { class: "panel quick" }, af = { class: "row" }, of = ["href"], sf = { class: "stack aside-ask" }, cf = { class: "panel ideas" }, lf = { class: "spread" }, uf = [
+}, af = { class: "panel quick" }, of = { class: "row" }, sf = ["href"], cf = { class: "stack aside-ask" }, lf = { class: "panel ideas" }, uf = { class: "spread" }, df = [
 	"disabled",
 	"data-ask",
 	"onClick"
-], df = {
+], ff = {
 	class: "sample",
 	href: "#ecg/ptbxl-00009"
-}, ff = { class: "spread" }, pf = 5, mf = 52428800, hf = ".png,.jpg,.jpeg,.webp,.gif,.pdf,.docx,.txt,.md,.markdown,.csv,.json,image/png,image/jpeg,image/webp,image/gif", gf = /*#__PURE__*/ cl({
+}, pf = { class: "spread" }, mf = 5, hf = 52428800, gf = ".png,.jpg,.jpeg,.webp,.gif,.pdf,.docx,.txt,.md,.markdown,.csv,.json,image/png,image/jpeg,image/webp,image/gif", _f = /*#__PURE__*/ cl({
 	__name: "Ask",
 	props: { route: Object },
 	setup(e) {
@@ -5551,7 +5600,7 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 			}));
 		}
 		function fe(e) {
-			return "#network/" + e.entities[0] + "/" + e.paths.map(Il).join(",");
+			return "#network/" + e.entities[0] + "/" + e.paths.map(Ll).join(",");
 		}
 		function pe(e) {
 			let t = e.lastIndexOf(".");
@@ -5576,11 +5625,11 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 				O.value = "";
 				for (let e of t) {
 					let t = e.name || "附件";
-					if (D.value.length >= pf) {
-						O.value = `最多添加 ${pf} 个附件。`;
+					if (D.value.length >= mf) {
+						O.value = `最多添加 ${mf} 个附件。`;
 						break;
 					}
-					if (e.size > mf) {
+					if (e.size > hf) {
 						O.value = `单个附件不能超过 50 MB：${t}`;
 						continue;
 					}
@@ -5715,8 +5764,8 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 				"NORM",
 				"LVOLT"
 			].includes(m.value) ? "这个标签的中文含义是什么？心电图记录的是什么信号？" : Z(m.value) + "是什么意思？" : n[0], !m.value, !0);
-		}), (e, t) => (B(), V("div", hu, [
-			U("section", gu, [W(mu), U("div", _u, [
+		}), (e, t) => (B(), V("div", gu, [
+			U("section", _u, [W(hu), U("div", vu, [
 				t[35] ||= U("h1", null, "心电知识问答", -1),
 				t[36] ||= U("p", { class: "subtitle" }, "结合本地知识图谱与医学资料，逐条追溯回答依据。", -1),
 				U("form", {
@@ -5734,8 +5783,8 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 						maxlength: "500",
 						"aria-label": "科普问题",
 						placeholder: m.value ? "输入关于" + I(Z)(m.value) + "的问题…" : "输入你的问题，例如「心电图上的 P 波代表什么？」"
-					}, null, 40, vu), [[J, f.value]]),
-					D.value.length ? (B(), V("div", yu, [(B(!0), V(z, null, R(D.value, (e) => (B(), V("div", {
+					}, null, 40, yu), [[J, f.value]]),
+					D.value.length ? (B(), V("div", bu, [(B(!0), V(z, null, R(D.value, (e) => (B(), V("div", {
 						class: "attachment",
 						key: e.key
 					}, [
@@ -5744,7 +5793,7 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 							src: e.url,
 							alt: e.name,
 							loading: "lazy"
-						}, null, 8, bu)) : (B(), V("span", xu, [e.uploading ? (B(), H(I(lc), {
+						}, null, 8, xu)) : (B(), V("span", Su, [e.uploading ? (B(), H(I(lc), {
 							key: 0,
 							size: 18,
 							class: "spin"
@@ -5755,25 +5804,25 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 							key: 2,
 							size: 19
 						}))])),
-						U("span", Su, [U("b", { title: e.name }, A(e.name), 9, Cu), U("small", { title: e.warning || "" }, A(e.uploading ? "上传中…" : e.warning || he(e.size)), 9, wu)]),
+						U("span", Cu, [U("b", { title: e.name }, A(e.name), 9, wu), U("small", { title: e.warning || "" }, A(e.uploading ? "上传中…" : e.warning || he(e.size)), 9, Tu)]),
 						U("button", {
 							type: "button",
 							class: "plain attachment-remove",
 							"aria-label": "移除 " + e.name,
 							disabled: g.value || e.uploading,
 							onClick: (t) => xe(e)
-						}, [W(I(zc), { size: 15 })], 8, Tu)
+						}, [W(I(zc), { size: 15 })], 8, Eu)
 					]))), 128))])) : K("", !0),
-					O.value ? (B(), V("p", Eu, A(O.value), 1)) : K("", !0),
-					U("div", Du, [
+					O.value ? (B(), V("p", Du, A(O.value), 1)) : K("", !0),
+					U("div", Ou, [
 						U("button", {
 							type: "button",
 							class: "tool-select attach-btn",
-							disabled: g.value || ie.value || D.value.length >= pf,
+							disabled: g.value || ie.value || D.value.length >= mf,
 							title: "上传图片或文件，单个不超过 50 MB",
 							"aria-label": "上传图片或文件，单个不超过 50 MB",
 							onClick: ge
-						}, [W(I(gc), { size: 17 }), U("span", null, "附件" + A(D.value.length ? ` ${D.value.length}/${pf}` : ""), 1)], 8, Ou),
+						}, [W(I(gc), { size: 17 }), U("span", null, "附件" + A(D.value.length ? ` ${D.value.length}/${mf}` : ""), 1)], 8, ku),
 						U("input", {
 							ref_key: "attachmentInput",
 							ref: re,
@@ -5781,10 +5830,10 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 							type: "file",
 							multiple: "",
 							hidden: "",
-							accept: hf,
+							accept: gf,
 							onChange: ve
 						}, null, 544),
-						U("label", ku, [
+						U("label", Au, [
 							W(I(Vs), { size: 17 }),
 							U("span", null, A(r[p.value]), 1),
 							W(I(Gs), { size: 14 }),
@@ -5796,9 +5845,9 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 							}, [(B(), V(z, null, R(r, (e, t) => U("option", {
 								value: t,
 								key: t
-							}, A(e), 9, ju)), 64))], 8, Au), [[os, p.value]])
+							}, A(e), 9, Mu)), 64))], 8, ju), [[os, p.value]])
 						]),
-						U("label", Mu, [
+						U("label", Nu, [
 							m.value ? (B(), H(I(zs), {
 								key: 1,
 								size: 16
@@ -5816,9 +5865,9 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 							}, [t[17] ||= U("option", { value: "" }, "无指定术语", -1), (B(!0), V(z, null, R(I(Bc), (e) => (B(), V("option", {
 								value: e.id,
 								key: e.id
-							}, A(e.name), 9, Pu))), 128))], 40, Nu), [[os, m.value]])
+							}, A(e.name), 9, Fu))), 128))], 40, Pu), [[os, m.value]])
 						]),
-						U("details", Fu, [U("summary", Iu, [W(I(Ac), { size: 17 })]), U("div", Lu, [
+						U("details", Iu, [U("summary", Lu, [W(I(Ac), { size: 17 })]), U("div", Ru, [
 							U("label", null, [t[21] ||= G("回答生成", -1), U("select", {
 								id: "generator",
 								value: !w.value && h.value.generator === "lingshu" ? "extract" : h.value.generator,
@@ -5827,11 +5876,11 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 								U("option", {
 									value: "lingshu",
 									disabled: !w.value
-								}, "Lingshu-32B · 流式", 8, zu),
+								}, "Lingshu-32B · 流式", 8, Bu),
 								t[18] ||= U("option", { value: "extract" }, "资料摘要", -1),
 								t[19] ||= U("option", { value: "ollama" }, "Ollama", -1),
 								t[20] ||= U("option", { value: "lora" }, "LoRA", -1)
-							], 40, Ru)]),
+							], 40, zu)]),
 							U("label", null, [t[23] ||= G("SAG2 本地评分", -1), L(U("select", {
 								id: "scorer",
 								"onUpdate:modelValue": t[4] ||= (e) => h.value.scorer = e
@@ -5871,14 +5920,14 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 								id: "reviewer",
 								"onUpdate:modelValue": t[7] ||= (e) => h.value.reviewer = e
 							}, [...t[26] ||= [U("option", { value: "none" }, "规则校验", -1), U("option", { value: "dsh" }, "规则 + DSH（实验）", -1)]], 512), [[os, h.value.reviewer]])]),
-							I(X).models?.reranker?.enabled && w.value ? (B(), V("label", Bu, [t[30] ||= G(" Qwen 重排 ", -1), L(U("select", {
+							I(X).models?.reranker?.enabled && w.value ? (B(), V("label", Vu, [t[30] ||= G(" Qwen 重排 ", -1), L(U("select", {
 								id: "rerank",
 								"onUpdate:modelValue": t[8] ||= (e) => h.value.rerank = e
 							}, [
 								U("option", {
 									value: "jev",
 									disabled: !I(X).models?.reranker?.adaptive
-								}, "JEV 按需决定", 8, Vu),
+								}, "JEV 按需决定", 8, Hu),
 								t[28] ||= U("option", { value: !0 }, "全量重排", -1),
 								t[29] ||= U("option", { value: !1 }, "关闭重排", -1)
 							], 512), [[os, h.value.rerank]])])) : K("", !0),
@@ -5897,44 +5946,44 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 							id: "go",
 							class: "primary",
 							disabled: g.value || ie.value
-						}, [G(A(g.value ? "检索中" : "提问") + " ", 1), W(I(Ls), { size: 18 })], 8, Hu)
+						}, [G(A(g.value ? "检索中" : "提问") + " ", 1), W(I(Ls), { size: 18 })], 8, Uu)
 					])
 				], 32),
-				w.value ? (B(), V("p", Uu, " 云端模式会发送问题、候选段落和上传材料至 Moark，请勿提交真实病历或身份信息。选「本地规则」可离线使用。 ")) : K("", !0),
-				I(Q)?.role === "user" ? (B(), V("label", Wu, [L(U("input", {
+				w.value ? (B(), V("p", Wu, " 云端模式会发送问题、候选段落和上传材料至 Moark，请勿提交真实病历或身份信息。选「本地规则」可离线使用。 ")) : K("", !0),
+				I(Q)?.role === "user" ? (B(), V("label", Gu, [L(U("input", {
 					type: "checkbox",
 					"onUpdate:modelValue": t[13] ||= (e) => d.value = e,
 					disabled: g.value
-				}, null, 8, Gu), [[rs, d.value]]), t[34] ||= G("保存到历史问答 · 不保存附件内容", -1)])) : K("", !0)
+				}, null, 8, Ku), [[rs, d.value]]), t[34] ||= G("保存到历史问答 · 不保存附件内容", -1)])) : K("", !0)
 			])]),
-			o.value ? (B(), V("section", Ku, [U("div", qu, [
+			o.value ? (B(), V("section", qu, [U("div", Ju, [
 				U("strong", null, A(s.value ? "请选择指代对象" : m.value ? "正在追问" : "继续追问"), 1),
 				U("a", {
 					href: "#history/" + o.value.id,
 					title: o.value.question
-				}, A(o.value.question), 9, Ju),
+				}, A(o.value.question), 9, Yu),
 				U("button", {
 					type: "button",
 					class: "plain",
 					disabled: g.value,
 					onClick: u
-				}, [W(I(zc), { size: 14 }), t[37] ||= G("新话题 ", -1)], 8, Yu)
-			]), U("div", Xu, [(B(!0), V(z, null, R(o.value.topics, (e) => (B(), V("button", {
+				}, [W(I(zc), { size: 14 }), t[37] ||= G("新话题 ", -1)], 8, Xu)
+			]), U("div", Zu, [(B(!0), V(z, null, R(o.value.topics, (e) => (B(), V("button", {
 				key: e.id,
 				disabled: g.value,
 				"aria-pressed": m.value === e.id,
 				onClick: (t) => l(e.id)
-			}, [G(A(e.name) + " ", 1), W(I(Is), { size: 14 })], 8, Zu))), 128)), U("small", null, A(s.value ? "选中后确认上方问题，再点提问。" : m.value ? "本次提问会关联选中的术语。" : "可直接用“它”追问，也可选择术语。"), 1)])])) : K("", !0),
-			U("div", Qu, [U("section", $u, [
-				_.value ? (B(), V("div", ed, [U("div", td, [
-					x.value ? (B(), V("span", nd, "示例")) : K("", !0),
+			}, [G(A(e.name) + " ", 1), W(I(Is), { size: 14 })], 8, Qu))), 128)), U("small", null, A(s.value ? "选中后确认上方问题，再点提问。" : m.value ? "本次提问会关联选中的术语。" : "可直接用“它”追问，也可选择术语。"), 1)])])) : K("", !0),
+			U("div", $u, [U("section", ed, [
+				_.value ? (B(), V("div", td, [U("div", nd, [
+					x.value ? (B(), V("span", rd, "示例")) : K("", !0),
 					U("h2", null, A(_.value), 1),
 					v.value?.conversation?.parent_id && !s.value ? (B(), V("a", {
 						key: 1,
 						class: "tag",
 						href: "#history/" + v.value.conversation.parent_id
-					}, "承接上一问 · " + A(v.value.conversation.context_entity ? I(Z)(v.value.conversation.context_entity) : "多项追问"), 9, rd)) : K("", !0)
-				]), ne.value.length ? (B(), V("div", id, [(B(!0), V(z, null, R(ne.value, (e) => (B(), V("a", {
+					}, "承接上一问 · " + A(v.value.conversation.context_entity ? I(Z)(v.value.conversation.context_entity) : "多项追问"), 9, id)) : K("", !0)
+				]), ne.value.length ? (B(), V("div", ad, [(B(!0), V(z, null, R(ne.value, (e) => (B(), V("a", {
 					key: e.id,
 					href: e.url,
 					target: "_blank",
@@ -5946,9 +5995,9 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 				})) : (B(), H(I(nc), {
 					key: 1,
 					size: 13
-				})), G(A(e.name), 1)], 8, ad))), 128))])) : K("", !0)])) : K("", !0),
-				g.value ? (B(), V("div", od, [
-					U("div", sd, [U("div", cd, [
+				})), G(A(e.name), 1)], 8, od))), 128))])) : K("", !0)])) : K("", !0),
+				g.value ? (B(), V("div", sd, [
+					U("div", cd, [U("div", ld, [
 						W(I(Ps), { size: 20 }),
 						G(A(ee.value), 1),
 						t[38] ||= U("span", { class: "dots" }, "…", -1)
@@ -5957,25 +6006,25 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 						type: "button",
 						onClick: t[14] ||= (e) => I(E).abort()
 					}, "停止生成")) : K("", !0)]),
-					T.value.material ? (B(), V("p", ld, A(T.value.material), 1)) : K("", !0),
-					T.value.answer ? (B(), V("p", ud, A(T.value.answer), 1)) : K("", !0)
-				])) : y.value ? (B(), V("div", dd, [
+					T.value.material ? (B(), V("p", ud, A(T.value.material), 1)) : K("", !0),
+					T.value.answer ? (B(), V("p", dd, A(T.value.answer), 1)) : K("", !0)
+				])) : y.value ? (B(), V("div", fd, [
 					t[39] ||= U("h3", null, "查询未完成", -1),
 					U("p", null, A(y.value), 1),
-					o.value ? K("", !0) : (B(), V("p", fd, " 图谱、组合检索和同题对照需要 Neo4j。可以切换到智能检索或本地词项扩展。 ")),
+					o.value ? K("", !0) : (B(), V("p", pd, " 图谱、组合检索和同题对照需要 Neo4j。可以切换到智能检索或本地词项扩展。 ")),
 					U("button", { onClick: t[15] ||= (e) => Se(_.value) }, "重新查询")
 				])) : K("", !0),
-				s.value ? (B(), V("div", pd, [...t[40] ||= [U("h3", null, "需要补充", -1), U("p", null, "请从上方选择要追问的术语。问题内容已保留，选择后可以修改再提交。", -1)]])) : K("", !0),
+				s.value ? (B(), V("div", md, [...t[40] ||= [U("h3", null, "需要补充", -1), U("p", null, "请从上方选择要追问的术语。问题内容已保留，选择后可以修改再提交。", -1)]])) : K("", !0),
 				v.value && S.value && !s.value ? (B(), V("div", {
 					key: 4,
-					innerHTML: I(Hl)(v.value)
-				}, null, 8, md)) : K("", !0),
+					innerHTML: I(Ul)(v.value)
+				}, null, 8, hd)) : K("", !0),
 				(B(!0), V(z, null, R(oe.value, ({ a: e, title: n, parts: r, keywords: i }) => (B(), V("article", {
 					class: "panel answer-card",
 					key: n
 				}, [
-					U("div", hd, [U("div", gd, [
-						U("span", _d, [W(I(jc), { size: 18 })]),
+					U("div", gd, [U("div", _d, [
+						U("span", vd, [W(I(jc), { size: 18 })]),
 						U("h2", null, A(e.material_answer && !e.claims.length ? "附件问答" : n), 1),
 						!e.material_answer || e.claims.length ? (B(), V("span", {
 							key: 0,
@@ -5989,35 +6038,35 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 						"aria-label": "复制回答",
 						title: "复制回答",
 						onClick: (t) => Te([e.material_answer, e.claims.length || !e.material_answer ? e.answer : ""].filter(Boolean).join("\n"))
-					}, [W(I(Xs), { size: 17 })], 8, vd)]),
-					e.lead && e.lead.text !== e.answer ? (B(), V("section", yd, [
+					}, [W(I(Xs), { size: 17 })], 8, yd)]),
+					e.lead && e.lead.text !== e.answer ? (B(), V("section", bd, [
 						t[41] ||= U("h3", null, "Lingshu · 要点摘录", -1),
-						U("p", bd, A(e.lead.text), 1),
+						U("p", xd, A(e.lead.text), 1),
 						(B(!0), V(z, null, R(e.lead.citations, (t) => (B(), V("button", {
 							class: "ref",
 							"data-ref": t,
 							key: t
-						}, " 依据 " + A(e.citations.findIndex((e) => e.id === t) + 1), 9, xd))), 128))
+						}, " 依据 " + A(e.citations.findIndex((e) => e.id === t) + 1), 9, Sd))), 128))
 					])) : K("", !0),
-					e.material_answer ? (B(), V("section", Sd, [
+					e.material_answer ? (B(), V("section", Cd, [
 						t[42] ||= U("h3", null, "附件解读 · Lingshu-32B", -1),
-						U("p", Cd, A(e.material_answer), 1),
+						U("p", wd, A(e.material_answer), 1),
 						t[43] ||= U("small", null, "仅供核对上传材料，未列入医学证据和历史回答。", -1)
 					])) : K("", !0),
-					e.trace.lingshu?.material === "fallback" ? (B(), V("p", wd, " 附件解读未完成，可查看下方原始附件。 ")) : K("", !0),
-					e.trace.lingshu?.fallback || e.trace.lingshu?.answer === "fallback" ? (B(), V("p", Td, " 云端生成未完成或未通过出处核验，已使用本地资料摘要。 ")) : K("", !0),
+					e.trace.lingshu?.material === "fallback" ? (B(), V("p", Td, " 附件解读未完成，可查看下方原始附件。 ")) : K("", !0),
+					e.trace.lingshu?.fallback || e.trace.lingshu?.answer === "fallback" ? (B(), V("p", Ed, " 云端生成未完成或未通过出处核验，已使用本地资料摘要。 ")) : K("", !0),
 					(B(!0), V(z, null, R(r, (t, n) => (B(), V("div", {
 						class: "part",
 						key: n
 					}, [
-						r.length > 1 ? (B(), V("h3", Ed, A(n + 1) + ". " + A(t.question), 1)) : K("", !0),
-						t.trace.decision?.mode ? (B(), V("small", Dd, A(I(Bl)(t.trace)), 1)) : K("", !0),
-						!e.material_answer || t.claims.length || r.length > 1 ? (B(), V("p", Od, A(t.answer), 1)) : (B(), V("p", kd, "知识库未检索到直接依据。")),
-						t.claims.length ? (B(), V("div", Ad, [t.trace.paths?.length && t.trace.entities.length ? (B(), V("a", {
+						r.length > 1 ? (B(), V("h3", Dd, A(n + 1) + ". " + A(t.question), 1)) : K("", !0),
+						t.trace.decision?.mode ? (B(), V("small", Od, A(I(Vl)(t.trace)), 1)) : K("", !0),
+						!e.material_answer || t.claims.length || r.length > 1 ? (B(), V("p", kd, A(t.answer), 1)) : (B(), V("p", Ad, "知识库未检索到直接依据。")),
+						t.claims.length ? (B(), V("div", jd, [t.trace.paths?.length && t.trace.entities.length ? (B(), V("a", {
 							key: 0,
 							class: "proof-link",
 							href: fe(t.trace)
-						}, "查看证据路径 →", 8, jd)) : K("", !0), (B(!0), V(z, null, R(de(t, e), (e) => (B(), V("button", {
+						}, "查看证据路径 →", 8, Md)) : K("", !0), (B(!0), V(z, null, R(de(t, e), (e) => (B(), V("button", {
 							class: "ref",
 							key: e.id,
 							"data-ref": e.id
@@ -6025,21 +6074,21 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 							U("b", null, A(e.n), 1),
 							G(A(I(al)(e)) + " · 第 " + A(e.id.split(".").pop()) + " 段 ", 1),
 							W(I(Is), { size: 14 })
-						], 8, Md))), 128))])) : K("", !0)
+						], 8, Nd))), 128))])) : K("", !0)
 					]))), 128)),
-					e.status === "answered" && i.length && I(X).textbooks?.books ? (B(), V("div", Nd, [
+					e.status === "answered" && i.length && I(X).textbooks?.books ? (B(), V("div", Pd, [
 						W(I(zs), { size: 16 }),
 						t[44] ||= G(" 教材延伸阅读 ", -1),
 						e.trace.vectors?.status === "ready" && i.length ? (B(), V("a", {
 							key: 0,
 							href: "/ui/books.html?semantic=true&q=" + encodeURIComponent(I(Z)(i[0]))
-						}, "语义查原文 ↗", 8, Pd)) : K("", !0),
+						}, "语义查原文 ↗", 8, Fd)) : K("", !0),
 						(B(!0), V(z, null, R(i, (e) => (B(), V("a", {
 							key: e,
 							href: "/ui/books.html?q=" + encodeURIComponent(I(Z)(e))
-						}, A(I(Z)(e)) + " ↗", 9, Fd))), 128))
+						}, A(I(Z)(e)) + " ↗", 9, Id))), 128))
 					])) : K("", !0),
-					U("details", Id, [U("summary", null, [
+					U("details", Ld, [U("summary", null, [
 						t[45] ||= U("span", { class: "trace-title" }, "检索过程", -1),
 						U("span", null, A(e.trace.selected?.toUpperCase() || "分流") + "　·　" + A(e.trace.elapsed_ms) + " ms", 1),
 						W(I(Gs), { size: 16 })
@@ -6048,28 +6097,28 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 						class: "trace-inner"
 					}, [
 						U("b", null, A(t + 1) + "　" + A(e.trace.selected?.toUpperCase() || "未检索") + "　" + A(e.trace.generator) + "　" + A(e.trace.entities.map(I(Z)).join("、")), 1),
-						U("div", { innerHTML: I(Vl)(e.trace) }, null, 8, Ld),
-						e.trace.candidates ? (B(), V("p", Rd, " 召回 " + A(e.trace.candidates.retrieved) + " 段，候选 " + A(e.trace.candidates.eligible) + " 段。 ", 1)) : K("", !0),
-						U("p", zd, A(e.trace.fallback ? "图服务不可用，已回退。" : "") + A(e.trace.review ? "复核 " + e.trace.review.decision + "，" + e.trace.review.elapsed_ms + " ms。" : "") + A(e.trace.attempts?.map((e) => e.mode + " " + e.status).join(" → ")), 1),
-						U("div", { innerHTML: I(zl)(e.trace) }, null, 8, Bd),
+						U("div", { innerHTML: I(Hl)(e.trace) }, null, 8, Rd),
+						e.trace.candidates ? (B(), V("p", zd, " 召回 " + A(e.trace.candidates.retrieved) + " 段，候选 " + A(e.trace.candidates.eligible) + " 段。 ", 1)) : K("", !0),
+						U("p", Bd, A(e.trace.fallback ? "图服务不可用，已回退。" : "") + A(e.trace.review ? "复核 " + e.trace.review.decision + "，" + e.trace.review.elapsed_ms + " ms。" : "") + A(e.trace.attempts?.map((e) => e.mode + " " + e.status).join(" → ")), 1),
+						U("div", { innerHTML: I(Bl)(e.trace) }, null, 8, Vd),
 						(B(!0), V(z, null, R(e.trace.paths, (e, t) => (B(), V("div", {
 							class: "edge",
 							key: t
 						}, [
-							U("a", { href: "#wiki/" + e.from }, A(I(Z)(e.from)), 9, Vd),
+							U("a", { href: "#wiki/" + e.from }, A(I(Z)(e.from)), 9, Hd),
 							G(" → " + A(e.predicate) + " → ", 1),
-							U("a", { href: "#wiki/" + e.to }, A(I(Z)(e.to)), 9, Hd),
+							U("a", { href: "#wiki/" + e.to }, A(I(Z)(e.to)), 9, Ud),
 							U("button", {
 								class: "ref",
 								"data-ref": e.support
-							}, "关系依据 ↗", 8, Ud)
+							}, "关系依据 ↗", 8, Wd)
 						]))), 128))
 					]))), 128))])
 				]))), 128)),
-				v.value && se.value.length ? (B(), V("section", Wd, [
-					U("div", Gd, [U("h3", null, [W(I(gc), { size: 19 }), t[46] ||= G("附件参考", -1)]), U("small", Kd, A(se.value.length) + " 条", 1)]),
+				v.value && se.value.length ? (B(), V("section", Gd, [
+					U("div", Kd, [U("h3", null, [W(I(gc), { size: 19 }), t[46] ||= G("附件参考", -1)]), U("small", qd, A(se.value.length) + " 条", 1)]),
 					t[47] ||= U("p", { class: "muted" }, " 以下是从上传附件中检索到的参考内容，点击可核对原文件；附件仅作本次检索参考，不替代已发布资料。 ", -1),
-					ce.value.length ? (B(), V("div", qd, [(B(!0), V(z, null, R(ce.value, (e) => (B(), V("a", {
+					ce.value.length ? (B(), V("div", Jd, [(B(!0), V(z, null, R(ce.value, (e) => (B(), V("a", {
 						key: e.id,
 						class: "attachment-image",
 						href: e.url,
@@ -6080,26 +6129,26 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 						src: e.url,
 						alt: e.name,
 						loading: "lazy"
-					}, null, 8, Yd), U("span", null, A(e.name), 1)], 8, Jd))), 128))])) : K("", !0),
-					le.value.length ? (B(), V("div", Xd, [(B(!0), V(z, null, R(le.value, (e) => (B(), V("article", {
+					}, null, 8, Xd), U("span", null, A(e.name), 1)], 8, Yd))), 128))])) : K("", !0),
+					le.value.length ? (B(), V("div", Zd, [(B(!0), V(z, null, R(le.value, (e) => (B(), V("article", {
 						class: "attachment-text",
 						key: e.id
-					}, [U("div", Zd, [U("a", {
+					}, [U("div", Qd, [U("a", {
 						href: e.url,
 						title: e.name,
 						target: "_blank",
 						rel: "noreferrer"
-					}, [W(I(nc), { size: 15 }), G(A(e.name), 1)], 8, Qd), U("small", $d, A(e.match === "preview" ? "正文预览" : e.section), 1)]), U("p", null, A(e.text), 1)]))), 128))])) : K("", !0),
-					ue.value.length ? (B(), V("div", ef, [(B(!0), V(z, null, R(ue.value, (e) => (B(), V("a", {
+					}, [W(I(nc), { size: 15 }), G(A(e.name), 1)], 8, $d), U("small", ef, A(e.match === "preview" ? "正文预览" : e.section), 1)]), U("p", null, A(e.text), 1)]))), 128))])) : K("", !0),
+					ue.value.length ? (B(), V("div", tf, [(B(!0), V(z, null, R(ue.value, (e) => (B(), V("a", {
 						key: e.id,
 						class: "attachment-file",
 						href: e.url,
 						title: e.name,
 						target: "_blank",
 						rel: "noreferrer"
-					}, [W(I(nc), { size: 15 }), G(A(e.name), 1)], 8, tf))), 128))])) : K("", !0)
-				])) : v.value && ne.value.length ? (B(), V("section", nf, [U("h3", null, [W(I(gc), { size: 19 }), t[48] ||= G("附件参考", -1)]), t[49] ||= U("p", { class: "muted" }, "本次没有检索到可展示的附件内容，请确认文件是否包含可读文字或图片。", -1)])) : K("", !0),
-				U("section", rf, [t[50] ||= U("h3", null, "术语速查", -1), U("div", af, [(B(!0), V(z, null, R([
+					}, [W(I(nc), { size: 15 }), G(A(e.name), 1)], 8, nf))), 128))])) : K("", !0)
+				])) : v.value && ne.value.length ? (B(), V("section", rf, [U("h3", null, [W(I(gc), { size: 19 }), t[48] ||= G("附件参考", -1)]), t[49] ||= U("p", { class: "muted" }, "本次没有检索到可展示的附件内容，请确认文件是否包含可读文字或图片。", -1)])) : K("", !0),
+				U("section", af, [t[50] ||= U("h3", null, "术语速查", -1), U("div", of, [(B(!0), V(z, null, R([
 					"AMB",
 					"PW",
 					"QRS",
@@ -6118,8 +6167,8 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 					class: "tag",
 					key: e,
 					href: "#wiki/" + e
-				}, A(I(Z)(e)), 9, of))), 128))])])
-			]), U("aside", sf, [U("section", cf, [U("div", lf, [U("h3", null, [W(I(cc), { size: 19 }), t[51] ||= G("推荐问题", -1)]), U("button", {
+				}, A(I(Z)(e)), 9, sf))), 128))])])
+			]), U("aside", cf, [U("section", lf, [U("div", uf, [U("h3", null, [W(I(cc), { size: 19 }), t[51] ||= G("推荐问题", -1)]), U("button", {
 				class: "plain swap",
 				onClick: t[16] ||= (e) => C.value = 1 - C.value
 			}, [W(I(Cc), { size: 14 }), t[52] ||= G("换一换", -1)])]), W(ro, {
@@ -6132,12 +6181,12 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 					key: e,
 					"data-ask": e,
 					onClick: (t) => Ce(e)
-				}, [G(A(n[e]), 1), W(I(Is), { size: 16 })], 8, uf))), 128))]))]),
+				}, [G(A(n[e]), 1), W(I(Is), { size: 16 })], 8, df))), 128))]))]),
 				_: 1
-			})]), U("a", df, [
-				U("div", ff, [t[53] ||= U("small", null, "PTB-XL　/　00009", -1), W(I(Is), { size: 20 })]),
+			})]), U("a", ff, [
+				U("div", pf, [t[53] ||= U("small", null, "PTB-XL　/　00009", -1), W(I(Is), { size: 20 })]),
 				t[54] ||= U("h3", null, "从一段心电波形开始", -1),
-				b.value ? (B(), H(iu, {
+				b.value ? (B(), H(au, {
 					key: 0,
 					wave: b.value,
 					indices: [1],
@@ -6147,28 +6196,28 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 			])])])
 		]));
 	}
-}, [["__scopeId", "data-v-e7c91074"]]), _f = { class: "heading" }, vf = { key: 0 }, yf = { class: "grid reverse" }, bf = { class: "panel directory" }, xf = { class: "search-field" }, Sf = {
+}, [["__scopeId", "data-v-07e40b3f"]]), vf = { class: "heading" }, yf = { key: 0 }, bf = { class: "grid reverse" }, xf = { class: "panel directory" }, Sf = { class: "search-field" }, Cf = {
 	class: "list",
 	id: "terms"
-}, Cf = ["data-wiki", "onClick"], wf = { key: 0 }, Tf = {
+}, wf = ["data-wiki", "onClick"], Tf = { key: 0 }, Ef = {
 	id: "entry",
 	class: "stack"
-}, Ef = {
+}, Df = {
 	key: 0,
 	class: "panel"
-}, Df = { class: "panel" }, Of = { class: "spread" }, kf = { class: "tag" }, Af = ["href"], jf = {
+}, Of = { class: "panel" }, kf = { class: "spread" }, Af = { class: "tag" }, jf = ["href"], Mf = {
 	key: 0,
 	class: "tag warn"
-}, Mf = { class: "muted" }, Nf = ["data-ref"], Pf = ["data-ref"], Ff = { class: "panel" }, If = { class: "spread" }, Lf = { class: "tag" }, Rf = ["href"], zf = {
+}, Nf = { class: "muted" }, Pf = ["data-ref"], Ff = ["data-ref"], If = { class: "panel" }, Lf = { class: "spread" }, Rf = { class: "tag" }, zf = ["href"], Bf = {
 	key: 0,
 	class: "network"
-}, Bf = ["href"], Vf = { class: "predicate" }, Hf = ["data-ref"], Uf = ["href"], Wf = {
+}, Vf = ["href"], Hf = { class: "predicate" }, Uf = ["data-ref"], Wf = ["href"], Gf = {
 	key: 1,
 	class: "muted"
-}, Gf = { class: "row line" }, Kf = ["href"], qf = {
+}, Kf = { class: "row line" }, qf = ["href"], Jf = {
 	key: 2,
 	class: "loading"
-}, Jf = {
+}, Yf = {
 	__name: "Wiki",
 	props: { route: Object },
 	setup(e) {
@@ -6204,8 +6253,8 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 		function p(e) {
 			location.hash = "wiki/" + e;
 		}
-		return Cr(f), (e, m) => (B(), V("div", null, [U("div", _f, [m[2] ||= U("h1", null, "术语百科", -1), I(X).inventory ? (B(), V("p", vf, A(I(Bc).length.toLocaleString()) + " 个术语 · " + A(I(X).published_sources.toLocaleString()) + " 条来源记录 · " + A(I(X).inventory.passages.toLocaleString()) + " 段问答证据 ", 1)) : K("", !0)]), U("div", yf, [U("aside", bf, [
-			U("label", xf, [W(I(Tc), { size: 17 }), L(U("input", {
+		return Cr(f), (e, m) => (B(), V("div", null, [U("div", vf, [m[2] ||= U("h1", null, "术语百科", -1), I(X).inventory ? (B(), V("p", yf, A(I(Bc).length.toLocaleString()) + " 个术语 · " + A(I(X).published_sources.toLocaleString()) + " 条来源记录 · " + A(I(X).inventory.passages.toLocaleString()) + " 段问答证据 ", 1)) : K("", !0)]), U("div", bf, [U("aside", xf, [
+			U("label", Sf, [W(I(Tc), { size: 17 }), L(U("input", {
 				id: "filter",
 				"onUpdate:modelValue": m[0] ||= (e) => r.value = e,
 				"aria-label": "搜索术语",
@@ -6216,19 +6265,19 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 				"onUpdate:modelValue": m[1] ||= (e) => n.value = e,
 				"aria-label": "术语分类"
 			}, [m[3] ||= U("option", { value: "" }, "全部类别", -1), (B(!0), V(z, null, R(c.value, (e) => (B(), V("option", { key: e }, A(e), 1))), 128))], 512), [[os, n.value]]),
-			U("div", Sf, [(B(!0), V(z, null, R(l.value, (e) => (B(), V("button", {
+			U("div", Cf, [(B(!0), V(z, null, R(l.value, (e) => (B(), V("button", {
 				class: k({ sel: e.id === I(t) }),
 				"data-wiki": e.id,
 				key: e.id,
 				onClick: (t) => p(e.id)
-			}, [G(A(e.name) + " ", 1), U("small", null, A(e.id), 1)], 10, Cf))), 128)), l.value.length ? K("", !0) : (B(), V("p", wf, "暂无匹配条目"))])
-		]), U("div", Tf, [s.value ? (B(), V("section", Ef, [G(A(s.value) + " ", 1), U("button", { onClick: f }, "重试")])) : i.value ? (B(), V(z, { key: 1 }, [U("section", Df, [
-			U("div", Of, [U("h2", null, [G(A(i.value.name) + " ", 1), U("span", kf, A(i.value.kind), 1)]), U("a", {
+			}, [G(A(e.name) + " ", 1), U("small", null, A(e.id), 1)], 10, wf))), 128)), l.value.length ? K("", !0) : (B(), V("p", Tf, "暂无匹配条目"))])
+		]), U("div", Ef, [s.value ? (B(), V("section", Df, [G(A(s.value) + " ", 1), U("button", { onClick: f }, "重试")])) : i.value ? (B(), V(z, { key: 1 }, [U("section", Of, [
+			U("div", kf, [U("h2", null, [G(A(i.value.name) + " ", 1), U("span", Af, A(i.value.kind), 1)]), U("a", {
 				href: "#ask/" + i.value.id,
 				class: "btn primary"
-			}, [m[4] ||= G("围绕此术语提问 ", -1), W(I(Fs), { size: 16 })], 8, Af)]),
-			i.value.kind === "HPO 关联索引" ? (B(), V("p", jf, " 当前资料仅提供关联索引，暂未收录独立定义。 ")) : K("", !0),
-			U("p", Mf, "名称与别名　" + A(i.value.aliases.join(" / ")), 1),
+			}, [m[4] ||= G("围绕此术语提问 ", -1), W(I(Fs), { size: 16 })], 8, jf)]),
+			i.value.kind === "HPO 关联索引" ? (B(), V("p", Mf, " 当前资料仅提供关联索引，暂未收录独立定义。 ")) : K("", !0),
+			U("p", Nf, "名称与别名　" + A(i.value.aliases.join(" / ")), 1),
 			(B(!0), V(z, null, R(d.value, (e) => (B(), V("div", {
 				class: "line",
 				key: e.citation
@@ -6238,67 +6287,67 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 				U("button", {
 					class: "ref",
 					"data-ref": e.citation
-				}, A(I(al)(i.value.citations.find((t) => t.id === e.citation))) + " ↗ ", 9, Nf)
+				}, A(I(al)(i.value.citations.find((t) => t.id === e.citation))) + " ↗ ", 9, Pf)
 			]))), 128)),
 			(B(!0), V(z, null, R(i.value.misconceptions, (e) => (B(), V("blockquote", { key: e.citation }, [G(" 易混点　" + A(e.text) + " ", 1), U("button", {
 				class: "ref",
 				"data-ref": e.citation
-			}, "查看出处 ↗", 8, Pf)]))), 128))
-		]), U("section", Ff, [
-			U("div", If, [
+			}, "查看出处 ↗", 8, Ff)]))), 128))
+		]), U("section", If, [
+			U("div", Lf, [
 				U("h2", null, [W(I(Rc), { size: 21 }), m[5] ||= G("关系图谱", -1)]),
-				U("span", Lf, A(o.value), 1),
-				U("a", { href: "#network/" + i.value.id }, "展开多层关系 →", 8, Rf)
+				U("span", Rf, A(o.value), 1),
+				U("a", { href: "#network/" + i.value.id }, "展开多层关系 →", 8, zf)
 			]),
-			a.value.length ? (B(), V("div", zf, [(B(!0), V(z, null, R(a.value, (e, n) => (B(), V("div", {
+			a.value.length ? (B(), V("div", Bf, [(B(!0), V(z, null, R(a.value, (e, n) => (B(), V("div", {
 				class: "connection",
 				key: n
 			}, [
 				U("a", {
 					class: k(["concept", { selected: e.from === I(t) }]),
 					href: "#wiki/" + e.from
-				}, [U("small", null, A(I(Hc).get(e.from)?.kind), 1), U("b", null, A(I(Z)(e.from)), 1)], 10, Bf),
-				U("div", Vf, [
+				}, [U("small", null, A(I(Hc).get(e.from)?.kind), 1), U("b", null, A(I(Z)(e.from)), 1)], 10, Vf),
+				U("div", Hf, [
 					U("span", null, A(e.relation), 1),
 					m[6] ||= U("div", { class: "arrow" }, null, -1),
 					U("button", {
 						class: "ref",
 						"data-ref": e.pid
-					}, "关系依据 ↗", 8, Hf)
+					}, "关系依据 ↗", 8, Uf)
 				]),
 				U("a", {
 					class: k(["concept", { selected: e.to === I(t) }]),
 					href: "#wiki/" + e.to
-				}, [U("small", null, A(I(Hc).get(e.to)?.kind), 1), U("b", null, A(I(Z)(e.to)), 1)], 10, Uf)
-			]))), 128))])) : (B(), V("p", Wf, "暂无已发布的关系。")),
-			U("div", Gf, [m[7] ||= G(" 同段出现 ", -1), (B(!0), V(z, null, R(i.value.related, (e) => (B(), V("a", {
+				}, [U("small", null, A(I(Hc).get(e.to)?.kind), 1), U("b", null, A(I(Z)(e.to)), 1)], 10, Wf)
+			]))), 128))])) : (B(), V("p", Gf, "暂无已发布的关系。")),
+			U("div", Kf, [m[7] ||= G(" 同段出现 ", -1), (B(!0), V(z, null, R(i.value.related, (e) => (B(), V("a", {
 				key: e,
 				href: "#wiki/" + e
-			}, A(I(Z)(e)), 9, Kf))), 128))])
-		])], 64)) : (B(), V("p", qf, "正在查找术语…"))])])]));
+			}, A(I(Z)(e)), 9, qf))), 128))])
+		])], 64)) : (B(), V("p", Jf, "正在查找术语…"))])])]));
 	}
-}, Yf = { class: "books-page stack" }, Xf = { class: "heading" }, Zf = { key: 0 }, Qf = { class: "picker" }, $f = ["value"], ep = ["disabled"], tp = ["value"], np = { class: "primary" }, rp = { class: "row semantic-options" }, ip = { key: 0 }, ap = { key: 1 }, op = {
+}, Xf = { class: "books-page stack" }, Zf = { class: "heading" }, Qf = { key: 0 }, $f = { class: "picker" }, ep = ["value"], tp = ["disabled"], np = ["value"], rp = { class: "primary" }, ip = { class: "row semantic-options" }, ap = { key: 0 }, op = { key: 1 }, sp = {
 	class: "row",
 	id: "examples"
-}, sp = ["onClick"], cp = {
+}, cp = ["onClick"], lp = {
 	key: 0,
 	role: "alert"
-}, lp = { class: "spread" }, up = { id: "total" }, dp = {
+}, up = { class: "spread" }, dp = { id: "total" }, fp = {
 	key: 0,
 	class: "muted"
-}, fp = {
+}, pp = {
 	key: 1,
 	class: "muted"
-}, pp = {
+}, mp = {
 	class: "stack",
 	id: "blocks"
-}, mp = { class: "spread" }, hp = { class: "tag" }, gp = { key: 0 }, _p = { lang: "en" }, vp = { class: "spread line" }, yp = { class: "row" }, bp = ["href"], xp = ["href"], Sp = ["href"], Cp = { key: 0 }, wp = {
+}, hp = { class: "spread" }, gp = { class: "tag" }, _p = { key: 0 }, vp = { lang: "en" }, yp = { class: "spread line" }, bp = { class: "row" }, xp = ["href"], Sp = ["href"], Cp = ["href"], wp = { key: 0 }, Tp = {
 	key: 2,
 	class: "row pager"
-}, Tp = ["disabled"], Ep = ["disabled"], Dp = {
+}, Ep = ["disabled"], Dp = ["disabled"], Op = {
 	key: 2,
 	id: "catalog"
-}, Op = ["href"], kp = { class: "cover" }, Ap = { class: "muted" }, jp = { class: "spread" }, Mp = { class: "panel" }, Np = ["href"], Pp = ["href"], Fp = /*#__PURE__*/ cl({
+}, kp = ["href"], Ap = { class: "cover" }, jp = { class: "muted" }, Mp = { class: "spread" }, Np = { class: "panel" }, Pp = ["href"], Fp = ["href"], Ip = /*#__PURE__*/ cl({
 	__name: "Books",
 	setup(e) {
 		let t = new URLSearchParams(location.search), n = /* @__PURE__ */ P(t.get("book") || ""), r = /* @__PURE__ */ P(t.get("chapter") || ""), i = /* @__PURE__ */ P(t.get("q") || ""), a = /* @__PURE__ */ P(t.get("semantic") === "true"), o = Number(t.get("offset") || 0), s = /* @__PURE__ */ F({}), c = /* @__PURE__ */ F(), l = /* @__PURE__ */ F(), u = /* @__PURE__ */ P(""), d = q(() => s.value[n.value]?.chapters || {}), f = [
@@ -6339,14 +6388,14 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 		function g(e) {
 			i.value = e, m();
 		}
-		return (e, t) => (B(), V("div", Yf, [
-			U("div", Xf, [t[7] ||= U("h1", null, "开放教材库", -1), c.value ? (B(), V("p", Zf, A(Object.keys(s.value).length) + " 本教材 · " + A(c.value.chapters) + " 章 · " + A(c.value.count.toLocaleString()) + " 段原文　支持中英文医学术语检索 ", 1)) : K("", !0)]),
+		return (e, t) => (B(), V("div", Xf, [
+			U("div", Zf, [t[7] ||= U("h1", null, "开放教材库", -1), c.value ? (B(), V("p", Qf, A(Object.keys(s.value).length) + " 本教材 · " + A(c.value.chapters) + " 章 · " + A(c.value.count.toLocaleString()) + " 段原文　支持中英文医学术语检索 ", 1)) : K("", !0)]),
 			U("form", {
 				id: "lookup",
 				class: "panel stack",
 				onSubmit: gs(m, ["prevent"])
 			}, [
-				U("div", Qf, [
+				U("div", $f, [
 					U("label", null, [t[9] ||= G("教材", -1), L(U("select", {
 						id: "book",
 						"onUpdate:modelValue": t[0] ||= (e) => n.value = e,
@@ -6354,7 +6403,7 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 					}, [t[8] ||= U("option", { value: "" }, "全部教材", -1), (B(!0), V(z, null, R(s.value, (e, t) => (B(), V("option", {
 						value: t,
 						key: t
-					}, A(e.name), 9, $f))), 128))], 544), [[os, n.value]])]),
+					}, A(e.name), 9, ep))), 128))], 544), [[os, n.value]])]),
 					U("label", null, [t[11] ||= G("章节", -1), L(U("select", {
 						id: "chapter",
 						"onUpdate:modelValue": t[2] ||= (e) => r.value = e,
@@ -6362,7 +6411,7 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 					}, [t[10] ||= U("option", { value: "" }, "全部章节", -1), (B(!0), V(z, null, R(d.value, (e, t) => (B(), V("option", {
 						key: t,
 						value: t
-					}, " 第 " + A(e.number) + " 章 · " + A(e.name), 9, tp))), 128))], 8, ep), [[os, r.value]])]),
+					}, " 第 " + A(e.number) + " 章 · " + A(e.name), 9, np))), 128))], 8, tp), [[os, r.value]])]),
 					U("label", null, [t[12] ||= G("正文检索", -1), L(U("input", {
 						"onUpdate:modelValue": t[3] ||= (e) => i.value = e,
 						id: "q",
@@ -6370,18 +6419,18 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 						maxlength: "100",
 						placeholder: "输入中文或英文关键词"
 					}, null, 512), [[J, i.value]])]),
-					U("button", np, [W(I(Tc), { size: 16 }), t[13] ||= G("检索", -1)])
+					U("button", rp, [W(I(Tc), { size: 16 }), t[13] ||= G("检索", -1)])
 				]),
-				U("div", rp, [
+				U("div", ip, [
 					U("label", null, [L(U("input", {
 						id: "semantic-books",
 						type: "checkbox",
 						"onUpdate:modelValue": t[4] ||= (e) => a.value = e
 					}, null, 512), [[rs, a.value]]), t[14] ||= G(" WeMM 语义检索", -1)]),
-					c.value?.vectors ? (B(), V("small", ip, "已索引 " + A(c.value.vectors.indexed.toLocaleString()) + " / " + A(c.value.count.toLocaleString()) + " 段", 1)) : K("", !0),
-					a.value ? (B(), V("small", ap, "仅将检索词发送至 Moark，返回最相近的 40 段。请勿输入个人信息。")) : K("", !0)
+					c.value?.vectors ? (B(), V("small", ap, "已索引 " + A(c.value.vectors.indexed.toLocaleString()) + " / " + A(c.value.count.toLocaleString()) + " 段", 1)) : K("", !0),
+					a.value ? (B(), V("small", op, "仅将检索词发送至 Moark，返回最相近的 40 段。请勿输入个人信息。")) : K("", !0)
 				]),
-				U("div", op, [t[15] ||= U("small", null, "常用主题", -1), (B(), V(z, null, R([
+				U("div", sp, [t[15] ||= U("small", null, "常用主题", -1), (B(), V(z, null, R([
 					"心电图",
 					"心输出量",
 					"血压",
@@ -6392,13 +6441,13 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 					class: "tag",
 					key: e,
 					onClick: (t) => g(e)
-				}, A(e), 9, sp)), 64))])
+				}, A(e), 9, cp)), 64))])
 			], 32),
-			u.value ? (B(), V("p", cp, [G(A(u.value) + " ", 1), t[16] ||= U("a", { href: "/ui/books.html" }, "回到目录", -1)])) : l.value ? (B(), V(z, { key: 1 }, [
-				U("div", lp, [U("h2", up, A(l.value.total ? (l.value.vectors?.candidates ? "语义匹配 · 前 " : "共 ") + l.value.total.toLocaleString() + " 段" : "未找到匹配的正文"), 1), t[17] ||= U("a", { href: "/ui/books.html" }, "回到目录", -1)]),
-				l.value.vectors && !l.value.vectors.candidates ? (B(), V("p", dp, " 未取得可用的语义候选，已按关键词搜索。 ")) : K("", !0),
-				l.value.vectors?.status === "partial" ? (B(), V("p", fp, " 索引仍在构建，以下结果只覆盖已完成的段落。 ")) : K("", !0),
-				U("div", pp, [(B(!0), V(z, null, R(l.value.items, (e) => (B(), V("article", {
+			u.value ? (B(), V("p", lp, [G(A(u.value) + " ", 1), t[16] ||= U("a", { href: "/ui/books.html" }, "回到目录", -1)])) : l.value ? (B(), V(z, { key: 1 }, [
+				U("div", up, [U("h2", dp, A(l.value.total ? (l.value.vectors?.candidates ? "语义匹配 · 前 " : "共 ") + l.value.total.toLocaleString() + " 段" : "未找到匹配的正文"), 1), t[17] ||= U("a", { href: "/ui/books.html" }, "回到目录", -1)]),
+				l.value.vectors && !l.value.vectors.candidates ? (B(), V("p", fp, " 未取得可用的语义候选，已按关键词搜索。 ")) : K("", !0),
+				l.value.vectors?.status === "partial" ? (B(), V("p", pp, " 索引仍在构建，以下结果只覆盖已完成的段落。 ")) : K("", !0),
+				U("div", mp, [(B(!0), V(z, null, R(l.value.items, (e) => (B(), V("article", {
 					key: [
 						e.book,
 						e.chapter,
@@ -6406,41 +6455,41 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 					].join("/"),
 					class: "panel"
 				}, [
-					U("div", mp, [U("h3", null, A(s.value[e.book].name) + " · 第 " + A(s.value[e.book].chapters[e.chapter].number) + " 章 " + A(s.value[e.book].chapters[e.chapter].name), 1), U("span", hp, "本地段号 " + A(e.seq), 1)]),
+					U("div", hp, [U("h3", null, A(s.value[e.book].name) + " · 第 " + A(s.value[e.book].chapters[e.chapter].number) + " 章 " + A(s.value[e.book].chapters[e.chapter].name), 1), U("span", gp, "本地段号 " + A(e.seq), 1)]),
 					U("small", null, A(e.part) + "　" + A(e.heading), 1),
-					e.summary ? (B(), V("blockquote", gp, "中文摘要　" + A(e.summary), 1)) : K("", !0),
-					U("p", _p, A(e.body), 1),
-					U("div", vp, [U("small", null, A(s.value[e.book].title) + " · Open RN · " + A(s.value[e.book].year) + " · CC BY 4.0", 1), U("div", yp, [
+					e.summary ? (B(), V("blockquote", _p, "中文摘要　" + A(e.summary), 1)) : K("", !0),
+					U("p", vp, A(e.body), 1),
+					U("div", yp, [U("small", null, A(s.value[e.book].title) + " · Open RN · " + A(s.value[e.book].year) + " · CC BY 4.0", 1), U("div", bp, [
 						U("a", { href: p({
 							book: e.book,
 							chapter: e.chapter,
 							seq: e.seq
-						}) }, "本地原段", 8, bp),
+						}) }, "本地原段", 8, xp),
 						U("a", { href: p({
 							book: e.book,
 							chapter: e.chapter
-						}) }, "阅读本章", 8, xp),
+						}) }, "阅读本章", 8, Sp),
 						U("a", {
 							href: e.url,
 							target: "_blank",
 							rel: "noreferrer"
-						}, "在线原文 ↗", 8, Sp)
+						}, "在线原文 ↗", 8, Cp)
 					])])
-				]))), 128)), l.value.items.length ? K("", !0) : (B(), V("p", Cp, "可清空章节筛选，或换用英文术语。中文检索覆盖部分常用词。"))]),
-				l.value.total > 8 || I(o) ? (B(), V("div", wp, [
+				]))), 128)), l.value.items.length ? K("", !0) : (B(), V("p", wp, "可清空章节筛选，或换用英文术语。中文检索覆盖部分常用词。"))]),
+				l.value.total > 8 || I(o) ? (B(), V("div", Tp, [
 					U("button", {
 						id: "prev",
 						disabled: I(o) < 8,
 						onClick: t[5] ||= (e) => h(-8)
-					}, [W(I(Ks), { size: 17 }), t[18] ||= G("上一页", -1)], 8, Tp),
+					}, [W(I(Ks), { size: 17 }), t[18] ||= G("上一页", -1)], 8, Ep),
 					G(A(1 + Math.floor(I(o) / 8)) + " / " + A(Math.ceil(l.value.total / 8)), 1),
 					U("button", {
 						id: "next",
 						disabled: I(o) + 8 >= l.value.total,
 						onClick: t[6] ||= (e) => h(8)
-					}, [t[19] ||= G(" 下一页", -1), W(I(qs), { size: 17 })], 8, Ep)
+					}, [t[19] ||= G(" 下一页", -1), W(I(qs), { size: 17 })], 8, Dp)
 				])) : K("", !0)
-			], 64)) : c.value ? (B(), V("div", Dp, [(B(!0), V(z, null, R(Object.entries(s.value), ([e, t], n) => (B(), V("a", {
+			], 64)) : c.value ? (B(), V("div", Op, [(B(!0), V(z, null, R(Object.entries(s.value), ([e, t], n) => (B(), V("a", {
 				class: "panel bookcard",
 				key: e,
 				href: p({ book: e }),
@@ -6455,17 +6504,17 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 					][n],
 					"--i": n
 				})
-			}, [U("div", kp, [(B(), H(Pr(f[n]), {
+			}, [U("div", Ap, [(B(), H(Pr(f[n]), {
 				size: 42,
 				"stroke-width": 1.35
 			})), U("span", null, "OPEN RN　/　0" + A(n + 1), 1)]), U("div", null, [
 				U("small", null, A(t.year) + " · " + A(t.edition) + " edition", 1),
 				U("h2", null, A(t.name), 1),
-				U("div", Ap, A(t.title), 1),
-				U("div", jp, [G(A(Object.keys(t.chapters).length) + " 章 · " + A(t.count.toLocaleString()) + " 段 ", 1), W(I(Fs), { size: 17 })])
-			])], 12, Op))), 128))])) : K("", !0),
+				U("div", jp, A(t.title), 1),
+				U("div", Mp, [G(A(Object.keys(t.chapters).length) + " 章 · " + A(t.count.toLocaleString()) + " 段 ", 1), W(I(Fs), { size: 17 })])
+			])], 12, kp))), 128))])) : K("", !0),
 			t[22] ||= U("div", { class: "spread" }, [U("a", { href: "/ui/book-study.html" }, "教材多跳题验收 ↗"), U("small", null, "教材节选仅供学习，未逐段临床审校。")], -1),
-			U("details", Mp, [
+			U("details", Np, [
 				t[20] ||= U("summary", null, "来源、授权与加工说明", -1),
 				t[21] ||= U("p", null, [
 					G(" 教材由 Open RN 编写，Chippewa Valley Technical College 出版，采用 "),
@@ -6481,43 +6530,43 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 						href: e.url,
 						target: "_blank",
 						rel: "noreferrer"
-					}, A(e.title), 9, Np),
+					}, A(e.title), 9, Pp),
 					G(" · " + A(e.year) + " · " + A(e.editors.join(" & ")) + " (eds.) · ", 1),
 					U("a", {
 						href: e.archive,
 						target: "_blank",
 						rel: "noreferrer"
-					}, "原始档案", 8, Pp)
+					}, "原始档案", 8, Fp)
 				]))), 128))
 			])
 		]));
 	}
-}, [["__scopeId", "data-v-c47cca85"]]), Ip = {
+}, [["__scopeId", "data-v-f4ceb725"]]), Lp = {
 	key: 0,
 	class: "panel"
-}, Lp = {
+}, Rp = {
 	key: 1,
 	class: "grid ecg-view"
-}, Rp = { class: "panel" }, zp = { class: "spread" }, Bp = { class: "row" }, Vp = ["disabled"], Hp = ["value"], Up = {
+}, zp = { class: "panel" }, Bp = { class: "spread" }, Vp = { class: "row" }, Hp = ["disabled"], Up = ["value"], Wp = {
 	key: 0,
 	value: "file",
 	disabled: ""
-}, Wp = ["value"], Gp = {
+}, Gp = ["value"], Kp = {
 	id: "waveSource",
 	class: "muted"
-}, Kp = {
+}, qp = {
 	class: "wave",
 	id: "plot"
-}, qp = { class: "spread line" }, Jp = ["href"], Yp = { class: "stack" }, Xp = { class: "panel" }, Zp = { id: "prediction" }, Qp = { class: "muted" }, $p = { class: "spread" }, em = { class: "meter" }, tm = { class: "spread" }, nm = ["href"], rm = { key: 1 }, im = { key: 0 }, am = {
+}, Jp = { class: "spread line" }, Yp = ["href"], Xp = { class: "stack" }, Zp = { class: "panel" }, Qp = { id: "prediction" }, $p = { class: "muted" }, em = { class: "spread" }, tm = { class: "meter" }, nm = { class: "spread" }, rm = ["href"], im = { key: 1 }, am = { key: 0 }, om = {
 	key: 1,
 	class: "line"
-}, om = { class: "panel" }, sm = { class: "row" }, cm = ["disabled"], lm = {
+}, sm = { class: "panel" }, cm = { class: "row" }, lm = ["disabled"], um = {
 	id: "importStatus",
 	role: "status"
-}, um = {
+}, dm = {
 	key: 2,
 	class: "loading"
-}, dm = {
+}, fm = {
 	__name: "Ecg",
 	props: { route: Object },
 	setup(e) {
@@ -6560,8 +6609,8 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 				}
 			}
 		}
-		return Cr(m), (e, v) => (B(), V("div", null, [v[16] ||= U("div", { class: "heading" }, [U("h1", null, "十二导联心电样例"), U("p", null, "查看公开记录的电信号。移动指针读取时间与电压，点击候选标签查看相关知识。")], -1), d.value ? (B(), V("section", Ip, [G(A(d.value) + " ", 1), U("button", { onClick: m }, "重试")])) : s.value ? (B(), V("div", Lp, [U("section", Rp, [
-			U("div", zp, [U("div", Bp, [L(U("select", {
+		return Cr(m), (e, v) => (B(), V("div", null, [v[16] ||= U("div", { class: "heading" }, [U("h1", null, "十二导联心电样例"), U("p", null, "查看公开记录的电信号。移动指针读取时间与电压，点击候选标签查看相关知识。")], -1), d.value ? (B(), V("section", Lp, [G(A(d.value) + " ", 1), U("button", { onClick: m }, "重试")])) : s.value ? (B(), V("div", Rp, [U("section", zp, [
+			U("div", Bp, [U("div", Vp, [L(U("select", {
 				id: "record",
 				"aria-label": "样例编号",
 				disabled: l.value,
@@ -6570,7 +6619,7 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 			}, [(B(!0), V(z, null, R(i.value, (e) => (B(), V("option", {
 				value: e.id,
 				key: e.id
-			}, A(e.id.toUpperCase()), 9, Hp))), 128)), r.value === "file" ? (B(), V("option", Up, "已导入教学波形")) : K("", !0)], 40, Vp), [[os, r.value]]), L(U("select", {
+			}, A(e.id.toUpperCase()), 9, Up))), 128)), r.value === "file" ? (B(), V("option", Wp, "已导入教学波形")) : K("", !0)], 40, Hp), [[os, r.value]]), L(U("select", {
 				id: "lead",
 				"aria-label": "选择导联",
 				"onUpdate:modelValue": v[1] ||= (e) => n.value = e
@@ -6582,13 +6631,13 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 				(B(!0), V(z, null, R(s.value.wave.leads, (e, t) => (B(), V("option", {
 					key: t,
 					value: String(t)
-				}, A(e), 9, Wp))), 128))
+				}, A(e), 9, Gp))), 128))
 			], 512), [[os, n.value]])]), U("button", {
 				class: "btn",
 				onClick: v[2] ||= (e) => f.value = !f.value
 			}, [(B(), H(Pr(f.value ? I(_c) : I(vc)), { size: 15 })), G(A(f.value ? "停止扫描" : "扫描波形"), 1)])]),
-			U("p", Gp, A(r.value === "file" ? "当前显示导入文件 " + s.value.filename : "当前显示公开样例 " + I(t).toUpperCase()), 1),
-			U("div", Kp, [(B(), H(iu, {
+			U("p", Kp, A(r.value === "file" ? "当前显示导入文件 " + s.value.filename : "当前显示公开样例 " + I(t).toUpperCase()), 1),
+			U("div", qp, [(B(), H(au, {
 				key: n.value + r.value,
 				wave: s.value.wave,
 				indices: p.value,
@@ -6598,31 +6647,31 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 				"indices",
 				"playing"
 			]))]),
-			U("div", qp, [v[8] ||= U("small", null, "10 秒　/　100 Hz　/　mV", -1), L(U("a", {
+			U("div", Jp, [v[8] ||= U("small", null, "10 秒　/　100 Hz　/　mV", -1), L(U("a", {
 				target: "_blank",
 				rel: "noreferrer",
 				id: "publicData",
 				href: o.value.source
-			}, "PTB-XL 1.0.3 ↗", 8, Jp), [[So, r.value !== "file"]])])
-		]), U("aside", Yp, [U("section", Xp, [U("h2", null, [W(I(wc), { size: 20 }), v[9] ||= G("模型候选标签", -1)]), U("div", Zp, [
-			U("p", Qp, A(s.value.inference.model_version || a.value.status) + " · 分数非诊断概率", 1),
+			}, "PTB-XL 1.0.3 ↗", 8, Yp), [[So, r.value !== "file"]])])
+		]), U("aside", Xp, [U("section", Zp, [U("h2", null, [W(I(wc), { size: 20 }), v[9] ||= G("模型候选标签", -1)]), U("div", Qp, [
+			U("p", $p, A(s.value.inference.model_version || a.value.status) + " · 分数非诊断概率", 1),
 			(B(!0), V(z, null, R(s.value.inference.candidates, (e) => (B(), V("div", {
 				class: "line",
 				key: e.entity
 			}, [
-				U("div", $p, [U("b", null, A(e.label) + "　" + A(I(Z)(e.entity)), 1), U("strong", null, A(e.score.toFixed(3)), 1)]),
-				U("div", em, [U("i", { style: fe({ width: e.score * 100 + "%" }) }, null, 4)]),
-				U("div", tm, [U("small", null, "阈值 " + A(e.threshold.toFixed(3)), 1), e.wiki_url ? (B(), V("a", {
+				U("div", em, [U("b", null, A(e.label) + "　" + A(I(Z)(e.entity)), 1), U("strong", null, A(e.score.toFixed(3)), 1)]),
+				U("div", tm, [U("i", { style: fe({ width: e.score * 100 + "%" }) }, null, 4)]),
+				U("div", nm, [U("small", null, "阈值 " + A(e.threshold.toFixed(3)), 1), e.wiki_url ? (B(), V("a", {
 					key: 0,
 					href: "#wiki/" + e.entity
-				}, "查看词条 →", 8, nm)) : (B(), V("span", rm, "暂无词条"))])
+				}, "查看词条 →", 8, rm)) : (B(), V("span", im, "暂无词条"))])
 			]))), 128)),
-			s.value.inference.candidates.length ? K("", !0) : (B(), V("p", im, A(s.value.inference.status === "model_unavailable" ? "模型未加载，当前只展示波形。" : "证据不足，暂无达到阈值的标签。"), 1)),
-			s.value.dataset_annotations ? (B(), V("details", am, [v[10] ||= U("summary", null, "数据集原始标注", -1), U("pre", null, A(JSON.stringify(s.value.dataset_annotations, null, 2)), 1)])) : K("", !0)
-		])]), U("section", om, [
+			s.value.inference.candidates.length ? K("", !0) : (B(), V("p", am, A(s.value.inference.status === "model_unavailable" ? "模型未加载，当前只展示波形。" : "证据不足，暂无达到阈值的标签。"), 1)),
+			s.value.dataset_annotations ? (B(), V("details", om, [v[10] ||= U("summary", null, "数据集原始标注", -1), U("pre", null, A(JSON.stringify(s.value.dataset_annotations, null, 2)), 1)])) : K("", !0)
+		])]), U("section", sm, [
 			v[13] ||= U("h3", null, "导入教学波形", -1),
 			v[14] ||= U("p", { class: "muted" }, "仅导入去标识的公开教学 JSON。12 导联，每导联 1,000 点。分析后不写入数据库。", -1),
-			U("div", sm, [U("button", {
+			U("div", cm, [U("button", {
 				id: "save",
 				onClick: g
 			}, [W(I(Qs), { size: 15 }), v[11] ||= G("导出示例", -1)]), U("button", {
@@ -6630,7 +6679,7 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 				id: "open",
 				onClick: v[3] ||= (e) => c.value.click(),
 				disabled: l.value
-			}, [W(I(Ic), { size: 15 }), v[12] ||= G("导入分析 ", -1)], 8, cm)]),
+			}, [W(I(Ic), { size: 15 }), v[12] ||= G("导入分析 ", -1)], 8, lm)]),
 			U("input", {
 				ref_key: "file",
 				ref: c,
@@ -6640,12 +6689,12 @@ var Ul = ["viewBox"], Wl = ["d", "stroke"], Gl = ["x", "y"], Kl = ["transform"],
 				id: "upload",
 				onChange: _
 			}, null, 544),
-			U("p", lm, A(u.value), 1)
-		])])])) : (B(), V("div", um, [W(I(Ps)), v[15] ||= G("加载心电波形…", -1)]))]));
+			U("p", um, A(u.value), 1)
+		])])])) : (B(), V("div", dm, [W(I(Ps)), v[15] ||= G("加载心电波形…", -1)]))]));
 	}
 };
 // src/evaluation.js
-function fm() {
+function pm() {
 	let e = (e) => document.getElementById(e), t = {
 		rules: "原规则",
 		seeds: "仅模型评分",
@@ -6812,10 +6861,10 @@ function fm() {
 	].includes(_) && (e("dataset").value = _), g();
 }
 // src/Evaluation.vue
-var pm = { class: "stack evaluate" }, mm = {
+var mm = { class: "stack evaluate" }, hm = {
 	__name: "Evaluation",
 	setup(e) {
-		return Cr(fm), (e, t) => (B(), V("div", pm, [...t[0] ||= [U("div", { class: "spread" }, [U("div", null, [U("h1", null, "多跳问题完整回答率"), U("p", {
+		return Cr(pm), (e, t) => (B(), V("div", mm, [...t[0] ||= [U("div", { class: "spread" }, [U("div", null, [U("h1", null, "多跳问题完整回答率"), U("p", {
 			id: "meta",
 			class: "muted",
 			role: "status"
@@ -6857,30 +6906,30 @@ var pm = { class: "stack evaluate" }, mm = {
 			}, "下载内置报告 ↓")
 		])], -1), ma("<section class=\"panel\" id=\"overview\" hidden><div class=\"spread\"><h2>评分方法对照</h2><div class=\"row\"><span id=\"lookup-controls\" hidden><label>终点补查 <select id=\"lookup\"><option value=\"off\">关闭</option><option value=\"on\">开启</option></select></label></span><label>检索路径 <select id=\"mode\"><option value=\"hybrid\">RAG + 图谱 + SAG2</option><option value=\"sag2\">SAG2</option></select></label><label>候选上限 <select id=\"budget\"><option>8</option><option>4</option><option>16</option></select></label></div></div><p id=\"study\" class=\"muted\"></p><div id=\"summary\" aria-live=\"polite\"></div><div class=\"tablewrap\"><table><thead><tr><th>评分方法</th><th>完整回答率</th><th>两跳</th><th>三跳</th><th>MAP</th><th>P50</th><th>P95</th></tr></thead><tbody id=\"scores\"></tbody></table></div><details><summary>判分、耗时与数据来源</summary><p id=\"scope\"></p><p> 同一批公开教学题，先核对起始实体、每条关系和出处，再核对回答中每段摘要、原文与引用顺序。缺一环即记为未答全。两跳与三跳按有方向的关系数区分。 </p><p> 两种重排都在每轮补入前对备选打分。候选上限约束最终保留的唯一段落数量。MAP 是候选排序的平均精度均值，遗漏的相关段落按零分计。P50、P95 为重复请求的端到端毫秒数。每题只计一次完整率。 </p><p> 本系统使用 Human Phenotype Ontology Consortium 的 HPO 2026-12-09 版本。<a href=\"https://obophenotype.github.io/human-phenotype-ontology/\" target=\"_blank\" rel=\"noopener\">查看项目说明 ↗</a></p><p id=\"source\"></p><p>这是固定题集的本地记录，未采集访客问题。模型得分只用于排序，不代表诊断可信度。</p></details></section><section id=\"inspect\" hidden><div class=\"spread\"><h2>逐题核对</h2><div class=\"row\"><label>对照基准 <select id=\"baseline\"><option value=\"rules\">原规则</option><option value=\"rule_rerank\">规则重排</option><option value=\"seeds\">仅模型评分</option></select></label><label>筛选 <select id=\"filter\"><option value=\"all\">全部题目</option><option value=\"win\">模型重排补齐</option><option value=\"loss\">模型重排退步</option><option value=\"miss\">模型仍未答全</option><option value=\"three\">仅三跳题</option></select></label></div></div><div class=\"workspace\"><div class=\"panel\" id=\"questions\"></div><article class=\"panel\" id=\"detail\" aria-live=\"polite\"></article></div></section>", 2)]]));
 	}
-}, hm = { class: "network-view" }, gm = {
+}, gm = { class: "network-view" }, _m = {
 	key: 0,
 	class: "panel atlas"
-}, _m = { class: "spread atlas-tools" }, vm = ["value"], ym = ["value"], bm = {
+}, vm = { class: "spread atlas-tools" }, ym = ["value"], bm = ["value"], xm = {
 	class: "levels",
 	"aria-label": "展开层数"
-}, xm = [
+}, Sm = [
 	"data-depth",
 	"aria-pressed",
 	"onClick"
-], Sm = {
+], Cm = {
 	class: "muted",
 	role: "status",
 	id: "networkStats"
-}, Cm = {
+}, wm = {
 	key: 0,
 	class: "panel"
-}, wm = {
+}, Tm = {
 	key: 1,
 	id: "exploreArea"
-}, Tm = { class: "atlas-grid" }, Em = { class: "map-wrap" }, Dm = { class: "map-key" }, Om = { key: 0 }, km = { class: "spread" }, Am = { class: "tag" }, jm = { class: "row map-nav" }, Mm = ["href"], Nm = ["href"], Pm = ["href"], Fm = { key: 0 }, Im = ["data-index"], Lm = ["data-select", "onClick"], Rm = ["data-select", "onClick"], zm = ["data-ref"], Bm = {
+}, Em = { class: "atlas-grid" }, Dm = { class: "map-wrap" }, Om = { class: "map-key" }, km = { key: 0 }, Am = { class: "spread" }, jm = { class: "tag" }, Mm = { class: "row map-nav" }, Nm = ["href"], Pm = ["href"], Fm = ["href"], Im = { key: 0 }, Lm = ["data-index"], Rm = ["data-select", "onClick"], zm = ["data-select", "onClick"], Bm = ["data-ref"], Vm = {
 	key: 1,
 	class: "muted"
-}, Vm = { class: "map-note" }, Hm = { key: 1 }, Um = {
+}, Hm = { class: "map-note" }, Um = { key: 1 }, Wm = {
 	__name: "Network",
 	props: { route: Object },
 	setup(e) {
@@ -6889,7 +6938,7 @@ var pm = { class: "stack evaluate" }, mm = {
 			location.hash = "network/" + e.target.value;
 		}
 		function f(e, t, r, i) {
-			let o = t.filter((t) => t.from === e.id || t.to === e.id).sort((e, t) => Number(t === r) - Number(e === r)), s = t.filter((e) => e.proof).sort((e, t) => [...n].indexOf(Il(e)) - [...n].indexOf(Il(t)));
+			let o = t.filter((t) => t.from === e.id || t.to === e.id).sort((e, t) => Number(t === r) - Number(e === r)), s = t.filter((e) => e.proof).sort((e, t) => [...n].indexOf(Ll(e)) - [...n].indexOf(Ll(t)));
 			a.value = {
 				n: e,
 				groups: [...n.size ? [{
@@ -6909,14 +6958,14 @@ var pm = { class: "stack evaluate" }, mm = {
 			try {
 				let r = await $("/api/explore/" + encodeURIComponent(t) + "?depth=" + e);
 				if (c !== u) return;
-				i.value = r, await Sn(), c === u && s.value && Rl(s.value, r, n, f);
+				i.value = r, await Sn(), c === u && s.value && zl(s.value, r, n, f);
 			} catch (e) {
 				u === c && (o.value = e.message);
 			}
 		}
 		return Cr(() => {
 			t && p(n.size > 2 ? 3 : 2);
-		}), Dr(() => u++), (e, u) => (B(), V("div", hm, [u[6] ||= U("div", { class: "heading" }, [U("h1", null, "心电知识图谱"), U("p", null, "从一个术语出发，沿箭头查看关系。选择节点或连线可核对出处。")], -1), I(t) ? (B(), V("section", gm, [U("div", _m, [
+		}), Dr(() => u++), (e, u) => (B(), V("div", gm, [u[6] ||= U("div", { class: "heading" }, [U("h1", null, "心电知识图谱"), U("p", null, "从一个术语出发，沿箭头查看关系。选择节点或连线可核对出处。")], -1), I(t) ? (B(), V("section", _m, [U("div", vm, [
 			U("label", null, [u[1] ||= G("中心术语 ", -1), U("select", {
 				id: "origin",
 				value: I(t),
@@ -6924,8 +6973,8 @@ var pm = { class: "stack evaluate" }, mm = {
 			}, [(B(!0), V(z, null, R(I(Bc), (e) => (B(), V("option", {
 				key: e.id,
 				value: e.id
-			}, A(e.name) + " · " + A(e.id), 9, ym))), 128))], 40, vm)]),
-			U("div", bm, [(B(), V(z, null, R([
+			}, A(e.name) + " · " + A(e.id), 9, bm))), 128))], 40, ym)]),
+			U("div", xm, [(B(), V(z, null, R([
 				1,
 				2,
 				3
@@ -6934,23 +6983,23 @@ var pm = { class: "stack evaluate" }, mm = {
 				"data-depth": e,
 				"aria-pressed": r.value === e,
 				onClick: (t) => p(e)
-			}, A(e) + " 层 ", 9, xm)), 64))]),
-			U("span", Sm, A(i.value ? (l.value ? "本地发布记录" : "Neo4j") + " · " + i.value.nodes.length + " 个术语 · " + i.value.edges.length + " 条关系" : o.value ? "读取失败" : "正在查询…"), 1)
-		]), o.value ? (B(), V("p", Cm, [G(A(o.value) + " ", 1), U("button", {
+			}, A(e) + " 层 ", 9, Sm)), 64))]),
+			U("span", Cm, A(i.value ? (l.value ? "本地发布记录" : "Neo4j") + " · " + i.value.nodes.length + " 个术语 · " + i.value.edges.length + " 条关系" : o.value ? "读取失败" : "正在查询…"), 1)
+		]), o.value ? (B(), V("p", wm, [G(A(o.value) + " ", 1), U("button", {
 			id: "reloadMap",
 			onClick: u[0] ||= (e) => p(r.value)
-		}, "重试")])) : i.value ? (B(), V("div", wm, [U("div", Tm, [U("div", Em, [
+		}, "重试")])) : i.value ? (B(), V("div", Tm, [U("div", Em, [U("div", Dm, [
 			(B(), V("svg", {
 				ref_key: "svg",
 				ref: s,
 				id: "atlasSVG",
 				"aria-label": "术语关系图"
 			}, null, 512)),
-			U("div", Dm, [
+			U("div", Om, [
 				u[2] ||= U("span", null, "中心", -1),
 				u[3] ||= U("span", null, "直接关联", -1),
 				u[4] ||= U("span", null, "间接关联", -1),
-				I(n).size ? (B(), V("span", Om, "引用路径")) : K("", !0)
+				I(n).size ? (B(), V("span", km, "引用路径")) : K("", !0)
 			]),
 			u[5] ||= U("div", { class: "zoom" }, [
 				U("button", {
@@ -6969,58 +7018,58 @@ var pm = { class: "stack evaluate" }, mm = {
 			ref: c,
 			"aria-live": "polite"
 		}, [a.value ? (B(), V(z, { key: 0 }, [
-			U("div", km, [U("h2", null, A(a.value.n.name), 1), U("span", Am, A(a.value.n.kind), 1)]),
-			U("div", jm, [
-				U("a", { href: "#wiki/" + a.value.n.id }, "百科", 8, Mm),
-				U("a", { href: "#ask/" + a.value.n.id }, "去提问", 8, Nm),
+			U("div", Am, [U("h2", null, A(a.value.n.name), 1), U("span", jm, A(a.value.n.kind), 1)]),
+			U("div", Mm, [
+				U("a", { href: "#wiki/" + a.value.n.id }, "百科", 8, Nm),
+				U("a", { href: "#ask/" + a.value.n.id }, "去提问", 8, Pm),
 				a.value.n.id === I(t) ? K("", !0) : (B(), V("a", {
 					key: 0,
 					href: "#network/" + a.value.n.id
-				}, "设为中心 →", 8, Pm))
+				}, "设为中心 →", 8, Fm))
 			]),
 			(B(!0), V(z, null, R(a.value.groups, (e) => (B(), V("section", {
 				key: a.value.n.id + e.path,
 				class: k({ "route-proof": e.path })
 			}, [
 				U("h3", null, A(e.path ? "引用路径" : "关联关系 · " + e.list.length), 1),
-				e.path && I(n).size !== e.list.length ? (B(), V("small", Fm, "当前层数或版本未覆盖全部引用，请重新核对。")) : K("", !0),
+				e.path && I(n).size !== e.list.length ? (B(), V("small", Im, "当前层数或版本未覆盖全部引用，请重新核对。")) : K("", !0),
 				(B(!0), V(z, null, R(e.list, (e) => (B(), V("div", {
-					key: I(Il)(e),
-					"data-index": [...I(n)].indexOf(I(Il)(e)) + 1,
+					key: I(Ll)(e),
+					"data-index": [...I(n)].indexOf(I(Ll)(e)) + 1,
 					class: k(["fact", { picked: e === a.value.focus }])
 				}, [U("div", null, [
 					U("button", {
 						class: "textbtn",
 						"data-select": e.from,
 						onClick: (t) => a.value.select(e.from)
-					}, A(I(Z)(e.from)), 9, Lm),
+					}, A(I(Z)(e.from)), 9, Rm),
 					U("span", null, A(e.predicate) + " → ", 1),
 					U("button", {
 						class: "textbtn",
 						"data-select": e.to,
 						onClick: (t) => a.value.select(e.to)
-					}, A(I(Z)(e.to)), 9, Rm)
+					}, A(I(Z)(e.to)), 9, zm)
 				]), U("button", {
 					class: "ref",
 					"data-ref": e.support
-				}, " 关系依据 · 第 " + A(e.support.split(".").pop()) + " 段 ↗ ", 9, zm)], 10, Im))), 128)),
-				!e.path && !e.list.length ? (B(), V("p", Bm, "还没有已发布的关系。")) : K("", !0)
+				}, " 关系依据 · 第 " + A(e.support.split(".").pop()) + " 段 ↗ ", 9, Bm)], 10, Lm))), 128)),
+				!e.path && !e.list.length ? (B(), V("p", Vm, "还没有已发布的关系。")) : K("", !0)
 			], 2))), 128))
-		], 64)) : K("", !0)], 512)]), U("div", Vm, " 拖动节点可调整布局，拖动空白处可平移。" + A(i.value.truncated ? "已限制显示范围，可切换中心查看更多关系。" : "") + A(l.value ? "图服务不可用，当前按资料库中已发布的关系绘制。" : ""), 1)])) : K("", !0)])) : (B(), V("p", Hm, "暂无已发布的术语。"))]));
+		], 64)) : K("", !0)], 512)]), U("div", Hm, " 拖动节点可调整布局，拖动空白处可平移。" + A(i.value.truncated ? "已限制显示范围，可切换中心查看更多关系。" : "") + A(l.value ? "图服务不可用，当前按资料库中已发布的关系绘制。" : ""), 1)])) : K("", !0)])) : (B(), V("p", Um, "暂无已发布的术语。"))]));
 	}
-}, Wm = ["open"], Gm = { class: "form-grid" }, Km = [
+}, Gm = ["open"], Km = { class: "form-grid" }, qm = [
 	"type",
 	"readonly",
 	"data-key",
 	"onUpdate:modelValue"
-], qm = { id: "entityKeys" }, Jm = ["value"], Ym = { class: "form-grid" }, Xm = ["data-key", "onUpdate:modelValue"], Zm = ["onUpdate:modelValue"], Qm = ["onClick"], $m = { class: "form-grid" }, eh = ["onUpdate:modelValue"], th = ["onUpdate:modelValue"], nh = ["value"], rh = ["data-key", "onUpdate:modelValue"], ih = { class: "form-grid" }, ah = [
+], Jm = { id: "entityKeys" }, Ym = ["value"], Xm = { class: "form-grid" }, Zm = ["data-key", "onUpdate:modelValue"], Qm = ["onUpdate:modelValue"], $m = ["onClick"], eh = { class: "form-grid" }, th = ["onUpdate:modelValue"], nh = ["onUpdate:modelValue"], rh = ["value"], ih = ["data-key", "onUpdate:modelValue"], ah = { class: "form-grid" }, oh = [
 	"data-key",
 	"list",
 	"onUpdate:modelValue"
-], oh = ["onClick"], sh = ["onClick"], ch = ["onClick"], lh = {
+], sh = ["onClick"], ch = ["onClick"], lh = ["onClick"], uh = {
 	class: "edit-error",
 	role: "status"
-}, uh = {
+}, dh = {
 	__name: "Draft",
 	props: {
 		article: Object,
@@ -7129,34 +7178,34 @@ var pm = { class: "stack evaluate" }, mm = {
 				class: "fields",
 				onInput: v
 			}, [
-				U("div", Gm, [(B(), V(z, null, R(c, (t, n) => U("label", { key: n }, [G(A(t), 1), L(U("input", {
+				U("div", Km, [(B(), V(z, null, R(c, (t, n) => U("label", { key: n }, [G(A(t), 1), L(U("input", {
 					type: n === "url" ? "url" : "text",
 					readonly: e.existing && n === "source",
 					"data-key": n,
 					"onUpdate:modelValue": (e) => p.value[n] = e
-				}, null, 8, Km), [[ds, p.value[n]]])])), 64))]),
+				}, null, 8, qm), [[ds, p.value[n]]])])), 64))]),
 				n[6] ||= U("p", { class: "muted" }, "编号用字母、数字、下划线或短横线。关联已有概念时沿用原编号、名称和类别。", -1),
-				U("datalist", qm, [(B(!0), V(z, null, R(p.value.entities, (e, t) => (B(), V("option", {
+				U("datalist", Jm, [(B(!0), V(z, null, R(p.value.entities, (e, t) => (B(), V("option", {
 					value: e.id,
 					key: t
-				}, A(e.name), 9, Jm))), 128))]),
+				}, A(e.name), 9, Ym))), 128))]),
 				(B(!0), V(z, null, R(p.value.entities, (e, t) => (B(), V("fieldset", {
 					class: "entity",
 					key: t
 				}, [
 					U("legend", null, "实体 " + A(t + 1), 1),
-					U("div", Ym, [(B(), V(z, null, R(l, (t, n) => U("label", { key: n }, [G(A(t), 1), L(U("input", {
+					U("div", Xm, [(B(), V(z, null, R(l, (t, n) => U("label", { key: n }, [G(A(t), 1), L(U("input", {
 						"data-key": n,
 						"onUpdate:modelValue": (t) => e[n] = t
-					}, null, 8, Xm), [[J, e[n]]])])), 64)), U("label", null, [n[3] ||= G("别名（每行一个，可选）", -1), L(U("textarea", {
+					}, null, 8, Zm), [[J, e[n]]])])), 64)), U("label", null, [n[3] ||= G("别名（每行一个，可选）", -1), L(U("textarea", {
 						"data-key": "aliases",
 						"onUpdate:modelValue": (t) => e.aliases = t
-					}, null, 8, Zm), [[J, e.aliases]])])]),
+					}, null, 8, Qm), [[J, e.aliases]])])]),
 					U("button", {
 						"data-remove": "",
 						class: "textbtn danger",
 						onClick: (e) => _(p.value.entities, t)
-					}, "移除实体", 8, Qm)
+					}, "移除实体", 8, $m)
 				]))), 128)),
 				U("button", {
 					"data-add": "entity",
@@ -7167,47 +7216,47 @@ var pm = { class: "stack evaluate" }, mm = {
 					key: t
 				}, [
 					U("legend", null, "证据段落 " + A(t + 1), 1),
-					U("div", $m, [U("label", null, [n[4] ||= G("章节或页码", -1), L(U("input", {
+					U("div", eh, [U("label", null, [n[4] ||= G("章节或页码", -1), L(U("input", {
 						"data-key": "section",
 						"onUpdate:modelValue": (t) => e.section = t
-					}, null, 8, eh), [[J, e.section]])]), U("label", null, [n[5] ||= G("段落类型", -1), L(U("select", {
+					}, null, 8, th), [[J, e.section]])]), U("label", null, [n[5] ||= G("段落类型", -1), L(U("select", {
 						"data-key": "kind",
 						"onUpdate:modelValue": (t) => e.kind = t,
 						onChange: v
 					}, [(B(), V(z, null, R(s, (e, t) => U("option", {
 						key: t,
 						value: t
-					}, A(e), 9, nh)), 64))], 40, th), [[os, e.kind]])])]),
+					}, A(e), 9, rh)), 64))], 40, nh), [[os, e.kind]])])]),
 					(B(), V(z, null, R(u, (t, n) => U("label", { key: n }, [G(A(t), 1), L(U("textarea", {
 						"data-key": n,
 						"onUpdate:modelValue": (t) => e[n] = t,
 						rows: "3"
-					}, null, 8, rh), [[J, e[n]]])])), 64)),
+					}, null, 8, ih), [[J, e[n]]])])), 64)),
 					(B(!0), V(z, null, R(e.relations, (t, n) => (B(), V("fieldset", {
 						class: "relation",
 						key: n
 					}, [
 						U("legend", null, "关系 " + A(n + 1), 1),
-						U("div", ih, [(B(), V(z, null, R(d, (e, n) => U("label", { key: n }, [G(A(e), 1), L(U("input", {
+						U("div", ah, [(B(), V(z, null, R(d, (e, n) => U("label", { key: n }, [G(A(e), 1), L(U("input", {
 							"data-key": n,
 							list: n === "predicate" ? void 0 : "entityKeys",
 							"onUpdate:modelValue": (e) => t[n] = e
-						}, null, 8, ah), [[J, t[n]]])])), 64))]),
+						}, null, 8, oh), [[J, t[n]]])])), 64))]),
 						U("button", {
 							"data-remove": "",
 							class: "textbtn danger",
 							onClick: (t) => _(e.relations, n)
-						}, "移除关系", 8, oh)
+						}, "移除关系", 8, sh)
 					]))), 128)),
 					U("button", {
 						"data-add": "relation",
 						onClick: (t) => _(e.relations)
-					}, "＋ 添加关系", 8, sh),
+					}, "＋ 添加关系", 8, ch),
 					U("button", {
 						"data-remove": "",
 						class: "textbtn danger",
 						onClick: (e) => _(p.value.passages, t)
-					}, "移除段落", 8, ch)
+					}, "移除段落", 8, lh)
 				]))), 128)),
 				U("button", {
 					"data-add": "passage",
@@ -7227,39 +7276,39 @@ var pm = { class: "stack evaluate" }, mm = {
 				"aria-label": "来源 JSON",
 				onInput: v
 			}, null, 544), [[So, i.value], [J, a.value]]),
-			U("p", lh, A(o.value), 1),
+			U("p", uh, A(o.value), 1),
 			U("button", {
 				class: "primary",
 				"data-action": "save",
 				onClick: y
 			}, "提交新草稿")
-		], 8, Wm));
+		], 8, Gm));
 	}
-}, dh = { class: "admin-view" }, fh = { class: "row" }, ph = ["disabled"], mh = ["disabled"], hh = {
+}, fh = { class: "admin-view" }, ph = { class: "row" }, mh = ["disabled"], hh = ["disabled"], gh = {
 	class: "grid reverse",
 	style: { "margin-top": "18px" }
-}, gh = { class: "stack" }, _h = { class: "panel" }, vh = { class: "list" }, yh = ["data-open", "onClick"], bh = { class: "tag" }, xh = { key: 0 }, Sh = { class: "panel" }, Ch = {
+}, _h = { class: "stack" }, vh = { class: "panel" }, yh = { class: "list" }, bh = ["data-open", "onClick"], xh = { class: "tag" }, Sh = { key: 0 }, Ch = { class: "panel" }, wh = {
 	id: "published-list",
 	class: "list"
-}, wh = ["data-open", "onClick"], Th = { key: 0 }, Eh = {
+}, Th = ["data-open", "onClick"], Eh = { key: 0 }, Dh = {
 	class: "panel",
 	id: "archive"
-}, Dh = { class: "list" }, Oh = ["data-open", "onClick"], kh = { key: 0 }, Ah = { class: "stack" }, jh = {
+}, Oh = { class: "list" }, kh = ["data-open", "onClick"], Ah = { key: 0 }, jh = { class: "stack" }, Mh = {
 	key: 0,
 	class: "loading"
-}, Mh = { class: "spread" }, Nh = { class: "tag" }, Ph = { class: "row" }, Fh = ["data-open", "onClick"], Ih = { class: "twocol line" }, Lh = { class: "muted" }, Rh = { key: 1 }, zh = {
+}, Nh = { class: "spread" }, Ph = { class: "tag" }, Fh = { class: "row" }, Ih = ["data-open", "onClick"], Lh = { class: "twocol line" }, Rh = { class: "muted" }, zh = { key: 1 }, Bh = {
 	key: 0,
-	class: "muted"
-}, Bh = {
-	key: 1,
 	class: "muted"
 }, Vh = {
+	key: 1,
+	class: "muted"
+}, Hh = {
 	key: 2,
 	class: "muted"
-}, Hh = { class: "row" }, Uh = ["disabled"], Wh = ["disabled"], Gh = { key: 4 }, Kh = { class: "tag" }, qh = ["disabled"], Jh = ["disabled"], Yh = { class: "panel" }, Xh = { class: "list" }, Zh = ["data-open", "onClick"], Qh = { key: 1 }, $h = {
+}, Uh = { class: "row" }, Wh = ["disabled"], Gh = ["disabled"], Kh = { key: 4 }, qh = { class: "tag" }, Jh = ["disabled"], Yh = ["disabled"], Xh = { class: "panel" }, Zh = { class: "list" }, Qh = ["data-open", "onClick"], $h = { key: 1 }, eg = {
 	key: 1,
 	class: "loading"
-}, eg = {
+}, tg = {
 	__name: "Admin",
 	setup(e) {
 		let t = /* @__PURE__ */ P(!1), n = /* @__PURE__ */ P(""), r = /* @__PURE__ */ P(""), i = /* @__PURE__ */ P(!1), a = /* @__PURE__ */ F(null), o = /* @__PURE__ */ F(null), s = /* @__PURE__ */ P(!1), c = /* @__PURE__ */ P(), l = q(() => a.value?.sources.map((e) => ({
@@ -7361,9 +7410,9 @@ var pm = { class: "stack evaluate" }, mm = {
 				t.value = !1;
 			}
 		}
-		return (e, l) => (B(), V("div", dh, [a.value ? (B(), V(z, { key: 0 }, [
+		return (e, l) => (B(), V("div", fh, [a.value ? (B(), V(z, { key: 0 }, [
 			l[20] ||= U("div", { class: "heading" }, [U("h1", null, "资料维护"), U("p", null, "从发布版本创建修订，审核前核对出处和实体关系。")], -1),
-			U("div", fh, [
+			U("div", ph, [
 				U("button", {
 					"data-action": "new",
 					class: "primary",
@@ -7373,20 +7422,20 @@ var pm = { class: "stack evaluate" }, mm = {
 					"data-action": "sync",
 					onClick: l[1] ||= (e) => v("sync"),
 					disabled: t.value
-				}, [W(I(bc), { size: 15 }), l[12] ||= G("同步 Neo4j", -1)], 8, ph),
+				}, [W(I(bc), { size: 15 }), l[12] ||= G("同步 Neo4j", -1)], 8, mh),
 				U("button", {
 					"data-action": "logout",
 					onClick: l[2] ||= (e) => v("logout"),
 					disabled: t.value
-				}, [W(I(fc), { size: 15 }), l[13] ||= G("退出登录 ", -1)], 8, mh)
+				}, [W(I(fc), { size: 15 }), l[13] ||= G("退出登录 ", -1)], 8, hh)
 			]),
-			U("div", hh, [U("aside", gh, [
-				U("div", _h, [l[14] ||= U("h3", null, "修订队列", -1), U("div", vh, [(B(!0), V(z, null, R(a.value.drafts, (e) => (B(), V("button", {
+			U("div", gh, [U("aside", _h, [
+				U("div", vh, [l[14] ||= U("h3", null, "修订队列", -1), U("div", yh, [(B(!0), V(z, null, R(a.value.drafts, (e) => (B(), V("button", {
 					key: e.id,
 					"data-open": e.id,
 					onClick: (t) => _(e.id)
-				}, [G(A(e.source) + " v" + A(e.version) + " ", 1), U("span", bh, A(I(tl)[e.review] || e.review), 1)], 8, yh))), 128)), a.value.drafts.length ? K("", !0) : (B(), V("small", xh, "暂无草稿"))])]),
-				U("div", Sh, [
+				}, [G(A(e.source) + " v" + A(e.version) + " ", 1), U("span", xh, A(I(tl)[e.review] || e.review), 1)], 8, bh))), 128)), a.value.drafts.length ? K("", !0) : (B(), V("small", Sh, "暂无草稿"))])]),
+				U("div", Ch, [
 					l[15] ||= U("h3", null, "发布中的来源", -1),
 					L(U("input", {
 						id: "find-source",
@@ -7395,36 +7444,36 @@ var pm = { class: "stack evaluate" }, mm = {
 						placeholder: "输入标题、来源编号或 HP 编号",
 						"onUpdate:modelValue": l[3] ||= (e) => r.value = e
 					}, null, 512), [[J, r.value]]),
-					U("div", Ch, [(B(!0), V(z, null, R(u.value, (e) => (B(), V("button", {
+					U("div", wh, [(B(!0), V(z, null, R(u.value, (e) => (B(), V("button", {
 						key: e.id,
 						"data-open": e.id,
 						onClick: (t) => _(e.id)
-					}, [G(A(e.source) + " ", 1), U("small", null, "v" + A(e.version) + " →", 1)], 8, wh))), 128)), u.value.length ? K("", !0) : (B(), V("small", Th, "暂无匹配来源"))])
+					}, [G(A(e.source) + " ", 1), U("small", null, "v" + A(e.version) + " →", 1)], 8, Th))), 128)), u.value.length ? K("", !0) : (B(), V("small", Eh, "暂无匹配来源"))])
 				]),
-				U("div", Eh, [l[16] ||= U("h3", null, "已下架的来源", -1), U("div", Dh, [(B(!0), V(z, null, R(a.value.archive, (e) => (B(), V("button", {
+				U("div", Dh, [l[16] ||= U("h3", null, "已下架的来源", -1), U("div", Oh, [(B(!0), V(z, null, R(a.value.archive, (e) => (B(), V("button", {
 					key: e.id,
 					"data-open": e.id,
 					onClick: (t) => _(e.id)
-				}, [G(A(e.source) + " ", 1), U("small", null, "v" + A(e.version) + " →", 1)], 8, Oh))), 128)), a.value.archive.length ? K("", !0) : (B(), V("small", kh, "暂无下架资料"))])])
-			]), U("div", Ah, [U("section", {
+				}, [G(A(e.source) + " ", 1), U("small", null, "v" + A(e.version) + " →", 1)], 8, kh))), 128)), a.value.archive.length ? K("", !0) : (B(), V("small", Ah, "暂无下架资料"))])])
+			]), U("div", jh, [U("section", {
 				class: "panel",
 				id: "editor",
 				ref_key: "editor",
 				ref: c
-			}, [s.value ? (B(), V("p", jh, "正在读取所选版本…")) : o.value ? (B(), V(z, { key: 1 }, [
-				U("div", Mh, [U("h2", null, A(d.value ? o.value.article.source + "　v" + d.value.version : "新建来源"), 1), U("span", Nh, A(I(tl)[d.value?.state] || "待录入"), 1)]),
-				U("div", Ph, [(B(!0), V(z, null, R(o.value.history, (e) => (B(), V("button", {
+			}, [s.value ? (B(), V("p", Mh, "正在读取所选版本…")) : o.value ? (B(), V(z, { key: 1 }, [
+				U("div", Nh, [U("h2", null, A(d.value ? o.value.article.source + "　v" + d.value.version : "新建来源"), 1), U("span", Ph, A(I(tl)[d.value?.state] || "待录入"), 1)]),
+				U("div", Fh, [(B(!0), V(z, null, R(o.value.history, (e) => (B(), V("button", {
 					key: e.id,
 					"data-open": e.id,
 					onClick: (t) => _(e.id)
-				}, " v" + A(e.version) + " " + A(I(tl)[e.state]), 9, Fh))), 128))]),
-				U("div", Ih, [(B(!0), V(z, null, R([o.value.live, d.value?.article], (e, t) => (B(), V("div", { key: t }, [U("h3", null, A(t ? "选定版本" : "当前发布内容"), 1), e ? (B(), V(z, { key: 0 }, [
+				}, " v" + A(e.version) + " " + A(I(tl)[e.state]), 9, Ih))), 128))]),
+				U("div", Lh, [(B(!0), V(z, null, R([o.value.live, d.value?.article], (e, t) => (B(), V("div", { key: t }, [U("h3", null, A(t ? "选定版本" : "当前发布内容"), 1), e ? (B(), V(z, { key: 0 }, [
 					G(A(e.title) + " ", 1),
-					U("p", Lh, A(e.entities.length) + " 个实体，" + A(e.passages.length) + " 个段落，" + A(e.passages.reduce((e, t) => e + t.relations.length, 0)) + " 条关系 ", 1),
+					U("p", Rh, A(e.entities.length) + " 个实体，" + A(e.passages.length) + " 个段落，" + A(e.passages.reduce((e, t) => e + t.relations.length, 0)) + " 条关系 ", 1),
 					(B(!0), V(z, null, R(e.passages, (e) => (B(), V("p", { key: e.section }, A(e.summary), 1))), 128))
-				], 64)) : (B(), V("p", Rh, "无现行版本"))]))), 128))]),
-				/^hpo_\d{7}$/.test(o.value.article.source) ? (B(), V("p", zh, " HPO 条目保留原文和分类关系。补充说明请另建来源。已下架的条目可按原文重新提交审核。 ")) : K("", !0),
-				(B(), H(uh, {
+				], 64)) : (B(), V("p", zh, "无现行版本"))]))), 128))]),
+				/^hpo_\d{7}$/.test(o.value.article.source) ? (B(), V("p", Bh, " HPO 条目保留原文和分类关系。补充说明请另建来源。已下架的条目可按原文重新提交审核。 ")) : K("", !0),
+				(B(), H(dh, {
 					key: o.value.ticket,
 					article: o.value.article,
 					existing: !!o.value.id,
@@ -7436,37 +7485,37 @@ var pm = { class: "stack evaluate" }, mm = {
 					"existing",
 					"inert"
 				])),
-				i.value ? (B(), V("p", Bh, "编辑内容尚未保存。请先提交新草稿，或重新选择已保存版本。")) : f.value ? (B(), V("p", Vh, "审核与发布仅针对已保存的 v" + A(d.value.version) + "。", 1)) : K("", !0),
+				i.value ? (B(), V("p", Vh, "编辑内容尚未保存。请先提交新草稿，或重新选择已保存版本。")) : f.value ? (B(), V("p", Hh, "审核与发布仅针对已保存的 v" + A(d.value.version) + "。", 1)) : K("", !0),
 				f.value && !d.value.review ? (B(), V(z, { key: 3 }, [L(U("textarea", {
 					class: "line",
 					id: "note",
 					placeholder: "填写审核意见",
 					"onUpdate:modelValue": l[6] ||= (e) => n.value = e
-				}, null, 512), [[J, n.value]]), U("div", Hh, [U("button", {
+				}, null, 512), [[J, n.value]]), U("div", Uh, [U("button", {
 					"data-action": "approved",
 					disabled: t.value || i.value,
 					onClick: l[7] ||= (e) => v("approved")
-				}, " 审核通过", 8, Uh), U("button", {
+				}, " 审核通过", 8, Wh), U("button", {
 					"data-action": "rejected",
 					disabled: t.value || i.value,
 					onClick: l[8] ||= (e) => v("rejected")
-				}, " 退回 ", 8, Wh)])], 64)) : K("", !0),
-				d.value?.review ? (B(), V("p", Gh, [U("span", Kh, A(I(tl)[d.value.review.decision]), 1), G("　" + A(d.value.review.note), 1)])) : K("", !0),
+				}, " 退回 ", 8, Gh)])], 64)) : K("", !0),
+				d.value?.review ? (B(), V("p", Kh, [U("span", qh, A(I(tl)[d.value.review.decision]), 1), G("　" + A(d.value.review.note), 1)])) : K("", !0),
 				f.value && d.value.review?.decision === "approved" ? (B(), V("button", {
 					key: 5,
 					class: "primary",
 					"data-action": "publish",
 					disabled: t.value || i.value,
 					onClick: l[9] ||= (e) => v("publish")
-				}, " 发布此版本 ", 8, qh)) : K("", !0),
+				}, " 发布此版本 ", 8, Jh)) : K("", !0),
 				d.value?.state === "published" ? (B(), V("button", {
 					key: 6,
 					class: "danger line",
 					"data-action": "withdraw",
 					disabled: t.value || i.value,
 					onClick: l[10] ||= (e) => v("withdraw")
-				}, " 下架此版本 ", 8, Jh)) : K("", !0)
-			], 64)) : (B(), V(z, { key: 2 }, [l[17] ||= U("h2", null, "选择要维护的版本", -1), l[18] ||= U("p", null, "新建资料或选择来源。可通过下方审计记录查看已下架资料。", -1)], 64))], 512), U("section", Yh, [l[19] ||= U("h3", null, "最近操作", -1), U("div", Xh, [(B(!0), V(z, null, R(a.value.log, (e, t) => (B(), V("div", {
+				}, " 下架此版本 ", 8, Yh)) : K("", !0)
+			], 64)) : (B(), V(z, { key: 2 }, [l[17] ||= U("h2", null, "选择要维护的版本", -1), l[18] ||= U("p", null, "新建资料或选择来源。可通过下方审计记录查看已下架资料。", -1)], 64))], 512), U("section", Xh, [l[19] ||= U("h3", null, "最近操作", -1), U("div", Zh, [(B(!0), V(z, null, R(a.value.log, (e, t) => (B(), V("div", {
 				class: "spread",
 				key: t
 			}, [U("small", null, A(e.at) + " UTC　" + A(e.actor), 1), /^[0-9a-f]{32}$/.test(e.target) ? (B(), V("button", {
@@ -7474,55 +7523,55 @@ var pm = { class: "stack evaluate" }, mm = {
 				style: { width: "auto" },
 				"data-open": e.target,
 				onClick: (t) => _(e.target)
-			}, A(e.action) + " · " + A(e.target.slice(0, 8)), 9, Zh)) : (B(), V("span", Qh, A(e.action), 1))]))), 128))])])])])
-		], 64)) : (B(), V("div", $h, "正在加载维护资料…"))]));
+			}, A(e.action) + " · " + A(e.target.slice(0, 8)), 9, Qh)) : (B(), V("span", $h, A(e.action), 1))]))), 128))])])])])
+		], 64)) : (B(), V("div", eg, "正在加载维护资料…"))]));
 	}
-}, tg = { class: "board stack" }, ng = { class: "heading spread" }, rg = { class: "row" }, ig = ["disabled"], ag = ["disabled"], og = ["disabled"], sg = {
+}, ng = { class: "board stack" }, rg = { class: "heading spread" }, ig = { class: "row" }, ag = ["disabled"], og = ["disabled"], sg = ["disabled"], cg = {
 	key: 0,
 	class: "panel error"
-}, cg = {
+}, lg = {
 	key: 1,
 	class: "loading"
-}, lg = {
+}, ug = {
 	class: "cards",
 	"aria-label": "核心指标"
-}, ug = { class: "metric" }, dg = { key: 0 }, fg = { key: 1 }, pg = { class: "metric" }, mg = { class: "metric" }, hg = { class: "metric" }, gg = { class: "metric accent" }, _g = { class: "metric" }, vg = { class: "panel" }, yg = { class: "spread section-head" }, bg = { class: "muted" }, xg = { class: "split sections" }, Sg = { class: "chips" }, Cg = { key: 0 }, wg = { class: "chips" }, Tg = { key: 0 }, Eg = { class: "chips" }, Dg = { class: "chips" }, Og = { key: 0 }, kg = { class: "chips" }, Ag = { class: "chip" }, jg = { class: "table-wrap" }, Mg = { class: "table" }, Ng = { class: "num" }, Pg = { class: "num" }, Fg = { class: "num" }, Ig = { class: "link-cell" }, Lg = ["href"], Rg = { key: 0 }, zg = { class: "chips" }, Bg = {
+}, dg = { class: "metric" }, fg = { key: 0 }, pg = { key: 1 }, mg = { class: "metric" }, hg = { class: "metric" }, gg = { class: "metric" }, _g = { class: "metric accent" }, vg = { class: "metric" }, yg = { class: "panel" }, bg = { class: "spread section-head" }, xg = { class: "muted" }, Sg = { class: "split sections" }, Cg = { class: "chips" }, wg = { key: 0 }, Tg = { class: "chips" }, Eg = { key: 0 }, Dg = { class: "chips" }, Og = { class: "chips" }, kg = { key: 0 }, Ag = { class: "chips" }, jg = { class: "chip" }, Mg = { class: "table-wrap" }, Ng = { class: "table" }, Pg = { class: "num" }, Fg = { class: "num" }, Ig = { class: "num" }, Lg = { class: "link-cell" }, Rg = ["href"], zg = { key: 0 }, Bg = { class: "chips" }, Vg = {
 	key: 1,
 	class: "empty"
-}, Vg = { class: "panel" }, Hg = { class: "spread section-head" }, Ug = { class: "tag" }, Wg = {
+}, Hg = { class: "panel" }, Ug = { class: "spread section-head" }, Wg = { class: "tag" }, Gg = {
 	key: 0,
 	class: "table-wrap"
-}, Gg = { class: "table" }, Kg = { class: "code" }, qg = { class: "num" }, Jg = { class: "num" }, Yg = { class: "num" }, Xg = {
+}, Kg = { class: "table" }, qg = { class: "code" }, Jg = { class: "num" }, Yg = { class: "num" }, Xg = { class: "num" }, Zg = {
 	key: 1,
 	class: "empty"
-}, Zg = {
+}, Qg = {
 	key: 2,
 	class: "empty"
-}, Qg = { class: "panel" }, $g = { class: "spread section-head" }, e_ = {
+}, $g = { class: "panel" }, e_ = { class: "spread section-head" }, t_ = {
 	key: 0,
 	class: "tag"
-}, t_ = {
+}, n_ = {
 	key: 1,
 	class: "tag warn"
-}, n_ = { class: "muted" }, r_ = { class: "chips spec" }, i_ = { class: "chip" }, a_ = { class: "chip" }, o_ = { class: "chip" }, s_ = { class: "chip" }, c_ = { class: "chip" }, l_ = { class: "chip" }, u_ = { class: "table-wrap" }, d_ = { class: "table" }, f_ = { class: "code" }, p_ = { class: "bar-cell" }, m_ = ["value", "aria-label"], h_ = { class: "num" }, g_ = { class: "num" }, __ = { class: "num" }, v_ = { class: "num" }, y_ = { class: "failures" }, b_ = {
+}, r_ = { class: "muted" }, i_ = { class: "chips spec" }, a_ = { class: "chip" }, o_ = { class: "chip" }, s_ = { class: "chip" }, c_ = { class: "chip" }, l_ = { class: "chip" }, u_ = { class: "chip" }, d_ = { class: "table-wrap" }, f_ = { class: "table" }, p_ = { class: "code" }, m_ = { class: "bar-cell" }, h_ = ["value", "aria-label"], g_ = { class: "num" }, __ = { class: "num" }, v_ = { class: "num" }, y_ = { class: "num" }, b_ = { class: "failures" }, x_ = {
 	key: 0,
 	class: "muted"
-}, x_ = { key: 0 }, S_ = { key: 1 }, C_ = {
+}, S_ = { key: 0 }, C_ = { key: 1 }, w_ = {
 	key: 1,
 	class: "empty"
-}, w_ = { class: "split sections" }, T_ = { class: "panel" }, E_ = { class: "spread section-head" }, D_ = {
+}, T_ = { class: "split sections" }, E_ = { class: "panel" }, D_ = { class: "spread section-head" }, O_ = {
 	key: 0,
 	class: "table-wrap"
-}, O_ = { class: "table compact" }, k_ = { class: "num" }, A_ = { class: "num" }, j_ = { class: "num" }, M_ = {
+}, k_ = { class: "table compact" }, A_ = { class: "num" }, j_ = { class: "num" }, M_ = { class: "num" }, N_ = {
 	key: 1,
 	class: "empty"
-}, N_ = { class: "panel" }, P_ = {
+}, P_ = { class: "panel" }, F_ = {
 	key: 0,
 	class: "history"
-}, F_ = {
+}, I_ = {
 	key: 1,
 	class: "empty"
-}, I_ = { class: "privacy" }, L_ = /*#__PURE__*/ cl({
+}, L_ = { class: "privacy" }, R_ = /*#__PURE__*/ cl({
 	__name: "AdminEvaluation",
 	setup(e) {
 		let t = /* @__PURE__ */ P(null), n = /* @__PURE__ */ P(!1), r = /* @__PURE__ */ P(""), i = q(() => t.value?.online || {}), a = q(() => t.value?.offline?.report || {
@@ -7634,8 +7683,8 @@ var pm = { class: "stack evaluate" }, mm = {
 				Wc(e);
 			}
 		}
-		return Cr(D), (e, f) => (B(), V("div", tg, [
-			U("div", ng, [U("div", null, [U("h1", null, [W(I(rc), { size: 28 }), f[2] ||= G("评测看板", -1)]), f[3] ||= U("p", null, "在线问答、LangGraph 节点与独立多跳对照。仅管理员可见。", -1)]), U("div", rg, [
+		return Cr(D), (e, f) => (B(), V("div", ng, [
+			U("div", rg, [U("div", null, [U("h1", null, [W(I(rc), { size: 28 }), f[2] ||= G("评测看板", -1)]), f[3] ||= U("p", null, "在线问答、LangGraph 节点与独立多跳对照。仅管理员可见。", -1)]), U("div", ig, [
 				U("button", {
 					type: "button",
 					disabled: n.value,
@@ -7643,19 +7692,19 @@ var pm = { class: "stack evaluate" }, mm = {
 				}, [W(I(bc), {
 					size: 15,
 					class: k({ spin: n.value })
-				}, null, 8, ["class"]), f[4] ||= G("刷新 ", -1)], 8, ig),
+				}, null, 8, ["class"]), f[4] ||= G("刷新 ", -1)], 8, ag),
 				U("button", {
 					type: "button",
 					disabled: !o.value,
 					onClick: f[0] ||= (e) => ne("json")
-				}, [W(I(Qs), { size: 15 }), f[5] ||= G("导出 JSON ", -1)], 8, ag),
+				}, [W(I(Qs), { size: 15 }), f[5] ||= G("导出 JSON ", -1)], 8, og),
 				U("button", {
 					type: "button",
 					disabled: !o.value,
 					onClick: f[1] ||= (e) => ne("csv")
-				}, [W(I(Qs), { size: 15 }), f[6] ||= G("导出 CSV ", -1)], 8, og)
+				}, [W(I(Qs), { size: 15 }), f[6] ||= G("导出 CSV ", -1)], 8, sg)
 			])]),
-			r.value ? (B(), V("div", sg, [
+			r.value ? (B(), V("div", cg, [
 				W(I(Fc), { size: 18 }),
 				U("span", null, A(r.value), 1),
 				U("button", {
@@ -7663,64 +7712,64 @@ var pm = { class: "stack evaluate" }, mm = {
 					onClick: D
 				}, "重试")
 			])) : K("", !0),
-			n.value && !t.value ? (B(), V("div", cg, "正在汇总评测记录…")) : t.value ? (B(), V(z, { key: 2 }, [
-				U("section", lg, [
-					U("div", ug, [
+			n.value && !t.value ? (B(), V("div", lg, "正在汇总评测记录…")) : t.value ? (B(), V(z, { key: 2 }, [
+				U("section", ug, [
+					U("div", dg, [
 						f[7] ||= U("span", null, "在线问答", -1),
 						U("b", null, A(i.value.available ? v(i.value.total) : "—"), 1),
-						i.value.available ? (B(), V("small", dg, "已隔离 " + A(v(i.value.synthetic_excluded)) + " 条合成评测", 1)) : (B(), V("small", fg, "Langfuse：" + A(i.value.status), 1))
+						i.value.available ? (B(), V("small", fg, "已隔离 " + A(v(i.value.synthetic_excluded)) + " 条合成评测", 1)) : (B(), V("small", pg, "Langfuse：" + A(i.value.status), 1))
 					]),
-					U("div", pg, [
+					U("div", mg, [
 						f[8] ||= U("span", null, "回答完成率", -1),
 						U("b", null, A(i.value.available ? _(i.value.answer_rate) : "—"), 1),
 						U("small", null, A(i.value.available ? "answered / 在线问答" : "需要本机 Langfuse"), 1)
 					]),
-					U("div", mg, [
+					U("div", hg, [
 						f[9] ||= U("span", null, "端到端 P95", -1),
 						U("b", null, A(i.value.available ? y(i.value.latency?.p95) : "—"), 1),
 						U("small", null, A(i.value.available ? "全部在线路由" : "按根节点耗时"), 1)
 					]),
-					U("div", hg, [
+					U("div", gg, [
 						f[10] ||= U("span", null, "节点调用", -1),
 						U("b", null, A(i.value.available ? v(i.value.nodes_total) : "—"), 1),
 						U("small", null, A(i.value.available ? v(i.value.traces_with_nodes) : "—") + " 条问答含真实子 span", 1)
 					]),
-					U("div", gg, [
+					U("div", _g, [
 						f[11] ||= U("span", null, "独立多跳最佳完整率", -1),
 						U("b", null, A(o.value ? _(u.value?.summary?.complete_rate) : "—"), 1),
 						U("small", null, A(o.value ? u.value?.label : "尚未生成正式报告"), 1)
 					]),
-					U("div", _g, [
+					U("div", vg, [
 						f[12] ||= U("span", null, "独立题集", -1),
 						U("b", null, A(o.value ? v(o.value.dataset.question_count) : "—"), 1),
 						U("small", null, A(o.value ? o.value.dataset.label : "等待运行评测"), 1)
 					])
 				]),
-				U("section", vg, [U("div", yg, [f[13] ||= U("div", null, [U("h2", null, "在线运行"), U("p", { class: "muted" }, "来自本机 Langfuse 的根追踪元数据，不读取问题与回答正文。")], -1), U("span", { class: k(["tag", { warn: !i.value.available }]) }, A(i.value.available ? "Langfuse 已连接" : "Langfuse 未连接"), 3)]), i.value.available ? (B(), V(z, { key: 0 }, [
-					U("p", bg, " 抽样 " + A(v(i.value.sampled)) + " 条根记录，排除合成评测 " + A(v(i.value.synthetic_excluded)) + " 条；当前统计 " + A(v(i.value.total)) + " 条，其中升级前或无来源标记 " + A(v(i.value.unmarked)) + " 条。" + A(i.value.truncated ? "已达到单次读取上限，请优先查看最近记录。" : "未达到读取上限。"), 1),
-					U("div", xg, [
-						U("div", null, [f[14] ||= U("h3", null, "回答状态", -1), U("div", Sg, [(B(!0), V(z, null, R(i.value.status_counts, (e, t) => (B(), V("span", {
+				U("section", yg, [U("div", bg, [f[13] ||= U("div", null, [U("h2", null, "在线运行"), U("p", { class: "muted" }, "来自本机 Langfuse 的根追踪元数据，不读取问题与回答正文。")], -1), U("span", { class: k(["tag", { warn: !i.value.available }]) }, A(i.value.available ? "Langfuse 已连接" : "Langfuse 未连接"), 3)]), i.value.available ? (B(), V(z, { key: 0 }, [
+					U("p", xg, " 抽样 " + A(v(i.value.sampled)) + " 条根记录，排除合成评测 " + A(v(i.value.synthetic_excluded)) + " 条；当前统计 " + A(v(i.value.total)) + " 条，其中升级前或无来源标记 " + A(v(i.value.unmarked)) + " 条。" + A(i.value.truncated ? "已达到单次读取上限，请优先查看最近记录。" : "未达到读取上限。"), 1),
+					U("div", Sg, [
+						U("div", null, [f[14] ||= U("h3", null, "回答状态", -1), U("div", Cg, [(B(!0), V(z, null, R(i.value.status_counts, (e, t) => (B(), V("span", {
 							key: t,
 							class: "chip"
-						}, [G(A(b(t)) + " ", 1), U("b", null, A(v(e)), 1)]))), 128)), Object.keys(i.value.status_counts || {}).length ? K("", !0) : (B(), V("small", Cg, "暂无问答"))])]),
-						U("div", null, [f[15] ||= U("h3", null, "检索路径", -1), U("div", wg, [(B(!0), V(z, null, R(i.value.routes, (e, t) => (B(), V("span", {
+						}, [G(A(b(t)) + " ", 1), U("b", null, A(v(e)), 1)]))), 128)), Object.keys(i.value.status_counts || {}).length ? K("", !0) : (B(), V("small", wg, "暂无问答"))])]),
+						U("div", null, [f[15] ||= U("h3", null, "检索路径", -1), U("div", Tg, [(B(!0), V(z, null, R(i.value.routes, (e, t) => (B(), V("span", {
 							key: t,
 							class: "chip"
-						}, [G(A(x(t)) + " ", 1), U("b", null, A(v(e)), 1)]))), 128)), Object.keys(i.value.routes || {}).length ? K("", !0) : (B(), V("small", Tg, "暂无路径"))])]),
-						U("div", null, [f[16] ||= U("h3", null, "选路来源", -1), U("div", Eg, [(B(!0), V(z, null, R(i.value.decisions, (e, t) => (B(), V("span", {
+						}, [G(A(x(t)) + " ", 1), U("b", null, A(v(e)), 1)]))), 128)), Object.keys(i.value.routes || {}).length ? K("", !0) : (B(), V("small", Eg, "暂无路径"))])]),
+						U("div", null, [f[16] ||= U("h3", null, "选路来源", -1), U("div", Dg, [(B(!0), V(z, null, R(i.value.decisions, (e, t) => (B(), V("span", {
 							key: t,
 							class: "chip"
 						}, [G(A(S(t)) + " ", 1), U("b", null, A(v(e)), 1)]))), 128))])]),
-						U("div", null, [f[17] ||= U("h3", null, "生成器", -1), U("div", Dg, [(B(!0), V(z, null, R(i.value.generators, (e, t) => (B(), V("span", {
+						U("div", null, [f[17] ||= U("h3", null, "生成器", -1), U("div", Og, [(B(!0), V(z, null, R(i.value.generators, (e, t) => (B(), V("span", {
 							key: t,
 							class: "chip"
-						}, [G(A(w(t)) + " ", 1), U("b", null, A(v(e)), 1)]))), 128)), Object.keys(i.value.generators || {}).length ? K("", !0) : (B(), V("small", Og, "暂无记录"))])]),
-						U("div", null, [f[19] ||= U("h3", null, "降级与回退", -1), U("div", kg, [
+						}, [G(A(w(t)) + " ", 1), U("b", null, A(v(e)), 1)]))), 128)), Object.keys(i.value.generators || {}).length ? K("", !0) : (B(), V("small", kg, "暂无记录"))])]),
+						U("div", null, [f[19] ||= U("h3", null, "降级与回退", -1), U("div", Ag, [
 							(B(!0), V(z, null, R(i.value.vectors, (e, t) => (B(), V("span", {
 								key: t,
 								class: "chip"
 							}, [G(A(C(t)) + " ", 1), U("b", null, A(v(e)), 1)]))), 128)),
-							U("span", Ag, [f[18] ||= G("换路/回退 ", -1), U("b", null, A(v(i.value.fallback)), 1)]),
+							U("span", jg, [f[18] ||= G("换路/回退 ", -1), U("b", null, A(v(i.value.fallback)), 1)]),
 							(B(!0), V(z, null, R(E.value, (e) => (B(), V("span", {
 								key: e.key,
 								class: "chip"
@@ -7728,7 +7777,7 @@ var pm = { class: "stack evaluate" }, mm = {
 						])])
 					]),
 					f[23] ||= U("div", { class: "subhead" }, [U("h3", null, "最近问答"), U("small", null, "只显示结果和耗时；可跳转到本机 Langfuse 查看追踪。")], -1),
-					U("div", jg, [U("table", Mg, [f[21] ||= U("thead", null, [U("tr", null, [
+					U("div", Mg, [U("table", Ng, [f[21] ||= U("thead", null, [U("tr", null, [
 						U("th", null, "时间"),
 						U("th", null, "追踪"),
 						U("th", null, "状态"),
@@ -7742,56 +7791,56 @@ var pm = { class: "stack evaluate" }, mm = {
 						U("td", null, [U("code", null, A(e.trace_id.slice(0, 8)), 1)]),
 						U("td", null, A(b(e.status)), 1),
 						U("td", null, A(e.selected.map(x).join(" · ") || "—"), 1),
-						U("td", Ng, A(y(e.elapsed_ms)), 1),
-						U("td", Pg, A(v(e.citations)), 1),
-						U("td", Fg, A(v(e.nodes)), 1),
-						U("td", Ig, [ee(e.trace_id) ? (B(), V("a", {
+						U("td", Pg, A(y(e.elapsed_ms)), 1),
+						U("td", Fg, A(v(e.citations)), 1),
+						U("td", Ig, A(v(e.nodes)), 1),
+						U("td", Lg, [ee(e.trace_id) ? (B(), V("a", {
 							key: 0,
 							href: ee(e.trace_id),
 							target: "_blank",
 							rel: "noopener",
 							title: "在本机 Langfuse 打开追踪"
-						}, [W(I($s), { size: 14 })], 8, Lg)) : K("", !0)])
-					]))), 128)), i.value.recent.length ? K("", !0) : (B(), V("tr", Rg, [...f[20] ||= [U("td", {
+						}, [W(I($s), { size: 14 })], 8, Rg)) : K("", !0)])
+					]))), 128)), i.value.recent.length ? K("", !0) : (B(), V("tr", zg, [...f[20] ||= [U("td", {
 						colspan: "8",
 						class: "empty"
 					}, "暂无在线问答记录", -1)]]))])])]),
-					i.value.failed.length ? (B(), V(z, { key: 0 }, [f[22] ||= U("div", { class: "subhead" }, [U("h3", null, "最近未完成"), U("small", null, "降级或证据不足的在线请求，仅显示编号与状态。")], -1), U("div", zg, [(B(!0), V(z, null, R(i.value.failed, (e) => (B(), V("span", {
+					i.value.failed.length ? (B(), V(z, { key: 0 }, [f[22] ||= U("div", { class: "subhead" }, [U("h3", null, "最近未完成"), U("small", null, "降级或证据不足的在线请求，仅显示编号与状态。")], -1), U("div", Bg, [(B(!0), V(z, null, R(i.value.failed, (e) => (B(), V("span", {
 						key: e.trace_id,
 						class: "chip"
 					}, [U("code", null, A(e.trace_id.slice(0, 8)), 1), G(" · " + A(b(e.status)), 1)]))), 128))])], 64)) : K("", !0)
-				], 64)) : (B(), V("p", Bg, " 未连接到本机 Langfuse（" + A(i.value.status) + "）。在线问答统计暂不可用，本地独立评测仍可查看。 ", 1))]),
-				U("section", Vg, [U("div", Hg, [f[24] ||= U("div", null, [U("h2", null, "LangGraph 节点耗时"), U("p", { class: "muted" }, "节点作为真实父子 span 写入 Langfuse；汇总读取根元数据中的安全指标。")], -1), U("span", Ug, A(v(d.value.length)) + " 类节点", 1)]), d.value.length ? (B(), V("div", Wg, [U("table", Gg, [f[25] ||= U("thead", null, [U("tr", null, [
+				], 64)) : (B(), V("p", Vg, " 未连接到本机 Langfuse（" + A(i.value.status) + "）。在线问答统计暂不可用，本地独立评测仍可查看。 ", 1))]),
+				U("section", Hg, [U("div", Ug, [f[24] ||= U("div", null, [U("h2", null, "LangGraph 节点耗时"), U("p", { class: "muted" }, "节点作为真实父子 span 写入 Langfuse；汇总读取根元数据中的安全指标。")], -1), U("span", Wg, A(v(d.value.length)) + " 类节点", 1)]), d.value.length ? (B(), V("div", Gg, [U("table", Kg, [f[25] ||= U("thead", null, [U("tr", null, [
 					U("th", null, "节点"),
 					U("th", { class: "num" }, "调用"),
 					U("th", { class: "num" }, "平均"),
 					U("th", { class: "num" }, "P95"),
 					U("th", null, "状态")
 				])], -1), U("tbody", null, [(B(!0), V(z, null, R(d.value, (e) => (B(), V("tr", { key: e.name }, [
-					U("td", null, [U("b", null, A(e.label), 1), U("small", Kg, A(e.name), 1)]),
-					U("td", qg, A(v(e.count)), 1),
-					U("td", Jg, A(y(e.avg)), 1),
-					U("td", Yg, A(y(e.p95)), 1),
+					U("td", null, [U("b", null, A(e.label), 1), U("small", qg, A(e.name), 1)]),
+					U("td", Jg, A(v(e.count)), 1),
+					U("td", Yg, A(y(e.avg)), 1),
+					U("td", Xg, A(y(e.p95)), 1),
 					U("td", null, [(B(!0), V(z, null, R(e.status, (e, t) => (B(), V("span", {
 						key: t,
 						class: k(["chip", { warn: t === "error" }])
 					}, [G(A(h[t] || b(t)) + " ", 1), U("b", null, A(v(e)), 1)], 2))), 128))])
-				]))), 128))])])])) : i.value.available ? (B(), V("p", Xg, " 在线记录中尚无节点子 span。升级后新产生的问答会逐节点记录耗时。 ")) : (B(), V("p", Zg, "Langfuse 未连接，节点统计暂不可用。"))]),
-				U("section", Qg, [U("div", $g, [f[26] ||= U("div", null, [U("h2", null, "独立多跳对照"), U("p", { class: "muted" }, " 同一批新题，固定题目与参考段落，比较四个检索方案。未启用任何重排。 ")], -1), o.value ? (B(), V("span", e_, A(o.value.dataset.label), 1)) : (B(), V("span", t_, "暂无报告"))]), o.value ? (B(), V(z, { key: 0 }, [
-					U("p", n_, [
+				]))), 128))])])])) : i.value.available ? (B(), V("p", Zg, " 在线记录中尚无节点子 span。升级后新产生的问答会逐节点记录耗时。 ")) : (B(), V("p", Qg, "Langfuse 未连接，节点统计暂不可用。"))]),
+				U("section", $g, [U("div", e_, [f[26] ||= U("div", null, [U("h2", null, "独立多跳对照"), U("p", { class: "muted" }, " 同一批新题，固定题目与参考段落，比较四个检索方案。未启用任何重排。 ")], -1), o.value ? (B(), V("span", t_, A(o.value.dataset.label), 1)) : (B(), V("span", n_, "暂无报告"))]), o.value ? (B(), V(z, { key: 0 }, [
+					U("p", r_, [
 						f[27] ||= G(" 题面、参考答案段落与来源在冻结后不再修改。题目由工程人员依据当前教学资料编写， 未经过独立医学审稿；题集 SHA256 ", -1),
 						U("code", null, A(o.value.dataset.digest.slice(0, 16)) + "…", 1),
 						f[28] ||= G("。 ", -1)
 					]),
-					U("div", r_, [
-						U("span", i_, [f[29] ||= G("题目 ", -1), U("b", null, A(o.value.dataset.question_count), 1)]),
-						U("span", a_, [f[30] ||= G("轮次 ", -1), U("b", null, A(o.value.rounds), 1)]),
-						U("span", o_, [f[31] ||= G("候选上限 ", -1), U("b", null, A(o.value.settings.candidate_limit), 1)]),
-						U("span", s_, [f[32] ||= G("引用上限 ", -1), U("b", null, A(o.value.settings.limit), 1)]),
-						U("span", c_, [f[33] ||= G("生成器 ", -1), U("b", null, A(o.value.settings.generator), 1)]),
-						U("span", l_, [f[34] ||= G("重排 ", -1), U("b", null, A(o.value.settings.scorer === "rules" ? "未启用" : o.value.settings.scorer), 1)])
+					U("div", i_, [
+						U("span", a_, [f[29] ||= G("题目 ", -1), U("b", null, A(o.value.dataset.question_count), 1)]),
+						U("span", o_, [f[30] ||= G("轮次 ", -1), U("b", null, A(o.value.rounds), 1)]),
+						U("span", s_, [f[31] ||= G("候选上限 ", -1), U("b", null, A(o.value.settings.candidate_limit), 1)]),
+						U("span", c_, [f[32] ||= G("引用上限 ", -1), U("b", null, A(o.value.settings.limit), 1)]),
+						U("span", l_, [f[33] ||= G("生成器 ", -1), U("b", null, A(o.value.settings.generator), 1)]),
+						U("span", u_, [f[34] ||= G("重排 ", -1), U("b", null, A(o.value.settings.scorer === "rules" ? "未启用" : o.value.settings.scorer), 1)])
 					]),
-					U("div", u_, [U("table", d_, [f[35] ||= U("thead", null, [U("tr", null, [
+					U("div", d_, [U("table", f_, [f[35] ||= U("thead", null, [U("tr", null, [
 						U("th", null, "检索方案"),
 						U("th", null, "两跳完整"),
 						U("th", null, "三跳完整"),
@@ -7804,42 +7853,42 @@ var pm = { class: "stack evaluate" }, mm = {
 						key: e.key,
 						class: k({ best: e.best })
 					}, [
-						U("td", null, [U("b", null, A(e.label), 1), U("small", f_, A(e.mode) + A(e.semantic ? " + vector" : ""), 1)]),
+						U("td", null, [U("b", null, A(e.label), 1), U("small", p_, A(e.mode) + A(e.semantic ? " + vector" : ""), 1)]),
 						U("td", null, A(e.summary.by_hops[2].complete) + "/" + A(e.summary.by_hops[2].total), 1),
 						U("td", null, A(e.summary.by_hops[3].complete) + "/" + A(e.summary.by_hops[3].total), 1),
-						U("td", p_, [U("progress", {
+						U("td", m_, [U("progress", {
 							value: e.summary.complete_rate,
 							max: "1",
 							"aria-label": e.label + "完整率"
-						}, null, 8, m_), U("b", null, A(_(e.summary.complete_rate)), 1)]),
-						U("td", h_, A(_(e.summary.evidence_recall)), 1),
-						U("td", g_, A(_(e.summary.citation_precision)), 1),
-						U("td", __, A(y(e.summary.request_ms?.p50)), 1),
-						U("td", v_, A(y(e.summary.request_ms?.p95)), 1)
+						}, null, 8, h_), U("b", null, A(_(e.summary.complete_rate)), 1)]),
+						U("td", g_, A(_(e.summary.evidence_recall)), 1),
+						U("td", __, A(_(e.summary.citation_precision)), 1),
+						U("td", v_, A(y(e.summary.request_ms?.p50)), 1),
+						U("td", y_, A(y(e.summary.request_ms?.p95)), 1)
 					], 2))), 128))])])]),
 					f[36] ||= U("p", { class: "muted footnote" }, " 完整回答要求状态为 answered、引用摘要与原文版本校验通过、且覆盖全部预期支持段落。 参考集合按冻结 JSON 严格匹配，同义终点替代段落按缺失计。证据覆盖与引用精确率按题 平均；无引用记零。请求耗时含 HTTP 往返。 ", -1),
-					U("details", y_, [U("summary", null, "未答全明细（" + A(o.value.missing.length) + " 条）", 1), (B(!0), V(z, null, R(l.value, (e) => (B(), V("div", {
+					U("details", b_, [U("summary", null, "未答全明细（" + A(o.value.missing.length) + " 条）", 1), (B(!0), V(z, null, R(l.value, (e) => (B(), V("div", {
 						key: e.key,
 						class: "failure-group"
 					}, [
 						U("h4", null, [G(A(e.label) + " ", 1), U("small", null, A(e.failed.length) + " / " + A(e.summary.total) + " 未答全", 1)]),
-						e.failed.length ? K("", !0) : (B(), V("p", b_, "全部答全。")),
+						e.failed.length ? K("", !0) : (B(), V("p", x_, "全部答全。")),
 						(B(!0), V(z, null, R(e.failed, (e) => (B(), V("p", {
 							key: e.id,
 							class: "failure"
 						}, [
 							U("b", null, A(e.id), 1),
 							G(" · " + A(b(e.status)) + " · " + A(e.question) + " ", 1),
-							e.missing.length ? (B(), V("small", x_, "缺失：" + A(e.missing.join("、")), 1)) : K("", !0),
-							e.extra.length ? (B(), V("small", S_, "额外：" + A(e.extra.join("、")), 1)) : K("", !0)
+							e.missing.length ? (B(), V("small", S_, "缺失：" + A(e.missing.join("、")), 1)) : K("", !0),
+							e.extra.length ? (B(), V("small", C_, "额外：" + A(e.extra.join("、")), 1)) : K("", !0)
 						]))), 128))
 					]))), 128))])
-				], 64)) : (B(), V("p", C_, [...f[37] ||= [
+				], 64)) : (B(), V("p", w_, [...f[37] ||= [
 					G(" 尚未生成独立多跳评测报告。运行 ", -1),
 					U("code", null, "python -m benchmarks.independent_eval", -1),
 					G(" 后刷新。 ", -1)
 				]]))]),
-				U("div", w_, [U("section", T_, [U("div", E_, [f[38] ||= U("div", null, [U("h2", null, "Langfuse 离线评分"), U("p", { class: "muted" }, "本机 offline-eval 环境的 Scores 汇总。")], -1), U("span", { class: k(["tag", { warn: c.value !== "configured" }]) }, A(c.value), 3)]), s.value.length ? (B(), V("div", D_, [U("table", O_, [f[39] ||= U("thead", null, [U("tr", null, [
+				U("div", T_, [U("section", E_, [U("div", D_, [f[38] ||= U("div", null, [U("h2", null, "Langfuse 离线评分"), U("p", { class: "muted" }, "本机 offline-eval 环境的 Scores 汇总。")], -1), U("span", { class: k(["tag", { warn: c.value !== "configured" }]) }, A(c.value), 3)]), s.value.length ? (B(), V("div", O_, [U("table", k_, [f[39] ||= U("thead", null, [U("tr", null, [
 					U("th", null, "评分"),
 					U("th", null, "组"),
 					U("th", { class: "num" }, "数量"),
@@ -7848,38 +7897,38 @@ var pm = { class: "stack evaluate" }, mm = {
 				])], -1), U("tbody", null, [(B(!0), V(z, null, R(s.value, (e) => (B(), V("tr", { key: e.name }, [
 					U("td", null, [U("code", null, A(e.name), 1)]),
 					U("td", null, A(e.group === "independent" ? "独立多跳" : "历史实验"), 1),
-					U("td", k_, A(v(e.n)), 1),
-					U("td", A_, A(v(e.avg)), 1),
-					U("td", j_, A(v(e.p95)), 1)
-				]))), 128))])])])) : (B(), V("p", M_, "暂无离线评分，或 Langfuse 未连接。"))]), U("section", N_, [f[40] ||= U("div", { class: "spread section-head" }, [U("div", null, [U("h2", null, "评测历史"), U("p", { class: "muted" }, "本地保留最近 30 次独立评测摘要。")])], -1), a.value.history.length ? (B(), V("div", P_, [(B(!0), V(z, null, R(a.value.history, (e) => (B(), V("div", {
+					U("td", A_, A(v(e.n)), 1),
+					U("td", j_, A(v(e.avg)), 1),
+					U("td", M_, A(v(e.p95)), 1)
+				]))), 128))])])])) : (B(), V("p", N_, "暂无离线评分，或 Langfuse 未连接。"))]), U("section", P_, [f[40] ||= U("div", { class: "spread section-head" }, [U("div", null, [U("h2", null, "评测历史"), U("p", { class: "muted" }, "本地保留最近 30 次独立评测摘要。")])], -1), a.value.history.length ? (B(), V("div", F_, [(B(!0), V(z, null, R(a.value.history, (e) => (B(), V("div", {
 					key: e.generated_at,
 					class: "history-row"
 				}, [
 					U("time", null, A(T(e.generated_at)), 1),
 					U("strong", null, A(e.dataset.label), 1),
 					U("small", null, A(e.rounds) + " 轮 · 最佳 " + A(_(te(e))), 1)
-				]))), 128))])) : (B(), V("p", F_, "暂无历史记录。"))])]),
-				U("p", I_, A(t.value.privacy), 1)
+				]))), 128))])) : (B(), V("p", I_, "暂无历史记录。"))])]),
+				U("p", L_, A(t.value.privacy), 1)
 			], 64)) : K("", !0)
 		]));
 	}
-}, [["__scopeId", "data-v-39bb852f"]]), R_ = {
+}, [["__scopeId", "data-v-2bc7586c"]]), z_ = {
 	key: 0,
 	class: "personal stack"
-}, z_ = { class: "profile-head" }, B_ = { class: "avatar" }, V_ = { class: "who" }, H_ = { class: "row" }, U_ = ["disabled"], W_ = { class: "personal-grid" }, G_ = { class: "stack" }, K_ = { class: "spread" }, q_ = { class: "muted" }, J_ = ["disabled"], Y_ = {
+}, B_ = { class: "profile-head" }, V_ = { class: "avatar" }, H_ = { class: "who" }, U_ = { class: "row" }, W_ = ["disabled"], G_ = { class: "personal-grid" }, K_ = { class: "stack" }, q_ = { class: "spread" }, J_ = { class: "muted" }, Y_ = ["disabled"], X_ = {
 	key: 0,
 	class: "panel"
-}, X_ = { class: "spread" }, Z_ = { href: "#history" }, Q_ = ["href"], $_ = {
+}, Z_ = { class: "spread" }, Q_ = { href: "#history" }, $_ = ["href"], ev = {
 	key: 0,
 	class: "muted"
-}, ev = {
+}, tv = {
 	key: 1,
 	class: "panel spread",
 	href: "#admin"
-}, tv = {
+}, nv = {
 	key: 0,
 	role: "alert"
-}, nv = ["disabled"], rv = {
+}, rv = ["disabled"], iv = {
 	__name: "Profile",
 	setup(e) {
 		let t = Q.value, n = /* @__PURE__ */ P(t.nickname), r = /* @__PURE__ */ P(""), i = /* @__PURE__ */ P(""), a = /* @__PURE__ */ P(""), o = /* @__PURE__ */ P(null), s = /* @__PURE__ */ P(!1), c = /* @__PURE__ */ P("");
@@ -7916,14 +7965,14 @@ var pm = { class: "stack evaluate" }, mm = {
 				}
 			}
 		}
-		return (e, t) => I(Q) ? (B(), V("div", R_, [U("div", z_, [
-			U("div", B_, A(Array.from(I(Q).nickname)[0]), 1),
-			U("div", V_, [U("h1", null, A(I(Q).nickname), 1), U("div", H_, [U("span", null, [W(I(Dc), { size: 14 }), G(" " + A(I(Q).role === "user" ? "普通用户" : "管理员"), 1)]), U("small", null, "@" + A(I(Q).username), 1)])]),
+		return (e, t) => I(Q) ? (B(), V("div", z_, [U("div", B_, [
+			U("div", V_, A(Array.from(I(Q).nickname)[0]), 1),
+			U("div", H_, [U("h1", null, A(I(Q).nickname), 1), U("div", U_, [U("span", null, [W(I(Dc), { size: 14 }), G(" " + A(I(Q).role === "user" ? "普通用户" : "管理员"), 1)]), U("small", null, "@" + A(I(Q).username), 1)])]),
 			U("button", {
 				disabled: s.value,
 				onClick: t[0] ||= (e) => l("logout")
-			}, [W(I(fc), { size: 16 }), t[7] ||= G("退出登录", -1)], 8, U_)
-		]), U("div", W_, [U("div", G_, [U("form", {
+			}, [W(I(fc), { size: 16 }), t[7] ||= G("退出登录", -1)], 8, W_)
+		]), U("div", G_, [U("div", K_, [U("form", {
 			class: "panel",
 			onSubmit: t[2] ||= gs((e) => l("nickname"), ["prevent"])
 		}, [
@@ -7935,15 +7984,15 @@ var pm = { class: "stack evaluate" }, mm = {
 				required: "",
 				maxlength: "32"
 			}, null, 512), [[J, n.value]])]),
-			U("div", K_, [U("small", q_, A(I(Q).created_at ? "加入于 " + (/* @__PURE__ */ new Date(I(Q).created_at * 1e3)).toLocaleDateString("zh-CN") : "本机维护账号"), 1), U("button", {
+			U("div", q_, [U("small", J_, A(I(Q).created_at ? "加入于 " + (/* @__PURE__ */ new Date(I(Q).created_at * 1e3)).toLocaleDateString("zh-CN") : "本机维护账号"), 1), U("button", {
 				class: "primary",
 				disabled: s.value || n.value.trim() === I(Q).nickname
-			}, "保存昵称", 8, J_)])
-		], 32), I(Q).role === "user" ? (B(), V("section", Y_, [U("div", X_, [U("h2", null, [W(I(xc)), t[10] ||= G("最近问答", -1)]), U("a", Z_, "全部记录 " + A(o.value?.total) + " →", 1)]), o.value ? (B(), V(z, { key: 0 }, [(B(!0), V(z, null, R(o.value.items, (e) => (B(), V("a", {
+			}, "保存昵称", 8, Y_)])
+		], 32), I(Q).role === "user" ? (B(), V("section", X_, [U("div", Z_, [U("h2", null, [W(I(xc)), t[10] ||= G("最近问答", -1)]), U("a", Q_, "全部记录 " + A(o.value?.total) + " →", 1)]), o.value ? (B(), V(z, { key: 0 }, [(B(!0), V(z, null, R(o.value.items, (e) => (B(), V("a", {
 			class: "recent",
 			key: e.id,
 			href: "#history/" + e.id
-		}, [U("span", null, A(e.question), 1), W(I(Fs), { size: 16 })], 8, Q_))), 128)), o.value.total ? K("", !0) : (B(), V("p", $_, [...t[11] ||= [G("还没有保存过问答。", -1), U("a", { href: "#ask" }, "开始提问 →", -1)]]))], 64)) : K("", !0)])) : (B(), V("a", ev, [t[12] ||= G("进入资料维护", -1), W(I(Fs))]))]), U("form", {
+		}, [U("span", null, A(e.question), 1), W(I(Fs), { size: 16 })], 8, $_))), 128)), o.value.total ? K("", !0) : (B(), V("p", ev, [...t[11] ||= [G("还没有保存过问答。", -1), U("a", { href: "#ask" }, "开始提问 →", -1)]]))], 64)) : K("", !0)])) : (B(), V("a", tv, [t[12] ||= G("进入资料维护", -1), W(I(Fs))]))]), U("form", {
 			class: "panel",
 			onSubmit: t[6] ||= gs((e) => l("password"), ["prevent"])
 		}, [
@@ -7975,45 +8024,45 @@ var pm = { class: "stack evaluate" }, mm = {
 				required: ""
 			}, null, 512), [[J, a.value]])]),
 			t[17] ||= U("p", { class: "muted" }, "修改成功后，所有设备都需要重新登录。", -1),
-			c.value ? (B(), V("p", tv, A(c.value), 1)) : K("", !0),
+			c.value ? (B(), V("p", nv, A(c.value), 1)) : K("", !0),
 			U("button", {
 				class: "primary",
 				disabled: s.value
-			}, "更新密码并退出", 8, nv)
+			}, "更新密码并退出", 8, rv)
 		], 32)])])) : K("", !0);
 	}
-}, iv = {
+}, av = {
 	key: 0,
 	class: "personal stack"
-}, av = { class: "spread" }, ov = ["disabled"], sv = { class: "records-grid" }, cv = { class: "panel" }, lv = {
+}, ov = { class: "spread" }, sv = ["disabled"], cv = { class: "records-grid" }, lv = { class: "panel" }, uv = {
 	"aria-label": "搜索",
 	class: "primary"
-}, uv = { class: "spread record-count" }, dv = { class: "record-list" }, fv = [
+}, dv = { class: "spread record-count" }, fv = { class: "record-list" }, pv = [
 	"aria-pressed",
 	"disabled",
 	"onClick"
-], pv = {
+], mv = {
 	key: 0,
 	class: "spread pager"
-}, mv = ["disabled"], hv = ["disabled"], gv = {
+}, hv = ["disabled"], gv = ["disabled"], _v = {
 	class: "panel record-detail",
 	"aria-live": "polite"
-}, _v = {
+}, vv = {
 	key: 0,
 	role: "alert"
-}, vv = { class: "spread" }, yv = { class: "tag" }, bv = { key: 0 }, xv = {
+}, yv = { class: "spread" }, bv = { class: "tag" }, xv = { key: 0 }, Sv = {
 	key: 1,
 	class: "turn-links"
-}, Sv = ["href"], Cv = ["onClick", "href"], wv = {
+}, Cv = ["href"], wv = ["onClick", "href"], Tv = {
 	key: 2,
 	class: "follow-options"
-}, Tv = ["onClick", "disabled"], Ev = { class: "tag" }, Dv = { key: 0 }, Ov = ["disabled", "data-ref"], kv = { key: 0 }, Av = { class: "spread" }, jv = ["disabled"], Mv = ["disabled"], Nv = {
+}, Ev = ["onClick", "disabled"], Dv = { class: "tag" }, Ov = { key: 0 }, kv = ["disabled", "data-ref"], Av = { key: 0 }, jv = { class: "spread" }, Mv = ["disabled"], Nv = ["disabled"], Pv = {
 	key: 2,
 	class: "muted"
-}, Pv = {
+}, Fv = {
 	key: 3,
 	class: "empty"
-}, Fv = 8, Iv = {
+}, Iv = 8, Lv = {
 	__name: "Records",
 	props: { route: Object },
 	setup(e) {
@@ -8047,7 +8096,7 @@ var pm = { class: "stack evaluate" }, mm = {
 			try {
 				let o = await $("/api/history?" + new URLSearchParams({
 					offset: e,
-					limit: Fv,
+					limit: Iv,
 					q: p
 				}));
 				if (n !== d) return;
@@ -8110,10 +8159,10 @@ var pm = { class: "stack evaluate" }, mm = {
 			}
 			qc.value = s.value.question, location.hash = "ask";
 		}
-		return Cr(() => _(0, t.route.id)), (e, t) => I(Q)?.role === "user" ? (B(), V("div", iv, [U("div", av, [t[7] ||= U("div", null, [U("h1", null, "历史问答"), U("p", { class: "muted" }, "查看提问时的回答与出处。重新提问会使用当前知识库。")], -1), U("button", {
+		return Cr(() => _(0, t.route.id)), (e, t) => I(Q)?.role === "user" ? (B(), V("div", av, [U("div", ov, [t[7] ||= U("div", null, [U("h1", null, "历史问答"), U("p", { class: "muted" }, "查看提问时的回答与出处。重新提问会使用当前知识库。")], -1), U("button", {
 			disabled: l.value || c.value || !i.value,
 			onClick: t[0] ||= (e) => y(!0)
-		}, [W(I(Pc), { size: 16 }), t[6] ||= G("清空全部 ", -1)], 8, ov)]), U("div", sv, [U("section", cv, [
+		}, [W(I(Pc), { size: 16 }), t[6] ||= G("清空全部 ", -1)], 8, sv)]), U("div", cv, [U("section", lv, [
 			U("form", {
 				class: "record-search",
 				onSubmit: gs(v, ["prevent"])
@@ -8124,50 +8173,50 @@ var pm = { class: "stack evaluate" }, mm = {
 				placeholder: "搜索历史问题",
 				maxlength: "500",
 				onSearch: v
-			}, null, 544), [[J, n.value]]), U("button", lv, [W(I(Tc), { size: 18 })])], 32),
-			U("div", uv, [U("h3", null, [W(I(xc), { size: 16 }), t[8] ||= G("我的提问", -1)]), U("small", null, "共 " + A(i.value) + " 条", 1)]),
-			U("div", dv, [(B(!0), V(z, null, R(r.value, (e) => (B(), V("button", {
+			}, null, 544), [[J, n.value]]), U("button", uv, [W(I(Tc), { size: 18 })])], 32),
+			U("div", dv, [U("h3", null, [W(I(xc), { size: 16 }), t[8] ||= G("我的提问", -1)]), U("small", null, "共 " + A(i.value) + " 条", 1)]),
+			U("div", fv, [(B(!0), V(z, null, R(r.value, (e) => (B(), V("button", {
 				class: "record-row",
 				key: e.id,
 				"aria-pressed": o.value === e.id,
 				disabled: l.value,
 				onClick: (t) => g(e.id)
-			}, [U("span", null, A(e.parent_id ? "↳ " : "") + A(e.question), 1), U("small", null, A(h(e.created_at)) + " · " + A(m(e.mode)), 1)], 8, fv))), 128))]),
-			i.value > Fv ? (B(), V("div", pv, [
+			}, [U("span", null, A(e.parent_id ? "↳ " : "") + A(e.question), 1), U("small", null, A(h(e.created_at)) + " · " + A(m(e.mode)), 1)], 8, pv))), 128))]),
+			i.value > Iv ? (B(), V("div", mv, [
 				U("button", {
 					disabled: !a.value || l.value || c.value,
-					onClick: t[2] ||= (e) => _(a.value - Fv)
-				}, "上一页", 8, mv),
-				U("small", null, A(1 + a.value / Fv) + " / " + A(Math.ceil(i.value / Fv)), 1),
+					onClick: t[2] ||= (e) => _(a.value - Iv)
+				}, "上一页", 8, hv),
+				U("small", null, A(1 + a.value / Iv) + " / " + A(Math.ceil(i.value / Iv)), 1),
 				U("button", {
-					disabled: a.value + Fv >= i.value || l.value || c.value,
-					onClick: t[3] ||= (e) => _(a.value + Fv)
-				}, " 下一页 ", 8, hv)
+					disabled: a.value + Iv >= i.value || l.value || c.value,
+					onClick: t[3] ||= (e) => _(a.value + Iv)
+				}, " 下一页 ", 8, gv)
 			])) : K("", !0)
-		]), U("section", gv, [u.value ? (B(), V("p", _v, A(u.value), 1)) : s.value ? (B(), V(z, { key: 1 }, [
-			U("div", vv, [U("span", yv, A(m(s.value.mode)), 1), U("small", null, A(h(s.value.created_at)), 1)]),
+		]), U("section", _v, [u.value ? (B(), V("p", vv, A(u.value), 1)) : s.value ? (B(), V(z, { key: 1 }, [
+			U("div", yv, [U("span", bv, A(m(s.value.mode)), 1), U("small", null, A(h(s.value.created_at)), 1)]),
 			U("h2", null, A(s.value.question), 1),
-			s.value.context_entity ? (B(), V("small", bv, "关联术语 · " + A(I(Z)(s.value.context_entity)), 1)) : K("", !0),
-			s.value.parent || s.value.children.length ? (B(), V("div", xv, [s.value.parent ? (B(), V("a", {
+			s.value.context_entity ? (B(), V("small", xv, "关联术语 · " + A(I(Z)(s.value.context_entity)), 1)) : K("", !0),
+			s.value.parent || s.value.children.length ? (B(), V("div", Sv, [s.value.parent ? (B(), V("a", {
 				key: 0,
 				onClick: t[4] ||= gs((e) => g(s.value.parent.id), ["prevent"]),
 				href: "#history/" + s.value.parent.id
-			}, "↑ 上一问 · " + A(s.value.parent.question), 9, Sv)) : K("", !0), (B(!0), V(z, null, R(s.value.children, (e) => (B(), V("a", {
+			}, "↑ 上一问 · " + A(s.value.parent.question), 9, Cv)) : K("", !0), (B(!0), V(z, null, R(s.value.children, (e) => (B(), V("a", {
 				onClick: gs((t) => g(e.id), ["prevent"]),
 				href: "#history/" + e.id,
 				key: e.id
-			}, "↳ 追问 · " + A(e.question), 9, Cv))), 128))])) : K("", !0),
-			s.value.topics.length ? (B(), V("div", wv, [t[9] ||= U("small", null, "接着问", -1), (B(!0), V(z, null, R(s.value.topics, (e) => (B(), V("button", {
+			}, "↳ 追问 · " + A(e.question), 9, wv))), 128))])) : K("", !0),
+			s.value.topics.length ? (B(), V("div", Tv, [t[9] ||= U("small", null, "接着问", -1), (B(!0), V(z, null, R(s.value.topics, (e) => (B(), V("button", {
 				key: e.id,
 				onClick: (t) => b(e.id),
 				disabled: l.value
-			}, [G(A(e.name) + " ", 1), W(I(Is), { size: 14 })], 8, Tv))), 128))])) : K("", !0),
+			}, [G(A(e.name) + " ", 1), W(I(Is), { size: 14 })], 8, Ev))), 128))])) : K("", !0),
 			(B(!0), V(z, null, R(s.value.responses, (e, t) => (B(), V("article", { key: t }, [U("h3", null, [
 				W(I(pc), { size: 17 }),
 				G(A(m(e.method)), 1),
-				U("span", Ev, A(I(tl)[e.status] || e.status), 1)
+				U("span", Dv, A(I(tl)[e.status] || e.status), 1)
 			]), (B(!0), V(z, null, R(e.parts, (t, n) => (B(), V("div", { key: n }, [
-				e.parts.length > 1 ? (B(), V("strong", Dv, A(n + 1) + ". " + A(t.question), 1)) : K("", !0),
+				e.parts.length > 1 ? (B(), V("strong", Ov, A(n + 1) + ". " + A(t.question), 1)) : K("", !0),
 				U("p", null, A(t.answer), 1),
 				(B(!0), V(z, null, R(t.sources, (e) => (B(), V("button", {
 					class: "ref",
@@ -8177,49 +8226,49 @@ var pm = { class: "stack evaluate" }, mm = {
 				}, [G(A(e.title) + " · 第 " + A(e.id.split(".").pop()) + " 段 ", 1), e.state === "published" ? (B(), H(I(Is), {
 					key: 1,
 					size: 13
-				})) : (B(), V("span", kv, " · 原版本已失效"))], 8, Ov))), 128))
+				})) : (B(), V("span", Av, " · 原版本已失效"))], 8, kv))), 128))
 			]))), 128))]))), 128)),
-			U("div", Av, [U("button", {
+			U("div", jv, [U("button", {
 				class: "primary",
 				onClick: x,
 				disabled: l.value
-			}, [W(I(Sc), { size: 15 }), t[10] ||= G("重新提问", -1)], 8, jv), U("button", {
+			}, [W(I(Sc), { size: 15 }), t[10] ||= G("重新提问", -1)], 8, Mv), U("button", {
 				onClick: t[5] ||= (e) => y(!1),
 				disabled: l.value
-			}, [W(I(Pc), { size: 15 }), t[11] ||= G("删除记录", -1)], 8, Mv)])
-		], 64)) : c.value || o.value ? (B(), V("p", Nv, "正在读取记录…")) : (B(), V("div", Pv, [
+			}, [W(I(Pc), { size: 15 }), t[11] ||= G("删除记录", -1)], 8, Nv)])
+		], 64)) : c.value || o.value ? (B(), V("p", Pv, "正在读取记录…")) : (B(), V("div", Fv, [
 			W(I(xc), { size: 42 }),
 			U("h2", null, A(I(p) ? "没有匹配的问题" : "还没有问答记录"), 1),
 			t[12] ||= U("a", { href: "#ask" }, "去提问 →", -1)
 		]))])])])) : K("", !0);
 	}
-}, Lv = {
+}, Rv = {
 	key: 0,
 	class: "loading"
-}, Rv = ["inert"], zv = ["href"], Bv = { "aria-label": "主导航" }, Vv = [
+}, zv = ["inert"], Bv = ["href"], Vv = { "aria-label": "主导航" }, Hv = [
 	"href",
 	"title",
 	"aria-label",
 	"aria-current"
-], Hv = { class: "side-bottom" }, Uv = {
+], Uv = { class: "side-bottom" }, Wv = {
 	key: 0,
 	class: "db-widget"
-}, Wv = {
+}, Gv = {
 	href: "/docs",
 	class: "doclink",
 	title: "接口文档",
 	target: "_blank",
 	rel: "noopener"
-}, Gv = { class: "surface" }, Kv = { class: "bar" }, qv = ["aria-expanded"], Jv = { class: "crumb" }, Yv = { class: "bar-actions" }, Xv = ["href", "title"], Zv = ["aria-label", "title"], Qv = { id: "main" }, $v = {
+}, Kv = { class: "surface" }, qv = { class: "bar" }, Jv = ["aria-expanded"], Yv = { class: "crumb" }, Xv = { class: "bar-actions" }, Zv = ["href", "title"], Qv = ["aria-label", "title"], $v = { id: "main" }, ey = {
 	key: 0,
 	class: "panel"
-}, ey = {
+}, ty = {
 	key: 1,
 	class: "loading"
-}, ty = { class: "disclaimer" }, ny = { id: "inside" }, ry = { class: "muted" }, iy = { class: "tag" }, ay = { class: "muted" }, oy = {
+}, ny = { class: "disclaimer" }, ry = { id: "inside" }, iy = { class: "muted" }, ay = { class: "tag" }, oy = { class: "muted" }, sy = {
 	key: 0,
 	class: "muted"
-}, sy = { class: "muted" }, cy = { class: "row" }, ly = ["href"], uy = ["href"], dy = { key: 2 }, fy = {
+}, cy = { class: "muted" }, ly = { class: "row" }, uy = ["href"], dy = ["href"], fy = { key: 2 }, py = {
 	key: 0,
 	id: "notice",
 	role: "status"
@@ -8300,16 +8349,16 @@ bs(/* @__PURE__ */ cl({
 				path: s ? a : null
 			};
 		}), a = {
-			ask: gf,
-			wiki: Jf,
-			books: Fp,
-			ecg: dm,
-			network: Um,
-			admin: eg,
-			"admin-eval": L_,
-			profile: rv,
-			history: Iv,
-			eval: mm
+			ask: _f,
+			wiki: Yf,
+			books: Ip,
+			ecg: fm,
+			network: Wm,
+			admin: tg,
+			"admin-eval": R_,
+			profile: iv,
+			history: Lv,
+			eval: hm
 		};
 		function o(e) {
 			return ["books", "eval"].includes(e) ? "/ui/" + e + ".html" : (n ? "/" : "") + "#" + e;
@@ -8363,7 +8412,7 @@ bs(/* @__PURE__ */ cl({
 			});
 		}), Dr(() => {
 			window.removeEventListener("hashchange", te), window.removeEventListener("keydown", D), d.removeEventListener("change", h);
-		}), (e, d) => u.value ? s.value ? (B(), H(Fl, {
+		}), (e, d) => u.value ? s.value ? (B(), H(Il, {
 			key: 1,
 			quiet: g.value,
 			dark: _.value,
@@ -8390,52 +8439,52 @@ bs(/* @__PURE__ */ cl({
 					class: "wordmark",
 					href: o("ask"),
 					onClick: d[2] ||= (e) => m.value = !1
-				}, [W(fl), d[11] ||= U("span", null, [G("心知 "), U("em", null, "HeartQA")], -1)], 8, zv),
-				U("nav", Bv, [(B(!0), V(z, null, R(t.value, ([e, t]) => (B(), V("section", { key: e }, [U("h3", null, A(e), 1), (B(!0), V(z, null, R(t, ([e, t, n]) => (B(), V("a", {
+				}, [W(fl), d[11] ||= U("span", null, [G("心知 "), U("em", null, "HeartQA")], -1)], 8, Bv),
+				U("nav", Vv, [(B(!0), V(z, null, R(t.value, ([e, t]) => (B(), V("section", { key: e }, [U("h3", null, A(e), 1), (B(!0), V(z, null, R(t, ([e, t, n]) => (B(), V("a", {
 					key: e,
 					href: o(e),
 					onClick: d[3] ||= (e) => m.value = !1,
 					title: t,
 					"aria-label": t,
 					"aria-current": i.value.page === e ? "page" : void 0
-				}, [(B(), H(Pr(n), { size: 20 })), U("span", null, A(t), 1)], 8, Vv))), 128))]))), 128))]),
-				U("div", Hv, [I(X).inventory ? (B(), V("section", Uv, [U("h3", null, [W(I(Zs), { size: 16 }), d[12] ||= G("本地知识库", -1)]), (B(!0), V(z, null, R([
+				}, [(B(), H(Pr(n), { size: 20 })), U("span", null, A(t), 1)], 8, Hv))), 128))]))), 128))]),
+				U("div", Uv, [I(X).inventory ? (B(), V("section", Wv, [U("h3", null, [W(I(Zs), { size: 16 }), d[12] ||= G("本地知识库", -1)]), (B(!0), V(z, null, R([
 					["知识实体", I(X).inventory.entities],
 					["图谱关系", I(X).inventory.relations],
 					["证据段落", I(X).inventory.passages]
-				], ([e, t]) => (B(), V("p", { key: e }, [U("span", null, A(e), 1), U("b", null, A(t.toLocaleString("en-US")), 1)]))), 128))])) : K("", !0), U("a", Wv, [
+				], ([e, t]) => (B(), V("p", { key: e }, [U("span", null, A(e), 1), U("b", null, A(t.toLocaleString("en-US")), 1)]))), 128))])) : K("", !0), U("a", Gv, [
 					W(I(Rs), { size: 18 }),
 					d[13] ||= U("span", null, "接口文档", -1),
 					W(I(Is), { size: 15 })
 				])])
-			], 8, Rv),
-			U("div", Gv, [
-				U("header", Kv, [
+			], 8, zv),
+			U("div", Kv, [
+				U("header", qv, [
 					U("button", {
 						class: "plain",
 						"aria-label": "切换侧栏",
 						"aria-controls": "sidebar",
 						"aria-expanded": f.value ? m.value : !p.value,
 						onClick: d[4] ||= (e) => f.value ? m.value = !m.value : p.value = !p.value
-					}, [W(I(hc), { size: 19 })], 8, qv),
-					U("div", Jv, [
+					}, [W(I(hc), { size: 19 })], 8, Jv),
+					U("div", Yv, [
 						U("span", null, A(c.value[0]), 1),
 						W(I(qs), { size: 15 }),
 						U("strong", null, A(l.value), 1)
 					]),
-					U("div", Yv, [
+					U("div", Xv, [
 						U("a", {
 							class: "account-link",
 							href: o(I(Q) ? "profile" : "login"),
 							title: I(Q)?.username || "登录 / 注册"
-						}, [W(I(Lc), { size: 16 }), U("span", null, A(I(Q)?.nickname || "登录"), 1)], 8, Xv),
+						}, [W(I(Lc), { size: 16 }), U("span", null, A(I(Q)?.nickname || "登录"), 1)], 8, Zv),
 						U("span", { class: k(["online", { offline: I(X).neo4j !== "ready" }]) }, [d[14] ||= U("i", null, null, -1), G(A(I(X).neo4j === "ready" ? "图谱在线" : v.value ? "文档模式" : "连接中"), 1)], 2),
 						U("button", {
 							class: "plain",
 							onClick: d[5] ||= (e) => _.value = !_.value,
 							"aria-label": _.value ? "浅色模式" : "深色模式",
 							title: _.value ? "浅色模式" : "深色模式"
-						}, [(B(), H(Pr(_.value ? I(Nc) : I(mc)), { size: 19 }))], 8, Zv),
+						}, [(B(), H(Pr(_.value ? I(Nc) : I(mc)), { size: 19 }))], 8, Qv),
 						U("button", {
 							class: "plain",
 							"aria-label": "使用说明",
@@ -8444,7 +8493,7 @@ bs(/* @__PURE__ */ cl({
 						}, [W(I(Ys), { size: 20 })])
 					])
 				]),
-				U("main", Qv, [!v.value && y.value ? (B(), V("section", $v, [U("p", null, A(y.value), 1), U("button", { onClick: E }, "重新连接")])) : v.value ? K("", !0) : (B(), V("div", ey, [W(I(Ps), { class: "breath" }), d[15] ||= G(" 正在连接本地知识库…", -1)])), W(ro, {
+				U("main", $v, [!v.value && y.value ? (B(), V("section", ey, [U("p", null, A(y.value), 1), U("button", { onClick: E }, "重新连接")])) : v.value ? K("", !0) : (B(), V("div", ty, [W(I(Ps), { class: "breath" }), d[15] ||= G(" 正在连接本地知识库…", -1)])), W(ro, {
 					name: "page",
 					mode: "out-in"
 				}, {
@@ -8454,7 +8503,7 @@ bs(/* @__PURE__ */ cl({
 					}, null, 8, ["route"])) : K("", !0)]),
 					_: 1
 				})]),
-				U("footer", ty, [
+				U("footer", ny, [
 					W(I(Dc), { size: 15 }),
 					d[16] ||= G("仅供医学科普与教学，不提供个人诊断或用药建议。", -1),
 					d[17] ||= U("a", {
@@ -8470,7 +8519,7 @@ bs(/* @__PURE__ */ cl({
 				ref: b,
 				onClose: d[9] ||= (e) => /* @__PURE__ */ N(w) ? w.value++ : w++,
 				onClick: d[10] ||= gs((e) => b.value.close(), ["self"])
-			}, [U("div", ny, [U("button", {
+			}, [U("div", ry, [U("button", {
 				class: "plain close",
 				"aria-label": "关闭",
 				onClick: d[7] ||= (e) => b.value.close()
@@ -8483,36 +8532,36 @@ bs(/* @__PURE__ */ cl({
 				d[20] ||= U("p", null, "在问答页输入医学术语，按 Enter 提问，Shift + Enter 换行。选择带编号的来源可查看原文和版本。", -1),
 				d[21] ||= U("p", null, "切换检索方式可以比较文档与图谱的结果。在知识图谱中拖拽节点或选择连线，核对对应的出处。", -1),
 				d[22] ||= U("p", null, "心电样例仅用于教学，请勿导入个人病历或含身份信息的记录。", -1),
-				U("p", ry, " 本机已发布 " + A(I(X).published_sources) + " 条来源记录，包含 " + A(I(X).textbooks?.paragraphs || 0) + " 个可检索教材原段。 ", 1)
+				U("p", iy, " 本机已发布 " + A(I(X).published_sources) + " 条来源记录，包含 " + A(I(X).textbooks?.paragraphs || 0) + " 个可检索教材原段。 ", 1)
 			], 64)) : x.value ? (B(), V(z, { key: 1 }, [
-				U("span", iy, A(x.value.review_status === "teaching_seed" ? "教学资料" : "已发布"), 1),
+				U("span", ay, A(x.value.review_status === "teaching_seed" ? "教学资料" : "已发布"), 1),
 				U("h2", null, A(x.value.title), 1),
-				U("p", ay, A(x.value.publisher) + " / " + A(x.value.section), 1),
+				U("p", oy, A(x.value.publisher) + " / " + A(x.value.section), 1),
 				d[25] ||= U("h3", { class: "line" }, "知识摘要", -1),
 				U("p", null, A(x.value.summary), 1),
 				d[26] ||= U("h3", null, "原文短摘", -1),
 				U("blockquote", null, A(x.value.excerpt), 1),
-				x.value.source.startsWith("hpo_") ? (B(), V("p", oy, " HPO 原始定义与分类，未经临床复核，在线版本可能更新。 ")) : K("", !0),
-				U("p", sy, [
+				x.value.source.startsWith("hpo_") ? (B(), V("p", sy, " HPO 原始定义与分类，未经临床复核，在线版本可能更新。 ")) : K("", !0),
+				U("p", cy, [
 					G(" 资料版本 v" + A(x.value.version) + " · 第 " + A(x.value.id.split(".").pop()) + " 段", 1),
 					d[23] ||= U("br", null, null, -1),
 					G("版本编号　" + A(x.value.revision), 1)
 				]),
-				U("div", cy, [x.value.reading_url ? (B(), V("a", {
+				U("div", ly, [x.value.reading_url ? (B(), V("a", {
 					key: 0,
 					class: "btn",
 					href: x.value.reading_url
-				}, "对照教材原段", 8, ly)) : K("", !0), U("a", {
+				}, "对照教材原段", 8, uy)) : K("", !0), U("a", {
 					class: "primary btn",
 					target: "_blank",
 					rel: "noreferrer",
 					href: x.value.url
-				}, [d[24] ||= G("访问来源网站 ", -1), W(I($s), { size: 15 })], 8, uy)])
-			], 64)) : (B(), V("p", dy, A(S.value || "正在回读当前发布版本…"), 1))])], 544),
+				}, [d[24] ||= G("访问来源网站 ", -1), W(I($s), { size: 15 })], 8, dy)])
+			], 64)) : (B(), V("p", fy, A(S.value || "正在回读当前发布版本…"), 1))])], 544),
 			W(ro, { name: "page" }, {
-				default: In(() => [I(Vc) ? (B(), V("div", fy, A(I(Vc)), 1)) : K("", !0)]),
+				default: In(() => [I(Vc) ? (B(), V("div", py, A(I(Vc)), 1)) : K("", !0)]),
 				_: 1
 			})
-		], 2)) : (B(), V("div", Lv, "正在连接心知…"));
+		], 2)) : (B(), V("div", Rv, "正在连接心知…"));
 	}
-}, [["__scopeId", "data-v-62bfa2ed"]])).mount("#app");
+}, [["__scopeId", "data-v-f3a9485b"]])).mount("#app");
