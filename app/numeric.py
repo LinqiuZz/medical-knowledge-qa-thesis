@@ -27,9 +27,13 @@ from typing import Any
 # 1-to-1 translation preserves character offsets for span slicing while making
 # fullwidth digits/signs/decimal point and Unicode minus behave identically
 # across qualification (#8) and subquestion review (#11) without stripping spaces.
+_FULLWIDTH_LATIN = "".join(
+    chr(code) for code in range(0xFF21, 0xFF3B)
+) + "".join(chr(code) for code in range(0xFF41, 0xFF5B))
+_ASCII_LATIN = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 _NUMERIC_TRANSLATE = str.maketrans(
-    "０１２３４５６７８９＋－\u2212\ufe62\ufe63．",
-    "0123456789+--+-.",
+    "０１２３４５６７８９＋－\u2212\ufe62\ufe63．＜＞＝" + _FULLWIDTH_LATIN,
+    "0123456789+--+-.<>=" + _ASCII_LATIN,
 )
 
 NUMBER_TOKEN = re.compile(

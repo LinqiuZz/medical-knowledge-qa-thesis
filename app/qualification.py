@@ -37,6 +37,8 @@ quantity_conflict    HARD: the requested count differs from the explicit
                      enumeration (数字矛盾).
 value_conflict       HARD: an explicit requested value/number contradicts
                      the sentence.
+value_insufficient   HARD: the value is numeric but its unit, dimension or
+                      bound subject cannot prove equivalence (conservative).
 qualifier_conflict   HARD: requested modifier/qualifier is not bound in
                      the same clause as the predicate.
 cross_sentence       HARD: matching pieces only occur across a sentence or
@@ -70,16 +72,16 @@ from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping, Sequence
 
 from .numeric import (
-    NUMBER_TOKEN as _NUMERIC_TOKEN,
-    canonical_number as _canonical_number,
     normalize_numeric_text as _normalize_numeric_text,
     numeric_phrase_present as _numeric_phrase_present,
-    numeric_sign_conflict as _numeric_sign_conflict,
-    numeric_spans as _numeric_spans,
-    numeric_tokens as _numeric_tokens,
-    numeric_value as _numeric_value,
 )
 from .properties import _EQUIVALENTS, _FILLERS, _NEGATIVE
+from .numeric_semantics import (
+    Outcome as _NumericOutcome,
+    assess_value_text as _assess_value_text,
+    bracket_range_spans as _bracket_range_spans,
+    numeric_expression_spans as _numeric_expression_spans,
+)
 from .terms import norm
 
 __all__ = [
@@ -113,6 +115,7 @@ HARD_REASONS = frozenset(
         "negation_conflict",
         "quantity_conflict",
         "value_conflict",
+        "value_insufficient",
         "qualifier_conflict",
         "cross_sentence",
     }
@@ -132,6 +135,7 @@ REASON_DESCRIPTIONS: Mapping[str, str] = {
     "negation_conflict": "the sentence polarity differs from the constraint",
     "quantity_conflict": "the explicit count differs from the requested quantity",
     "value_conflict": "the explicit requested value is not supported",
+    "value_insufficient": "a numeric value lacks a compatible unit, dimension or bound subject",
     "qualifier_conflict": "modifier or qualifier is not bound in the same clause",
     "cross_sentence": "pieces match only across a sentence or clause boundary",
     "semantic_uncertain": "no hard contradiction; local validator cannot prove it",
@@ -151,6 +155,7 @@ _REASON_RANK: Mapping[str, int] = {
     "negation_conflict": 100,
     "quantity_conflict": 95,
     "value_conflict": 90,
+    "value_insufficient": 88,
     "qualifier_conflict": 85,
     "cross_sentence": 80,
     "semantic_uncertain": 10,
@@ -179,7 +184,7 @@ _NUMERIC_EDGE_CHAR = frozenset("0123456789.+-")
 def _protect_numeric_boundaries(raw: str) -> str:
     """Keep non-thousands commas and spaces between numeric chars from merging."""
     normalized = _normalize_numeric_text(raw)
-    spans = _numeric_spans(normalized)
+    spans = _numeric_expression_spans(normalized)
 
     def _replace_comma(match: re.Match[str]) -> str:
         pos = match.start()
@@ -191,34 +196,54 @@ def _protect_numeric_boundaries(raw: str) -> str:
     return _INTER_NUMERIC_SPACE.sub(";", protected)
 
 
-def _norm_preserving_other_numbers(text: str) -> str:
-    """Run ``norm()`` without letting NFKC expand superscripts/fractions into ASCII digits."""
-    if not any(unicodedata.category(ch) == "No" for ch in text):
-        return norm(text)
+def _norm_cased(text: str) -> str:
+    """NFKC + whitespace removal *without* casefold (keeps unit case: mV != mv)."""
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text))
+
+
+def _norm_preserving_other_numbers(text: str, normalizer=norm) -> str:
+    """Run ``norm()`` without letting NFKC expand superscripts/fractions into ASCII digits/signs."""
+    if not any(unicodedata.category(ch) == "No" or ch in "⁺⁻" for ch in text):
+        return normalizer(text)
     parts: list[str] = []
     buf: list[str] = []
     for ch in text:
-        if unicodedata.category(ch) == "No":
+        if unicodedata.category(ch) == "No" or ch in "⁺⁻":
             if buf:
-                parts.append(norm("".join(buf)))
+                parts.append(normalizer("".join(buf)))
                 buf.clear()
             parts.append(ch)
         else:
             buf.append(ch)
     if buf:
-        parts.append(norm("".join(buf)))
+        parts.append(normalizer("".join(buf)))
     return "".join(parts)
 
 
 def _normalize_preserving_numeric_boundaries(text: str) -> str:
     """Apply lexical normalization without gluing numbers separated by fillers."""
+    # × is both a prose equivalence (乘以/乘) and a unit product operator
+    # (5 mg×s).  Convert it to * only inside a numeric unit expression so
+    # structured comparison still sees the product dimension.
+    if "×" in text:
+        chars = list(text)
+        for span_start, span_end in _numeric_expression_spans(text):
+            for index in range(span_start, min(span_end, len(chars))):
+                if chars[index] == "×":
+                    chars[index] = "*"
+        text = "".join(chars)
     for before, after in _EQUIVALENTS:
         text = text.replace(before, after)
-    spans = _numeric_spans(text)
+    spans = _numeric_expression_spans(text)
+    bracket_spans = _bracket_range_spans(text)
 
     def _replace_filler(match: re.Match[str]) -> str:
         start, end = match.start(), match.end()
         if match.group(0) == "," and any(s < start < e for s, e in spans):
+            # Keep the comma of an explicit interval [5,7]; thousands
+            # separators are still removed for the lexical comparison.
+            if any(s < start < e for s, e in bracket_spans):
+                return ","
             return ""
         prev_ch = text[start - 1] if start > 0 else ""
         next_ch = text[end] if end < len(text) else ""
@@ -240,13 +265,40 @@ def _text(value: object) -> str:
     )
 
 
-def _value_present(value: str, text: str) -> bool:
-    """Whether a constraint value occurs as a whole numeric token, unit phrase, or text."""
+def _text_cased(value: object) -> str:
+    """Mirror of _text that preserves letter case for case-sensitive units."""
 
-    numeric = _numeric_value(value)
-    if numeric is None:
-        return _numeric_phrase_present(value, text)
-    return numeric in _numeric_tokens(text)
+    protected = _protect_numeric_boundaries(str(value))
+    return _normalize_preserving_numeric_boundaries(
+        " ".join(
+            _norm_preserving_other_numbers(part, normalizer=_norm_cased)
+            for part in _SPACE_BEFORE_SIGNED_NUMBER.split(protected)
+        )
+    )
+
+
+def _value_present(
+    value: str,
+    text: str,
+    *,
+    numeric_value: str | None = None,
+    numeric_text: str | None = None,
+) -> bool:
+    """Whether a constraint value is proven equivalent by the text.
+
+    Numeric values go through the shared structured comparator (same module as
+    subquestion review): only EQUIVALENT counts as present. Missing/unknown
+    units, dimension conflicts and uncertain interval relations therefore do
+    not match. Non-numeric values keep the existing phrase matcher.
+    """
+
+    assessment = _assess_value_text(
+        value if numeric_value is None else numeric_value,
+        text if numeric_text is None else numeric_text,
+    )
+    if assessment is not None:
+        return assessment.outcome is _NumericOutcome.EQUIVALENT
+    return _numeric_phrase_present(value, text)
 
 
 @dataclass(frozen=True, slots=True)
@@ -391,7 +443,8 @@ _CLAUSE_STOP = re.compile(r"[，,；;：:]")
 _ENUMERATION_STOP = re.compile(r"、|以及|还有|和|及|与|或")
 _NEGATION_SCOPE_STOP = re.compile(
     r"但是|但|可是|然而|却|而且|并且|同时|另外|此外|反而|而是|(?<![合兼一])并(?!非)|而|且"
-    # Match the normalized capability cues, excluding negation of the cue itself.
+    # Match normalized capability cues (可→能 in _EQUIVALENTS), excluding
+    # negation of the cue itself so 仍可/并非仍可 still bind to the predicate.
     r"|(?<![不未])(?<!并非)(?<!无法)(?<!无需)(?<!禁止)(?:即能|仍能|才能)"
 )
 
@@ -423,10 +476,12 @@ def _iter_clauses(sentence: str, base: int) -> Iterable[tuple[str, int, int]]:
     # 1,000 or 1,234,567.5) and numeric ratios (e.g. 3:2) while still splitting
     # on ordinary clause commas and colons.
     normalized = _normalize_numeric_text(sentence)
-    protected = _numeric_spans(normalized)
+    # Whole expressions include [5,7] intervals and unit products: their
+    # internal commas must not split the clause before numeric comparison.
+    protected = _numeric_expression_spans(sentence)
     start = 0
     for match in _CLAUSE_STOP.finditer(sentence):
-        if match.group() == "," and any(
+        if match.group() in {",", "，"} and any(
             span_start < match.start() < span_end for span_start, span_end in protected
         ):
             continue
@@ -492,7 +547,12 @@ def _mask_aliases(text: str, names: Iterable[str]) -> str:
 
 
 def _passive_orientation(
-    left: str, value: str, before_hits: Sequence[tuple[int, int, str]]
+    left: str,
+    value: str,
+    before_hits: Sequence[tuple[int, int, str]],
+    *,
+    numeric_left: str | None = None,
+    numeric_value: str | None = None,
 ) -> str | None:
     """Classify a 被/由 construction placed before the predicate.
 
@@ -502,6 +562,8 @@ def _passive_orientation(
 
     if not value:
         return None
+    cased_left = left if numeric_left is None else numeric_left
+    cased_value = value if numeric_value is None else numeric_value
     forward = False
     for marker in ("被", "由"):
         start = 0
@@ -510,9 +572,19 @@ def _passive_orientation(
             if index < 0:
                 break
             start = index + 1
-            if _value_present(value, left[:index]) and any(entry[0] > index for entry in before_hits):
+            if _value_present(
+                value,
+                left[:index],
+                numeric_value=cased_value,
+                numeric_text=cased_left[:index],
+            ) and any(entry[0] > index for entry in before_hits):
                 forward = True
-            if _value_present(value, left[index + 1 :]) and any(entry[1] <= index for entry in before_hits):
+            if _value_present(
+                value,
+                left[index + 1 :],
+                numeric_value=cased_value,
+                numeric_text=cased_left[index + 1 :],
+            ) and any(entry[1] <= index for entry in before_hits):
                 return "reverse"
     return "forward" if forward else None
 
@@ -639,6 +711,7 @@ def _clause_reasons(
     aliases: Sequence[str],
     ambiguous_aliases: Sequence[str],
     owners: Mapping[str, frozenset[str]],
+    numeric_clause: str | None = None,
 ) -> set[str]:
     """Return every failure reason this one clause gives for one constraint."""
 
@@ -646,6 +719,9 @@ def _clause_reasons(
     hard: set[str] = set()
     predicate = _text(constraint.predicate)
     value = _text(constraint.value)
+    if numeric_clause is None or len(numeric_clause) != len(clause):
+        numeric_clause = clause
+    numeric_value = str(constraint.value or "")
     hit_target_alias = _mentions(clause, aliases)
     hit_ambiguous = _mentions(clause, ambiguous_aliases)
 
@@ -718,11 +794,14 @@ def _clause_reasons(
     for position in positions:
         left = clause[:position]
         after = clause[position + len(predicate) :]
+        numeric_left = numeric_clause[:position]
         before_hits = [hit for hit in hit_target_alias if hit[1] <= position]
         after_hits = [hit for hit in hit_target_alias if hit[0] >= position + len(predicate)]
 
         if not before_hits:
-            if after_hits and value and _value_present(value, left):
+            if after_hits and value and _value_present(
+                value, left, numeric_value=numeric_value, numeric_text=numeric_left
+            ):
                 hard.add("direction_conflict")
             elif after_hits:
                 hard.add("subject_conflict")
@@ -733,7 +812,13 @@ def _clause_reasons(
             continue
 
         subject_hit = max(before_hits, key=lambda hit: hit[0])
-        passive = _passive_orientation(left, value, before_hits)
+        passive = _passive_orientation(
+            left,
+            value,
+            before_hits,
+            numeric_left=numeric_left,
+            numeric_value=numeric_value,
+        )
         if passive == "reverse":
             # 甲酶被乙酶抑制: the value is the passive agent, so the
             # asserted direction is 乙酶 -> 甲酶.
@@ -770,20 +855,43 @@ def _clause_reasons(
             local.add("negation_conflict")
 
         if value and passive != "forward":
-            if not _value_present(value, after):
-                if _value_present(value, left):
+            # Bind the value to this predicate occurrence. The next assertion
+            # may start with a connector, another subject or the same predicate.
+            value_start = position + len(predicate)
+            value_end = len(clause)
+            boundary = _NEGATION_SCOPE_STOP.search(masked_clause, value_start)
+            if boundary:
+                value_end = boundary.start()
+            next_predicate = clause.find(predicate, value_start, value_end)
+            if next_predicate != -1:
+                value_end = next_predicate
+            for start, _, _ in _mentions(clause, sorted(mask_names - {value})):
+                if value_start <= start < value_end:
+                    value_end = start
+            assessment = _assess_value_text(
+                numeric_value, numeric_clause[value_start:value_end]
+            )
+            if assessment is None:
+                # Purely lexical value phrase: keep the pre-existing matching.
+                if not _numeric_phrase_present(value, after):
+                    if _numeric_phrase_present(value, left):
+                        local.add("direction_conflict")
+                    else:
+                        local.add("semantic_uncertain")
+            elif assessment.outcome is not _NumericOutcome.EQUIVALENT:
+                left_assessment = _assess_value_text(numeric_value, numeric_left[scope_start:])
+                if (
+                    left_assessment is not None
+                    and left_assessment.outcome is _NumericOutcome.EQUIVALENT
+                ):
                     local.add("direction_conflict")
-                elif _numeric_value(value) is not None and _numeric_tokens(after):
-                    local.add("value_conflict")
-                elif _numeric_sign_conflict(value, after):
-                    # A unit-bearing value contradicting an explicit range or
-                    # sign (5-7mg vs -7mg, 5mg -7mg vs 7mg) is a hard numeric
-                    # conflict, not a reviewable uncertainty (#8).
+                elif assessment.outcome is _NumericOutcome.CONFLICT:
                     local.add("value_conflict")
                 else:
-                    # Missing is not a contradiction by itself: it remains the
-                    # reviewable bucket unless a structured edge contradicts it.
-                    local.add("semantic_uncertain")
+                    # Numeric structure exists but cannot prove equivalence:
+                    # missing/unknown unit, dimension mismatch or open range.
+                    # This is HARD and must never return to semantic review.
+                    local.add("value_insufficient")
         elif not value and not after.strip(" ，,。；;：:是我方它这那"):
             local.add("semantic_uncertain")
 
@@ -820,32 +928,61 @@ def _crosses_boundary(
     if not sentences:
         return False
     sentence_texts = [_text(sentence) for sentence, _, _ in sentences]
+    numeric_sentence_texts = [_text_cased(sentence) for sentence, _, _ in sentences]
     clauses = [
         _text(clause)
+        for sentence, base, _ in sentences
+        for clause, _, _ in _iter_clauses(sentence, base)
+    ]
+    numeric_clauses = [
+        _text_cased(clause)
         for sentence, base, _ in sentences
         for clause, _, _ in _iter_clauses(sentence, base)
     ]
     for constraint in constraints:
         predicate = _text(constraint.predicate)
         value = _text(constraint.value)
+        numeric_value = str(constraint.value or "")
 
-        def complete(text: str) -> bool:
+        def complete(text: str, numeric_text: str) -> bool:
             if not any(alias in text for alias in aliases):
                 return False
             if predicate and predicate not in text:
                 return False
-            if value and not _value_present(value, text):
+            if value and not _value_present(
+                value,
+                text,
+                numeric_value=numeric_value,
+                numeric_text=numeric_text,
+            ):
                 return False
             return True
 
-        if any(complete(text) for text in clauses):
+        if any(
+            complete(text, numeric_text)
+            for text, numeric_text in zip(clauses, numeric_clauses)
+        ):
             continue
-        if any(complete(text) for text in sentence_texts):
+        if any(
+            complete(text, numeric_text)
+            for text, numeric_text in zip(sentence_texts, numeric_sentence_texts)
+        ):
             return True
         if (
             any(any(alias in text for alias in aliases) for text in sentence_texts)
             and (not predicate or any(predicate in text for text in sentence_texts))
-            and (not value or any(_value_present(value, text) for text in sentence_texts))
+            and (
+                not value
+                or any(
+                    _value_present(
+                        value,
+                        text,
+                        numeric_value=numeric_value,
+                        numeric_text=numeric_text,
+                    )
+                    for text, numeric_text in zip(sentence_texts, numeric_sentence_texts)
+                )
+            )
         ):
             return True
     return False
@@ -995,6 +1132,7 @@ def _evaluate_candidate(
     for sentence_index, (sentence, sentence_start, sentence_end) in enumerate(sentences):
         for clause, _, _ in _iter_clauses(sentence, 0):
             normalized_clause = _text(clause)
+            numeric_clause = _text_cased(clause)
             outcomes = []
             for constraint in constraints:
                 outcomes.append(
@@ -1005,6 +1143,7 @@ def _evaluate_candidate(
                         aliases=aliases,
                         ambiguous_aliases=ambiguous,
                         owners=owners,
+                        numeric_clause=numeric_clause,
                     )
                 )
             if all(not reasons for reasons in outcomes):
