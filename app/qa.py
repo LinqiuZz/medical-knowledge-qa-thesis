@@ -1,3 +1,4 @@
+from collections import Counter
 import json
 import os
 import re
@@ -315,6 +316,18 @@ def call_totals(items):
 
 SUBQUESTION_REVIEW_ENV = "HEARTQA_SUBQUESTION_REVIEW"
 
+_QUALIFICATION_HARD_LIMIT_MAP = {
+    "withdrawn": "unpublished",
+    "unpublished": "unpublished",
+    "revision_mismatch": "unpublished",
+    "subject_conflict": "subject_conflict",
+    "ambiguous_subject": "subject_conflict",
+    "explicit_exclusion": "excluded",
+    "quantity_conflict": "numeric_conflict",
+    "value_conflict": "numeric_conflict",
+}
+_VALID_ROLES = frozenset({"direct", "support", "background"})
+
 
 def subquestion_review_shadow_enabled():
     """Only the exact ``shadow`` value opts into the #11 trace-only view."""
@@ -322,10 +335,47 @@ def subquestion_review_shadow_enabled():
     return os.getenv(SUBQUESTION_REVIEW_ENV) == "shadow"
 
 
-def _subquestion_shadow_record(part, index, question, evidence, cards):
-    """Project one assembled subanswer into the issue #11 plain record."""
+def _subquestion_shadow_record_with_meta(part, index, question, evidence, cards):
+    """Project one assembled subanswer into the issue #11 record plus audit metadata.
+
+    Separately records ``direct_eligible`` (qualified as direct evidence) and
+    ``legacy_cited`` (already cited by the legacy answer).  Uncited candidates
+    are never uniformly promoted to ``direct``; only explicitly qualified or
+    soft-reviewable non-background/non-support candidates enter direct scope.
+    """
     trace = part.get("trace") or {}
     filter_rows = (trace.get("filter") or {}).get("candidates") or ()
+    qualification = trace.get("qualification_shadow")
+    qual_ok = isinstance(qualification, dict) and qualification.get("status") == "ok"
+    qual_status = (
+        str(qualification.get("status"))
+        if isinstance(qualification, dict) and qualification.get("status") is not None
+        else "absent"
+    )
+
+    verdicts_by_id = {}
+    qual_eligible_ids = set()
+    qual_reviewable_ids = set()
+    if qual_ok:
+        qual_eligible_ids = {
+            str(candidate_id)
+            for candidate_id in qualification.get("eligible_ids") or ()
+            if candidate_id is not None
+        }
+        qual_reviewable_ids = {
+            str(candidate_id)
+            for candidate_id in qualification.get("reviewable_ids") or ()
+            if candidate_id is not None
+        }
+        for verdict in qualification.get("verdicts") or ():
+            if isinstance(verdict, dict) and verdict.get("candidate_id") is not None:
+                cid = str(verdict["candidate_id"])
+                verdicts_by_id[cid] = verdict
+                if verdict.get("eligible"):
+                    qual_eligible_ids.add(cid)
+                if verdict.get("reviewable") and not verdict.get("hard"):
+                    qual_reviewable_ids.add(cid)
+
     candidate_order = []
     seen = set()
 
@@ -333,6 +383,8 @@ def _subquestion_shadow_record(part, index, question, evidence, cards):
         if candidate_id is None:
             return
         candidate_id = str(candidate_id)
+        if not candidate_id.strip():
+            return
         if candidate_id not in seen:
             seen.add(candidate_id)
             candidate_order.append(candidate_id)
@@ -340,6 +392,10 @@ def _subquestion_shadow_record(part, index, question, evidence, cards):
     for row in filter_rows:
         if isinstance(row, dict):
             remember(row.get("id"))
+    if qual_ok:
+        for verdict in qualification.get("verdicts") or ():
+            if isinstance(verdict, dict):
+                remember(verdict.get("candidate_id"))
     for candidate_id in trace.get("selected_ids") or ():
         remember(candidate_id)
     for edge in trace.get("paths") or ():
@@ -371,19 +427,8 @@ def _subquestion_shadow_record(part, index, question, evidence, cards):
             support.add(row["support"])
         paths.append(row)
 
-    # #8 currently only publishes reviewable ids in its own shadow trace.
-    # Read them when present; never run qualification from here.
-    reviewable = set()
-    qualification = trace.get("qualification_shadow")
-    if isinstance(qualification, dict) and qualification.get("status") == "ok":
-        reviewable = {
-            str(candidate_id) for candidate_id in qualification.get("reviewable_ids") or ()
-        }
-        for verdict in qualification.get("verdicts") or ():
-            if isinstance(verdict, dict) and verdict.get("reviewable"):
-                reviewable.add(str(verdict.get("candidate_id")))
-
     candidates = []
+    candidate_meta = []
     for candidate_id in candidate_order:
         info = evidence.get(candidate_id) if isinstance(evidence, dict) else None
         card = cards.get(candidate_id) if isinstance(cards, dict) else None
@@ -397,21 +442,154 @@ def _subquestion_shadow_record(part, index, question, evidence, cards):
             ),
             {},
         )
-        entities = info.get("entities") or source_row.get("entities") or ()
-        candidates.append(
+        verdict = verdicts_by_id.get(candidate_id)
+        legacy_cited = candidate_id in direct
+        in_support_path = candidate_id in support
+
+        explicit_role = None
+        for source in (info, source_row, card):
+            raw_role = source.get("role")
+            if isinstance(raw_role, str) and raw_role in _VALID_ROLES:
+                explicit_role = raw_role
+                break
+        is_pure_background = (
+            explicit_role == "background"
+            or info.get("kind") == "background"
+            or source_row.get("kind") == "background"
+        )
+
+        verdict_reasons = set()
+        if isinstance(verdict, dict):
+            if verdict.get("reason") is not None:
+                verdict_reasons.add(str(verdict["reason"]))
+            for reason_code in verdict.get("seen_reasons") or ():
+                if reason_code is not None:
+                    verdict_reasons.add(str(reason_code))
+
+        qual_eligible = (
+            bool(verdict.get("eligible"))
+            if isinstance(verdict, dict)
+            else candidate_id in qual_eligible_ids
+        )
+        qual_hard = bool(verdict.get("hard")) if isinstance(verdict, dict) else False
+        qual_reviewable = (
+            bool(verdict.get("reviewable"))
+            if isinstance(verdict, dict)
+            else candidate_id in qual_reviewable_ids
+        ) and not qual_hard
+        qual_reason = (
+            str(verdict.get("reason"))
+            if isinstance(verdict, dict) and verdict.get("reason") is not None
+            else (
+                "semantic_uncertain"
+                if qual_reviewable
+                else ("supported" if qual_eligible else None)
+            )
+        )
+        qual_hard_limits = sorted(
             {
-                "id": candidate_id,
-                "revision": info.get("revision") or card.get("revision"),
-                "summary": info.get("summary") or card.get("summary") or "",
-                "entities": [str(entity) for entity in entities],
-                "role": (
-                    "direct"
-                    if candidate_id in direct
-                    else "support"
-                    if candidate_id in support
-                    else "background"
-                ),
-                "reviewable": candidate_id in reviewable,
+                _QUALIFICATION_HARD_LIMIT_MAP[r]
+                for r in verdict_reasons
+                if r in _QUALIFICATION_HARD_LIMIT_MAP
+            }
+        )
+
+        is_support_only = explicit_role == "support" or (
+            in_support_path and not legacy_cited and explicit_role != "direct"
+        )
+        direct_eligible = (
+            not is_pure_background
+            and not is_support_only
+            and not qual_hard
+            and (qual_eligible if qual_ok else legacy_cited)
+        )
+        reviewable_for_direct = (
+            qual_reviewable
+            and not is_pure_background
+            and not is_support_only
+            and not qual_hard
+        )
+        provisional_direct = (
+            reviewable_for_direct and not legacy_cited and not direct_eligible
+        )
+
+        if is_pure_background:
+            role = "background"
+        elif is_support_only:
+            role = "support"
+        elif legacy_cited or direct_eligible or reviewable_for_direct:
+            role = "direct"
+        elif in_support_path:
+            role = "support"
+        else:
+            role = "background"
+
+        revision = info.get("revision") or card.get("revision")
+        if revision is None and isinstance(verdict, dict) and verdict.get("revision"):
+            revision = verdict.get("revision")
+        published = True
+        if (
+            info.get("published") is False
+            or card.get("published") is False
+            or source_row.get("published") is False
+            or "unpublished" in qual_hard_limits
+        ):
+            published = False
+
+        entities = info.get("entities") or source_row.get("entities") or ()
+        candidate_entry = {
+            "id": candidate_id,
+            "revision": revision,
+            "summary": info.get("summary") or card.get("summary") or "",
+            "entities": [str(entity) for entity in entities],
+            "role": role,
+            "direct_eligible": direct_eligible,
+            "legacy_cited": legacy_cited,
+            "reviewable": reviewable_for_direct,
+            "published": published,
+        }
+        if qual_hard_limits:
+            candidate_entry["hard_limits"] = qual_hard_limits
+        if provisional_direct:
+            candidate_entry["provisional_direct"] = True
+        candidates.append(candidate_entry)
+
+        adapter_drop_reason = None
+        if is_pure_background:
+            adapter_drop_reason = "background_only"
+        elif is_support_only:
+            adapter_drop_reason = "support_only"
+        elif qual_hard:
+            adapter_drop_reason = qual_reason or (
+                qual_hard_limits[0] if qual_hard_limits else "qualification_hard_reject"
+            )
+        elif not legacy_cited and not direct_eligible and not reviewable_for_direct:
+            filter_reasons = source_row.get("reasons") or ()
+            if filter_reasons:
+                adapter_drop_reason = str(filter_reasons[0])
+            else:
+                adapter_drop_reason = "not_direct_eligible"
+
+        candidate_meta.append(
+            {
+                "candidate_id": candidate_id,
+                "qualification": {
+                    "status": qual_status,
+                    "eligible": qual_eligible,
+                    "reviewable": qual_reviewable,
+                    "hard": qual_hard,
+                    "reason": qual_reason,
+                    "seen_reasons": sorted(verdict_reasons),
+                },
+                "adapter": {
+                    "direct_eligible": direct_eligible,
+                    "legacy_cited": legacy_cited,
+                    "role": role,
+                    "reviewable": reviewable_for_direct,
+                    "provisional_direct": provisional_direct,
+                    "hard_limits": qual_hard_limits,
+                    "drop_reason": adapter_drop_reason,
+                },
             }
         )
 
@@ -453,7 +631,7 @@ def _subquestion_shadow_record(part, index, question, evidence, cards):
         if not reason:
             reason = str(part.get("answer") or "").strip()[:200] or None
 
-    return {
+    record = {
         "id": str(part.get("id") or index),
         "question": part.get("question") or (question if index == 1 else ""),
         "required": part.get("required", True),
@@ -469,16 +647,35 @@ def _subquestion_shadow_record(part, index, question, evidence, cards):
         "depends_on": depends_on,
         "reference_failed": bool(trace.get("reference_failed")),
     }
+    return record, candidate_meta
 
 
-def subquestion_review_shadow(q, result, *, evidence, active_ids):
+def _subquestion_shadow_record(part, index, question, evidence, cards):
+    """Project one assembled subanswer into the issue #11 plain record."""
+    record, _ = _subquestion_shadow_record_with_meta(
+        part, index, question, evidence, cards
+    )
+    return record
+
+
+def subquestion_review_shadow(
+    q,
+    result,
+    *,
+    evidence,
+    active_ids,
+    decisions=None,
+    reviewer=None,
+):
     """Build the opt-in, trace-only #11 subquestion review view.
 
-    No model call is made: every subquestion is reviewed with decision=None,
-    so a reviewable conflict is recorded as ``not_called`` rather than
-    applied.  The view reuses the assembled claims, citation cards, support
-    paths and the request's existing citation budget.  Callers only attach
-    the returned dict to ``trace``; the answer itself is never touched.
+    No model call is made by default: when both ``decisions`` and ``reviewer``
+    are None, every subquestion is reviewed with decision=None, so a reviewable
+    conflict is recorded as ``not_called`` rather than applied.  Tests may pass
+    an offline simulated ``reviewer(request)`` callback or ``decisions`` map to
+    verify that reviewable direct candidates reach the review layer even when
+    legacy claims are empty.  Callers only attach the returned dict to
+    ``trace``; the real answer itself is never touched.
     """
 
     from . import subquestion_review as review
@@ -491,22 +688,182 @@ def subquestion_review_shadow(q, result, *, evidence, active_ids):
         for card in result.get("citations") or ()
         if isinstance(card, dict) and card.get("id") is not None
     }
-    records = [
-        _subquestion_shadow_record(part, index, q.question, evidence, cards)
-        for index, part in enumerate(rows, 1)
-    ]
+    records = []
+    meta_by_sid = {}
+    pool_by_sid = {}
+    requests_by_sid = {}
+    resolved_decisions = dict(decisions or {})
+
+    for index, part in enumerate(rows, 1):
+        record, candidate_meta = _subquestion_shadow_record_with_meta(
+            part, index, q.question, evidence, cards
+        )
+        sid = record["id"]
+        records.append(record)
+        meta_by_sid[sid] = candidate_meta
+        pool_by_sid[sid] = review.explain_review_pool(record, active_ids=active_ids)
+        request = review.build_request(record, active_ids=active_ids)
+        requests_by_sid[sid] = request
+        if sid not in resolved_decisions and reviewer is not None and request is not None:
+            resolved_decisions[sid] = reviewer(request)
+
     aggregated = review.review_subquestions(
         records,
-        None,
+        resolved_decisions or None,
         enabled=True,
         active_ids=active_ids,
         citation_budget=q.limit,
     )
+
+    audit = []
+    overall_rejections = Counter()
+    for part in aggregated.get("subanswers") or ():
+        sid = str(part["id"])
+        meta_rows = meta_by_sid.get(sid) or []
+        pool_map = {row["candidate_id"]: row for row in pool_by_sid.get(sid) or ()}
+        request = requests_by_sid.get(sid)
+        sent_ids = set(request["candidate_ids"]) if request else set()
+        direct_cites = set(part.get("direct_citations") or ())
+        support_cites = set(part.get("support_citations") or ())
+        background_ids = set(part.get("background") or ())
+        part_status = part.get("status")
+        part_reason = part.get("reason")
+        issue_by_cid = {}
+        for issue in part.get("issues") or ():
+            cid = issue.get("citation")
+            if cid is not None and str(cid) not in issue_by_cid:
+                issue_by_cid[str(cid)] = str(issue.get("reason"))
+
+        part_rejections = Counter()
+        audited_candidates = []
+        for item in meta_rows:
+            cid = item["candidate_id"]
+            qual = item["qualification"]
+            adap = item["adapter"]
+            pool = pool_map.get(cid) or {
+                "in_review_pool": False,
+                "hard_limits": [],
+                "drop_reason": "not_in_record",
+            }
+            cited_direct = cid in direct_cites
+            cited_support = cid in support_cites
+            in_bg = cid in background_ids
+
+            agg_drop = None
+            if not cited_direct:
+                if cid in issue_by_cid:
+                    agg_drop = issue_by_cid[cid]
+                elif cited_support:
+                    agg_drop = "support_only"
+                elif in_bg:
+                    agg_drop = "background_only"
+                elif pool["hard_limits"]:
+                    agg_drop = pool["hard_limits"][0]
+                elif part_status != "answered":
+                    agg_drop = part_reason or "subquestion_insufficient"
+                else:
+                    agg_drop = "not_cited_in_aggregate"
+
+            elimination_stage = None
+            elimination_reason = None
+            if cited_direct:
+                final_disposition = "direct_cited"
+            elif cited_support:
+                final_disposition = "support_cited"
+            elif cid in sent_ids:
+                final_disposition = "review_pool"
+            elif adap["direct_eligible"]:
+                final_disposition = "eligible_uncited"
+                elimination_stage = "aggregate"
+                elimination_reason = agg_drop
+            else:
+                final_disposition = "eliminated"
+                if qual["hard"] and qual["reason"]:
+                    elimination_stage = "qualification"
+                    elimination_reason = qual["reason"]
+                elif pool["hard_limits"]:
+                    elimination_stage = "review_entry"
+                    elimination_reason = pool["hard_limits"][0]
+                elif adap["drop_reason"]:
+                    elimination_stage = "adapter"
+                    elimination_reason = adap["drop_reason"]
+                elif pool["drop_reason"]:
+                    elimination_stage = "review_entry"
+                    elimination_reason = pool["drop_reason"]
+                else:
+                    elimination_stage = "aggregate"
+                    elimination_reason = agg_drop
+
+            if elimination_reason is not None:
+                part_rejections[elimination_reason] += 1
+                overall_rejections[elimination_reason] += 1
+
+            audited_candidates.append(
+                {
+                    "candidate_id": cid,
+                    "qualification": qual,
+                    "adapter": adap,
+                    "review_entry": {
+                        "in_review_pool": bool(pool["in_review_pool"]),
+                        "sent_to_review": cid in sent_ids,
+                        "hard_limits": list(pool["hard_limits"]),
+                        "drop_reason": pool["drop_reason"],
+                    },
+                    "aggregate": {
+                        "cited_direct": cited_direct,
+                        "cited_support": cited_support,
+                        "background": in_bg,
+                        "subquestion_status": part_status,
+                        "subquestion_reason": part_reason,
+                        "drop_reason": agg_drop,
+                    },
+                    "final_disposition": final_disposition,
+                    "elimination_stage": elimination_stage,
+                    "elimination_reason": elimination_reason,
+                }
+            )
+
+        audit.append(
+            {
+                "subquestion_id": sid,
+                "question": part.get("question") or "",
+                "status": part_status,
+                "reason": part_reason,
+                "candidate_ids": [item["candidate_id"] for item in meta_rows],
+                "counts": {
+                    "candidate_count": len(meta_rows),
+                    "eligible_count": sum(
+                        1 for item in meta_rows if item["adapter"]["direct_eligible"]
+                    ),
+                    "legacy_cited_count": sum(
+                        1 for item in meta_rows if item["adapter"]["legacy_cited"]
+                    ),
+                    "review_pool_count": sum(
+                        1 for item in audited_candidates if item["review_entry"]["in_review_pool"]
+                    ),
+                    "sent_to_review_count": len(sent_ids),
+                    "review_calls": int((part.get("review") or {}).get("calls") or 0),
+                    "aggregate_direct_count": len(direct_cites),
+                },
+                "rejection_reasons": dict(sorted(part_rejections.items())),
+                "candidates": audited_candidates,
+            }
+        )
+
     reviewable_requests = sum(
-        1
-        for part in aggregated.get("subanswers") or ()
-        if (part.get("review") or {}).get("status") == "not_called"
+        1 for item in audit if item["counts"]["sent_to_review_count"] > 0
     )
+    summary = {
+        "candidate_count": sum(item["counts"]["candidate_count"] for item in audit),
+        "eligible_count": sum(item["counts"]["eligible_count"] for item in audit),
+        "legacy_cited_count": sum(item["counts"]["legacy_cited_count"] for item in audit),
+        "review_pool_count": sum(item["counts"]["review_pool_count"] for item in audit),
+        "sent_to_review_count": sum(
+            item["counts"]["sent_to_review_count"] for item in audit
+        ),
+        "review_calls": aggregated["extra_requests"],
+        "rejection_reasons": dict(sorted(overall_rejections.items())),
+    }
     return {
         "mode": "shadow",
         "status": "ok",
@@ -515,6 +872,8 @@ def subquestion_review_shadow(q, result, *, evidence, active_ids):
         "coverage": aggregated["coverage"],
         "extra_requests": aggregated["extra_requests"],
         "reviewable_requests": reviewable_requests,
+        "summary": summary,
+        "audit": audit,
         "terminal_signature": review.terminal_signature(aggregated),
         "projected_status": aggregated["status"],
         "actual_status": result.get("status"),

@@ -390,3 +390,414 @@ def test_safety_screen_skips_all_shadows_on_both_api_endpoints(
                 for name, counts in gateway.transport.report()["providers"].items()
             }
             assert not any(attempts.values()), attempts
+
+
+# ---------------------------------------------------------------------------
+# Issue #20 B02: adapter stage audit, empty legacy claims reaching reviewer,
+# shared passage attribution, and /api/qa vs /api/qa/stream comparison.
+# ---------------------------------------------------------------------------
+
+
+def _visible_answer(payload):
+    """Strip trace/timing so Shadow ON vs Shadow OFF user-visible outputs compare directly."""
+    visible = {
+        key: payload[key]
+        for key in ("status", "answer", "claims", "citations")
+        if key in payload
+    }
+    if "subanswers" in payload:
+        visible["subanswers"] = [
+            {
+                key: part[key]
+                for key in ("id", "question", "status", "answer", "claims", "citation_ids")
+                if key in part
+            }
+            for part in payload["subanswers"]
+        ]
+    return visible
+
+
+def test_b02_empty_legacy_claims_reaches_simulated_reviewer_with_full_stage_audit():
+    ordered_ids = [
+        "c_elig",
+        "c_rev",
+        "c_bg",
+        "c_sup",
+        "c_withdrawn",
+        "c_missing_rev",
+        "c_hard_subj",
+    ]
+    evidence = {
+        "c_elig": {"revision": "r1", "entities": ["A"], "summary": "A 抑制 B。"},
+        "c_rev": {"revision": "r1", "entities": ["A"], "summary": "A 参与调控 B 的活性。"},
+        "c_bg": {"revision": "r1", "entities": ["A"], "summary": "A 的背景简介。", "role": "background"},
+        "c_sup": {"revision": "r1", "entities": ["A", "B"], "summary": "A 连接到 B。", "role": "support"},
+        "c_withdrawn": {"revision": "old", "entities": ["A"], "summary": "旧版下架资料。"},
+        "c_missing_rev": {"entities": ["A"], "summary": "缺失版本号的候选。"},
+        "c_hard_subj": {"revision": "r1", "entities": ["B"], "summary": "B 的主语冲突段落。"},
+    }
+    verdicts = [
+        {"candidate_id": "c_elig", "revision": "r1", "eligible": True, "reason": "supported", "hard": False, "reviewable": False},
+        {"candidate_id": "c_rev", "revision": "r1", "eligible": False, "reason": "semantic_uncertain", "hard": False, "reviewable": True},
+        {"candidate_id": "c_bg", "revision": "r1", "eligible": False, "reason": "semantic_uncertain", "hard": False, "reviewable": True},
+        {"candidate_id": "c_sup", "revision": "r1", "eligible": False, "reason": "semantic_uncertain", "hard": False, "reviewable": True},
+        {"candidate_id": "c_withdrawn", "revision": "old", "eligible": False, "reason": "withdrawn", "hard": True, "reviewable": False},
+        {"candidate_id": "c_missing_rev", "revision": "", "eligible": False, "reason": "semantic_uncertain", "hard": False, "reviewable": True},
+        {"candidate_id": "c_hard_subj", "revision": "r1", "eligible": False, "reason": "subject_conflict", "hard": True, "reviewable": False},
+    ]
+    legacy_result = {
+        "status": "insufficient",
+        "answer": "未找到足够依据。",
+        "claims": [],
+        "citations": [],
+        "trace": {
+            "entities": ["A"],
+            "target_entities": ["A"],
+            "paths": [{"from": "A", "to": "B", "support": "c_sup"}],
+            "filter": {
+                "retrieved": len(ordered_ids),
+                "eligible": 0,
+                "candidates": [{"id": cid, "entities": evidence[cid]["entities"]} for cid in ordered_ids],
+            },
+            "qualification_shadow": {
+                "status": "ok",
+                "mode": "shadow",
+                "eligible_ids": ["c_elig"],
+                "reviewable_ids": ["c_rev", "c_bg", "c_sup", "c_missing_rev"],
+                "verdicts": verdicts,
+                "candidate_count": len(ordered_ids),
+            },
+        },
+    }
+    q = Question(question="A 抑制 B 吗？", decision="local", save_history=False, limit=4)
+
+    received_requests = []
+
+    def sim_reviewer(request):
+        received_requests.append(request)
+        return {"action": "select", "candidate_id": request["candidate_ids"][0]}
+
+    shadow = qa.subquestion_review_shadow(
+        q,
+        legacy_result,
+        evidence=evidence,
+        active_ids={"r1"},
+        reviewer=sim_reviewer,
+    )
+
+    # Only the genuinely reviewable direct candidate reached the simulated reviewer.
+    assert len(received_requests) == 1
+    assert received_requests[0]["candidate_ids"] == ["c_rev"]
+    assert shadow["projected_status"] == "answered"
+    assert shadow["actual_status"] == "insufficient"
+    assert shadow["subanswers"][0]["direct_citations"] == ["c_rev"]
+    # Real legacy result was never mutated.
+    assert legacy_result["status"] == "insufficient"
+    assert legacy_result["claims"] == []
+
+    # Check per-candidate stage audit on the exact same ordered snapshot.
+    audit = shadow["audit"][0]
+    assert audit["candidate_ids"] == ordered_ids
+    by_cid = {row["candidate_id"]: row for row in audit["candidates"]}
+
+    assert by_cid["c_elig"]["adapter"]["direct_eligible"] is True
+    assert by_cid["c_elig"]["adapter"]["legacy_cited"] is False
+    assert by_cid["c_elig"]["review_entry"]["in_review_pool"] is False
+
+    assert by_cid["c_rev"]["adapter"]["direct_eligible"] is False
+    assert by_cid["c_rev"]["adapter"]["legacy_cited"] is False
+    assert by_cid["c_rev"]["adapter"]["provisional_direct"] is True
+    assert by_cid["c_rev"]["review_entry"]["in_review_pool"] is True
+    assert by_cid["c_rev"]["review_entry"]["sent_to_review"] is True
+    assert by_cid["c_rev"]["aggregate"]["cited_direct"] is True
+
+    assert by_cid["c_bg"]["adapter"]["role"] == "background"
+    assert by_cid["c_bg"]["review_entry"]["in_review_pool"] is False
+    assert by_cid["c_bg"]["elimination_reason"] == "background_only"
+
+    assert by_cid["c_sup"]["adapter"]["role"] == "support"
+    assert by_cid["c_sup"]["review_entry"]["in_review_pool"] is False
+    assert by_cid["c_sup"]["aggregate"]["cited_support"] is True
+
+    assert by_cid["c_withdrawn"]["review_entry"]["in_review_pool"] is False
+    assert "unpublished" in by_cid["c_withdrawn"]["review_entry"]["hard_limits"]
+    assert by_cid["c_withdrawn"]["elimination_stage"] == "qualification"
+    assert by_cid["c_withdrawn"]["elimination_reason"] == "withdrawn"
+
+    assert by_cid["c_missing_rev"]["review_entry"]["in_review_pool"] is False
+    assert "unpublished" in by_cid["c_missing_rev"]["review_entry"]["hard_limits"]
+    assert by_cid["c_missing_rev"]["elimination_stage"] == "review_entry"
+    assert by_cid["c_missing_rev"]["elimination_reason"] == "unpublished"
+
+    assert by_cid["c_hard_subj"]["review_entry"]["in_review_pool"] is False
+    assert "subject_conflict" in by_cid["c_hard_subj"]["review_entry"]["hard_limits"]
+    assert by_cid["c_hard_subj"]["elimination_stage"] == "qualification"
+    assert by_cid["c_hard_subj"]["elimination_reason"] == "subject_conflict"
+
+    assert shadow["summary"]["candidate_count"] == 7
+    assert shadow["summary"]["eligible_count"] == 1
+    assert shadow["summary"]["legacy_cited_count"] == 0
+    assert shadow["summary"]["sent_to_review_count"] == 1
+
+    # Explicitly attempting to select background, support, withdrawn, or missing-revision fails.
+    for forbidden in ("c_bg", "c_sup", "c_withdrawn", "c_missing_rev", "c_hard_subj"):
+        attempt = qa.subquestion_review_shadow(
+            q,
+            legacy_result,
+            evidence=evidence,
+            active_ids={"r1"},
+            decisions={"1": {"action": "select", "candidate_id": forbidden}},
+        )
+        assert attempt["projected_status"] == "insufficient"
+        assert attempt["subanswers"][0]["direct_citations"] == []
+        assert attempt["subanswers"][0]["review"]["status"] == "invalid"
+
+
+def test_b02_uncited_candidates_are_not_uniformly_promoted_without_qualification():
+    evidence = {
+        "c1": {"revision": "r1", "entities": ["A"], "summary": "A 的一般背景。"},
+        "c2": {"revision": "r1", "entities": ["A"], "summary": "另一段未引用资料。"},
+    }
+    legacy_result = {
+        "status": "insufficient",
+        "answer": "未找到足够依据。",
+        "claims": [],
+        "citations": [],
+        "trace": {
+            "entities": ["A"],
+            "target_entities": ["A"],
+            "filter": {
+                "retrieved": 2,
+                "eligible": 0,
+                "candidates": [
+                    {"id": "c1", "entities": ["A"], "reasons": ["filtered_out"]},
+                    {"id": "c2", "entities": ["A"], "reasons": ["required_mismatch"]},
+                ],
+            },
+        },
+    }
+    q = Question(question="A 的指标是多少？", decision="local", save_history=False, limit=4)
+    shadow = qa.subquestion_review_shadow(
+        q, legacy_result, evidence=evidence, active_ids={"r1"}
+    )
+    assert shadow["summary"]["candidate_count"] == 2
+    assert shadow["summary"]["eligible_count"] == 0
+    assert shadow["summary"]["legacy_cited_count"] == 0
+    assert shadow["summary"]["sent_to_review_count"] == 0
+    for row in shadow["audit"][0]["candidates"]:
+        assert row["adapter"]["role"] == "background"
+        assert row["adapter"]["direct_eligible"] is False
+        assert row["adapter"]["legacy_cited"] is False
+        assert row["review_entry"]["in_review_pool"] is False
+
+
+def test_b02_shared_passage_across_two_subquestions_in_adapter_integration():
+    evidence = {
+        "p_shared": {"revision": "r1", "entities": ["A", "B"], "summary": "A 的阈值为 5。"},
+        "p_b_rev": {"revision": "r1", "entities": ["B"], "summary": "B 的阈值可能为 7。"},
+    }
+    legacy_result = {
+        "status": "partial",
+        "answer": "1. A：A 的阈值为 5。\n2. B：暂无依据。",
+        "claims": [{"text": "A 的阈值为 5。", "citations": ["p_shared"], "subquestion_id": 1}],
+        "citations": [{"id": "p_shared", "revision": "r1", "summary": "A 的阈值为 5。"}],
+        "subanswers": [
+            {
+                "id": 1,
+                "question": "A 的阈值是多少？",
+                "status": "answered",
+                "claims": [{"text": "A 的阈值为 5。", "citations": ["p_shared"]}],
+                "trace": {
+                    "entities": ["A"],
+                    "target_entities": ["A"],
+                    "filter": {"candidates": [{"id": "p_shared", "entities": ["A", "B"]}]},
+                    "qualification_shadow": {
+                        "status": "ok",
+                        "eligible_ids": ["p_shared"],
+                        "reviewable_ids": [],
+                        "verdicts": [
+                            {"candidate_id": "p_shared", "revision": "r1", "eligible": True, "reason": "supported", "hard": False, "reviewable": False}
+                        ],
+                    },
+                },
+            },
+            {
+                "id": 2,
+                "question": "B 的阈值是多少？",
+                "status": "insufficient",
+                "claims": [],
+                "trace": {
+                    "entities": ["B"],
+                    "target_entities": ["B"],
+                    "filter": {
+                        "candidates": [
+                            {"id": "p_shared", "entities": ["A", "B"]},
+                            {"id": "p_b_rev", "entities": ["B"]},
+                        ]
+                    },
+                    "qualification_shadow": {
+                        "status": "ok",
+                        "eligible_ids": [],
+                        "reviewable_ids": ["p_b_rev"],
+                        "verdicts": [
+                            {"candidate_id": "p_shared", "revision": "r1", "eligible": False, "reason": "subject_conflict", "hard": True, "reviewable": False},
+                            {"candidate_id": "p_b_rev", "revision": "r1", "eligible": False, "reason": "semantic_uncertain", "hard": False, "reviewable": True},
+                        ],
+                    },
+                },
+            },
+        ],
+        "trace": {},
+    }
+    q = Question(question="A 和 B 的阈值分别是多少？", decision="local", save_history=False, limit=4)
+
+    # Attempt to select p_shared for subquestion 2 must fail hard limit while subquestion 1 stays answered.
+    shadow = qa.subquestion_review_shadow(
+        q,
+        legacy_result,
+        evidence=evidence,
+        active_ids={"r1"},
+        decisions={"2": {"action": "select", "candidate_id": "p_shared"}},
+    )
+    assert shadow["projected_status"] == "partial"
+    assert shadow["subanswers"][0]["status"] == "answered"
+    assert shadow["subanswers"][0]["direct_citations"] == ["p_shared"]
+    assert shadow["subanswers"][1]["status"] == "insufficient"
+    assert shadow["subanswers"][1]["direct_citations"] == []
+    assert shadow["subanswers"][1]["review"]["status"] == "invalid"
+    assert shadow["subanswers"][1]["review"]["reason"] == "hard_limit"
+    assert "subject_conflict" in shadow["subanswers"][1]["review"]["hard_limits"]
+
+    s1_audit = {r["candidate_id"]: r for r in shadow["audit"][0]["candidates"]}
+    s2_audit = {r["candidate_id"]: r for r in shadow["audit"][1]["candidates"]}
+    assert s1_audit["p_shared"]["adapter"]["role"] == "direct"
+    assert s1_audit["p_shared"]["adapter"]["direct_eligible"] is True
+    assert s1_audit["p_shared"]["adapter"]["legacy_cited"] is True
+    assert s2_audit["p_shared"]["adapter"]["role"] == "background"
+    assert s2_audit["p_shared"]["adapter"]["direct_eligible"] is False
+    assert s2_audit["p_shared"]["elimination_reason"] == "subject_conflict"
+    assert s2_audit["p_b_rev"]["review_entry"]["in_review_pool"] is True
+
+
+def test_b02_dual_endpoints_compare_counts_and_preserve_user_output_and_default_off(
+    core_store, monkeypatch
+):
+    payload = {
+        "question": "P波和QRS波群是什么？",
+        "decision": "local",
+        "generator": "extract",
+        "semantic": False,
+        "rerank": False,
+        "save_history": False,
+        "candidate_limit": 4,
+    }
+    monkeypatch.setattr(gateway, "transport", gateway.Gateway(2))
+
+    # 1. Shadow OFF (default): zero extra execution on both /api/qa and /api/qa/stream.
+    shadow_calls = []
+
+    def forbid_qual(*args, **kwargs):
+        shadow_calls.append("qual")
+        raise AssertionError("qualification shadow ran when switch is off")
+
+    def forbid_review(*args, **kwargs):
+        shadow_calls.append("review")
+        raise AssertionError("review shadow ran when switch is off")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(qualification_adapter, "shadow_record", forbid_qual)
+        mp.setattr(qa, "subquestion_review_shadow", forbid_review)
+        with TestClient(create_app()) as client:
+            off_qa = client.post("/api/qa", json=payload).json()
+            off_stream = _stream_result(client.post("/api/qa/stream", json=payload))
+
+    assert shadow_calls == []
+    assert "subquestion_review" not in off_qa["trace"]
+    assert "subquestion_review" not in off_stream["trace"]
+    assert all("qualification_shadow" not in p["trace"] for p in off_qa["subanswers"])
+    assert all("qualification_shadow" not in p["trace"] for p in off_stream["subanswers"])
+    assert _visible_answer(off_qa) == _visible_answer(off_stream)
+
+    # 2. Shadow ON: deterministic local qualification verdicts over the real ordered candidates.
+    monkeypatch.setattr(gateway, "transport", gateway.Gateway(2))
+    monkeypatch.setenv("HEARTQA_EVIDENCE_QUALIFY", "shadow")
+    monkeypatch.setenv(SHADOW_ENV, "shadow")
+
+    def synthetic_qual_shadow(db, query, question_text, candidates, **kwargs):
+        target_ids = set(query.ids or ())
+        prefer_review = "QRS" in question_text
+        verdicts = []
+        eligible_ids = []
+        reviewable_ids = []
+        reason_counts = {}
+        assigned_primary = False
+        for cand in candidates:
+            cid = str(cand["id"])
+            rev = str(cand.get("revision") or "")
+            entities = [str(e) for e in (cand.get("entities") or ())]
+            matches_target = bool(entities and entities[0] in target_ids)
+            if matches_target and not assigned_primary:
+                if prefer_review:
+                    reason, eligible, hard, rev_flag = "semantic_uncertain", False, False, True
+                    reviewable_ids.append(cid)
+                else:
+                    reason, eligible, hard, rev_flag = "supported", True, False, False
+                    eligible_ids.append(cid)
+                assigned_primary = True
+            else:
+                reason, eligible, hard, rev_flag = "subject_conflict", False, True, False
+            reason_counts[reason] = reason_counts.get(reason, 0) + 1
+            verdicts.append(
+                {
+                    "candidate_id": cid,
+                    "revision": rev,
+                    "eligible": eligible,
+                    "reason": reason,
+                    "hard": hard,
+                    "reviewable": rev_flag,
+                    "detail": "",
+                }
+            )
+        return {
+            "status": "ok",
+            "mode": "shadow",
+            "mapping": "synthetic.b02",
+            "target": query.ids[0] if query.ids else "",
+            "main_reason": "supported" if eligible_ids else "semantic_uncertain",
+            "eligible_ids": eligible_ids,
+            "reviewable_ids": reviewable_ids,
+            "reason_counts": reason_counts,
+            "candidate_count": len(candidates),
+            "candidate_budget": kwargs.get("budget"),
+            "verdicts": verdicts,
+        }
+
+    monkeypatch.setattr(qualification_adapter, "shadow_record", synthetic_qual_shadow)
+
+    with TestClient(create_app()) as client:
+        on_qa = client.post("/api/qa", json=payload).json()
+        on_stream = _stream_result(client.post("/api/qa/stream", json=payload))
+
+    # User-visible outputs stay identical to Shadow OFF across both endpoints.
+    assert _visible_answer(on_qa) == _visible_answer(off_qa)
+    assert _visible_answer(on_stream) == _visible_answer(off_stream)
+
+    qa_review = on_qa["trace"]["subquestion_review"]
+    stream_review = on_stream["trace"]["subquestion_review"]
+
+    # Both endpoints report identical candidate count, eligible count, sent-to-review count, and rejection reasons.
+    assert qa_review["summary"] == stream_review["summary"]
+    assert qa_review["summary"]["candidate_count"] > 2
+    assert qa_review["summary"]["eligible_count"] == 1
+    assert qa_review["summary"]["sent_to_review_count"] == 1
+    assert qa_review["summary"]["rejection_reasons"].get("subject_conflict", 0) >= 1
+    assert qa_review["audit"] == stream_review["audit"]
+    assert qa_review["terminal_signature"] == stream_review["terminal_signature"]
+    assert qa_review["extra_requests"] == stream_review["extra_requests"] == 0
+
+    # Zero real model / network calls.
+    attempts = {
+        name: counts.get("attempts", 0)
+        for name, counts in gateway.transport.report()["providers"].items()
+    }
+    assert not any(attempts.values()), attempts

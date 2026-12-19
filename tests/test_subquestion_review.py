@@ -822,3 +822,284 @@ def test_disabled_aggregate_has_the_same_shape_including_mis_citation_count():
     reviewed_on = sr.review_subquestions([deepcopy(part)], citation_budget=4)
     assert reviewed_off["mis_citation_count"] == 0
     assert set(reviewed_off) == set(reviewed_on)
+
+
+# ---------------------------------------------------------------------------
+# Issue #20 B02: empty legacy claims -> reviewable direct candidate,
+# shared passage role/attribution, missing/duplicate IDs, wrong-direction paths
+# ---------------------------------------------------------------------------
+
+
+def test_b02_empty_claims_allows_reviewable_direct_candidate_while_blocking_non_direct_or_unpublished():
+    sub = {
+        "id": "s1",
+        "question": "A 的阈值是多少？",
+        "required": True,
+        "status": "insufficient",
+        "reason": "baseline_no_evidence",
+        "target_entities": ["A"],
+        "claims": [],
+        "candidates": [
+            candidate("bg", role="background", revision="r1", reviewable=True),
+            candidate("sup", role="support", revision="r1", reviewable=True),
+            candidate("withdrawn", role="direct", revision="old", reviewable=True),
+            candidate("missing_rev", role="direct", reviewable=True),
+            candidate("blank_rev", role="direct", revision="  ", reviewable=True),
+            candidate(
+                "direct_rev",
+                role="direct",
+                revision="r1",
+                summary="A 的阈值为 5。",
+                reviewable=True,
+            ),
+        ],
+    }
+    active = {"r1"}
+    pool = sr.explain_review_pool(sub, active_ids=active)
+    assert [row["candidate_id"] for row in pool] == [
+        "bg",
+        "sup",
+        "withdrawn",
+        "missing_rev",
+        "blank_rev",
+        "direct_rev",
+    ]
+    assert {row["candidate_id"]: row["drop_reason"] for row in pool} == {
+        "bg": "background_only",
+        "sup": "support_only",
+        "withdrawn": "unpublished",
+        "missing_rev": "unpublished",
+        "blank_rev": "unpublished",
+        "direct_rev": None,
+    }
+    request = sr.build_request(sub, active_ids=active)
+    assert request is not None
+    assert request["candidate_ids"] == ["direct_rev"]
+
+    # Simulated reviewer selects the reviewable direct candidate -> becomes verified answer.
+    selected = sr.review_subquestion(
+        sub, {"action": "select", "candidate_id": "direct_rev"}, active_ids=active
+    )
+    assert selected["status"] == "answered"
+    assert selected["direct_citations"] == ["direct_rev"]
+
+    # Simulated reviewer trying to pick background, support, withdrawn, or missing-revision fails.
+    for forbidden, expected_reason in (
+        ("bg", "out_of_bounds"),
+        ("sup", "out_of_bounds"),
+        ("withdrawn", "hard_limit"),
+        ("missing_rev", "hard_limit"),
+        ("blank_rev", "hard_limit"),
+    ):
+        rejected = sr.review_subquestion(
+            sub, {"action": "select", "candidate_id": forbidden}, active_ids=active
+        )
+        assert rejected["status"] == "insufficient"
+        assert rejected["claims"] == []
+        assert rejected["direct_citations"] == []
+        assert rejected["review"]["status"] == "invalid"
+        assert rejected["review"]["reason"] == expected_reason
+
+
+def test_b02_shared_passage_enforces_independent_roles_attribution_and_hard_limits():
+    # Passage p_shared is direct for s1 (target A), but background/support/wrong-subject for s2 (target B).
+    s1 = {
+        "id": "s1",
+        "question": "A 的阈值是多少？",
+        "target_entities": ["A"],
+        "candidates": [
+            candidate("p_shared", entities=["A", "B"], revision="r1", summary="A 的阈值为 5。")
+        ],
+        "claims": [{"text": "A 的阈值为 5。", "citations": ["p_shared"]}],
+        "status": "answered",
+    }
+    s2_bg_cited = {
+        "id": "s2",
+        "question": "B 的阈值是多少？",
+        "target_entities": ["B"],
+        "candidates": [
+            candidate(
+                "p_shared",
+                entities=["A", "B"],
+                revision="r1",
+                role="background",
+                summary="A 的阈值为 5。",
+            )
+        ],
+        "claims": [{"text": "B 的阈值为 5。", "citations": ["p_shared"]}],
+        "status": "answered",
+    }
+    res_bg = sr.aggregate([s1, s2_bg_cited], citation_budget=4, active_ids={"r1"})
+    assert res_bg["status"] == "partial"
+    assert by_id(res_bg)["s1"]["status"] == "answered"
+    assert by_id(res_bg)["s1"]["direct_citations"] == ["p_shared"]
+    assert by_id(res_bg)["s2"]["status"] == "insufficient"
+    assert by_id(res_bg)["s2"]["reason"] == "background_only"
+    assert by_id(res_bg)["s2"]["direct_citations"] == []
+
+    # Same shared passage as valid support path in s2 while s2 cites its own direct p2.
+    s2_support_ok = {
+        "id": "s2",
+        "question": "A 到 B 的通路是什么？",
+        "target_entities": ["B"],
+        "required_paths": [["A", "B"]],
+        "paths": [{"from": "A", "to": "B", "support": "p_shared"}],
+        "candidates": [
+            candidate("p2", entities=["B"], revision="r1", summary="B 的阈值为 7。"),
+            candidate(
+                "p_shared",
+                entities=["A", "B"],
+                revision="r1",
+                role="support",
+                summary="A 连接到 B。",
+            ),
+        ],
+        "claims": [{"text": "B 的阈值为 7。", "citations": ["p2"]}],
+        "status": "answered",
+    }
+    res_sup = sr.aggregate([s1, s2_support_ok], citation_budget=2, active_ids={"r1"})
+    assert res_sup["status"] == "answered"
+    assert by_id(res_sup)["s1"]["direct_citations"] == ["p_shared"]
+    assert by_id(res_sup)["s1"]["support_citations"] == []
+    assert by_id(res_sup)["s2"]["direct_citations"] == ["p2"]
+    assert by_id(res_sup)["s2"]["support_citations"] == ["p_shared"]
+
+    # Even if p_shared has role=direct in s2, its primary entity A != B -> subject_conflict hard limit.
+    # A reviewer suggestion attempting to select p_shared for s2 must NOT override the hard limit.
+    s2_hard = {
+        "id": "s2",
+        "question": "B 的阈值是多少？",
+        "target_entities": ["B"],
+        "status": "insufficient",
+        "claims": [],
+        "candidates": [
+            candidate(
+                "p_shared",
+                entities=["A", "B"],
+                revision="r1",
+                role="direct",
+                reviewable=True,
+                summary="A 的阈值为 5。",
+            ),
+            candidate(
+                "p2",
+                entities=["B"],
+                revision="r1",
+                role="direct",
+                reviewable=True,
+                summary="B 的阈值为 7。",
+            ),
+        ],
+    }
+    reviewed = sr.review_subquestions(
+        [s1, s2_hard],
+        decisions={"s2": {"action": "select", "candidate_id": "p_shared"}},
+        active_ids={"r1"},
+        citation_budget=4,
+    )
+    assert by_id(reviewed)["s1"]["status"] == "answered"
+    assert by_id(reviewed)["s2"]["status"] == "insufficient"
+    assert by_id(reviewed)["s2"]["review"]["status"] == "invalid"
+    assert by_id(reviewed)["s2"]["review"]["reason"] == "hard_limit"
+    assert "subject_conflict" in by_id(reviewed)["s2"]["review"]["hard_limits"]
+
+
+@pytest.mark.parametrize("bad_id", [None, "", "   "])
+def test_b02_missing_candidate_or_subquestion_id_is_rejected(bad_id):
+    sub_missing_cid = {
+        "id": "s1",
+        "target_entities": ["A"],
+        "candidates": [{"id": bad_id, "entities": ["A"], "summary": "A 的阈值为 5。"}],
+        "claims": [],
+    }
+    sub_omitted_cid = {
+        "id": "s1",
+        "target_entities": ["A"],
+        "candidates": [{"entities": ["A"], "summary": "A 的阈值为 5。"}],
+        "claims": [],
+    }
+    for sub in (sub_missing_cid, sub_omitted_cid):
+        for fn in (
+            lambda s=sub: sr.explain_review_pool(s),
+            lambda s=sub: sr.reviewable_candidate_ids(s),
+            lambda s=sub: sr.build_request(s),
+            lambda s=sub: sr.review_subquestion(s, None),
+            lambda s=sub: sr.aggregate([s]),
+            lambda s=sub: sr.review_subquestions([s]),
+        ):
+            with pytest.raises(ValueError, match="candidate id is required"):
+                fn()
+
+    sub_bad_sid = one_answer(sid="s1")
+    sub_bad_sid["id"] = bad_id
+    with pytest.raises(ValueError, match="subquestion id is required"):
+        sr.aggregate([sub_bad_sid])
+
+
+def test_b02_duplicate_candidate_ids_are_rejected_across_all_entry_points():
+    sub = one_answer("s1", "1")
+    sub["candidates"].append(candidate(1, summary="A 的阈值为 7。", reviewable=True))
+    for fn in (
+        lambda: sr.explain_review_pool(sub),
+        lambda: sr.reviewable_candidate_ids(sub),
+        lambda: sr.build_request(sub),
+        lambda: sr.review_subquestion(sub, {"action": "select", "candidate_id": "1"}),
+        lambda: sr.aggregate([sub]),
+        lambda: sr.review_subquestions([sub]),
+    ):
+        with pytest.raises(ValueError, match="duplicate candidate id"):
+            fn()
+
+
+def test_b02_wrong_direction_required_path_is_rejected_as_direction_conflict():
+    part = chain_sub(complete=True)
+    # Reverse middle hop B->C into C->B.
+    part["paths"] = [
+        {"from": "A", "to": "B", "support": "e1"},
+        {"from": "C", "to": "B", "support": "e2"},
+        {"from": "C", "to": "D", "support": "e3"},
+    ]
+    for item in part["candidates"]:
+        item["revision"] = "r1"
+    result = sr.aggregate([part], citation_budget=4, active_ids={"r1"})
+    state = result["subanswers"][0]
+    assert result["status"] == "insufficient"
+    assert state["status"] == "insufficient"
+    assert state["reason"] == "direction_conflict"
+    assert state["issues"][0]["hop"] == ["B", "C"]
+    assert state["issues"][0]["reversed_hop"] == ["C", "B"]
+    assert state["claims"] == []
+    assert state["support_paths"] == []
+    assert state["support_citations"] == []
+
+
+def test_b02_pr31_path_hard_limits_numeric_ranges_and_bool_budgets():
+    # Optional path support must be active and not excluded.
+    opt = multi_path_sub(required_paths=[], include_bc=False)
+    opt["candidates"][0]["revision"] = "r1"
+    opt["candidates"][1]["revision"] = "old"
+    opt["candidates"][2]["revision"] = "r1"
+    res_opt = sr.aggregate([opt], citation_budget=4, active_ids={"r1"})
+    assert res_opt["status"] == "answered"
+    assert res_opt["subanswers"][0]["support_paths"] == []
+    assert res_opt["subanswers"][0]["support_citations"] == []
+
+    # Required path support must honor explicit exclusion.
+    req = multi_path_sub(required_paths=[["A", "B"]], include_bc=False)
+    req["excluded_entities"] = ["A"]
+    res_req = sr.aggregate([req], citation_budget=4)
+    assert res_req["status"] == "insufficient"
+    assert res_req["subanswers"][0]["reason"] == "excluded"
+
+    # Range hyphen is not treated as a negative sign.
+    part = one_answer(text="A 的阈值为 5mg-7mg。")
+    part["claims"][0]["text"] = "A 的阈值为 7mg。"
+    assert sr.aggregate([part], citation_budget=4)["status"] == "answered"
+    part["claims"][0]["text"] = "A 的阈值为 -7mg。"
+    assert sr.aggregate([part], citation_budget=4)["status"] == "insufficient"
+
+    for bad_bool in (True, False):
+        with pytest.raises(ValueError, match="citation_budget"):
+            sr.aggregate([one_answer()], citation_budget=bad_bool)
+        with pytest.raises(ValueError, match="max_options"):
+            sr.reviewable_candidate_ids(one_answer(), max_options=bad_bool)
