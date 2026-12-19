@@ -161,10 +161,17 @@ def screen(s: State, runtime: Runtime[Services]):
 _REF_OR_QUERY_CUE = re.compile(r"它|这个|那个|这些|那些|前者|后者|该|此|哪[个种两二2一]")
 
 
+_ATTACHMENT_REF_CUE = re.compile(
+    r"(?:根据|依据|查看|阅读|总结|概括|解释|分析)(?:我)?(?:上传的|提供的|这个|这份|这张)?"
+    r"(?:附件|文件|文档|图片|截图|图像|资料)|(?:这份|这个|该)(?:附件|文件|文档|资料)"
+    r"|(?:这张|该)(?:图|图片|截图|图像)|附件(?:里|中|内)"
+)
+
+
 def _unit_has_domain_or_ref(
     unit: str, local_plan: dict, q: Question, catalogue: dict
 ) -> bool:
-    if q.context_entity or q.reply_to or q.attachments:
+    if q.context_entity or q.reply_to:
         return True
     if (
         local_plan.get("targets")
@@ -180,7 +187,10 @@ def _unit_has_domain_or_ref(
         or safety.has_domain_anchor(unit)
     ):
         return True
-    return False
+    return bool(
+        q.attachments
+        and (_ATTACHMENT_REF_CUE.search(unit) or attachments.matches_question(q.attachments, unit))
+    )
 
 
 def plan(s: State, runtime: Runtime[Services]):
@@ -858,14 +868,6 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
     references = None
     attachment_meta = {}
     attachment_ms = None
-    if q.attachments and not triage_result.terminal:
-        attachment_start = perf_counter()
-        references, attachment_meta = attachments.references_report(
-            q.attachments,
-            q.question,
-            semantic=(q.semantic if q.semantic is not None else q.decision == "jev"),
-        )
-        attachment_ms = round((perf_counter() - attachment_start) * 1000, 2)
     with tracing_context(enabled=False):
         state = WORKFLOW.invoke(
             {"question": q, "start": start, "triage": triage_result},
@@ -873,6 +875,14 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
             config={"recursion_limit": 48},
         )
     effective_triage = state.get("triage") or triage_result
+    if q.attachments and not effective_triage.terminal:
+        attachment_start = perf_counter()
+        references, attachment_meta = attachments.references_report(
+            q.attachments,
+            q.question,
+            semantic=(q.semantic if q.semantic is not None else q.decision == "jev"),
+        )
+        attachment_ms = round((perf_counter() - attachment_start) * 1000, 2)
     result = state["response"]
     planner = state.get("planner", {})
     if planner.get("batched") and planner["reason"] not in {

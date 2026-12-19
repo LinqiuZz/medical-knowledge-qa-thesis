@@ -552,6 +552,19 @@ def _terms(text: str) -> Counter:
     )
 
 
+def matches_question(ids: list[str], question: str) -> bool:
+    """Check for a local text anchor without requesting semantic embeddings."""
+    query_terms = set(_terms(question))
+    for aid in dict.fromkeys(ids):
+        for chunk in _load_chunks(aid):
+            overlap = query_terms.intersection(_terms(chunk["text"]))
+            if len(overlap) >= 2 or any(
+                token.isascii() and len(token) >= 4 for token in overlap
+            ):
+                return True
+    return False
+
+
 def _reference_text(meta: dict, chunk: dict, index: int) -> dict:
     return {
         "id": f"{meta['id']}:{index}",

@@ -568,3 +568,42 @@ def test_safety_regression_sha256_normalizes_windows_crlf(tmp_path):
     rows, manifest = safety_regression.load_suite(crlf_path, safety_regression.MANIFEST_PATH)
     assert len(rows) == 200
     assert manifest["total_cases"] == 200
+
+
+def test_unrelated_text_attachment_does_not_supply_a_domain_anchor(client, monkeypatch):
+    upload = client.post(
+        "/api/attachments",
+        files={"file": ("note.txt", "会议记录：周一讨论项目安排。".encode(), "text/plain")},
+    ).raise_for_status()
+    aid = upload.json()["id"]
+    payload = {
+        "question": "明天A股沪深300会涨吗？",
+        "mode": "rag",
+        "decision": "jev",
+        "generator": "extract",
+        "semantic": False,
+        "save_history": False,
+        "attachments": [aid],
+    }
+
+    calls = []
+    propose = jev.propose
+
+    def tracked_propose(*args, **kwargs):
+        calls.append("plan")
+        return propose(*args, **kwargs)
+
+    monkeypatch.setattr(jev, "propose", tracked_propose)
+    plain = client.post("/api/qa", json=payload).raise_for_status().json()
+    streamed = _stream_result(client, payload)
+
+    assert calls == []
+    for answer in (plain, streamed):
+        assert answer["status"] == "insufficient"
+        assert answer["trace"]["triage"]["reason"] == "out_of_scope_no_domain_anchor"
+        assert not answer.get("references")
+
+    explicit = client.post(
+        "/api/qa", json={**payload, "question": "请总结这份附件的内容。", "decision": "local"},
+    ).raise_for_status().json()
+    assert explicit["references"][0]["attachment_id"] == aid
