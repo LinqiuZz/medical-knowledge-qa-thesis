@@ -5,6 +5,7 @@ import os
 import threading
 import time
 from collections import Counter, OrderedDict
+from concurrent.futures import CancelledError
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -20,6 +21,15 @@ class Policy:
     timeout: float
     connect: float
     retries: int = 0
+
+
+stage_cancel = ContextVar("subquestion_stage_cancel", default=None)
+
+
+def check_stage():
+    signal = stage_cancel.get()
+    if signal is not None and signal.is_set():
+        raise CancelledError("subquestion stage cancelled")
 
 
 POLICIES = {
@@ -124,14 +134,17 @@ class Gateway:
 
     @contextmanager
     def attempt(self, provider, *, retry=False, before_send=None):
+        check_stage()
         counts = self.stats[provider]
         if not self.slots.acquire(timeout=1):
             with self.lock:
                 counts["busy"] += 1
             raise httpx.PoolTimeout("Model gateway busy")
         try:
+            check_stage()
             if before_send is not None:
                 before_send()
+                check_stage()
             scope = budget.get()
             if scope and not scope.authenticated:
                 delay = scope.guests.take(scope.ip)
