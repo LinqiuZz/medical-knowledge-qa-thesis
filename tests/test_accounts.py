@@ -254,6 +254,8 @@ def test_followup_ambiguity_and_order(client):
     assert client.get("/api/history", headers=who).json()["total"] == 1
     for text, kw, key in [
         ("前者反映什么？", {}, "PW"),
+        ("前一项反映什么？", {}, "PW"),
+        ("后一个反映什么？", {}, "QRS"),
         ("后者反映什么？", {}, "QRS"),
         ("它反映什么？", {"context_entity": "QRS"}, "QRS"),
     ]:
@@ -339,6 +341,7 @@ def test_followup_parent_removed_during_retrieval(client, monkeypatch):
     ("question", "expected"),
     [
         ("后者反映什么？前者反映什么？", ["QRS", "PW"]),
+        ("后一项反映什么？前一项反映什么？", ["QRS", "PW"]),
         ("前者反映什么？后者反映什么？", ["PW", "QRS"]),
     ],
 )

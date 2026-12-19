@@ -26,7 +26,7 @@ from . import (
     semantic,
     store,
 )
-from .compound import RELATION, context_for, needs_previous, split_question
+from .compound import RELATION, context_for, needs_previous, ordinal_positions, split_question
 from .decision import boundary
 from .graph import GraphUnavailable
 from .models import Question
@@ -168,14 +168,19 @@ def plan(s: State, runtime: Runtime[Services]):
         }
     plans, planner = jev.propose(q, units, catalogue, experiment.get())
     audit = {}
+    mode = os.getenv("HEARTQA_JEV_PLANNING")
     if runtime.context.offline_plan is not None:
         plans = runtime.context.offline_plan(q, units, plans, catalogue, ambiguous_units)
-    elif (os.getenv("HEARTQA_JEV_PLANNING") == "shadow"
-          and q.decision == "jev" and experiment.get() is None):
-        from .semantic_planning import review
+    elif mode in {"shadow", "guarded"} and q.decision == "jev" and experiment.get() is None:
+        from .semantic_planning import eligible, guarded_plans, review
 
-        _, log = review(q, units, plans, catalogue, ambiguous_units)
-        audit = {k: log[k] for k in ("version", "status", "reason", "calls", "elapsed_ms")}
+        if mode == "shadow" or eligible(q, units, plans, planner, ambiguous_units):
+            candidate, log = review(q, units, plans, catalogue, ambiguous_units)
+            audit = {k: log[k] for k in ("version", "status", "reason", "calls", "elapsed_ms")}
+            if mode == "guarded":
+                plans = guarded_plans(plans, candidate, audit)
+                if audit["applied"]:
+                    planner = {"provider": "jev", "reason": "validated_roles"}
     contract_shadow = None
     if os.getenv("HEARTQA_PLAN_CONTRACT") == "shadow":
         from . import plan_adapter
@@ -206,13 +211,14 @@ def _prepare_unit(q, units, catalogue, plans, planner, ambiguous_units, index, p
     explicit, context, ambiguous = context_for(
         text, previous, q.context_entity, catalogue
     )
+    positions = ordinal_positions(text) if q._prior_pair else set()
     prior_ordinal = (
         q._prior_pair
-        and ("前者" in text) != ("后者" in text)
+        and len(positions) == 1
         and len(previous) != 2
     )
     if prior_ordinal:
-        context = q._prior_pair[0 if "前者" in text else 1]
+        context = q._prior_pair[next(iter(positions))]
         ambiguous = False
     elif not index and not explicit:
         context = q.context_entity
@@ -247,6 +253,19 @@ def _prepare_unit(q, units, catalogue, plans, planner, ambiguous_units, index, p
             chain_leading = True
     if index and parts and not (prior_ordinal or chain_leading or role_plan["named_term"]):
         history = parts[: role_plan.get("antecedent", index) + 1]
+        # Consecutive ordinal questions are siblings. Follow the previous
+        # pointer's verified dependency, never an unrelated earlier pair.
+        if "antecedent" not in role_plan and len(ordinal_positions(text)) == 1:
+            last = history[-1]
+            origin = last["trace"].get("depends_on")
+            if (
+                last["status"] == "answered"
+                and len(ordinal_positions(last["question"])) == 1
+                and isinstance(origin, int) and 0 < origin < len(history)
+                and history[origin - 1]["trace"].get("intent") == "comparison"
+                and len(history[origin - 1]["trace"]["entities"]) == 2
+            ):
+                history = history[:origin]
         entity_roles.follow(role_plan, history, catalogue, evidence)
         if role_plan.get("reference"):
             context = role_plan["reference"]
@@ -295,7 +314,13 @@ def _prepare_unit(q, units, catalogue, plans, planner, ambiguous_units, index, p
         or role_plan.get("missing_context")
         or role_plan.get("ambiguous")
     ):
-        raise UnboundReference()
+        if not role_plan.get("_guarded"):
+            raise UnboundReference()
+        # Never substitute another unit when the selected antecedent lacks proof.
+        role_plan.update(missing_context=True, targets=[], context_sources=[])
+        for key in ("reference", "depends_on"):
+            role_plan.pop(key, None)
+        context = None
     if not chain.plan(role_plan["query"]) and not role_plan.get("_e2"):
         entity_roles.inferred_target(role_plan, evidence)
     sources = role_plan.get("context_sources", [])
