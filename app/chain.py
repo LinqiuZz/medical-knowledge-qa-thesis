@@ -2,6 +2,7 @@
 
 import os
 import re
+import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -190,9 +191,18 @@ _COUNT_VALUES = {
     "十": 10,
 }
 _MAX_EXPLICIT = 10
+_EXPLICIT_COUNT_RE = (
+    r"(?:(?:[+\-－−–—]|负)\s*\d+(?:\.\d+)?|"
+    r"\d+(?:\.\d+)?|"
+    r"(?:[+\-－−–—]|负)\s*[零〇一两二三四五六七八九十百千万亿壹贰叁肆伍陆柒捌玖拾佰仟]+(?:点[零〇一二三四五六七八九]+)?|"
+    r"[零〇一两二三四五六七八九十百千万亿壹贰叁肆伍陆柒捌玖拾佰仟]+(?:点[零〇一二三四五六七八九]+)?|"
+    r"半)"
+)
 _EXPLICIT_RE = re.compile(
     r"(?:向上|往上|上溯|上推|上查|上数|上移|回溯)"
-    r"(?:查|追溯|找|推|数)?\s*([一两二三四五六七八九十]|\d{1,2})\s*(?:级|层|阶)"
+    r"(?:查|追溯|找|推|数)?\s*"
+    rf"({_EXPLICIT_COUNT_RE})\s*"
+    r"(?:级|层|阶)(?:半)?"
 )
 _CONNECTOR_RE = re.compile(
     r"^(?:[\s，,。；;：:、！!?？()（）\[\]【】]|"
@@ -209,7 +219,7 @@ _TRAILING_ANCHOR_RE = re.compile(
 
 TARGET_RE = re.compile(
     r"方式|检查|阶段|时相|读数|器官|分支|组织|间期|方法|上位表型|父类|父级|上一级|上一层|"
-    r"[一两二三四五六七八九十\d][层级]|所在|对应|涉及|所指|所属|波形|波群|波之间的|波之间|"
+    r"[一两二三四五六七八九十\d]\s*[层级阶]|所在|对应|涉及|所指|所属|波形|波群|波之间的|波之间|"
     r"波峰|心腔|结构|类别|大类|类型|贴片|传感器|电极片|起搏点|心律问题|配合|部位|位置|"
     r"在哪里|在哪个|测量的|校正前|动脉|血管|瓣膜|设备|指标|物质|成分|参数|静息阶段|心室|"
     r"蛋白|气体"
@@ -319,8 +329,10 @@ def _cue_branches(pattern):
 
 
 def _parse_count(match):
-    raw = match.group(1)
-    if raw.isdigit():
+    if match.group(0).endswith("半"):
+        return None
+    raw = unicodedata.normalize("NFKC", match.group(1)).strip()
+    if re.fullmatch(r"[0-9]+", raw):
         return int(raw)
     return _COUNT_VALUES.get(raw)
 
@@ -331,6 +343,15 @@ def _catalogue_mentions(question, catalogue):
     from .terms import spans as mention_spans
 
     return tuple((a, b) for a, b, _ids in mention_spans(question, catalogue))
+
+
+def _inside_mention(candidate, mentions):
+    return any(
+        a <= candidate.start
+        and candidate.end <= b
+        and (candidate.start, candidate.end) != (a, b)
+        for a, b in mentions
+    )
 
 
 def _splits_mention(candidate, mentions):
@@ -539,11 +560,20 @@ def _resolve_candidates(items, question, mentions):
             components.append([candidate.start, candidate.end, [candidate]])
     selected = []
     for _, _, group in components:
-        if len(group) == 1:
-            selected.append(group[0])
+        remaining = [
+            candidate
+            for candidate in group
+            if not _inside_mention(candidate, mentions)
+        ]
+        if not remaining:
             continue
+        viable = [
+            candidate
+            for candidate in remaining
+            if not _splits_mention(candidate, mentions)
+        ] or remaining
         by_span = {}
-        for candidate in group:
+        for candidate in viable:
             key = (candidate.start, candidate.end)
             previous = by_span.get(key)
             signature = (
@@ -554,11 +584,9 @@ def _resolve_candidates(items, question, mentions):
             if previous is not None and previous != signature:
                 return [], REASON_RELATION_CONFLICT
             by_span[key] = signature
-        viable = [
-            candidate
-            for candidate in group
-            if not _splits_mention(candidate, mentions)
-        ] or group
+        if len(viable) == 1:
+            selected.append(viable[0])
+            continue
 
         def score(candidate):
             return (

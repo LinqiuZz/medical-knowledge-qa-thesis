@@ -233,6 +233,207 @@ def test_leading_relation_and_unparseable_reasons():
     assert out_of_range.reason in chain.CLARIFY_MESSAGES
 
 
+@pytest.mark.parametrize(
+    "question, expected_hops",
+    [
+        ("心房颤动向上查1级上位表型是什么？", 1),
+        ("心房颤动向上查一级上位表型是什么？", 1),
+        ("心房颤动向上查两级上位表型是什么？", 2),
+        ("心房颤动向上查 2 级是什么？", 2),
+        ("心房颤动向上查两阶是什么？", 2),
+        ("心房颤动向上查10级上位表型是什么？", 10),
+        ("心房颤动向上查十级上位表型是什么？", 10),
+        ("心房颤动的上一级表型是什么？", 1),
+    ],
+)
+def test_explicit_count_valid_boundaries(question, expected_hops):
+    catalogue = {
+        "AF": {"aliases": ["心房颤动"], "name": "心房颤动", "kind": "心律术语"}
+    }
+    parsed = chain.inspect_plan(question, catalogue=catalogue)
+    assert parsed.reason is None
+    assert parsed.hop_count == expected_hops
+    assert parsed.predicates == (UP,) * expected_hops
+    assert parsed.anchor == "心房颤动"
+
+    q = SimpleNamespace(
+        question=question,
+        context_entity=None,
+        _plan={"linked": False, "mentions": [], "targets": [], "reference": None},
+    )
+    query = planning.parse(q, catalogue, {}, catalogue)
+    assert isinstance(query, planning.QueryPlan)
+    assert query.ids == ["AF"]
+    assert query.path is not None
+    assert query.path.hop_count == expected_hops
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "心房颤动向上查上一级表型是什么？",
+        "心房颤动向上查父级表型是什么？",
+    ],
+)
+def test_non_numeric_upward_cues_are_not_rejected_as_out_of_range(question):
+    catalogue = {
+        "AF": {"aliases": ["心房颤动"], "name": "心房颤动", "kind": "心律术语"}
+    }
+    parsed = chain.inspect_plan(question, catalogue=catalogue)
+    assert parsed.reason is None
+    assert parsed.hop_count == 1
+    assert parsed.predicates == (UP,)
+
+    q = SimpleNamespace(
+        question=question,
+        context_entity=None,
+        _plan={"linked": False, "mentions": [], "targets": [], "reference": None},
+    )
+    query = planning.parse(q, catalogue, {}, catalogue)
+    assert isinstance(query, planning.QueryPlan)
+    assert query.ids == ["AF"]
+    assert query.path is not None
+    assert query.path.hop_count == 1
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "心房颤动向上查11级上位表型是什么？",
+        "心房颤动向上查十一级上位表型是什么？",
+        "心房颤动向上查100级上位表型是什么？",
+        "心房颤动向上查二十级上位表型是什么？",
+        "心房颤动向上查一百级上位表型是什么？",
+        "心房颤动向上查零级上位表型是什么？",
+        "心房颤动向上查〇级上位表型是什么？",
+        "心房颤动向上查0级上位表型是什么？",
+        "心房颤动向上查00级上位表型是什么？",
+        "心房颤动向上查-1级上位表型是什么？",
+        "心房颤动向上查－1级上位表型是什么？",
+        "心房颤动向上查负一级上位表型是什么？",
+        "心房颤动向上查负1级上位表型是什么？",
+        "心房颤动向上查+1级上位表型是什么？",
+        "心房颤动向上查1.5级上位表型是什么？",
+        "心房颤动向上查半级上位表型是什么？",
+        "心房颤动向上查两级半上位表型是什么？",
+        "心房颤动向上查十一级是什么？",
+        "心房颤动向上查100级是什么？",
+        "心房颤动向上查零级是什么？",
+        "心房颤动向上查-1级是什么？",
+    ],
+)
+def test_explicit_count_out_of_range_never_falls_back_to_single_hop(question):
+    catalogue = {
+        "AF": {"aliases": ["心房颤动"], "name": "心房颤动", "kind": "心律术语"}
+    }
+    parsed = chain.inspect_plan(question, catalogue=catalogue)
+    assert parsed.reason == chain.REASON_EXPLICIT_RANGE
+    assert parsed.steps == ()
+    assert chain.plan(question, catalogue=catalogue) is None
+
+    q = SimpleNamespace(
+        question=question,
+        context_entity=None,
+        _plan={"linked": False, "mentions": [], "targets": [], "reference": None},
+    )
+    gap = planning.parse(q, catalogue, {}, catalogue)
+    assert isinstance(gap, planning.Gap)
+    assert gap.status == "clarify"
+    assert gap.reason == chain.CLARIFY_MESSAGES[chain.REASON_EXPLICIT_RANGE]
+
+
+@pytest.mark.parametrize(
+    "entity_id, entity_name, question, expected_predicates, expected_span_text",
+    [
+        ("A", "甲起点", "甲起点所属类别是什么？", ("属于",), "所属类别"),
+        ("B", "起点甲", "起点甲所属类别是什么？", ("属于",), "所属类别"),
+        ("C", "甲终点", "甲终点所属类别是什么？", ("属于",), "所属类别"),
+        ("D", "甲起点波群", "甲起点波群所属类别是什么？", ("属于",), "所属类别"),
+        (
+            "A",
+            "甲起点",
+            "甲起点向上查两级上位表型是什么？",
+            (UP, UP),
+            "向上查两级上位表型",
+        ),
+        (
+            "A",
+            "甲起点",
+            "甲起点起点所在波群是什么？",
+            ("起点位于",),
+            "起点所在波群",
+        ),
+    ],
+)
+def test_entity_catalogue_protects_single_and_all_splitting_candidates(
+    entity_id, entity_name, question, expected_predicates, expected_span_text
+):
+    catalogue = {
+        entity_id: {"aliases": [entity_name], "name": entity_name, "kind": "波形"}
+    }
+    parsed = chain.inspect_plan(question, catalogue=catalogue)
+    assert parsed.reason is None
+    assert parsed.anchor == entity_name
+    assert parsed.anchor_span == (0, len(entity_name))
+    assert parsed.predicates == expected_predicates
+    assert parsed.hop_count == len(expected_predicates)
+    assert len(parsed.spans) == 1
+    start, end = parsed.spans[0]
+    assert question[start:end] == expected_span_text
+
+    q = SimpleNamespace(
+        question=question,
+        context_entity=None,
+        _plan={"linked": False, "mentions": [], "targets": [], "reference": None},
+    )
+    query = planning.parse(q, catalogue, {}, catalogue)
+    assert isinstance(query, planning.QueryPlan)
+    assert query.ids == [entity_id]
+    assert query.path is not None
+    assert query.path.anchor == entity_name
+    assert query.path.predicates == expected_predicates
+    assert query.path.hop_count == len(expected_predicates)
+
+
+def test_entity_with_relation_word_definition_question_is_not_chain():
+    catalogue = {
+        "A": {"aliases": ["甲起点"], "name": "甲起点", "kind": "波形"}
+    }
+    question = "甲起点是什么？"
+    parsed = chain.inspect_plan(question, catalogue=catalogue)
+    assert parsed.reason == chain.REASON_NO_CUE
+    assert parsed.steps == ()
+
+    q = SimpleNamespace(
+        question=question,
+        context_entity=None,
+        _plan={"linked": False, "mentions": [], "targets": [], "reference": None},
+    )
+    query = planning.parse(q, catalogue, {}, catalogue)
+    assert isinstance(query, planning.QueryPlan)
+    assert query.ids == ["A"]
+    assert query.path is None
+
+
+def test_straddling_relation_cue_without_alternative_is_preserved():
+    catalogue = {
+        "VALVE": {"aliases": ["主动脉瓣"], "name": "主动脉瓣", "kind": "结构"},
+        "REGURG": {
+            "aliases": ["主动脉瓣反流"],
+            "name": "主动脉瓣反流",
+            "kind": "表型",
+        },
+    }
+    question = "主动脉瓣反流发生的阶段是什么？"
+    parsed = chain.inspect_plan(question, catalogue=catalogue)
+    assert parsed.reason is None
+    assert parsed.predicates == ("反流时相",)
+    assert parsed.hop_count == 1
+    assert parsed.spans == ((4, 11),)
+    assert question[4:11] == "反流发生的阶段"
+    assert parsed.anchor == "主动脉瓣"
+
+
 def test_conflicts_require_clarification(monkeypatch):
     conflict = chain.inspect_plan("心房颤动向上查两级直接上位表型是什么")
     assert conflict.reason == chain.REASON_EXPLICIT_CONFLICT
