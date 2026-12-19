@@ -32,9 +32,9 @@ def _prepare(q, actor):
     return dialogue.resolve(actor, q)
 
 
-def _trace_metadata(request):
+def _trace_metadata(request, actor):
     benchmark = request.headers.get("x-heartqa-benchmark", "").strip()
-    if not benchmark:
+    if not benchmark or actor is None or actor.role != "admin":
         return {"source": "online"}
     if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", benchmark):
         raise HTTPException(400, "评测标识格式不正确")
@@ -100,7 +100,7 @@ def _events(q, graph, actor, choices, trace_metadata=None):
 def qa(q: Question, request: Request, actor: auth.OptionalActor):
     """默认 auto + jev。设置 decision=local、semantic=false、generator=extract 使用本地问答。"""
     q, choices = _prepare(q, actor)
-    trace_metadata = _trace_metadata(request)
+    trace_metadata = _trace_metadata(request, actor)
     for event in _events(q, request.app.state.graph, actor, choices, trace_metadata):
         if event["type"] == "result":
             return event["data"]
@@ -111,7 +111,7 @@ def qa(q: Question, request: Request, actor: auth.OptionalActor):
 def stream(q: Question, request: Request, actor: auth.OptionalActor):
     """POST SSE. Only the terminal result is authoritative and saved."""
     q, choices = _prepare(q, actor)
-    trace_metadata = _trace_metadata(request)
+    trace_metadata = _trace_metadata(request, actor)
 
     def encode(event):
         return "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
@@ -166,7 +166,7 @@ def compare(
     with store.database() as db:
         before = store.active_ids(db)
     recall = Recall(request.app.state.graph)
-    trace_metadata = _trace_metadata(request)
+    trace_metadata = _trace_metadata(request, actor)
     result = {}
     with model_budget.answer_ledger(q) as ledger:
         identity = (
