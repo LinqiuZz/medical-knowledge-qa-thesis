@@ -18,6 +18,7 @@ def test_sanitized_env_strips_secrets_and_overrides():
         "HEARTQA_MODEL_LEDGER": "1",
         "LANGFUSE_SECRET_KEY": "lf-secret",
         "PYTHONPATH": "E:/dev",
+        "PYTHONIOENCODING": "cp1252",
         "SYSTEMROOT": "C:/Windows",
     }
     cleaned = ra.sanitized_env({"ECG_DB": "tmp.sqlite3"}, base=raw)
@@ -25,6 +26,7 @@ def test_sanitized_env_strips_secrets_and_overrides():
     assert cleaned["SYSTEMROOT"] == "C:/Windows"
     assert cleaned["ECG_DB"] == "tmp.sqlite3"
     assert cleaned["PYTHONUTF8"] == "1"
+    assert cleaned["PYTHONIOENCODING"] == "utf-8"
     for blocked in ("JEV_API_KEY", "WEMM_API_KEY", "NEO4J_PASSWORD", "HEARTQA_MODEL_LEDGER", "LANGFUSE_SECRET_KEY", "PYTHONPATH"):
         assert blocked not in cleaned
 

@@ -75,6 +75,7 @@ def sanitized_env(extra: dict[str, str] | None = None, base: dict[str, str] | No
     source = os.environ if base is None else base
     cleaned = {k: v for k, v in source.items() if not SENSITIVE_NAME_RE.search(k)}
     cleaned["PYTHONUTF8"] = "1"
+    cleaned["PYTHONIOENCODING"] = "utf-8"
     cleaned["PYTHONDONTWRITEBYTECODE"] = "1"
     if extra:
         cleaned.update(extra)
@@ -439,7 +440,7 @@ def verify_live_offline(
         cwd=str(workdir),
         env=env,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=True,
     )
     results["checks"]["init_db"] = {
@@ -468,7 +469,7 @@ def verify_live_offline(
         env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        text=True,
+        encoding="utf-8",
     )
     try:
         health = _wait_health(base_url, timeout_s=60.0)
@@ -934,7 +935,7 @@ def verify_live_offline(
         cwd=str(workdir),
         env=env,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=True,
     )
     backup_file = Path(bak_proc.stdout.strip().splitlines()[-1].strip())
@@ -944,7 +945,7 @@ def verify_live_offline(
         cwd=str(workdir),
         env=env,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=True,
     )
     with sqlite3.connect(restored_db) as conn:
