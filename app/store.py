@@ -39,7 +39,11 @@ CREATE VIRTUAL TABLE IF NOT EXISTS lex USING fts5(pid UNINDEXED, content);
 CREATE TABLE IF NOT EXISTS account(
  name TEXT PRIMARY KEY, salt BLOB NOT NULL, digest BLOB NOT NULL,
  role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user','admin')),
- nickname TEXT NOT NULL DEFAULT '', created_at INTEGER);
+ nickname TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', created_at INTEGER);
+CREATE TABLE IF NOT EXISTS email_code(
+ email TEXT NOT NULL, purpose TEXT NOT NULL CHECK(purpose IN ('register','reset')),
+ code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, sent_at INTEGER NOT NULL,
+ used INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(email, purpose));
 CREATE TABLE IF NOT EXISTS qa_history(
  id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL REFERENCES account(name),
  question TEXT NOT NULL, mode TEXT NOT NULL, created_at INTEGER NOT NULL, responses TEXT NOT NULL);
@@ -265,6 +269,11 @@ def init():
             )
         if "created_at" not in columns:
             db.execute("ALTER TABLE account ADD COLUMN created_at INTEGER")
+        if "email" not in columns:
+            db.execute("ALTER TABLE account ADD COLUMN email TEXT NOT NULL DEFAULT ''")
+        db.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS account_email_unique ON account(lower(email)) WHERE email <> ''"
+        )
         files = ["knowledge.json"]
         profile = os.getenv("ECG_SEED_PROFILE") or "textbooks"
         if profile != "core":

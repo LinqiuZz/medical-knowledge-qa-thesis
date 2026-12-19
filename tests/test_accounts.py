@@ -376,3 +376,99 @@ def test_english_alias_phrase_preserves_order_and_escapes_fts():
         assert store.lexical(db, "问", 16, ['mitral "valve"']) == ["a"]
         assert store.lexical(db, "问", 16, ["valve mitral"]) == []
         assert len(store.lexical(db, "mitral valve", 16)) == 3
+
+
+def test_email_verification_register_login_and_reset(client):
+    email = "learner@heartqa.edu.cn"
+    password = uuid.uuid4().hex
+    # Email supplied without code must be rejected
+    assert (
+        client.post(
+            "/api/auth/register",
+            json={"username": "邮箱用户", "password": password, "email": email},
+        ).status_code
+        == 400
+    )
+    # Request code in local mode
+    sent = client.post(
+        "/api/auth/email-code", json={"email": email, "purpose": "register"}
+    )
+    assert sent.status_code == 200
+    code = sent.json()["preview_code"]
+    assert len(code) == 6 and code.isdigit()
+    # Immediate resend hits 60s per-email cooldown
+    assert (
+        client.post(
+            "/api/auth/email-code", json={"email": email, "purpose": "register"}
+        ).status_code
+        == 429
+    )
+    # Wrong code fails
+    assert (
+        client.post(
+            "/api/auth/register",
+            json={
+                "username": "邮箱用户",
+                "password": password,
+                "email": email,
+                "email_code": "000000" if code != "000000" else "999999",
+            },
+        ).status_code
+        == 400
+    )
+    # Valid code registers and binds email
+    reg = client.post(
+        "/api/auth/register",
+        json={
+            "username": "邮箱用户",
+            "password": password,
+            "email": email,
+            "email_code": code,
+        },
+    )
+    assert reg.status_code == 201
+    assert reg.json()["account"]["email"] == email
+    # Duplicate email request rejected
+    assert (
+        client.post(
+            "/api/auth/email-code", json={"email": email, "purpose": "register"}
+        ).status_code
+        == 409
+    )
+    # Login via bound email works
+    logged = client.post(
+        "/api/auth/login", json={"username": email, "password": password}
+    )
+    assert logged.status_code == 200
+    token = logged.json()["access_token"]
+    # Password reset via email code invalidates old session
+    reset_req = client.post(
+        "/api/auth/email-code", json={"email": email, "purpose": "reset"}
+    )
+    assert reset_req.status_code == 200
+    reset_code = reset_req.json()["preview_code"]
+    new_pwd = uuid.uuid4().hex
+    assert (
+        client.post(
+            "/api/auth/reset-password",
+            json={"email": email, "email_code": reset_code, "new_password": new_pwd},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get("/api/history", headers={"Authorization": "Bearer " + token}).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/api/auth/login", json={"username": email, "password": new_pwd}
+        ).status_code
+        == 200
+    )
+    # Non-existent email on reset still returns 200 without leaking preview_code
+    ghost = client.post(
+        "/api/auth/email-code",
+        json={"email": "nobody@heartqa.edu.cn", "purpose": "reset"},
+    )
+    assert ghost.status_code == 200
+    assert "preview_code" not in ghost.json()
