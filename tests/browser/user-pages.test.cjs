@@ -141,37 +141,59 @@ async function seedQA(page, marker, question) {
 }
 
 test('Ask: first auto-sample failure can be retried with the sample preserved', { timeout: 90000 }, async () => {
-  const page = await browser.newPage();
-  const errors = pageErrors(page);
-  let calls = 0;
-  const predicate = (url) => url.origin === host && url.pathname === '/api/qa';
-  const handler = async (route) => {
-    if (route.request().method() !== 'POST') return route.continue();
-    calls++;
-    if (calls === 1)
-      return route.fulfill({
-        status: 503,
-        contentType: 'application/json',
-        body: JSON.stringify({ detail: '合成：首屏样例不可用' }),
-      });
-    return route.continue();
-  };
-  await page.route(predicate, handler);
+  const context = await browser.newContext();
+  const login = await context.newPage();
+  const posts = [];
   try {
-    await page.goto(host + '/#ask');
-    const failed = page.locator('#answer .panel').filter({ hasText: '查询未完成' });
-    await failed.waitFor({ timeout: 30000 });
-    assert.match(await failed.innerText(), /合成：首屏样例不可用/);
-    assert.equal(calls, 1);
-    await failed.getByRole('button', { name: '重新查询' }).click();
-    await page.locator('#answer .answer-card').first().waitFor({ timeout: 30000 });
-    await page.locator('#answer .answer-card .ref').first().waitFor({ timeout: 30000 });
-    assert.equal(calls, 2);
-    assert.equal(await page.locator('#answer .panel').filter({ hasText: '查询未完成' }).count(), 0);
-    assert.equal(await page.locator('#answer .topic').innerText(), '示例');
-    assert.deepEqual(errors, []);
+    await enterNewUser(login);
+    await login.close();
+    const page = await context.newPage();
+    const errors = pageErrors(page);
+    const predicate = (url) => url.origin === host && url.pathname.startsWith('/api/qa');
+    const handler = async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      posts.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
+      if (posts.length === 1)
+        return route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: '合成：首屏样例不可用' }),
+        });
+      return route.continue();
+    };
+    await page.route(predicate, handler);
+    try {
+      await page.goto(host + '/#ask');
+      const failed = page.locator('#answer .panel').filter({ hasText: '查询未完成' });
+      await failed.waitFor({ timeout: 30000 });
+      assert.match(await failed.innerText(), /合成：首屏样例不可用/);
+      assert.equal(posts.length, 1);
+      assert.equal(posts[0].path, '/api/qa');
+      assert.equal(posts[0].body.decision, 'local');
+      assert.equal(posts[0].body.generator, 'extract');
+      assert.equal(posts[0].body.semantic, false);
+      assert.equal(posts[0].body.rerank, false);
+      assert.equal(posts[0].body.save_history, false);
+      await failed.getByRole('button', { name: '重新查询' }).click();
+      await page.locator('#answer .answer-card').first().waitFor({ timeout: 30000 });
+      await page.locator('#answer .answer-card .ref').first().waitFor({ timeout: 30000 });
+      assert.equal(posts.length, 2);
+      assert.equal(posts[1].path, '/api/qa', 'retry must stay on the synchronous QA endpoint');
+      assert.equal(posts[1].body.question, posts[0].body.question);
+      assert.equal(posts[1].body.decision, 'local', 'retry must keep the automatic extract routing');
+      assert.equal(posts[1].body.generator, 'extract');
+      assert.equal(posts[1].body.semantic, false);
+      assert.equal(posts[1].body.rerank, false);
+      assert.equal(posts[1].body.save_history, false, 'a retried auto-sample must not be saved to history');
+      assert.equal(posts[1].body.mode, 'auto');
+      assert.equal(await page.locator('#answer .panel').filter({ hasText: '查询未完成' }).count(), 0);
+      assert.equal(await page.locator('#answer .topic').innerText(), '示例');
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.close();
+    }
   } finally {
-    await page.close();
+    await context.close();
   }
 });
 
@@ -352,6 +374,55 @@ test('History: retry repeats the failed page and the first page of a new search'
     await retry.click();
     await page.locator('.record-detail h2').waitFor();
     assert.deepEqual(requests.slice(-3), [[0, '合成检索'], [0, '合成检索'], [0, '合成检索']]);
+  } finally {
+    await page.close();
+  }
+});
+
+test('History: a deep link opens the requested record after the first list load fails and retries', { timeout: 120000 }, async () => {
+  const page = await browser.newPage();
+  const errors = pageErrors(page);
+  try {
+    const { marker } = await enterNewUser(page);
+    const olderQuestion = 'P波反映什么？';
+    const newerQuestion = 'QT间期是什么？';
+    const older = await seedQA(page, marker, olderQuestion);
+    const newer = await seedQA(page, marker, newerQuestion);
+    assert.notEqual(older.id, newer.id);
+    let listCalls = 0;
+    const listPredicate = (url) => url.origin === host && url.pathname === '/api/history';
+    const listHandler = async (route) => {
+      listCalls++;
+      if (listCalls <= 2)
+        return route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: '合成：历史列表暂时不可用' }),
+        });
+      return route.continue();
+    };
+    await page.route(listPredicate, listHandler);
+    const detailRequests = [];
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (url.origin === host && /^\/api\/history\/\d+$/.test(url.pathname)) detailRequests.push(url.pathname);
+    });
+    await page.goto(host + '/#history/' + older.id);
+    const retry = page.getByRole('button', { name: '重试加载' });
+    await retry.waitFor({ timeout: 30000 });
+    assert.equal(listCalls, 2);
+    assert.equal(new URL(page.url()).hash, '#history/' + older.id);
+    assert.deepEqual(detailRequests, []);
+    await retry.click();
+    await page.locator('.record-detail h2').filter({ hasText: olderQuestion }).waitFor({ timeout: 30000 });
+    assert.equal(listCalls, 3);
+    assert.deepEqual(detailRequests, ['/api/history/' + older.id]);
+    assert.equal(new URL(page.url()).hash, '#history/' + older.id);
+    assert.equal(await page.locator('.record-row').count(), 2);
+    assert.match(await page.locator('.record-row[aria-pressed="true"]').innerText(), new RegExp(olderQuestion.slice(0, 4)));
+    assert.match(await page.locator('.record-detail h2').innerText(), new RegExp(olderQuestion.slice(0, 4)));
+    assert.deepEqual(errors, []);
+    await page.unroute(listPredicate, listHandler);
   } finally {
     await page.close();
   }
@@ -538,6 +609,37 @@ test('Evidence: unsafe source and reading URLs are not rendered but the dialog c
     assert.ok((await dialog.innerText()).includes(original.summary));
     assert.equal(await dialog.locator('a[href]').count(), 0);
     assert.match(await dialog.innerText(), /来源链接不符合 HTTPS 安全规则/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+});
+
+test('Evidence: an unsafe reading_url alone shows the HTTPS notice while the safe source link stays', { timeout: 90000 }, async () => {
+  const page = await browser.newPage();
+  const errors = pageErrors(page);
+  try {
+    await page.goto(host + '/#ask');
+    const ref = page.locator('#answer .ref').first();
+    await ref.waitFor({ timeout: 30000 });
+    const id = await ref.getAttribute('data-ref');
+    const original = await (await fetch(host + '/api/evidence/' + encodeURIComponent(id))).json();
+    const broken = { ...original, url: 'https://example.org/ok', reading_url: 'javascript:alert(1)' };
+    const predicate = (url) => url.origin === host && decodeURIComponent(url.pathname) === '/api/evidence/' + id;
+    await page.route(predicate, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(broken) }),
+    );
+    await ref.click();
+    const dialog = page.locator('#details[open]');
+    await dialog.waitFor({ timeout: 30000 });
+    await dialog.locator('h2').filter({ hasText: original.title }).waitFor();
+    assert.ok((await dialog.innerText()).includes(original.summary));
+    assert.equal(await dialog.getByRole('link', { name: '对照教材原段' }).count(), 0);
+    assert.equal(await dialog.locator('a[href]').count(), 1);
+    assert.deepEqual(await dialog.locator('a[href]').evaluateAll((nodes) => nodes.map((a) => a.href)), [
+      'https://example.org/ok',
+    ]);
+    assert.match(await dialog.innerText(), /来源链接不符合 HTTPS 安全规则，未显示。/);
     assert.deepEqual(errors, []);
   } finally {
     await page.close();

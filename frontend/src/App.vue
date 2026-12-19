@@ -139,25 +139,36 @@ const ready = ref(false),
   help = ref(false)
 const sourceHref = computed(() => safeHttpsUrl(evidence.value?.url))
 const readingHref = computed(() => safeAppPath(evidence.value?.reading_url))
+const unsafeLink = computed(
+  () => (!!evidence.value?.url && !sourceHref.value) || (!!evidence.value?.reading_url && !readingHref.value),
+)
 const evidenceScope = createScope()
-const evidenceRequest = evidenceScope.channel().start()
+const evidenceChannel = evidenceScope.channel()
 let selection = 0
 async function show(id) {
-  const turn = ++selection
+  const turn = evidenceChannel.start()
+  const mine = ++selection
   evidence.value = null
   docError.value = ''
   help.value = !id
   if (!dialog.value.open) dialog.value.showModal()
-  if (!id) return
+  if (!id) {
+    turn.end()
+    return
+  }
   try {
     const result = await api('/api/evidence/' + encodeURIComponent(id), undefined, undefined, {
-      signal: evidenceRequest.signal,
+      signal: turn.signal,
     })
-    if (turn === selection && !evidenceScope.disposed && dialog.value?.open) evidence.value = result
+    if (turn.current() && mine === selection && dialog.value?.open) evidence.value = result
   } catch (e) {
-    if (turn === selection && !evidenceScope.disposed && dialog.value?.open && !isAbortError(e))
+    if (turn.current() && mine === selection && dialog.value?.open && !isAbortError(e))
       docError.value = e.message
   }
+}
+function closeEvidence() {
+  selection++
+  evidenceChannel.cancel()
 }
 function click(e) {
   const id = e.target.closest('[data-ref]')?.dataset.ref
@@ -305,7 +316,7 @@ onUnmounted(() => {
         >
       </footer>
     </div>
-    <dialog id="details" ref="dialog" @close="selection++" @click.self="dialog.close()">
+    <dialog id="details" ref="dialog" @close="closeEvidence" @click.self="dialog.close()">
       <div id="inside">
         <button class="plain close" aria-label="关闭" @click="dialog.close()"><X :size="20" /></button>
         <template v-if="help"
@@ -345,7 +356,7 @@ onUnmounted(() => {
               :href="sourceHref"
               >访问来源网站 <ExternalLink :size="15"
             /></a>
-            <span v-if="evidence.url && !sourceHref" class="muted">来源链接不符合 HTTPS 安全规则，未显示。</span></div
+            <span v-if="unsafeLink" class="muted">来源链接不符合 HTTPS 安全规则，未显示。</span></div
         ></template>
         <p v-else>{{ docError || '正在回读当前发布版本…' }}</p>
       </div>

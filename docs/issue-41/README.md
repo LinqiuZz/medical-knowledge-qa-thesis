@@ -29,11 +29,11 @@
 在隔离临时 SQLite 和随机管理员账号下：
 
 - `node --test tests/browser/admin-state.test.mjs` → 5 pass
-- `node --test tests/browser/admin-source-approval.test.cjs` → 9 pass
+- `node --test tests/browser/admin-source-approval.test.cjs` → 11 pass
 - `node --test tests/browser/editor-and-evidence.test.cjs` → 19 pass，3 skip（2 条实时 Neo4j 对照需要 `ECG_TEST_BOLT`；1 条 Textbook 用例需要 `HEARTQA_TEST_PROFILE=textbooks`）
 - `node --test tests/browser/attachments.test.cjs` → 1 pass
-- `node --test tests/browser/request-lifecycle.test.mjs` → 12 pass；`node --test tests/browser/request-lifecycle-browser.test.cjs` → 2 pass
-- `.venv\Scripts\python.exe -m pytest -q` → 959 passed，25 skipped（123.22s）；跳过均为仓库测试自身的环境条件（实时 Neo4j / 可选依赖或凭据 / 测试数据配置），本次未改变任何跳过项
+- `node --test tests/browser/request-lifecycle.test.mjs` → 15 pass；`node --test tests/browser/request-lifecycle-browser.test.cjs` → 2 pass
+- `.venv\Scripts\python.exe -m pytest -q` → 959 passed，25 skipped（411.75s）；跳过均为仓库测试自身的环境条件（Neo4j 21 条、E2.1-R2 本机素材 1 条、冻结 v3 题集 2 条、缺 onnx 1 条），本次未改变任何跳过项
 - `git diff --check` → 0
 
 依赖顺序：B（请求层）→ A（本 PR）→ C（用户评测页面）。`admin-source-approval.test.cjs` 的回归包含：切修订延迟响应不覆盖当前选择、完整的管理员登录、审核 / 批量 / 任务反馈、普通用户权限与首屏错误恢复。
@@ -71,11 +71,13 @@ node --test tests/browser/request-lifecycle-browser.test.cjs
 | Ask 首屏样例失败重试 | “重新查询”固定调用 `submit(submitted)`，丢失样例标记；重试后 `sample` 变为 false | 记住 `lastAutomatic` 与 `sample`，`retryLast()` 按首屏样例的语义重新请求，成功后仍显示“示例” | `Ask: first auto-sample failure can be retried with the sample preserved` |
 | Ask 重复提交、停止与卸载 | `pending` 防止重复提交，但取消和完成共用单个 `controller`，旧 catch / finally 与卸载后的异步回合仍可写 state | 每次 submit 是 `submitChannel.start()` 的独立回合，只有 `turn.current()` 能写 pending / result / error；停止按钮在 pending 时始终可用，`cancelActive()` 后输入保留并可立即提交下一问，旧回包不能覆盖它；`onUnmounted` 释放 scope | `Ask: duplicate Enter sends one request, stop clears state, and the next answer is not overwritten` |
 | History 首屏列表失败 | 读取失败只留下红色文本，没有重试入口 | 幂等列表读取用 `withRetries` 最多 2 次；失败后 `role=alert` 中显示原始消息与“重试加载”，点击后恢复列表和首条详情 | `History: first-load retry works and an outdated detail response cannot change selection or location` |
+| History 深链首屏失败重试 | 直接打开 `#history/<id>` 且列表首读失败时，`active` 已被清空；点“重试加载”会按当前选中项（空）重取并默认打开最新一条，把地址改成另一条 | `list()` 同时记住 `lastListStart` 与目标 id（`lastListId`）；`retryList()` 重放原偏移与原目标 id，成功后打开深链记录并把 `#history/<id>` 写回 | `History: a deep link opens the requested record after the first list load fails and retries` |
 | History 快速切换 / 旧详情 | `detailTicket` 丢弃旧行，但请求不会 abort；列表删除、搜索与重新提问各自处理状态 | 统一 `listChannel` / `detailChannel` / `actionChannel` / `againChannel`，新选择 abort 旧详情；仅当前回合可写 entry、issue、`history.replaceState` 的 `#history/<id>`，慢回包不改选中项和地址 | 同上，以及 `History: stale parent lookup cannot navigate after another record is selected` |
 | History 重新提问 | 等待父记录时只禁用 `busy`，未覆盖“重新提问”自身的 pending；防重复依赖同一标志 | 新增 `againBusy` 防重复；父记录回包还须通过 `turn.current()`、仍是同一 `entry` 且仍在 history 路由才写 `resumeTurn` / `repeatQuestion` / `#ask`；中途选别条后不再跳转 | 同上 |
 | Evaluation 引用链接 | 以 `/^https:\/\//i` 预筛后直接 `new URL(ref.url).href`；畸形 HTTPS 抛错会把整份报告变成“无法读取这份评测报告” | `safeHttpsUrl` 只接受 trim 后 `new URL()` 成功、`protocol === 'https:'`、hostname 非空且无用户名/密码的链接，并对 `URL.href` 做规范化（含根路径尾斜杠）；`javascript:`、`data:`、`http:` 与 `https://[broken` 都不渲染，正文仍显示 | `Evaluation: malformed or non-HTTPS references are omitted while valid HTTPS links remain normalized`；`links.test.mjs` |
 | Evaluation 首屏失败 / 快速切页 | 内置报告读取失败只有固定错误文本；在途读取只按计数器丢弃 | `builtin()` 的幂等读取用 `withRetries`，失败出现“重试读取”按钮；成功隐藏按钮；`loadChannel.start()` 会 abort 旧数据集请求，回包只允许当前 turn 写 `openReport` / `fail`，快速切到 passages 后旧 mixed 回包不能覆盖 | `Evaluation: first-load failure recovers via retry and an outdated dataset cannot overwrite the current one` |
-| Evidence 出处链接 | 校验未覆盖 `url` / `reading_url` 的协议边界，可能直接绑定到 `<a href>` | `sourceHref` 使用 `safeHttpsUrl`，`readingHref` 使用 `safeAppPath`；危险 `url` / `reading_url` 不生成链接，显示“来源链接不符合 HTTPS 安全规则，未显示。”，其余标题、摘要和正文仍显示；保留原 selection token 以等待旧回包不覆盖当前选择，卸载时由 scope abort | `Evidence: unsafe source and reading URLs are not rendered but the dialog content stays visible`；既有 delayed / closed reference 用例 |
+| Evaluation 本机文件失败 | 本机 JSON 解析/结构错误或超过 8 MB 时 `fail(error)` 默认显示“重试读取”，点击会加载内置报告，混淆本机文件与内置报告 | 本机文件分支调用 `fail(error, true)`，隐藏 `#retry`，不请求 `/api/evaluation/*`，保留错误说明；成功的本机文件仍显示“本机文件 · 文件名”并隐藏重试 | `passage benchmark compares matched reranking, imports locally and opens real evidence`（非法 JSON 与 8 MB 边界断言） |
+| Evidence 出处取消与链接 | 所有弹窗共用一个 setup 即启动的 evidence 请求；关闭/切换只靠 selection token 丢弃回包，旧 fetch 继续占用连接；仅 `url` 危险时提示，`reading_url` 单独危险时仍会静默省略 | `show(id)` 每次 `evidenceChannel.start()`；关闭弹窗（`@close`）或换选时 `closeEvidence()` 递增 selection 并 abort 旧 fetch，旧回包不写正文或错误；`url` 或 `reading_url` 任一危险都显示“来源链接不符合 HTTPS 安全规则，未显示。”，安全链接与正文仍显示；卸载由 scope 兜底 | `Evidence: unsafe source and reading URLs are not rendered but the dialog content stays visible`、`Evidence: an unsafe reading_url alone shows the HTTPS notice while the safe source link stays`、`a delayed reference response is aborted on close and cannot overwrite the last selection`、`a closed reference dialog stays closed after its request is aborted` |
 
 ### 截图（视口 1440×900 与 390×844）
 
@@ -89,11 +91,15 @@ node --test tests/browser/request-lifecycle-browser.test.cjs
 在隔离临时 SQLite、随机账号与本地 Uvicorn 下：
 
 - `node --test tests/browser/links.test.mjs` → 3 pass
-- `node --test tests/browser/user-pages.test.cjs` → 7 pass
+- `node --test tests/browser/user-pages.test.cjs` → 10 pass
 - `node --test tests/browser/editor-and-evidence.test.cjs` → 19 pass，3 skip（2 条实时 Neo4j 对照需要 `ECG_TEST_BOLT`；1 条 Textbook 用例需要 `HEARTQA_TEST_PROFILE=textbooks`）
-- `node --test tests/browser/attachments.test.cjs` → 1 pass；`node --test tests/browser/admin-state.test.mjs` → 5 pass；`node --test tests/browser/admin-source-approval.test.cjs` → 9 pass
-- `node --test tests/browser/request-lifecycle.test.mjs` → 12 pass；`node --test tests/browser/request-lifecycle-browser.test.cjs` → 2 pass
-- `.venv\Scripts\python.exe -m pytest -q` → 959 passed，25 skipped（121.82s）；跳过均为环境条件项，本次未改后端与跳过项
+- `node --test tests/browser/attachments.test.cjs` → 1 pass；`node --test tests/browser/admin-state.test.mjs` → 5 pass；`node --test tests/browser/admin-source-approval.test.cjs` → 11 pass
+- `node --test tests/browser/request-lifecycle.test.mjs` → 15 pass；`node --test tests/browser/request-lifecycle-browser.test.cjs` → 2 pass
+- `.venv\Scripts\python.exe -m pytest -q` → 959 passed，25 skipped（411.75s）；跳过均为环境条件项（构成同 A：Neo4j 21 条、E2.1-R2 本机素材 1 条、v3 题集 2 条、缺 onnx 1 条），本次未改后端与跳过项
 - `git diff --check` → 0
 
-依赖顺序：B（请求层）→ A（管理端来源契约）→ C（本 PR）。C 的 7 条端到端用例使用 route 模拟首屏 503、延迟回包、畸形参考链接与危险出处 URL；1 条既有 delayed reference 用例仍以不取消旧请求的 selection token 方式通过，确认前后端集成后既保留旧回包竞争保护，也能取消旧请求并恢复后续交互。
+依赖顺序：B（请求层）→ A（管理端来源契约）→ C（本 PR）。C 的 10 条端到端用例使用 route 模拟首屏 503、延迟回包、畸形参考链接与危险出处 URL；既有 delayed / closed reference 用例已改为断言关闭/切换时旧请求被 abort（`requestfailed` 为 `net::ERR_ABORTED`），并继续验证旧回包不覆盖当前选择、关闭后弹窗保持关闭且不显示错误。
+
+### 复测口径（2026-12-20）
+
+以上 A/B/C 计数是在最终修复工作树（基于 `1edcbb65` 的本地 `r3-fix-60`）于本机重新实测的结果，未沿用上轮旧数字。复测从 worktree 根目录直接执行上列 `node --test ...` 与 `.venv\Scripts\python.exe -m pytest -q`；浏览器测试沿用临时 SQLite + 本地 Uvicorn + Playwright 的隔离方式（Playwright 依赖目录经 `NODE_PATH` 注入，`HEARTQA_PYTHON` 指向 `.venv/Scripts/python.exe`）。新增/改写的断言中，Evidence 关闭/切换 abort、深链首屏失败重试、`reading_url` 单独危险时的 HTTPS 提示在修复前 `1edcbb65` 旧产物上失败、修复后通过；Ask 自动样例重试的完整语义、本机文件非法 JSON 与 8 MB 边界在 `1edcbb65` 上已通过，本轮补断言锁定（本机文件修复的基线对照为 `e07367d`）。`git diff --check` → 0；修复说明与前后对照日志见 `runtime/reviews/round2-20261219/fixes/pr-60.md`。

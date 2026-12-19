@@ -73,8 +73,10 @@ async function select(id) {
   }
 }
 let lastListStart = 0
+let lastListId = null
 async function list(start = 0, id = null) {
   lastListStart = start
+  lastListId = id ?? null
   cancelAgain()
   const turn = listChannel.start()
   detailChannel.cancel()
@@ -104,7 +106,7 @@ async function list(start = 0, id = null) {
   }
 }
 function retryList() {
-  return list(lastListStart, active.value)
+  return list(lastListStart, lastListId)
 }
 function search() {
   term = query.value.trim()
