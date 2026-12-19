@@ -173,6 +173,7 @@ def may_override_with_semantic_review(reason: str) -> bool:
 
 _INTER_DIGIT_COMMA = re.compile(r"(?<=\d)\s*[,，]\s*(?=\d)")
 _INTER_NUMERIC_SPACE = re.compile(r"(?<=[\d.+\-])\s+(?=[\d.+\-])")
+_SPACE_BEFORE_SIGNED_NUMBER = re.compile(r"\s+(?=[+-]\d)")
 _NUMERIC_EDGE_CHAR = frozenset("0123456789.+-")
 
 
@@ -238,7 +239,10 @@ def _text(value: object) -> str:
     """Same lexical normalization as the existing property checks."""
     protected = _protect_numeric_boundaries(str(value))
     return _normalize_preserving_numeric_boundaries(
-        _norm_preserving_other_numbers(protected)
+        " ".join(
+            _norm_preserving_other_numbers(part)
+            for part in _SPACE_BEFORE_SIGNED_NUMBER.split(protected)
+        )
     )
 
 
@@ -247,7 +251,10 @@ def _text_cased(value: object) -> str:
 
     protected = _protect_numeric_boundaries(str(value))
     return _normalize_preserving_numeric_boundaries(
-        _norm_preserving_other_numbers(protected, normalizer=_norm_cased)
+        " ".join(
+            _norm_preserving_other_numbers(part, normalizer=_norm_cased)
+            for part in _SPACE_BEFORE_SIGNED_NUMBER.split(protected)
+        )
     )
 
 
@@ -764,7 +771,6 @@ def _clause_reasons(
         left = clause[:position]
         after = clause[position + len(predicate) :]
         numeric_left = numeric_clause[:position]
-        numeric_after = numeric_clause[position + len(predicate) :]
         before_hits = [hit for hit in hit_target_alias if hit[1] <= position]
         after_hits = [hit for hit in hit_target_alias if hit[0] >= position + len(predicate)]
 
@@ -825,7 +831,22 @@ def _clause_reasons(
             local.add("negation_conflict")
 
         if value and passive != "forward":
-            assessment = _assess_value_text(numeric_value, numeric_after)
+            # Bind the value to this predicate occurrence. The next assertion
+            # may start with a connector, another subject or the same predicate.
+            value_start = position + len(predicate)
+            value_end = len(clause)
+            boundary = _NEGATION_SCOPE_STOP.search(masked_clause, value_start)
+            if boundary:
+                value_end = boundary.start()
+            next_predicate = clause.find(predicate, value_start, value_end)
+            if next_predicate != -1:
+                value_end = next_predicate
+            for start, _, _ in _mentions(clause, sorted(mask_names - {value})):
+                if value_start <= start < value_end:
+                    value_end = start
+            assessment = _assess_value_text(
+                numeric_value, numeric_clause[value_start:value_end]
+            )
             if assessment is None:
                 # Purely lexical value phrase: keep the pre-existing matching.
                 if not _numeric_phrase_present(value, after):
@@ -834,7 +855,7 @@ def _clause_reasons(
                     else:
                         local.add("semantic_uncertain")
             elif assessment.outcome is not _NumericOutcome.EQUIVALENT:
-                left_assessment = _assess_value_text(numeric_value, numeric_left)
+                left_assessment = _assess_value_text(numeric_value, numeric_left[scope_start:])
                 if (
                     left_assessment is not None
                     and left_assessment.outcome is _NumericOutcome.EQUIVALENT

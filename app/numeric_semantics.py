@@ -641,7 +641,7 @@ def _range_mode(
         return "attached"
     if stripped in _RANGE_SYMBOLS:
         return "signed"
-    if sign == "-" and _is_unit_text(stripped):
+    if sign == "-" and not gap[-1:].isspace() and _is_unit_text(stripped):
         # 5mg-7mg / 5次-7次: the dash attached to 7 belongs to the range.
         return "unit_sign"
     for separator in _RANGE_SEPARATORS:

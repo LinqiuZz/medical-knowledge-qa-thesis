@@ -782,3 +782,38 @@ def test_ordinary_ascii_comma_still_splits_clauses_without_splitting_thousands()
     # Non-thousands comma with space must not merge 1 and 000 into 1000.
     spaced, _ = reason_of("甲酶有1, 000个亚基。", Constraint(predicate="有", value="1000"))
     assert not spaced.eligible and spaced.reason == "value_conflict"
+
+
+@pytest.mark.parametrize("summary", [
+    "甲酶为7mg而乙酶为10mg。",
+    "甲酶的剂量为7mg而甲酶的阈值为10mg。",
+    "甲酶的剂量为7mg而阈值为10mg。",
+    "甲酶的剂量为7mg阈值为10mg。",
+    "甲酶有5mg -7mg。",
+])
+def test_bound_quantity_cannot_be_borrowed_from_another_assertion(summary):
+    signed = "-7mg" in summary
+    predicate, value = ("有", "7mg") if signed else ("为", "10mg")
+    verdict, _ = reason_of(summary, Constraint(predicate=predicate, value=value))
+    assert not verdict.eligible and verdict.hard and not verdict.reviewable
+
+
+@pytest.mark.parametrize(("evidence", "expected"), [
+    ("A 为 5mg -7mg。", "conflict"),
+    ("A 为 5mg-7mg。", "equivalent"),
+])
+def test_signed_token_is_not_a_positive_range_when_separated(evidence, expected):
+    from app.numeric_semantics import check_claim_text
+
+    assert check_claim_text("A 为 7mg。", [evidence]).outcome.value == expected
+
+
+@pytest.mark.parametrize(("summary", "predicate", "value"), [
+    ("甲酶为7mg而乙酶为10mg。", "为", "7mg"),
+    ("甲酶的剂量为7mg而甲酶的阈值为10mg。", "剂量为", "7mg"),
+    ("甲酶有5mg -7mg。", "有", "-7mg"),
+    ("甲酶有5mg-7mg。", "有", "7mg"),
+])
+def test_quantity_proven_by_bound_assertion_is_supported(summary, predicate, value):
+    verdict, _ = reason_of(summary, Constraint(predicate=predicate, value=value))
+    assert verdict.eligible and verdict.reason == "supported"
