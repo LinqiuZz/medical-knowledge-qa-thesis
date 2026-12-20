@@ -75,7 +75,7 @@
 - `python -m pytest -q tests/test_chain_plan_parsing.py tests/test_chain_v2.py tests/test_multihop_ablation.py tests/test_property_evidence.py tests/test_textbooks.py`：**121 passed, 2 skipped**。
 - 全量 `python -m pytest -q -rs`：**978 passed, 25 skipped in 186.16s**。25 条 skip 均为环境/材料条件项：需要 Neo4j 21 条（`test_audit_qa.py`、`test_backend.py`）、本机 E2.1-R2 runtime 材料缺失 1 条、本机 v3 题集/数据库缺失 2 条、`onnx` 未安装 1 条；未将 skip 计为通过。
 - `git diff --check` 无输出；未改动 `benchmarks/independent-20261216.json`、`benchmarks/independent-v2-20261216.json` 或任何冻结文件。
-- GitHub Actions CI：实现提交 `6f2b4ff` 上的 `tests` 与 `secret-scan` 均通过（`conclusion=success`）；后续仅文档更新由同一 PR 工作流复检。其余验证均为本地离线测试与本地快照审计，不代表真实 Neo4j、向量检索或外部模型集成。
+- GitHub Actions CI：实现提交 `6f2b4ff` 上的 `tests` 与 `secret-scan` 均通过（`conclusion=success`）；后续仅文档更新由同一 PR 工作流复检。Round 3 受测提交 `defdcf2` 的独立验证见 [verification-defdcf2.md](verification-defdcf2.md)：推送后 `a2af87a` 的 run `50570929470` 两项检查均 success（CI 回填仅文档提交再由同一工作流复检）。其余验证均为本地离线测试与本地快照审计，不代表真实 Neo4j、向量检索或外部模型集成。
 
 ## 可复现元数据（§9.2 补充，2026-12-19）
 

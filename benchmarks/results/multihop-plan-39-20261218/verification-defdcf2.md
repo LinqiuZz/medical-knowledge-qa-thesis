@@ -44,5 +44,5 @@ E:/毕设/.venv/Scripts/python.exe -m pytest -q -rs -p no:cacheprovider --tb=sho
 
 - Neo4j 21 条、ONNX 1 条、本机私有 v3 2 条、E2.1-R2 1 条仍跳过；未运行真实 Neo4j、未安装 `onnx`、未用私有 v3 材料，也未 mock 这些路径。
 - 首次审计 `audit.json` 的本机 v3 部分不可从公开仓库独立复算；§9.2 中「未知/未记录」项（生成时精确提交、工作树状态、Python/依赖精确版本、执行时间/执行人）保持未知，不由本次复验填补。
-- `defdcf2` 与文档提交尚未 push；GitHub Actions 对新 head 的结果待 lead 推送后更新，本页不预填。旧 head `ae13d0ab` 的 run `50462870600`（tests、secret-scan success）见第二轮复审记录。
-- 本轮遵守硬性禁令：未改 PR 标题/正文/评论、未关/开 Issue、未 push/合并；若 PR 正文仍写旧 head 或旧校验和，需 lead 按本验证页更新。
+- **推送后 CI 回填（2026-12-20）**：lead 将本轮 3 个提交快进推送；执行提交 `defdcf2` 之后的文档提交 `a2af87a` 触发 GitHub Actions run `50570929470`，其中 `tests` 与 `secret-scan` 均为 success（2026-12-20 10:33–10:35 +08:00）。本页的 CI 回填提交仅改文档，由同一工作流复检；最终 head 的检查结果以 PR checks 为准。旧 head `ae13d0ab` 的 run `50462870600`（tests、secret-scan success）见第二轮复审记录。
+- 修复代理执行期间遵守硬性禁令：未改 PR 标题/正文/评论、未关/开 Issue、未 push/合并；push 与 CI 回填由 lead 在本页验证之后完成。若 PR 正文仍写旧 head 或旧校验和，需维护者按本验证页更新。

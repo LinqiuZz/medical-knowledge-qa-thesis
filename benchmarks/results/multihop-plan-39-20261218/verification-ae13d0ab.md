@@ -33,5 +33,5 @@ E:/毕设/.venv/Scripts/python.exe -m pytest -q -rs -p no:cacheprovider --tb=sho
 
 ## CI 与边界
 
-- 第二轮复审记录记载 `ae13d0ab` 的 GitHub Actions run `50462870600` 中 `tests` 与 `secret-scan` 均为 success；本页未重新调用 GitHub API，只复述原记录。Round 3 新提交尚未 push，CI 结果待 lead 推送后更新，不预填。
+- 第二轮复审记录记载 `ae13d0ab` 的 GitHub Actions run `50462870600` 中 `tests` 与 `secret-scan` 均为 success；本页未重新调用 GitHub API，只复述原记录。Round 3 提交推送后的新 head CI 见 [verification-defdcf2.md](verification-defdcf2.md) 与 PR checks（2026-12-20 回填）。
 - 21 条 Neo4j、1 条 ONNX、2 条本机私有 v3、1 条 E2.1-R2 仍为环境/材料跳过；未将 skip 计为通过，也未 mock 这些路径。
