@@ -66,13 +66,39 @@ def _normalize(text):
 
 
 def _norm_with_spans(text):
+    if not text:
+        return "", []
     chars = []
     spans = []
-    for index, raw in enumerate(text):
-        for char in unicodedata.normalize("NFKC", raw).casefold():
+
+    def emit(nfkc_chunk, start, end):
+        for char in nfkc_chunk.casefold():
             if not char.isspace():
                 chars.append(char)
-                spans.append((index, index + 1))
+                spans.append((start, end))
+
+    chunk_start = 0
+    chunk = text[0]
+    chunk_nfkc = unicodedata.normalize("NFKC", chunk)
+    for index in range(1, len(text)):
+        raw = text[index]
+        raw_nfkc = unicodedata.normalize("NFKC", raw)
+        combined_nfkc = unicodedata.normalize("NFKC", chunk + raw)
+        continues_cluster = (
+            combined_nfkc != chunk_nfkc + raw_nfkc
+            or unicodedata.combining(raw) != 0
+            or (raw_nfkc and unicodedata.combining(raw_nfkc[0]) != 0)
+            or 0x1160 <= ord(raw) <= 0x11FF
+        )
+        if continues_cluster:
+            chunk += raw
+            chunk_nfkc = combined_nfkc
+        else:
+            emit(chunk_nfkc, chunk_start, index)
+            chunk_start = index
+            chunk = raw
+            chunk_nfkc = raw_nfkc
+    emit(chunk_nfkc, chunk_start, len(text))
     compact = "".join(chars)
     if compact != norm(text):
         return norm(text), None

@@ -188,6 +188,78 @@ def test_property_match_right_span_strips_prefixes_fillers_and_whitespace(
     assert subquestion.constraints[0].value == expected_raw
 
 
+@pytest.mark.parametrize("prefix", ["Café酶", "10Å"])
+@pytest.mark.parametrize("form", ["NFC", "NFD"])
+def test_property_match_right_span_preserves_case_under_nfc_and_nfd(prefix, form):
+    import unicodedata
+    from app.models import Entity, Relation
+    from app.planning import parse
+
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE revision(id TEXT, article TEXT, state TEXT)")
+    catalogue = {
+        key: Entity(id=key, name=name, kind="酶", aliases=[name]).model_dump()
+        for key, name in [("x", "甲酶"), ("ABC", "丙酶"), ("abc", "丁酶")]
+    }
+    card = {
+        "id": "r1.1",
+        "revision": "r1",
+        "entities": ["x", "abc"],
+        "kind": "context",
+        "terms": [prefix],
+        "summary": prefix + "条件下甲酶抑制ABC。",
+        "relations": [
+            Relation(subject="x", predicate="抑制", object="abc").model_dump()
+        ],
+    }
+    evidence = {card["id"]: card}
+    q = Question(
+        question=unicodedata.normalize(form, prefix) + "条件下甲酶抑制哪种ABC？",
+        decision="local",
+    )
+    query = parse(q, catalogue, evidence, catalogue)
+    assert query.ids == ["x"] and query.property_match is not None
+    assert query.property_match.right_span is not None
+    start, end = query.property_match.right_span
+    assert q.question[start:end] == "ABC"
+
+    subquestion = adapter.subquestion_from_query(query, q.question)
+    assert subquestion is not None
+    assert subquestion.constraints[0].value == "ABC"
+
+    result = adapter.shadow_record(
+        db,
+        query,
+        q.question,
+        [card],
+        articles={"r1": {"passages": [card]}},
+        catalogue=catalogue,
+        evidence=evidence,
+    )
+    db.close()
+    assert result["main_reason"] == "value_conflict"
+    assert result["eligible_ids"] == []
+
+
+@pytest.mark.parametrize("form", ["NFC", "NFD"])
+def test_property_match_right_span_preserves_combining_marks_in_object(form):
+    import unicodedata
+    from app.properties import property_filter
+
+    obj = unicodedata.normalize(form, "Café")
+    question_text = f"甲酶抑制哪种{obj}？"
+    matched = property_filter(question_text, {"x"}, {"x": {"aliases": ["甲酶"]}})
+    assert matched is not None
+    assert matched.right_span is not None
+    start, end = matched.right_span
+    assert question_text[start:end] == obj
+    subquestion = adapter.subquestion_from_query(
+        plan(ids=["x"], property_match=matched), question_text
+    )
+    assert subquestion is not None
+    assert subquestion.constraints[0].value == obj
+
+
 def test_property_modifier_and_count_use_existing_constraint_fields():
     query = plan(property_match=pm(count=2, modifier="便携型"))
     subquestion = adapter.subquestion_from_query(query, "便携型甲酶抑制哪两个乙酶？")
