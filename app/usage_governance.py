@@ -756,6 +756,30 @@ class Governor:
         return kind, digest, window_key
 
     # -- admission --------------------------------------------------------
+    def _enforce_window_locked(
+        self,
+        *,
+        state: _WindowState,
+        limits: Limits,
+        reason: str,
+        scope: str,
+        category: str,
+        identity_kind: str,
+        identity_hash: str,
+        now: float,
+    ) -> None:
+        """Deny a per-window quota failure with the exact retry delay."""
+        if state.used < limits.per_window:
+            return
+        self._deny_locked(
+            reason,
+            category=category,
+            identity_kind=identity_kind,
+            identity_hash=identity_hash,
+            retry_after=max(0.001, state.until - now),
+            scope=scope,
+        )
+
     def admit(
         self,
         category: str = "cloud",
@@ -817,33 +841,37 @@ class Governor:
                 service_limits = self.config.service
 
                 # Window checks are non-blocking and report the exact wait.
-                if identity_limits is not None and identity_state.used >= identity_limits.per_window:
-                    self._deny_locked(
-                        self._identity_quota_reason(kind),
-                        category=category,
-                        identity_kind=kind,
-                        identity_hash=digest,
-                        retry_after=max(0.001, identity_state.until - now),
+                if identity_limits is not None:
+                    self._enforce_window_locked(
+                        state=identity_state,
+                        limits=identity_limits,
+                        reason=self._identity_quota_reason(kind),
                         scope="identity",
-                    )
-                if category_state.used >= category_limits.per_window:
-                    self._deny_locked(
-                        "category_quota",
                         category=category,
                         identity_kind=kind,
                         identity_hash=digest,
-                        retry_after=max(0.001, category_state.until - now),
-                        scope="category",
+                        now=now,
                     )
-                if service_state.used >= service_limits.per_window:
-                    self._deny_locked(
-                        "service_quota",
-                        category=category,
-                        identity_kind=kind,
-                        identity_hash=digest,
-                        retry_after=max(0.001, service_state.until - now),
-                        scope="service",
-                    )
+                self._enforce_window_locked(
+                    state=category_state,
+                    limits=category_limits,
+                    reason="category_quota",
+                    scope="category",
+                    category=category,
+                    identity_kind=kind,
+                    identity_hash=digest,
+                    now=now,
+                )
+                self._enforce_window_locked(
+                    state=service_state,
+                    limits=service_limits,
+                    reason="service_quota",
+                    scope="service",
+                    category=category,
+                    identity_kind=kind,
+                    identity_hash=digest,
+                    now=now,
+                )
 
                 busy = (
                     (identity_limits is not None and self._identity_concurrency.get(window_key, 0) >= identity_limits.concurrency)
@@ -950,37 +978,38 @@ class Governor:
 
         # Validate every required bucket before mutating any of them so a
         # denial never leaves partial deductions across identity/category/service.
-        if (
-            need_identity
-            and identity_state is not None
-            and identity_limits is not None
-            and identity_state.used >= identity_limits.per_window
-        ):
-            self._deny_locked(
-                self._identity_quota_reason(lease.identity_kind),
-                category=category,
-                identity_kind=lease.identity_kind,
-                identity_hash=lease.identity_hash,
-                retry_after=max(0.001, identity_state.until - now),
+        if need_identity and identity_state is not None and identity_limits is not None:
+            self._enforce_window_locked(
+                state=identity_state,
+                limits=identity_limits,
+                reason=self._identity_quota_reason(lease.identity_kind),
                 scope="identity",
-            )
-        if need_category and category_state.used >= category_limits.per_window:
-            self._deny_locked(
-                "category_quota",
                 category=category,
                 identity_kind=lease.identity_kind,
                 identity_hash=lease.identity_hash,
-                retry_after=max(0.001, category_state.until - now),
+                now=now,
+            )
+        if need_category:
+            self._enforce_window_locked(
+                state=category_state,
+                limits=category_limits,
+                reason="category_quota",
                 scope="category",
-            )
-        if need_service and service_state.used >= service_limits.per_window:
-            self._deny_locked(
-                "service_quota",
                 category=category,
                 identity_kind=lease.identity_kind,
                 identity_hash=lease.identity_hash,
-                retry_after=max(0.001, service_state.until - now),
+                now=now,
+            )
+        if need_service:
+            self._enforce_window_locked(
+                state=service_state,
+                limits=service_limits,
+                reason="service_quota",
                 scope="service",
+                category=category,
+                identity_kind=lease.identity_kind,
+                identity_hash=lease.identity_hash,
+                now=now,
             )
 
         if need_identity and identity_state is not None:
@@ -1301,10 +1330,16 @@ def reconcile_usage(
     ledger_snapshot: Mapping[str, Any],
     governance_report: Mapping[str, Any],
     *,
-    category: str = "cloud",
+    category: str | tuple[str, ...] = "cloud",
     providers: set[str] | None = None,
-) -> dict[str, dict[str, int]]:
+) -> dict[str, Any]:
     """Cross-check gateway transport, ledger receipts and governance counters.
+
+    ``category`` is one governance category name or a sequence of names when
+    one ledger mixes categories (for example ``("cloud", "shadow")``).  The
+    gateway and ledger reports are aggregate views, so the selected governance
+    categories are summed for the equality check; the unsummed per-category
+    governance counts and unknown-cost columns are returned in ``by_category``.
 
     Raises ``ValueError`` if any of the three views disagree on attempts,
     successes or failures.  Unreported/no-receipt cost stays a separate
@@ -1312,6 +1347,17 @@ def reconcile_usage(
     failures or successes.
     """
     from . import model_budget
+
+    names = (category,) if isinstance(category, str) else tuple(category)
+    names = tuple(dict.fromkeys(names))
+    if not names:
+        raise ValueError("usage reconciliation needs at least one category")
+    unknown = [name for name in names if name not in CATEGORIES]
+    if unknown:
+        raise ValueError(
+            "unknown usage category for reconciliation: "
+            + ", ".join(str(name) for name in unknown)
+        )
 
     ledger_counts = model_budget.reconcile(dict(ledger_snapshot))
     gateway_providers = gateway_report.get("providers") or {}
@@ -1325,20 +1371,28 @@ def reconcile_usage(
         "success": sum(int(row.get("completed", 0)) for row in selected.values()),
         "failure": sum(int(row.get("failed", 0)) for row in selected.values()),
     }
-    governance_row = (
-        ((governance_report.get("categories") or {}).get(category) or {}).get("counts")
-        or {}
-    )
+    report_categories = governance_report.get("categories") or {}
+    by_category: dict[str, dict[str, int]] = {}
+    for name in names:
+        row = ((report_categories.get(name) or {}).get("counts")) or {}
+        by_category[name] = {
+            "attempts": int(row.get("attempts", 0)),
+            "success": int(row.get("success", 0)),
+            "failure": int(row.get("failure", 0)),
+            "unknown_cost": int(row.get("unknown_cost", 0)),
+            "no_receipt": int(row.get("no_receipt", 0)),
+            "unreported_usage": int(row.get("unreported_usage", 0)),
+        }
     governance_counts = {
-        "attempts": int(governance_row.get("attempts", 0)),
-        "success": int(governance_row.get("success", 0)),
-        "failure": int(governance_row.get("failure", 0)),
+        field: sum(by_category[name][field] for name in names)
+        for field in ("attempts", "success", "failure")
     }
     ledger_view = {
         "attempts": int(ledger_counts.get("attempts", 0)),
         "success": int(ledger_counts.get("success", 0)),
         "failure": int(ledger_counts.get("failure", 0)),
     }
+    label = "governance" if len(names) == 1 else "governance(" + "+".join(names) + ")"
     for field in ("attempts", "success", "failure"):
         if not (
             gateway_counts[field]
@@ -1348,16 +1402,20 @@ def reconcile_usage(
             raise ValueError(
                 f"usage reconciliation mismatch for {field}: "
                 f"gateway={gateway_counts[field]} "
-                f"ledger={ledger_view[field]} governance={governance_counts[field]}"
+                f"ledger={ledger_view[field]} {label}={governance_counts[field]}"
             )
     return {
+        "categories": list(names),
         "gateway": gateway_counts,
         "ledger": ledger_view,
         "governance": governance_counts,
+        "by_category": by_category,
         "unknown_cost": {
-            "total": int(governance_row.get("unknown_cost", 0)),
-            "no_receipt": int(governance_row.get("no_receipt", 0)),
-            "unreported_usage": int(governance_row.get("unreported_usage", 0)),
+            "total": sum(by_category[name]["unknown_cost"] for name in names),
+            "no_receipt": sum(by_category[name]["no_receipt"] for name in names),
+            "unreported_usage": sum(
+                by_category[name]["unreported_usage"] for name in names
+            ),
         },
     }
 

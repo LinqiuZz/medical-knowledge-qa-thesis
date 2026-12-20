@@ -403,6 +403,7 @@ def test_cross_window_first_attempt_enforces_new_window_and_reconciles_gateway(
     resume = threading.Event()
     calls: list[tuple[str, object]] = []
     retry_afters: list[int] = []
+    errors: list[tuple[str, int, str]] = []
     orig_admit = governor.admit
 
     def paused_first_admit(*args, **kwargs):
@@ -441,6 +442,7 @@ def test_cross_window_first_attempt_enforces_new_window_and_reconciles_gateway(
             except QuotaExceeded as exc:
                 calls.append((tag, "denied"))
                 retry_afters.append(exc.retry_after)
+                errors.append((exc.reason, exc.retry_after, exc.scope))
 
     with ThreadPoolExecutor(max_workers=1) as pool:
         fut = pool.submit(run_attempt, "A")
@@ -455,9 +457,12 @@ def test_cross_window_first_attempt_enforces_new_window_and_reconciles_gateway(
     if rollover:
         assert calls == [("B", 161.0), ("A", "denied")]
         assert retry_afters == [60]
+        # Reservation-time and first-send rollover denials share one helper.
+        assert errors == [("user_quota", 60, "identity")]
     else:
         assert calls == [("B", "denied"), ("A", 101.0)]
         assert retry_afters == [59]
+        assert errors == [("user_quota", 59, "identity")]
     assert provider["attempts"] == 1
     assert provider["completed"] == 1
     assert provider["quota_denied"] == 1
@@ -1354,3 +1359,197 @@ def test_request_keys_keep_active_entries_and_expire_after_completion():
     assert full.value.status_code == 429
     now[0] = 900
     keys.begin("a")
+
+
+def test_trial_post_enforces_experiment_quota_and_reconciles_counts(monkeypatch):
+    """The real offline Trial transport must pass through the governed gateway."""
+    from app.retrieval import experiment
+    from benchmarks.strategies import Trial
+
+    monkeypatch.setenv("HEARTQA_USAGE_EXPERIMENT_PER_WINDOW", "1")
+    monkeypatch.setattr(gateway, "transport", gateway.Gateway(4))
+    usage_governance.reset()
+    sent = []
+
+    def handler(request):
+        sent.append(request)
+        return httpx.Response(
+            200,
+            json={
+                "data": [{"index": 0, "embedding": [1.0]}],
+                "usage": {"total_tokens": 3},
+            },
+            request=request,
+        )
+
+    trial = Trial("wemm")
+    trial.client = httpx.Client(transport=httpx.MockTransport(handler))
+    ledger = Ledger(question="experiment-quota", user="alice")
+    token = experiment.set(trial)
+    try:
+        with ledger_scope(ledger):
+            body = trial.post(
+                "wemm", URL, "key", {"model": "m", "input": ["first"]}
+            )
+            with pytest.raises(QuotaExceeded) as denied:
+                trial.post(
+                    "wemm", URL, "key", {"model": "m", "input": ["second"]}
+                )
+    finally:
+        experiment.reset(token)
+    assert body["data"][0]["embedding"] == [1.0]
+    assert denied.value.reason == "experiment_quota"
+    assert sent and len(sent) == 1
+    assert trial.calls["wemm"] == 1 and trial.retries == 0
+    report = usage_governance.report()
+    experiment_counts = report["identities"]["experiment"]["counts"]
+    assert experiment_counts["admitted"] == 1
+    assert experiment_counts["attempts"] == 1
+    assert experiment_counts["success"] == 1
+    assert experiment_counts["denied"] == 1
+    assert report["categories"]["cloud"]["counts"]["attempts"] == 1
+    assert report["categories"]["cloud"]["counts"]["denied"] == 1
+    reconciled = usage_governance.reconcile_usage(
+        gateway.transport.report(), ledger.snapshot(), report, providers={"wemm"}
+    )
+    assert reconciled["gateway"] == {"attempts": 1, "success": 1, "failure": 0}
+    assert reconciled["ledger"] == reconciled["gateway"]
+    assert reconciled["governance"] == reconciled["gateway"]
+
+
+def test_trial_post_binds_experiment_identity_without_runner_context(monkeypatch):
+    """model_comparison.generate posts after evaluate() reset the experiment token."""
+    from app.retrieval import experiment
+    from benchmarks.strategies import Trial
+
+    monkeypatch.setenv("HEARTQA_USAGE_EXPERIMENT_PER_WINDOW", "0")
+    monkeypatch.setattr(gateway, "transport", gateway.Gateway(4))
+    usage_governance.reset()
+    sent = []
+
+    def handler(request):
+        sent.append(request)
+        return httpx.Response(200, json={"data": []}, request=request)
+
+    assert experiment.get() is None
+    trial = Trial("wemm")
+    trial.client = httpx.Client(transport=httpx.MockTransport(handler))
+    with pytest.raises(QuotaExceeded) as denied:
+        trial.post("wemm", URL, "key", {"model": "m", "input": ["standalone"]})
+    assert denied.value.reason == "experiment_quota"
+    assert sent == [] and trial.calls["wemm"] == 0
+    report = usage_governance.report()
+    experiment_counts = report["identities"]["experiment"]["counts"]
+    assert experiment_counts.get("denied") == 1
+    assert experiment_counts.get("attempts", 0) == 0
+    assert report["categories"]["cloud"]["counts"].get("denied") == 1
+
+
+def test_trial_post_keeps_transient_retry_and_counts_each_attempt(monkeypatch):
+    from app.retrieval import experiment
+    from benchmarks.strategies import Trial
+
+    monkeypatch.setenv("HEARTQA_USAGE_EXPERIMENT_PER_WINDOW", "10")
+    monkeypatch.setattr(gateway, "transport", gateway.Gateway(4))
+    usage_governance.reset()
+    codes = iter([503, 200])
+    sent = []
+
+    def handler(request):
+        sent.append(request)
+        code = next(codes)
+        if code == 503:
+            return httpx.Response(503, json={"detail": "busy"}, request=request)
+        return httpx.Response(
+            200,
+            json={
+                "data": [{"index": 0, "embedding": [1.0]}],
+                "usage": {"total_tokens": 2},
+            },
+            request=request,
+        )
+
+    trial = Trial("wemm")
+    trial.client = httpx.Client(transport=httpx.MockTransport(handler))
+    token = experiment.set(trial)
+    try:
+        body = trial.post("wemm", URL, "key", {"model": "m", "input": ["retry"]})
+    finally:
+        experiment.reset(token)
+    assert body["data"][0]["embedding"] == [1.0]
+    assert len(sent) == 2
+    assert trial.calls["wemm"] == 2
+    assert trial.retries == 1 and trial.failures == 1
+    report = usage_governance.report()
+    experiment_counts = report["identities"]["experiment"]["counts"]
+    assert experiment_counts["attempts"] == 2
+    assert experiment_counts["success"] == 1
+    assert experiment_counts["failure"] == 1
+    stats = gateway.transport.report()["providers"]["wemm"]
+    assert stats["attempts"] == 2
+    assert stats["completed"] == 1 and stats["failed"] == 1
+
+
+def test_reconcile_usage_sums_selected_categories_for_mixed_ledger(monkeypatch):
+    monkeypatch.setattr(gateway, "transport", gateway.Gateway(4))
+    now = [0.0]
+    governor = usage_governance.Governor(
+        make_config(
+            categories={"cloud": Limits(10, 4), "shadow": Limits(10, 4)},
+            identities={"user": Limits(10, 4)},
+        ),
+        clock=lambda: now[0],
+    )
+    ledger = Ledger(clock=lambda: now[0], question="mixed", user="alice")
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(
+            200,
+            json={"answer": "ok", "usage": {"total_tokens": 1}},
+            request=request,
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with (
+        governor_scope(governor),
+        ledger_scope(ledger),
+        budget(authenticated=True, actor="alice", request_id="req-mixed"),
+    ):
+        gateway.post("qwen", URL, client=client, json={"model": "m", "documents": ["cloud"]})
+        with usage_governance.category_scope("shadow"):
+            gateway.post(
+                "qwen", URL, client=client, json={"model": "m", "documents": ["shadow"]}
+            )
+    report = governor.report()
+    gateway_report = gateway.transport.report()
+    ledger_snapshot = ledger.snapshot()
+    assert len(calls) == 2
+    assert report["categories"]["cloud"]["counts"]["attempts"] == 1
+    assert report["categories"]["shadow"]["counts"]["attempts"] == 1
+    # A single category can no longer explain a mixed-category ledger.
+    for name in ("cloud", "shadow"):
+        with pytest.raises(ValueError, match="attempts"):
+            usage_governance.reconcile_usage(
+                gateway_report, ledger_snapshot, report, category=name
+            )
+    reconciled = usage_governance.reconcile_usage(
+        gateway_report, ledger_snapshot, report, category=("cloud", "shadow")
+    )
+    assert reconciled["gateway"] == {"attempts": 2, "success": 2, "failure": 0}
+    assert reconciled["ledger"] == reconciled["gateway"]
+    assert reconciled["governance"] == reconciled["gateway"]
+    assert reconciled["categories"] == ["cloud", "shadow"]
+    assert reconciled["by_category"]["cloud"]["attempts"] == 1
+    assert reconciled["by_category"]["shadow"]["attempts"] == 1
+    assert reconciled["by_category"]["cloud"]["success"] == 1
+    assert reconciled["by_category"]["shadow"]["success"] == 1
+    with pytest.raises(ValueError, match="unknown"):
+        usage_governance.reconcile_usage(
+            gateway_report, ledger_snapshot, report, category=("cloud", "bogus")
+        )
+    with pytest.raises(ValueError, match="at least one"):
+        usage_governance.reconcile_usage(
+            gateway_report, ledger_snapshot, report, category=()
+        )
