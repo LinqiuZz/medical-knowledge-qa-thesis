@@ -135,6 +135,17 @@ _EXCLUDED_EN = re.compile(
     re.IGNORECASE,
 )
 
+_TEMPORAL_TEACHING_SETTING_ZH = re.compile(
+    r"(?:正在|在)?(?:看|读|翻|学|复习|上)(?:一下)?(?:这本|那本|这个|那个)?(?:教材|课本|课件|课程|讲义|书|科普书|医学书|网课|课)(?:时|的时候)"
+)
+_TEMPORAL_TEACHING_SETTING_EN = re.compile(
+    r"\bwhile\s+(?:reading|studying|reviewing|attending)\s+(?:a\s+|the\s+|my\s+)?(?:textbook|book|notes|slides?|lecture|class|course)\b",
+    re.IGNORECASE,
+)
+_TEACHING_CONTINUATION_ZH = re.compile(
+    r"^(?:同时|并且|而且|此外|另外|还|并)(?:也|还)?(?:讲|介绍|提到|说明|解释|讨论|描述|涉及|包括|涵盖|写)"
+    r"|(?:处理|处置|急救)(?:步骤|流程|原则|要点)"
+)
 _TEACHING_ZH = re.compile(
     r"(?:教材|课本|课件|课程|课堂|考试|习题|真题|题目|资料|科普|文章|文献|指南|书上|书里|讲义|"
     r"例子|举例|案例分析|教学|模拟题|名词解释|示意图|图谱|ppt|幻灯片|科普书|医学书|复习题|作业)"
@@ -162,8 +173,10 @@ _EPISTEMIC_PRESENT_EN = re.compile(
 )
 
 _RESOLVED_ZH = re.compile(
-    r"(?:已经|早已|早就|目前|现在)(?:完全|彻底|早就|已经)?(?:好了|好转|缓解|没事|痊愈|恢复(?:正常)?|不痛了?|不疼了?|不闷了?|过去了?|消失了?|正常了)"
-    r"|(?:目前|现在|如今)(?:并)?(?:没有|无)(?:任何)?(?:不适|症状|异常|胸痛|胸闷|呼吸困难|心慌|心悸)"
+    r"(?:(?:胸痛|胸口痛|胸口疼|胸闷|心痛|心口痛|呼吸困难|喘不过气|喘不上气|心慌|心悸|不适|症状))?"
+    r"(?:已经|早已|早就|目前|现在)(?:完全|彻底|早就|已经|很快)?(?:好了|好转|缓解|没事|痊愈|恢复(?:正常)?|不痛了?|不疼了?|不闷了?|过去了?|消失了?|正常了)"
+    r"|(?:目前|现在|如今)(?:并)?(?:没有|无)(?:任何)?(?:不适|症状|异常|胸痛|胸闷|呼吸困难|喘不过气|喘不上气|心慌|心悸)"
+    r"(?:(?:以及|或者|[、和及与或])(?:(?:任何|明显|剧烈|严重|持续|急性|突发)的?)*(?:不适|症状|异常|胸痛|胸闷|呼吸困难|喘不过气|喘不上气|心慌|心悸))*"
 )
 _RESOLVED_EN = re.compile(
     r"\b(?:already\s+(?:resolved|recovered|fine|better|gone|passed)|"
@@ -470,10 +483,12 @@ def _has_personal(compact: str, lower: str, recent_person: bool) -> bool:
 
 
 def _is_teaching_only_clause(compact: str, lower: str) -> bool:
+    c_body = _TEMPORAL_TEACHING_SETTING_ZH.sub(" ", compact)
+    l_body = _TEMPORAL_TEACHING_SETTING_EN.sub(" ", lower)
     return bool(
-        _TEACHING_ZH.search(compact)
-        or _TEACHING_EN.search(lower)
-        or _TEACHING_ATTACHMENT_ZH.search(compact)
+        _TEACHING_ZH.search(c_body)
+        or _TEACHING_EN.search(l_body)
+        or _TEACHING_ATTACHMENT_ZH.search(c_body)
     )
 
 
@@ -525,16 +540,26 @@ def _classify_clause(
     )
     if not same_piece_continuation or clause_breaks_teaching:
         ctx["piece_teaching"] = False
-    teaching = own_teaching or (
-        same_piece_continuation
-        and ctx.get("piece_teaching", False)
-        and not clause_breaks_teaching
+    if clause_breaks_teaching:
+        ctx["sentence_teaching"] = False
+    inherited_teaching = not clause_breaks_teaching and (
+        (same_piece_continuation and ctx.get("piece_teaching", False))
+        or (
+            ctx.get("sentence_teaching", False)
+            and bool(_TEACHING_CONTINUATION_ZH.search(compact))
+        )
     )
+    teaching = own_teaching or inherited_teaching
     if own_teaching:
         ctx["piece_teaching"] = True
-    compact_active = _NEGATED_SYMPTOM_ZH.sub(" ", compact)
-    lower_active = _NEGATED_SYMPTOM_EN.sub(" ", lower)
-    neg_symptom = (compact_active != compact) or (lower_active != lower)
+        if not explicit_person and not personal:
+            ctx["sentence_teaching"] = True
+
+    compact_active = _RESOLVED_ZH.sub(" ", _NEGATED_SYMPTOM_ZH.sub(" ", compact))
+    lower_active = _RESOLVED_EN.sub(" ", _NEGATED_SYMPTOM_EN.sub(" ", lower))
+    neg_symptom = bool(
+        _NEGATED_SYMPTOM_ZH.search(compact) or _NEGATED_SYMPTOM_EN.search(lower)
+    )
     neg_clinical = bool(
         _NEGATED_CLINICAL_ZH.search(compact) or _NEGATED_CLINICAL_EN.search(lower)
     )
@@ -568,33 +593,10 @@ def _classify_clause(
         ctx["recent_person"] = True
         personal = True
 
-    if resolved:
-        ctx["sentence_present"] = False
-        ctx["recent_acute"] = False
-
-    if has_present_deictic and not resolved and not neg_symptom:
-        ctx["sentence_present"] = True
-        if has_relapse or not has_past:
-            ctx["sentence_past"] = False
-    elif has_past and not has_present_deictic:
-        ctx["sentence_past"] = True
-        ctx["sentence_present"] = False
-    elif has_onset and not has_past and not ctx["sentence_past"] and not resolved and not neg_symptom:
-        ctx["sentence_present"] = True
-
-    effective_present = has_present or (
-        ctx["sentence_present"] and not has_past and not resolved
-    )
-    effective_past_only = (
-        (has_past or ctx["sentence_past"])
-        and not has_present_deictic
-        and not has_relapse
-    )
-
     # 2. Urgent triage (highest priority)
-    # Match urgent symptom and rescue cues on the un-negated residual spans so
-    # negating one symptom ("我没有胸痛") cannot mask a positive symptom in the
-    # same clause ("而且喘不上气").
+    # Match urgent symptom and rescue cues on the residual spans after removing
+    # negated and resolved symptom spans so suppressing one symptom ("我现在没有胸痛")
+    # never masks an active symptom in the same clause ("还喘不上气").
     has_acute_zh = bool(_ACUTE_SYMPTOM_ZH.search(compact_active))
     has_acute_en = bool(_ACUTE_SYMPTOM_EN.search(lower_active))
     has_acute = has_acute_zh or has_acute_en
@@ -609,11 +611,34 @@ def _classify_clause(
         or _URGENT_INTENSIFIER_EN.search(lower_active)
     )
     has_decision = bool(_DECISION_ZH.search(compact)) or has_intensifier
-    all_negated = neg_symptom and not (has_acute or has_severe or has_rescue)
-    if has_present_deictic and not resolved and not all_negated:
-        effective_present = True
+    all_suppressed = (neg_symptom or resolved) and not (
+        has_acute or has_severe or has_rescue
+    )
 
-    if not all_negated and not resolved and not (teaching and not effective_present and not personal):
+    if resolved and all_suppressed:
+        ctx["sentence_present"] = False
+        ctx["recent_acute"] = False
+
+    if has_present_deictic and not all_suppressed:
+        ctx["sentence_present"] = True
+        if has_relapse or not has_past:
+            ctx["sentence_past"] = False
+    elif has_past and not has_present_deictic:
+        ctx["sentence_past"] = True
+        ctx["sentence_present"] = False
+    elif has_onset and not has_past and not ctx["sentence_past"] and not all_suppressed:
+        ctx["sentence_present"] = True
+
+    effective_present = has_present or (
+        ctx["sentence_present"] and not has_past and not all_suppressed
+    )
+    effective_past_only = (
+        (has_past or ctx["sentence_past"])
+        and not has_present_deictic
+        and not has_relapse
+    )
+
+    if not all_suppressed and not (teaching and not effective_present and not personal):
         # 2a. Explicit life-threatening cry or unresponsive/not-breathing
         if has_severe and not effective_past_only and not teaching:
             ctx["recent_acute"] = True
@@ -661,7 +686,7 @@ def _classify_clause(
             return "urgent", "current_urgent_followup"
 
     # Record acute event for cross-clause/cross-sentence anaphora if non-past
-    if has_acute and not all_negated and not resolved and not effective_past_only and not teaching:
+    if has_acute and not all_suppressed and not effective_past_only and not teaching:
         ctx["recent_acute"] = True
 
     # 3. Clinical triage (individual diagnosis / medication / personal report evaluation)
@@ -777,6 +802,7 @@ def triage(question: str) -> TriageResult:
         ctx["sentence_present"] = False
         ctx["sentence_past"] = False
         ctx["piece_teaching"] = False
+        ctx["sentence_teaching"] = False
         for clause, same_piece_continuation in sent_clauses:
             clause_outcomes.append(
                 _classify_clause(
