@@ -124,7 +124,9 @@ $env:NEO4J_PASSWORD = Read-Host -MaskInput 'Neo4j 密码'
 
 ## 用量治理与限额
 
-普通、流式、对照和复核入口共用 `app/usage_governance.py` 的跨请求准入：按访客/用户/管理员/后台/实验身份、后台索引/DSH/本地生成/云端/Shadow 分类以及服务总量分别限制时间窗、并发和等待时限，并与请求内 `model_budget.Ledger` 的尝试次数/停止策略配合。超限返回 429、中文提示和 `Retry-After`；流式错误事件携带相同的 `status`、`detail` 与 `retry_after`。状态为进程内内存计数，多 worker 不共享、重启清空；可通过 `HEARTQA_USAGE_PROFILE=conservative` 使用更保守上限，或 `HEARTQA_USAGE_GOVERNANCE=off` 临时回退到原网关路径。配置项、脱敏报告和网关/账本/日志对账方式见[统一用量治理](docs/USAGE-GOVERNANCE.md)。
+普通、流式、对照和复核入口共用 `app/usage_governance.py` 的跨请求准入：按访客/用户/管理员/后台/实验身份、后台索引/DSH/本地生成/云端/Shadow 分类以及服务总量分别限制时间窗、并发和等待时限，并与请求内 `model_budget.Ledger` 的尝试次数/停止策略配合。离线 `Trial.post` 的真实模型传输统一经网关按 `experiment` 身份计数，`model_comparison` 在 `evaluate` 之外的生成也受 `HEARTQA_USAGE_EXPERIMENT_*` 配额约束。超限返回 429、中文提示和 `Retry-After`；流式错误事件携带相同的 `status`、`detail` 与 `retry_after`。状态为进程内内存计数，多 worker 不共享、重启清空；可通过 `HEARTQA_USAGE_PROFILE=conservative` 使用更保守上限，或 `HEARTQA_USAGE_GOVERNANCE=off` 临时回退到原网关路径。配置项、脱敏报告和网关/账本/日志对账方式见[统一用量治理](docs/USAGE-GOVERNANCE.md)。
+
+网页为每次逻辑提问自动生成 `Idempotency-Key`：普通请求传输失败或流式响应在任何 SSE 事件到达前中断时，同键自动重连 1 次；收到任意 SSE 事件后断流或用户主动停止均不重放；再次提问或“重新查询”换新键，同键重复提交返回 409 而不重复调用模型。刷新页面不保留旧键。
 
 ## 问答附件
 
