@@ -124,18 +124,28 @@ def visual(q, result):
     result["material_answer"] = answer.strip()
 
 
+def _is_complete_chain(part):
+    if "chain_complete" in part:
+        return bool(part["chain_complete"])
+    return bool((part.get("trace") or {}).get("chain", {}).get("complete"))
+
+
 def grounded(q, result):
     # Numbered statements are verified incrementally against the reviewed summaries.
     # Never expose an unsupported completion, or lose a clause or bridge on fallback.
     parts = result.get("subanswers") or [result]
-    claims = [c for p in parts for c in p["claims"]]
+    claims = []
+    for part in parts:
+        part_claims = part.get("claims") or []
+        if _is_complete_chain(part):
+            # Only the terminal definition can answer the final step. Preserve the full proof below.
+            part_claims = part_claims[-1:]
+        claims.extend(part_claims)
     if not claims:
         return
     # Lingshu selects the most relevant complete evidence sentence(s).
     # Keep the full ordered proof and every subanswer alongside the generated lead.
-    if result["trace"].get("chain", {}).get("complete"):
-        # Only the terminal definition can answer the final step. Preserve the full proof below.
-        claims = claims[-1:]
+    if len(parts) == 1 and _is_complete_chain(parts[0]):
         task = "摘录完整的终点定义，不要解释路径。"
     else:
         task = q.question
@@ -175,9 +185,9 @@ def grounded(q, result):
         "citations": list(dict.fromkeys(pid for _, ids in selected for pid in ids)),
     }
     for part in parts:
-        if part["claims"]:
-            part["trace"]["generator"] = "lingshu_verified"
-    result["trace"]["generator"] = "lingshu_verified"
+        if part.get("claims"):
+            part.setdefault("trace", {})["generator"] = "lingshu_verified"
+    result.setdefault("trace", {})["generator"] = "lingshu_verified"
 
 
 def generate(q, result):
