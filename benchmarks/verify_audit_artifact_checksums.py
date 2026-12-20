@@ -5,6 +5,12 @@ The report must state **both** conventions, because they differ on Windows:
 * committed git blob (LF) -- authoritative and reproducible on any platform;
 * worktree checkout (CRLF when ``core.autocrlf=true``) -- what Windows users see.
 
+The check is symmetric on LF and CRLF checkouts: the CRLF row is always compared
+with the canonical LF->CRLF rendering of the committed blob, and the actual
+worktree bytes must equal either the blob (LF checkout) or that rendering (CRLF
+checkout). Truncated, altered or mixed-line-ending checkouts are rejected on both
+platforms instead of being silently skipped on an LF machine.
+
 Run standalone::
 
     python -m benchmarks.verify_audit_artifact_checksums
@@ -41,6 +47,16 @@ def _digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def lf_to_crlf(data: bytes) -> bytes:
+    """Return the canonical CRLF rendering of an LF blob."""
+    return data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+
+
+def _line_endings(data: bytes) -> tuple[int, int]:
+    crlf = data.count(b"\r\n")
+    return crlf, data.count(b"\n") - crlf
+
+
 def git_blob_bytes(rev: str = "HEAD", rel: str = AUDIT_REL) -> bytes:
     """Return the raw bytes of a path as stored in the git object database."""
     return subprocess.run(
@@ -73,6 +89,11 @@ def claimed_checksums(report_text: str) -> dict:
 def verify(report_text: str | None = None, worktree_bytes: bytes | None = None) -> dict:
     """Check the report against the committed blob and the worktree checkout.
 
+    The CRLF row is always checked against the LF->CRLF rendering of the blob,
+    even on an LF checkout; the worktree bytes must be exactly the blob (LF
+    checkout) or exactly that rendering (CRLF checkout). Truncated, modified or
+    mixed-line-ending worktrees are rejected on both platforms.
+
     Returns a dict with the measured values; raises :class:`VerificationError`
     on any mismatch or when a required row is missing from the report.
     """
@@ -84,42 +105,75 @@ def verify(report_text: str | None = None, worktree_bytes: bytes | None = None) 
         raise VerificationError(f"report.md 缺少口径行: {missing}")
 
     blob = git_blob_bytes()
+    converted = lf_to_crlf(blob)
     if worktree_bytes is None:
         worktree_bytes = AUDIT_PATH.read_bytes()
 
+    blob_crlf, blob_bare_lf = _line_endings(blob)
+    converted_crlf, converted_bare_lf = _line_endings(converted)
+    worktree_crlf, worktree_bare_lf = _line_endings(worktree_bytes)
+
     measured = {
-        "blob": {"bytes": len(blob), "sha256": _digest(blob)},
-        "worktree": {"bytes": len(worktree_bytes), "sha256": _digest(worktree_bytes)},
+        "blob": {
+            "bytes": len(blob),
+            "sha256": _digest(blob),
+            "crlf": blob_crlf,
+            "bare_lf": blob_bare_lf,
+        },
+        "crlf": {
+            "bytes": len(converted),
+            "sha256": _digest(converted),
+            "crlf": converted_crlf,
+            "bare_lf": converted_bare_lf,
+        },
+        "worktree": {
+            "bytes": len(worktree_bytes),
+            "sha256": _digest(worktree_bytes),
+            "crlf": worktree_crlf,
+            "bare_lf": worktree_bare_lf,
+        },
     }
-    measured["blob"]["crlf"] = blob.count(b"\r\n")
-    measured["blob"]["bare_lf"] = blob.count(b"\n") - blob.count(b"\r\n")
-    measured["worktree"]["crlf"] = worktree_bytes.count(b"\r\n")
 
     problems = []
+    if blob_crlf:
+        problems.append("提交的 blob 含 CRLF，LF 口径描述不成立")
+
     for key in ("bytes", "sha256"):
         if claimed["blob"][key] != measured["blob"][key]:
             problems.append(
                 f"blob {key}: 报告 {claimed['blob'][key]!r} != 实测 {measured['blob'][key]!r}"
             )
+        # The CRLF row always describes the LF->CRLF rendering of the blob,
+        # independent of the line endings of the current checkout.
+        if claimed["crlf"][key] != measured["crlf"][key]:
+            problems.append(
+                f"CRLF {key}: 报告 {claimed['crlf'][key]!r} != LF→CRLF 换算 {measured['crlf'][key]!r}"
+            )
 
-    # The CRLF row must describe a CRLF checkout; on an LF checkout it is the
-    # same file as the blob, so the report value is checked only when applicable.
-    worktree_is_crlf = measured["worktree"]["crlf"] > 0
-    if worktree_is_crlf:
-        for key in ("bytes", "sha256"):
-            if claimed["crlf"][key] != measured["worktree"][key]:
-                problems.append(
-                    f"CRLF {key}: 报告 {claimed['crlf'][key]!r} != 实测 {measured['worktree'][key]!r}"
-                )
+    # The actual worktree bytes must be exactly one of the two canonical
+    # renderings. Trusting only the blob let an LF checkout skip the worktree
+    # comparison entirely: a file truncated by 20 bytes, or a CRLF byte count
+    # inflated by one, still passed.
+    if worktree_bytes == blob and not blob_crlf:
+        measured["worktree"]["line_endings"] = "lf"
+    elif worktree_bytes == converted and converted_bare_lf == 0:
+        measured["worktree"]["line_endings"] = "crlf"
     else:
-        if claimed["crlf"]["bytes"] <= claimed["blob"]["bytes"]:
-            problems.append("CRLF 口径应大于 blob 口径（每行多一个 \\r）")
-        converted = blob.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
-        if _digest(converted) != claimed["crlf"]["sha256"]:
-            problems.append("CRLF 口径与 blob 的 LF->CRLF 换算不一致")
-
-    if measured["blob"]["crlf"]:
-        problems.append("提交的 blob 含 CRLF，LF 口径描述不成立")
+        if worktree_crlf and worktree_bare_lf:
+            measured["worktree"]["line_endings"] = "mixed"
+            problems.append(
+                "工作树 audit.json 行尾混用（"
+                f"{worktree_crlf} 个 CRLF、{worktree_bare_lf} 个裸 LF），"
+                "必须整文件为 LF 或整文件为 CRLF"
+            )
+        else:
+            measured["worktree"]["line_endings"] = "unexpected"
+            problems.append(
+                "工作树 audit.json 既不等于提交 blob "
+                f"({len(blob)} 字节, {_digest(blob)})，也不等于 LF→CRLF 换算 "
+                f"({len(converted)} 字节, {_digest(converted)}): "
+                f"实测 {len(worktree_bytes)} 字节, {_digest(worktree_bytes)}"
+            )
 
     if problems:
         raise VerificationError("; ".join(problems))
@@ -134,7 +188,11 @@ def main() -> int:
         print(f"FAIL: {exc}")
         return 1
     for key, value in result["measured"].items():
-        print(f"{key:9s} {value['bytes']:>8d} {value['sha256']}")
+        print(
+            f"{key:9s} {value['bytes']:>8d} {value['sha256']}  "
+            f"crlf={value['crlf']} bare_lf={value['bare_lf']}"
+        )
+    print(f"worktree line endings: {result['measured']['worktree']['line_endings']}")
     print("OK: report.md 的字节数与 SHA-256 与实测一致")
     return 0
 
