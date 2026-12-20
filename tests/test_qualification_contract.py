@@ -312,6 +312,42 @@ def test_ambiguous_case_colliding_object_ids_are_never_guessed():
     assert ambiguous_conflict.reason == "value_conflict"
 
 
+def test_exact_id_match_is_isolated_from_other_entities_normalized_aliases():
+    snap = snapshot(
+        aliases={**ALIASES, "ABC": ("丙酶",), "abc": ("丁酶", "abc")}
+    )
+    conflict, _ = reason_of(
+        "甲酶抑制ABC。",
+        Constraint(predicate="抑制", value="ABC"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "abc"}],
+    )
+    assert not conflict.eligible
+    assert conflict.reason == "value_conflict"
+    assert conflict.hard and not conflict.reviewable
+
+    exact, _ = reason_of(
+        "甲酶抑制ABC。",
+        Constraint(predicate="抑制", value="ABC"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "ABC"}],
+    )
+    assert exact.eligible
+
+    # A folded ID colliding with another entity's alias is ambiguous, not guessed.
+    folded_alias_snap = snapshot(
+        aliases={**ALIASES, "ABC": ("丙酶",), "d": ("丁酶", "abc")}
+    )
+    ambiguous, _ = reason_of(
+        "甲酶抑制abc。",
+        Constraint(predicate="抑制", value="abc"),
+        snap=folded_alias_snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "ABC"}],
+    )
+    assert not ambiguous.eligible
+    assert ambiguous.reason == "ambiguous_relation"
+
+
 def test_shared_target_name_is_ambiguous_and_never_guessed():
     snap = PublishedSnapshot(
         revisions={"p1": REVISION},

@@ -125,6 +125,69 @@ def test_property_match_preserves_original_object_id_case_from_question():
     assert verdict.reason == "value_conflict"
 
 
+def test_property_match_object_span_ignores_subject_case_collision():
+    from app.properties import property_filter
+
+    catalogue = {
+        "x": {"name": "abc酶", "aliases": ["abc酶"]},
+        "ABC": {"name": "丙酶", "aliases": ["丙酶"]},
+        "abc": {"name": "丁酶", "aliases": ["丁酶", "abc"]},
+    }
+    question_text = "abc酶抑制哪种ABC？"
+    matched = property_filter(question_text, {"x"}, catalogue)
+    assert matched is not None
+    assert matched.right == "abc"
+    assert matched.right_span == (8, 11)
+    assert question_text[matched.right_span[0] : matched.right_span[1]] == "ABC"
+
+    query = plan(ids=["x"], property_match=matched)
+    subquestion = adapter.subquestion_from_query(query, question_text)
+    assert subquestion is not None
+    assert subquestion.constraints[0].value == "ABC"
+
+    snap = PublishedSnapshot(
+        revisions={"p1": "r1"},
+        aliases={k: tuple(v["aliases"]) for k, v in catalogue.items()},
+    )
+    cand = {
+        "id": "p1",
+        "revision": "r1",
+        "entities": ["x", "abc"],
+        "summary": "abc酶抑制ABC。",
+        "relations": [{"subject": "x", "predicate": "抑制", "object": "abc"}],
+    }
+    verdict = qualify(subquestion, snap, [cand]).verdicts[0]
+    assert not verdict.eligible
+    assert verdict.reason == "value_conflict"
+
+
+@pytest.mark.parametrize(
+    ("question_text", "expected_raw"),
+    [
+        ("请问abc酶抑制哪种类型的 ＡＢＣ ？", "ＡＢＣ"),
+        ("abc酶抑制哪种ABC的？", "ABC"),
+        ("abc酶抑制哪种的ABC？", "ABC"),
+    ],
+)
+def test_property_match_right_span_strips_prefixes_fillers_and_whitespace(
+    question_text, expected_raw
+):
+    from app.properties import property_filter
+
+    catalogue = {"x": {"name": "abc酶", "aliases": ["abc酶"]}}
+    matched = property_filter(question_text, {"x"}, catalogue)
+    assert matched is not None
+    assert matched.right == "abc"
+    assert matched.right_span is not None
+    assert question_text[matched.right_span[0] : matched.right_span[1]] == expected_raw
+
+    subquestion = adapter.subquestion_from_query(
+        plan(ids=["x"], property_match=matched), question_text
+    )
+    assert subquestion is not None
+    assert subquestion.constraints[0].value == expected_raw
+
+
 def test_property_modifier_and_count_use_existing_constraint_fields():
     query = plan(property_match=pm(count=2, modifier="便携型"))
     subquestion = adapter.subquestion_from_query(query, "便携型甲酶抑制哪两个乙酶？")

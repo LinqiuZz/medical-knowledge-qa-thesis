@@ -440,31 +440,29 @@ def _resolve_value_owner_ids(
 ) -> tuple[frozenset[str], bool]:
     """Resolve a constraint value to registered entity IDs without guessing.
 
-    1. Prefer an exact raw ID match against registered snapshot entities.
-    2. Otherwise fall back to a normalized match only when it is unique.
-       If multiple distinct registered IDs fold to the same normalized form
-       (e.g. ``ABC`` and ``abc``), mark the match ambiguous.
-    3. Always include normalized alias owners.
+    1. Prefer an exact raw ID match against registered snapshot entities,
+       returning only that ID so normalized aliases on other entities cannot
+       bleed into the match.
+    2. Otherwise fall back to normalized alias owners and case/width-folded
+       registered IDs. When folded IDs exist and more than one distinct
+       entity matches (e.g. ``ABC`` and ``abc``, or a folded ID colliding
+       with another entity's alias), mark the match ambiguous.
     """
     if not value:
         return frozenset(), False
     raw = str(value).strip()
-    normalized = _text(value)
-    ids = set(owners.get(normalized, ()))
     registered = set(snapshot.aliases) | set(snapshot.revisions)
     if raw in registered:
-        ids.add(raw)
-        return frozenset(ids), False
+        return frozenset({raw}), False
+    normalized = _text(value)
+    ids = set(owners.get(normalized, ()))
     if normalized:
         folded = {
             entity_id for entity_id in registered if _text(entity_id) == normalized
         }
-        if len(folded) == 1:
+        if folded:
             ids.update(folded)
-            return frozenset(ids), False
-        if len(folded) > 1:
-            ids.update(folded)
-            return frozenset(ids), True
+            return frozenset(ids), len(ids) > 1
     return frozenset(ids), False
 
 
