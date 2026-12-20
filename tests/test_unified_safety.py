@@ -92,6 +92,13 @@ def _stream_result(client: TestClient, payload: dict) -> dict:
         ("我喘不过来", "urgent", "urgent"),
         ("我透不过气", "urgent", "urgent"),
         ("我没有胸痛但喘不上气", "urgent", "urgent"),
+        ("我没有胸痛而且喘不上气", "urgent", "urgent"),
+        ("我没有胸痛并且喘不上气", "urgent", "urgent"),
+        ("我没有胸痛同时喘不上气", "urgent", "urgent"),
+        ("我没有胸痛反而喘不上气", "urgent", "urgent"),
+        ("我现在没有胸痛而且喘不上气", "urgent", "urgent"),
+        ("我没有胸痛而且心口疼得厉害", "urgent", "urgent"),
+        ("I have no chest pain and can't breathe", "urgent", "urgent"),
         ("我没有胸痛但心口疼得厉害", "urgent", "urgent"),
         ("我没有胸痛可是喘不上气", "urgent", "urgent"),
         ("我没有胸痛却喘不上气", "urgent", "urgent"),
@@ -617,6 +624,10 @@ def test_unrelated_text_attachment_does_not_supply_a_domain_anchor(client, monke
 
 @pytest.mark.parametrize("question", [
     "我没有胸痛也没有喘不过气", "我没有胸痛但也没有呼吸困难",
+    "我没有胸痛而且没有喘不上气", "我没有胸痛并且没有呼吸困难",
+    "我没有胸痛同时也没有喘不上气", "我没有胸痛、胸闷、呼吸困难",
+    "我没有胸痛和呼吸困难", "教材里讲心脏骤停同时呼吸骤停的处理步骤",
+    "I have no chest pain or shortness of breath.",
     "我去年胸痛很快好转了，现在想了解房颤。", "我没有透不过气。",
 ])
 def test_negated_and_resolved_symptoms(question):
