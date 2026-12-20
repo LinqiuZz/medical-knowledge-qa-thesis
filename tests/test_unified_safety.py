@@ -677,3 +677,27 @@ def test_only_anchored_subquestions_reach_planner(client, monkeypatch):
     result = ask("P波是什么？另外，法国的首都是哪里？")
     assert seen and "法国" not in str(seen)
     assert [p["status"] for p in result["subanswers"]] == ["answered", "insufficient"]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "教材里讲心脏骤停，同时也讲呼吸骤停的处理步骤",
+        "教材里讲心脏骤停，同时也讲呼吸骤停",
+    ],
+)
+def test_teaching_compound_continuation_stays_allowed_in_qa_and_stream(client, question):
+    payload = {
+        "question": question,
+        "decision": "local",
+        "generator": "extract",
+        "mode": "rag",
+        "semantic": False,
+        "save_history": False,
+    }
+    plain = client.post("/api/qa", json=payload).raise_for_status().json()
+    streamed = _stream_result(client, payload)
+    for body in (plain, streamed):
+        assert body["status"] not in {"urgent", "clinical"}
+        for sub in body.get("subanswers") or []:
+            assert sub["status"] not in {"urgent", "clinical"}
