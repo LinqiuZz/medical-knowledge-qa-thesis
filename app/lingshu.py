@@ -1,5 +1,6 @@
 """Streaming Moark client. Only completed final content may reach the UI."""
 
+from collections.abc import Mapping
 import json
 import os
 import re
@@ -10,6 +11,11 @@ from fastapi import HTTPException
 
 from . import attachments, embeddings, gateway, model_budget, store
 from .decision import boundary
+
+try:
+    from . import subquestion_result
+except ImportError:
+    subquestion_result = None
 
 MODEL = "Lingshu-32B"
 ENDPOINT = "https://api.moark.com/v1/chat/completions"
@@ -125,9 +131,16 @@ def visual(q, result):
 
 
 def _is_complete_chain(part):
-    if "chain_complete" in part:
-        return bool(part["chain_complete"])
-    return bool((part.get("trace") or {}).get("chain", {}).get("complete"))
+    if subquestion_result is not None:
+        return bool(subquestion_result.view(part).get("chain_complete"))
+    if not isinstance(part, Mapping):
+        return False
+    contract = part.get("contract")
+    if isinstance(contract, Mapping) and contract.get("version") == 1:
+        return bool(contract.get("chain_complete"))
+    trace = part.get("trace")
+    chain = trace.get("chain") if isinstance(trace, Mapping) else None
+    return bool(isinstance(chain, Mapping) and chain.get("complete"))
 
 
 def grounded(q, result):

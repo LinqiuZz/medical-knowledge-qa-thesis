@@ -159,3 +159,66 @@ def test_compound_chain_real_workflow_assembly_blocks_bridge_lead(
     assert not (
         set(chain_part["claims"][0]["citations"]) - set(chain_part["claims"][-1]["citations"])
     ).intersection(result["lead"]["citations"])
+
+
+def test_contract_v1_chain_complete_overrides_empty_or_stale_trace(monkeypatch):
+    # Contract v1 with chain_complete=True must reject bridge claims even when trace is empty.
+    monkeypatch.setattr(lingshu, "tokens", lambda *_: iter(["中间句。"]))
+    result = {
+        "trace": {},
+        "claims": [
+            {"text": "中间句。", "citations": ["bridge"]},
+            {"text": "终点句。", "citations": ["end"]},
+            {"text": "另一个答案。", "citations": ["other"]},
+        ],
+        "subanswers": [
+            {
+                "contract": {"version": 1, "chain": True, "chain_complete": True},
+                "trace": {},
+                "claims": [
+                    {"text": "中间句。", "citations": ["bridge"]},
+                    {"text": "终点句。", "citations": ["end"]},
+                ],
+            },
+            {
+                "trace": {},
+                "claims": [{"text": "另一个答案。", "citations": ["other"]}],
+            },
+        ],
+    }
+    with pytest.raises(ValueError, match="unsupported completion"):
+        list(lingshu.grounded(Question(question="复合题测试"), result))
+    assert "lead" not in result
+
+    # Contract v1 is authoritative over legacy trace when chain_complete=False.
+    assert not lingshu._is_complete_chain(
+        {
+            "contract": {"version": 1, "chain": True, "chain_complete": False},
+            "trace": {"chain": {"complete": True}},
+        }
+    )
+    # Non-v1 contract falls back to legacy trace; non-mapping trace.chain stays safe.
+    assert lingshu._is_complete_chain(
+        {
+            "contract": {"version": 2, "chain_complete": False},
+            "trace": {"chain": {"complete": True}},
+        }
+    )
+    assert not lingshu._is_complete_chain({"trace": {"chain": None}})
+
+
+def test_is_complete_chain_delegates_to_subquestion_result_view_when_available(
+    monkeypatch,
+):
+    seen = []
+
+    class FakeContractModule:
+        @staticmethod
+        def view(part):
+            seen.append(part)
+            return {"chain_complete": True}
+
+    monkeypatch.setattr(lingshu, "subquestion_result", FakeContractModule)
+    part = {"contract": {"version": 1, "chain_complete": False}, "trace": {}}
+    assert lingshu._is_complete_chain(part) is True
+    assert seen == [part]
