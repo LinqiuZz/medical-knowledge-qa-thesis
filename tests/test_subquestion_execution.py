@@ -6,7 +6,8 @@ import json
 import threading
 import time
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import CancelledError, ThreadPoolExecutor
+from contextlib import contextmanager
 from contextvars import ContextVar
 
 import httpx
@@ -39,6 +40,7 @@ SWITCHES = (
     "HEARTQA_MODEL_MAX_ATTEMPTS",
     "HEARTQA_MODEL_DEADLINE_MS",
     "HEARTQA_MODEL_TRAFFIC",
+    "HEARTQA_SUBQUESTION_STAGE_TIMEOUT",
     "HEARTQA_PLAN_CONTRACT",
     "HEARTQA_EVIDENCE_QUALIFY",
     "HEARTQA_SUBQUESTION_REVIEW",
@@ -782,7 +784,6 @@ def test_auto_retry_attempts_are_accounted_with_the_same_subquestion_binding(
 def test_run_parallel_timeout_cancels_pending_and_keeps_parent_context(monkeypatch):
     ledger = Ledger(question="timeout-question")
     q = Question(question="P波是什么")
-    release = threading.Event()
     both_done = threading.Event()
     lock = threading.Lock()
     started = []
@@ -797,7 +798,7 @@ def test_run_parallel_timeout_cancels_pending_and_keeps_parent_context(monkeypat
             }
             with lock:
                 started.append(item)
-            release.wait(5)
+            assert gateway.stage_cancel.get().wait(5)
         with lock:
             finished.append(item)
             if len(finished) == 2:
@@ -815,8 +816,7 @@ def test_run_parallel_timeout_cancels_pending_and_keeps_parent_context(monkeypat
             True,
             True,
         ]
-    release.set()
-    assert both_done.wait(5)
+    assert both_done.is_set()
     assert len(started) == 2
     assert ledger._binding.get() is None
 
@@ -1062,3 +1062,283 @@ def test_finite_max_attempts_keeps_serial_answer_order(client, monkeypatch, stre
     assert parallel_snap["remaining_attempts"] == 0
     assert parallel_snap["reserved_attempts"] == 0
     assert reconcile(parallel_snap) == parallel_snap["counts"]
+
+
+def test_timeout_drains_started_workers_before_return_and_blocks_late_send():
+    transport = gateway.Gateway(2)
+    finished = threading.Event()
+    sent = []
+    rendezvous = threading.Barrier(2, timeout=3)
+
+    def worker(index):
+        rendezvous.wait()
+        assert gateway.stage_cancel.get().wait(3)
+        try:
+            with transport.attempt("jev"):
+                sent.append(index)
+        finally:
+            finished.set()
+
+    with pytest.raises(sx.StageTimeout):
+        sx.run_parallel([0, 1], worker, timeout=0.3)
+    assert finished.is_set()
+    assert not sent
+    assert transport.stats["jev"]["attempts"] == 0
+
+
+def test_parallel_failure_drains_sibling_and_preserves_original_error():
+    ready = threading.Barrier(2, timeout=3)
+    drained = threading.Event()
+
+    def worker(index):
+        ready.wait()
+        if index == 0:
+            raise ValueError("failed subquestion")
+        assert gateway.stage_cancel.get().wait(3)
+        drained.set()
+
+    with pytest.raises(ValueError, match="failed subquestion"):
+        sx.run_parallel([0, 1], worker)
+    assert drained.is_set()
+    assert gateway.stage_cancel.get() is None
+
+def test_stage_units_still_treats_reference_words_as_dependent():
+    assert sx.stage_units(
+        ["P波是什么？", "它和QRS波群有什么区别？", "上述波形的临床意义是什么？"],
+        {},
+    ) == [[0], [1], [2]]
+    assert sx.stage_units(["P波是什么？", "QRS波群是什么？"], {}) == [[0, 1]]
+
+
+def test_stage_timeout_setting_semantics(monkeypatch):
+    monkeypatch.delenv(sx.STAGE_TIMEOUT_ENV, raising=False)
+    assert sx.stage_timeout() is None
+    for raw, expected in (
+        ("", None),
+        ("  ", None),
+        ("0", None),
+        ("0.0", None),
+        ("0.25", 0.25),
+        (" 2 ", 2.0),
+    ):
+        monkeypatch.setenv(sx.STAGE_TIMEOUT_ENV, raw)
+        assert sx.stage_timeout() == expected
+    for raw in ("-1", "nan", "inf", "abc"):
+        monkeypatch.setenv(sx.STAGE_TIMEOUT_ENV, raw)
+        with pytest.raises(ValueError, match=sx.STAGE_TIMEOUT_ENV):
+            sx.stage_timeout()
+
+
+def test_timeout_cancellation_before_send_records_stage_cancelled_reason():
+    ledger = Ledger(max_attempts=5, question="cancel-reason")
+    sends = []
+    reasons = []
+    lock = threading.Lock()
+
+    def handler(request):
+        with lock:
+            sends.append(request)
+        return httpx.Response(200, json={"answer": "ok"})
+
+    def worker(index):
+        with ledger_scope(ledger):
+            signal = gateway.stage_cancel.get()
+            assert signal is not None and signal.wait(3)
+            try:
+                gateway.post(
+                    "qwen",
+                    URL,
+                    client=_client(handler),
+                    json={
+                        "model": "synthetic",
+                        "messages": [{"role": "user", "content": f"q{index}"}],
+                    },
+                )
+            except CancelledError:
+                with lock:
+                    reasons.append("cancelled")
+        return index
+
+    with ledger_scope(ledger):
+        with pytest.raises(sx.StageTimeout):
+            sx.run_parallel([0, 1], worker, max_workers=2, timeout=0.05)
+    assert sorted(reasons) == ["cancelled", "cancelled"]
+    assert sends == []
+    snapshot = ledger.snapshot()
+    assert snapshot["counts"] == dict.fromkeys(model_budget.ACCOUNTS, 0)
+    assert snapshot["stop_counts"] == {"stage_cancelled": 2}
+    assert snapshot["reserved_attempts"] == 0
+    assert reconcile(snapshot) == snapshot["counts"]
+
+
+def test_cancel_after_attempt_started_never_sends_or_charges_an_attempt(monkeypatch):
+    transport = gateway.Gateway(2)
+    monkeypatch.setattr(gateway, "transport", transport)
+    ledger = Ledger(max_attempts=5, question="race")
+    sent = []
+    signals = []
+    original = Ledger.attempt_started
+
+    def handler(request):
+        sent.append(request)
+        return httpx.Response(200, json={"answer": "ok"})
+
+    def patched(self, admission):
+        signal = gateway.stage_cancel.get()
+        signals.append(signal is not None)
+        if signal is not None and not signal.is_set():
+            signal.set()
+        time.sleep(0.2)
+        return original(self, admission)
+
+    def worker(index):
+        gateway.post(
+            "qwen",
+            URL,
+            client=_client(handler),
+            json={
+                "model": "synthetic",
+                "messages": [{"role": "user", "content": "same"}],
+            },
+        )
+        return index
+
+    monkeypatch.setattr(Ledger, "attempt_started", patched)
+    with ledger_scope(ledger):
+        with pytest.raises(sx.StageTimeout):
+            sx.run_parallel([0], worker, timeout=0.05)
+    assert signals == [True]
+    assert sent == []
+    snapshot = ledger.snapshot()
+    assert snapshot["counts"] == dict.fromkeys(model_budget.ACCOUNTS, 0)
+    assert snapshot["stop_counts"] == {"stage_cancelled": 1}
+    assert snapshot["reserved_attempts"] == 0
+    assert reconcile(snapshot) == snapshot["counts"]
+
+
+def test_stream_cancel_after_attempt_started_never_opens_the_stream(monkeypatch):
+    ledger = Ledger(max_attempts=5, question="stream-race")
+    streams = []
+    original = Ledger.attempt_started
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        streams.append(url)
+        yield httpx.Response(
+            200, content=b"", request=httpx.Request("POST", url)
+        )
+
+    def patched(self, admission):
+        signal = gateway.stage_cancel.get()
+        if signal is not None and not signal.is_set():
+            signal.set()
+        time.sleep(0.2)
+        return original(self, admission)
+
+    def worker(index):
+        list(
+            gateway.stream(
+                "lingshu",
+                URL,
+                lambda response, usage: iter(()),
+                json={"model": "synthetic"},
+            )
+        )
+        return index
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    monkeypatch.setattr(Ledger, "attempt_started", patched)
+    with ledger_scope(ledger):
+        with pytest.raises(sx.StageTimeout):
+            sx.run_parallel([0], worker, timeout=0.05)
+    assert streams == []
+    snapshot = ledger.snapshot()
+    assert snapshot["counts"] == dict.fromkeys(model_budget.ACCOUNTS, 0)
+    assert snapshot["stop_counts"] == {"stage_cancelled": 1}
+    assert snapshot["reserved_attempts"] == 0
+    assert reconcile(snapshot) == snapshot["counts"]
+
+def test_serial_and_parallel_share_the_settle_result_seam(client, monkeypatch):
+    calls = []
+    original = sx.settle_result
+
+    def spy(*args, **kwargs):
+        calls.append(kwargs.get("merge", True))
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(sx, "settle_result", spy)
+    question = "P波是什么？QRS波群是什么？"
+    monkeypatch.delenv(ENV, raising=False)
+    serial = _ask(client, question)
+    assert calls == [True, True]
+    assert [part["id"] for part in serial["subanswers"]] == [1, 2]
+
+    calls.clear()
+    monkeypatch.setenv(ENV, "1")
+    parallel = _ask(client, question)
+    assert calls == [True, True]
+    assert _shape(parallel) == _shape(serial)
+    assert "batch" in [node["name"] for node in parallel["trace"]["nodes"]]
+
+    calls.clear()
+    monkeypatch.delenv(ENV, raising=False)
+    single = _ask(client, "P波是什么？")
+    assert calls == [False]
+    assert "subanswers" not in single
+
+
+@pytest.mark.parametrize("streaming", [False, True], ids=["plain", "stream"])
+def test_production_stage_timeout_returns_504_and_drains(
+    client, monkeypatch, streaming
+):
+    monkeypatch.setenv(ENV, "1")
+    monkeypatch.setenv("HEARTQA_SUBQUESTION_STAGE_TIMEOUT", "0.05")
+    active = [0]
+    peak = [0]
+    finished = threading.Event()
+    lock = threading.Lock()
+
+    def fake(current, recall, *, reviewer, compound=False):
+        with lock:
+            active[0] += 1
+            peak[0] = max(peak[0], active[0])
+        try:
+            if "P波" in current.question:
+                time.sleep(0.3)
+            return _result(claims=[{"text": "c", "citations": ["p.shared"]}])
+        finally:
+            with lock:
+                active[0] -= 1
+            finished.set()
+
+    monkeypatch.setattr(qa, "_answer_one", fake)
+    question = "P波是什么？QRS波群是什么？"
+    if streaming:
+        response = client.post(
+            "/api/qa/stream", json={"question": question, "mode": "rag"}
+        )
+        assert response.status_code == 200
+        events = [
+            json.loads(line[6:])
+            for line in response.text.splitlines()
+            if line.startswith("data: ")
+        ]
+        assert events[0] == {"type": "stage", "stage": "retrieval"}
+        error = events[-1]
+        assert error["type"] == "error"
+        assert error["status"] == 504
+        assert "超时" in error["detail"]
+    else:
+        response = client.post(
+            "/api/qa", json={"question": question, "mode": "rag"}
+        )
+        assert response.status_code == 504
+        assert "超时" in response.json()["detail"]
+    assert peak[0] >= 2
+    assert active[0] == 0
+    assert finished.is_set()
+    assert not [
+        thread
+        for thread in threading.enumerate()
+        if thread.name.startswith("heartqa-subquestion")
+    ]

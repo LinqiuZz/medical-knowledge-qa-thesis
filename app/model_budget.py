@@ -64,6 +64,7 @@ import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
+from concurrent.futures import CancelledError
 from dataclasses import dataclass
 from typing import Any
 
@@ -246,6 +247,10 @@ def classify_status(status: int, retry_after: float | None = None) -> Failure:
 
 def classify_exception(exc: BaseException) -> Failure:
     """Classify transport exceptions without reading their message text."""
+    if isinstance(exc, CancelledError):
+        # Cooperative stage cancellation is raised before any send; it is
+        # not an unexpected provider failure.
+        return Failure("stage_cancelled", "degrade")
     if isinstance(exc, GeneratorExit) or type(exc).__name__ == "CancelledError":
         # A consumer closed the stream or cancelled its task.  The request may
         # already have been sent, so count the attempt but do not auto-retry.
@@ -678,29 +683,70 @@ class Ledger:
         call, so only the reservation is released in that case.
         """
         with self._lock:
+            self._release_locked(admission, reason)
+
+    def _release_locked(self, admission: Admission, reason: str) -> None:
+        """Release an unsent admission once and record its stop reason."""
+        if admission.abandoned:
+            return
+        if admission.reserved:
+            self._reserved = max(0, self._reserved - 1)
+            admission.reserved = False
+        if admission.logical_pending:
+            self._counts["logical"] -= 1
+            if admission.provider is not None:
+                bucket = self._providers.get(admission.provider)
+                if bucket is not None:
+                    bucket["logical"] -= 1
+                    if not any(bucket.values()):
+                        del self._providers[admission.provider]
+            admission.logical_pending = False
+        admission.abandoned = True
+        self._stop_counts[reason] = self._stop_counts.get(reason, 0) + 1
+        self._add_event_locked(
+            outcome="stopped",
+            reason=reason,
+            provider=admission.provider,
+            key=admission.key,
+            model=admission.model,
+        )
+
+    def attempt_cancelled(
+        self, admission: Admission, *, reason: str = "stage_cancelled"
+    ) -> None:
+        """Undo ``attempt_started`` when cancellation wins before the send.
+
+        The gateway records ``attempt_started`` and then re-checks the stage
+        cancellation gate as the final scheduling point before the transport
+        call.  A cancellation observed there means the attempt never left the
+        process: reverse the attempt/retry counters and the per-key attempt
+        count, restore the admission's reservation, then record the same
+        pre-send stop as :meth:`abandon` so the receipt still reconciles.
+        """
+        with self._lock:
             if admission.abandoned:
                 return
-            if admission.reserved:
-                self._reserved = max(0, self._reserved - 1)
-                admission.reserved = False
-            if admission.logical_pending:
-                self._counts["logical"] -= 1
+            if admission.started_at is not None and admission.attempt:
+                self._counts["attempts"] -= 1
                 if admission.provider is not None:
                     bucket = self._providers.get(admission.provider)
                     if bucket is not None:
-                        bucket["logical"] -= 1
-                        if not any(bucket.values()):
-                            del self._providers[admission.provider]
-                admission.logical_pending = False
-            admission.abandoned = True
-            self._stop_counts[reason] = self._stop_counts.get(reason, 0) + 1
-            self._add_event_locked(
-                outcome="stopped",
-                reason=reason,
-                provider=admission.provider,
-                key=admission.key,
-                model=admission.model,
-            )
+                        bucket["attempts"] -= 1
+                if admission.attempt > 1:
+                    self._counts["retry"] -= 1
+                    if admission.provider is not None:
+                        bucket = self._providers.get(admission.provider)
+                        if bucket is not None:
+                            bucket["retry"] -= 1
+                    self._attempts_by_key[admission.key] = admission.attempt - 1
+                else:
+                    self._attempts_by_key.pop(admission.key, None)
+                admission.attempt = 0
+                admission.started_at = None
+                if not admission.reserved:
+                    admission.reserved = True
+                    self._reserved += 1
+            self._release_locked(admission, reason)
 
     def check_send(self) -> float | None:
         """Re-check halt and deadline after a slot wait, before sending.

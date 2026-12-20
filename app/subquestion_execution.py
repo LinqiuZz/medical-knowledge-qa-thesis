@@ -2,22 +2,25 @@
 
 from __future__ import annotations
 
+import math
 import os
 import re
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import contextmanager
-from contextvars import Context, copy_context
-from typing import Any
+from contextvars import copy_context
+from typing import Any, NamedTuple
 
 from fastapi import HTTPException
 
 from . import chain, entity_roles, model_budget, qa, review_assembly, subquestion_result
-from .compound import QUESTION_WORD, context_for, needs_previous as _compound_needs_previous
+from .compound import QUESTION_WORD, context_for, needs_previous
+from .gateway import StageCancel, check_stage, stage_cancel
 from .graph import GraphUnavailable
 
 
 PARALLEL_ENV = "ECG_PARALLEL_SUBQUESTIONS"
+STAGE_TIMEOUT_ENV = "HEARTQA_SUBQUESTION_STAGE_TIMEOUT"
 _UNSET = object()
 
 
@@ -28,6 +31,25 @@ class StageTimeout(TimeoutError):
 def parallel_enabled():
     """The #3 switch keeps its exact value semantics: only ``1`` enables it."""
     return os.getenv(PARALLEL_ENV, "").strip() == "1"
+
+
+def stage_timeout():
+    """Opt-in wall-clock deadline (seconds) for one parallel stage.
+
+    Unset, blank or ``0`` disables the stage timeout.  A negative,
+    non-finite or unparsable value is a configuration error, like the other
+    numeric ``HEARTQA_*`` settings.
+    """
+    raw = os.getenv(STAGE_TIMEOUT_ENV, "").strip()
+    if not raw:
+        return None
+    try:
+        value = float(raw)
+    except ValueError:
+        raise ValueError(f"Invalid {STAGE_TIMEOUT_ENV}") from None
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f"Invalid {STAGE_TIMEOUT_ENV}")
+    return value or None
 
 
 # ---------------------------------------------------------------------------
@@ -283,6 +305,88 @@ def merge_part(parts, units, current, explicit, result, context_sources=None):
         **result,
     }
 
+def _write_contract(item, current, units, sub_id, context_sources, multiple):
+    """Write the #28 business contract for one settled subquestion result."""
+    role_plan = current._plan
+    contract = subquestion_result.ensure(item)
+    entities = [str(entity) for entity in contract.get("entities") or ()]
+    targets = [
+        str(entity) for entity in (role_plan.get("targets") or ())
+    ] or entities
+    contract["id"] = sub_id
+    contract["question"] = units[sub_id - 1]
+    contract["status"] = item.get("status")
+    contract["entities"] = entities
+    contract["target_entities"] = targets
+    contract["excluded_entities"] = [
+        str(mention.get("entity_id"))
+        for mention in role_plan.get("mentions") or ()
+        if isinstance(mention, dict)
+        and mention.get("role") == "excluded"
+        and mention.get("entity_id") is not None
+    ]
+    contract["reference"] = role_plan.get("reference")
+    contract["reference_failed"] = bool(role_plan.get("missing_context"))
+    if role_plan.get("depends_on") is not None:
+        depends = role_plan.get("depends_on")
+        if isinstance(depends, (list, tuple, set)):
+            contract["depends_on"] = [int(value) for value in depends]
+        else:
+            contract["depends_on"] = [int(depends)]
+    elif role_plan.get("antecedent") is not None:
+        contract["depends_on"] = [int(role_plan["antecedent"]) + 1]
+    if multiple:
+        contract["context_sources"] = [
+            str(pid) for pid in (context_sources or ())
+        ]
+    item["contract"] = contract
+    return contract
+
+
+class SettledResult(NamedTuple):
+    """Shared outcome of collecting one settled subquestion result."""
+
+    shadow_inputs: Any
+    previous: list[str] | None
+    part: dict | None
+
+
+def settle_result(
+    item,
+    *,
+    parts,
+    units,
+    current,
+    explicit,
+    planner,
+    context_sources=None,
+    merge=True,
+):
+    """Collect one settled subquestion result for both schedules.
+
+    Writes the #28 contract, attaches the plan trace, removes the shadow
+    inputs and, for a compound request, merges the ordered subanswer part.
+    The serial ``collect`` node and the parallel ``batch`` loop both call
+    this function so collection semantics cannot drift apart again.
+    """
+    sub_id = len(parts) + 1
+    multiple = len(units) > 1
+    contract = _write_contract(
+        item, current, units, sub_id, context_sources, multiple
+    )
+    attach_plan_trace(item, current._plan, planner)
+    shadow_inputs = item.pop("_shadow_inputs", None)
+    if not merge:
+        return SettledResult(shadow_inputs, None, None)
+    previous, part = merge_part(
+        parts,
+        units,
+        current,
+        explicit,
+        item,
+        contract.get("context_sources"),
+    )
+    return SettledResult(shadow_inputs, previous, part)
 def initial_stage_limit(q_limit, used, unit_count, stage):
     """Conservative shared probe budget for one independent stage."""
     reserved = unit_count - (stage[-1] + 1)
@@ -309,14 +413,6 @@ REFERENCE_SURFACE = re.compile(
     r"|(?:这个|该|这项|这种|此)(?:检查|记录|监测)"
     r"|(?:这种|这个|该)(?:现象|干扰)"
 )
-
-
-def needs_previous(text, catalogue):
-    """Whether a subquestion needs an earlier answer or subject (main + #3 form)."""
-    return bool(
-        _compound_needs_previous(text, catalogue)
-        or entity_roles.REF.search(text)
-    )
 
 
 def _depends_on_earlier(text, plan, catalogue):
@@ -365,31 +461,42 @@ def stage_units(units, catalogue, plans=None):
     return stages
 
 
-def run_parallel(items, run, *, max_workers=4, timeout=None, context=None):
+def run_parallel(items, run, *, max_workers=4, timeout=None):
     """Run ``run(item)`` in threads with one copied Context per task.
 
-    Context variables are copied explicitly: ThreadPoolExecutor workers do
-    not inherit them.  Every copy shares the same ledger object (the budget
-    is request-wide), while subquestion bindings stay task-local.  On
-    timeout or a raised exception, pending futures are cancelled and the
-    executor is not waited on indefinitely.  Results keep input order.
+    Context variables are copied explicitly with ``copy_context()``:
+    ThreadPoolExecutor workers do not inherit them.  Every copy shares the
+    same ledger object (the budget is request-wide), while subquestion
+    bindings stay task-local.  On timeout or a raised exception, pending
+    futures are cancelled and the stage gate rejects new sends.  Running
+    tasks drain before returning, so timeout signals cancellation rather
+    than bounding cleanup duration.  Results keep input order.
     """
     items = list(items)
     if not items:
         return []
-    if len(items) == 1:
+    if len(items) == 1 and timeout is None:
         return [run(items[0])]
-    parent = context if context is not None else copy_context()
+    parent = copy_context()
     executor = ThreadPoolExecutor(
         max_workers=max(1, min(len(items), max_workers)),
         thread_name_prefix="heartqa-subquestion",
     )
     pending = {}
     results: list[Any] = [None] * len(items)
-    aborted = False
+    cancelled = StageCancel()
+
+    def worker(item):
+        token = stage_cancel.set(cancelled)
+        try:
+            check_stage()
+            return run(item)
+        finally:
+            stage_cancel.reset(token)
+
     try:
         for position, item in enumerate(items):
-            future = executor.submit(parent.copy().run, run, item)
+            future = executor.submit(parent.copy().run, worker, item)
             pending[future] = position
         deadline = None if timeout is None else time.monotonic() + max(0.0, timeout)
         while pending:
@@ -400,7 +507,6 @@ def run_parallel(items, run, *, max_workers=4, timeout=None, context=None):
                 set(pending), timeout=remaining, return_when=FIRST_COMPLETED
             )
             if not done:
-                aborted = True
                 raise StageTimeout(
                     f"subquestion stage exceeded {timeout}s"
                 )
@@ -409,9 +515,15 @@ def run_parallel(items, run, *, max_workers=4, timeout=None, context=None):
                 results[position] = future.result()
         return results
     except BaseException:
-        aborted = True
+        cancelled.set()
         for future in list(pending):
             future.cancel()
         raise
     finally:
-        executor.shutdown(wait=not aborted, cancel_futures=True)
+        executor.shutdown(wait=True, cancel_futures=True)
+        for future in pending:
+            # Outcomes of siblings discarded after an early timeout or
+            # exception are intentional; retrieve them so Python does not
+            # report an unhandled worker exception later.
+            if future.done() and not future.cancelled():
+                future.exception()
