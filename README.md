@@ -194,7 +194,7 @@ Moark 的自动选路在一次请求中给出首选路径和备用方案。仅�
 
 链式问题的关系跨度与显式步数（如“向上查两级上位表型”“QT间期起点所在波群”）在 `app/chain.py` 统一解析，规划结果包含锚点、关系顺序、方向、跳数与失败原因；需要回退旧规划时设置环境变量 `ECG_CHAIN_PLAN=legacy`。详见 [#39 审计报告](benchmarks/results/multihop-plan-39-20261218/report.md)。
 
-参见 [bb30035 实现提交复验](benchmarks/results/multihop-plan-39-20261218/verification-bb30035.md)。
+当前 head 验证见 [verification-defdcf2.md](benchmarks/results/multihop-plan-39-20261218/verification-defdcf2.md)（受测提交 `defdcf2`）；历史记录：[ae13d0a 复审 head 复验](benchmarks/results/multihop-plan-39-20261218/verification-ae13d0ab.md)（修复前基线）、[bb30035 实现提交复验](benchmarks/results/multihop-plan-39-20261218/verification-bb30035.md)。
 
 ## 可选的逐子问证据复核
 

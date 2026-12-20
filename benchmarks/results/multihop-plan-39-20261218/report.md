@@ -101,6 +101,13 @@
 - 上述「未知/未记录」项无法从仓库或公开克隆补齐；补齐需要作者本机的原始运行记录，不得由后续提交推断填写。
 - Round 3 的独立复验与当前受测提交的验证记录见文末「验证记录」；它们不覆盖本次首次正式结果，§9.2 的「未知/未记录」项也不因复验而改写。
 
+## 验证记录
+
+- [verification-ae13d0ab.md](verification-ae13d0ab.md)：Round 3 对第二轮复审 head `ae13d0ab`（修复前）的干净树独立复验：专项 162 passed / 2 skipped，全量 1035 passed / 25 skipped（249.44s）。
+- [verification-defdcf2.md](verification-defdcf2.md)：Round 3 修复后受测提交 `defdcf2af95801682f1ad86a633b0cb231af01cd` 的干净树独立复验：专项 235 passed / 2 skipped，全量 1108 passed / 25 skipped（164.78s）。其后仅追加本页与验证记录/链接。
+- [verification-bb30035.md](verification-bb30035.md)：历史实现提交 `bb30035` 的复验记录，保留不改，不代表当前 head。
+- 首次审计运行（2026-12-18）的原始测试记录仍见上文「测试记录（本地离线）」；§9.2 的「未知/未记录」项不因 Round 3 复验而补造。
+
 ## 限制
 
 - v1/v2 在教材种子快照的固定 RAG 臂下分别只有 4/36、8/36 answered，其余为证据不足；v3 链题在该臂下 2/25 answered。审计验证的是“同一快照、同一配置下旧/新计划与检索签名是否变化”，不是完整率提升评测。
