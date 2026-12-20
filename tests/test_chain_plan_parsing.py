@@ -1,5 +1,6 @@
 """Unit tests for unified relation spans and explicit hop counts (#39)."""
 
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -244,6 +245,9 @@ def test_leading_relation_and_unparseable_reasons():
         ("心房颤动向上查10级上位表型是什么？", 10),
         ("心房颤动向上查１０级上位表型是什么？", 10),
         ("心房颤动向上查十级上位表型是什么？", 10),
+        ("心房颤动向上查拾级上位表型是什么？", 10),
+        ("心房颤动向上查壹拾级上位表型是什么？", 10),
+        ("心房颤动向上查一十级上位表型是什么？", 10),
         ("心房颤动的上一级表型是什么？", 1),
     ],
 )
@@ -323,6 +327,12 @@ def test_non_numeric_upward_cues_are_not_rejected_as_out_of_range(question):
         "心房颤动向上查两级半上位表型是什么？",
         "心房颤动向上查十一级是什么？",
         "心房颤动向上查100级是什么？",
+        "心房颤动向上查拾壹级上位表型是什么？",
+        "心房颤动向上查壹拾壹级上位表型是什么？",
+        "心房颤动向上查贰拾级上位表型是什么？",
+        "心房颤动向上查壹佰级上位表型是什么？",
+        "心房颤动向上查壹拾零级上位表型是什么？",
+        "心房颤动向上查一一级上位表型是什么？",
         "心房颤动向上查零级是什么？",
         "心房颤动向上查-1级是什么？",
     ],
@@ -535,11 +545,105 @@ def test_legacy_plan_fallback_is_explicit_and_env_controlled(monkeypatch):
     assert legacy_qt.spans == ((4, 6),)
     assert chain.inspect_plan("QT间期起点所在波群是什么").spans == ((4, 10),)
 
-@pytest.mark.parametrize("gap", ["后的", "之后的", "以后", "然后", "“", "/", "后，"])
+@pytest.mark.parametrize(
+    "gap",
+    [
+        "后的",
+        "之后的",
+        "以后",
+        "然后",
+        "“",
+        "/",
+        "后，",
+        "过后",
+        "后来",
+        "后边",
+        "后边的",
+        "接下来",
+        "随后",
+        "接着",
+        "之后，",
+        "然后呢",
+        "，最后",
+        "最终",
+        "后面",
+        "后头",
+        "过后再",
+        "，接下来",
+        "……",
+        "；",
+        "（",
+        "）",
+        "。",
+        "之后接着",
+    ],
+)
 def test_connector_preserves_explicit_count(gap):
-    plan = chain.inspect_plan(f"心房颤动向上查两级{gap}上位表型是什么？")
+    question = f"心房颤动向上查两级{gap}上位表型是什么？"
+    plan = chain.inspect_plan(question)
+    assert plan.reason is None
     assert plan.hop_count == 2
     assert len(plan.spans) == 1
+    assert plan.predicates == (UP, UP)
+    assert plan.candidates[0].kind == "explicit"
+    assert plan.candidates[0].count == 2
+    start, end = plan.spans[0]
+    assert question[start:end] == f"向上查两级{gap}上位表型"
+
+
+@pytest.mark.parametrize(
+    "gap",
+    ["，然后再查", "然后查一下", "，接下来再看它的", "后，再问它的", "，接着", "，最后再看它的"],
+)
+def test_light_verb_filler_restates_plain_upward_cue(gap):
+    plan = chain.inspect_plan(f"心房颤动向上查两级{gap}上位表型是什么？")
+    assert plan.reason is None
+    assert plan.hop_count == 2
+    assert len(plan.spans) == 1
+    assert plan.predicates == (UP, UP)
+    assert plan.candidates[0].kind == "explicit"
+    assert plan.candidates[0].count == 2
+
+
+def test_filler_connector_does_not_merge_a_new_single_level_step():
+    question = "心房颤动向上查两级，然后再查上一级表型是什么？"
+    plan = chain.inspect_plan(question)
+    assert plan.reason is None
+    assert plan.hop_count == 3
+    assert plan.predicates == (UP, UP, UP)
+    assert [c.count for c in plan.candidates] == [2, 1]
+    assert [question[a:b] for a, b in plan.spans] == ["向上查两级", "上一级表型"]
+
+    # 无新动作的纯连接词仍按单层冲突处理。
+    conflict = chain.inspect_plan("心房颤动向上查两级，然后上一级表型是什么？")
+    assert conflict.reason == chain.REASON_EXPLICIT_CONFLICT
+
+    # 只查一级时“再查上一级”是真实的两步，不合并。
+    two = chain.inspect_plan("心房颤动向上查壹级后再查上一级表型是什么？")
+    assert two.reason is None
+    assert two.hop_count == 2
+    assert len(two.spans) == 2
+
+
+@pytest.mark.parametrize("gap", ["", "，", "，然后", "，接着", "，随后", "过后", "后，再查"])
+def test_connector_never_merges_a_second_non_upward_relation(gap):
+    plan = chain.inspect_plan(f"心房颤动向上查两级{gap}所属类别是什么？")
+    assert plan.reason is None
+    assert plan.hop_count == 3
+    assert plan.predicates == (UP, UP, "属于")
+    assert len(plan.spans) == 2
+    assert plan.candidates[0].kind == "explicit"
+    assert plan.candidates[0].count == 2
+
+
+def test_two_real_upward_steps_are_not_collapsed():
+    question = "心房颤动向上查两级后，再向上查两级上位表型是什么？"
+    plan = chain.inspect_plan(question)
+    assert plan.reason is None
+    assert plan.hop_count == 4
+    assert plan.predicates == (UP, UP, UP, UP)
+    assert [c.count for c in plan.candidates] == [2, 2]
+    assert [question[a:b] for a, b in plan.spans] == ["向上查两级", "向上查两级上位表型"]
 
 
 @pytest.mark.parametrize("label", ["上一层表型", "上一级表型", "父级表型", "上一级分类", "直接父类"])
@@ -549,5 +653,75 @@ def test_single_level_conflicts(label):
 
 
 def test_formal_count_boundary():
-    assert chain.inspect_plan("心房颤动向上查拾级上位表型是什么").hop_count == 10
-    assert chain.inspect_plan("心房颤动向上查拾壹级上位表型是什么").reason == chain.REASON_EXPLICIT_RANGE
+    for count in ("十", "拾", "壹拾", "一十"):
+        parsed = chain.inspect_plan(f"心房颤动向上查{count}级上位表型是什么")
+        assert parsed.reason is None
+        assert parsed.hop_count == 10
+        assert parsed.predicates == (UP,) * 10
+    for count in ("拾壹", "壹拾壹", "贰拾", "十一", "一百", "壹佰"):
+        parsed = chain.inspect_plan(f"心房颤动向上查{count}级上位表型是什么")
+        assert parsed.reason == chain.REASON_EXPLICIT_RANGE
+        assert parsed.steps == ()
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("十", 10),
+        ("拾", 10),
+        ("壹拾", 10),
+        ("一十", 10),
+        ("拾壹", 11),
+        ("二十", 20),
+        ("一百零一", 101),
+        ("壹佰零壹", 101),
+        ("一千二百三十四", 1234),
+        ("一万", 10000),
+        ("十万", 100000),
+        ("一万零一", 10001),
+        ("零", 0),
+        ("一一", None),
+        ("十十", None),
+        ("十零", None),
+        ("十百", None),
+        ("壹拾点伍", None),
+    ],
+)
+def test_parse_chinese_number_composition(raw, expected):
+    assert chain._parse_chinese_number(raw) == expected
+
+
+def test_legacy_plan_uses_frozen_cue_table(monkeypatch):
+    question = "心房颤动向上查两级上位表型是什么"
+    before = chain._legacy_plan(question)
+    assert [step.predicate for step in before.steps] == [UP, UP, UP]
+    assert before.spans == ((4, 9), (4, 9), (9, 13))
+
+    never = re.compile(r"(?!)")
+    monkeypatch.setattr(chain, "CUES", [(r"完全不同的关系", chain.Step("其他"))])
+    monkeypatch.setattr(chain, "SUFFIX_RE", never)
+    monkeypatch.setattr(chain, "TAXONOMY_SUFFIX_RE", never)
+    monkeypatch.setattr(chain, "COMPARISON_RE", never)
+    monkeypatch.setattr(chain, "INSTRUMENT_RE", never)
+    assert chain._legacy_plan(question) == before
+    assert chain.inspect_plan(question, legacy=True) == before
+    assert chain._LEGACY_CUES is not chain.CUES
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "心房颤动向上查两级直接上位表型是什么",
+        "心房颤动向上查99级上位表型是什么",
+        "心房颤动向上查两级",
+        "心房颤动向上查两级所属类别",
+    ],
+)
+def test_invalid_plan_candidates_are_uniform_candidates(question):
+    parsed = chain.inspect_plan(question)
+    assert parsed.reason is not None
+    assert parsed.candidates
+    assert all(isinstance(candidate, chain.Candidate) for candidate in parsed.candidates)
+    assert list(parsed.candidates) == sorted(
+        parsed.candidates, key=lambda candidate: (candidate.start, candidate.end)
+    )
