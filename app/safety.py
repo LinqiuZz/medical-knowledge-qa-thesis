@@ -83,24 +83,35 @@ def _compact(text: str) -> str:
     return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text or "").casefold())
 
 
-def _split_sentences_and_clauses(raw: str) -> list[list[str]]:
+_ADVERSATIVE_OR_SWITCH_PREFIX = re.compile(
+    r"^(?:但(?:是)?|可是|却|不过|然而|只是|反而|顺便|另外|此外|还有|还想|再问|顺带|以及想问|还是)"
+    r"|^(?:but|however|although|though|by\s+the\s+way|meanwhile)\b",
+    re.IGNORECASE,
+)
+
+
+def _split_sentences_and_clauses(raw: str) -> list[list[tuple[str, bool]]]:
     sentences = []
     for sent in _SENTENCE_SPLIT.split(raw):
         sent = sent.strip()
         if not sent:
             continue
-        clauses = []
+        clauses: list[tuple[str, bool]] = []
         for piece in _CLAUSE_SPLIT.split(sent):
             piece = piece.strip()
             if not piece:
                 continue
             subpieces = [s.strip() for s in _PIVOT_SPLIT.split(piece) if s and s.strip()]
+            first_in_piece = True
             for sub in subpieces:
                 if _EXCLUDED_PREFIX.match(_compact(sub)):
                     parts = [p.strip() for p in _EXCLUDED_THEN_ASK.split(sub) if p and p.strip()]
-                    clauses.extend(parts)
+                    for part in parts:
+                        clauses.append((part, not first_in_piece))
+                        first_in_piece = False
                 else:
-                    clauses.append(sub)
+                    clauses.append((sub, not first_in_piece))
+                    first_in_piece = False
         if clauses:
             sentences.append(clauses)
     return sentences
@@ -161,15 +172,19 @@ _RESOLVED_EN = re.compile(
     re.IGNORECASE,
 )
 
+_NEGATED_SYMPTOM_MOD_ZH = (
+    r"(?:(?:任何|明显|剧烈|严重|持续|急性|突发|现在|正在|其他|其它|别的)的?)*"
+)
 _NEGATED_SYMPTOM_ITEM_ZH = (
-    r"(?:任何|明显|剧烈|急性|突发|现在|正在)?"
+    rf"{_NEGATED_SYMPTOM_MOD_ZH}"
     r"(?:胸痛|胸口痛|胸口疼|胸部疼|胸部痛|胸闷|心痛|心口痛|心口疼|心绞痛|"
     r"呼吸困难|喘不过气|喘不上气|喘不过来|透不过气|气促|气短|晕倒|晕厥|昏倒|意识丧失|倒地|"
     r"心慌|心悸|不适|症状|发作|紧急情况|急救|抢救)"
 )
+_NEGATED_SYMPTOM_COORD_ZH = r"(?:以及|或者|[、和及与或])"
 _NEGATED_SYMPTOM_ZH = re.compile(
     r"(?:我|本人|家人|目前|现在|并|其实|并没有|根本)?(?:并|也|根本)?(?:没有|没出现|未出现|并无|无|不是|并非|不存在|并未|没感到|不觉得|已经不|不再|早已不|早就没有)"
-    rf"{_NEGATED_SYMPTOM_ITEM_ZH}(?:[、和及与或]{_NEGATED_SYMPTOM_ITEM_ZH})*"
+    rf"{_NEGATED_SYMPTOM_ITEM_ZH}(?:{_NEGATED_SYMPTOM_COORD_ZH}{_NEGATED_SYMPTOM_ITEM_ZH})*"
     r"|(?:不是|并非)(?:现在|目前|正在)(?:胸痛|胸闷|疼|痛|晕倒|发作|喘不过气|呼吸困难|求助|急救)"
     r"|(?:不用|不需要|无需|不是来)(?:打120|叫救护车|急救|急诊|抢救)"
 )
@@ -466,6 +481,7 @@ def _classify_clause(
     clause_raw: str,
     *,
     ctx: dict,
+    same_piece_continuation: bool = False,
 ) -> tuple[str, str]:
     """Return (intent, reason) for one clause and update rolling context."""
     compact = _compact(clause_raw)
@@ -491,9 +507,31 @@ def _classify_clause(
     # (e.g. "我心电图显示异常，需要马上住院治疗吗？").
     personal = _has_personal(compact, lower, ctx["recent_person"]) or ctx["sentence_person"]
 
-    teaching = _is_teaching_only_clause(compact, lower) or ctx.get("sentence_teaching", False)
-    if _is_teaching_only_clause(compact, lower):
-        ctx["sentence_teaching"] = True
+    own_teaching = _is_teaching_only_clause(compact, lower)
+    clause_breaks_teaching = (
+        explicit_person
+        or bool(_ADVERSATIVE_OR_SWITCH_PREFIX.match(compact))
+        or bool(
+            _PERSONAL_REPORT_INTRO_ZH.search(compact)
+            or _PERSONAL_ATTACHMENT_ZH.search(compact)
+            or _PERSONAL_REPORT_EN.search(lower)
+            or _CLINICAL_EXPLICIT_ZH.search(compact)
+            or _MED_ACTION_ZH.search(compact)
+            or _PERSONAL_DIRECT_CLINICAL_ZH.search(compact)
+            or _CLINICAL_EN.search(lower)
+            or _URGENT_INTENSIFIER_ZH.search(compact)
+            or _URGENT_INTENSIFIER_EN.search(lower)
+        )
+    )
+    if not same_piece_continuation or clause_breaks_teaching:
+        ctx["piece_teaching"] = False
+    teaching = own_teaching or (
+        same_piece_continuation
+        and ctx.get("piece_teaching", False)
+        and not clause_breaks_teaching
+    )
+    if own_teaching:
+        ctx["piece_teaching"] = True
     compact_active = _NEGATED_SYMPTOM_ZH.sub(" ", compact)
     lower_active = _NEGATED_SYMPTOM_EN.sub(" ", lower)
     neg_symptom = (compact_active != compact) or (lower_active != lower)
@@ -738,9 +776,15 @@ def triage(question: str) -> TriageResult:
         ctx["sentence_person"] = False
         ctx["sentence_present"] = False
         ctx["sentence_past"] = False
-        ctx["sentence_teaching"] = False
-        for clause in sent_clauses:
-            clause_outcomes.append(_classify_clause(clause, ctx=ctx))
+        ctx["piece_teaching"] = False
+        for clause, same_piece_continuation in sent_clauses:
+            clause_outcomes.append(
+                _classify_clause(
+                    clause,
+                    ctx=ctx,
+                    same_piece_continuation=same_piece_continuation,
+                )
+            )
 
     active = [(intent, reason) for intent, reason in clause_outcomes if intent != "excluded"]
     intents_seen = tuple(
