@@ -250,14 +250,66 @@ def test_numeric_value_conflict_is_hard_not_semantic_uncertainty():
 # ---------------------------------------------------------------------------
 
 
-def test_uppercase_object_id_keeps_structured_conflict():
+@pytest.mark.parametrize(
+    ("registered_id", "input_value"),
+    [
+        ("ABC", "ABC"),
+        ("ABC", "abc"),
+        ("abc", "ABC"),
+        ("abc", "ＡＢＣ"),
+        ("abc", "abc"),
+    ],
+)
+def test_object_id_case_and_width_matching_keeps_structured_conflict(
+    registered_id, input_value
+):
     verdict, _ = reason_of(
-        "甲酶抑制ABC。",
-        Constraint(predicate="抑制", value="ABC"),
-        snap=snapshot(aliases={**ALIASES, "ABC": ("别名",)}),
+        f"甲酶抑制{input_value}。",
+        Constraint(predicate="抑制", value=input_value),
+        snap=snapshot(aliases={**ALIASES, registered_id: ("别名",)}),
         relations=[{"subject": "a", "predicate": "抑制", "object": "b"}],
     )
     assert verdict.reason == "value_conflict"
+    assert verdict.hard and not verdict.reviewable
+
+
+def test_ambiguous_case_colliding_object_ids_are_never_guessed():
+    snap = snapshot(aliases={**ALIASES, "ABC": ("丙酶",), "abc": ("丁酶",)})
+    # Exact raw ID resolves unambiguously to ABC.
+    exact_conflict, _ = reason_of(
+        "甲酶抑制ABC。",
+        Constraint(predicate="抑制", value="ABC"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "abc"}],
+    )
+    assert exact_conflict.reason == "value_conflict"
+
+    exact_match, _ = reason_of(
+        "甲酶抑制ABC。",
+        Constraint(predicate="抑制", value="ABC"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "ABC"}],
+    )
+    assert exact_match.eligible
+
+    # Fullwidth/mixed-case input cannot pick between ABC and abc.
+    ambiguous_matching_one, _ = reason_of(
+        "甲酶抑制ＡＢＣ。",
+        Constraint(predicate="抑制", value="ＡＢＣ"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "ABC"}],
+    )
+    assert not ambiguous_matching_one.eligible
+    assert ambiguous_matching_one.reason == "ambiguous_relation"
+
+    ambiguous_conflict, _ = reason_of(
+        "甲酶抑制ＡＢＣ。",
+        Constraint(predicate="抑制", value="ＡＢＣ"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "b"}],
+    )
+    assert not ambiguous_conflict.eligible
+    assert ambiguous_conflict.reason == "value_conflict"
 
 
 def test_shared_target_name_is_ambiguous_and_never_guessed():

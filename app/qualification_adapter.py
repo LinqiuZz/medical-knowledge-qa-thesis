@@ -149,6 +149,31 @@ def _direct_subquestion(query: Any, question: str) -> Subquestion | None:
     )
 
 
+def _preserve_surface(normalized_value: str, question: str) -> str:
+    """Recover the original case/width slice from ``question`` when unique."""
+    if not normalized_value or not question:
+        return normalized_value
+    length = len(normalized_value)
+    matches: set[str] = set()
+    # Most surfaces have the same character length; allow slightly wider slices
+    # for collapsed whitespace or NFKC width differences.
+    max_span = min(len(question), length * 2 + 4)
+    for start in range(len(question)):
+        if question[start].isspace():
+            continue
+        for end in range(start + 1, min(len(question), start + max_span) + 1):
+            if question[end - 1].isspace():
+                continue
+            slice_text = question[start:end]
+            folded = norm(slice_text)
+            if folded == normalized_value:
+                matches.add(slice_text)
+                break
+            if len(folded) > length:
+                break
+    return next(iter(matches)) if len(matches) == 1 else normalized_value
+
+
 def _property_subquestion(query: Any, question: str) -> Subquestion | None:
     match = query.property_match
     if match.subject != query.ids[0] or not match.left or not match.aliases:
@@ -164,7 +189,7 @@ def _property_subquestion(query: Any, question: str) -> Subquestion | None:
         return None
     constraint = Constraint(
         predicate=match.left,
-        value=match.right,
+        value=_preserve_surface(match.right, question),
         quantity=match.count or None,
         modifier=match.modifier,
     )

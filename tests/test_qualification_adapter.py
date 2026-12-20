@@ -92,6 +92,39 @@ def test_simple_property_match_is_mapped_without_approximation():
     assert subquestion.constraints == (Constraint(predicate="抑制", value="乙酶"),)
 
 
+def test_property_match_preserves_original_object_id_case_from_question():
+    from app.properties import property_filter
+
+    catalogue = {
+        "a": {"name": "甲酶", "aliases": ["甲酶"]},
+        "ABC": {"name": "丙酶", "aliases": ["丙酶"]},
+        "abc": {"name": "丁酶", "aliases": ["丁酶"]},
+    }
+    question_text = "甲酶抑制哪种ABC？"
+    matched = property_filter(question_text, {"a"}, catalogue)
+    assert matched is not None
+    query = plan(ids=["a"], property_match=matched)
+    subquestion = adapter.subquestion_from_query(query, question_text)
+    assert subquestion is not None
+    assert subquestion.constraints[0].predicate == "抑制"
+    assert subquestion.constraints[0].value == "ABC"
+
+    snap = PublishedSnapshot(
+        revisions={"p1": "r1"},
+        aliases={"a": ("甲酶",), "ABC": ("丙酶",), "abc": ("丁酶",)},
+    )
+    cand = {
+        "id": "p1",
+        "revision": "r1",
+        "entities": ["a", "abc"],
+        "summary": "甲酶抑制ABC。",
+        "relations": [{"subject": "a", "predicate": "抑制", "object": "abc"}],
+    }
+    verdict = qualify(subquestion, snap, [cand]).verdicts[0]
+    assert not verdict.eligible
+    assert verdict.reason == "value_conflict"
+
+
 def test_property_modifier_and_count_use_existing_constraint_fields():
     query = plan(property_match=pm(count=2, modifier="便携型"))
     subquestion = adapter.subquestion_from_query(query, "便携型甲酶抑制哪两个乙酶？")
