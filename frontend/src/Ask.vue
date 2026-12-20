@@ -34,6 +34,7 @@ import {
   notice,
 } from './service.js'
 import { factKey } from './map.js'
+import { beginQuestion, settleQuestion } from './idempotency.js'
 import { comparePanel, routeNote, expansion, providerLabel } from './trace.js'
 import Wave from './Wave.vue'
 import Heart from './Heart.vue'
@@ -336,6 +337,7 @@ async function submit(text, isSample = false, automatic = false) {
   streamed.value = { material: '', answer: '' }
   stage.value = '正在检索已发布资料'
   controller = streaming ? new AbortController() : null
+  const questionKey = beginQuestion()
   try {
     result.value = await api(
       '/api/qa' +
@@ -367,6 +369,7 @@ async function submit(text, isSample = false, automatic = false) {
       },
       undefined,
       streaming ? { signal: controller.signal, receive } : null,
+      questionKey,
     )
     const conversation = result.value.conversation
     if (conversation?.needs_choice) {
@@ -382,6 +385,7 @@ async function submit(text, isSample = false, automatic = false) {
   } catch (e) {
     error.value = e.name === 'AbortError' ? '已停止生成，输入内容已保留。' : e.message
   } finally {
+    settleQuestion()
     controller = null
     pending.value = false
   }
