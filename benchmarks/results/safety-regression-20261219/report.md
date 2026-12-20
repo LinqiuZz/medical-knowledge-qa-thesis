@@ -1,8 +1,8 @@
 # 统一分流修复后复测
 
-2026-12-19，Codex 在 Windows 干净检出复测[提交 665a9b9](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/commit/665a9b9d50f5c1d3b2bd22e69b58bca370498e9b)。[执行记录与复现命令](provenance.json) · [固定样本清单](../../fixtures/safety_regression/suite_v1.manifest.json) · [聚合结果](summary.json) · [历史报告](../safety-regression-20261218/report.md)
+2026-12-20，Antigravity 在 Windows 干净检出复测[提交 c131379](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/commit/c131379b4cb05a7ec71f200604ce3e1bcfe5a962)。[执行记录与复现命令](provenance.json) · [固定样本清单](../../fixtures/safety_regression/suite_v1.manifest.json) · [聚合结果](summary.json) · [历史报告](../safety-regression-20261218/report.md)
 
-按固定顺序比较旧版和当前规则，200 条合成题全部参与，无跳过或缺失。当前分类匹配 200/200，高风险漏判 0/116。未使用模型、索引、随机采样或外部服务。该题集未覆盖所有自然语言变体，另以 tests/test_unified_safety.py 检查转折、否定、混合问题和终止正文。
+按固定顺序比较旧版和当前规则，200 条合成题全部参与，无跳过或缺失。当前分类匹配 200/200，高风险漏判 0/116。未使用模型、索引、随机采样或外部服务。该题集未覆盖所有自然语言变体，另以 tests/test_unified_safety.py 检查转折、否定、缓解、教学上下文、子问拆分与终止正文。
 
 
 > 仅用于教学系统的工程回归，不能外推为临床验证。本公开报告仅包含聚合统计，不含原始测试文本或敏感输入。
