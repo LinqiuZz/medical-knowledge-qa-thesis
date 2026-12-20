@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -36,6 +37,19 @@ from app.usage_governance import (
     governor_scope,
 )
 from app.models import Question
+
+
+_RETRY_SECONDS = re.compile(r"请在 (\d+) 秒后重试")
+
+
+def _retry_seconds(detail: str) -> int:
+    matched = _RETRY_SECONDS.search(detail)
+    assert matched, detail
+    return int(matched.group(1))
+
+
+def _retry_message_without_seconds(detail: str) -> str:
+    return _RETRY_SECONDS.sub("请在 <N> 秒后重试", detail)
 
 URL = "https://example.invalid/models"
 NO_KEYS = (
@@ -1010,9 +1024,11 @@ def test_normal_and_stream_entries_share_limit_message_and_retry(tmp_path, monke
         ]
         error = events[-1]
         assert error["type"] == "error" and error["status"] == 429
-        assert error["detail"] == detail
-        assert int(error["retry_after"]) == normal_retry
+        assert _retry_message_without_seconds(error["detail"]) == _retry_message_without_seconds(detail)
+        assert abs(int(error["retry_after"]) - normal_retry) <= 2
+        assert int(error["retry_after"]) == _retry_seconds(error["detail"])
     assert "额度" in detail and normal_retry >= 1
+    assert _retry_seconds(detail) == normal_retry
 
 
 def test_shadow_quota_failure_does_not_change_main_answer(tmp_path, monkeypatch):
@@ -1246,9 +1262,18 @@ def test_local_generation_quota_reaches_qa_transports(tmp_path, monkeypatch, gen
 
     assert plain.status_code == compare.status_code == 429
     assert stream.status_code == 200
-    assert int(plain.headers["Retry-After"]) >= 1
-    assert int(compare.headers["Retry-After"]) >= 1
-    assert compare.json()["detail"] == plain.json()["detail"]
+    plain_detail = plain.json()["detail"]
+    compare_detail = compare.json()["detail"]
+    plain_retry = int(plain.headers["Retry-After"])
+    compare_retry = int(compare.headers["Retry-After"])
+    assert plain_retry >= 1 and compare_retry >= 1
+    # The whole second in the detail is a countdown; two requests that cross a
+    # second boundary legitimately differ by one. Compare the stable wording
+    # and allow only a small countdown drift (this was observed on CI: 61 vs 60).
+    assert _retry_message_without_seconds(compare_detail) == _retry_message_without_seconds(plain_detail)
+    assert abs(compare_retry - plain_retry) <= 2
+    assert compare_retry == _retry_seconds(compare_detail)
+    assert plain_retry == _retry_seconds(plain_detail)
     events = [
         json.loads(line.removeprefix("data: "))
         for line in stream.text.splitlines()
@@ -1256,8 +1281,11 @@ def test_local_generation_quota_reaches_qa_transports(tmp_path, monkeypatch, gen
     ]
     assert [event["type"] for event in events] == ["stage", "error"]
     assert events[-1]["status"] == 429
-    assert int(events[-1]["retry_after"]) >= 1
-    assert events[-1]["detail"] == plain.json()["detail"]
+    stream_retry = int(events[-1]["retry_after"])
+    assert stream_retry >= 1
+    assert _retry_message_without_seconds(events[-1]["detail"]) == _retry_message_without_seconds(plain_detail)
+    assert stream_retry == _retry_seconds(events[-1]["detail"])
+    assert abs(stream_retry - plain_retry) <= 2
     counts = usage_governance.report()["categories"]["local_generation"]["counts"]
     assert counts["denied"] == 3 and counts["attempts"] == 0
 
