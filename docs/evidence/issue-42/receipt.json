@@ -1,0 +1,382 @@
+{
+  "schema": "issue42-local-candidate-receipt-v1",
+  "issue": 42,
+  "title": "毕业交付：在干净 Windows 环境复现七模块并对齐论文与验收证据（本地候选验证）",
+  "branch": "backend1/42-delivery",
+  "baseline_commit": "ab22a1b4cb43377fb83f8b5ddd25a3599b6ba3d3",
+  "upstream_main": "6bd2798f09393f0ab9379b277ae5c68731e1a9e6",
+  "pr_62_status": "未复验（无完整校验快照，按规则不下载、不重写）",
+  "evidence_commit": "待回填：本证据目录所在提交（基线 ab22a1b 的直接子提交）",
+  "date": "2026-12-21",
+  "conclusion": "本地候选验证完成：离线全量测试、默认本地启动与七模块 API 主流程、浏览器验证（除 Neo4j 项）通过；真实 Neo4j、PowerShell 7、云端/可选后端与缺失 PR 快照未验证，不计为通过。",
+  "environment": {
+    "os": "Windows (PowerShell 5.1.26100.9818)",
+    "powershell_5_1": {
+      "version": "5.1.26100.9818",
+      "start_ps1_tested": true,
+      "result": "通过：start.ps1 -Port 8791 在 Windows PowerShell 5.1 成功启动 Uvicorn"
+    },
+    "powershell_7": {
+      "available": false,
+      "result": "未安装（where pwsh 退出码 1），未实测；START_HERE/config.example.ps1 中要求 PowerShell 7 的 Neo4j 启动步骤未验证"
+    },
+    "python": {
+      "version": "3.14.6",
+      "target_in_readme": "3.12",
+      "available_versions": ["3.14.6"],
+      "note": "本机仅安装 Python 3.14.6（py -0p 仅列出 3.14）；未在 README 目标 Python 3.12 实测，属环境差异"
+    },
+    "node": "v24.19.0",
+    "npm": "11.17.0",
+    "chrome": "159.0.8154.59",
+    "playwright": {
+      "version": "1.62.1",
+      "path": "%TEMP%\\heartqa-browser-deps\\node_modules",
+      "chromium_executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+    },
+    "git": "2.55.0.windows.3",
+    "sqlite": "3.50.4",
+    "optional_backends": {
+      "neo4j": {"available": false, "detail": "无 neo4j 服务/进程，7687 与 17687 端口未监听"},
+      "ollama_dsh": {"available": false, "detail": "无 ollama 命令，11434 端口未监听"},
+      "langfuse": {"available": false, "detail": "3000 端口未监听"},
+      "docker": {"available": false},
+      "paid_cloud_models": {"available": false, "detail": "验证时清空 TYPESAFE_API_KEY/LINGSHU_API_KEY/JEV_API_KEY/WEMM_API_KEY/QWEN_RERANK_API_KEY 并禁用外网代理"},
+      "lora_base": {"available": false, "detail": "仅随仓库提供 LoRA 适配器，基座权重未分发"}
+    },
+    "pypi": {
+      "reachable": true,
+      "pip": "26.1.2 (venv 内 pip 26.1.2)",
+      "install_command": ".venv\\Scripts\\python.exe -m pip install --disable-pip-version-check -r requirements.txt pytest onnx",
+      "exit_code": 0,
+      "network": "联网安装成功",
+      "resolved_extra": {"pytest": "9.2.0", "onnx": "1.24.0", "httpx2": "2.18.1", "langchain-core": "1.9.6"},
+      "pinned_requirements": {
+        "fastapi": "0.138.0",
+        "uvicorn": "0.49.0",
+        "pydantic": "2.13.4",
+        "neo4j": "6.4.1",
+        "httpx": "0.28.1",
+        "swagger-ui-bundle": "1.1.0",
+        "langgraph": "1.2.10",
+        "numpy": "2.4.4",
+        "onnxruntime": "1.27.0",
+        "python-multipart": "0.0.34",
+        "pypdf": "7.4.0",
+        "pillow": "12.3.0",
+        "cryptography": "51.0.1"
+      }
+    }
+  },
+  "clean_export": {
+    "method": "git archive --format=zip -o %TEMP%\\issue42-ab22a1b.zip ab22a1b && Expand-Archive 到 %TEMP%\\issue42-clean-export",
+    "directory": "%TEMP%\\issue42-clean-export",
+    "file_count": 548,
+    "excluded_checked": {
+      ".git": false,
+      "config.local.ps1": false,
+      "runtime": false,
+      ".venv": false,
+      "frontend/node_modules": false
+    },
+    "note": "依赖安装与测试后 .venv/runtime/node_modules 才出现；初始导出无个人配置、旧虚拟环境或运行库"
+  },
+  "offline_start": {
+    "method": "清空云密钥/Neo4j 变量，设置 HTTP_PROXY/HTTPS_PROXY=http://127.0.0.1:9、NO_PROXY=127.0.0.1,localhost 模拟断网；未物理断开宿主网卡（避免中断 Orca 会话）",
+    "command": ".\\start.ps1 -Port 8791（Windows PowerShell 5.1）",
+    "ecg_db": "%TEMP%\\issue42-runtime\\knowledge.sqlite3",
+    "init_db_output": {"published_sources": 2073, "lex_paragraphs": 2207, "sqlite_integrity": "ok"},
+    "health": {
+      "status": "ok",
+      "rag": "ready",
+      "neo4j": "unavailable",
+      "published_sources": 2073,
+      "textbooks": {"books": 6, "chapters": 98, "paragraphs": 13575},
+      "inventory": {"entities": 2421, "passages": 2207, "relations": 2506},
+      "workflow": "langgraph",
+      "models": {"langfuse": "disabled", "jev": false, "lingshu": false, "reranker_enabled": false, "vectors_status": "disabled"}
+    },
+    "openapi": {"paths": 57, "operations": 63}
+  },
+  "seven_modules_runtime_check": {
+    "total_api_checks": 35,
+    "passed": 35,
+    "failed": 0,
+    "recording_scope": "默认 textbooks 语料（2,073 来源 / 2,207 段），无 Neo4j、无云密钥、Proxy 阻断外网",
+    "highlights": {
+      "T01_medical_material_admin": {
+        "register_login_logout": "pass（201/200，logout 后 token 失效）",
+        "permission_boundary": "guest GET /api/admin/audit=401；普通用户=403；/api/revisions=403",
+        "draft_review_publish": "pass（草稿 201，未发布证据 404，审核 200，发布 200，Wiki 引用可见）",
+        "revision_withdraw_rollback": "pass（v2 发布后 v1 证据 404；下架 200 后 Wiki 404；rollback 200 后 Wiki 恢复）",
+        "source_history": "pass（v2 withdrawn + v1 published）",
+        "jobs": "graph=503（Neo4j 未配置）、vectors=503（WeMM 未配置）、import=202→succeeded（生成草稿 1 条）",
+        "audit": "最近 50 条含 draft/approved/publish/superseded/withdrawn/rollback/set_password",
+        "models_usage": "200，四提供方计数为空，无正文/密钥",
+        "evaluation_board": "dashboard/report/export.csv 均 200（CSV 145 行）"
+      },
+      "T02_knowledge_graph": {
+        "explore_local": "GET /api/explore/QT?depth=2&limit=20=200，source=sqlite",
+        "neo4j_graph": "GET /api/graph/QT=503（Neo4j 未配置）",
+        "status": "本地发布关系可读；真实 Neo4j 投影与回滚未执行"
+      },
+      "T03_term_query": {
+        "wiki_qrs": "200，返回 QRS波群/别名/定义/引用",
+        "evidence": "200，返回版本化段落与原文",
+        "textbooks": "GET /api/textbooks=200"
+      },
+      "T04_retrieval": {
+        "rag_local": "POST /api/qa mode=rag decision=local generator=extract 200 answered 且有直接引用",
+        "sag_compare_without_neo4j": "POST /api/qa mode=sag=503；/api/qa/compare 与 ?expanded=true=503（符合无图环境预期）"
+      },
+      "T05_qa": {
+        "normal": "pass",
+        "stream": "POST /api/qa/stream 200，content-type=text/event-stream，事件 stage→result，最终 result.status=answered",
+        "history": "保存历史 1 条；跨用户 GET/DELETE 返回 404；本人删除 200"
+      },
+      "T06_evidence": {
+        "citation_evidence": "从问答引用打开 /api/evidence/{id}=200",
+        "browser_dialog_tests": "editor-and-evidence 内引用弹窗乱序/关闭/Escape 用例通过"
+      },
+      "T07_ecg": {
+        "samples": ["ptbxl-00001", "ptbxl-00009", "ptbxl-06251"],
+        "model_version": "ptbxl103-100hz-cnn-v1",
+        "analyze_match": "POST /api/ecg/analyze 对 ptbxl-00009 返回与 /api/samples/ptbxl-00009.inference 完全一致",
+        "invalid_wave": "unit=V 返回 422"
+      },
+      "attachments": {
+        "upload_text": "POST /api/attachments?semantic=false=200，has_text=true，chunks=1",
+        "file_get": "GET /api/attachments/{id}/file=200",
+        "qa_with_attachment": "200 返回 references/trace.attachments；DELETE=200",
+        "browser_suite": "attachments.test.cjs 1/1 通过"
+      },
+      "backup_restore": {
+        "backup_command": "python -m app.backup",
+        "restore_command": "python -m app.backup --restore <backup> <new_db>",
+        "backup_integrity": "ok",
+        "backup_sessions": 0,
+        "recovered_integrity": "ok",
+        "recovered_sessions": 0,
+        "recovered_counts": {"published": 2074, "lex": 2208},
+        "note": "2074/2208 比基线多 1 来源 1 段，因测试期间发布了临时来源 issue42check；属隔离临时库，未接触正式库",
+        "restore_audit": "recovered DB 审计含 local-cli restore",
+        "startup_from_restored": "通过，/health status=ok，textbooks 6/98/13575，inventory 2423 实体/2208 段/2507 关系",
+        "accounts": "账号保留；会话表为 0（恢复撤销会话）"
+      }
+    }
+  },
+  "tests": {
+    "pytest_offline_full": {
+      "command": "python -m pytest -q",
+      "result": "996 passed, 24 skipped, 0 failed",
+      "duration_s": 248.55,
+      "network_blocked": true,
+      "cloud_keys_cleared": true,
+      "skip_breakdown": [
+        {"count": 21, "reason": "requires Neo4j（test_audit_qa.py 20 + test_backend.py 1）"},
+        {"count": 2, "reason": "frozen v3 development suite / local v3 suite or runtime/knowledge.sqlite3 is not in the public checkout（test_multihop_ablation.py）"},
+        {"count": 1, "reason": "local E2.1-R2 runtime artefacts are not available（test_jev_calibration_e2.py）"}
+      ],
+      "note": "历史文档记录 937/25（无临时输入）与 939/23（带 4 份临时输入）；本次为 996/24，差异来自当前 HEAD 测试数量与缺失的本地私密输入"
+    },
+    "browser": {
+      "toolchain": "node --test + Playwright 1.62.1 + Chrome 159，HEARTQA_CHECKOUT=%TEMP%\\issue42-clean-export",
+      "editor_and_evidence_default_full_profile": {
+        "tests": 22,
+        "passed": 19,
+        "failed": 0,
+        "skipped": 3,
+        "skipped_reasons": ["2 项需要真实 Neo4j（live comparison / three-way comparison）", "1 项需 HEARTQA_TEST_PROFILE=textbooks（Textbook answer）"]
+      },
+      "editor_and_evidence_textbook_profile": {
+        "command": "HEARTQA_TEST_PROFILE=textbooks node --test --test-name-pattern=\"Textbook answer\" tests/browser/editor-and-evidence.test.cjs",
+        "tests": 1,
+        "passed": 1,
+        "failed": 0
+      },
+      "attachments": {"tests": 1, "passed": 1, "failed": 0},
+      "total_executed_pass": 21,
+      "total_not_executed": 2,
+      "not_executed_reason": "真实 Neo4j 未提供（ECG_TEST_BOLT/NEO4J_* 未设置）",
+      "doc_drift": "tests/browser/README.md 写“完整 9 项”，当前 editor-and-evidence.test.cjs 已有 22 项（另 attachments 1 项）"
+    },
+    "neo4j_integration": {
+      "executed": false,
+      "reason": "本机无 Neo4j 安装/服务/监听端口（7687、17687 未监听）",
+      "skipped_in_pytest": 21,
+      "skipped_in_browser": 2,
+      "sag_endpoints": "手动 SAG /api/qa?mode=sag 与 /api/qa/compare 返回 503（Neo4j 未配置）",
+      "counted_as_passed": false
+    },
+    "offline_eval_entries": {
+      "benchmarks.acceptance_on_full_profile": {
+        "profile": "ECG_SEED_PROFILE=full（53 来源 / 97 段 / 88 实体 / 124 关系）",
+        "default": {"cases": 14, "failed": 0, "summary": {"complete": 6, "unsupported": 0, "mixed": 2, "boundary": 2, "unscored_gaps": 0, "p50_ms": 22.7, "max_ms": 59.19}},
+        "audit": {"cases": 12, "failed": 0, "summary": {"complete": 4, "unsupported": 0, "mixed": 2, "boundary": 3, "unscored_gaps": 0, "p50_ms": 21.265, "max_ms": 41.92}},
+        "modules": {"cases": 12, "failed": 0, "summary": {"complete": 6, "unsupported": 0, "mixed": 2, "boundary": 2, "unscored_gaps": 0, "p50_ms": 32.065, "max_ms": 51.7}},
+        "challenge": {"cases": 10, "failed": 0, "summary": {"complete": 5, "unsupported": 0, "mixed": 2, "boundary": 2, "unscored_gaps": 0, "p50_ms": 30.615, "max_ms": 53.97}}
+      },
+      "benchmarks.acceptance_on_default_profile": {
+        "executed": true,
+        "result": "失败：ValueError: Live sources do not match the frozen benchmark corpus",
+        "reason": "默认 ECG_SEED_PROFILE=textbooks（2,073 来源）与 acceptance.py 冻结的 full 语料不一致；七模块报告复现命令未写 ECG_SEED_PROFILE=full"
+      },
+      "evaluate_py": {
+        "command": "python evaluate.py --url http://127.0.0.1:8793",
+        "exit_code": 1,
+        "rag_matched": "5/6",
+        "rag_mismatch": "“心电图包含哪些波形？”期望 medline，实际 lit_t+medline（当前 full 语料新增来源）",
+        "failure": "mode=sag 返回 503（Neo4j 未配置），脚本 raise_for_status 退出；README 离线入口在无 Neo4j 环境不可完整运行"
+      },
+      "benchmarks.retrieval": {
+        "command": "python -m benchmarks.retrieval",
+        "exit_code": 0,
+        "result": "bm25 passed 100/100，candidate/eligible/direct/complete=1.0，citation_precision=1.0，wrong_answer=0，p50=10.22ms，p95=25.75ms，failed_calls=0，tokens=0，api_calls=0"
+      },
+      "benchmarks.scale": {
+        "command": "python -m benchmarks.scale",
+        "exit_code": 0,
+        "result": "1000 段/300 实体；1 并发 30 次、5 并发 100 次 errors=0；5 并发 full P95=339.521ms，lookup P95=13.569ms；SQLite 3.50.4"
+      }
+    }
+  },
+  "docs_and_delivery_audit": {
+    "markdown_links": {
+      "files_scanned": 83,
+      "links_total": 1188,
+      "relative_links": 690,
+      "external_links": 497,
+      "missing_count": 39,
+      "missing_grouped": {
+        "docs/RETRIEVAL-AUDIT-V3.md": 16,
+        "docs/ARCHITECTURE-UPGRADE-20261217.md": 14,
+        "docs/ARCHITECTURE-UPGRADE-RESEARCH-20261217.md": 7,
+        "benchmarks/results/e2-prep-20261217/report.md": 1,
+        "benchmarks/results/seven-modules/report.md": 1
+      },
+      "missing_notable": [
+        "benchmarks/results/seven-modules/report.md -> ../../../docs/毕业设计任务书（基本目标与基本任务）.docx（仓库未随版本提供）",
+        "benchmarks/results/e2-prep-20261217/report.md -> ../v3-p0-20261217/report.md（历史快照缺失）",
+        "docs/ARCHITECTURE-UPGRADE-*.md 与 RETRIEVAL-AUDIT-V3.md 指向未提交的本地 runtime 私有结果（final-20261217、model-arms、independent-v3 等）"
+      ]
+    },
+    "remote_cdn": {
+      "remote_asset_hits": 0,
+      "note": "app/web 与 frontend 的 script/link/@import/url() 未引用远程 CDN；仅 app/web/book-study.html 含 71 个外链原文锚点（非页面运行资源）"
+    },
+    "frontend_rebuild": {
+      "npm_ci": "成功（37 packages，0 vulnerabilities，npm ci exit 0）",
+      "npm_run_build": "成功（vite v8.3.8，2249 modules，built in 599ms）",
+      "app_web_app_js_sha256_before_after": "7d4516aa0fcfceecd07c6be4a7645208582e227f548c3dfb6bdbd9c4158c6c1d（一致）",
+      "app_web_style_css_sha256_before_after": "c37e995fa68f029b38b4097c0b081a4840284beef74add1a99b4eaa1263eef24（一致）"
+    },
+    "corpus_stats_alignment": {
+      "source_of_truth": "默认 textbooks：/health 与 init_db.py 实测 2,073 来源 / 2,207 段 / 2,421 实体 / 2,506 关系；教材 6 本 / 98 章 / 13,575 段；data/books/index.json 汇总 6/98/13575",
+      "aligned_docs": ["README.md", "START_HERE.md（来源/实体/关系与默认库统计）", "health 实测"],
+      "drifts": [
+        "docs/ARCHITECTURE.md 第5行仍称默认种子扩展为 HPO 教学库，与默认 ECG_SEED_PROFILE=textbooks 不一致",
+        "docs/ARCHITECTURE.md 第15行“当前教学库 53 份来源共 97 段”是 ECG_SEED_PROFILE=full 旧库统计，不是默认库",
+        "docs/HANDOFF.md 第84行“当前交付”写默认扩展语料 2,067 来源 / 2,140 段 / 2,371 实体 / 2,407 关系，落后于当前 2,073/2,207/2,421/2,506",
+        "docs/API-ACCEPTANCE-20261216.md 写 OpenAPI 48 路径/53 操作，并引用不存在的 tests/browser/service.test.mjs；当前为 57 路径/63 操作",
+        "docs/PLATFORM-ACCEPTANCE-20261216.md 写 OpenAPI 51 路径/57 操作；当前 57/63",
+        "tests/browser/README.md 写“完整 9 项”，当前 editor-and-evidence 22 项 + attachments 1 项",
+        "START_HERE.md 第110行称 Word/PDF 保留 2026-12-14 七模块验收数据，但 thesis.docx 附录 A.2 自称按 2026-12-13 交付状态编写，PDF 创建时间 2026-12-12，表6-1 为 79 项通过、快速启动为 9 来源/13 段",
+        "README.md 的 python evaluate.py 未要求 Neo4j；脚本默认同时跑 rag+sag，无 Neo4j 时 503 退出，且 rag 有 1/6 期望来源漂移"
+      ],
+      "ports_versions": {
+        "api_port": "8791（start.ps1/README/START_HERE 一致）",
+        "neo4j_version_docs": "Community 5.26.12（文档一致，未实测）",
+        "python_target": "README 3.12；实测 3.14.6（无 3.12 可用）",
+        "start_ps1_shell": "START_HERE 要求 PowerShell 7；本机无 pwsh，仅在 Windows PowerShell 5.1 实测通过"
+      }
+    },
+    "hygiene": {
+      "tracked_file_count_not_including_evidence": 548,
+      "prohibited_files_in_export": [],
+      "secret_pattern_hits": 0,
+      "no_runtime_sqlite_config_local_in_export": true,
+      "largest_files": {
+        "app/web/rescue.webm": 3162688,
+        "artifacts/qa-lora/adapter_model.safetensors": 2175168,
+        "data/books/body.jsonl.gz": 1913050,
+        "docs/thesis.pdf": 1415151
+      },
+      "gold_private_data": "未发现冻结金标/私有数据库/个人心电波形；benchmarks/e2/GoldCase.schema.json 仅为 schema，私有 E2/v3 输入不在公开检出中（对应测试 skip）。旧初稿 docx 的 docProps lastModifiedBy 含个人名“归 林”，主 thesis.docx creator/lastModifiedBy 为空；电子附录 zip 为历史小样例（端口 8765）",
+      "artifacts_sha256": {
+        "docs/thesis.docx": "ced198235e26adc1cc0d34a6fa9dcfc77983b6aaf4ff99de9eb71676a98f3001",
+        "docs/thesis.pdf": "2ab065be5b14aafc77e39c95b7c4b2ec9fbdacbfc7f5d01244612bf39c53f7ee",
+        "docs/基于本地知识图谱与检索增强的医疗常识问答系统设计与实现（说明书初稿）.docx": "c3653a92f5a2e39211d27b707519d71d2229199f015d3c920439191192593b6e",
+        "docs/说明书电子附录（可运行样例）.zip": "d3b4492a70f9a79e4eadef971410fa15994b01047219e60c0303fab0b978a735",
+        "artifacts/ecg/model.onnx": "89cc0acb0a1205ee76698e1925183624b0c96887ad101faea49360f95a147075",
+        "artifacts/ecg-resnet/model.onnx": "91d42da6e0e199cdb86796e9d5ac7353f28274f4b18f6f34b481961fa56094e8",
+        "artifacts/qa-lora/adapter_model.safetensors": "9cde622be055f8a60997d6f7e50e0f5e5a5d9bfb66897f7c40360de6088c6af6"
+      },
+      "manifest_file": "docs/evidence/issue-42/delivery-manifest.json（基线 548 个受控文件的分类、字节数与 SHA-256）"
+    },
+    "frozen_digests_verified": true,
+    "optimization_sha256_verified": "roles100.jsonl / retrieval100.units.json / roles100.units.json 三项均与 benchmarks/optimization.sha256 一致"
+  },
+  "thesis_and_report_alignment": {
+    "thesis_files_present": ["docs/thesis.docx", "docs/thesis.pdf"],
+    "thesis_pdf_pages": 29,
+    "thesis_pdf_creation_date": "2026-12-12",
+    "thesis_self_declared_state": "附录 A.2：按 2026 年 12 月 13 日本地交付状态编写；表6-1 自动化测试 79 项通过；快速启动 9 份来源/13 段",
+    "thesis_gap": "未覆盖 12 月 14 日七模块验收（141 项工程测试/9 项浏览器）、当前 2,073 来源/2,207 段语料、12 月 15-18 检索与架构升级及 #12/#14 结果；本次未更新 Word/PDF（不在授权边界），旧稿范围与缺口在此列明",
+    "table_6_5_recompute": {
+      "source": "artifacts/ecg/evaluation.json 与 artifacts/ecg-resnet/evaluation.json 的 test 三类逐类值等权宏平均",
+      "denominator": "NORM/SR/LVOLT 三类等权宏平均；测试折记录 2,198 条（train 17,418 / valid 2,183），LVOLT 阳性 18",
+      "cnn": {"ap": 0.6915148204782313, "auroc": 0.916647867215682, "f1": 0.6484597581863224, "thesis_rounded": "0.692 / 0.917 / 0.648", "match": true},
+      "resnet": {"ap": 0.6597446543874711, "auroc": 0.9174942110819799, "f1": 0.6522362902296429, "thesis_rounded": "0.660 / 0.917 / 0.652", "match": true},
+      "onnx_hash_match": "evaluation.json 中 onnx_sha256 与 artifacts/ecg*/model.onnx 实测 SHA-256 一致"
+    },
+    "evidence_classes": {
+      "development_regression": "acceptance 14、audit 12、module 12、challenge 10、questions-v1 30、bridge 48、mixed 48、HPO 60/52、passages 36 等；报告均注明开发/同题回归，不等同独立留出",
+      "error_remediation": "bridge 首测 43/48 -> 问法修复同题复测 48/48；mixed/HPO lookup/repaired 等同题复测单列，不并入首测",
+      "independent_holdout": "independent 36 题多跳（BM25 4/36、向量 4/36、SAG 3/36、RAG+图谱 24/36）、independent-v2、cardio 40 新题（首测 30/32、回归 32/32）、textbooks 15 题等；#14 Round 9 仅为公开合成 12 题开发集（evidence_class=development，非独立留出）",
+      "issue_12_14_status": "文档记录 #12 Round 4/5/6/8 修复与本地快照四臂/时延更正；#14 Round 9 公开合成验收报告；#12/#14 仍保持 open，无独立留出验证",
+      "issue_38_data_inventory": "本快照内未见独立 #38 数据清单文件；已用 data/、artifacts evaluation.json、delivery-manifest.json 与冻结摘要自行核对"
+    }
+  },
+  "unverified": [
+    "真实 Neo4j 集成测试与 SAG/对照链路（21 项 pytest + 2 项浏览器 + acceptance --sag + 手动 SAG 对照）",
+    "PowerShell 7 下的启动、config.example.ps1 读取与 Neo4j 启动说明（本机无 pwsh）",
+    "Python 3.12 目标环境（仅 Python 3.14.6 可用）",
+    "Ollama / DSH reviewer=dsh / 本机大模型生成（无 Ollama、无 DSH 依赖安装与实测）",
+    "Langfuse 本地部署与节点追踪/离线评分（3000 未监听，未安装 requirements-langfuse.txt）",
+    "云端付费模型（JEV/WeMM/Lingshu/Qwen 重排）与真实用量/费用",
+    "LoRA 基座权重与 LoRA 推理（基座未分发）",
+    "PR 快照 #55/#56/#57/#60/#62（无完整校验快照，不下载、不重写、不计通过；PR #62 保持未复验）",
+    "管理页与用户评测页（#35/#41）及 #40 的独立验收",
+    "#21 双入口验收（以后端2 固定版本回执为准，本报告不宣称通过）",
+    "论文图表引用页码、Word/PDF 渲染一致性与全部历史报告/Benchmark 数字的独立复核（仅复算表6-5与若干摘要哈希）",
+    "浏览器资源在完全物理断网机器上的实测（本次以清空密钥 + 不可达代理模拟断网）",
+    "deploy/langfuse、training/train_*.py 与后端运行未执行的可选实验"
+  ],
+  "remaining_risks": [
+    "文档多处历史统计/路径漂移（见 docs_and_delivery_audit.corpus_stats_alignment.drifts），答辩前需维护者校订文档或明确旧稿范围",
+    "七模块报告复现命令缺少 ECG_SEED_PROFILE=full 说明，默认库直接跑 benchmarks.acceptance 会失败",
+    "README 的 evaluate.py 默认含 SAG，无 Neo4j 会失败；旧期望来源与当前 full 语料存在 1/6 漂移",
+    "历史文档存在 39 个失效本地链接（私有 runtime 结果与缺失任务书 docx）",
+    "论文 Word/PDF 为 12 月 12-13 日旧稿，与当前交付统计及 12 月 14+ 验收不一致",
+    "旧初稿 docx 文档属性含个人名，公开分发前建议清理元数据",
+    "Neo4j 与真实云端/可选后端从未在本次干净导出中验证，不可将跳过项计为通过",
+    "Windows Python 3.14.6 非 README 目标 3.12，依赖虽安装并全量测试通过，仍建议在 3.12 复验"
+  ],
+  "rollback_steps": [
+    "停止服务（Ctrl+C 或结束 uvicorn 进程），不要运行中替换库文件",
+    "代码回退：本地 checkout/切换到基线 ab22a1b 或上一验收提交，重新创建干净目录并安装依赖",
+    "数据回退：python -m app.backup --restore <备份文件> runtime/recovered.sqlite3；将 ECG_DB 指向恢复库并更换 ECG_GRAPH_SCOPE；运行 python init_db.py 后启动",
+    "内容回退：管理员 POST /api/revisions/{rid}/rollback 可恢复同来源早期版本；下架用 /withdraw；恢复会撤销会话并重建全文索引",
+    "可选服务回退：不设置 NEO4J_URI/云密钥即回退到本地 RAG/本地图谱/SAG2；HEARTQA_* 实验开关默认关闭即回退原路径"
+  ],
+  "rerun_commands": [
+    "python docs/evidence/issue-42/repro.py audit --root <干净导出或仓库根>",
+    "python docs/evidence/issue-42/repro.py smoke --url http://127.0.0.1:8791",
+    ".venv\\Scripts\\python.exe -m pytest -q",
+    "node --test tests/browser/editor-and-evidence.test.cjs（需 NODE_PATH/HEARTQA_PYTHON/HEARTQA_CHROMIUM）",
+    "node --test tests/browser/attachments.test.cjs",
+    "ECG_SEED_PROFILE=full + 新空库：python -m benchmarks.acceptance --port 8791 [--audit|--modules|--challenge]",
+    "python -m benchmarks.retrieval；python -m benchmarks.scale",
+    "python -m app.backup；python -m app.backup --restore <backup> <new_db>"
+  ]
+}
