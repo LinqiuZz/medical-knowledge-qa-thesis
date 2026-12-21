@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/actions/workflows/ci.yml/badge.svg)](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/actions/workflows/ci.yml)
 
-**检索优化交接**　[37 条证据损失诊断](benchmarks/results/retrieval100/diagnosis/report.md) · [100 题逐题对照](benchmarks/results/retrieval100/diagnosis/paired.csv) · [证据筛选明细](benchmarks/results/retrieval100/diagnosis/evidence-loss.csv) · [复现与后续任务](docs/HANDOFF.md)
+**检索优化交接**　[37 条证据损失诊断](benchmarks/results/retrieval100/diagnosis/report.md) · [100 题逐题对照](benchmarks/results/retrieval100/diagnosis/paired.csv) · [证据筛选明细](benchmarks/results/retrieval100/diagnosis/evidence-loss.csv) · [复现与后续任务](docs/HANDOFF.md) · [R2 基线与独立服务安装](docs/R2-BASELINE.md) · [QuestionPlan 影子对照](docs/PLAN-CONTRACT-SHADOW.md) · [证据资格影子对照](docs/QUALIFICATION-SHADOW.md) · [子问复核影子对照](docs/REVIEW-ASSEMBLY-SHADOW.md)
 
 [本地 Langfuse 部署、登录与入库核验](deploy/langfuse/README.md) · [问答追踪](http://127.0.0.1:3000/project/heartqa/traces) · [评测评分](http://127.0.0.1:3000/project/heartqa/scores) · [LangGraph 节点耗时](README.md#langfuse-节点追踪与评测看板)
 
@@ -41,6 +41,8 @@
 [运行与答辩手册](START_HERE.md) · [Word 说明书](docs/thesis.docx) · [PDF 说明书](docs/thesis.pdf) · [整机验收](benchmarks/results/acceptance/report.md)
 
 **架构升级（PR #23 已合并；[Draft PR #24](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/24)）**　[交付记录](docs/ARCHITECTURE-UPGRADE-PROGRESS-20261218.md) · [测试记录](docs/ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md) · [混合排除修正后 v3 复测](benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/report.md) · [审查复核复测](benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/review-retest-20261218.md) · [Round 4 #12 Trial 账本修正后 v3 复测](benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md) · [Round 5 #12 fusion 贡献 ids 后 v3 复测](benchmarks/results/v3-architecture-20261218-fusion-provenance/report.md) · [Round 6 #12 本地快照图谱四臂（时延已失效）](benchmarks/results/v3-architecture-20261218-snapshot-graph/report.md) · [Round 8 #29/#30 复核修复与更正后四臂时延](benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md) · [Round 9 #14 公开合成四臂验收报告](benchmarks/results/architecture-ablation-public-20261218/report.md)
+
+**R3 验收回执**　[#25 当前受测提交 a73f7ad 公开离线回执（368/368）](benchmarks/results/r3-acceptance-20261220-a73f7ad/README.md) · [含私有历史回执（404/404，单列）](benchmarks/results/r3-acceptance-20261220-a73f7ad-private-history/README.md) · [上一轮 1702b48 公开离线回执（368/368，历史保留）](benchmarks/results/r3-acceptance-20261219-1702b48/README.md) · [R3 验收文档](docs/R3-ACCEPTANCE-20261218.md)
 
 [贡献指南](CONTRIBUTING.md) · [仓库管理规范](docs/REPOSITORY_MANAGEMENT.md) · [技术交接](docs/HANDOFF.md)
 

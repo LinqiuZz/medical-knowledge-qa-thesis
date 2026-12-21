@@ -98,13 +98,69 @@ LangGraph 节点在真实执行期间分别建立 `node.screen`、`node.plan`、
 3. 对应 [SAG2 论文](https://arxiv.org/abs/2610.22588)的候选评分与词项扩展，本项目默认使用本地规则，另提供针对关系题训练的段落评分器。第一轮获取一半名额作为初始池，目标关系已确定时优先检索能支持所问属性的目标段落。每次扩展后重新核对关系和属性，缺失时不给出残缺的关系链。候选上限约束进入核验的去重段落数，底层索引可能读到更多行。
 4. GET /api/explore/{entity} 从当前术语按层读取相邻关系，最多三层，节点数限制为 5 至 50，关系条数不超过节点上限的四倍。每条关系的起点、谓词、终点和支撑段落必须符合 SQLite 已发布记录。图服务中途失败时从起点按本地关系重查，版本变更返回 409。达到展示上限时标注截断，切换中心可继续探索。原有 /api/graph/{entity} 仍依赖 Neo4j。
 5. 网页使用内置 SVG 绘制图谱。链接只携带实体和版本化关系键，当前查询匹配成功才高亮。关系引用与最终解释的直接引用分开展示，最终解释在问答页核对。详见[验证口径及结果](../benchmarks/results/architecture/report.md)。
+6. 设置 `HEARTQA_MODEL_LEDGER=1` 后，一次问答的普通请求与流式生成共用一个脱敏模型调用账本，终态统计在 `trace.model_budget`；默认关闭时仍走原路径。生命周期、计数、取消语义与 trace 字段见 [R3 模型预算账本](R3-MODEL-LEDGER.md)。
+
+## 2026-12-18 架构收敛：R3 唯一集成版本（#25）
+
+2026-12-18 的权威集成分支为 `codex/architecture-convergence-20261218`：以 main 的 #23（`e74361d`，已含安全终止、混合排除、fusion 贡献与最终顺序修复）为主干，在 #25 的 merge `2676de0` 上依次合入 #26、#28、#27，合并 R3 候选 `a113218`（#16–#21）的增量能力。候选分支、`feat/r3-integration` 与中间的 `codex/conv25-20261218` 自此只作为能力来源和历史证据，不再作为第二套集成目标；线上默认开关和策略没有切换。
+
+### 调用顺序与模块职责
+
+1. `screen`：`workflow.boundary` 先判紧急/诊疗请求，命中即终止图，不进入 planning、检索、附件或模型调用。
+2. `plan`：沿用 `compound.split_question` / `jev.propose` 的本地规划；规划完成后、`prepare` 之前，仅当 `HEARTQA_PLAN_CONTRACT=shadow` 才调用 [plan_adapter.py](../app/plan_adapter.py) 的 `build_shadow`。它基于 [plan_contract.py](../app/plan_contract.py) 生成只读的 `trace.plan_contract`（原始/校验后/实际目标及稳定子问 ID），不回写正式目标，不检索、不外呼。
+3. `prepare`：写入 1-based 稳定 `subquestion_id`，供后续资格、claim 和复核共用。
+4. `retrieve`：`app.recall.collect` 产出候选和 [recall_ledger.py](../app/recall_ledger.py) 的有序账本（运行时的逐跳/阶段账本已移出 `benchmarks`，评测侧只复用同一份实现）。若 `HEARTQA_EVIDENCE_QUALIFY=shadow`，[qualification_adapter.py](../app/qualification_adapter.py) 在同一有序候选和已加载发布快照上逐子问做资格影子判定，写 `trace.qualification_shadow`；`aggregate` 另写脱敏的 `trace.qualification_shadow_summary`。影子不筛选、不重排、不增加检索。
+5. `answer` 模型预算：`model_budget.answer_ledger(q)` 在 `workflow.answer` 建立一次问答账本，HTTP 的 `_events`、`/api/qa/stream` 每一步 `next()`、`/api/qa/compare` 以及 `lingshu.generate` 都共用同一个账本，终态写 `trace.model_budget`。只有打开 `HEARTQA_MODEL_LEDGER` 才创建。
+6. 图结束后：仅当 `HEARTQA_SUBQUESTION_REVIEW=shadow`，才由 [review_assembly.py](../app/review_assembly.py) 的 `run_shadow` 基于 `plan_contract` + `qualification_shadow` + [subquestion_review.py](../app/subquestion_review.py) 装配 `trace.subquestion_review`。它是 #11/#20 的唯一正式影子入口；旧的 `qa.subquestion_review_shadow` 包装已删除。
+7. 安全终止（保留 #23）：紧急/诊疗请求只剩 `screen` 节点。若复核影子开关打开也不读库、不建库、不外呼；`trace.subquestion_review` 为 `status=skipped, stage=safety, reason=safety_screen, safety=<urgent|clinical>`，`node_counts` 全 0、`applied=false`、无 `projected_status`，账本 attempts 为 0（有 `HEARTQA_MODEL_LEDGER` 时 `halted_by=safety_blocked`）。
+
+| 能力 | 正式模块与入口 | trace |
+|---|---|---|
+| #16 逐跳/阶段账本 | `app/recall_ledger.py`，`app/recall.py` 直接调用；`benchmarks/multihop_ablation.py` 仅 re-export | `trace.recall_ledger` |
+| #17 请求级模型预算 | `app/model_budget.py`、`app/api/questions.py`、`app/workflow.py` | `trace.model_budget` |
+| #18 QuestionPlan 影子 | `app/plan_contract.py`、`app/plan_adapter.py`、`workflow.plan` | `trace.plan_contract` |
+| #19 证据资格影子 | `app/qualification.py`、`app/qualification_adapter.py`、`retrieval.retrieve` | `trace.qualification_shadow`、`trace.qualification_shadow_summary` |
+| #20 复核装配影子 | `app/subquestion_review.py`、`app/review_assembly.py`、`workflow._answer` | `trace.subquestion_review` |
+| #21 离线配对验收 | `benchmarks/r3_acceptance.py`、`benchmarks/r3_budget_probe.py`（仅评测，运行时从不导入） | 无 |
+
+### 开关、默认路径与关闭方式
+
+未设置任何 `HEARTQA_*` 阴影开关时走原路径：不导入/不调用影子适配器，不新增上述 shadow trace 字段，响应、SSE 事件顺序、引用与默认选路不变。开关按请求读取环境变量，无需重启；撤销对应环境变量或设置为其非启用值即回到旧路径。没有 enforce 模式，任何开关都不会把影子结果应用为正式答案。
+
+| 环境变量 | 唯一启用值 | 默认/关闭 | 说明 |
+|---|---|---|---|
+| `HEARTQA_PLAN_CONTRACT` | 精确小写 `shadow` | 未设或其它值不启用 | 只写 `trace.plan_contract`；`1`/`enforce`/`SHADOW`/带宽空格都不启用 |
+| `HEARTQA_EVIDENCE_QUALIFY` | 精确小写 `shadow` | 未设或其它值不启用 | 只写资格影子 trace；旧过滤仍负责实际候选 |
+| `HEARTQA_SUBQUESTION_REVIEW` | 精确小写 `shadow` | 未设或其它值不启用 | 只走 `review_assembly.run_shadow`（唯一入口）；不再调用旧 #11 包装 |
+| `HEARTQA_MODEL_LEDGER` | 真值 `1`/`true`/`yes`/`on`（strip 后小写） | 未设/假值不启用 | 一次问答共用一个账本；未启用时 gateway 走原路径 |
+| `HEARTQA_MODEL_MAX_ATTEMPTS` | 整数 | 未设不设总额 | 普通与流式真实传输尝试合计上限 |
+| `HEARTQA_MODEL_DEADLINE_MS` | 正整数毫秒 | 未设不设问答级截止 | 每次发送前检查剩余时间 |
+| `HEARTQA_MODEL_TRAFFIC` | `online`/`offline` | 缺省 `online` | 只用于分类汇总 |
+| `HEARTQA_MODEL_CORPUS_VERSION` | 任意字符串 | 缺省 `unversioned` | 进入请求去重 key |
+
+### 保留的 #23 回归与旧 R3 候选去留
+
+- **保留 main 修正**：`plan_contract` 的 `attribute_excluded` / `exclusion_scope`（attribute、entity、mixed）及混合句“仍对整实体排除报错”；`architecture_ablation` 的外呼门与 receipt 对账；`recall.py` / `recall_ledger` 的 `fusion_provenance` 贡献者、`final_candidates` 实际返回顺序；`source_contract.gate_draft_import`；以及安全终止。
+- **候选增量保留**：`review_assembly`（#20）、`benchmarks/r3_acceptance.py` 与 `r3_budget_probe.py`（#21）、#17 的共享账本/流式关闭/`usage_unknown`、#18 的脱敏稳定 ID 适配器、#19 的逐子问资格影子与损失归因、`app/recall_ledger.py` 的 `audit_multihop`/`build_hop_ledger`（#16）。
+- **单一入口**：`HEARTQA_SUBQUESTION_REVIEW=shadow` 只由 `review_assembly` 处理；旧 `qa.subquestion_review_shadow` 及其 `test_qualification_adapter.py` 旧版接口测试已移除。`test_qualification_shadow.py` 保留并补上 #23 main 的 `dimension` 拒绝回归（`unsupported_dimension`，不再把带 dimension 的 QueryPlan 近似为 target_only）。
+- **主线集成验收** 见 [81c8de4 → f402e1b](../benchmarks/results/r3-acceptance-20261222-f402e1b/README.md)，公开 368/368、含受控历史 404/404。
+- **历史配对回执**：[#21 历史回执](../benchmarks/results/r3-acceptance-20261218/summary.json) 对应 `55d2ae7→ca2cd13`。[#25 前次受测提交回执](../benchmarks/results/r3-acceptance-20261220-a73f7ad/README.md) 对应 `80c3faf→a73f7ad`（merge PR #50 / `af95e32`）：公开离线（`--skip-history`）368/368 通过；含私有历史回放 404/404 单列于[私有历史回执](../benchmarks/results/r3-acceptance-20261220-a73f7ad-private-history/README.md)。两份回执均 `worktree_clean=true`、`post_candidate_files=[]`；`execution_head` 记为受测提交 `a73f7ad`，回执提交只含证据/文档。上一轮 [#25 1702b48 回执](../benchmarks/results/r3-acceptance-20261219-1702b48/README.md)（`80c3faf→1702b48`，368/368；[私有历史](../benchmarks/results/r3-acceptance-20261219-1702b48-private-history/README.md) 404/404）与旧 [#25 候选回执](../benchmarks/results/r3-acceptance-20261219-398f4a5/README.md)（`80c3faf→398f4a5`，322/322，私有历史未核验）保留作历史。真实 Neo4j compare 默认/expanded 正常回答路径仍因本机无 Neo4j 环境未验证（answered 仅覆盖 503，见 [R3 验收文档](R3-ACCEPTANCE-20261218.md)）。
+- **当前默认与 contract 视图**：`benchmarks/r3_acceptance.py` 的 `BASELINE_SHA=80c3faf…`，候选缺省取运行时 `git rev-parse HEAD`（`CANDIDATE_SHA=None`）。`formal_view` 默认保留 #28 additive `contract`；`baseline==off` 用 `legacy_formal_view`（`include_contract=False`）比对旧正式视图。候选的单问和每个子问均校验 contract 存在性及 off==on 相等。详见 [R3-ACCEPTANCE-20261218.md](R3-ACCEPTANCE-20261218.md) 文末补充。
+- **无反向依赖**：`app/` 运行时代码不 import `benchmarks`；`benchmarks/multihop_ablation.py` 从 `app.recall_ledger` 导入共享实现（包含带 `settings=` 的 `build_hop_ledger`）。
+
+### #26–#28 收尾：独立校验、共享执行、业务契约
+
+- **#26 独立聚合校验**：`benchmarks/aggregate_contract.py`（`aggregate-extractive-response` v1.0）不导入 `app.*`，按抽取式响应格式独立校验总正文、子问顺序、顶层 claims 与子问展平、引用与 `subquestion_id`，失败返回 `contract_failed_fields`。`benchmarks/dsh.py::check` 与 `benchmarks/r3_acceptance.py::validate_paired` 复用同一 `validate`（后者新增 40 条 check），`summary_ok` 以 `contract_ok` 为前提。若 #2 的 holdout 误拒宽限以后合入，必须先加 `if not row.get("contract_ok"): return False`（当前 main 尚未合入 #2）。
+- **#27 共享子问执行**：`app/subquestion_execution.py` 统一 `unit_scope`/`answer_attempt`/`retry_result`/`merge_part` 与阶段预算；串行与 `ECG_PARALLEL_SUBQUESTIONS=1` 的 `batch` 只差调度。并行任务用 `copy_context()` 绑定同一请求 ledger 与子问 ID，重试或试跑的真实 attempt 均入账，最终引用按原顺序结算。默认仍串行、原开关值不变，`trace.parallel_stages` 仅在并行时出现。已知限制：有限 `HEARTQA_MODEL_MAX_ATTEMPTS` 下，并行试跑可能比串行更早耗尽共享额度（可致第三问 insufficient），不能宣称该配置串并行等价。
+- **#28 业务契约与 Trace 解耦**：`app/subquestion_result.py` v1 为每个子问/单问结果输出 additive `contract`；`qa.assemble` 的 context_sources/source_revisions/support_paths、`workflow.collect` 的 previous、`entity_roles.follow`、`personal.save`、`plan_adapter` 与 `review_assembly` 改读契约（无契约的旧输入用 legacy 视图），trace 只是业务判断后的投影。资格影子改走 State `qualification_shadows` 显式侧信道，`review_assembly.run_shadow(..., qualification_shadows=...)` 不再从公开 trace 反推。200 题三开对照：正式 status/answer/claims/citations 不变；仅 `trace.subquestion_review` 影子记录有 60 条差异（3 条 answered→insufficient，由链式 target 的契约视图迁移引起），这是已记录的影子迁移差异，不影响正式答案。
+- **早期开发验证**：当轮 `pytest -q -rs` 1101 通过、25 跳过，#27 合并后默认、三开与并行加 ledger 各 1093 通过、25 跳过。`48af36d` 相对 `e74361d` 的 R3 配对通过 281/281。当前受测提交 a73f7ad 的公开离线 368/368、含私有历史 404/404 与全量 `pytest -q -rs` 1174 passed/25 skipped 见上方 #25 回执及 [R3 验收文档](R3-ACCEPTANCE-20261218.md)；上一轮 1702b48 的 368/404 与 1163 passed/25 skipped 保留为历史。
 
 ## 存储和运行约束
 
 - 检索层返回候选、排序依据、路径及版本。属性类请求在分配引用前校验所问内容，定义不能自动满足具体属性。最终输出仍受独立的整题引用预算约束。
 - 在 SQLite 短事务里获取已发布版本。每个进程根据库路径和非草稿版本状态缓存一份只读目录。JEV 决策和查询图谱前已释放检索阶段的 SQLite 事务。发布前先校验草稿，再在写事务外备份和同步图谱，最后取得写锁复核发布集合、版本及审核结果，提交全文索引和发布状态。汇总时重查可见版本。详见[模型网关与维护任务](PLATFORM-ACCEPTANCE-20261216.md)。
 - 同源浏览器页面复用 HTTP 合约。修改资料前保存 SQLite 快照，恢复时新建目标库、撤销会话、重建全文索引。Neo4j 是可重建投影。
-- [14 题与合成负载](../benchmarks/results/acceptance/report.md)用于回归。检索规则仍受措辞影响，尤其需要未见属性、多候选冲突、关系缺边的盲测。独立 Bolt、Uvicorn 和 SDK 正例需单独验证。子问依赖仍按阶段隔离；独立子问可并发，共享预算按串行语义收口。2026-12-18 合并 main 后 3 轮复跑 38/38 一致、22 道分阶段，P50 串行 19.55 ms、并行 23.10 ms（并行未加速），细节见[并行实验](../benchmarks/results/parallel/report.md)。
+- [14 题与合成负载](../benchmarks/results/acceptance/report.md)用于回归。检索规则仍受措辞影响，尤其需要未见属性、多候选冲突、关系缺边的盲测。独立 Bolt、Uvicorn 和 SDK 正例需单独验证。默认链式子问依赖与共享预算按序处理；只有显式 `ECG_PARALLEL_SUBQUESTIONS=1` 才走并行阶段，且子问依赖按阶段隔离、共享预算按串行语义收口（见上与[并行实验](../benchmarks/results/parallel/report.md)，2026-12-18 复跑 38/38 一致、22 道分阶段，P50 串行 19.55 ms、并行 23.10 ms，并行未加速）。
 
 
 ## 知识库统一发布一致性边界与恢复顺序（#36）

@@ -874,6 +874,14 @@ def test_trial_rerank_keeps_rrf_ids_separate_from_final_order():
     assert ledger["entries"][-1]["ids"] == final_ids
     assert cards
 
+def test_runtime_and_evaluator_share_one_ledger_implementation():
+    from app import recall_ledger
+
+    assert ab.LEDGER_STAGES is recall_ledger.LEDGER_STAGES
+    assert ab.build_recall_ledger is recall_ledger.build_recall_ledger
+    assert ab.audit_multihop is recall_ledger.audit_multihop
+    assert ab.build_hop_ledger is recall_ledger.build_hop_ledger
+
 
 def _snapshot_article(source, passages):
     from app.models import Article

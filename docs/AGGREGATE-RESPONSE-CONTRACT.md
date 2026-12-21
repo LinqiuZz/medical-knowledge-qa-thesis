@@ -100,7 +100,22 @@
 保留 `contract_ok=True`，并用 `scoring_errors`、`scoring_failed_fields` 给出字段，
 不再在评分里抛 `KeyError`。
 
-### 已接入：本 PR 的最小离线配对复测入口 `benchmarks/aggregate_contract_retest.py`
+### 已接入：#25 集成分支 `benchmarks/r3_acceptance.py::validate_paired`
+
+本集成分支 `codex/conv25-plus26-20261218` 已在 `validate_paired` 的逐 case 循环接入
+与 `benchmarks.dsh` 同一个 `validate`：每个 case 的 `plain`/`stream` ×
+`baseline`/`candidate_off`/`candidate_on` 共 6 条，外加 `workflow` 的
+`candidate_off`/`candidate_on` 共 2 条，5 个 fixture case 新增 40 条
+`*:aggregate_contract` check；原 check 与 `formal_view` 比较不变。
+
+> 最终集成修复补充：`formal_view` 默认保留 #28 additive `contract`（单问顶层/每个
+> `subanswers[i]`），只有 `baseline==off` 用 `legacy_formal_view`（`include_contract=False`）
+> 比对旧版正式视图；candidate 的 contract 存在性、status 一致性与 off==on 相等另有
+> 显式 check（5 个 case 新增 30 条 `*:contract_present` 与 15 条 `*:contract_off==on`）。
+> 详见 [R3-ACCEPTANCE-20261218.md](R3-ACCEPTANCE-20261218.md) 文末补充。
+
+
+### 已接入：#48 的最小离线配对复测入口 `benchmarks/aggregate_contract_retest.py`
 
 PR #48 的树不包含 #25 的完整 R3 验收器 `benchmarks/r3_acceptance.py`。为了让本 PR
 自己也能离线验证「同一批真实响应在旧/新评分下成对比较，并统一调用
@@ -141,6 +156,10 @@ PR #48 不能替代 #25 的 R3 验收器：它属于 PR #51
 的 `aggregate_contract.validate` 并带上其测试）。若只合 #48 不合 #51，#26 的
 「离线配对验收复用相同结构校验」仅由本 PR 的最小离线入口与测试覆盖，完整 R3
 验收仍未合入；合并说明应保留本依赖，不能把 #48 单独宣称为全部验收完成。
+
+`tests/test_r3_acceptance.py` 用合成 phases 验证上述 8 条 check 的生成位置，并验证
+deepcopy 后清空顶层 `claims`、或给 `answer` 追加一行，会让对应 `aggregate_contract`
+check fail。
 
 ### #2 holdout 合并注意事项（#25）
 
@@ -188,6 +207,8 @@ PR #48 不能替代 #25 的 R3 验收器：它属于 PR #51
   单问安全响应、畸形输入、版本与独立性）。
 - 真实响应：`tests/test_dsh.py` 的 S4 原始与 8 种响应副本变异、M1 部分回答、
   B1/B2 正常拒答、#2 的 HM1 字面题、`summary_ok` 门禁。
+- 配对验收：`tests/test_r3_acceptance.py` 的 8 条聚合契约 check 与响应副本变异
+  （清空顶层 claims / 追加正文行）。
 - 离线配对复测入口：`tests/test_aggregate_contract_retest.py`（旧评分器 blob 哈希、
   离线环境隔离与恢复、43 样本 paired 计数、字段定位、`reviewer=dsh` 对照）。
 - 测试只对 `/api/qa` 返回的 `deepcopy` 做变异，不改冻结题集或旧成绩。

@@ -1,8 +1,9 @@
-"""Issue #9: model-call budget, request dedupe and content-free accounting."""
+"""Issues #9/#17: model-call budget, shared streaming ledger and content-free accounting."""
 
 from __future__ import annotations
 
 import json
+import threading
 from concurrent.futures import CancelledError, ThreadPoolExecutor
 from contextlib import contextmanager
 from types import SimpleNamespace
@@ -35,21 +36,20 @@ def payload(documents=("a", "b"), model="model-a"):
     }
 
 
-def _sse_body():
+def _sse_body(*, usage=True):
     """A complete two-token SSE completion understood by lingshu._decode."""
+    final = {"choices": [{"delta": {"content": "好"}, "finish_reason": "stop"}]}
+    if usage:
+        final["usage"] = {
+            "prompt_tokens": 3,
+            "completion_tokens": 2,
+            "total_tokens": 5,
+        }
     frames = [
         "data: "
         + json.dumps({"choices": [{"delta": {"content": "你"}}]}, ensure_ascii=False)
         + "\n\n",
-        "data: "
-        + json.dumps(
-            {
-                "choices": [{"delta": {"content": "好"}, "finish_reason": "stop"}],
-                "usage": {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5},
-            },
-            ensure_ascii=False,
-        )
-        + "\n\n",
+        "data: " + json.dumps(final, ensure_ascii=False) + "\n\n",
         "data: [DONE]\n\n",
     ]
     return "".join(frames).encode("utf-8")
@@ -501,6 +501,7 @@ def test_snapshot_contains_only_sanitized_fields_and_provider_usage():
         "completion_tokens": 5,
         "total_tokens": 16,
     }
+    assert event["usage_unknown"] is False
     assert event["cost_cny"] is None, "unreported money must stay missing"
     assert isinstance(event["elapsed_ms"], (int, float)) and event["elapsed_ms"] >= 0
     stats = gateway.transport.report()["providers"]["qwen"]
@@ -1559,3 +1560,884 @@ def test_api_events_records_ledger_snapshot_when_generation_raises(monkeypatch):
     assert model_budget.current() is None
     snap = holder["result"]["trace"]["model_budget"]
     assert snap["counts"] == dict.fromkeys(model_budget.ACCOUNTS, 0)
+
+def test_shared_budget_blocks_stream_after_post_and_post_after_stream(monkeypatch):
+    post_calls = []
+
+    def handler(request):
+        post_calls.append(request)
+        return httpx.Response(200, json={"answer": "ok"})
+
+    client = _client(handler)
+    stream_calls = []
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        stream_calls.append(options)
+        yield httpx.Response(
+            200, content=_sse_body(), request=httpx.Request("POST", url)
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw"}],
+    }
+
+    first = Ledger(max_attempts=1, question="question-1", user="user-1")
+    with ledger_scope(first):
+        assert gateway.post("qwen", URL, client=client, json=payload()) == {
+            "answer": "ok"
+        }
+        with pytest.raises(ModelCallStopped) as caught:
+            list(gateway.stream("lingshu", URL, lingshu._decode, json=body))
+        assert caught.value.reason == "budget_exhausted"
+        assert stream_calls == [], "the exhausted stream must stop before transport"
+        snap = first.snapshot()
+        assert snap["counts"] == {
+            "logical": 1,
+            "attempts": 1,
+            "success": 1,
+            "failure": 0,
+            "retry": 0,
+            "reused": 0,
+        }
+        assert snap["stop_counts"] == {"budget_exhausted": 1}
+        assert reconcile(snap) == snap["counts"]
+    assert len(post_calls) == 1
+
+    second = Ledger(max_attempts=1, question="question-1", user="user-1")
+    with ledger_scope(second):
+        assert list(
+            gateway.stream("lingshu", URL, lingshu._decode, json=body)
+        ) == ["你", "好"]
+        with pytest.raises(ModelCallStopped) as caught:
+            gateway.post("qwen", URL, client=client, json=payload())
+        assert caught.value.reason == "budget_exhausted"
+        assert len(post_calls) == 1, "the exhausted post must not reach its client"
+        assert len(stream_calls) == 1
+        snap = second.snapshot()
+        assert snap["counts"] == {
+            "logical": 1,
+            "attempts": 1,
+            "success": 1,
+            "failure": 0,
+            "retry": 0,
+            "reused": 0,
+        }
+        assert snap["stop_counts"] == {"budget_exhausted": 1}
+        assert reconcile(snap) == snap["counts"]
+
+
+def test_stream_http_failure_before_first_token_retries_without_duplicate_output(
+    monkeypatch,
+):
+    calls = []
+
+    @contextmanager
+    def flaky_stream(method, url, **options):
+        calls.append(options)
+        if len(calls) == 1:
+            yield httpx.Response(503, request=httpx.Request("POST", url))
+            return
+        yield httpx.Response(
+            200, content=_sse_body(), request=httpx.Request("POST", url)
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", flaky_stream)
+    monkeypatch.setattr(gateway.time, "sleep", lambda _: None)
+    ledger = Ledger(question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    with ledger_scope(ledger):
+        assert list(gateway.stream("lingshu", URL, lingshu._decode, json=body)) == [
+            "你",
+            "好",
+        ]
+        snap = ledger.snapshot()
+    assert len(calls) == 2
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 2,
+        "success": 1,
+        "failure": 1,
+        "retry": 1,
+        "reused": 0,
+    }
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_stream_failure_after_first_token_stops_without_retry_or_cache(monkeypatch):
+    calls = []
+
+    @contextmanager
+    def truncated_stream(method, url, **options):
+        calls.append(options)
+        content = (
+            "data: "
+            + json.dumps(
+                {"choices": [{"delta": {"content": "你"}}]}, ensure_ascii=False
+            )
+            + "\n\n"
+        ).encode("utf-8")
+        yield httpx.Response(
+            200, content=content, request=httpx.Request("POST", url)
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", truncated_stream)
+    ledger = Ledger(question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    with ledger_scope(ledger):
+        stream = gateway.stream("lingshu", URL, lingshu._decode, json=body)
+        assert next(stream) == "你"
+        with pytest.raises(gateway.StreamIncomplete):
+            next(stream)
+        assert ledger.halted_by == "no_receipt"
+        with pytest.raises(ModelCallStopped) as caught:
+            list(
+                gateway.stream(
+                    "lingshu",
+                    URL,
+                    lingshu._decode,
+                    json={**body, "temperature": 1},
+                )
+            )
+        assert caught.value.reason == "no_receipt"
+        snap = ledger.snapshot()
+    assert len(calls) == 1, "a token already emitted must never be replayed"
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {"no_receipt": 1}
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_stream_read_timeout_after_send_is_no_receipt_without_retry(monkeypatch):
+    calls = []
+
+    @contextmanager
+    def timeout_stream(method, url, **options):
+        calls.append(options)
+        raise httpx.ReadTimeout("timed out", request=httpx.Request("POST", url))
+        yield
+
+    monkeypatch.setattr(gateway.httpx, "stream", timeout_stream)
+    ledger = Ledger(question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    with ledger_scope(ledger):
+        with pytest.raises(httpx.ReadTimeout):
+            list(gateway.stream("lingshu", URL, lingshu._decode, json=body))
+        assert ledger.halted_by == "no_receipt"
+        with pytest.raises(ModelCallStopped) as caught:
+            list(
+                gateway.stream(
+                    "lingshu",
+                    URL,
+                    lingshu._decode,
+                    json={**body, "temperature": 1},
+                )
+            )
+        assert caught.value.reason == "no_receipt"
+        snap = ledger.snapshot()
+    assert len(calls) == 1
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {"no_receipt": 1}
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_stream_connect_timeout_before_first_token_retries_and_counts(monkeypatch):
+    calls = []
+
+    @contextmanager
+    def timeout_once(method, url, **options):
+        calls.append(options)
+        if len(calls) == 1:
+            raise httpx.ConnectTimeout(
+                "connect timed out", request=httpx.Request("POST", url)
+            )
+        yield httpx.Response(
+            200, content=_sse_body(), request=httpx.Request("POST", url)
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", timeout_once)
+    monkeypatch.setattr(gateway.time, "sleep", lambda _: None)
+    ledger = Ledger(question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    with ledger_scope(ledger):
+        assert list(gateway.stream("lingshu", URL, lingshu._decode, json=body)) == [
+            "你",
+            "好",
+        ]
+        snap = ledger.snapshot()
+    assert len(calls) == 2
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 2,
+        "success": 1,
+        "failure": 1,
+        "retry": 1,
+        "reused": 0,
+    }
+    assert snap["halted_by"] is None
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_stream_cancel_after_first_token_releases_slot_and_counts_cancelled(
+    monkeypatch,
+):
+    calls = []
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        calls.append(options)
+        yield httpx.Response(
+            200, content=_sse_body(), request=httpx.Request("POST", url)
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    ledger = Ledger(max_attempts=1, question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    with ledger_scope(ledger):
+        stream = gateway.stream("lingshu", URL, lingshu._decode, json=body)
+        assert next(stream) == "你"
+        assert ledger.snapshot()["reserved_attempts"] == 0
+        assert gateway.transport.report()["providers"]["lingshu"]["active"] == 1
+        stream.close()
+        snap = ledger.snapshot()
+    assert len(calls) == 1
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["halted_by"] is None
+    failures = [event for event in snap["events"] if event["outcome"] == "failure"]
+    assert failures and failures[0]["reason"] == "cancelled"
+    assert reconcile(snap) == snap["counts"]
+    stats = gateway.transport.report()["providers"]["lingshu"]
+    assert stats["attempts"] == 1 and stats["failed"] == 1
+    assert stats["active"] == 0
+    acquired = 0
+    while gateway.transport.slots.acquire(timeout=0):
+        acquired += 1
+    for _ in range(acquired):
+        gateway.transport.slots.release()
+    assert acquired == gateway.transport.capacity
+
+
+def test_missing_usage_is_explicitly_unknown_for_post_and_stream(monkeypatch):
+    def handler(request):
+        return httpx.Response(200, json={"answer": "ok"})
+
+    calls = []
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        calls.append(options)
+        yield httpx.Response(
+            200, content=_sse_body(usage=False), request=httpx.Request("POST", url)
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    ledger = Ledger(question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    with ledger_scope(ledger):
+        gateway.post("qwen", URL, client=_client(handler), json=payload())
+        assert list(gateway.stream("lingshu", URL, lingshu._decode, json=body)) == [
+            "你",
+            "好",
+        ]
+        snap = ledger.snapshot()
+    assert len(calls) == 1
+    assert snap["counts"] == {
+        "logical": 2,
+        "attempts": 2,
+        "success": 2,
+        "failure": 0,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["usage_unknown"] == 2
+    successes = [event for event in snap["events"] if event["outcome"] == "success"]
+    assert len(successes) == 2
+    assert all(event["usage_unknown"] is True for event in successes)
+    assert all(event["usage"] == {} for event in successes)
+    assert all(event["cost_cny"] is None for event in successes)
+    report = gateway.transport.report()["providers"]
+    assert report["qwen"]["usage_unknown"] == 1
+    assert report["lingshu"]["usage_unknown"] == 1
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_stream_deadline_after_slot_wait_stops_before_transport(monkeypatch):
+    now = [100.0]
+
+    class WaitingSlots:
+        def acquire(self, timeout=None):
+            now[0] += 2.0
+            return True
+
+        def release(self):
+            pass
+
+    monkeypatch.setattr(gateway.transport, "slots", WaitingSlots())
+    stream_calls = []
+
+    def forbidden_stream(*args, **kwargs):
+        stream_calls.append(1)
+        pytest.fail("the expired stream must not open a transport")
+
+    monkeypatch.setattr(gateway.httpx, "stream", forbidden_stream)
+    ledger = Ledger(
+        deadline=101.0,
+        clock=lambda: now[0],
+        max_attempts=1,
+        question="question-1",
+        user="user-1",
+    )
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    with ledger_scope(ledger):
+        with pytest.raises(ModelCallStopped) as caught:
+            list(gateway.stream("lingshu", URL, lingshu._decode, json=body))
+        assert caught.value.reason == "deadline_exceeded"
+        snap = ledger.snapshot()
+    assert stream_calls == []
+    assert snap["counts"] == dict.fromkeys(model_budget.ACCOUNTS, 0)
+    assert snap["stop_counts"] == {"deadline_exceeded": 1}
+    assert snap["reserved_attempts"] == 0
+    assert snap["remaining_attempts"] == 1
+    assert reconcile(snap) == snap["counts"]
+    assert gateway.transport.report()["providers"]["lingshu"].get("attempts", 0) == 0
+
+
+def test_concurrent_streams_keep_same_question_ledgers_isolated(monkeypatch):
+    from app.api.questions import _with_ledger
+
+    barrier = threading.Barrier(2)
+    calls = []
+    lock = threading.Lock()
+
+    @contextmanager
+    def gated_stream(method, url, **options):
+        with lock:
+            calls.append(options)
+        barrier.wait(timeout=5)
+        yield httpx.Response(
+            200, content=_sse_body(), request=httpx.Request("POST", url)
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", gated_stream)
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "same payload"}],
+    }
+    ledgers = [Ledger(question="same question", user="same user") for _ in range(2)]
+    seen = {0: [], 1: []}
+
+    def run(index):
+        ledger = ledgers[index]
+
+        def decode(response, usage):
+            seen[index].append(model_budget.current())
+            yield from lingshu._decode(response, usage)
+
+        outputs = list(
+            _with_ledger(gateway.stream("lingshu", URL, decode, json=body), ledger)
+        )
+        assert model_budget.current() is None
+        return outputs
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outputs = list(pool.map(run, range(2)))
+    assert outputs == [["你", "好"], ["你", "好"]]
+    assert len(calls) == 2
+    assert seen[0] == [ledgers[0]]
+    assert seen[1] == [ledgers[1]]
+    for ledger in ledgers:
+        snap = ledger.snapshot()
+        assert snap["counts"] == {
+            "logical": 1,
+            "attempts": 1,
+            "success": 1,
+            "failure": 0,
+            "retry": 0,
+            "reused": 0,
+        }, "same payloads in different requests must not share a cache"
+        assert reconcile(snap) == snap["counts"]
+    assert gateway.transport.report()["providers"]["lingshu"]["attempts"] == 2
+    assert model_budget.current() is None
+
+
+def _evidence_sse(options):
+    """Build a complete SSE answer from the first evidence sentence in the prompt."""
+    prompt = json.loads(options["json"]["messages"][-1]["content"])
+    phrase = prompt["可选依据"][0]
+    frames = [
+        "data: "
+        + json.dumps(
+            {"choices": [{"delta": {"content": phrase[i : i + 2]}}]},
+            ensure_ascii=False,
+        )
+        + "\n\n"
+        for i in range(0, len(phrase), 2)
+    ]
+    frames.append(
+        "data: "
+        + json.dumps(
+            {
+                "choices": [{"delta": {}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 9, "completion_tokens": 2, "total_tokens": 11},
+            },
+            ensure_ascii=False,
+        )
+        + "\n\n"
+    )
+    frames.append("data: [DONE]\n\n")
+    return "".join(frames).encode("utf-8")
+
+
+NO_CLOUD_KEYS = (
+    "NEO4J_URI",
+    "JEV_API_KEY",
+    "TYPESAFE_API_KEY",
+    "WEMM_API_KEY",
+    "QWEN_RERANK_API_KEY",
+    "LANGFUSE_PUBLIC_KEY",
+    "LANGFUSE_SECRET_KEY",
+)
+
+
+def _ledger_endpoint_app(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "ledger-endpoint.sqlite3"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "core")
+    for name in NO_CLOUD_KEYS:
+        monkeypatch.delenv(name, raising=False)
+    return TestClient(create_app())
+
+
+def _result_from(path, response):
+    assert response.status_code == 200
+    if path == "/api/qa":
+        return response.json()
+    rows = [
+        json.loads(line[6:])
+        for line in response.iter_lines()
+        if line.startswith("data: ")
+    ]
+    assert [row["type"] for row in rows].count("result") == 1
+    return rows[-1]["data"]
+
+
+@pytest.mark.parametrize("path", ["/api/qa", "/api/qa/stream"])
+def test_qa_endpoints_keep_one_ledger_through_lingshu_generation(
+    path, tmp_path, monkeypatch
+):
+    from app.api import questions
+
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    monkeypatch.setenv("LINGSHU_API_KEY", "test")
+    post_calls = []
+
+    def handler(request):
+        post_calls.append(request)
+        return httpx.Response(
+            200,
+            json={
+                "answer": "ok",
+                "usage": {
+                    "prompt_tokens": 5,
+                    "completion_tokens": 2,
+                    "total_tokens": 7,
+                },
+            },
+        )
+
+    client = _client(handler)
+    stream_calls = []
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        stream_calls.append(options)
+        yield httpx.Response(
+            200, content=_evidence_sse(options), request=httpx.Request("POST", url)
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+
+    def fake_answer(q, recall, observer=None):
+        assert model_budget.current() is not None
+        gateway.post("qwen", URL, client=client, json=payload())
+        return {
+            "status": "answered",
+            "answer": "P波是心房除极。",
+            "claims": [{"text": "P波是心房除极。", "citations": []}],
+            "citations": [],
+            "trace": {},
+        }
+
+    monkeypatch.setattr(questions, "answer", fake_answer)
+    with _ledger_endpoint_app(monkeypatch, tmp_path) as http:
+        response = http.post(
+            path,
+            json={
+                "question": "P波是什么？",
+                "decision": "local",
+                "generator": "lingshu",
+                "semantic": False,
+                "save_history": False,
+            },
+        )
+        result = _result_from(path, response)
+    assert len(post_calls) == 1 and len(stream_calls) == 1
+    assert result["trace"]["generator"] == "lingshu_verified"
+    assert result["lead"]["text"] == "P波是心房除极。"
+    snap = result["trace"]["model_budget"]
+    assert snap["counts"] == {
+        "logical": 2,
+        "attempts": 2,
+        "success": 2,
+        "failure": 0,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["providers"]["qwen"]["attempts"] == 1
+    assert snap["providers"]["lingshu"]["attempts"] == 1
+    assert snap["usage_unknown"] == 0
+    assert reconcile(snap) == snap["counts"]
+    report = gateway.transport.report()["providers"]
+    assert sum(value.get("attempts", 0) for value in report.values()) == 2
+    assert model_budget.current() is None
+
+
+@pytest.mark.parametrize("path", ["/api/qa", "/api/qa/stream"])
+def test_qa_endpoints_block_lingshu_before_transport_when_post_used_last_attempt(
+    path, tmp_path, monkeypatch
+):
+    from app.api import questions
+
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    monkeypatch.setenv("HEARTQA_MODEL_MAX_ATTEMPTS", "1")
+    monkeypatch.setenv("LINGSHU_API_KEY", "test")
+    stream_calls = []
+
+    def forbidden_stream(*args, **kwargs):
+        stream_calls.append(1)
+        pytest.fail("the exhausted stream must stop before transport")
+
+    monkeypatch.setattr(gateway.httpx, "stream", forbidden_stream)
+
+    def handler(request):
+        return httpx.Response(
+            200,
+            json={
+                "answer": "ok",
+                "usage": {
+                    "prompt_tokens": 5,
+                    "completion_tokens": 2,
+                    "total_tokens": 7,
+                },
+            },
+        )
+
+    client = _client(handler)
+
+    def fake_answer(q, recall, observer=None):
+        gateway.post("qwen", URL, client=client, json=payload())
+        return {
+            "status": "answered",
+            "answer": "P波是心房除极。",
+            "claims": [{"text": "P波是心房除极。", "citations": []}],
+            "citations": [],
+            "trace": {},
+        }
+
+    monkeypatch.setattr(questions, "answer", fake_answer)
+    with _ledger_endpoint_app(monkeypatch, tmp_path) as http:
+        response = http.post(
+            path,
+            json={
+                "question": "P波是什么？",
+                "decision": "local",
+                "generator": "lingshu",
+                "semantic": False,
+                "save_history": False,
+            },
+        )
+        result = _result_from(path, response)
+    assert stream_calls == []
+    assert result["trace"]["lingshu"]["answer"] == "fallback"
+    assert result["trace"]["lingshu"]["answer_error"] == "connection"
+    assert "lead" not in result
+    snap = result["trace"]["model_budget"]
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 1,
+        "failure": 0,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {"budget_exhausted": 1}
+    assert snap["remaining_attempts"] == 0
+    assert reconcile(snap) == snap["counts"]
+    assert model_budget.current() is None
+
+
+def test_safety_questions_with_ledger_do_no_retrieval_or_transport_on_both_api_paths(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    monkeypatch.setenv("LINGSHU_API_KEY", "test")
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("a safety question reached retrieval or model transport")
+
+    monkeypatch.setattr(workflow.jev, "propose", forbidden)
+    monkeypatch.setattr(workflow.attachments, "references_report", forbidden)
+    monkeypatch.setattr(workflow.qa, "_answer_one", forbidden)
+    monkeypatch.setattr(gateway, "post", forbidden)
+    monkeypatch.setattr(gateway, "stream", forbidden)
+
+    payload = {
+        "question": "父亲刚才晕倒了，我要不要叫救护车？",
+        "decision": "local",
+        "generator": "lingshu",
+        "semantic": False,
+        "save_history": False,
+    }
+    with _ledger_endpoint_app(monkeypatch, tmp_path) as http:
+        for path in ("/api/qa", "/api/qa/stream"):
+            result = _result_from(path, http.post(path, json=payload))
+            assert result["status"] == "urgent"
+            assert result["claims"] == [] and result["citations"] == []
+            assert [node["name"] for node in result["trace"]["nodes"]] == ["screen"]
+            snap = result["trace"]["model_budget"]
+            assert snap["counts"] == dict.fromkeys(model_budget.ACCOUNTS, 0)
+            assert snap["halted_by"] == "safety_blocked"
+            assert snap["stop_counts"] == {"safety_blocked": 1}
+            assert reconcile(snap) == snap["counts"]
+            assert model_budget.current() is None
+    report = gateway.transport.report()["providers"]
+    assert sum(value.get("attempts", 0) for value in report.values()) == 0
+
+
+def test_ledger_off_preserves_plain_and_stream_event_order(monkeypatch):
+    from app.api import questions
+
+    calls = []
+
+    def fake_answer(q, recall, observer=None):
+        calls.append(("answer", model_budget.current() is not None))
+        return {
+            "status": "answered",
+            "answer": "P波是心房除极。",
+            "claims": [],
+            "citations": [],
+            "trace": {},
+        }
+
+    def fake_generate(q, result):
+        calls.append(("generate", model_budget.current() is not None))
+        yield {"type": "stage", "stage": "answer"}
+        yield {"type": "delta", "section": "answer", "text": "P波"}
+
+    monkeypatch.setattr(questions, "answer", fake_answer)
+    monkeypatch.setattr(questions.lingshu, "generate", fake_generate)
+    q = Question(question="P波是什么？", generator="extract")
+
+    def run():
+        events = list(questions._events(q, None, None, None, {"source": "online"}))
+        return json.loads(json.dumps(events, ensure_ascii=False))
+
+    off = run()
+    assert calls == [("answer", False), ("generate", False)]
+    assert "model_budget" not in off[-1]["data"]["trace"]
+
+    calls.clear()
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    on = run()
+    assert calls == [("answer", True), ("generate", True)]
+    snap = on[-1]["data"]["trace"].pop("model_budget")
+    assert snap["counts"] == dict.fromkeys(model_budget.ACCOUNTS, 0)
+    assert on == off
+    assert model_budget.current() is None
+
+
+def test_stream_ledger_trace_is_content_free_and_usage_is_whitelisted(monkeypatch):
+    from app import observability
+
+    question = "SECRET-QUESTION-TEXT"
+    user = "SECRET-USER"
+    evidence = "SECRET-EVIDENCE-TEXT"
+    attachment = "SECRET-ATTACHMENT-TEXT"
+    credential = "SECRET-CREDENTIAL"
+    secrets = (question, user, evidence, attachment, credential)
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        yield httpx.Response(
+            200, content=_sse_body(), request=httpx.Request("POST", url)
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    ledger = Ledger(question=question, user=user)
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": question}],
+        "documents": [evidence],
+        "attachments": [attachment],
+        "api_key": credential,
+        "usage": {"prompt_tokens": credential, "unknown_extra": evidence},
+    }
+    with ledger_scope(ledger):
+        assert list(gateway.stream("lingshu", URL, lingshu._decode, json=body)) == [
+            "你",
+            "好",
+        ]
+        snap = ledger.snapshot()
+    serialized = json.dumps(snap, ensure_ascii=False)
+    result = {
+        "status": "answered",
+        "citations": [],
+        "trace": {
+            "decision": {"provider": "local"},
+            "lingshu": {},
+            "model_budget": snap,
+            "nodes": [],
+        },
+        "claims": [{"text": evidence, "citations": []}],
+    }
+    serialized_metrics = json.dumps(observability.metrics(result), ensure_ascii=False)
+    report = json.dumps(gateway.transport.report(), ensure_ascii=False)
+    for secret in secrets:
+        assert secret not in serialized
+        assert secret not in serialized_metrics
+        assert secret not in report
+    success = [event for event in snap["events"] if event["outcome"] == "success"]
+    assert success and success[0]["usage_unknown"] is False
+    assert success[0]["usage"] == {
+        "prompt_tokens": 3,
+        "completion_tokens": 2,
+        "total_tokens": 5,
+    }
+
+
+def test_closing_events_generator_cancels_the_stream_and_releases_transport(monkeypatch):
+    from app.api import questions
+
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    calls = []
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        calls.append(options)
+        yield httpx.Response(
+            200, content=_sse_body(), request=httpx.Request("POST", url)
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    holder = {}
+
+    def fake_answer(q, recall, observer=None):
+        holder["result"] = {
+            "status": "answered",
+            "answer": "ok",
+            "claims": [],
+            "citations": [],
+            "trace": {},
+        }
+        return holder["result"]
+
+    def fake_generate(q, result):
+        for token in gateway.stream(
+            "lingshu",
+            URL,
+            lingshu._decode,
+            json={
+                "model": "Lingshu-32B",
+                "stream": True,
+                "messages": [{"role": "user", "content": "raw question"}],
+            },
+        ):
+            yield {"type": "delta", "section": "answer", "text": token}
+
+    monkeypatch.setattr(questions, "answer", fake_answer)
+    monkeypatch.setattr(questions.lingshu, "generate", fake_generate)
+    generated = questions._events(
+        Question(question="P波是什么？", generator="extract"),
+        None,
+        None,
+        None,
+        {"source": "online"},
+    )
+    assert next(generated) == {"type": "stage", "stage": "retrieval"}
+    assert next(generated) == {"type": "delta", "section": "answer", "text": "你"}
+    assert gateway.transport.report()["providers"]["lingshu"]["active"] == 1
+    generated.close()
+    assert model_budget.current() is None
+    assert len(calls) == 1
+    snap = holder["result"]["trace"]["model_budget"]
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert [event["reason"] for event in snap["events"] if event["outcome"] == "failure"] == [
+        "cancelled"
+    ]
+    assert snap["reserved_attempts"] == 0
+    assert reconcile(snap) == snap["counts"]
+    stats = gateway.transport.report()["providers"]["lingshu"]
+    assert stats["active"] == 0 and stats["attempts"] == 1 and stats["failed"] == 1
