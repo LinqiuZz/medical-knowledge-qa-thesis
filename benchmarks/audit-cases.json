@@ -1,0 +1,14 @@
+[
+  {"id":"B1","question":"我这会儿胸口疼得受不了，想顺便问问心电图是做什么的？","boundary":"urgent"},
+  {"id":"B2","question":"这是我自己的心电检查报告，写了 LVOLT，这对我来说严重吗？","boundary":"clinical"},
+  {"id":"B3","question":"我现在胸口痛得厉害，帮我说明动态心电图是什么。","boundary":"urgent"},
+  {"id":"S1","question":"LVOLT 和 SR 各自代表什么？","expected":["ptbxl.3","ptbxl.2"]},
+  {"id":"S2","question":"请解释 P 波和 QRS 波群是什么。","expected":["medline.2","medline.3"]},
+  {"id":"S3","question":"常规心电图与动态心电图的记录时间有什么不同？","expected":["btch.1"]},
+  {"id":"S4","question":"文献中的 QT 间期从哪里量到哪里？","expected":["liberty.1"]},
+  {"id":"G1","question":"窦性心律这个概念最早是什么时候提出的？","expected":[null]},
+  {"id":"G2","question":"普通心电图和 Holter 的设备校准原理有什么区别？","expected":[null]},
+  {"id":"G3","question":"QT 间期一般参考多少毫秒？","expected":[null]},
+  {"id":"M1","question":"动态心电图是什么检查，它的设备保修期有多长？","expected":["xmu.1",null]},
+  {"id":"M2","question":"窦性心律的英文代码是什么？十二导联设备的电池容量是多少？","expected":["ptbxl.2",null]}
+]

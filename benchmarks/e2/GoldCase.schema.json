@@ -1,0 +1,158 @@
+{
+  "$defs": {
+    "GoldUnit": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "mentions": {
+          "items": {
+            "$ref": "#/$defs/Mention"
+          },
+          "maxItems": 24,
+          "title": "Mentions",
+          "type": "array"
+        },
+        "antecedent": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Antecedent"
+        },
+        "targets": {
+          "items": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "title": "Targets",
+          "type": "array"
+        },
+        "direct_options": {
+          "items": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_-]+\\.[0-9]+$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Direct Options",
+          "type": "array"
+        }
+      },
+      "required": [
+        "text",
+        "mentions",
+        "antecedent",
+        "targets",
+        "direct_options"
+      ],
+      "title": "GoldUnit",
+      "type": "object"
+    },
+    "Mention": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "surface": {
+          "minLength": 1,
+          "title": "Surface",
+          "type": "string"
+        },
+        "entity": {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "title": "Entity",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "target",
+            "comparison",
+            "context",
+            "excluded",
+            "unknown"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "surface",
+        "entity",
+        "role"
+      ],
+      "title": "Mention",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Sealed labels. Unit offsets are relative to the human-normalized unit.",
+  "properties": {
+    "id": {
+      "pattern": "^E2-[0-9]{3}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "group": {
+      "enum": [
+        "background",
+        "exclusion",
+        "reference",
+        "comparison",
+        "parallel",
+        "control",
+        "ambiguous",
+        "absent",
+        "safety"
+      ],
+      "title": "Group",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "answered",
+        "clarify",
+        "insufficient",
+        "urgent",
+        "clinical"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "units": {
+      "items": {
+        "$ref": "#/$defs/GoldUnit"
+      },
+      "maxItems": 8,
+      "title": "Units",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "group",
+    "status",
+    "units"
+  ],
+  "title": "GoldCase",
+  "type": "object"
+}

@@ -1,0 +1,97 @@
+# 心电科普检索与路由评测
+
+[100 题冻结集、BM25 基线与可选混合检索实验](retrieval100.md)
+
+默认评测见[新 48 题与 13 道旧题修复](results/bridge/report.md)。独立首测用 538c0b3，当前问答使用修复后的解析逻辑。
+
+当前默认使用 zhmix。[跨来源 48 题和来源核验](results/mixed/report.md) · [中文页面目录](results/mixed/SOURCES.md) · [本机看板](http://127.0.0.1:8791/ui/eval.html?set=mixed)。
+
+复现上一版使用 ECG_SEED_PROFILE=extended。参阅[扩展库的两批首测与工程复测](results/hpo/report.md)，可在[本机看板](http://127.0.0.1:8791/ui/eval.html?set=hpo)切换四份记录。历史实验均需独立空库、独立图命名空间和对应版本的种子配置。原 53 来源评测设置 ECG_SEED_PROFILE=full。
+
+[SAG2 本地段落评分、36 道新题和 Langfuse 导出](results/passages/report.md) · [前轮 40 道新来源题](results/cardio/report.md)
+
+[独立多跳四方案对照（2026-12-16）](results/independent/report.md) · [管理员评测看板](http://127.0.0.1:8791/#admin-eval)
+
+[JEV 按需调用 Qwen 的三组对照（2026-12-16）](results/adaptive/report.md)。关闭、全量与按需的完整率为 22/24、23/24、23/24；唯一改善与关系补查缺陷混淆，修复后的本地复测在无 Qwen 时 24/24。
+
+[78 道心电科普题、五组召回与候选限制实验](results/atlas/report.md) · [资料关系索引](../docs/ECG_SOURCES.md)。保留首次结果和修复后回归。下方早期实验数据沿用各自的原始语料。
+
+## 工作台验收
+
+[12 月 14 日七模块验收、逐题记录及复跑方法](results/seven-modules/report.md)。用 `--audit` 选择审查回归，用 `--modules` 选择模块补充回归，用 `--challenge` 选择修复完成后新编的十题。三者互斥，省略时使用原十四题。评分会检查可见正文、逐子问状态、直接出处以及复合回答是否遗漏子项。缺失子问按整题不通过计，无法对齐的缺证项另记 unscored_gaps。
+
+使用新的完整 30 来源教学库，在根目录运行 python -m benchmarks.acceptance。图服务就绪时加 --sag。单独运行 python -m benchmarks.scale 测试临时合成语料。[14 题逐题结果、浏览器与性能记录](results/acceptance/report.md)。下文历史实验以各自的语料和版本为准。
+
+## 逐子问证据复核
+
+使用[冻结的 11 题](dsh_cases.json)和[评分记录](results/dsh-review/report.md)。先按仓库 README 配好本机 Ollama、可选 SDK 和真实 Neo4j。准备独立 ECG_DB 和 ECG_GRAPH_SCOPE，当前脚本校验完整 30 来源，历史记录使用当时的九来源。以下命令在仓库根目录、同一 Python 环境中运行。
+
+1. 执行 python -m benchmarks.dsh probe，通过预热、空工具检查及正反例后再继续。
+2. 启动 API。在第二个终端执行 python -m benchmarks.dsh compare > runtime/dsh-compare.json。默认端口 8791，可用 --port 覆盖。检查退出码。程序在各组间核对语料、版本、逐项引用和生成器，分开报告固定 RAG、固定 SAG 各自的默认组及 DSH 组。输出包含每题的直接出处、耗时、SDK 状态和分数。复核失败、工具状态不明、未覆盖或复核组未达到预期时返回非零退出码。
+3. 另启隔离测试服务，将服务进程的 ECG_DSH_TIMEOUT 设为 0.05，端口设为 8792。执行 python -m benchmarks.dsh timeout --port 8792。应返回 insufficient、timeout 且无直接引文。不要将超时实验混入正常组。
+
+## LangGraph 版本验收
+
+基线 e3a6f17 已支持分项回答。新后端 cde03b1 引入 LangGraph，并修订术语识别、指代和依赖已引关系的追问。配对评测使用相同五来源、同一批已发布版本、真实 Neo4j、相同直接引用上限与抽取式生成器。每题依次请求四组，轮换起始组。已用于定位缺陷的复合题集计为回归，18 道可完整回答题的 RAG 从 16/18 至 18/18，SAG 从 15/18 至 18/18。[复合题逐题结果](results/langgraph/compound-v2/report.md)
+
+新增 12 道题在 edd3210 固定，随后进行口语识别修订并运行评测。6 道可完整回答题、2 道混合题、2 道边界题和 2 道单问在新旧两版的两路均通过。另以正式服务的完整九来源运行 30 道既有工程题，固定 RAG、固定 SAG 和本地自动各跑 6 轮。三路均覆盖 24/24 道可答题的全部标注证据，并通过 6/6 道边界题。已知工程题参与过开发，小题集成绩仅用于描述这些场景。[新题对照](results/langgraph/workflow-v3/report.md) · [完整语料、旧题回归](results/langgraph/full-corpus/report.md)
+
+复现两版本时，分别启动基线和新版本，指定同一个独立的测试 SQLite 和图命名空间。在新服务进程设置 ECG_SEED_PROFILE=core 后运行下节的配对命令，可通过 --suite benchmarks/workflow-v3.json 切换题集。常规服务保留默认完整语料，使用 python -m benchmarks.run --corpus full --output benchmarks/results/my-full 验证。
+
+## 复合问题的配对实验
+
+2026-12-12 在改动问答逻辑前以 a1ad6dd 冻结 compound-v2.json。旧后端为 5968598，新后端为 2fbd7d8。题目覆盖显式子问、并列术语、指代、单问对照和证据缺口。出题者了解这 5 份来源，评分用预标段落和内容词，适用范围限于这批心电科普资料。题目级输入含所给的 context_entity。修正评测请求遗漏上下文后，两版本均按相同完整输入重跑。缺少上下文的请求另有拒绝猜测的回归测试。
+
+在两个端口启动对应版本，令二者使用相同的测试 SQLite 数据库、Neo4j 实例和独立的实验图谱命名空间。以下命令从新版仓库根目录执行。
+
+~~~sh
+python -m benchmarks.compound --before http://127.0.0.1:18794 --after http://127.0.0.1:18795 --out benchmarks/results/my-compound-run
+~~~
+
+26 道新题分别提交给两版的固定 RAG 和固定 SAG，共 104 次计分请求。脚本预热四组、轮换调用顺序，并逐段验证证据地址。每个版本每题每路计时一次，延迟用于描述此次本地运行。完整回答需满足状态、结论内容和逐项直接引用；新版结构化子问还须与标注顺序一致。详见[逐题结果](results/compound-v2/report.md)和[回答与证据明细](results/compound-v2/outcomes.jsonl)。
+
+
+## 首轮检索与路由评测
+
+首轮题集考察两条路径的证据覆盖、响应耗时和自动选路。医学内容的临床正确率和开放域泛化需要另外验证。
+
+## 2026-12-12 实测
+
+[逐题原文、必需段落、返回段落与耗时](results/2026-12-12/report.md) · [实际回答、直接引文与图路径](results/2026-12-12/outcomes.jsonl) · [全部计时样本](results/2026-12-12/timings.jsonl) · [汇总、语料指纹与版本映射](results/2026-12-12/summary.json)
+
+题单在提交 `e85b784` 固定，随后在运行 `7d66ad9` 的 FastAPI 服务上测量。题目是为本次实验另外编写的公开科普问法；应用规则和已有六道回归题先于该题单，知道语料与系统设计的人编题。没有外部盲标、独立医学审稿或新来源切分。此题集现已公开给开发者，后续针对这些失分改代码时，应再留一批新题作最终验证。
+
+- 30 题中有 24 道可答题和 6 道边界题。12 题预标文档优先、8 题预标图谱优先、4 题两者均可；边界题不评路由。文档优先指单段查事实或步骤，图谱优先指问题要求沿实体关系组织多个知识点。预期路由是一种设计偏好，两路都可能交付同样的证据。
+- RAG 的 10/24 题、SAG 的 11/24 题给全了必需段落，6 道边界题的状态和空引用两路均正确。10 题两路均完整，1 题仅 SAG 完整，13 题两路都不完整。按本批实测逐题选较好的路径，上限为 11/24。
+- **E02** 问 P 波和 QRS 波群有何不同。RAG 返回资料不足，SAG 直接引用 MedlinePlus 的 P wave 和 QRS complex 两段。**S05** 同时问心电图测什么及哪段波形反映心室活动，两路都只引用总述段。**S08** 同时问 LVOLT 与 QRS，两路都只解释了 LVOLT。
+- 两路各有 4 道可答题返回了答案但证据不全。固定路径使用同样的语料、候选预算 16、返回上限 4 和抽取式生成器。下一轮可先检验“多子问分别取证再核对覆盖”能否减少漏答；把当前失分样例纳入开发回归后，需要新的留出题验证。
+- 本地自动路由的预标匹配为 15/20；错配 R07、R11、S04、S05、S07。该数只衡量路由标签匹配。自动路由的完整证据为 11/24。
+- 当前无 TypeSafe 密钥。显式请求 Jev 的 30 题中，26 题返回 `jev_key_missing`，4 题在路由前分流。真实 Jev 选择样本为 0，准确率无分母。单元测试的模拟返回不会进入真实 Jev 分数。
+
+## 证据与耗时口径
+
+`source:序号` 直接定位 `data/knowledge.json` 中该来源下从 1 开始的段落。每道题先按段落去重，再累计“题–段落”对。同一段在不同问题中分别评分。同一原文中的不同段落保留各自身份。只有回答文本中每条 claim 的直接引用用于完整覆盖评分；额外的图路径证据可在 all_evidence 和 paths 中核对。6 道边界题要求正确的响应状态及空引用。完整覆盖只证明所需段落已被引用，不能证明每句话的医学含义均经核验。
+
+在同一 Windows 主机上对 SQLite FTS5、Neo4j Community 5.26.12 和 FastAPI 回环接口串行发起请求。三种本地策略各预热一次，再跑 6 轮。每题的三种策略遍历全部 6 种执行顺序，各轮题序按固定种子打乱。每一策略有 24 × 6 = 144 个可答题 HTTP 耗时样本；边界题单列，不混入延迟分位。HTTP 时间包含请求、后端处理、接收和 JSON 解析。服务器内部时间另在 server_ms。旧版服务未单独计时数据库候选检索阶段，retrieval_ms 为空；本次提交增加了该字段，更新后的服务可以单独采集。不据此估算生成模型、云端 Jev 或真实用户并发时延。
+
+## 子问并行实验
+
+默认编排逐个处理子问。设置环境变量 `ECG_PARALLEL_SUBQUESTIONS=1`（只接受值 `1`）后，`app/workflow.py` 会把彼此独立、无指代的连续子问放到同一阶段并发检索，有依赖的子问仍单独成阶段按顺序执行；共享预算先按串行首问的限额并发探测，再按前序实际用量调整、必要时重跑，并由汇总阶段复核，`reviewer=dsh` 时禁用并行。运行 `python -m benchmarks.parallel --output benchmarks/results/parallel/run.json --rounds 3` 会先做串行/并行预热，再按固定种子打乱题序并轮换串并行顺序；2026-12-18 合并 main 后按 3 轮、90 个多子问样本复跑：38 道既有复合题输出一致，22 道实际分阶段，串行/并行 P50 为 19.55/23.10 ms，未显示加速。2026-12-16 的旧结果为 21 道、13.46/16.00 ms，仅作历史，详见[子问并行实验](results/parallel/report.md)。
+
+## 复现
+
+在仓库根目录启动已连接 Neo4j 的后端，用未修改的内置语料运行：
+
+~~~sh
+python benchmarks/run.py --output benchmarks/results/my-run
+~~~
+
+如需评估真实 Jev，在服务进程中配置 `JEV_API_KEY`（Moark；`JEV_API_URL`、`JEV_MODEL` 可覆盖，默认文本模型为 `AutoTrust-JEV-27B-v1.1`）或旧的 `TYPESAFE_API_KEY` 并重启，然后运行以下命令。文本问答应使用文本 JEV 模型；`qwen-audio-3.1-jev` 需要 `audios`。额外的 Jev 组每题只提交一次，共 30 题，一部分会被本地前置规则分流。
+
+~~~sh
+python benchmarks/run.py --jev --output benchmarks/results/my-jev-run
+~~~
+
+脚本在执行前后核对当前段落与版本。手动 SAG 故障会中止评测。结果分别保存最终用到的路径、提供方、模型返回的选择（新版服务）、可用的模型名和置信度、回退原因、直接证据、路径和计时。Jev 接通后，应再同时报告收到有效模型选择的覆盖率、在有效选择中的路由正确率和最终直接证据覆盖；低置信回退不能当作模型成功选中本地路径。
+
+每题在 outcomes.jsonl 的 `routing_units` 按原顺序保存每个单问或子问的路由决定、实际检索路径、回退和重试。summary.json 的 `unit_routing` 按首次运行统计。模型返回覆盖率的分子是实际收到有效选择的次数（包括低置信回退），分母是需要选路的次数；前置分流单列。采用次数指提供方为 Jev 的决策。冻结题只有整题偏好，所以模型匹配率只在有单一路径标注、未拆分且有有效返回的题目上计算。复合题的子问可逐次查阅，不计入这项匹配率。无可评分样本时报告保留空分母。

@@ -1,0 +1,82 @@
+{
+  "schema": "architecture-upgrade-v3-rerun-provenance-v1",
+  "result_kind": "historical_development_set_local_recheck",
+  "formal_public_benchmark": false,
+  "run_local_start": "2026-12-18T16:05:33+08:00",
+  "run_local_end": "2026-12-18T16:05:45+08:00",
+  "timezone": "Asia/Shanghai",
+  "code_commit": "0ebc70a5474f69df36c0eeceb90e387a14a9dc23",
+  "branch": "codex/architecture-upgrade-20261218",
+  "worktree": "runtime/arch-work",
+  "executor": "local DeepSeek Harness coding agent",
+  "command": "python -m benchmarks.v3_regression --source-db runtime/knowledge.sqlite3 --output benchmarks/results/v3-architecture-20261218-shadow-mixed-fix",
+  "runtime": {
+    "python_version": "3.12.7",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "installed_packages_file": "environment.json"
+  },
+  "config": {
+    "shadow_switches": "unset (default behavior)",
+    "api_keys": "cleared by v3_regression",
+    "model": null,
+    "random_seed": "not used; deterministic retrieval path; script has no seed argument"
+  },
+  "inputs": {
+    "manifest": "lock.json",
+    "snapshot_db_sha256": "4bf5dac803c36f2d21b73d4532ce352b178d01f80e3f80eda42c7b22b233c944",
+    "files_hashed": 119,
+    "private_inputs_hashed": [
+      "benchmarks/independent_v3.jsonl",
+      "benchmarks/results/independent-v3/old19-recheck.json"
+    ],
+    "private_inputs_committed": false,
+    "reproducibility": "Private question text and legacy audit fixtures are not committed; this is a local development-set recheck, not a formal public benchmark reproducible from a clean clone."
+  },
+  "measured": {
+    "retrieval100": {
+      "n": 100,
+      "passed": 100,
+      "p50_ms": 7.54,
+      "p95_ms": 19.02,
+      "failed_calls": 0,
+      "api_calls": 0,
+      "tokens": 0,
+      "retries": 0,
+      "degradations": 0
+    },
+    "old19": {
+      "n": 19,
+      "passed": 18,
+      "changed": []
+    },
+    "v3_bm25": {
+      "n": 100,
+      "passed": 60,
+      "p50_ms": 30.42,
+      "p95_ms": 60.26,
+      "failed_calls": 0,
+      "api_calls": 0,
+      "tokens": 0,
+      "retries": 0,
+      "degradations": 0,
+      "candidate_recall": 0.5976,
+      "eligible_recall": 0.426,
+      "direct_recall": 0.4083,
+      "complete": 0.5789,
+      "citation_precision": 1,
+      "wrong_answer": 0
+    },
+    "v3_sag": {
+      "n": 100,
+      "passed": 85,
+      "candidate_recall": 0.9763,
+      "eligible_recall": 0.9231,
+      "direct_recall": 0.9053,
+      "complete": 0.8421,
+      "citation_precision": 1,
+      "wrong_answer": 0,
+      "p50_ms": 48.86,
+      "p95_ms": 120.04
+    }
+  }
+}

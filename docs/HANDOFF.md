@@ -1,0 +1,149 @@
+# 毕业设计交接
+
+仓库已公开，克隆与只读浏览无需授权凭据；贡献与仓库治理见 [参与贡献](../CONTRIBUTING.md) 与 [仓库管理规范](REPOSITORY_MANAGEMENT.md)。
+
+## 2026-12-18　架构升级工单与派发
+
+2026-12-18 经 GitHub API 回读：9 张架构升级工单原均为 open，沿用 PR #5 的 Summary → Results → Tests 三节，共 29 条验收复选框；正文含脱敏摘要、依赖边界与验收条件。R2 基线已通过 #6 的 PR #22 合入 `main`，其余票的后续状态见[架构升级交付记录](ARCHITECTURE-UPGRADE-PROGRESS-20261218.md)。下表“依赖”取自各票的“依赖与边界”，波次是按依赖归并的派发建议（同波可并行），不是 issue 原文。
+
+| 工单 | 优先级 | 文本声明的依赖 | 派发波次 |
+|---|---|---|---|
+| [#6 整理可复现的 R2 基线，固定安全分流和离线回归](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/6) | P0 | 无（首票） | 第 1 波 |
+| [#7 统一问题理解与检索目标，保留主语、排除项和指代来源](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/7) | P0 | #6 | 第 2 波 |
+| [#8 拆分候选召回与证据资格，校验主语、属性和限定条件](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/8) | P0 | #6；可与 #7 并行 | 第 2 波 |
+| [#9 统一模型调用预算、去重与脱敏追踪](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/9) | P0 | #6 | 第 2 波 |
+| [#10 离线校准 JEV 角色、澄清和回指置信度](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/10) | P1 | #7、#9 | 第 3 波 |
+| [#11 把 JEV 证据复核下放到子问，校验直接引用与支撑路径](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/11) | P1 | #7、#8、#9 | 第 3 波 |
+| [#12 独立优化 RAG、图谱与 SAG2 的多跳候选召回](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/12) | P1 | #6、#7 | 第 3 波 |
+| [#13 扩充中文专业证据，统一来源版本、图谱关系与索引发布](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/13) | P1 | #6（版本与脱敏约定）；可与算法工作并行 | 第 2 波 |
+| [#14 建立独立留出评测和四组消融验收，给出上线建议](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/14) | P2 | #6 基线与安全门禁、#7 问题计划、#8 资格判定、#9 用量追踪；汇总 #10–#13 | 第 4 波 |
+
+派发：第 1 波先 #6；第 2 波并行 #7、#8、#9、#13；#10 等 #7 与 #9，#11 等 #7、#8、#9，#12 等 #6、#7，三者列入第 3 波；#14 可先写评测协议，等 #6–#9 的交付和 #10–#13 汇总齐后再正式评测。每票验收以工单 Tests 的复选项为准。
+
+并行门禁（建议）：#6 出口先冻结评分口径、评分器版本和子问目标接口（#8 与 #7 并行依赖它）；#10 的校准集与 #14 的留出集不得重叠；#14 的协议、分层和独立复核在 #6–#9 期间先固定。
+
+### 2026-12-18　九票实现进度
+
+九票已交付接口、shadow 或独立工具的增量（默认策略未切换）；#6 已合入，其余票未宣称验收通过。逐票模块、回退开关、未验证项见 [架构升级交付记录](ARCHITECTURE-UPGRADE-PROGRESS-20261218.md)；R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)；本轮实测记录见 [架构升级测试记录](ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md)。Round 6 后：无临时输入全量 911 passed / 25 skipped（89.58s）；恢复 4 份临时本机输入（v3 题集、manifest、old19-recheck、归档 DB；跑后已删）后默认 913 passed / 23 skipped（108.08s），`HEARTQA_MODEL_LEDGER=1` 同条件 913 passed / 23 skipped（108.56s）；架构升级测试文件 384 条。Round 4 #12 修了 Trial 召回账本顺序与 app→benchmark 反向依赖，Round 5 #12 补了 fusion 输入/贡献 ids/overlap 与实际返回顺序，Round 6 #12 用本地 SnapshotGraph 补齐可复算的四臂（graph 标 `local_snapshot` / `live_neo4j=false`，不是真实 Neo4j 验证，默认 auto 缺 Neo4j 仍 unverified）。见 [Round 6 四臂报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph/report.md)、[Round 5 v3 复测](../benchmarks/results/v3-architecture-20261218-fusion-provenance/report.md) 和 [Round 4 v3 复测](../benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md)。
+
+更新：PR #23 已由维护者 squash-merge 为 `e74361d`；Round 6 后续是从 main 出发的 [Draft PR #24](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/24)。Round 7 #9（`50d4619`）在 [test_model_budget.py](../tests/test_model_budget.py) 新增 4 条流式异常账本回归（30→34）：402 stop/显式 resume、429 Retry-After 冷却、ConnectTimeout 重试安全、ReadTimeout 按 no_receipt 停止。无临时输入全量默认与 `HEARTQA_MODEL_LEDGER=1` 均 **915 passed, 25 skipped**（100.78s / 98.31s）；14 个架构升级测试文件收集 **388** 条。仍未覆盖全部 provider/index/逐 token deadline，#9 保持 open。
+更新：Round 8 的 #29/#30 独立复核阻塞项修复在 `8a0a2f2`。`multihop_runner.py` 只把明确的 `app.graph.GraphUnavailable` 当作 unverified，非零 API 调用、候选超限、评分异常按臂一致传播且 CLI 非零退出、不写成功回执（#29）；`elapsed_ms` 只从秒换算一次，`benchmarks.retrieval.score(..., elapsed_ms)` 按 ms 舍入（#30）。仅旧 Round 6 snapshot-graph 报告的时延列失效（100 个逐题 ms + 16 个 P50/P95/clean 汇总，不能乘 1000），非时延逐题字段不变（116 个差异全为时延；strip ms 后规范 SHA 一致）。新增 22 条公开合成回归，`test_multihop_ablation.py` 68 条，14 个架构测试文件 **410** 条；无临时输入全量 **937 passed, 25 skipped**（98.46s），带 4 份临时输入默认/ledger 均 **939 passed, 23 skipped**（102.01s / 102.28s），已删临时输入。见 [Round 8 更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md)、[对账](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/reconciliation.json) 与 [故障注入 before/after](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/fault-injection-after-review.json)。#12/#14/#29/#30 仍保持 open，待维护者验收。
+更新：Round 9（code `511fd04`）补了 #14 的可复算公开合成验收报告：[report.md](../benchmarks/results/architecture-ablation-public-20261218/report.md)。公开合成 12 题 development：四臂 strict_ok 7/10/9/12；B−A 新增4/退步1、精确 McNemar p=0.375；网关 attempts=23/completed=23、actual_cost=null；本机描述性 P50/P95 见报告。刷新了此前过时的 #6–#13 delivery summary 并为夹具加新鲜度断言；29 条 #14 测试通过，无临时输入全量 **937 passed, 25 skipped**（94.89s）。仍不是独立留出/无真实调用，#14 保持 open。
+
+## 2026-12-16　检索优化起点
+
+先看 [37 条证据损失诊断](../benchmarks/results/retrieval100/diagnosis/report.md) 和 [逐题变化](../benchmarks/results/retrieval100/diagnosis/paired.csv)。报告里的“合并版”指固定提交 `3b1486b`，“本地工作区”指本次一并提交的新版实现。两者均使用同一套 9 来源、13 段资料的冻结 BM25 实验。合并版通过 58/100，新版通过 49/100。该对照没有测量线上全库、JEV 或重排效果。
+
+在装好 `requirements.txt` 和 pytest 的 Python 3.12 环境中，于仓库根目录执行以下命令。无需云端密钥、Neo4j 或正式数据库。
+
+```sh
+python -m pytest -q tests/test_retrieval100.py
+python -m benchmarks.retrieval
+python -m benchmarks.diagnose_retrieval100
+```
+
+第三条命令需要 Git 历史包含 `3b1486b`，浅克隆可先执行 `git fetch --unshallow origin`。输出在 `runtime/retrieval100-diagnosis/`。保留冻结题集和历史报告，另存修复后的结果。配置示例见 [config.example.ps1](../config.example.ps1)，实际凭据只保存在本机。
+
+先复现 11 道回退题，区分目标、背景、排除实体以及跨子问指代。再检查 20 次非别名词项过滤，保留真实歧义澄清和证据不足保护。对比时同时报告完整率、错误引用和拒答变化。
+
+## 早期实验记录
+
+2026-12-16 按需重排与关系补查修复。先读[JEV 按需调用 Qwen 的三组对照](../benchmarks/results/adaptive/report.md)和[代码审查](REVIEW-MULTI-20261216.md)。24 道新冻结多跳题上，关闭、全量、按需重排的完整率为 22/24、23/24、23/24；按需组只让 Qwen 有效执行 3 次，但每题多一次 JEV 判断，总 HTTP 为 57 次，高于全量的 52 次。唯一改善 J23 与含上位表型路径的普通关系补查缺陷混淆；修复该缺陷后的本地复测（`decision=local`、`rerank=false`）为 24/24，且 JEV 重排判断与 Qwen 调用均为 0。正式 `run.json` 保持修复前结果，未覆盖也未重跑付费三组。当前省略 `rerank` 时仍按需走 JEV，本轮没有改这个默认；建议在修复后的正式复跑前不要把它当作默认依据。当前全量 `pytest` 为 320 通过、0 跳过（真实 Neo4j 测试空间，ONNX 单独加载，未导出云端密钥）。本轮未推送 GitHub，未审查远端 PR。
+
+2026-12-16 Langfuse 节点追踪、独立多跳与管理员评测看板。真实 Langfuse 4.99.0 已接入，`heartqa.qa` 根记录下确认各 LangGraph 节点子 span 与真实父子关系，根和子 span 不写问题、回答、附件或引用正文。新增 36 道新编多跳题（24 两跳、12 三跳）的两轮四方案对照：BM25 4/36、向量 4/36、SAG 3/36、RAG + 图谱 24/36；严格口径与两处同义终点证据的差异见[独立多跳报告](../benchmarks/results/independent/report.md)。管理员 `/#admin-eval` 看板汇总在线节点、独立评测、Langfuse 离线评分与历史，可导出 JSON/CSV；看板只读技术元数据，不读用户正文。正式运行库当前没有账号，使用看板前按[运行手册](../START_HERE.md)创建管理员。该阶段全量 `pytest` 为 238 通过、22 跳过。详细验收与截图见[整机验收记录](../benchmarks/results/acceptance/report.md)。本轮未推送 GitHub，题目未经独立医学审稿或外部盲测。
+
+2026-12-15 跨来源检索与独立复测。先读[本轮报告](../benchmarks/results/bridge/report.md)。27ed3f9 解决旧 13 题，59c777a 冻结新题，8f8695b 修复评分器对 B 前缀的误判，538c0b3 保存独立首测。7f4b6a1 修复问法并加入同题回归。主实验组合 8 段两种评分均为 43/48，后续同题 48/48。保留冻结报告和原评分模型。下一轮可用未参与编题的自然问题、存在多目标或缺边的负例及跨文档同义问法检验泛化。
+
+2026-12-15 中文医学资料与混合多跳。先读[最新报告](../benchmarks/results/mixed/report.md)、[来源目录](../benchmarks/results/mixed/SOURCES.md)和[运行手册](../START_HERE.md)。本地分支 fix/audit-12d0043 的 c895e04 冻结资料、题集和评分标准。142abd3 兼容检索计时为空的未解析题。7078e3c 加入报告、看板与 Langfuse 离线导出。日常库默认 zhmix，历史 HPO 实验用独立 extended 库。不要混用图命名空间。
+
+组合 8 段时规则 27/48、模型 28/48，开启终点补查后均为 35/48。本轮已补齐 13 题。已有 48 题从此用于回归，迭代后换题验证。保留本机密钥、模型和数据库，不随源码分发。
+
+GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/1) 的仓库说明与 CI。再移植 [#2](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/2) 的留出题，给安全边界和证据不足题单设失败条件。[#3](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/3) 应适配 Services.recall，并测四段引用预算下一个子问需三段、另一个需一段的情形。后两个 PR 的关键文件补丁能在基线应用，在本地新版无法直接应用。未改动远端。
+
+2026-12-15 历史扩展库。交接请先读[来源、实测与复跑](../benchmarks/results/hpo/report.md)和[演示手册](../START_HERE.md)。bae0cd7 固定扩展语料与第一批 60 题，e9685da 固定第二批 52 题和四组评测。组合 8 段时两种重排首测分别打平在 50/60 和 39/52。开发中增加终点补查，修复附加定义请求被误切分。看板区分两批首测与同题复测。HPO 外部定义是英文，中文名来自官方标签表，尚待专业审核。后续跨来源实验见上文。真实 Langfuse 项目、Jev、LoRA 和 12 月 14 日版说明书本轮未更新。
+
+2026-12-15 段落评分升级。基于 b62c713，532e4e7 冻结 36 道新题、模型和首测，0e2c73d 增加同阶段规则重排对照。组合检索 8 段时原规则 26/36，模型重排与规则重排均为 34/36。默认评分保持原规则。终点缺失后续处理见本页开头。新增[检索评测看板](http://127.0.0.1:8791/ui/eval.html?set=passages)和[完整复跑方法](../benchmarks/results/passages/report.md)。Langfuse 已通过 SDK 回环核验，真实自托管 v4 仍待接入。此次只更新项目与评测资料，未改 12 月 14 日版说明书。
+
+题目固定为《基于本地知识图谱与检索增强的医疗常识问答系统设计与实现》。心电科普是首批领域和答辩演示场景。
+
+2026-12-15 知识库与选路升级。由 a568dc7 继续开发，初测前固定 eb90ac4。新增 23 份公开资料，本地模型用旧库独立训练，40 道新题的必需段落均来自新增资料。默认使用规则，实验入口为“本地模型选路 · 实验”。首次回答完整率 30/32，回归 32/32。两组边界均为 8/8。测试使用实际 Neo4j 和 HTTP。Jev 没有可用密钥，未发送外部请求，LoRA 追加训练仍暂停。Word 和 PDF 仍为 12 月 14 日稿。未推送 GitHub。
+
+[新增来源索引](CARDIO_SOURCES.md) · [选路训练与首测复现](../benchmarks/results/cardio/report.md) · [逐题对照](../benchmarks/results/cardio/cases.md)
+
+2026-12-15 架构升级。在 8ccd4f8 上拆开术语识别、问题规划、请求内候选复用、出处核对。网页默认按需查图，可手动指定组合模式。新增带版本核对的多层知识图谱页面，支持从答案定位引用路径。[设计及边界](ARCHITECTURE.md) · [升级前后实测](../benchmarks/results/architecture/report.md)。没有改动论文题目、七模块范围、种子资料和模型权重。Word、PDF 仍是 12 月 14 日验收稿。
+
+2026-12-15 资料扩充。在本地 2b2fbc1 上扩充教学资料，新增 hybrid、fusion、sag2 与三路对照。见[证据索引](ECG_SOURCES.md)、[五组配对实测](../benchmarks/results/atlas/report.md)、[旧库升级](../START_HERE.md)。说明书 Word/PDF 仍为上轮七模块验收稿。本轮未向 GitHub 推送。
+
+2026-12-14 记录。本地验收版本基于 GitHub main 的 `12d0043`，本次交付的准确提交见压缩包旁的校验记录。远端是否包含本地改动需另行确认。[七模块验收](../benchmarks/results/seven-modules/report.md) · [逐题证据](../benchmarks/results/seven-modules/30-cases.md) · [GitHub 公开仓库](https://github.com/LinqiuZz/medical-knowledge-qa-thesis)
+
+## 当前交付
+
+| 模块 | 可直接使用的功能 | 交接状态 |
+|---|---|---|
+| 心电分析 | 3 条公开 PTB-XL 波形、12 导联公开教学波形分析 API、CPU ONNX 推理、候选标签跳 Wiki | 已训练 1D CNN 与 1D ResNet，当前任务覆盖 NORM、SR、LVOLT 三个标签。浏览器支持切换导联、导出示例、导入已去标识的公开教学 JSON 及追问 |
+| Wiki、图谱、资料 | 术语与别名、关联条目、有出处的关系、原文段落与版本、管理员审核发布及下架 | 默认扩展语料 2,067 条来源记录、2,140 个段落、2,371 个实体、2,407 条关系，带审计记录。教学资料待临床专业复核 |
+| 问答与对照 | FastAPI + LangGraph，先分流、再拆题，逐项检索与引用核验，自动模式在条件满足时尝试另一路，汇总部分回答 | 新增融合与本地扩展对照。Jev 接口已实现并已跑通真实服务调用，选路准确率待测 |
+| 本地问答模型 | 默认 extract，可选 Ollama 或仓库已有的中文 LoRA 适配器 | 基座需本地准备。LoRA 追加训练暂缓 |
+| DSH | 已接入可选的 reviewer=dsh，逐子问复核，限定本机与空工具 | 官方 SDK 已在真实 HTTP 与 Bolt 环境通过本机 Ollama 完成调用。模型会误拒部分有依据的子问，默认使用规则校验 |
+| 毕设材料 | [说明书 Word](thesis.docx)、[PDF](thesis.pdf)、[运行手册](../START_HERE.md)、[整机验收](../benchmarks/results/acceptance/report.md) | 当前项目源码即电子附录。旧三来源说明书及小样例压缩包为历史资料 |
+
+## 2026 年 12 月 14 日七模块交付
+
+七个功能模块共用知识问答、术语图谱、心电样例、资料维护四个页面。新增结构化表单、下架资料历史、按类别过滤和关系节点跳转、双路同题统计、精确版本与引文回读、波形导入校验。已更新说明书第 3 章用例、第 5 章截图、第 6 章验收和附录 C 字段字典。未提供的封面个人信息留空。未重新训练 LoRA，Jev 缺密钥继续暂缓。
+
+## 启动与复测
+
+1. 按 [README](../README.md) 用 Python 3.12 创建环境，安装 requirements.txt，运行 start.ps1。本机默认 API 端口 8791。没有外部服务时也可以走固定 RAG、Wiki、样例与 ONNX 推理。
+2. 需要固定 SAG、融合、组合或同题对照时，先启动 Neo4j 并设置 NEO4J_URI、NEO4J_DATABASE、NEO4J_USER 和 NEO4J_PASSWORD。本机此前使用 Neo4j Community 5.26.12，Bolt 端口 17687，换机器按实际配置填写。保证 ECG_GRAPH_SCOPE 与本次资料库对应。密钥从本机私有配置获取。
+3. 用 Swagger 检查 /health 的 rag、neo4j、workflow 与 published_sources。固定 SAG 或 /api/qa/compare 要求 neo4j 为 ready。未配置或连不上时手动 SAG 返回 503。
+4. 调用 GET /api/samples/ptbxl-00009，查看 inference.candidates 并沿 wiki_url 打开标签页。需要验证导入接口时，仅将已去标识的公开教学样例的 wave 对象提交 POST /api/ecg/analyze。POST /api/qa/compare 提交下面的复合问题，逐个核对两路 subanswers 和各自直接引用，并打开 GET /api/evidence/{id}。
+5. 在测试环境运行 python -m pytest -q。安装 pytest 和 onnx 后，基础测试可离线运行。要执行真实图数据库集成测试，在测试进程另设 ECG_TEST_BOLT 为实际 Bolt URI，并提供用户和密码。对照评测命令、固定题集和评分规则见 [检索评测](../benchmarks/README.md)。
+
+~~~json
+{
+  "question": "这个标签的中文含义是什么？心电图记录的是什么信号？",
+  "context_entity": "SR",
+  "generator": "extract"
+}
+~~~
+
+可用 `./start.ps1 -Python ./.venv/Scripts/python.exe` 指定项目环境。临时实验用独立 ECG_DB 与 ECG_GRAPH_SCOPE。历史五来源实验应在空库中设置 ECG_SEED_PROFILE=core。图谱密码、个人数据、运行数据库和模型基座不进入交付包。
+
+## 验收证据和口径
+
+- 历史记录中，受限环境曾有 78 项通过、1 项 Bolt 测试跳过。12 月 13 日的版本随后在真实 Bolt 环境通过 80 项。12 月 14 日七模块验收为 141 项工程测试、9 项浏览器测试通过。
+
+- 最早的复合题实验中，18 道可完整回答题由两路各 0/18 提升到 RAG 16/18、SAG 15/18。在五来源条件下，LangGraph 后续版本的同一批回归题两路均达到 18/18。在另一组预先固定的 12 道题上，新旧两版的两路均通过，完整题各 6/6，混合题各 2/2，分流各 2/2，单问各 2/2。[最初配对结果](../benchmarks/results/compound-v2/report.md) · [LangGraph 复合回归](../benchmarks/results/langgraph/compound-v2/report.md) · [12 道题配对](../benchmarks/results/langgraph/workflow-v3/report.md)
+- 完整语料的既有 30 道工程题中，固定 RAG、固定 SAG、本地自动三组覆盖 24/24 道可答题的全部标注段落，边界题均为 6/6。回环 HTTP P50 / P95 依次为 6.09 / 11.68 ms、8.46 / 17.20 ms、8.07 / 15.51 ms。三组都用 extract。这批题参与过开发，成绩用于工程回归。[逐题证据与耗时](../benchmarks/results/langgraph/full-corpus/report.md)
+- 首轮受限语料上，本地决策匹配 15/20 道预标单路偏好题。实际 Jev 返回有效选择的样本为 0。有 JEV_API_KEY（Moark，可用 JEV_API_URL 和 JEV_MODEL 覆盖）或 TYPESAFE_API_KEY 时，在服务进程加载密钥，再跑 python -m benchmarks.run --jev --output benchmarks/results/my-jev-run。分别报告有效选择覆盖率、路由匹配率、实际使用路径、完整证据与时延，计入回退原因。[首轮逐题记录](../benchmarks/results/2026-12-12/report.md)
+- 心电模型使用 PTB-XL 官方患者折 1–8 训练，9 验证，10 测试。CNN 的测试宏平均 AP / AUROC / F1 为 0.692 / 0.917 / 0.648，ResNet 为 0.660 / 0.917 / 0.652。CNN 的 LVOLT 测试仅 18 个正例，AP 0.225，F1 0.192。答辩中按三个标签和留出测试折陈述结果。[模型训练与指标](../training/README.md)
+
+## E 盘 MVP、SAG 和 RAGFlow 的参考结论
+
+| 参考对象 | 已核对的做法 | 与毕设实现的关系 |
+|---|---|---|
+| E:\MVP，核对本地 e2a151e9 | 子问并行检索，结果携带子问标签，构造上下文时继续保留该标签 | 本项目已实现逐子问证据归属，并以 `ECG_PARALLEL_SUBQUESTIONS=1` 对独立子问分阶段并发；依赖和指代保持顺序，共享预算按串行语义收口。2026-12-18 合并 main 后 3 轮复跑 38/38 一致、22 道分阶段，P50 串行 19.55 ms、并行 23.10 ms（并行未加速）；真实 Neo4j/Ollama 并发待测。[并行实验](../benchmarks/results/parallel/report.md) |
+| SAG 与 SAG2 | SAG 以事件和实体索引组织检索，通过动态 SQL 连接证据。SAG2 另有 FTS5/BM25 候选和 JEV 参与证据选择、扩展的公开对照 | 本项目 API 的 sag 是 Neo4j 实体与有界关系检索。当前 Jev 接口选择 RAG 或 SAG。论文按项目实际算法表述，若需对照 SAG2，再固定语料、候选预算与生成器实现新组 |
+| RAGFlow | 从文档解析、分块、关键词和向量混合检索到重排的完整流水线 | 本项目已有发布段落、BM25、图谱与版本引用。通用文档解析、向量混合和重排属于后续评测扩展 |
+
+资料入口见 [SAG 官方仓库](https://github.com/Zleap-AI/SAG)、[SAG2 论文](https://arxiv.org/abs/2610.22588)、[SAG2 官方评测仓库](https://github.com/Zleap-AI/SAG-Benchmark)和 [RAGFlow 官方仓库](https://github.com/infiniflow/ragflow)。
+
+## DSH 接入与待验收项
+
+在独立 HTTP 与 Bolt 环境复测了官方 DeepSeek Harness SDK 0.2.3a3 与本机 Ollama 的 qwen3.5:4b。完成的调用记录包含 HTTP 200、completed 与空工具列表。预热后再测试，以免把模型加载延迟计入常规推理。[官方 Python SDK 指南](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/python-sdk.md) · [DSH 实测](../benchmarks/results/dsh-review/report.md)
+
+12 月 13 日修复了 SDK 临时目录提示进入模型输入的问题。真实双路各 11/11，共 24 次复核完整返回，50 ms 预算的超时用例返回证据不足和空引用。关闭复核也通过相同 11 题，答辩默认使用规则校验。接入 Jev 逐子问记录后，当日全套测试通过 80 项，含真实 Bolt。[逐项复核记录](../benchmarks/results/dsh-review/sdk-2026-12-13.json)
+
+- 按 README 安装 requirements-dsh.txt，先运行 python -m benchmarks.dsh probe。通过后在正式 HTTP 服务运行[冻结题对照和超时验收](../benchmarks/README.md)。切勿把同权重直推成绩记为 SDK 成绩。
+- app/workflow.py 为每次工作流创建复核服务。app/review.py 管理共享时限、提示词和严格编号校验。app/dsh.py 管理一次 SDK 会话和本机消息转发。app/qa.py 保留证据覆盖、生成及版本校验。关闭复核时不需要 SDK。
+- 下一步用独立标注的留出题评估复核增益和误拒。当时 TypeSafe 未配置、真实 Jev 有效样本为 0；现在可用 Moark JEV_API_KEY 重跑评测。LoRA 追加训练暂缓。
+
+## Jev 复验
+
+2026-12-13 使用真实 Uvicorn 与独立 Neo4j 重放 30 道既有题，分固定 RAG、固定 SAG、本地自动、请求 Jev 四组。请求 Jev 的一组中，26 题触发共 35 次选路，全部因缺少密钥而回退本地。另 4 题在路由前结束。四组完整覆盖均为 24/24 题、34/34 段，边界用例均为 6/6。真实模型选择样本为 0。
+
+评测现在保留单问和各子问的模型选择、实际选路、回退原因与重试。准确率使用有单一路径标注的未拆分题和有效模型返回。复合题的子问路由需要独立标注。复跑采用 python -m benchmarks.run --corpus full --rounds 6 --jev --output runtime/jev-routing-my-run。[评测口径](../benchmarks/README.md)
+
+## 可复制的接力 Prompt
+
+> 继续《基于本地知识图谱与检索增强的医疗常识问答系统设计与实现》。先核对 main、本地工作区及 docs/HANDOFF.md。复跑实际 Bolt 集成和浏览器主流程。预热 Ollama，用 python -m benchmarks.dsh probe、compare、timeout 复验可选 DSH，保留逐子问误拒、工具列表和耗时。用新的留出题衡量复核表现。有 JEV_API_KEY（Moark，或旧 TYPESAFE_API_KEY）时单独运行 Jev 评测，引用有标注且真实返回的选路样本。拉取远端后正常推送，私有配置和运行数据留在本机。LoRA 追加训练暂缓。

@@ -1,0 +1,190 @@
+{
+  "schema": "architecture-upgrade-v3-four-arm-latency-reconciliation-v1",
+  "created_local": "2026-12-18T18:04:00+08:00",
+  "old_artifact": "../v3-architecture-20261218-snapshot-graph/v3-four-arm.json",
+  "old_sha256": "710753752f075bc583fae5080eb554650c9eef45d08a0580cc935f1af51ae8e9",
+  "new_artifact": "v3-four-arm.json",
+  "new_sha256": "441c450c1e5081c180d826f0897db6a905a339b69463cd299be1ca1cb084c882",
+  "compared_records": 100,
+  "non_timing_differences": 0,
+  "timing_fields_changed": 116,
+  "timing_field_breakdown": {
+    "record_ms": 100,
+    "arm_p50_p95_ms": 8,
+    "arm_clean_p50_p95_ms": 8
+  },
+  "non_timing_canonicalization": "remove every key named ms or ending in _ms, then recursively sort object keys",
+  "non_timing_canonical_sha256": "0b3da3035238ea3841f4120607fca46b81fb22d5f2c459f223a0c9a359d241ec",
+  "old_seconds_cannot_be_rescaled": true,
+  "note": "Old values were already rounded to 2 decimal places as seconds; multiply-by-1000 would not recover measured values. Compare the new same-input rerun instead.",
+  "arms": {
+    "bm25": {
+      "old": {
+        "p50_ms": 0.03,
+        "p95_ms": 0.04,
+        "clean_p50_ms": 0.03,
+        "clean_p95_ms": 0.04
+      },
+      "new": {
+        "p50_ms": 36.46,
+        "p95_ms": 42.77,
+        "clean_p50_ms": 36.46,
+        "clean_p95_ms": 42.77
+      },
+      "unchanged": {
+        "n": 25,
+        "candidate_hits": 20,
+        "candidate_total": 84,
+        "candidate_recall": 0.2381,
+        "path_complete": 0,
+        "path_complete_rows": 0,
+        "strict_pass": 0,
+        "strict_pass_rows": 0,
+        "degradations": 0,
+        "upstream_target_errors": 0,
+        "clean_n": 25,
+        "hop_coverage": [
+          0.6,
+          0.04,
+          0
+        ],
+        "hop_coverage_n": [
+          25,
+          25,
+          10
+        ],
+        "gaps": {
+          "hop_2": 14,
+          "hop_1": 10,
+          "terminal": 1
+        }
+      },
+      "non_timing_equal": true
+    },
+    "graph": {
+      "old": {
+        "p50_ms": 0.03,
+        "p95_ms": 0.03,
+        "clean_p50_ms": 0.03,
+        "clean_p95_ms": 0.03
+      },
+      "new": {
+        "p50_ms": 38.41,
+        "p95_ms": 44.27,
+        "clean_p50_ms": 38.41,
+        "clean_p95_ms": 44.27
+      },
+      "unchanged": {
+        "n": 25,
+        "candidate_hits": 26,
+        "candidate_total": 84,
+        "candidate_recall": 0.3095,
+        "path_complete": 0,
+        "path_complete_rows": 0,
+        "strict_pass": 0,
+        "strict_pass_rows": 0,
+        "degradations": 0,
+        "upstream_target_errors": 0,
+        "clean_n": 25,
+        "hop_coverage": [
+          1,
+          0.04,
+          0
+        ],
+        "hop_coverage_n": [
+          25,
+          25,
+          10
+        ],
+        "gaps": {
+          "hop_2": 24,
+          "terminal": 1
+        }
+      },
+      "non_timing_equal": true
+    },
+    "sag2": {
+      "old": {
+        "p50_ms": 0.05,
+        "p95_ms": 0.12,
+        "clean_p50_ms": 0.05,
+        "clean_p95_ms": 0.12
+      },
+      "new": {
+        "p50_ms": 54.72,
+        "p95_ms": 120.06,
+        "clean_p50_ms": 54.72,
+        "clean_p95_ms": 120.06
+      },
+      "unchanged": {
+        "n": 25,
+        "candidate_hits": 24,
+        "candidate_total": 84,
+        "candidate_recall": 0.2857,
+        "path_complete": 0.04,
+        "path_complete_rows": 1,
+        "strict_pass": 0.04,
+        "strict_pass_rows": 1,
+        "degradations": 0,
+        "upstream_target_errors": 0,
+        "clean_n": 25,
+        "hop_coverage": [
+          0.6,
+          0.12,
+          0
+        ],
+        "hop_coverage_n": [
+          25,
+          25,
+          10
+        ],
+        "gaps": {
+          "hop_2": 12,
+          "hop_1": 10,
+          "terminal": 1,
+          "hop_3": 1
+        }
+      },
+      "non_timing_equal": true
+    },
+    "sag2_lookup": {
+      "old": {
+        "p50_ms": 0.05,
+        "p95_ms": 0.11,
+        "clean_p50_ms": 0.05,
+        "clean_p95_ms": 0.11
+      },
+      "new": {
+        "p50_ms": 60.96,
+        "p95_ms": 141.02,
+        "clean_p50_ms": 60.96,
+        "clean_p95_ms": 141.02
+      },
+      "unchanged": {
+        "n": 25,
+        "candidate_hits": 84,
+        "candidate_total": 84,
+        "candidate_recall": 1,
+        "path_complete": 1,
+        "path_complete_rows": 25,
+        "strict_pass": 1,
+        "strict_pass_rows": 25,
+        "degradations": 0,
+        "upstream_target_errors": 0,
+        "clean_n": 25,
+        "hop_coverage": [
+          1,
+          1,
+          1
+        ],
+        "hop_coverage_n": [
+          25,
+          25,
+          10
+        ],
+        "gaps": {}
+      },
+      "non_timing_equal": true
+    }
+  }
+}

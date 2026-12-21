@@ -1,0 +1,224 @@
+[
+  {
+    "source": "borders",
+    "title": "12 Lead ECG",
+    "publisher": "NHS Borders · Right Decisions",
+    "url": "https://admin.rightdecisions.scot.nhs.uk/nhs-borders-clinical-guidelines/cardiology/12-lead-ecg/",
+    "entities": [
+      {
+        "id": "LEAD",
+        "name": "导联",
+        "kind": "测量概念",
+        "aliases": [
+          "十二导联",
+          "12导联",
+          "ECG lead"
+        ]
+      },
+      {
+        "id": "ECG",
+        "name": "心电图",
+        "kind": "检查",
+        "aliases": [
+          "ECG",
+          "EKG"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "The ECG Leads",
+        "excerpt": "Although there are only 10 physical leads, these provide 12 different views of the heart.",
+        "summary": "导联是观察心脏电活动的角度。常规十二导联心电图用十个电极得到十二个观察角度。",
+        "terms": [
+          "导联",
+          "观察角度",
+          "电极数量",
+          "十二导联"
+        ],
+        "entities": [
+          "LEAD",
+          "ECG"
+        ],
+        "relations": [
+          {
+            "subject": "LEAD",
+            "predicate": "用于检查",
+            "object": "ECG"
+          }
+        ],
+        "misconception": "十二导联指十二个观察角度，常规记录所用的体表电极为十个。"
+      }
+    ]
+  },
+  {
+    "source": "liberty",
+    "title": "EKG in STEMI · QT Interval",
+    "publisher": "Liberty Hospital · American Heart Association 托管",
+    "url": "https://www.heart.org/-/media/data-import/downloadables/d/c/7/ekg-in-stemi-ucm_497584.pdf#page=5",
+    "entities": [
+      {
+        "id": "QT",
+        "name": "QT间期",
+        "kind": "测量指标",
+        "aliases": [
+          "QT interval",
+          "QT"
+        ]
+      },
+      {
+        "id": "QRS",
+        "name": "QRS波群",
+        "kind": "波形",
+        "aliases": [
+          "QRS",
+          "QRS complex"
+        ]
+      },
+      {
+        "id": "TW",
+        "name": "T波",
+        "kind": "波形",
+        "aliases": [
+          "T wave"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "QT Interval, p. 5",
+        "excerpt": "Measure the QT interval from the beginning of the QRS complex to the end of the T wave.",
+        "summary": "QT 间期从 QRS 波群起点量到 T 波终点，涵盖心室除极和复极。",
+        "terms": [
+          "QT",
+          "起点",
+          "终点",
+          "测量范围",
+          "间期"
+        ],
+        "entities": [
+          "QT",
+          "QRS",
+          "TW"
+        ],
+        "relations": [
+          {
+            "subject": "QT",
+            "predicate": "起点位于",
+            "object": "QRS"
+          },
+          {
+            "subject": "QT",
+            "predicate": "终点位于",
+            "object": "TW"
+          }
+        ],
+        "misconception": "定位 QT 终点时应找到 T 波结束的位置。"
+      }
+    ]
+  },
+  {
+    "source": "ishne_hrs",
+    "title": "2017 ISHNE-HRS expert consensus statement on ambulatory ECG",
+    "publisher": "ISHNE 与 Heart Rhythm Society",
+    "url": "https://www.hrsonline.org/wp-content/uploads/2025/02/2017-ISHNE-HRS-Ambulatory-ECG.pdf",
+    "entities": [
+      {
+        "id": "ARTIFACT",
+        "name": "心电伪差",
+        "kind": "记录质量",
+        "aliases": [
+          "伪差",
+          "心电伪迹",
+          "artifact"
+        ]
+      },
+      {
+        "id": "AMB",
+        "name": "动态心电图",
+        "kind": "检查",
+        "aliases": [
+          "Holter",
+          "动态心电监测"
+        ]
+      },
+      {
+        "id": "ARR",
+        "name": "心律失常",
+        "kind": "心律术语",
+        "aliases": [
+          "心律不齐",
+          "arrhythmia"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "3.2.6 · Pitfalls in the interpretation of arrhythmias detected by AECG and MCT, PDF p. 8",
+        "excerpt": "These can generate deflections that can simulate a variety of arrhythmias",
+        "summary": "心电伪差是记录中受运动、电极接触等干扰产生的波形变化，有时外观类似心律失常。",
+        "terms": [
+          "伪差",
+          "干扰",
+          "电极接触",
+          "体动"
+        ],
+        "entities": [
+          "ARTIFACT",
+          "AMB",
+          "ARR"
+        ],
+        "relations": [
+          {
+            "subject": "ARTIFACT",
+            "predicate": "可出现于",
+            "object": "AMB"
+          },
+          {
+            "subject": "ARTIFACT",
+            "predicate": "可能酷似",
+            "object": "ARR"
+          }
+        ],
+        "misconception": "记录出现异常形状时还应考虑体动和电极接触对波形的影响。"
+      }
+    ]
+  },
+  {
+    "source": "medline_rhythm",
+    "title": "Arrhythmias",
+    "publisher": "MedlinePlus Medical Encyclopedia",
+    "url": "https://medlineplus.gov/ency/article/001101.htm",
+    "entities": [
+      {
+        "id": "SA_NODE",
+        "name": "窦房结",
+        "kind": "心脏结构",
+        "aliases": [
+          "窦性起搏点",
+          "SA node"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "kind": "definition",
+        "section": "Causes · electrical system",
+        "excerpt": "sinoatrial node (also called the sinus node or SA node). This is your heart's natural pacemaker.",
+        "summary": "窦房结是心脏的自然起搏点。正常情况下，引发心脏收缩的电脉冲从这里发出。",
+        "terms": [
+          "窦房结",
+          "起搏点",
+          "电脉冲"
+        ],
+        "entities": [
+          "SA_NODE"
+        ],
+        "relations": []
+      }
+    ]
+  }
+]

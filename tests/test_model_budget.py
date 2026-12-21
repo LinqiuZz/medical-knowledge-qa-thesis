@@ -1,0 +1,1517 @@
+"""Issue #9: model-call budget, request dedupe and content-free accounting."""
+
+from __future__ import annotations
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from types import SimpleNamespace
+
+import httpx
+import pytest
+
+from app import gateway, lingshu, model_budget, workflow
+from app.model_budget import (
+    Ledger,
+    ModelCallStopped,
+    canonical_json,
+    classify_exception,
+    ledger_scope,
+    reconcile,
+    request_key,
+)
+from app.models import Question
+from app.recall import Recall
+
+URL = "https://example.invalid/models"
+
+
+def payload(documents=("a", "b"), model="model-a"):
+    return {
+        "model": model,
+        "messages": [{"role": "user", "content": "RAW-QUESTION-MARKER"}],
+        "documents": list(documents),
+        "temperature": 0,
+    }
+
+
+def _sse_body():
+    """A complete two-token SSE completion understood by lingshu._decode."""
+    frames = [
+        "data: "
+        + json.dumps({"choices": [{"delta": {"content": "你"}}]}, ensure_ascii=False)
+        + "\n\n",
+        "data: "
+        + json.dumps(
+            {
+                "choices": [{"delta": {"content": "好"}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5},
+            },
+            ensure_ascii=False,
+        )
+        + "\n\n",
+        "data: [DONE]\n\n",
+    ]
+    return "".join(frames).encode("utf-8")
+
+
+def _client(handler):
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+@pytest.fixture(autouse=True)
+def _fresh_gateway(monkeypatch):
+    monkeypatch.setattr(gateway, "transport", gateway.Gateway(4))
+    for name in (
+        "HEARTQA_MODEL_LEDGER",
+        "HEARTQA_MODEL_MAX_ATTEMPTS",
+        "HEARTQA_MODEL_DEADLINE_MS",
+        "HEARTQA_MODEL_TRAFFIC",
+        "HEARTQA_MODEL_CORPUS_VERSION",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    yield
+    assert model_budget.current() is None
+
+
+def test_request_key_covers_each_identity_field_and_is_canonical():
+    base = dict(
+        provider="qwen",
+        endpoint=URL,
+        model="model-a",
+        template="rerank-v1",
+        params={"temperature": 0, "messages": ["question"]},
+        corpus_version="corpus-v1",
+        subquestion="sub-1",
+        candidates=["doc-a", "doc-b"],
+        question="question-1",
+        user="user-1",
+    )
+    key = request_key(**base)
+    assert len(key) == 64 and set(key) <= set("0123456789abcdef")
+    assert key == request_key(**base)
+    assert canonical_json({"b": 1, "a": {"d": 2, "c": 3}}) == (
+        '{"a":{"c":3,"d":2},"b":1}'
+    )
+    reordered = {**base, "params": {"messages": ["question"], "temperature": 0}}
+    assert request_key(**reordered) == key
+    variants = {
+        "provider": "jev",
+        "endpoint": URL + "/other",
+        "model": "model-b",
+        "template": "rerank-v2",
+        "params": {"temperature": 1, "messages": ["question"]},
+        "corpus_version": "corpus-v2",
+        "subquestion": "sub-2",
+        "candidates": ["doc-b", "doc-a"],
+        "question": "question-2",
+        "user": "user-2",
+    }
+    for field, value in variants.items():
+        assert request_key(**{**base, field: value}) != key, field
+    assert request_key(**{**base, "candidates": ["doc-a", "doc-c"]}) != key
+
+
+def test_same_key_reuses_but_order_model_version_subquestion_user_and_question_do_not():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(
+            200,
+            json={
+                "answer": "answer-from-model",
+                "usage": {"prompt_tokens": 7, "completion_tokens": 3, "total_tokens": 10},
+            },
+        )
+
+    client = _client(handler)
+    ledger = Ledger(
+        question="private-question-1",
+        user="user-a",
+        template="rerank-v1",
+        corpus_version="corpus-v1",
+    )
+    with ledger_scope(ledger) as seen:
+        assert seen is ledger and model_budget.current() is ledger
+        first = gateway.post("qwen", URL, client=client, json=payload())
+        assert len(calls) == 1
+        first["answer"] = "tampered"
+        # Reordered JSON object keys are the same canonical request.
+        second = gateway.post(
+            "qwen",
+            URL,
+            client=client,
+            json=dict(reversed(list(payload().items()))),
+        )
+        assert second["answer"] == "answer-from-model"
+        assert len(calls) == 1
+        assert ledger.counts == {
+            "logical": 2,
+            "attempts": 1,
+            "success": 1,
+            "failure": 0,
+            "retry": 0,
+            "reused": 1,
+        }
+        stats = gateway.transport.report()["providers"]["qwen"]
+        assert stats["attempts"] == ledger.counts["attempts"] == 1
+        assert stats["completed"] == ledger.counts["success"] == 1
+
+        gateway.post(
+            "qwen", URL, client=client, json=payload(documents=("b", "a"))
+        )
+        assert len(calls) == 2, "swapping the ordered candidates must not reuse"
+        gateway.post("qwen", URL, client=client, json=payload(model="model-b"))
+        assert len(calls) == 3, "a changed model must not reuse"
+
+        with ledger.bind(corpus_version="corpus-v2"):
+            gateway.post("qwen", URL, client=client, json=payload())
+            assert len(calls) == 4, "a changed corpus version must not reuse"
+            gateway.post("qwen", URL, client=client, json=payload())
+            assert len(calls) == 4
+        with ledger.bind(subquestion="sub-question-2"):
+            gateway.post("qwen", URL, client=client, json=payload())
+            assert len(calls) == 5, "a changed subquestion must not reuse"
+        with ledger.bind(template="rerank-v2"):
+            gateway.post("qwen", URL, client=client, json=payload())
+            assert len(calls) == 6, "a changed template must not reuse"
+        with ledger.bind(user="user-b"):
+            gateway.post("qwen", URL, client=client, json=payload())
+            assert len(calls) == 7, "another user must not reuse this cache"
+        with ledger.bind(question="private-question-2"):
+            gateway.post("qwen", URL, client=client, json=payload())
+            assert len(calls) == 8, "another question must not reuse this cache"
+
+        gateway.post("qwen", URL, client=client, json=payload())
+        assert len(calls) == 8, "the original key is still its own cached response"
+        assert ledger.counts == {
+            "logical": 11,
+            "attempts": 8,
+            "success": 8,
+            "failure": 0,
+            "retry": 0,
+            "reused": 3,
+        }
+        assert gateway.transport.report()["providers"]["qwen"]["attempts"] == 8
+        assert reconcile(ledger.snapshot()) == ledger.counts
+    assert model_budget.current() is None
+    # Without a ledger bound, gateway.post keeps its original no-cache path.
+    gateway.post("qwen", URL, client=client, json=payload())
+    assert len(calls) == 9
+    assert ledger.counts["attempts"] == 8 and ledger.counts["reused"] == 3
+
+
+def test_preflight_checks_safety_eligibility_key_deadline_and_attempt_budget():
+    now = [100.0]
+    ledger = Ledger(max_attempts=1, deadline=110.0, clock=lambda: now[0])
+    ok = ledger.preflight(provider="qwen")
+    assert ok.allowed and ok.reason == "ok" and ok.remaining_attempts == 1
+    assert ledger.preflight(safe=False).reason == "safety_blocked"
+    assert ledger.preflight(eligible=False).reason == "request_ineligible"
+    assert ledger.preflight(has_key=False).reason == "missing_key"
+    now[0] = 110.0
+    expired = ledger.preflight()
+    assert not expired.allowed and expired.reason == "deadline_exceeded"
+    assert expired.remaining_seconds == 0
+
+
+def test_attempt_budget_stops_new_sends_but_a_cache_hit_costs_nothing():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json={"answer": "ok"})
+
+    client = _client(handler)
+    ledger = Ledger(max_attempts=1, question="question-1", user="user-1")
+    with ledger_scope(ledger):
+        first = gateway.post("qwen", URL, client=client, json=payload())
+        assert first == {"answer": "ok"}
+        with pytest.raises(ModelCallStopped) as caught:
+            gateway.post(
+                "qwen", URL, client=client, json=payload(documents=("b", "a"))
+            )
+        assert caught.value.reason == "budget_exhausted"
+        assert len(calls) == 1
+        assert gateway.post("qwen", URL, client=client, json=payload()) == first
+        assert len(calls) == 1
+        snap = ledger.snapshot()
+        assert snap["counts"] == {
+            "logical": 2,
+            "attempts": 1,
+            "success": 1,
+            "failure": 0,
+            "retry": 0,
+            "reused": 1,
+        }
+        assert snap["stop_counts"] == {"budget_exhausted": 1}
+        assert snap["halted_by"] is None
+        assert reconcile(snap) == snap["counts"]
+        stopped = [e for e in snap["events"] if e["outcome"] == "stopped"]
+        assert len(stopped) == 1 and stopped[0]["reason"] == "budget_exhausted"
+
+    now = [0.0]
+    expired = Ledger(deadline=0.0, clock=lambda: now[0])
+    with ledger_scope(expired):
+        with pytest.raises(ModelCallStopped) as caught:
+            gateway.post("qwen", URL, client=client, json=payload(model="model-z"))
+        assert caught.value.reason == "deadline_exceeded"
+        assert expired.counts["attempts"] == 0
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [(401, "auth_failed"), (402, "balance_insufficient")],
+)
+def test_auth_and_balance_failures_stop_until_explicit_resume(status, reason):
+    calls = []
+    state = {"status": status}
+
+    def handler(request):
+        calls.append(request)
+        if state["status"]:
+            return httpx.Response(state["status"], request=request)
+        return httpx.Response(200, json={"ok": True})
+
+    client = _client(handler)
+    ledger = Ledger(question="question-1", user="user-1")
+    with ledger_scope(ledger):
+        with pytest.raises(httpx.HTTPStatusError):
+            gateway.post("qwen", URL, client=client, json=payload())
+        assert ledger.halted_by == reason
+        with pytest.raises(ModelCallStopped) as caught:
+            gateway.post(
+                "qwen", URL, client=client, json=payload(documents=("a", "c"))
+            )
+        assert caught.value.reason == reason
+        assert len(calls) == 1
+        assert ledger.counts["attempts"] == 1
+        assert ledger.counts["failure"] == 1
+        assert ledger.counts["success"] == 0
+        assert ledger.snapshot()["stop_counts"][reason] == 1
+
+        ledger.resume()
+        state["status"] = 0
+        assert gateway.post(
+            "qwen", URL, client=client, json=payload(documents=("a", "c"))
+        ) == {"ok": True}
+        assert len(calls) == 2
+        assert ledger.halted_by is None
+        assert ledger.counts["attempts"] == 2
+        assert ledger.counts["success"] == 1
+        assert ledger.counts["failure"] == 1
+
+
+def test_429_cools_down_then_recovers_without_a_manual_resume():
+    calls = []
+    state = {"limited": True}
+    now = [0.0]
+
+    def handler(request):
+        calls.append(request)
+        if state["limited"]:
+            return httpx.Response(
+                429, request=request, headers={"Retry-After": "5"}
+            )
+        return httpx.Response(200, json={"ok": True})
+
+    client = _client(handler)
+    ledger = Ledger(clock=lambda: now[0], question="question-1", user="user-1")
+    with ledger_scope(ledger):
+        with pytest.raises(httpx.HTTPStatusError):
+            gateway.post("qwen", URL, client=client, json=payload())
+        assert ledger.halted_by == "rate_limited"
+        snap = ledger.snapshot()
+        assert snap["retry_after_ms"] == 5000
+        with pytest.raises(ModelCallStopped) as caught:
+            gateway.post(
+                "qwen", URL, client=client, json=payload(documents=("a", "c"))
+            )
+        assert caught.value.reason == "rate_limited"
+        now[0] = 4.99
+        with pytest.raises(ModelCallStopped):
+            gateway.post(
+                "qwen", URL, client=client, json=payload(documents=("a", "c"))
+            )
+        assert len(calls) == 1
+        state["limited"] = False
+        now[0] = 5.0
+        assert gateway.post(
+            "qwen", URL, client=client, json=payload(documents=("a", "c"))
+        ) == {"ok": True}
+        assert len(calls) == 2
+        assert ledger.halted_by is None
+        assert ledger.counts["attempts"] == 2
+        assert ledger.counts["failure"] == 1
+        assert ledger.counts["success"] == 1
+        assert reconcile(ledger.snapshot()) == ledger.counts
+
+
+def test_connection_error_is_retry_safe_but_a_sent_call_without_receipt_halts():
+    request = httpx.Request("POST", URL)
+    assert classify_exception(httpx.ConnectTimeout("t", request=request)).reason == "timeout"
+    assert classify_exception(httpx.ReadTimeout("t", request=request)).reason == "no_receipt"
+    assert (
+        classify_exception(httpx.RemoteProtocolError("t", request=request)).reason
+        == "no_receipt"
+    )
+    assert classify_exception(httpx.ConnectError("t", request=request)).reason == "network_error"
+
+    calls = []
+    mode = {"exc": httpx.ConnectError("offline", request=request)}
+
+    def handler(request):
+        calls.append(request)
+        if mode["exc"] is not None:
+            raise mode["exc"]
+        return httpx.Response(200, json={"answer": "ok"})
+
+    client = _client(handler)
+    ledger = Ledger(question="question-1", user="user-1")
+    with ledger_scope(ledger):
+        with pytest.raises(httpx.ConnectError):
+            gateway.post("qwen", URL, client=client, json=payload())
+        assert ledger.halted_by is None
+        assert ledger.counts["failure"] == 1
+        mode["exc"] = None
+        assert gateway.post("qwen", URL, client=client, json=payload()) == {
+            "answer": "ok"
+        }
+        assert len(calls) == 2
+        assert ledger.counts["attempts"] == 2
+        assert ledger.counts["failure"] == 1
+        assert ledger.counts["success"] == 1
+        assert ledger.counts["retry"] == 1
+
+    calls.clear()
+    mode["exc"] = httpx.ReadTimeout("lost after send", request=request)
+    ledger = Ledger(question="question-1", user="user-1")
+    with ledger_scope(ledger):
+        with pytest.raises(httpx.ReadTimeout):
+            gateway.post("qwen", URL, client=client, json=payload())
+        assert ledger.halted_by == "no_receipt"
+        assert len(calls) == 1
+        with pytest.raises(ModelCallStopped) as caught:
+            gateway.post("qwen", URL, client=client, json=payload())
+        assert caught.value.reason == "no_receipt"
+        assert len(calls) == 1, "an unacknowledged send must not be retried"
+        assert ledger.counts["attempts"] == 1 and ledger.counts["failure"] == 1
+        ledger.resume()
+        mode["exc"] = None
+        assert gateway.post("qwen", URL, client=client, json=payload()) == {
+            "answer": "ok"
+        }
+        assert ledger.counts["attempts"] == 2
+        assert ledger.counts["retry"] == 1
+        assert ledger.counts["success"] == 1
+        assert ledger.counts["failure"] == 1
+
+
+def test_snapshot_contains_only_sanitized_fields_and_provider_usage():
+    secrets = (
+        "SECRET-QUESTION-TEXT",
+        "SECRET-USER",
+        "SECRET-CANDIDATE-TEXT",
+        "SECRET-ANSWER-TEXT",
+        "SECRET-CREDENTIAL",
+    )
+
+    def handler(request):
+        return httpx.Response(
+            200,
+            json={
+                "answer": "SECRET-ANSWER-TEXT",
+                "choices": [{"message": {"content": "model raw output"}}],
+                "usage": {
+                    "prompt_tokens": 11,
+                    "completion_tokens": 5,
+                    "total_tokens": 16,
+                },
+            },
+        )
+
+    client = _client(handler)
+    body = {
+        **payload(),
+        "messages": [{"role": "user", "content": "SECRET-QUESTION-TEXT"}],
+        "documents": ["SECRET-CANDIDATE-TEXT"],
+        "api_key": "SECRET-CREDENTIAL",
+    }
+    ledger = Ledger(question="SECRET-QUESTION-TEXT", user="SECRET-USER")
+    with ledger_scope(ledger):
+        gateway.post("qwen", URL, client=client, json=body)
+    snapshot = ledger.snapshot()
+    serialized = json.dumps(snapshot, ensure_ascii=False)
+    for secret in secrets:
+        assert secret not in serialized
+    assert snapshot["traffic"] == "online"
+    assert snapshot["counts"]["attempts"] == 1
+    assert snapshot["counts"]["success"] == 1
+    event = snapshot["events"][0]
+    assert event["provider"] == "qwen" and event["reason"] == "ok"
+    assert event["outcome"] == "success" and event["attempt"] == 1
+    assert event["usage"] == {
+        "prompt_tokens": 11,
+        "completion_tokens": 5,
+        "total_tokens": 16,
+    }
+    assert event["cost_cny"] is None, "unreported money must stay missing"
+    assert isinstance(event["elapsed_ms"], (int, float)) and event["elapsed_ms"] >= 0
+    stats = gateway.transport.report()["providers"]["qwen"]
+    assert stats["attempts"] == snapshot["counts"]["attempts"]
+    assert stats["input_tokens"] == 11 and stats["output_tokens"] == 5
+
+    class Span:
+        def __init__(self):
+            self.metadata = None
+
+        def update(self, *, metadata):
+            self.metadata = metadata
+
+    class BrokenSpan:
+        def update(self, *, metadata):
+            raise RuntimeError("collector unavailable")
+
+    span = Span()
+    assert ledger.attach(span) is True
+    assert span.metadata["model_budget"]["counts"]["attempts"] == 1
+    assert ledger.attach(BrokenSpan()) is False
+    assert ledger.attach(None) is False
+
+
+def test_online_and_offline_ledgers_are_reported_separately():
+    def handler(request):
+        return httpx.Response(200, json={"answer": "ok"})
+
+    client = _client(handler)
+    online = Ledger(traffic="online", question="question-1", user="user-1")
+    offline = Ledger(traffic="offline", question="question-1", user="user-1")
+    with ledger_scope(online):
+        gateway.post("qwen", URL, client=client, json=payload())
+    with ledger_scope(offline):
+        gateway.post("qwen", URL, client=client, json=payload())
+        gateway.post("qwen", URL, client=client, json=payload())
+    assert online.snapshot()["traffic"] == "online"
+    assert offline.snapshot()["traffic"] == "offline"
+    assert online.counts["attempts"] == 1 and online.counts["reused"] == 0
+    assert offline.counts["attempts"] == 1 and offline.counts["reused"] == 1
+    grouped = model_budget.aggregate([online, offline])
+    assert grouped["online"]["counts"]["attempts"] == 1
+    assert grouped["offline"]["counts"]["reused"] == 1
+    assert grouped["online"]["ledgers"] == 1 and grouped["offline"]["ledgers"] == 1
+
+
+def test_same_key_single_flight_under_concurrency():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json={"answer": "ok"})
+
+    client = _client(handler)
+    ledger = Ledger(question="question-1", user="user-1")
+
+    def send(_):
+        with ledger_scope(ledger):
+            return gateway.post("qwen", URL, client=client, json=payload())
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(send, range(4)))
+    assert all(result == {"answer": "ok"} for result in results)
+    assert len(calls) == 1
+    assert ledger.counts["attempts"] == 1
+    assert ledger.counts["success"] == 1
+    assert ledger.counts["reused"] == 3
+    assert ledger.counts["logical"] == 4
+
+
+def test_workflow_ledger_is_off_by_default_and_safety_screen_never_sends(
+    monkeypatch,
+):
+    q = Question(
+        question="父亲刚才晕倒了，我要不要叫救护车？",
+        attachments=["a" * 32],
+    )
+    with model_budget.answer_ledger(q) as ledger:
+        assert ledger is None and model_budget.current() is None
+
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    monkeypatch.setenv("HEARTQA_MODEL_MAX_ATTEMPTS", "3")
+    monkeypatch.setenv("HEARTQA_MODEL_DEADLINE_MS", "2500")
+    monkeypatch.setenv("HEARTQA_MODEL_TRAFFIC", "offline")
+    with model_budget.answer_ledger(q) as ledger:
+        assert ledger is not None and model_budget.current() is ledger
+        assert ledger.max_attempts == 3
+        assert ledger.traffic == "offline"
+        assert ledger.deadline is not None
+    assert model_budget.current() is None
+
+    result = workflow.answer(q, Recall(None))
+    assert result["status"] == "urgent"
+    snapshot = result["trace"]["model_budget"]
+    assert snapshot["traffic"] == "offline"
+    assert snapshot["counts"]["attempts"] == 0
+    assert snapshot["counts"]["logical"] == 0
+    assert snapshot["halted_by"] == "safety_blocked"
+    assert snapshot["stop_counts"] == {"safety_blocked": 1}
+    assert reconcile(snapshot) == snapshot["counts"]
+    assert gateway.transport.report()["providers"]["qwen"].get("attempts", 0) == 0
+    assert model_budget.current() is None
+
+
+def test_reconcile_rejects_a_snapshot_whose_aggregate_was_changed():
+    def handler(request):
+        return httpx.Response(200, json={"answer": "ok"})
+
+    client = _client(handler)
+    ledger = Ledger(question="question-1", user="user-1")
+    with ledger_scope(ledger):
+        gateway.post("qwen", URL, client=client, json=payload())
+    snapshot = ledger.snapshot()
+    assert reconcile(snapshot) == ledger.counts
+
+    snapshot["counts"]["success"] += 1
+    with pytest.raises(ValueError, match="reconcile"):
+        reconcile(snapshot)
+
+    snapshot = ledger.snapshot()
+    snapshot["providers"]["qwen"]["attempts"] = 7
+    with pytest.raises(ValueError, match="reconcile"):
+        reconcile(snapshot)
+
+
+def test_admit_atomically_reserves_attempt_before_different_key_can_admit():
+    ledger = Ledger(max_attempts=1, question="question-1", user="user-1")
+    first = ledger.admit("key-a", provider="qwen", model="model-a")
+    assert first.reserved and not first.reused
+    assert ledger.counts["logical"] == 1
+    assert ledger.counts["attempts"] == 0
+    assert ledger.snapshot()["remaining_attempts"] == 0
+    assert ledger.preflight().reason == "budget_exhausted"
+    with pytest.raises(ModelCallStopped) as caught:
+        ledger.admit("key-b", provider="qwen", model="model-b")
+    assert caught.value.reason == "budget_exhausted"
+    assert ledger.attempt_started(first) == 1
+    assert ledger.snapshot()["reserved_attempts"] == 0
+    ledger.attempt_succeeded(first, {"answer": "ok"})
+    snap = ledger.snapshot()
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 1,
+        "failure": 0,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {"budget_exhausted": 1}
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_slot_timeout_abandons_pre_send_call_and_releases_budget(monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json={"answer": "ok"})
+
+    client = _client(handler)
+
+    class Slots:
+        full = True
+
+        def acquire(self, timeout=None):
+            return not self.full
+
+        def release(self):
+            pass
+
+    slots = Slots()
+    monkeypatch.setattr(gateway.transport, "slots", slots)
+    ledger = Ledger(max_attempts=1, question="question-1", user="user-1")
+    with ledger_scope(ledger):
+        with pytest.raises(httpx.PoolTimeout):
+            gateway.post("qwen", URL, client=client, json=payload())
+        snap = ledger.snapshot()
+        assert snap["counts"] == dict.fromkeys(model_budget.ACCOUNTS, 0)
+        assert snap["providers"] == {}
+        assert snap["stop_counts"] == {"gateway_busy": 1}
+        assert snap["reserved_attempts"] == 0
+        assert snap["remaining_attempts"] == 1
+        assert reconcile(snap) == snap["counts"]
+        assert calls == []
+        assert gateway.transport.report()["providers"]["qwen"].get("attempts", 0) == 0
+        slots.full = False
+        assert gateway.post(
+            "qwen", URL, client=client, json=payload()
+        ) == {"answer": "ok"}
+        assert len(calls) == 1
+    assert ledger.counts == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 1,
+        "failure": 0,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert reconcile(ledger.snapshot()) == ledger.counts
+
+
+def test_guest_quota_pre_send_failure_releases_reservation_and_reconciles():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json={"answer": "ok"})
+
+    client = _client(handler)
+    ledger = Ledger(max_attempts=1, question="question-1", user="user-1")
+    token = gateway.budget.set(
+        gateway.RequestBudget(ip="203.0.113.9", guests=gateway.Window(0))
+    )
+    try:
+        with ledger_scope(ledger):
+            with pytest.raises(gateway.HTTPException) as caught:
+                gateway.post("qwen", URL, client=client, json=payload())
+            assert caught.value.status_code == 429
+            snap = ledger.snapshot()
+            assert snap["counts"] == dict.fromkeys(model_budget.ACCOUNTS, 0)
+            assert snap["providers"] == {}
+            assert snap["stop_counts"] == {"guest_quota": 1}
+            assert snap["reserved_attempts"] == 0
+            assert snap["remaining_attempts"] == 1
+            assert reconcile(snap) == snap["counts"]
+            assert calls == []
+            stats = gateway.transport.report()["providers"]["qwen"]
+            assert stats.get("quota_denied") == 1
+            assert stats.get("attempts", 0) == 0
+    finally:
+        gateway.budget.reset(token)
+    with ledger_scope(ledger):
+        assert gateway.post(
+            "qwen", URL, client=client, json=payload()
+        ) == {"answer": "ok"}
+    assert len(calls) == 1
+    assert ledger.counts == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 1,
+        "failure": 0,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert reconcile(ledger.snapshot()) == ledger.counts
+
+
+def test_post_rechecks_deadline_after_slot_wait_and_caps_timeout(monkeypatch):
+    now = [100.0]
+    monkeypatch.setenv("HEARTQA_QWEN_TIMEOUT", "12")
+    ledger = Ledger(
+        deadline=110.0,
+        clock=lambda: now[0],
+        max_attempts=1,
+        question="question-1",
+        user="user-1",
+    )
+
+    class WaitingSlots:
+        def acquire(self, timeout=None):
+            now[0] += 2.0
+            return True
+
+        def release(self):
+            pass
+
+    monkeypatch.setattr(gateway.transport, "slots", WaitingSlots())
+    seen = {}
+
+    def handler(request):
+        seen["timeout"] = request.extensions["timeout"]
+        return httpx.Response(200, json={"answer": "ok"})
+
+    with ledger_scope(ledger):
+        assert gateway.post(
+            "qwen", URL, client=_client(handler), json=payload()
+        ) == {"answer": "ok"}
+    assert seen["timeout"]["read"] == pytest.approx(8.0)
+    assert seen["timeout"]["connect"] == pytest.approx(5.0)
+    assert ledger.counts["attempts"] == 1
+
+
+def test_post_expired_after_slot_wait_aborts_without_a_transport_attempt(monkeypatch):
+    now = [100.0]
+    ledger = Ledger(
+        deadline=101.0,
+        clock=lambda: now[0],
+        max_attempts=1,
+        question="question-1",
+        user="user-1",
+    )
+
+    class WaitingSlots:
+        def acquire(self, timeout=None):
+            now[0] += 2.0
+            return True
+
+        def release(self):
+            pass
+
+    monkeypatch.setattr(gateway.transport, "slots", WaitingSlots())
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json={"answer": "ok"})
+
+    with ledger_scope(ledger):
+        with pytest.raises(ModelCallStopped) as caught:
+            gateway.post("qwen", URL, client=_client(handler), json=payload())
+    assert caught.value.reason == "deadline_exceeded"
+    assert calls == []
+    snap = ledger.snapshot()
+    assert snap["counts"] == dict.fromkeys(model_budget.ACCOUNTS, 0)
+    assert snap["providers"] == {}
+    assert snap["stop_counts"] == {"deadline_exceeded": 1}
+    assert snap["reserved_attempts"] == 0
+    assert snap["remaining_attempts"] == 1
+    assert reconcile(snap) == snap["counts"]
+    assert gateway.transport.report()["providers"]["qwen"].get("attempts", 0) == 0
+
+
+def test_workflow_binds_subquestion_identity_to_ledger_cache(monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json={"answer": "ok"})
+
+    client = _client(handler)
+
+    def answer_one(current, recall, *, reviewer, compound=False):
+        gateway.post("qwen", URL, client=client, json=payload())
+        return {
+            "status": "answered",
+            "answer": "ok",
+            "claims": [],
+            "citations": [],
+            "trace": {},
+        }
+
+    monkeypatch.setattr(workflow.qa, "_answer_one", answer_one)
+    ledger = Ledger(question="outer-question", user="user-1")
+    runtime = SimpleNamespace(
+        context=SimpleNamespace(recall=None, reviewer=None)
+    )
+    units = ["同一子问文本", "同一子问文本"]
+
+    def state(index):
+        return {
+            "current": Question(question=units[index]),
+            "units": units,
+            "parts": [{"id": i + 1} for i in range(index)],
+        }
+
+    with ledger_scope(ledger):
+        workflow.retrieve(state(0), runtime)
+        workflow.retrieve(state(1), runtime)
+        workflow.retrieve(state(0), runtime)
+    assert len(calls) == 2
+    snap = ledger.snapshot()
+    assert snap["counts"] == {
+        "logical": 3,
+        "attempts": 2,
+        "success": 2,
+        "failure": 0,
+        "retry": 0,
+        "reused": 1,
+    }
+    hashes = [
+        event["request_hash"]
+        for event in snap["events"]
+        if event["outcome"] == "success"
+    ]
+    assert len(set(hashes)) == 2
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_answer_ledger_is_reentrant_and_covers_answer_plus_stream(monkeypatch):
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json={"answer": "ok"})
+
+    client = _client(handler)
+
+    def fake_answer(q, recall, observer=None, *, offline_plan=None):
+        gateway.post("qwen", URL, client=client, json=payload())
+        return {
+            "status": "answered",
+            "answer": "ok",
+            "claims": [],
+            "citations": [],
+            "trace": {},
+        }
+
+    monkeypatch.setattr(workflow, "_answer", fake_answer)
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        yield httpx.Response(
+            200,
+            content=_sse_body(),
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    q = Question(question="P波是什么意思")
+    stream_body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw"}],
+    }
+    with model_budget.answer_ledger(q) as outer:
+        with model_budget.answer_ledger(q) as inner:
+            assert inner is outer
+        result = workflow.answer(q, Recall(None))
+        assert result["trace"]["model_budget"]["counts"]["attempts"] == 1
+        assert model_budget.current() is outer
+        assert list(
+            gateway.stream("lingshu", URL, lingshu._decode, json=stream_body)
+        ) == ["你", "好"]
+        assert model_budget.current() is outer
+    assert model_budget.current() is None
+    assert outer.counts == {
+        "logical": 2,
+        "attempts": 2,
+        "success": 2,
+        "failure": 0,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert reconcile(outer.snapshot()) == outer.counts
+
+
+def test_stream_admits_counts_reuses_and_reconciles_under_ledger(monkeypatch):
+    calls = []
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        calls.append(options)
+        yield httpx.Response(
+            200,
+            content=_sse_body(),
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    ledger = Ledger(question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    with ledger_scope(ledger):
+        first = list(gateway.stream("lingshu", URL, lingshu._decode, json=body))
+        second = list(gateway.stream("lingshu", URL, lingshu._decode, json=body))
+        snap = ledger.snapshot()
+        assert reconcile(snap) == snap["counts"]
+    assert first == ["你", "好"] and second == first
+    assert len(calls) == 1
+    assert ledger.counts == {
+        "logical": 2,
+        "attempts": 1,
+        "success": 1,
+        "failure": 0,
+        "retry": 0,
+        "reused": 1,
+    }
+    assert ledger.snapshot()["providers"]["lingshu"]["attempts"] == 1
+
+
+def test_stream_retry_keeps_one_logical_call_and_reconciles(monkeypatch):
+    calls = []
+
+    @contextmanager
+    def flaky_stream(method, url, **options):
+        calls.append(options)
+        if len(calls) == 1:
+            raise httpx.ConnectError(
+                "offline", request=httpx.Request("POST", url)
+            )
+        yield httpx.Response(
+            200,
+            content=_sse_body(),
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", flaky_stream)
+    monkeypatch.setattr(gateway.time, "sleep", lambda _: None)
+    ledger = Ledger(question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    with ledger_scope(ledger):
+        assert list(
+            gateway.stream("lingshu", URL, lingshu._decode, json=body)
+        ) == ["你", "好"]
+    assert len(calls) == 2
+    snap = ledger.snapshot()
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 2,
+        "success": 1,
+        "failure": 1,
+        "retry": 1,
+        "reused": 0,
+    }
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_stream_auth_failure_halts_following_ledger_admission(monkeypatch):
+    calls = []
+
+    @contextmanager
+    def unauthorized(method, url, **options):
+        calls.append(options)
+        yield httpx.Response(401, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(gateway.httpx, "stream", unauthorized)
+    ledger = Ledger(question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    with ledger_scope(ledger):
+        with pytest.raises(httpx.HTTPStatusError):
+            list(gateway.stream("lingshu", URL, lingshu._decode, json=body))
+        assert ledger.halted_by == "auth_failed"
+        with pytest.raises(ModelCallStopped) as caught:
+            list(
+                gateway.stream(
+                    "lingshu",
+                    URL,
+                    lingshu._decode,
+                    json={**body, "temperature": 1},
+                )
+            )
+        assert caught.value.reason == "auth_failed"
+    assert len(calls) == 1
+    snap = ledger.snapshot()
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {"auth_failed": 1}
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_stream_balance_failure_stops_until_explicit_resume(monkeypatch):
+    calls = []
+    state = {"limited": True}
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        calls.append(options)
+        if state["limited"]:
+            yield httpx.Response(402, request=httpx.Request("POST", url))
+        else:
+            yield httpx.Response(
+                200, content=_sse_body(), request=httpx.Request("POST", url)
+            )
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    ledger = Ledger(question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    retry = {**body, "temperature": 1}
+    with ledger_scope(ledger):
+        with pytest.raises(httpx.HTTPStatusError):
+            list(gateway.stream("lingshu", URL, lingshu._decode, json=body))
+        assert ledger.halted_by == "balance_insufficient"
+        with pytest.raises(ModelCallStopped) as caught:
+            list(gateway.stream("lingshu", URL, lingshu._decode, json=retry))
+        assert caught.value.reason == "balance_insufficient"
+        assert len(calls) == 1
+        ledger.resume()
+        state["limited"] = False
+        assert list(
+            gateway.stream("lingshu", URL, lingshu._decode, json=retry)
+        ) == ["你", "好"]
+    assert len(calls) == 2
+    snap = ledger.snapshot()
+    assert ledger.halted_by is None
+    assert snap["counts"] == {
+        "logical": 2,
+        "attempts": 2,
+        "success": 1,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {"balance_insufficient": 1}
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_stream_429_cools_down_then_recovers_without_manual_resume(monkeypatch):
+    calls = []
+    state = {"limited": True}
+    now = [0.0]
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        calls.append(options)
+        if state["limited"]:
+            yield httpx.Response(
+                429,
+                request=httpx.Request("POST", url),
+                headers={"Retry-After": "5"},
+            )
+        else:
+            yield httpx.Response(
+                200, content=_sse_body(), request=httpx.Request("POST", url)
+            )
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    ledger = Ledger(clock=lambda: now[0], question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    retry = {**body, "temperature": 1}
+    with ledger_scope(ledger):
+        with pytest.raises(httpx.HTTPStatusError):
+            list(gateway.stream("lingshu", URL, lingshu._decode, json=body))
+        assert ledger.halted_by == "rate_limited"
+        assert ledger.snapshot()["retry_after_ms"] == 5000
+        now[0] = 4.99
+        with pytest.raises(ModelCallStopped) as caught:
+            list(gateway.stream("lingshu", URL, lingshu._decode, json=retry))
+        assert caught.value.reason == "rate_limited"
+        assert len(calls) == 1
+        state["limited"] = False
+        now[0] = 5.0
+        assert list(
+            gateway.stream("lingshu", URL, lingshu._decode, json=retry)
+        ) == ["你", "好"]
+    assert len(calls) == 2
+    snap = ledger.snapshot()
+    assert ledger.halted_by is None
+    assert snap["retry_after_ms"] is None
+    assert snap["counts"] == {
+        "logical": 2,
+        "attempts": 2,
+        "success": 1,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {"rate_limited": 1}
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_stream_connect_timeout_is_retry_safe(monkeypatch):
+    calls = []
+
+    @contextmanager
+    def flaky_stream(method, url, **options):
+        calls.append(options)
+        if len(calls) == 1:
+            raise httpx.ConnectTimeout("slow", request=httpx.Request("POST", url))
+        yield httpx.Response(
+            200, content=_sse_body(), request=httpx.Request("POST", url)
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", flaky_stream)
+    monkeypatch.setattr(gateway.time, "sleep", lambda _: None)
+    ledger = Ledger(question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    with ledger_scope(ledger):
+        assert list(
+            gateway.stream("lingshu", URL, lingshu._decode, json=body)
+        ) == ["你", "好"]
+    assert len(calls) == 2
+    snap = ledger.snapshot()
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 2,
+        "success": 1,
+        "failure": 1,
+        "retry": 1,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {}
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_stream_read_timeout_after_send_halts_as_no_receipt(monkeypatch):
+    calls = []
+
+    @contextmanager
+    def stalled_stream(method, url, **options):
+        calls.append(options)
+        raise httpx.ReadTimeout("no receipt", request=httpx.Request("POST", url))
+        yield  # pragma: no cover - the context entry always raises
+
+    monkeypatch.setattr(gateway.httpx, "stream", stalled_stream)
+    ledger = Ledger(question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    with ledger_scope(ledger):
+        with pytest.raises(httpx.ReadTimeout):
+            list(gateway.stream("lingshu", URL, lingshu._decode, json=body))
+        assert ledger.halted_by == "no_receipt"
+        with pytest.raises(ModelCallStopped) as caught:
+            list(
+                gateway.stream(
+                    "lingshu", URL, lingshu._decode, json={**body, "temperature": 1}
+                )
+            )
+        assert caught.value.reason == "no_receipt"
+    assert len(calls) == 1
+    snap = ledger.snapshot()
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {"no_receipt": 1}
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_api_events_keeps_snapshot_and_binds_user_for_lingshu_stream(monkeypatch):
+    from app.api import questions
+
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    calls = []
+    keys = []
+
+    def handler(request):
+        calls.append("post")
+        return httpx.Response(200, json={"answer": "ok"})
+
+    client = _client(handler)
+
+    def fake_answer(q, recall, observer=None):
+        ledger = model_budget.current()
+        assert ledger is not None
+        with ledger.bind(user=None):
+            without_user = ledger.http_request_key(
+                provider="qwen", url=URL, payload=payload()
+            )
+        keys.append(
+            (
+                ledger.http_request_key(provider="qwen", url=URL, payload=payload()),
+                without_user,
+            )
+        )
+        gateway.post("qwen", URL, client=client, json=payload())
+        return {
+            "status": "answered",
+            "answer": "ok",
+            "claims": [],
+            "citations": [],
+            "trace": {"model_budget": ledger.snapshot()},
+        }
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        calls.append("stream")
+        yield httpx.Response(
+            200, content=_sse_body(), request=httpx.Request("POST", url)
+        )
+
+    def fake_generate(q, result):
+        yield from gateway.stream(
+            "lingshu",
+            URL,
+            lingshu._decode,
+            json={"model": "Lingshu-32B", "stream": True, "messages": []},
+        )
+
+    monkeypatch.setattr(questions, "answer", fake_answer)
+    monkeypatch.setattr(questions.lingshu, "generate", fake_generate)
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+
+    q = Question(question="P波是什么意思？", generator="lingshu", decision="local")
+    actor = SimpleNamespace(name="reader", role="guest")
+    generated = questions._events(q, None, actor, None, {"source": "online"})
+    events = []
+    for event in generated:
+        events.append(event)
+        if isinstance(event, dict) and event.get("type") == "result":
+            break
+    assert model_budget.current() is None, "suspended stream must not leak the ledger"
+    generated.close()
+    assert model_budget.current() is None
+    result = events[-1]["data"]
+    snap = result["trace"]["model_budget"]
+
+    assert calls == ["post", "stream"]
+    assert snap["counts"] == {
+        "logical": 2,
+        "attempts": 2,
+        "success": 2,
+        "failure": 0,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["providers"]["qwen"]["attempts"] == 1
+    assert snap["providers"]["lingshu"]["attempts"] == 1
+    assert keys[0][0] != keys[0][1]
+    assert snap["events"][0]["request_hash"] == keys[0][0][:16]
+    assert snap["events"][0]["request_hash"] != keys[0][1][:16]
+    assert model_budget.current() is None
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_compare_shares_one_ledger_across_modes(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.api import questions
+    from app.main import create_app
+
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    monkeypatch.setenv("HEARTQA_MODEL_MAX_ATTEMPTS", "2")
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "budget-compare.sqlite3"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "core")
+    for name in (
+        "NEO4J_URI",
+        "JEV_API_KEY",
+        "TYPESAFE_API_KEY",
+        "WEMM_API_KEY",
+        "LINGSHU_API_KEY",
+        "QWEN_RERANK_API_KEY",
+        "LANGFUSE_PUBLIC_KEY",
+        "LANGFUSE_SECRET_KEY",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    calls = []
+    client = _client(lambda request: httpx.Response(200, json={"answer": "ok"}))
+
+    def fake_answer(q, recall, observer=None):
+        calls.append(q.mode)
+        gateway.post(
+            "qwen", URL, client=client, json=payload(documents=(q.mode,))
+        )
+        return {
+            "status": "answered",
+            "answer": "ok",
+            "claims": [],
+            "citations": [],
+            "trace": {"model_budget": model_budget.current().snapshot()},
+        }
+
+    monkeypatch.setattr(questions, "answer", fake_answer)
+    with TestClient(create_app()) as http:
+        response = http.post(
+            "/api/qa/compare",
+            json={
+                "question": "P波是什么？",
+                "save_history": False,
+                "semantic": False,
+                "generator": "extract",
+            },
+        )
+    assert response.status_code == 200
+    body = response.json()
+    assert calls == ["rag", "sag"]
+    rag = body["rag"]["trace"]["model_budget"]
+    sag = body["sag"]["trace"]["model_budget"]
+    assert rag["counts"]["attempts"] == 1
+    assert sag["counts"]["attempts"] == 2
+    assert sag["counts"]["logical"] == 2
+    assert sag["counts"]["reused"] == 0
+    assert reconcile(sag) == sag["counts"]
+
+
+def test_missing_lingshu_key_is_recorded_as_ledger_refusal(monkeypatch):
+    from app.api import questions
+
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    monkeypatch.delenv("LINGSHU_API_KEY", raising=False)
+
+    def fake_answer(q, recall, observer=None):
+        return {
+            "status": "answered",
+            "answer": "ok",
+            "claims": [],
+            "citations": [],
+            "trace": {},
+        }
+
+    monkeypatch.setattr(questions, "answer", fake_answer)
+    q = Question(question="P波是什么？", generator="lingshu", decision="local")
+    events = list(questions._events(q, None, None, None, {"source": "online"}))
+    result = events[-1]["data"]
+    assert result["trace"]["lingshu"]["fallback"] == "missing_key"
+    snap = result["trace"]["model_budget"]
+    assert snap["counts"] == dict.fromkeys(model_budget.ACCOUNTS, 0)
+    assert snap["stop_counts"] == {"missing_key": 1}
+    assert reconcile(snap) == snap["counts"]
+    assert model_budget.current() is None
+
+
+def test_stream_without_done_is_no_receipt_and_halts(monkeypatch):
+    calls = []
+
+    @contextmanager
+    def incomplete(method, url, **options):
+        calls.append(options)
+        yield httpx.Response(
+            200,
+            content=b'data: {"choices": [{"delta": {"content": "x"}}]}\n\n',
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", incomplete)
+    ledger = Ledger(question="question-1", user="user-1")
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    with ledger_scope(ledger):
+        with pytest.raises(gateway.StreamIncomplete):
+            list(gateway.stream("lingshu", URL, lingshu._decode, json=body))
+        assert ledger.halted_by == "no_receipt"
+        assert len(calls) == 1
+        with pytest.raises(ModelCallStopped) as caught:
+            list(
+                gateway.stream(
+                    "lingshu", URL, lingshu._decode, json={**body, "temperature": 1}
+                )
+            )
+        assert caught.value.reason == "no_receipt"
+    assert len(calls) == 1
+    snap = ledger.snapshot()
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {"no_receipt": 1}
+    assert reconcile(snap) == snap["counts"]
+
+
+def test_lingshu_stream_without_done_falls_back_as_incomplete(monkeypatch):
+    monkeypatch.setenv("LINGSHU_API_KEY", "test")
+    monkeypatch.setattr(lingshu, "check_sources", lambda result: None)
+
+    @contextmanager
+    def incomplete(method, url, **options):
+        yield httpx.Response(
+            200,
+            content=b'data: {"choices": [{"delta": {"content": "P"}}]}\n\n',
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(gateway.httpx, "stream", incomplete)
+    q = Question(question="P波是什么？", generator="lingshu", decision="local")
+    result = {
+        "status": "answered",
+        "claims": [{"text": "P波是心房除极。", "citations": []}],
+        "citations": [],
+        "trace": {},
+    }
+    ledger = Ledger(question=q.question, user="user-1")
+    with ledger_scope(ledger):
+        list(lingshu.generate(q, result))
+    assert result["trace"]["lingshu"]["answer"] == "fallback"
+    assert result["trace"]["lingshu"]["answer_error"] == "incomplete"
+    assert ledger.halted_by == "no_receipt"
+    assert ledger.counts["attempts"] == 1
+    assert ledger.counts["failure"] == 1
+
+
+def test_observability_finish_keeps_model_budget_metadata():
+    from app import observability
+
+    class Span:
+        trace_id = "trace-1"
+
+        def __init__(self):
+            self.metadata = None
+
+        def update(self, *, metadata):
+            self.metadata = metadata
+
+    snapshot = {
+        "version": 1,
+        "traffic": "online",
+        "counts": dict.fromkeys(model_budget.ACCOUNTS, 0),
+        "events": [],
+    }
+    result = {
+        "status": "answered",
+        "citations": [],
+        "trace": {"decision": {"provider": "local"}, "model_budget": snapshot},
+    }
+    span = Span()
+    observability.finish(span, result)
+    assert result["trace"]["langfuse"] == "trace-1"
+    assert span.metadata["model_budget"] == snapshot
+
+
+def test_api_events_records_ledger_snapshot_when_generation_raises(monkeypatch):
+    from app.api import questions
+
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    holder = {}
+
+    def fake_answer(q, recall, observer=None):
+        holder["result"] = {
+            "status": "answered",
+            "answer": "ok",
+            "claims": [],
+            "citations": [],
+            "trace": {},
+        }
+        return holder["result"]
+
+    def broken_generate(q, result):
+        yield from ()
+        raise RuntimeError("stream failed")
+
+    monkeypatch.setattr(questions, "answer", fake_answer)
+    monkeypatch.setattr(questions.lingshu, "generate", broken_generate)
+    with pytest.raises(RuntimeError, match="stream failed"):
+        list(
+            questions._events(
+                Question(question="P波是什么？"),
+                None,
+                None,
+                None,
+                {"source": "online"},
+            )
+        )
+    assert model_budget.current() is None
+    snap = holder["result"]["trace"]["model_budget"]
+    assert snap["counts"] == dict.fromkeys(model_budget.ACCOUNTS, 0)

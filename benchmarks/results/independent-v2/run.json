@@ -1,0 +1,6315 @@
+{
+  "dataset": {
+    "name": "heartqa-independent-v2-20261216",
+    "label": "独立多跳 v2 唯一路径对照",
+    "frozen_at": "2026-12-16",
+    "question_count": 36,
+    "digest": "609329a2665a97dda2b054531bc9e44abd7b075cb78eef0dd7701a198278fcb9",
+    "scope": "同库工程测试，未做外部医学盲审。经过唯一性筛选，结果与多父级压力集不能直接作差。"
+  },
+  "generated_at": "2026-12-16T06:20:10.483753+00:00",
+  "rounds": 2,
+  "settings": {
+    "candidate_limit": 16,
+    "limit": 4,
+    "scorer": "rules",
+    "decision": "local",
+    "generator": "extract",
+    "reviewer": "none",
+    "endpoint_lookup": true,
+    "relation_lookup": true
+  },
+  "arms": {
+    "bm25": {
+      "label": "BM25（RAG）",
+      "mode": "rag",
+      "semantic": false,
+      "detail": "固定 BM25 词项召回，不启用向量与图谱。",
+      "summary": {
+        "total": 36,
+        "complete": 8,
+        "complete_rate": 0.2222,
+        "answered": 8,
+        "pre_retrieval": 1,
+        "status": {
+          "answered": 8,
+          "insufficient": 27,
+          "clarify": 1
+        },
+        "evidence_recall": 0.2222,
+        "citation_precision": 0.2222,
+        "chain_complete": 8,
+        "integrity_failures": 0,
+        "by_hops": {
+          "2": {
+            "total": 24,
+            "complete": 7,
+            "evidence_recall": 0.2917
+          },
+          "3": {
+            "total": 12,
+            "complete": 1,
+            "evidence_recall": 0.0833
+          }
+        },
+        "request_ms": {
+          "n": 72,
+          "p50": 33.994,
+          "p95": 42.416
+        },
+        "retrieval_ms": {
+          "n": 70,
+          "p50": 6.727,
+          "p95": 8.17
+        }
+      },
+      "questions": [
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0002616:1",
+            "hpo_0012727:1",
+            "hpo_0004942:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V01",
+          "question": "从主动脉根部瘤往上查两级，归入哪类表型？",
+          "hops": 2,
+          "ms": [
+            35.715,
+            42.416
+          ],
+          "retrieval_ms": [
+            6.648,
+            8.17
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0002625:1",
+            "hpo_0004936:1",
+            "hpo_0001977:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V02",
+          "question": "按表型分类，深静脉血栓形成上溯两层指的是哪项表型？",
+          "hops": 2,
+          "ms": [
+            36.374,
+            40.866
+          ],
+          "retrieval_ms": [
+            7.115,
+            7.817
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0004950:1",
+            "hpo_0011004:1",
+            "hpo_0100545:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V03",
+          "question": "外周动脉狭窄向上查两层，得到的表型叫什么？",
+          "hops": 2,
+          "ms": [
+            31.987,
+            35.336
+          ],
+          "retrieval_ms": [
+            6.908,
+            7.569
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0005301:1",
+            "hpo_0025575:1",
+            "hpo_0005345:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V04",
+          "question": "从左侧上腔静脉永存往上查两级，归入哪类表型？",
+          "hops": 2,
+          "ms": [
+            35.14,
+            40.49
+          ],
+          "retrieval_ms": [
+            6.736,
+            7.662
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0004962:1",
+            "hpo_0004963:1",
+            "hpo_0005303:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V05",
+          "question": "按表型分类，主动脉弓钙化上溯两层指的是哪项表型？",
+          "hops": 2,
+          "ms": [
+            33.985,
+            33.889
+          ],
+          "retrieval_ms": [
+            6.925,
+            7.221
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0011545:1",
+            "hpo_0011546:1",
+            "hpo_0011554:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V06",
+          "question": "双入口型房室连接向上查两层，得到的表型叫什么？",
+          "hops": 2,
+          "ms": [
+            32.312,
+            35.215
+          ],
+          "retrieval_ms": [
+            7.085,
+            7.639
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0011545:1",
+            "hpo_0011546:1",
+            "hpo_0011561:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V07",
+          "question": "从房室瓣骑跨往上查两级，归入哪类表型？",
+          "hops": 2,
+          "ms": [
+            35.354,
+            36.962
+          ],
+          "retrieval_ms": [
+            7.379,
+            7.856
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0001683:1",
+            "hpo_0004307:1",
+            "hpo_0011586:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V08",
+          "question": "按表型分类，胸腹异位心上溯两层指的是哪项表型？",
+          "hops": 2,
+          "ms": [
+            38.122,
+            38.261
+          ],
+          "retrieval_ms": [
+            7.945,
+            7.976
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0001660:1",
+            "hpo_0011603:1",
+            "hpo_0011610:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V09",
+          "question": "IV型动脉干向上查两层，得到的表型叫什么？",
+          "hops": 2,
+          "ms": [
+            32.402,
+            33.783
+          ],
+          "retrieval_ms": [
+            6.619,
+            7.08
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0012722:1",
+            "hpo_0030956:1",
+            "hpo_0031546:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V10",
+          "question": "从心脏传导阻滞往上查两级，归入哪类表型？",
+          "hops": 2,
+          "ms": [
+            31.887,
+            34.577
+          ],
+          "retrieval_ms": [
+            6.954,
+            7.535
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0005344:1",
+            "hpo_0031635:1",
+            "hpo_0430021:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V11",
+          "question": "按表型分类，左颈总动脉于头臂动脉的异常起源上溯两层指的是哪项表型？",
+          "hops": 2,
+          "ms": [
+            35.606,
+            37.171
+          ],
+          "retrieval_ms": [
+            8.432,
+            8.836
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0031665:1",
+            "hpo_0031664:1",
+            "hpo_0030148:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V12",
+          "question": "心脏收缩中期杂音向上查两层，得到的表型叫什么？",
+          "hops": 2,
+          "ms": [
+            36.017,
+            38.67
+          ],
+          "retrieval_ms": [
+            6.723,
+            7.334
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "med_as:1",
+            "zh_heart:2",
+            "zh_valves:4"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V13",
+          "question": "主动脉瓣狭窄涉及的瓣膜，其瓣前心腔是什么？",
+          "hops": 2,
+          "ms": [
+            33.369,
+            31.787
+          ],
+          "retrieval_ms": [
+            5.446,
+            5.068
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "med_cad:2",
+            "nhlbi_flow:4",
+            "zh_cad:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V14",
+          "question": "主动脉瓣相邻的血管分出的供心血管是什么？",
+          "hops": 2,
+          "ms": [
+            30.108,
+            32.703
+          ],
+          "retrieval_ms": [
+            5.31,
+            5.686
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "medline:1",
+            "zh_psvt:1",
+            "zh_psvt:3"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V15",
+          "question": "房室结折返性心动过速所属类别中，记录心律的检查是什么？",
+          "hops": 2,
+          "ms": [
+            29.667,
+            34.003
+          ],
+          "retrieval_ms": [
+            4.435,
+            5.054
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnmt2e:4",
+            "med_as:2",
+            "med_cad:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V16",
+          "question": "冠状动脉疾病涉及的血管，发出这一分支的结构是什么？",
+          "hops": 2,
+          "ms": [
+            109.233,
+            37.685
+          ],
+          "retrieval_ms": [
+            6.731,
+            6.237
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_btch_ct:1",
+            "med_cad:1",
+            "med_cad:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V17",
+          "question": "冠状动脉CT血管造影可评估的缺血性疾病，涉及的血管是什么？",
+          "hops": 2,
+          "ms": [
+            35.206,
+            36.969
+          ],
+          "retrieval_ms": [
+            5.277,
+            5.762
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "nhlbi_chambers:2",
+            "zh_cycle:2",
+            "zh_pressure:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V18",
+          "question": "舒张压对应的阶段，主要充盈的心腔是什么？",
+          "hops": 2,
+          "ms": [
+            28.747,
+            31.968
+          ],
+          "retrieval_ms": [
+            4.298,
+            4.7
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "med_elect:1",
+            "medline:1",
+            "nhlbi_beat:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V19",
+          "question": "电极片常用于的检查中，可观察的指标是什么？",
+          "hops": 2,
+          "ms": [
+            29.453,
+            32.826
+          ],
+          "retrieval_ms": [
+            4.215,
+            5.341
+          ]
+        },
+        {
+          "complete": false,
+          "status": "clarify",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnnf2e:8",
+            "zh_myo:1",
+            "zh_gas:2"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": null,
+          "generator": null,
+          "vectors": null,
+          "parts": 1,
+          "pre_retrieval": true,
+          "id": "V20",
+          "question": "在心脏生理学中，钾离子参与收缩的组织所在的器官是什么？",
+          "hops": 2,
+          "ms": [
+            23.85,
+            27.791
+          ],
+          "retrieval_ms": [
+            null,
+            null
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "book_openrnns2e:3",
+            "zh_pressure:1",
+            "nhlbi_bp:3"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V21",
+          "question": "柯氏音用于测量的压力指标，其收缩时的读数指什么？",
+          "hops": 2,
+          "ms": [
+            31.851,
+            34.661
+          ],
+          "retrieval_ms": [
+            4.45,
+            4.372
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "medline:1",
+            "nhlbi_beat:1",
+            "zh_tread:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V22",
+          "question": "平板运动试验配合的检查可观察的指标是什么？",
+          "hops": 2,
+          "ms": [
+            30.981,
+            31.001
+          ],
+          "retrieval_ms": [
+            4.589,
+            4.516
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "book_openrnmt2e:6",
+            "zh_heart:2",
+            "med_as:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V23",
+          "question": "体循环起自的心室泵入的动脉是什么？",
+          "hops": 2,
+          "ms": [
+            32.596,
+            35.404
+          ],
+          "retrieval_ms": [
+            4.959,
+            5.271
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "zh_defects:2",
+            "zh_heart:1",
+            "zh_valves:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V24",
+          "question": "三尖瓣的瓣后心腔射血进入的动脉是什么？",
+          "hops": 2,
+          "ms": [
+            30.755,
+            32.435
+          ],
+          "retrieval_ms": [
+            5.018,
+            5.111
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "aha_arr:1",
+            "hpo_0001649:1",
+            "hpo_0004756:1",
+            "hpo_0004758:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V25",
+          "question": "从劳力诱导型多形性室性心动过速往上查三级，归入哪类表型？",
+          "hops": 3,
+          "ms": [
+            34.948,
+            34.207
+          ],
+          "retrieval_ms": [
+            7.188,
+            7.497
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0002621:1",
+            "hpo_0002634:1",
+            "hpo_0004943:1",
+            "hpo_0011004:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V26",
+          "question": "按表型分类，加速性动脉粥样硬化上溯三层指的是哪项表型？",
+          "hops": 3,
+          "ms": [
+            32.794,
+            35.609
+          ],
+          "retrieval_ms": [
+            6.902,
+            7.553
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0004942:1",
+            "hpo_0004970:1",
+            "hpo_0011645:1",
+            "hpo_0012727:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V27",
+          "question": "主动脉窦部扩张向上查三层，得到的表型叫什么？",
+          "hops": 3,
+          "ms": [
+            32.512,
+            40.528
+          ],
+          "retrieval_ms": [
+            7.366,
+            8.654
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0001028:1",
+            "hpo_0011673:1",
+            "hpo_0100742:1",
+            "hpo_0410266:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V28",
+          "question": "从心脏血管瘤往上查三级，归入哪类表型？",
+          "hops": 3,
+          "ms": [
+            33.857,
+            34.416
+          ],
+          "retrieval_ms": [
+            7.249,
+            7.359
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0005150:1",
+            "hpo_0011709:1",
+            "hpo_0030956:1",
+            "hpo_0031546:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V29",
+          "question": "按表型分类，房室分离上溯三层指的是哪项表型？",
+          "hops": 3,
+          "ms": [
+            33.039,
+            109.347
+          ],
+          "retrieval_ms": [
+            6.771,
+            6.94
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "aha_fast:1",
+            "hpo_0004756:1",
+            "hpo_0011841:1",
+            "hpo_0031676:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V30",
+          "question": "心室扑动向上查三层，得到的表型叫什么？",
+          "hops": 3,
+          "ms": [
+            31.758,
+            33.969
+          ],
+          "retrieval_ms": [
+            6.677,
+            7.123
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnmt2e:4",
+            "zh_cad:1",
+            "zh_gas:2",
+            "zh_myo:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V31",
+          "question": "主动脉分出的供心血管，供血的肌肉组织所在的器官是什么？",
+          "hops": 3,
+          "ms": [
+            31.93,
+            32.859
+          ],
+          "retrieval_ms": [
+            5.283,
+            5.601
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnmt2e:4",
+            "med_cct:2",
+            "zh_gas:2",
+            "zh_myo:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V32",
+          "question": "冠状动脉钙化扫描观察的血管，所供血的肌肉组织所在的器官是什么？",
+          "hops": 3,
+          "ms": [
+            33.087,
+            32.944
+          ],
+          "retrieval_ms": [
+            5.904,
+            5.816
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "medline:3",
+            "msd_ecg:5",
+            "nhlbi_chambers:1",
+            "nhlbi_chambers:2"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V33",
+          "question": "S波所属的波群反映电活动的心腔，其来血的上游心腔是什么？",
+          "hops": 3,
+          "ms": [
+            115.389,
+            39.887
+          ],
+          "retrieval_ms": [
+            4.84,
+            4.758
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnha:13",
+            "med_cad:2",
+            "zh_cad:1",
+            "zh_heart:2"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V34",
+          "question": "射血分数描述射血比例的心室泵入的动脉，分出的供心血管是什么？",
+          "hops": 3,
+          "ms": [
+            32.642,
+            34.213
+          ],
+          "retrieval_ms": [
+            5.725,
+            6.0
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "nhlbi_chambers:1",
+            "nhlbi_chambers:2",
+            "zh_cycle:1",
+            "zh_vhd:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V35",
+          "question": "三尖瓣反流的反流时相中，主要参与泵血的心腔，其来血的上游心腔是什么？",
+          "hops": 3,
+          "ms": [
+            34.643,
+            35.475
+          ],
+          "retrieval_ms": [
+            7.073,
+            7.225
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_abpm:2",
+            "zh_abpm:1",
+            "zh_pressure:1",
+            "nhlbi_bp:4"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V36",
+          "question": "白大衣高血压的动态监测方法所监测的指标，舒张时的读数指什么？",
+          "hops": 3,
+          "ms": [
+            32.439,
+            37.372
+          ],
+          "retrieval_ms": [
+            4.095,
+            4.93
+          ]
+        }
+      ]
+    },
+    "vector": {
+      "label": "向量 RAG（BM25 + WeMM）",
+      "mode": "rag",
+      "semantic": true,
+      "detail": "在 BM25 中融合 WeMM 向量召回，不启用图谱。",
+      "summary": {
+        "total": 36,
+        "complete": 11,
+        "complete_rate": 0.3056,
+        "answered": 11,
+        "pre_retrieval": 1,
+        "status": {
+          "answered": 11,
+          "insufficient": 24,
+          "clarify": 1
+        },
+        "evidence_recall": 0.3056,
+        "citation_precision": 0.3056,
+        "chain_complete": 11,
+        "integrity_failures": 0,
+        "by_hops": {
+          "2": {
+            "total": 24,
+            "complete": 9,
+            "evidence_recall": 0.375
+          },
+          "3": {
+            "total": 12,
+            "complete": 2,
+            "evidence_recall": 0.1667
+          }
+        },
+        "request_ms": {
+          "n": 72,
+          "p50": 582.888,
+          "p95": 651.148
+        },
+        "retrieval_ms": {
+          "n": 70,
+          "p50": 554.52,
+          "p95": 621.925
+        }
+      },
+      "questions": [
+        {
+          "complete": true,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0002616:1",
+            "hpo_0012727:1",
+            "hpo_0004942:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V01",
+          "question": "从主动脉根部瘤往上查两级，归入哪类表型？",
+          "hops": 2,
+          "ms": [
+            585.078,
+            568.456
+          ],
+          "retrieval_ms": [
+            556.975,
+            537.956
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0002625:1",
+            "hpo_0004936:1",
+            "hpo_0001977:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V02",
+          "question": "按表型分类，深静脉血栓形成上溯两层指的是哪项表型？",
+          "hops": 2,
+          "ms": [
+            576.688,
+            600.328
+          ],
+          "retrieval_ms": [
+            546.08,
+            569.257
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0004950:1",
+            "hpo_0011004:1",
+            "hpo_0100545:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V03",
+          "question": "外周动脉狭窄向上查两层，得到的表型叫什么？",
+          "hops": 2,
+          "ms": [
+            566.945,
+            602.865
+          ],
+          "retrieval_ms": [
+            543.076,
+            575.952
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0005301:1",
+            "hpo_0025575:1",
+            "hpo_0005345:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V04",
+          "question": "从左侧上腔静脉永存往上查两级，归入哪类表型？",
+          "hops": 2,
+          "ms": [
+            565.514,
+            577.637
+          ],
+          "retrieval_ms": [
+            536.864,
+            546.905
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0005303:1",
+            "hpo_0004962:1",
+            "hpo_0004963:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V05",
+          "question": "按表型分类，主动脉弓钙化上溯两层指的是哪项表型？",
+          "hops": 2,
+          "ms": [
+            585.965,
+            583.674
+          ],
+          "retrieval_ms": [
+            555.452,
+            552.529
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0011545:1",
+            "hpo_0011546:1",
+            "hpo_0011554:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V06",
+          "question": "双入口型房室连接向上查两层，得到的表型叫什么？",
+          "hops": 2,
+          "ms": [
+            575.102,
+            600.185
+          ],
+          "retrieval_ms": [
+            548.837,
+            574.171
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0011545:1",
+            "hpo_0011546:1",
+            "hpo_0011561:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V07",
+          "question": "从房室瓣骑跨往上查两级，归入哪类表型？",
+          "hops": 2,
+          "ms": [
+            575.413,
+            608.732
+          ],
+          "retrieval_ms": [
+            549.494,
+            579.684
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011586:1",
+            "hpo_0001683:1",
+            "hpo_0004307:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V08",
+          "question": "按表型分类，胸腹异位心上溯两层指的是哪项表型？",
+          "hops": 2,
+          "ms": [
+            581.511,
+            601.915
+          ],
+          "retrieval_ms": [
+            544.051,
+            568.285
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0001660:1",
+            "hpo_0011603:1",
+            "hpo_0011610:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V09",
+          "question": "IV型动脉干向上查两层，得到的表型叫什么？",
+          "hops": 2,
+          "ms": [
+            559.858,
+            585.162
+          ],
+          "retrieval_ms": [
+            534.937,
+            555.271
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0012722:1",
+            "hpo_0030956:1",
+            "hpo_0031546:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V10",
+          "question": "从心脏传导阻滞往上查两级，归入哪类表型？",
+          "hops": 2,
+          "ms": [
+            591.334,
+            584.771
+          ],
+          "retrieval_ms": [
+            565.014,
+            558.057
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0005344:1",
+            "hpo_0031635:1",
+            "hpo_0430021:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V11",
+          "question": "按表型分类，左颈总动脉于头臂动脉的异常起源上溯两层指的是哪项表型？",
+          "hops": 2,
+          "ms": [
+            557.658,
+            599.91
+          ],
+          "retrieval_ms": [
+            531.588,
+            571.987
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0031665:1",
+            "hpo_0031664:1",
+            "hpo_0030148:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V12",
+          "question": "心脏收缩中期杂音向上查两层，得到的表型叫什么？",
+          "hops": 2,
+          "ms": [
+            572.711,
+            583.235
+          ],
+          "retrieval_ms": [
+            543.338,
+            552.738
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "med_as:1",
+            "zh_valves:4",
+            "zh_heart:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V13",
+          "question": "主动脉瓣狭窄涉及的瓣膜，其瓣前心腔是什么？",
+          "hops": 2,
+          "ms": [
+            592.408,
+            571.665
+          ],
+          "retrieval_ms": [
+            563.928,
+            540.867
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "med_cad:2",
+            "nhlbi_flow:4",
+            "zh_cad:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V14",
+          "question": "主动脉瓣相邻的血管分出的供心血管是什么？",
+          "hops": 2,
+          "ms": [
+            559.948,
+            562.932
+          ],
+          "retrieval_ms": [
+            533.973,
+            535.257
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "medline:1",
+            "zh_psvt:1",
+            "zh_psvt:3"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V15",
+          "question": "房室结折返性心动过速所属类别中，记录心律的检查是什么？",
+          "hops": 2,
+          "ms": [
+            552.694,
+            573.958
+          ],
+          "retrieval_ms": [
+            527.132,
+            547.739
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnmt2e:4",
+            "med_as:2",
+            "med_cad:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V16",
+          "question": "冠状动脉疾病涉及的血管，发出这一分支的结构是什么？",
+          "hops": 2,
+          "ms": [
+            574.32,
+            576.379
+          ],
+          "retrieval_ms": [
+            549.479,
+            549.094
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_btch_ct:1",
+            "med_cad:1",
+            "med_cad:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V17",
+          "question": "冠状动脉CT血管造影可评估的缺血性疾病，涉及的血管是什么？",
+          "hops": 2,
+          "ms": [
+            569.63,
+            582.541
+          ],
+          "retrieval_ms": [
+            541.218,
+            550.359
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "nhlbi_chambers:2",
+            "zh_cycle:2",
+            "zh_pressure:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V18",
+          "question": "舒张压对应的阶段，主要充盈的心腔是什么？",
+          "hops": 2,
+          "ms": [
+            560.082,
+            574.99
+          ],
+          "retrieval_ms": [
+            534.656,
+            546.871
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "med_elect:1",
+            "medline:1",
+            "nhlbi_beat:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V19",
+          "question": "电极片常用于的检查中，可观察的指标是什么？",
+          "hops": 2,
+          "ms": [
+            560.114,
+            561.967
+          ],
+          "retrieval_ms": [
+            536.282,
+            536.427
+          ]
+        },
+        {
+          "complete": false,
+          "status": "clarify",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnnf2e:8",
+            "zh_myo:1",
+            "zh_gas:2"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": null,
+          "generator": null,
+          "vectors": null,
+          "parts": 1,
+          "pre_retrieval": true,
+          "id": "V20",
+          "question": "在心脏生理学中，钾离子参与收缩的组织所在的器官是什么？",
+          "hops": 2,
+          "ms": [
+            25.369,
+            27.491
+          ],
+          "retrieval_ms": [
+            null,
+            null
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "book_openrnns2e:3",
+            "zh_pressure:1",
+            "nhlbi_bp:3"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V21",
+          "question": "柯氏音用于测量的压力指标，其收缩时的读数指什么？",
+          "hops": 2,
+          "ms": [
+            574.944,
+            606.547
+          ],
+          "retrieval_ms": [
+            546.571,
+            575.408
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "medline:1",
+            "nhlbi_beat:1",
+            "zh_tread:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V22",
+          "question": "平板运动试验配合的检查可观察的指标是什么？",
+          "hops": 2,
+          "ms": [
+            585.399,
+            600.321
+          ],
+          "retrieval_ms": [
+            559.696,
+            573.406
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnmt2e:6",
+            "med_as:2",
+            "zh_heart:2"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V23",
+          "question": "体循环起自的心室泵入的动脉是什么？",
+          "hops": 2,
+          "ms": [
+            549.091,
+            578.108
+          ],
+          "retrieval_ms": [
+            525.364,
+            550.974
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "zh_defects:2",
+            "zh_heart:1",
+            "zh_valves:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V24",
+          "question": "三尖瓣的瓣后心腔射血进入的动脉是什么？",
+          "hops": 2,
+          "ms": [
+            607.322,
+            575.755
+          ],
+          "retrieval_ms": [
+            580.733,
+            550.438
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "aha_arr:1",
+            "hpo_0001649:1",
+            "hpo_0004756:1",
+            "hpo_0004758:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V25",
+          "question": "从劳力诱导型多形性室性心动过速往上查三级，归入哪类表型？",
+          "hops": 3,
+          "ms": [
+            581.805,
+            588.147
+          ],
+          "retrieval_ms": [
+            555.733,
+            560.643
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0002621:1",
+            "hpo_0002634:1",
+            "hpo_0004943:1",
+            "hpo_0011004:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V26",
+          "question": "按表型分类，加速性动脉粥样硬化上溯三层指的是哪项表型？",
+          "hops": 3,
+          "ms": [
+            579.294,
+            586.828
+          ],
+          "retrieval_ms": [
+            553.77,
+            559.717
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0004942:1",
+            "hpo_0004970:1",
+            "hpo_0011645:1",
+            "hpo_0012727:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V27",
+          "question": "主动脉窦部扩张向上查三层，得到的表型叫什么？",
+          "hops": 3,
+          "ms": [
+            609.109,
+            599.168
+          ],
+          "retrieval_ms": [
+            584.197,
+            572.418
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011673:1",
+            "hpo_0410266:1",
+            "hpo_0001028:1",
+            "hpo_0100742:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V28",
+          "question": "从心脏血管瘤往上查三级，归入哪类表型？",
+          "hops": 3,
+          "ms": [
+            591.07,
+            651.148
+          ],
+          "retrieval_ms": [
+            562.432,
+            621.925
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0005150:1",
+            "hpo_0011709:1",
+            "hpo_0030956:1",
+            "hpo_0031546:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V29",
+          "question": "按表型分类，房室分离上溯三层指的是哪项表型？",
+          "hops": 3,
+          "ms": [
+            572.06,
+            591.946
+          ],
+          "retrieval_ms": [
+            548.167,
+            564.66
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "aha_fast:1",
+            "hpo_0004756:1",
+            "hpo_0011841:1",
+            "hpo_0031676:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V30",
+          "question": "心室扑动向上查三层，得到的表型叫什么？",
+          "hops": 3,
+          "ms": [
+            576.075,
+            567.833
+          ],
+          "retrieval_ms": [
+            550.752,
+            540.569
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnmt2e:4",
+            "zh_cad:1",
+            "zh_gas:2",
+            "zh_myo:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V31",
+          "question": "主动脉分出的供心血管，供血的肌肉组织所在的器官是什么？",
+          "hops": 3,
+          "ms": [
+            592.755,
+            586.263
+          ],
+          "retrieval_ms": [
+            566.005,
+            557.707
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnmt2e:4",
+            "med_cct:2",
+            "zh_gas:2",
+            "zh_myo:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V32",
+          "question": "冠状动脉钙化扫描观察的血管，所供血的肌肉组织所在的器官是什么？",
+          "hops": 3,
+          "ms": [
+            598.631,
+            589.588
+          ],
+          "retrieval_ms": [
+            572.51,
+            563.434
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "medline:3",
+            "msd_ecg:5",
+            "nhlbi_chambers:1",
+            "nhlbi_chambers:2"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V33",
+          "question": "S波所属的波群反映电活动的心腔，其来血的上游心腔是什么？",
+          "hops": 3,
+          "ms": [
+            856.697,
+            590.29
+          ],
+          "retrieval_ms": [
+            830.406,
+            561.735
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnha:13",
+            "med_cad:2",
+            "zh_cad:1",
+            "zh_heart:2"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V34",
+          "question": "射血分数描述射血比例的心室泵入的动脉，分出的供心血管是什么？",
+          "hops": 3,
+          "ms": [
+            843.066,
+            608.577
+          ],
+          "retrieval_ms": [
+            816.788,
+            580.905
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "nhlbi_chambers:1",
+            "nhlbi_chambers:2",
+            "zh_cycle:1",
+            "zh_vhd:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V35",
+          "question": "三尖瓣反流的反流时相中，主要参与泵血的心腔，其来血的上游心腔是什么？",
+          "hops": 3,
+          "ms": [
+            898.355,
+            594.18
+          ],
+          "retrieval_ms": [
+            871.446,
+            564.841
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": {
+            "model": "WeMM-Embedding-9B",
+            "total": 2207,
+            "indexed": 2207,
+            "status": "ready",
+            "candidates": 16
+          },
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_abpm:2",
+            "zh_abpm:1",
+            "zh_pressure:1",
+            "nhlbi_bp:4"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "rag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V36",
+          "question": "白大衣高血压的动态监测方法所监测的指标，舒张时的读数指什么？",
+          "hops": 3,
+          "ms": [
+            587.799,
+            578.911
+          ],
+          "retrieval_ms": [
+            559.745,
+            546.815
+          ]
+        }
+      ]
+    },
+    "sag": {
+      "label": "Neo4j SAG",
+      "mode": "sag",
+      "semantic": false,
+      "detail": "固定图谱检索，候选段落由实体关系与支撑段落产生。",
+      "summary": {
+        "total": 36,
+        "complete": 4,
+        "complete_rate": 0.1111,
+        "answered": 4,
+        "pre_retrieval": 1,
+        "status": {
+          "insufficient": 31,
+          "answered": 4,
+          "clarify": 1
+        },
+        "evidence_recall": 0.1111,
+        "citation_precision": 0.1111,
+        "chain_complete": 4,
+        "integrity_failures": 0,
+        "by_hops": {
+          "2": {
+            "total": 24,
+            "complete": 4,
+            "evidence_recall": 0.1667
+          },
+          "3": {
+            "total": 12,
+            "complete": 0,
+            "evidence_recall": 0.0
+          }
+        },
+        "request_ms": {
+          "n": 72,
+          "p50": 169.376,
+          "p95": 183.741
+        },
+        "retrieval_ms": {
+          "n": 70,
+          "p50": 141.903,
+          "p95": 149.391
+        }
+      },
+      "questions": [
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0002616:1",
+            "hpo_0004942:1",
+            "hpo_0012727:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V01",
+          "question": "从主动脉根部瘤往上查两级，归入哪类表型？",
+          "hops": 2,
+          "ms": [
+            165.281,
+            171.831
+          ],
+          "retrieval_ms": [
+            140.345,
+            142.11
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0001977:1",
+            "hpo_0002625:1",
+            "hpo_0004936:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V02",
+          "question": "按表型分类，深静脉血栓形成上溯两层指的是哪项表型？",
+          "hops": 2,
+          "ms": [
+            165.15,
+            177.791
+          ],
+          "retrieval_ms": [
+            139.531,
+            147.168
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0004950:1",
+            "hpo_0011004:1",
+            "hpo_0100545:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V03",
+          "question": "外周动脉狭窄向上查两层，得到的表型叫什么？",
+          "hops": 2,
+          "ms": [
+            169.393,
+            173.057
+          ],
+          "retrieval_ms": [
+            143.092,
+            143.621
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0005301:1",
+            "hpo_0005345:1",
+            "hpo_0025575:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V04",
+          "question": "从左侧上腔静脉永存往上查两级，归入哪类表型？",
+          "hops": 2,
+          "ms": [
+            165.342,
+            168.648
+          ],
+          "retrieval_ms": [
+            139.624,
+            140.263
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0004962:1",
+            "hpo_0004963:1",
+            "hpo_0005303:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V05",
+          "question": "按表型分类，主动脉弓钙化上溯两层指的是哪项表型？",
+          "hops": 2,
+          "ms": [
+            165.457,
+            165.182
+          ],
+          "retrieval_ms": [
+            139.706,
+            138.374
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0011545:1",
+            "hpo_0011546:1",
+            "hpo_0011554:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V06",
+          "question": "双入口型房室连接向上查两层，得到的表型叫什么？",
+          "hops": 2,
+          "ms": [
+            169.684,
+            172.952
+          ],
+          "retrieval_ms": [
+            143.91,
+            146.336
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0011545:1",
+            "hpo_0011546:1",
+            "hpo_0011561:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V07",
+          "question": "从房室瓣骑跨往上查两级，归入哪类表型？",
+          "hops": 2,
+          "ms": [
+            164.395,
+            175.483
+          ],
+          "retrieval_ms": [
+            139.165,
+            145.064
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0001683:1",
+            "hpo_0004307:1",
+            "hpo_0011586:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V08",
+          "question": "按表型分类，胸腹异位心上溯两层指的是哪项表型？",
+          "hops": 2,
+          "ms": [
+            169.214,
+            177.286
+          ],
+          "retrieval_ms": [
+            142.988,
+            145.94
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0001660:1",
+            "hpo_0011603:1",
+            "hpo_0011610:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V09",
+          "question": "IV型动脉干向上查两层，得到的表型叫什么？",
+          "hops": 2,
+          "ms": [
+            162.901,
+            175.139
+          ],
+          "retrieval_ms": [
+            137.544,
+            147.448
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0012722:1",
+            "hpo_0030956:1",
+            "hpo_0031546:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V10",
+          "question": "从心脏传导阻滞往上查两级，归入哪类表型？",
+          "hops": 2,
+          "ms": [
+            169.562,
+            171.714
+          ],
+          "retrieval_ms": [
+            140.756,
+            145.415
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0005344:1",
+            "hpo_0031635:1",
+            "hpo_0430021:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V11",
+          "question": "按表型分类，左颈总动脉于头臂动脉的异常起源上溯两层指的是哪项表型？",
+          "hops": 2,
+          "ms": [
+            174.545,
+            173.045
+          ],
+          "retrieval_ms": [
+            148.213,
+            144.691
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0030148:1",
+            "hpo_0031664:1",
+            "hpo_0031665:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V12",
+          "question": "心脏收缩中期杂音向上查两层，得到的表型叫什么？",
+          "hops": 2,
+          "ms": [
+            175.529,
+            168.341
+          ],
+          "retrieval_ms": [
+            145.906,
+            139.783
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "med_as:1",
+            "zh_valves:4",
+            "zh_heart:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V13",
+          "question": "主动脉瓣狭窄涉及的瓣膜，其瓣前心腔是什么？",
+          "hops": 2,
+          "ms": [
+            174.384,
+            249.536
+          ],
+          "retrieval_ms": [
+            142.402,
+            141.923
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "med_cad:2",
+            "nhlbi_flow:4",
+            "zh_cad:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V14",
+          "question": "主动脉瓣相邻的血管分出的供心血管是什么？",
+          "hops": 2,
+          "ms": [
+            166.688,
+            171.23
+          ],
+          "retrieval_ms": [
+            139.798,
+            145.211
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "medline:1",
+            "zh_psvt:1",
+            "zh_psvt:3"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V15",
+          "question": "房室结折返性心动过速所属类别中，记录心律的检查是什么？",
+          "hops": 2,
+          "ms": [
+            163.964,
+            164.199
+          ],
+          "retrieval_ms": [
+            138.295,
+            135.852
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnmt2e:4",
+            "med_as:2",
+            "med_cad:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V16",
+          "question": "冠状动脉疾病涉及的血管，发出这一分支的结构是什么？",
+          "hops": 2,
+          "ms": [
+            168.619,
+            169.846
+          ],
+          "retrieval_ms": [
+            141.882,
+            142.668
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_btch_ct:1",
+            "med_cad:1",
+            "med_cad:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V17",
+          "question": "冠状动脉CT血管造影可评估的缺血性疾病，涉及的血管是什么？",
+          "hops": 2,
+          "ms": [
+            168.103,
+            172.209
+          ],
+          "retrieval_ms": [
+            137.682,
+            139.987
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "nhlbi_chambers:2",
+            "zh_cycle:2",
+            "zh_pressure:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V18",
+          "question": "舒张压对应的阶段，主要充盈的心腔是什么？",
+          "hops": 2,
+          "ms": [
+            175.994,
+            166.738
+          ],
+          "retrieval_ms": [
+            149.391,
+            140.974
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "med_elect:1",
+            "medline:1",
+            "nhlbi_beat:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V19",
+          "question": "电极片常用于的检查中，可观察的指标是什么？",
+          "hops": 2,
+          "ms": [
+            165.591,
+            166.38
+          ],
+          "retrieval_ms": [
+            140.705,
+            138.796
+          ]
+        },
+        {
+          "complete": false,
+          "status": "clarify",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnnf2e:8",
+            "zh_myo:1",
+            "zh_gas:2"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": null,
+          "generator": null,
+          "vectors": null,
+          "parts": 1,
+          "pre_retrieval": true,
+          "id": "V20",
+          "question": "在心脏生理学中，钾离子参与收缩的组织所在的器官是什么？",
+          "hops": 2,
+          "ms": [
+            25.988,
+            26.847
+          ],
+          "retrieval_ms": [
+            null,
+            null
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "book_openrnns2e:3",
+            "zh_pressure:1",
+            "nhlbi_bp:3"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V21",
+          "question": "柯氏音用于测量的压力指标，其收缩时的读数指什么？",
+          "hops": 2,
+          "ms": [
+            181.247,
+            178.688
+          ],
+          "retrieval_ms": [
+            147.266,
+            145.86
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "medline:1",
+            "nhlbi_beat:1",
+            "zh_tread:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V22",
+          "question": "平板运动试验配合的检查可观察的指标是什么？",
+          "hops": 2,
+          "ms": [
+            164.931,
+            163.719
+          ],
+          "retrieval_ms": [
+            139.692,
+            138.106
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "book_openrnmt2e:6",
+            "zh_heart:2",
+            "med_as:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V23",
+          "question": "体循环起自的心室泵入的动脉是什么？",
+          "hops": 2,
+          "ms": [
+            185.192,
+            172.931
+          ],
+          "retrieval_ms": [
+            155.149,
+            140.481
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "zh_defects:2",
+            "zh_heart:1",
+            "zh_valves:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V24",
+          "question": "三尖瓣的瓣后心腔射血进入的动脉是什么？",
+          "hops": 2,
+          "ms": [
+            166.793,
+            183.741
+          ],
+          "retrieval_ms": [
+            141.153,
+            155.225
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "aha_arr:1",
+            "hpo_0001649:1",
+            "hpo_0004756:1",
+            "hpo_0004758:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V25",
+          "question": "从劳力诱导型多形性室性心动过速往上查三级，归入哪类表型？",
+          "hops": 3,
+          "ms": [
+            167.8,
+            172.461
+          ],
+          "retrieval_ms": [
+            141.781,
+            144.413
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0002621:1",
+            "hpo_0002634:1",
+            "hpo_0004943:1",
+            "hpo_0011004:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V26",
+          "question": "按表型分类，加速性动脉粥样硬化上溯三层指的是哪项表型？",
+          "hops": 3,
+          "ms": [
+            169.312,
+            171.87
+          ],
+          "retrieval_ms": [
+            144.255,
+            145.425
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0004942:1",
+            "hpo_0004970:1",
+            "hpo_0011645:1",
+            "hpo_0012727:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V27",
+          "question": "主动脉窦部扩张向上查三层，得到的表型叫什么？",
+          "hops": 3,
+          "ms": [
+            169.786,
+            167.919
+          ],
+          "retrieval_ms": [
+            145.451,
+            140.43
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0001028:1",
+            "hpo_0011673:1",
+            "hpo_0100742:1",
+            "hpo_0410266:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V28",
+          "question": "从心脏血管瘤往上查三级，归入哪类表型？",
+          "hops": 3,
+          "ms": [
+            169.359,
+            176.529
+          ],
+          "retrieval_ms": [
+            143.245,
+            148.297
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "hpo_0005150:1",
+            "hpo_0011709:1",
+            "hpo_0030956:1",
+            "hpo_0031546:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V29",
+          "question": "按表型分类，房室分离上溯三层指的是哪项表型？",
+          "hops": 3,
+          "ms": [
+            166.177,
+            173.26
+          ],
+          "retrieval_ms": [
+            139.959,
+            145.807
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "aha_fast:1",
+            "hpo_0004756:1",
+            "hpo_0011841:1",
+            "hpo_0031676:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V30",
+          "question": "心室扑动向上查三层，得到的表型叫什么？",
+          "hops": 3,
+          "ms": [
+            165.757,
+            167.1
+          ],
+          "retrieval_ms": [
+            140.245,
+            138.987
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnmt2e:4",
+            "zh_cad:1",
+            "zh_gas:2",
+            "zh_myo:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V31",
+          "question": "主动脉分出的供心血管，供血的肌肉组织所在的器官是什么？",
+          "hops": 3,
+          "ms": [
+            172.788,
+            184.225
+          ],
+          "retrieval_ms": [
+            147.531,
+            156.763
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnmt2e:4",
+            "med_cct:2",
+            "zh_gas:2",
+            "zh_myo:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V32",
+          "question": "冠状动脉钙化扫描观察的血管，所供血的肌肉组织所在的器官是什么？",
+          "hops": 3,
+          "ms": [
+            171.676,
+            168.614
+          ],
+          "retrieval_ms": [
+            144.318,
+            138.805
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "medline:3",
+            "msd_ecg:5",
+            "nhlbi_chambers:1",
+            "nhlbi_chambers:2"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V33",
+          "question": "S波所属的波群反映电活动的心腔，其来血的上游心腔是什么？",
+          "hops": 3,
+          "ms": [
+            164.757,
+            174.562
+          ],
+          "retrieval_ms": [
+            137.588,
+            144.933
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnha:13",
+            "med_cad:2",
+            "zh_cad:1",
+            "zh_heart:2"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V34",
+          "question": "射血分数描述射血比例的心室泵入的动脉，分出的供心血管是什么？",
+          "hops": 3,
+          "ms": [
+            164.309,
+            170.19
+          ],
+          "retrieval_ms": [
+            136.929,
+            141.328
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "nhlbi_chambers:1",
+            "nhlbi_chambers:2",
+            "zh_cycle:1",
+            "zh_vhd:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V35",
+          "question": "三尖瓣反流的反流时相中，主要参与泵血的心腔，其来血的上游心腔是什么？",
+          "hops": 3,
+          "ms": [
+            167.644,
+            171.738
+          ],
+          "retrieval_ms": [
+            141.287,
+            142.742
+          ]
+        },
+        {
+          "complete": false,
+          "vectors": null,
+          "status": "insufficient",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "nhlbi_bp:4",
+            "zh_abpm:1",
+            "zh_abpm:2",
+            "zh_pressure:1"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": "sag",
+          "generator": "none",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V36",
+          "question": "白大衣高血压的动态监测方法所监测的指标，舒张时的读数指什么？",
+          "hops": 3,
+          "ms": [
+            165.407,
+            166.374
+          ],
+          "retrieval_ms": [
+            136.648,
+            138.219
+          ]
+        }
+      ]
+    },
+    "hybrid": {
+      "label": "RAG + 图谱（原规则）",
+      "mode": "hybrid",
+      "semantic": false,
+      "detail": "BM25 与图谱融合后按原规则扩展；不启用向量和任何重排。",
+      "summary": {
+        "total": 36,
+        "complete": 35,
+        "complete_rate": 0.9722,
+        "answered": 35,
+        "pre_retrieval": 1,
+        "status": {
+          "answered": 35,
+          "clarify": 1
+        },
+        "evidence_recall": 0.9722,
+        "citation_precision": 0.9722,
+        "chain_complete": 35,
+        "integrity_failures": 0,
+        "by_hops": {
+          "2": {
+            "total": 24,
+            "complete": 23,
+            "evidence_recall": 0.9583
+          },
+          "3": {
+            "total": 12,
+            "complete": 12,
+            "evidence_recall": 1.0
+          }
+        },
+        "request_ms": {
+          "n": 72,
+          "p50": 202.091,
+          "p95": 359.132
+        },
+        "retrieval_ms": {
+          "n": 70,
+          "p50": 169.867,
+          "p95": 329.104
+        }
+      },
+      "questions": [
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0002616:1",
+            "hpo_0012727:1",
+            "hpo_0004942:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V01",
+          "question": "从主动脉根部瘤往上查两级，归入哪类表型？",
+          "hops": 2,
+          "ms": [
+            189.859,
+            197.746
+          ],
+          "retrieval_ms": [
+            159.954,
+            159.886
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0002625:1",
+            "hpo_0004936:1",
+            "hpo_0001977:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V02",
+          "question": "按表型分类，深静脉血栓形成上溯两层指的是哪项表型？",
+          "hops": 2,
+          "ms": [
+            192.456,
+            196.092
+          ],
+          "retrieval_ms": [
+            161.204,
+            162.858
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0004950:1",
+            "hpo_0100545:1",
+            "hpo_0011004:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V03",
+          "question": "外周动脉狭窄向上查两层，得到的表型叫什么？",
+          "hops": 2,
+          "ms": [
+            195.582,
+            201.127
+          ],
+          "retrieval_ms": [
+            165.753,
+            168.509
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0005301:1",
+            "hpo_0025575:1",
+            "hpo_0005345:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V04",
+          "question": "从左侧上腔静脉永存往上查两级，归入哪类表型？",
+          "hops": 2,
+          "ms": [
+            196.538,
+            208.144
+          ],
+          "retrieval_ms": [
+            166.486,
+            175.674
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0005303:1",
+            "hpo_0004962:1",
+            "hpo_0004963:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V05",
+          "question": "按表型分类，主动脉弓钙化上溯两层指的是哪项表型？",
+          "hops": 2,
+          "ms": [
+            186.399,
+            197.027
+          ],
+          "retrieval_ms": [
+            155.41,
+            160.845
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011554:1",
+            "hpo_0011546:1",
+            "hpo_0011545:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V06",
+          "question": "双入口型房室连接向上查两层，得到的表型叫什么？",
+          "hops": 2,
+          "ms": [
+            193.336,
+            196.121
+          ],
+          "retrieval_ms": [
+            163.206,
+            164.274
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011561:1",
+            "hpo_0011546:1",
+            "hpo_0011545:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V07",
+          "question": "从房室瓣骑跨往上查两级，归入哪类表型？",
+          "hops": 2,
+          "ms": [
+            204.541,
+            207.974
+          ],
+          "retrieval_ms": [
+            172.42,
+            176.022
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011586:1",
+            "hpo_0001683:1",
+            "hpo_0004307:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V08",
+          "question": "按表型分类，胸腹异位心上溯两层指的是哪项表型？",
+          "hops": 2,
+          "ms": [
+            203.289,
+            201.487
+          ],
+          "retrieval_ms": [
+            167.072,
+            167.168
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011610:1",
+            "hpo_0001660:1",
+            "hpo_0011603:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V09",
+          "question": "IV型动脉干向上查两层，得到的表型叫什么？",
+          "hops": 2,
+          "ms": [
+            187.317,
+            190.32
+          ],
+          "retrieval_ms": [
+            158.016,
+            158.903
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0012722:1",
+            "hpo_0031546:1",
+            "hpo_0030956:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V10",
+          "question": "从心脏传导阻滞往上查两级，归入哪类表型？",
+          "hops": 2,
+          "ms": [
+            193.176,
+            209.409
+          ],
+          "retrieval_ms": [
+            162.575,
+            177.516
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0031635:1",
+            "hpo_0430021:1",
+            "hpo_0005344:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V11",
+          "question": "按表型分类，左颈总动脉于头臂动脉的异常起源上溯两层指的是哪项表型？",
+          "hops": 2,
+          "ms": [
+            199.528,
+            202.071
+          ],
+          "retrieval_ms": [
+            166.624,
+            168.767
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0031665:1",
+            "hpo_0031664:1",
+            "hpo_0030148:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V12",
+          "question": "心脏收缩中期杂音向上查两层，得到的表型叫什么？",
+          "hops": 2,
+          "ms": [
+            174.139,
+            185.072
+          ],
+          "retrieval_ms": [
+            145.201,
+            153.471
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "med_as:1",
+            "zh_valves:4",
+            "zh_heart:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V13",
+          "question": "主动脉瓣狭窄涉及的瓣膜，其瓣前心腔是什么？",
+          "hops": 2,
+          "ms": [
+            188.426,
+            195.003
+          ],
+          "retrieval_ms": [
+            159.361,
+            164.52
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "nhlbi_flow:4",
+            "zh_cad:1",
+            "med_cad:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V14",
+          "question": "主动脉瓣相邻的血管分出的供心血管是什么？",
+          "hops": 2,
+          "ms": [
+            259.272,
+            267.6
+          ],
+          "retrieval_ms": [
+            228.193,
+            235.258
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_psvt:1",
+            "zh_psvt:3",
+            "medline:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V15",
+          "question": "房室结折返性心动过速所属类别中，记录心律的检查是什么？",
+          "hops": 2,
+          "ms": [
+            202.111,
+            203.411
+          ],
+          "retrieval_ms": [
+            170.53,
+            171.235
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "med_cad:1",
+            "book_openrnmt2e:4",
+            "med_as:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V16",
+          "question": "冠状动脉疾病涉及的血管，发出这一分支的结构是什么？",
+          "hops": 2,
+          "ms": [
+            245.927,
+            255.516
+          ],
+          "retrieval_ms": [
+            216.077,
+            222.747
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_btch_ct:1",
+            "med_cad:1",
+            "med_cad:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V17",
+          "question": "冠状动脉CT血管造影可评估的缺血性疾病，涉及的血管是什么？",
+          "hops": 2,
+          "ms": [
+            179.389,
+            180.864
+          ],
+          "retrieval_ms": [
+            149.141,
+            148.304
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_pressure:1",
+            "zh_cycle:2",
+            "nhlbi_chambers:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V18",
+          "question": "舒张压对应的阶段，主要充盈的心腔是什么？",
+          "hops": 2,
+          "ms": [
+            359.132,
+            380.144
+          ],
+          "retrieval_ms": [
+            329.104,
+            349.149
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "med_elect:1",
+            "medline:1",
+            "nhlbi_beat:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V19",
+          "question": "电极片常用于的检查中，可观察的指标是什么？",
+          "hops": 2,
+          "ms": [
+            263.242,
+            258.311
+          ],
+          "retrieval_ms": [
+            229.677,
+            225.921
+          ]
+        },
+        {
+          "complete": false,
+          "status": "clarify",
+          "coverage": 0.0,
+          "precision": 0.0,
+          "actual": [],
+          "missing": [
+            "book_openrnnf2e:8",
+            "zh_myo:1",
+            "zh_gas:2"
+          ],
+          "extra": [],
+          "chain_complete": false,
+          "integrity": true,
+          "selected": null,
+          "generator": null,
+          "vectors": null,
+          "parts": 1,
+          "pre_retrieval": true,
+          "id": "V20",
+          "question": "在心脏生理学中，钾离子参与收缩的组织所在的器官是什么？",
+          "hops": 2,
+          "ms": [
+            26.264,
+            26.96
+          ],
+          "retrieval_ms": [
+            null,
+            null
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "book_openrnns2e:3",
+            "zh_pressure:1",
+            "nhlbi_bp:3"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V21",
+          "question": "柯氏音用于测量的压力指标，其收缩时的读数指什么？",
+          "hops": 2,
+          "ms": [
+            179.617,
+            178.848
+          ],
+          "retrieval_ms": [
+            148.525,
+            148.902
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_tread:1",
+            "medline:1",
+            "nhlbi_beat:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V22",
+          "question": "平板运动试验配合的检查可观察的指标是什么？",
+          "hops": 2,
+          "ms": [
+            235.498,
+            233.62
+          ],
+          "retrieval_ms": [
+            205.024,
+            201.61
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "book_openrnmt2e:6",
+            "zh_heart:2",
+            "med_as:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V23",
+          "question": "体循环起自的心室泵入的动脉是什么？",
+          "hops": 2,
+          "ms": [
+            176.308,
+            183.405
+          ],
+          "retrieval_ms": [
+            147.504,
+            152.076
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_valves:1",
+            "zh_heart:1",
+            "zh_defects:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V24",
+          "question": "三尖瓣的瓣后心腔射血进入的动脉是什么？",
+          "hops": 2,
+          "ms": [
+            317.818,
+            333.451
+          ],
+          "retrieval_ms": [
+            287.787,
+            300.928
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0004758:1",
+            "hpo_0004756:1",
+            "hpo_0001649:1",
+            "aha_arr:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V25",
+          "question": "从劳力诱导型多形性室性心动过速往上查三级，归入哪类表型？",
+          "hops": 3,
+          "ms": [
+            213.839,
+            223.379
+          ],
+          "retrieval_ms": [
+            182.998,
+            188.618
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0004943:1",
+            "hpo_0002621:1",
+            "hpo_0002634:1",
+            "hpo_0011004:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V26",
+          "question": "按表型分类，加速性动脉粥样硬化上溯三层指的是哪项表型？",
+          "hops": 3,
+          "ms": [
+            214.171,
+            229.279
+          ],
+          "retrieval_ms": [
+            184.39,
+            194.821
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011645:1",
+            "hpo_0004970:1",
+            "hpo_0012727:1",
+            "hpo_0004942:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V27",
+          "question": "主动脉窦部扩张向上查三层，得到的表型叫什么？",
+          "hops": 3,
+          "ms": [
+            191.259,
+            193.525
+          ],
+          "retrieval_ms": [
+            161.347,
+            161.479
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011673:1",
+            "hpo_0410266:1",
+            "hpo_0001028:1",
+            "hpo_0100742:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V28",
+          "question": "从心脏血管瘤往上查三级，归入哪类表型？",
+          "hops": 3,
+          "ms": [
+            221.128,
+            223.621
+          ],
+          "retrieval_ms": [
+            190.516,
+            191.122
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011709:1",
+            "hpo_0005150:1",
+            "hpo_0031546:1",
+            "hpo_0030956:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V29",
+          "question": "按表型分类，房室分离上溯三层指的是哪项表型？",
+          "hops": 3,
+          "ms": [
+            199.961,
+            205.17
+          ],
+          "retrieval_ms": [
+            169.204,
+            172.301
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "hpo_0011841:1",
+            "hpo_0031676:1",
+            "hpo_0004756:1",
+            "aha_fast:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V30",
+          "question": "心室扑动向上查三层，得到的表型叫什么？",
+          "hops": 3,
+          "ms": [
+            221.212,
+            229.071
+          ],
+          "retrieval_ms": [
+            190.835,
+            197.087
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_cad:1",
+            "book_openrnmt2e:4",
+            "zh_myo:1",
+            "zh_gas:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V31",
+          "question": "主动脉分出的供心血管，供血的肌肉组织所在的器官是什么？",
+          "hops": 3,
+          "ms": [
+            281.912,
+            294.768
+          ],
+          "retrieval_ms": [
+            251.275,
+            260.206
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "med_cct:2",
+            "book_openrnmt2e:4",
+            "zh_myo:1",
+            "zh_gas:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V32",
+          "question": "冠状动脉钙化扫描观察的血管，所供血的肌肉组织所在的器官是什么？",
+          "hops": 3,
+          "ms": [
+            179.608,
+            191.537
+          ],
+          "retrieval_ms": [
+            148.822,
+            156.909
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "msd_ecg:5",
+            "medline:3",
+            "nhlbi_chambers:2",
+            "nhlbi_chambers:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V33",
+          "question": "S波所属的波群反映电活动的心腔，其来血的上游心腔是什么？",
+          "hops": 3,
+          "ms": [
+            373.598,
+            389.074
+          ],
+          "retrieval_ms": [
+            342.588,
+            356.248
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "book_openrnha:13",
+            "zh_heart:2",
+            "zh_cad:1",
+            "med_cad:2"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V34",
+          "question": "射血分数描述射血比例的心室泵入的动脉，分出的供心血管是什么？",
+          "hops": 3,
+          "ms": [
+            242.048,
+            245.38
+          ],
+          "retrieval_ms": [
+            211.027,
+            212.876
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_vhd:1",
+            "zh_cycle:1",
+            "nhlbi_chambers:2",
+            "nhlbi_chambers:1"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V35",
+          "question": "三尖瓣反流的反流时相中，主要参与泵血的心腔，其来血的上游心腔是什么？",
+          "hops": 3,
+          "ms": [
+            289.371,
+            307.783
+          ],
+          "retrieval_ms": [
+            257.132,
+            272.545
+          ]
+        },
+        {
+          "complete": true,
+          "vectors": null,
+          "status": "answered",
+          "coverage": 1.0,
+          "precision": 1.0,
+          "actual": [
+            "zh_abpm:2",
+            "zh_abpm:1",
+            "zh_pressure:1",
+            "nhlbi_bp:4"
+          ],
+          "missing": [],
+          "extra": [],
+          "chain_complete": true,
+          "integrity": true,
+          "selected": "hybrid",
+          "generator": "extract",
+          "parts": 1,
+          "nodes": 5,
+          "id": "V36",
+          "question": "白大衣高血压的动态监测方法所监测的指标，舒张时的读数指什么？",
+          "hops": 3,
+          "ms": [
+            181.985,
+            188.939
+          ],
+          "retrieval_ms": [
+            150.994,
+            153.759
+          ]
+        }
+      ]
+    }
+  },
+  "missing": [
+    {
+      "arm": "bm25",
+      "case": "V03",
+      "question": "外周动脉狭窄向上查两层，得到的表型叫什么？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0004950:1",
+        "hpo_0011004:1",
+        "hpo_0100545:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V05",
+      "question": "按表型分类，主动脉弓钙化上溯两层指的是哪项表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0004962:1",
+        "hpo_0004963:1",
+        "hpo_0005303:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V06",
+      "question": "双入口型房室连接向上查两层，得到的表型叫什么？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0011545:1",
+        "hpo_0011546:1",
+        "hpo_0011554:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V07",
+      "question": "从房室瓣骑跨往上查两级，归入哪类表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0011545:1",
+        "hpo_0011546:1",
+        "hpo_0011561:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V08",
+      "question": "按表型分类，胸腹异位心上溯两层指的是哪项表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0001683:1",
+        "hpo_0004307:1",
+        "hpo_0011586:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V09",
+      "question": "IV型动脉干向上查两层，得到的表型叫什么？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0001660:1",
+        "hpo_0011603:1",
+        "hpo_0011610:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V10",
+      "question": "从心脏传导阻滞往上查两级，归入哪类表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0012722:1",
+        "hpo_0030956:1",
+        "hpo_0031546:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V11",
+      "question": "按表型分类，左颈总动脉于头臂动脉的异常起源上溯两层指的是哪项表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0005344:1",
+        "hpo_0031635:1",
+        "hpo_0430021:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V13",
+      "question": "主动脉瓣狭窄涉及的瓣膜，其瓣前心腔是什么？",
+      "status": "insufficient",
+      "missing": [
+        "med_as:1",
+        "zh_heart:2",
+        "zh_valves:4"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V14",
+      "question": "主动脉瓣相邻的血管分出的供心血管是什么？",
+      "status": "insufficient",
+      "missing": [
+        "med_cad:2",
+        "nhlbi_flow:4",
+        "zh_cad:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V15",
+      "question": "房室结折返性心动过速所属类别中，记录心律的检查是什么？",
+      "status": "insufficient",
+      "missing": [
+        "medline:1",
+        "zh_psvt:1",
+        "zh_psvt:3"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V16",
+      "question": "冠状动脉疾病涉及的血管，发出这一分支的结构是什么？",
+      "status": "insufficient",
+      "missing": [
+        "book_openrnmt2e:4",
+        "med_as:2",
+        "med_cad:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V18",
+      "question": "舒张压对应的阶段，主要充盈的心腔是什么？",
+      "status": "insufficient",
+      "missing": [
+        "nhlbi_chambers:2",
+        "zh_cycle:2",
+        "zh_pressure:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V19",
+      "question": "电极片常用于的检查中，可观察的指标是什么？",
+      "status": "insufficient",
+      "missing": [
+        "med_elect:1",
+        "medline:1",
+        "nhlbi_beat:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V20",
+      "question": "在心脏生理学中，钾离子参与收缩的组织所在的器官是什么？",
+      "status": "clarify",
+      "missing": [
+        "book_openrnnf2e:8",
+        "zh_myo:1",
+        "zh_gas:2"
+      ],
+      "extra": [],
+      "selected": null,
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V22",
+      "question": "平板运动试验配合的检查可观察的指标是什么？",
+      "status": "insufficient",
+      "missing": [
+        "medline:1",
+        "nhlbi_beat:1",
+        "zh_tread:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V24",
+      "question": "三尖瓣的瓣后心腔射血进入的动脉是什么？",
+      "status": "insufficient",
+      "missing": [
+        "zh_defects:2",
+        "zh_heart:1",
+        "zh_valves:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V25",
+      "question": "从劳力诱导型多形性室性心动过速往上查三级，归入哪类表型？",
+      "status": "insufficient",
+      "missing": [
+        "aha_arr:1",
+        "hpo_0001649:1",
+        "hpo_0004756:1",
+        "hpo_0004758:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V26",
+      "question": "按表型分类，加速性动脉粥样硬化上溯三层指的是哪项表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0002621:1",
+        "hpo_0002634:1",
+        "hpo_0004943:1",
+        "hpo_0011004:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V27",
+      "question": "主动脉窦部扩张向上查三层，得到的表型叫什么？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0004942:1",
+        "hpo_0004970:1",
+        "hpo_0011645:1",
+        "hpo_0012727:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V28",
+      "question": "从心脏血管瘤往上查三级，归入哪类表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0001028:1",
+        "hpo_0011673:1",
+        "hpo_0100742:1",
+        "hpo_0410266:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V29",
+      "question": "按表型分类，房室分离上溯三层指的是哪项表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0005150:1",
+        "hpo_0011709:1",
+        "hpo_0030956:1",
+        "hpo_0031546:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V30",
+      "question": "心室扑动向上查三层，得到的表型叫什么？",
+      "status": "insufficient",
+      "missing": [
+        "aha_fast:1",
+        "hpo_0004756:1",
+        "hpo_0011841:1",
+        "hpo_0031676:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V31",
+      "question": "主动脉分出的供心血管，供血的肌肉组织所在的器官是什么？",
+      "status": "insufficient",
+      "missing": [
+        "book_openrnmt2e:4",
+        "zh_cad:1",
+        "zh_gas:2",
+        "zh_myo:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V32",
+      "question": "冠状动脉钙化扫描观察的血管，所供血的肌肉组织所在的器官是什么？",
+      "status": "insufficient",
+      "missing": [
+        "book_openrnmt2e:4",
+        "med_cct:2",
+        "zh_gas:2",
+        "zh_myo:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V33",
+      "question": "S波所属的波群反映电活动的心腔，其来血的上游心腔是什么？",
+      "status": "insufficient",
+      "missing": [
+        "medline:3",
+        "msd_ecg:5",
+        "nhlbi_chambers:1",
+        "nhlbi_chambers:2"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V34",
+      "question": "射血分数描述射血比例的心室泵入的动脉，分出的供心血管是什么？",
+      "status": "insufficient",
+      "missing": [
+        "book_openrnha:13",
+        "med_cad:2",
+        "zh_cad:1",
+        "zh_heart:2"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "bm25",
+      "case": "V35",
+      "question": "三尖瓣反流的反流时相中，主要参与泵血的心腔，其来血的上游心腔是什么？",
+      "status": "insufficient",
+      "missing": [
+        "nhlbi_chambers:1",
+        "nhlbi_chambers:2",
+        "zh_cycle:1",
+        "zh_vhd:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V03",
+      "question": "外周动脉狭窄向上查两层，得到的表型叫什么？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0004950:1",
+        "hpo_0011004:1",
+        "hpo_0100545:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V06",
+      "question": "双入口型房室连接向上查两层，得到的表型叫什么？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0011545:1",
+        "hpo_0011546:1",
+        "hpo_0011554:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V07",
+      "question": "从房室瓣骑跨往上查两级，归入哪类表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0011545:1",
+        "hpo_0011546:1",
+        "hpo_0011561:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V09",
+      "question": "IV型动脉干向上查两层，得到的表型叫什么？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0001660:1",
+        "hpo_0011603:1",
+        "hpo_0011610:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V10",
+      "question": "从心脏传导阻滞往上查两级，归入哪类表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0012722:1",
+        "hpo_0030956:1",
+        "hpo_0031546:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V11",
+      "question": "按表型分类，左颈总动脉于头臂动脉的异常起源上溯两层指的是哪项表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0005344:1",
+        "hpo_0031635:1",
+        "hpo_0430021:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V14",
+      "question": "主动脉瓣相邻的血管分出的供心血管是什么？",
+      "status": "insufficient",
+      "missing": [
+        "med_cad:2",
+        "nhlbi_flow:4",
+        "zh_cad:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V15",
+      "question": "房室结折返性心动过速所属类别中，记录心律的检查是什么？",
+      "status": "insufficient",
+      "missing": [
+        "medline:1",
+        "zh_psvt:1",
+        "zh_psvt:3"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V16",
+      "question": "冠状动脉疾病涉及的血管，发出这一分支的结构是什么？",
+      "status": "insufficient",
+      "missing": [
+        "book_openrnmt2e:4",
+        "med_as:2",
+        "med_cad:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V18",
+      "question": "舒张压对应的阶段，主要充盈的心腔是什么？",
+      "status": "insufficient",
+      "missing": [
+        "nhlbi_chambers:2",
+        "zh_cycle:2",
+        "zh_pressure:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V19",
+      "question": "电极片常用于的检查中，可观察的指标是什么？",
+      "status": "insufficient",
+      "missing": [
+        "med_elect:1",
+        "medline:1",
+        "nhlbi_beat:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V20",
+      "question": "在心脏生理学中，钾离子参与收缩的组织所在的器官是什么？",
+      "status": "clarify",
+      "missing": [
+        "book_openrnnf2e:8",
+        "zh_myo:1",
+        "zh_gas:2"
+      ],
+      "extra": [],
+      "selected": null,
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V22",
+      "question": "平板运动试验配合的检查可观察的指标是什么？",
+      "status": "insufficient",
+      "missing": [
+        "medline:1",
+        "nhlbi_beat:1",
+        "zh_tread:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V23",
+      "question": "体循环起自的心室泵入的动脉是什么？",
+      "status": "insufficient",
+      "missing": [
+        "book_openrnmt2e:6",
+        "med_as:2",
+        "zh_heart:2"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V24",
+      "question": "三尖瓣的瓣后心腔射血进入的动脉是什么？",
+      "status": "insufficient",
+      "missing": [
+        "zh_defects:2",
+        "zh_heart:1",
+        "zh_valves:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V25",
+      "question": "从劳力诱导型多形性室性心动过速往上查三级，归入哪类表型？",
+      "status": "insufficient",
+      "missing": [
+        "aha_arr:1",
+        "hpo_0001649:1",
+        "hpo_0004756:1",
+        "hpo_0004758:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V26",
+      "question": "按表型分类，加速性动脉粥样硬化上溯三层指的是哪项表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0002621:1",
+        "hpo_0002634:1",
+        "hpo_0004943:1",
+        "hpo_0011004:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V27",
+      "question": "主动脉窦部扩张向上查三层，得到的表型叫什么？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0004942:1",
+        "hpo_0004970:1",
+        "hpo_0011645:1",
+        "hpo_0012727:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V29",
+      "question": "按表型分类，房室分离上溯三层指的是哪项表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0005150:1",
+        "hpo_0011709:1",
+        "hpo_0030956:1",
+        "hpo_0031546:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V30",
+      "question": "心室扑动向上查三层，得到的表型叫什么？",
+      "status": "insufficient",
+      "missing": [
+        "aha_fast:1",
+        "hpo_0004756:1",
+        "hpo_0011841:1",
+        "hpo_0031676:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V31",
+      "question": "主动脉分出的供心血管，供血的肌肉组织所在的器官是什么？",
+      "status": "insufficient",
+      "missing": [
+        "book_openrnmt2e:4",
+        "zh_cad:1",
+        "zh_gas:2",
+        "zh_myo:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V32",
+      "question": "冠状动脉钙化扫描观察的血管，所供血的肌肉组织所在的器官是什么？",
+      "status": "insufficient",
+      "missing": [
+        "book_openrnmt2e:4",
+        "med_cct:2",
+        "zh_gas:2",
+        "zh_myo:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V33",
+      "question": "S波所属的波群反映电活动的心腔，其来血的上游心腔是什么？",
+      "status": "insufficient",
+      "missing": [
+        "medline:3",
+        "msd_ecg:5",
+        "nhlbi_chambers:1",
+        "nhlbi_chambers:2"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V34",
+      "question": "射血分数描述射血比例的心室泵入的动脉，分出的供心血管是什么？",
+      "status": "insufficient",
+      "missing": [
+        "book_openrnha:13",
+        "med_cad:2",
+        "zh_cad:1",
+        "zh_heart:2"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "vector",
+      "case": "V35",
+      "question": "三尖瓣反流的反流时相中，主要参与泵血的心腔，其来血的上游心腔是什么？",
+      "status": "insufficient",
+      "missing": [
+        "nhlbi_chambers:1",
+        "nhlbi_chambers:2",
+        "zh_cycle:1",
+        "zh_vhd:1"
+      ],
+      "extra": [],
+      "selected": "rag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V01",
+      "question": "从主动脉根部瘤往上查两级，归入哪类表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0002616:1",
+        "hpo_0004942:1",
+        "hpo_0012727:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V02",
+      "question": "按表型分类，深静脉血栓形成上溯两层指的是哪项表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0001977:1",
+        "hpo_0002625:1",
+        "hpo_0004936:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V03",
+      "question": "外周动脉狭窄向上查两层，得到的表型叫什么？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0004950:1",
+        "hpo_0011004:1",
+        "hpo_0100545:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V04",
+      "question": "从左侧上腔静脉永存往上查两级，归入哪类表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0005301:1",
+        "hpo_0005345:1",
+        "hpo_0025575:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V05",
+      "question": "按表型分类，主动脉弓钙化上溯两层指的是哪项表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0004962:1",
+        "hpo_0004963:1",
+        "hpo_0005303:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V06",
+      "question": "双入口型房室连接向上查两层，得到的表型叫什么？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0011545:1",
+        "hpo_0011546:1",
+        "hpo_0011554:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V07",
+      "question": "从房室瓣骑跨往上查两级，归入哪类表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0011545:1",
+        "hpo_0011546:1",
+        "hpo_0011561:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V08",
+      "question": "按表型分类，胸腹异位心上溯两层指的是哪项表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0001683:1",
+        "hpo_0004307:1",
+        "hpo_0011586:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V09",
+      "question": "IV型动脉干向上查两层，得到的表型叫什么？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0001660:1",
+        "hpo_0011603:1",
+        "hpo_0011610:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V10",
+      "question": "从心脏传导阻滞往上查两级，归入哪类表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0012722:1",
+        "hpo_0030956:1",
+        "hpo_0031546:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V11",
+      "question": "按表型分类，左颈总动脉于头臂动脉的异常起源上溯两层指的是哪项表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0005344:1",
+        "hpo_0031635:1",
+        "hpo_0430021:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V12",
+      "question": "心脏收缩中期杂音向上查两层，得到的表型叫什么？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0030148:1",
+        "hpo_0031664:1",
+        "hpo_0031665:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V14",
+      "question": "主动脉瓣相邻的血管分出的供心血管是什么？",
+      "status": "insufficient",
+      "missing": [
+        "med_cad:2",
+        "nhlbi_flow:4",
+        "zh_cad:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V15",
+      "question": "房室结折返性心动过速所属类别中，记录心律的检查是什么？",
+      "status": "insufficient",
+      "missing": [
+        "medline:1",
+        "zh_psvt:1",
+        "zh_psvt:3"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V16",
+      "question": "冠状动脉疾病涉及的血管，发出这一分支的结构是什么？",
+      "status": "insufficient",
+      "missing": [
+        "book_openrnmt2e:4",
+        "med_as:2",
+        "med_cad:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V18",
+      "question": "舒张压对应的阶段，主要充盈的心腔是什么？",
+      "status": "insufficient",
+      "missing": [
+        "nhlbi_chambers:2",
+        "zh_cycle:2",
+        "zh_pressure:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V19",
+      "question": "电极片常用于的检查中，可观察的指标是什么？",
+      "status": "insufficient",
+      "missing": [
+        "med_elect:1",
+        "medline:1",
+        "nhlbi_beat:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V20",
+      "question": "在心脏生理学中，钾离子参与收缩的组织所在的器官是什么？",
+      "status": "clarify",
+      "missing": [
+        "book_openrnnf2e:8",
+        "zh_myo:1",
+        "zh_gas:2"
+      ],
+      "extra": [],
+      "selected": null,
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V22",
+      "question": "平板运动试验配合的检查可观察的指标是什么？",
+      "status": "insufficient",
+      "missing": [
+        "medline:1",
+        "nhlbi_beat:1",
+        "zh_tread:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V24",
+      "question": "三尖瓣的瓣后心腔射血进入的动脉是什么？",
+      "status": "insufficient",
+      "missing": [
+        "zh_defects:2",
+        "zh_heart:1",
+        "zh_valves:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V25",
+      "question": "从劳力诱导型多形性室性心动过速往上查三级，归入哪类表型？",
+      "status": "insufficient",
+      "missing": [
+        "aha_arr:1",
+        "hpo_0001649:1",
+        "hpo_0004756:1",
+        "hpo_0004758:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V26",
+      "question": "按表型分类，加速性动脉粥样硬化上溯三层指的是哪项表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0002621:1",
+        "hpo_0002634:1",
+        "hpo_0004943:1",
+        "hpo_0011004:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V27",
+      "question": "主动脉窦部扩张向上查三层，得到的表型叫什么？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0004942:1",
+        "hpo_0004970:1",
+        "hpo_0011645:1",
+        "hpo_0012727:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V28",
+      "question": "从心脏血管瘤往上查三级，归入哪类表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0001028:1",
+        "hpo_0011673:1",
+        "hpo_0100742:1",
+        "hpo_0410266:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V29",
+      "question": "按表型分类，房室分离上溯三层指的是哪项表型？",
+      "status": "insufficient",
+      "missing": [
+        "hpo_0005150:1",
+        "hpo_0011709:1",
+        "hpo_0030956:1",
+        "hpo_0031546:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V30",
+      "question": "心室扑动向上查三层，得到的表型叫什么？",
+      "status": "insufficient",
+      "missing": [
+        "aha_fast:1",
+        "hpo_0004756:1",
+        "hpo_0011841:1",
+        "hpo_0031676:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V31",
+      "question": "主动脉分出的供心血管，供血的肌肉组织所在的器官是什么？",
+      "status": "insufficient",
+      "missing": [
+        "book_openrnmt2e:4",
+        "zh_cad:1",
+        "zh_gas:2",
+        "zh_myo:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V32",
+      "question": "冠状动脉钙化扫描观察的血管，所供血的肌肉组织所在的器官是什么？",
+      "status": "insufficient",
+      "missing": [
+        "book_openrnmt2e:4",
+        "med_cct:2",
+        "zh_gas:2",
+        "zh_myo:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V33",
+      "question": "S波所属的波群反映电活动的心腔，其来血的上游心腔是什么？",
+      "status": "insufficient",
+      "missing": [
+        "medline:3",
+        "msd_ecg:5",
+        "nhlbi_chambers:1",
+        "nhlbi_chambers:2"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V34",
+      "question": "射血分数描述射血比例的心室泵入的动脉，分出的供心血管是什么？",
+      "status": "insufficient",
+      "missing": [
+        "book_openrnha:13",
+        "med_cad:2",
+        "zh_cad:1",
+        "zh_heart:2"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V35",
+      "question": "三尖瓣反流的反流时相中，主要参与泵血的心腔，其来血的上游心腔是什么？",
+      "status": "insufficient",
+      "missing": [
+        "nhlbi_chambers:1",
+        "nhlbi_chambers:2",
+        "zh_cycle:1",
+        "zh_vhd:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "sag",
+      "case": "V36",
+      "question": "白大衣高血压的动态监测方法所监测的指标，舒张时的读数指什么？",
+      "status": "insufficient",
+      "missing": [
+        "nhlbi_bp:4",
+        "zh_abpm:1",
+        "zh_abpm:2",
+        "zh_pressure:1"
+      ],
+      "extra": [],
+      "selected": "sag",
+      "chain_complete": false,
+      "integrity": true
+    },
+    {
+      "arm": "hybrid",
+      "case": "V20",
+      "question": "在心脏生理学中，钾离子参与收缩的组织所在的器官是什么？",
+      "status": "clarify",
+      "missing": [
+        "book_openrnnf2e:8",
+        "zh_myo:1",
+        "zh_gas:2"
+      ],
+      "extra": [],
+      "selected": null,
+      "chain_complete": false,
+      "integrity": true
+    }
+  ],
+  "environment": {
+    "health_before": {
+      "status": "ok",
+      "rag": "ready",
+      "neo4j": "ready",
+      "published_sources": 2073,
+      "textbooks": {
+        "books": 6,
+        "chapters": 98,
+        "paragraphs": 13575
+      },
+      "inventory": {
+        "entities": 2421,
+        "passages": 2207,
+        "relations": 2506
+      },
+      "workflow": "langgraph",
+      "models": {
+        "langfuse": "disabled",
+        "jev": true,
+        "lingshu": true,
+        "vectors": {
+          "enabled": true,
+          "model": "WeMM-Embedding-9B",
+          "dimensions": 2048,
+          "indexed": 2207,
+          "total": 2207
+        }
+      }
+    },
+    "health_after": {
+      "status": "ok",
+      "rag": "ready",
+      "neo4j": "ready",
+      "published_sources": 2073,
+      "textbooks": {
+        "books": 6,
+        "chapters": 98,
+        "paragraphs": 13575
+      },
+      "inventory": {
+        "entities": 2421,
+        "passages": 2207,
+        "relations": 2506
+      },
+      "workflow": "langgraph",
+      "models": {
+        "langfuse": "disabled",
+        "jev": true,
+        "lingshu": true,
+        "vectors": {
+          "enabled": true,
+          "model": "WeMM-Embedding-9B",
+          "dimensions": 2048,
+          "indexed": 2207,
+          "total": 2207
+        }
+      }
+    },
+    "unique_citations_verified": 89
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "dataset": "PTB-XL 1.0.3",
+  "task": "SCP code presence, including zero likelihood entries",
+  "folds": {
+    "train": "1-8",
+    "validation": 9,
+    "test": 10
+  },
+  "patients": 18869,
+  "record_counts": [
+    17418,
+    2183,
+    2198
+  ],
+  "seed": 42,
+  "epochs": 10,
+  "best_epoch": 6,
+  "validation_macro_ap": 0.6766753364241178,
+  "test": {
+    "NORM": {
+      "positive": 963,
+      "average_precision": 0.9027959372477481,
+      "auroc": 0.9329696755668226,
+      "f1": 0.8423076923076923
+    },
+    "SR": {
+      "positive": 1674,
+      "average_precision": 0.9491073002510587,
+      "auroc": 0.88495638275557,
+      "f1": 0.9216300940438872
+    },
+    "LVOLT": {
+      "positive": 18,
+      "average_precision": 0.12733072566360648,
+      "auroc": 0.9345565749235474,
+      "f1": 0.1927710843373494
+    }
+  },
+  "macro": {
+    "average_precision": 0.6597446543874711,
+    "auroc": 0.9174942110819799,
+    "f1": 0.6522362902296429
+  },
+  "onnx_sha256": "91d42da6e0e199cdb86796e9d5ac7353f28274f4b18f6f34b481961fa56094e8",
+  "device": "cuda"
+}

@@ -1,0 +1,442 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>心知 · 教材多跳题验收</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:1040px;padding:20px;margin:auto;background:#f5f7fc;color:#1c2340;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+a{color:#514aca;text-underline-offset:4px}
+nav,section,summary{display:flex;align-items:center;justify-content:space-between;gap:14px}
+nav{padding:10px 0;color:#514aca}
+h1{font-size:clamp(24px,4vw,34px);margin:28px 0 0}
+p,small{color:#59657e}p{margin:8px 0}
+section{margin:22px 0}
+article,details{background:white;border:1px solid #e5e8f2;border-radius:14px;padding:16px 20px;min-width:0}
+article{flex:1}article strong{font-size:25px;display:block;color:#514aca;margin:4px 0}article:nth-child(2){border-top:4px solid #645eea}
+details{margin:10px 0;overflow-wrap:anywhere}
+summary{cursor:pointer;font-weight:600;list-style:none}
+summary span{flex:1}summary:after{content:"＋";color:#514aca}details[open] summary:after{content:"−"}
+em{font-style:normal;color:#995718}mark{background:#e0f4eb;padding:2px 9px;border-radius:6px;color:#126757}
+table{border-collapse:collapse;width:100%;font-size:14px;table-layout:fixed}
+th,td{text-align:left;border-bottom:1px solid #e5e8f2;padding:8px}th:first-child{width:24%}
+ol{padding-left:24px}li{margin:10px 0}li p{margin:0}
+b{color:#4943c2}h2{font-size:18px;margin:26px 0 8px}
+details[open],details:hover{border-color:#b7b3ff}
+@media(prefers-reduced-motion:no-preference){
+details{transition:border-color .2s}
+details[open]>:not(summary),article{animation:enter .3s ease-out}
+@keyframes enter{from{opacity:0;transform:translateY(5px)}}
+}
+@media(max-width:620px){body{padding:12px}section{display:grid;gap:8px;grid-template-columns:1fr}article{padding:10px 14px}article strong{display:inline;font-size:17px;margin-left:8px}article small{display:block}details{padding:12px}summary{align-items:flex-start;flex-wrap:wrap;gap:8px}summary span{min-width:70%}summary mark,summary em{order:3}th,td{padding:6px 3px;font-size:12px}}
+</style><nav><b>心知　 /　 检索评测</b><a href="http://127.0.0.1:8791/ui/books.html">打开教材库 →</a></nav>
+<h1>教材里的线索能否串成完整答案？</h1><p>2026-12-15　·　15 道跨来源题，10 道两跳、5 道三跳。每题须按顺序引用全部关系和终点释义，漏掉一步即记未答全。</p><section>
+<article>接入前<strong>规则 0/15　模型 0/15</strong><small>耗时中位数　127 / 107 ms</small></article>
+<article>首测<strong>规则 14/15　模型 14/15</strong><small>耗时中位数　161 / 139 ms</small></article>
+<article>修复复测<strong>规则 15/15　模型 15/15</strong><small>耗时中位数　176 / 160 ms</small></article>
+</section><p>三轮使用同一批题、同一份语料和同一评分模型。组合检索保留 8 段，最多引用 4 段。各轮内规则与模型交替运行两次。耗时按规则、模型顺序显示，受机器负载影响。</p><p>接入前已有教材数据，系统尚不能识别这些关系问法。首测仅 T06 漏答，修复了测量对象出现在动词与检查方式之间时丢失关系的问题。复测沿用已知题目，两种重排答全数相同。</p><h2>逐题核对</h2><small>展开查看各轮实际引用。来源编号末尾为问答证据序号，教材本地段号另列。页面可离线阅读，核对教材原段需要本机服务。</small>
+<details id="T01"><summary><b>T01</b><span>右束支传到的心室，在收缩时泵入的动脉是什么？</span><mark>首测答全</mark></summary>
+<h2>标准证据链</h2><ol>
+<li>右束支　<b>传向</b>　右心室　<small>book_openrnas:7</small></li>
+<li>右心室　<b>泵入动脉</b>　肺动脉　<small>zh_heart:1</small></li>
+</ol><table><tr><th>实际引用</th><th>规则重排</th><th>模型重排</th></tr>
+<tr><th>接入前</th>
+<td>未答全<br><small>无引用</small></td>
+<td>未答全<br><small>无引用</small></td>
+</tr>
+<tr><th>首测</th>
+<td>答全<br><small>book_openrnas:7 → zh_heart:1 → zh_defects:2</small></td>
+<td>答全<br><small>book_openrnas:7 → zh_heart:1 → zh_defects:2</small></td>
+</tr>
+<tr><th>修复复测</th>
+<td>答全<br><small>book_openrnas:7 → zh_heart:1 → zh_defects:2</small></td>
+<td>答全<br><small>book_openrnas:7 → zh_heart:1 → zh_defects:2</small></td>
+</tr>
+</table><h2>标准出处与教学摘要</h2><ol>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK594493/#ch7basicecg.sec7.2">《进阶护理技能》Nursing Advanced Skills</a>　<small>第7章 基础心电图判读 · 7.2 · 本地段号 25 · book_openrnas:7</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnas&amp;chapter=ch7basicecg&amp;seq=25">本机原段</a>
+<p>右束支从希氏束分出，把电信号传向右心室。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/biology-of-the-heart-and-blood-vessels/biology-of-the-heart">心脏生物学</a>　<small>右心室 · 网页内容块 30 · 2026-12-15 核对 · zh_heart:1</small>
+<p>右心室是把血液泵向肺部的心腔，收缩时血液通过肺动脉瓣进入肺动脉。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/children-s-health-issues/birth-defects-of-the-heart/overview-of-heart-defects">心脏缺陷概述</a>　<small>肺动脉 · 网页内容块 35 · 2026-12-15 核对 · zh_defects:2</small>
+<p>肺动脉承担把血液送往肺部的任务，血液在那里进行氧和二氧化碳的交换。</p></li>
+</ol></details>
+<details id="T02"><summary><b>T02</b><span>左束支将电信号传向的心室，射血进入的动脉是什么？</span><mark>首测答全</mark></summary>
+<h2>标准证据链</h2><ol>
+<li>左束支　<b>传向</b>　左心室　<small>book_openrnas:6</small></li>
+<li>左心室　<b>泵入动脉</b>　主动脉　<small>zh_heart:2</small></li>
+</ol><table><tr><th>实际引用</th><th>规则重排</th><th>模型重排</th></tr>
+<tr><th>接入前</th>
+<td>未答全<br><small>无引用</small></td>
+<td>未答全<br><small>无引用</small></td>
+</tr>
+<tr><th>首测</th>
+<td>答全<br><small>book_openrnas:6 → zh_heart:2 → med_as:2</small></td>
+<td>答全<br><small>book_openrnas:6 → zh_heart:2 → med_as:2</small></td>
+</tr>
+<tr><th>修复复测</th>
+<td>答全<br><small>book_openrnas:6 → zh_heart:2 → med_as:2</small></td>
+<td>答全<br><small>book_openrnas:6 → zh_heart:2 → med_as:2</small></td>
+</tr>
+</table><h2>标准出处与教学摘要</h2><ol>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK594493/#ch7basicecg.sec7.2">《进阶护理技能》Nursing Advanced Skills</a>　<small>第7章 基础心电图判读 · 7.2 · 本地段号 24 · book_openrnas:6</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnas&amp;chapter=ch7basicecg&amp;seq=24">本机原段</a>
+<p>左束支从希氏束分出，把电信号传向左心室。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/biology-of-the-heart-and-blood-vessels/biology-of-the-heart">心脏生物学</a>　<small>左心室 · 网页内容块 31 · 2026-12-15 核对 · zh_heart:2</small>
+<p>左心室是向体循环泵血的心腔，射血时血液经主动脉瓣进入主动脉。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://medlineplus.gov/ency/article/000178.htm">Aortic stenosis</a>　<small>Aortic stenosis · med_as:2</small>
+<p>主动脉是将血液从心脏输送到全身的主要动脉。</p></li>
+</ol></details>
+<details id="T03"><summary><b>T03</b><span>希氏束上游的传导结构，上游的传导结构所在的上部心腔是什么？</span><mark>首测答全</mark></summary>
+<h2>标准证据链</h2><ol>
+<li>希氏束　<b>接收来自</b>　房室结　<small>book_openrnas:5</small></li>
+<li>房室结　<b>接收来自</b>　窦房结　<small>book_openrnas:4</small></li>
+<li>窦房结　<b>所在上腔</b>　右心房　<small>zh_conduction:1</small></li>
+</ol><table><tr><th>实际引用</th><th>规则重排</th><th>模型重排</th></tr>
+<tr><th>接入前</th>
+<td>未答全<br><small>无引用</small></td>
+<td>未答全<br><small>无引用</small></td>
+</tr>
+<tr><th>首测</th>
+<td>答全<br><small>book_openrnas:5 → book_openrnas:4 → zh_conduction:1 → zh_chambers:1</small></td>
+<td>答全<br><small>book_openrnas:5 → book_openrnas:4 → zh_conduction:1 → zh_chambers:1</small></td>
+</tr>
+<tr><th>修复复测</th>
+<td>答全<br><small>book_openrnas:5 → book_openrnas:4 → zh_conduction:1 → zh_chambers:1</small></td>
+<td>答全<br><small>book_openrnas:5 → book_openrnas:4 → zh_conduction:1 → zh_chambers:1</small></td>
+</tr>
+</table><h2>标准出处与教学摘要</h2><ol>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK594493/#ch7basicecg.sec7.2">《进阶护理技能》Nursing Advanced Skills</a>　<small>第7章 基础心电图判读 · 7.2 · 本地段号 23 · book_openrnas:5</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnas&amp;chapter=ch7basicecg&amp;seq=23">本机原段</a>
+<p>希氏束位于心室之间的间隔处，把来自房室结的电信号传给左、右束支。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK594493/#ch7basicecg.sec7.2">《进阶护理技能》Nursing Advanced Skills</a>　<small>第7章 基础心电图判读 · 7.2 · 本地段号 22 · book_openrnas:4</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnas&amp;chapter=ch7basicecg&amp;seq=22">本机原段</a>
+<p>房室结位于右心房下部，参与将来自窦房结的电信号传向心室。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/professional/cardiovascular-disorders/overview-of-arrhythmias-and-conduction-disorders/overview-of-arrhythmias">心律失常概述</a>　<small>窦房结 · 网页内容块 13 · 2026-12-15 核对 · zh_conduction:1</small>
+<p>窦房结是产生正常心跳起始电冲动的细胞群，位于上腔静脉和右心房上部侧壁的交界区域。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/quick-facts-heart-and-blood-vessel-disorders/biology-of-the-heart-and-blood-vessels/biology-of-the-heart">小知识:心脏生物学</a>　<small>右心房 · 网页内容块 38 · 2026-12-15 核对 · zh_chambers:1</small>
+<p>右心房属于心房，位于心脏上部，是接收回流血液的腔室之一。</p></li>
+</ol></details>
+<details id="T04"><summary><b>T04</b><span>房室结接收电信号的来源结构所在的上部心腔，怎样定义？</span><mark>首测答全</mark></summary>
+<h2>标准证据链</h2><ol>
+<li>房室结　<b>接收来自</b>　窦房结　<small>book_openrnas:4</small></li>
+<li>窦房结　<b>所在上腔</b>　右心房　<small>zh_conduction:1</small></li>
+</ol><table><tr><th>实际引用</th><th>规则重排</th><th>模型重排</th></tr>
+<tr><th>接入前</th>
+<td>未答全<br><small>无引用</small></td>
+<td>未答全<br><small>无引用</small></td>
+</tr>
+<tr><th>首测</th>
+<td>答全<br><small>book_openrnas:4 → zh_conduction:1 → zh_chambers:1</small></td>
+<td>答全<br><small>book_openrnas:4 → zh_conduction:1 → zh_chambers:1</small></td>
+</tr>
+<tr><th>修复复测</th>
+<td>答全<br><small>book_openrnas:4 → zh_conduction:1 → zh_chambers:1</small></td>
+<td>答全<br><small>book_openrnas:4 → zh_conduction:1 → zh_chambers:1</small></td>
+</tr>
+</table><h2>标准出处与教学摘要</h2><ol>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK594493/#ch7basicecg.sec7.2">《进阶护理技能》Nursing Advanced Skills</a>　<small>第7章 基础心电图判读 · 7.2 · 本地段号 22 · book_openrnas:4</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnas&amp;chapter=ch7basicecg&amp;seq=22">本机原段</a>
+<p>房室结位于右心房下部，参与将来自窦房结的电信号传向心室。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/professional/cardiovascular-disorders/overview-of-arrhythmias-and-conduction-disorders/overview-of-arrhythmias">心律失常概述</a>　<small>窦房结 · 网页内容块 13 · 2026-12-15 核对 · zh_conduction:1</small>
+<p>窦房结是产生正常心跳起始电冲动的细胞群，位于上腔静脉和右心房上部侧壁的交界区域。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/quick-facts-heart-and-blood-vessel-disorders/biology-of-the-heart-and-blood-vessels/biology-of-the-heart">小知识:心脏生物学</a>　<small>右心房 · 网页内容块 38 · 2026-12-15 核对 · zh_chambers:1</small>
+<p>右心房属于心房，位于心脏上部，是接收回流血液的腔室之一。</p></li>
+</ol></details>
+<details id="T05"><summary><b>T05</b><span>纵隔容纳的器官中，承担体循环泵血的心腔是什么？</span><mark>首测答全</mark></summary>
+<h2>标准证据链</h2><ol>
+<li>纵隔　<b>容纳</b>　心脏　<small>book_openrnha:1</small></li>
+<li>心脏　<b>主要体循环泵</b>　左心室　<small>zh_gas:2</small></li>
+</ol><table><tr><th>实际引用</th><th>规则重排</th><th>模型重排</th></tr>
+<tr><th>接入前</th>
+<td>未答全<br><small>无引用</small></td>
+<td>未答全<br><small>无引用</small></td>
+</tr>
+<tr><th>首测</th>
+<td>答全<br><small>book_openrnha:1 → zh_gas:2 → zh_heart:2</small></td>
+<td>答全<br><small>book_openrnha:1 → zh_gas:2 → zh_heart:2</small></td>
+</tr>
+<tr><th>修复复测</th>
+<td>答全<br><small>book_openrnha:1 → zh_gas:2 → zh_heart:2</small></td>
+<td>答全<br><small>book_openrnha:1 → zh_gas:2 → zh_heart:2</small></td>
+</tr>
+</table><h2>标准出处与教学摘要</h2><ol>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK613064/#ch5cardio.Location_of_the_Heart">《健康问题与疾病护理》Health Alterations</a>　<small>第5章 心血管系统疾病 · 5.2 · 本地段号 5 · book_openrnha:1</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnha&amp;chapter=ch5cardio&amp;seq=5">本机原段</a>
+<p>心脏位于胸腔内的纵隔。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/lung-and-airway-disorders/biology-of-the-lungs-and-airways/exchanging-oxygen-and-carbon-dioxide">氧气和二氧化碳的交换</a>　<small>心脏 · 网页内容块 5 · 2026-12-15 核对 · zh_gas:2</small>
+<p>心脏推动血液循环。肺静脉将富氧血带回心脏左侧，再由左心室把血液泵往全身。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/biology-of-the-heart-and-blood-vessels/biology-of-the-heart">心脏生物学</a>　<small>左心室 · 网页内容块 31 · 2026-12-15 核对 · zh_heart:2</small>
+<p>左心室是向体循环泵血的心腔，射血时血液经主动脉瓣进入主动脉。</p></li>
+</ol></details>
+<details id="T06"><summary><b>T06</b><span>测量射血分数时用的检查，采用的成像方式是什么？</span><em>首测漏答</em></summary>
+<h2>标准证据链</h2><ol>
+<li>射血分数　<b>可通过测量</b>　超声心动图　<small>book_openrnha:13</small></li>
+<li>超声心动图　<b>成像方式</b>　超声检查　<small>zh_ultrasound:1</small></li>
+</ol><table><tr><th>实际引用</th><th>规则重排</th><th>模型重排</th></tr>
+<tr><th>接入前</th>
+<td>未答全<br><small>无引用</small></td>
+<td>未答全<br><small>无引用</small></td>
+</tr>
+<tr><th>首测</th>
+<td>未答全<br><small>无引用</small></td>
+<td>未答全<br><small>无引用</small></td>
+</tr>
+<tr><th>修复复测</th>
+<td>答全<br><small>book_openrnha:13 → zh_ultrasound:1 → zh_us:1</small></td>
+<td>答全<br><small>book_openrnha:13 → zh_ultrasound:1 → zh_us:1</small></td>
+</tr>
+</table><h2>标准出处与教学摘要</h2><ol>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK613064/#ch5cardio.Echocardiogram">《健康问题与疾病护理》Health Alterations</a>　<small>第5章 心血管系统疾病 · 5.3 · 本地段号 118 · book_openrnha:13</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnha&amp;chapter=ch5cardio&amp;seq=118">本机原段</a>
+<p>超声心动图可测量射血分数。以左心室为例，它表示每次收缩泵出的血量占收缩前室内血量的比例。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/diagnosis-of-heart-and-blood-vessel-disorders/echocardiography">超声心动图</a>　<small>超声心动图 · 网页内容块 3 · 2026-12-15 核对 · zh_ultrasound:1</small>
+<p>超声心动图利用超声检查观察心脏和大血管，利用声波形成动态图像。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/professional/special-subjects/principles-of-radiologic-imaging/ultrasound">超声检查</a>　<small>超声检查 · 网页内容块 7 · 2026-12-15 核对 · zh_us:1</small>
+<p>超声检查用换能器发射高频声波，接收回声并转为电信号，计算机据此重建组织图像。</p></li>
+</ol></details>
+<details id="T07"><summary><b>T07</b><span>前负荷反映牵伸程度的组织，所在的器官里承担体循环泵血的心腔是什么？</span><mark>首测答全</mark></summary>
+<h2>标准证据链</h2><ol>
+<li>前负荷　<b>反映牵伸</b>　心肌　<small>book_openrnha:7</small></li>
+<li>心肌　<b>所在器官</b>　心脏　<small>zh_myo:1</small></li>
+<li>心脏　<b>主要体循环泵</b>　左心室　<small>zh_gas:2</small></li>
+</ol><table><tr><th>实际引用</th><th>规则重排</th><th>模型重排</th></tr>
+<tr><th>接入前</th>
+<td>未答全<br><small>无引用</small></td>
+<td>未答全<br><small>无引用</small></td>
+</tr>
+<tr><th>首测</th>
+<td>答全<br><small>book_openrnha:7 → zh_myo:1 → zh_gas:2 → zh_heart:2</small></td>
+<td>答全<br><small>book_openrnha:7 → zh_myo:1 → zh_gas:2 → zh_heart:2</small></td>
+</tr>
+<tr><th>修复复测</th>
+<td>答全<br><small>book_openrnha:7 → zh_myo:1 → zh_gas:2 → zh_heart:2</small></td>
+<td>答全<br><small>book_openrnha:7 → zh_myo:1 → zh_gas:2 → zh_heart:2</small></td>
+</tr>
+</table><h2>标准出处与教学摘要</h2><ol>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK613064/#ch5cardio.Preload">《健康问题与疾病护理》Health Alterations</a>　<small>第5章 心血管系统疾病 · 5.2 · 本地段号 23 · book_openrnha:7</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnha&amp;chapter=ch5cardio&amp;seq=23">本机原段</a>
+<p>前负荷反映心室舒张末期、收缩前心肌纤维被拉伸的程度。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/pericardial-disease-and-myocarditis/myocarditis">心肌炎</a>　<small>心肌炎 · 网页内容块 3 · 2026-12-15 核对 · zh_myo:1</small>
+<p>心肌炎是发生在心肌即心脏肌肉组织的炎症，可伴有心肌组织损伤。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/lung-and-airway-disorders/biology-of-the-lungs-and-airways/exchanging-oxygen-and-carbon-dioxide">氧气和二氧化碳的交换</a>　<small>心脏 · 网页内容块 5 · 2026-12-15 核对 · zh_gas:2</small>
+<p>心脏推动血液循环。肺静脉将富氧血带回心脏左侧，再由左心室把血液泵往全身。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/biology-of-the-heart-and-blood-vessels/biology-of-the-heart">心脏生物学</a>　<small>左心室 · 网页内容块 31 · 2026-12-15 核对 · zh_heart:2</small>
+<p>左心室是向体循环泵血的心腔，射血时血液经主动脉瓣进入主动脉。</p></li>
+</ol></details>
+<details id="T08"><summary><b>T08</b><span>心肌收缩力影响的泵血指标，进一步影响的泵血指标是什么？</span><mark>首测答全</mark></summary>
+<h2>标准证据链</h2><ol>
+<li>心肌收缩力　<b>影响</b>　每搏输出量　<small>book_openrnha:8</small></li>
+<li>每搏输出量　<b>影响</b>　心输出量　<small>book_openrnnhp:3</small></li>
+</ol><table><tr><th>实际引用</th><th>规则重排</th><th>模型重排</th></tr>
+<tr><th>接入前</th>
+<td>未答全<br><small>无引用</small></td>
+<td>未答全<br><small>无引用</small></td>
+</tr>
+<tr><th>首测</th>
+<td>答全<br><small>book_openrnha:8 → book_openrnnhp:3 → book_openrnha:5</small></td>
+<td>答全<br><small>book_openrnha:8 → book_openrnnhp:3 → book_openrnha:5</small></td>
+</tr>
+<tr><th>修复复测</th>
+<td>答全<br><small>book_openrnha:8 → book_openrnnhp:3 → book_openrnha:5</small></td>
+<td>答全<br><small>book_openrnha:8 → book_openrnnhp:3 → book_openrnha:5</small></td>
+</tr>
+</table><h2>标准出处与教学摘要</h2><ol>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK613064/#ch5cardio.Contractility">《健康问题与疾病护理》Health Alterations</a>　<small>第5章 心血管系统疾病 · 5.2 · 本地段号 24 · book_openrnha:8</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnha&amp;chapter=ch5cardio&amp;seq=24">本机原段</a>
+<p>心肌收缩力指心肌收缩产生的力量，它会影响每搏输出量。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK615354/#ch17.s2.3">《健康促进护理》Nursing Health Promotion</a>　<small>第17章 先天性心脏病 · 17.2 · 本地段号 6 · book_openrnnhp:3</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnnhp&amp;chapter=ch17&amp;seq=6">本机原段</a>
+<p>每搏输出量是每个心动周期心室射出的血量，通常以毫升每搏表示。它与心率相乘得到心输出量。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK613064/#ch5cardio.Cardiac_Output">《健康问题与疾病护理》Health Alterations</a>　<small>第5章 心血管系统疾病 · 5.2 · 本地段号 17 · book_openrnha:5</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnha&amp;chapter=ch5cardio&amp;seq=17">本机原段</a>
+<p>心输出量是每分钟一侧心室泵出的血量，等于心率乘以每搏输出量。每搏输出量指每次搏动泵出的血量。</p></li>
+</ol></details>
+<details id="T09"><summary><b>T09</b><span>柯氏音用于测量的压力指标，其舒张时的读数对应的阶段是什么？</span><mark>首测答全</mark></summary>
+<h2>标准证据链</h2><ol>
+<li>柯氏音　<b>用于测量</b>　血压　<small>book_openrnns2e:3</small></li>
+<li>血压　<b>舒张读数</b>　舒张压　<small>zh_pressure:1</small></li>
+<li>舒张压　<b>对应阶段</b>　舒张期　<small>zh_pressure:1</small></li>
+</ol><table><tr><th>实际引用</th><th>规则重排</th><th>模型重排</th></tr>
+<tr><th>接入前</th>
+<td>未答全<br><small>无引用</small></td>
+<td>未答全<br><small>无引用</small></td>
+</tr>
+<tr><th>首测</th>
+<td>答全<br><small>book_openrnns2e:3 → zh_pressure:1 → zh_cycle:2</small></td>
+<td>答全<br><small>book_openrnns2e:3 → zh_pressure:1 → zh_cycle:2</small></td>
+</tr>
+<tr><th>修复复测</th>
+<td>答全<br><small>book_openrnns2e:3 → zh_pressure:1 → zh_cycle:2</small></td>
+<td>答全<br><small>book_openrnns2e:3 → zh_pressure:1 → zh_cycle:2</small></td>
+</tr>
+</table><h2>标准出处与教学摘要</h2><ol>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK596728/#ch3bloodpressure.Manual_Blood_Pressure">《护理技能》Nursing Skills</a>　<small>第3章 血压 · 3.2 · 本地段号 6 · book_openrnns2e:3</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnns2e&amp;chapter=ch3bloodpressure&amp;seq=6">本机原段</a>
+<p>柯氏音是手动测量血压时用听诊器听取的声音，测量还要配合血压袖带。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.who.int/zh/news-room/fact-sheets/detail/hypertension">高血压</a>　<small>血压 · 网页内容块 274 · 2026-12-15 核对 · zh_pressure:1</small>
+<p>血压有两个读数，收缩压反映心脏收缩时的血管压力，舒张压对应两次搏动之间的舒张期。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/heart-failure/overview-of-heart-failure">心力衰竭概述</a>　<small>舒张期 · 网页内容块 36 · 2026-12-15 核对 · zh_cycle:2</small>
+<p>舒张期是心肌放松、心腔充盈的阶段，此时心室为下一次泵血接收血液。</p></li>
+</ol></details>
+<details id="T10"><summary><b>T10</b><span>血压袖带用来测量的指标，收缩时的读数是什么意思？</span><mark>首测答全</mark></summary>
+<h2>标准证据链</h2><ol>
+<li>血压袖带　<b>用于测量</b>　血压　<small>book_openrnns2e:2</small></li>
+<li>血压　<b>收缩读数</b>　收缩压　<small>zh_pressure:1</small></li>
+</ol><table><tr><th>实际引用</th><th>规则重排</th><th>模型重排</th></tr>
+<tr><th>接入前</th>
+<td>未答全<br><small>无引用</small></td>
+<td>未答全<br><small>无引用</small></td>
+</tr>
+<tr><th>首测</th>
+<td>答全<br><small>book_openrnns2e:2 → zh_pressure:1 → nhlbi_bp:3</small></td>
+<td>答全<br><small>book_openrnns2e:2 → zh_pressure:1 → nhlbi_bp:3</small></td>
+</tr>
+<tr><th>修复复测</th>
+<td>答全<br><small>book_openrnns2e:2 → zh_pressure:1 → nhlbi_bp:3</small></td>
+<td>答全<br><small>book_openrnns2e:2 → zh_pressure:1 → nhlbi_bp:3</small></td>
+</tr>
+</table><h2>标准出处与教学摘要</h2><ol>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK596728/#ch3bloodpressure.What_is_Blood_Pressure">《护理技能》Nursing Skills</a>　<small>第3章 血压 · 3.2 · 本地段号 3 · book_openrnns2e:2</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnns2e&amp;chapter=ch3bloodpressure&amp;seq=3">本机原段</a>
+<p>手动测量血压时，血压袖带通常与听诊器配合使用。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.who.int/zh/news-room/fact-sheets/detail/hypertension">高血压</a>　<small>血压 · 网页内容块 274 · 2026-12-15 核对 · zh_pressure:1</small>
+<p>血压有两个读数，收缩压反映心脏收缩时的血管压力，舒张压对应两次搏动之间的舒张期。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.nhlbi.nih.gov/health/high-blood-pressure">What Is High Blood Pressure?</a>　<small>Blood pressure numbers · nhlbi_bp:3</small>
+<p>收缩压是心脏泵血时的动脉压力，通常是血压读数中的第一个数字。</p></li>
+</ol></details>
+<details id="T11"><summary><b>T11</b><span>第一心音标志开始的阶段，主要参与泵血的心腔是什么？</span><mark>首测答全</mark></summary>
+<h2>标准证据链</h2><ol>
+<li>第一心音　<b>标志开始</b>　收缩期　<small>book_openrnns2e:4</small></li>
+<li>收缩期　<b>参与泵血的心腔</b>　心室　<small>zh_cycle:1</small></li>
+</ol><table><tr><th>实际引用</th><th>规则重排</th><th>模型重排</th></tr>
+<tr><th>接入前</th>
+<td>未答全<br><small>无引用</small></td>
+<td>未答全<br><small>无引用</small></td>
+</tr>
+<tr><th>首测</th>
+<td>答全<br><small>book_openrnns2e:4 → zh_cycle:1 → nhlbi_chambers:2</small></td>
+<td>答全<br><small>book_openrnns2e:4 → zh_cycle:1 → nhlbi_chambers:2</small></td>
+</tr>
+<tr><th>修复复测</th>
+<td>答全<br><small>book_openrnns2e:4 → zh_cycle:1 → nhlbi_chambers:2</small></td>
+<td>答全<br><small>book_openrnns2e:4 → zh_cycle:1 → nhlbi_chambers:2</small></td>
+</tr>
+</table><h2>标准出处与教学摘要</h2><ol>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK596723/#ch9cardio.HEART_SOUNDS">《护理技能》Nursing Skills</a>　<small>第9章 心血管评估 · 9.3 · 本地段号 22 · book_openrnns2e:4</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnns2e&amp;chapter=ch9cardio&amp;seq=22">本机原段</a>
+<p>第一心音与房室瓣关闭有关，标志心室收缩期开始。第二心音与半月瓣关闭有关，标志心室舒张期开始。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/heart-failure/overview-of-heart-failure">心力衰竭概述</a>　<small>收缩期 · 网页内容块 36 · 2026-12-15 核对 · zh_cycle:1</small>
+<p>收缩期是心脏收缩并向外泵血的阶段，心室是主要的泵血心腔。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.nhlbi.nih.gov/health/heart/anatomy">What the Heart Looks Like</a>　<small>Chambers · ventricles · nhlbi_chambers:2</small>
+<p>心室是心脏下方的两个心腔，接收来自心房的血液，把血液泵向肺和身体其他部位。</p></li>
+</ol></details>
+<details id="T12"><summary><b>T12</b><span>体循环起自的心室泵入的动脉，发出的供心血管是什么？</span><mark>首测答全</mark></summary>
+<h2>标准证据链</h2><ol>
+<li>体循环　<b>起自</b>　左心室　<small>book_openrnmt2e:6</small></li>
+<li>左心室　<b>泵入动脉</b>　主动脉　<small>zh_heart:2</small></li>
+<li>主动脉　<b>分出冠脉</b>　冠状动脉　<small>zh_cad:1</small></li>
+</ol><table><tr><th>实际引用</th><th>规则重排</th><th>模型重排</th></tr>
+<tr><th>接入前</th>
+<td>未答全<br><small>无引用</small></td>
+<td>未答全<br><small>无引用</small></td>
+</tr>
+<tr><th>首测</th>
+<td>答全<br><small>book_openrnmt2e:6 → zh_heart:2 → zh_cad:1 → med_cad:2</small></td>
+<td>答全<br><small>book_openrnmt2e:6 → zh_heart:2 → zh_cad:1 → med_cad:2</small></td>
+</tr>
+<tr><th>修复复测</th>
+<td>答全<br><small>book_openrnmt2e:6 → zh_heart:2 → zh_cad:1 → med_cad:2</small></td>
+<td>答全<br><small>book_openrnmt2e:6 → zh_heart:2 → zh_cad:1 → med_cad:2</small></td>
+</tr>
+</table><h2>标准出处与教学摘要</h2><ol>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK607442/#ch9cardio.Pulmonary_and_Systemic_Circula">《医学术语》Medical Terminology</a>　<small>第9章 心血管系统术语 · 9.5 · 本地段号 14 · book_openrnmt2e:6</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnmt2e&amp;chapter=ch9cardio&amp;seq=14">本机原段</a>
+<p>体循环将富含氧的血液从左心室经主动脉送入全身各处的动脉。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/biology-of-the-heart-and-blood-vessels/biology-of-the-heart">心脏生物学</a>　<small>左心室 · 网页内容块 31 · 2026-12-15 核对 · zh_heart:2</small>
+<p>左心室是向体循环泵血的心腔，射血时血液经主动脉瓣进入主动脉。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/coronary-artery-disease/overview-of-coronary-artery-disease-cad">冠状动脉疾病 (CAD) 概述</a>　<small>主动脉 · 网页内容块 14 · 2026-12-15 核对 · zh_cad:1</small>
+<p>主动脉在接近心脏处发出左右冠状动脉分支，参与心脏自身的供血。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://medlineplus.gov/coronaryarterydisease.html">Coronary Artery Disease</a>　<small>What is coronary artery disease? · med_cad:2</small>
+<p>冠状动脉是为心肌输送血液和氧气的血管。</p></li>
+</ol></details>
+<details id="T13"><summary><b>T13</b><span>红细胞富含的重要成分，所结合的气体指什么？</span><mark>首测答全</mark></summary>
+<h2>标准证据链</h2><ol>
+<li>红细胞　<b>含有</b>　血红蛋白　<small>book_openrnmt2e:9</small></li>
+<li>血红蛋白　<b>结合</b>　氧气　<small>book_openrnnf2e:3</small></li>
+</ol><table><tr><th>实际引用</th><th>规则重排</th><th>模型重排</th></tr>
+<tr><th>接入前</th>
+<td>未答全<br><small>book_openrnmt2e:9</small></td>
+<td>未答全<br><small>book_openrnmt2e:9</small></td>
+</tr>
+<tr><th>首测</th>
+<td>答全<br><small>book_openrnmt2e:9 → book_openrnnf2e:3 → book_openrnnf2e:4</small></td>
+<td>答全<br><small>book_openrnmt2e:9 → book_openrnnf2e:3 → book_openrnnf2e:4</small></td>
+</tr>
+<tr><th>修复复测</th>
+<td>答全<br><small>book_openrnmt2e:9 → book_openrnnf2e:3 → book_openrnnf2e:4</small></td>
+<td>答全<br><small>book_openrnmt2e:9 → book_openrnnf2e:3 → book_openrnnf2e:4</small></td>
+</tr>
+</table><h2>标准出处与教学摘要</h2><ol>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK607436/#ch10blood.Red_Blood_Cells">《医学术语》Medical Terminology</a>　<small>第10章 血液术语 · 10.4 · 本地段号 14 · book_openrnmt2e:9</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnmt2e&amp;chapter=ch10blood&amp;seq=14">本机原段</a>
+<p>红细胞富含血红蛋白，参与肺和组织之间的氧气及二氧化碳运输。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK610832/#ptviii.s2.1.3">《基础护理》Nursing Fundamentals</a>　<small>第8章 氧合 · 8.2 · 本地段号 10 · book_openrnnf2e:3</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnnf2e&amp;chapter=ptviii&amp;seq=10">本机原段</a>
+<p>血红蛋白是红细胞中能够结合氧的蛋白质。血液中的氧大部分结合在红细胞内的血红蛋白上，少部分溶解在血液中。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK610832/#ptviii.s2.1.3">《基础护理》Nursing Fundamentals</a>　<small>第8章 氧合 · 8.2 · 本地段号 11 · book_openrnnf2e:4</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnnf2e&amp;chapter=ptviii&amp;seq=11">本机原段</a>
+<p>含氧血液到达组织时，氧气从血红蛋白上释放。</p></li>
+</ol></details>
+<details id="T14"><summary><b>T14</b><span>冠状动脉供血的肌肉组织所在的器官是什么？</span><mark>首测答全</mark></summary>
+<h2>标准证据链</h2><ol>
+<li>冠状动脉　<b>供血</b>　心肌　<small>book_openrnmt2e:4</small></li>
+<li>心肌　<b>所在器官</b>　心脏　<small>zh_myo:1</small></li>
+</ol><table><tr><th>实际引用</th><th>规则重排</th><th>模型重排</th></tr>
+<tr><th>接入前</th>
+<td>未答全<br><small>无引用</small></td>
+<td>未答全<br><small>无引用</small></td>
+</tr>
+<tr><th>首测</th>
+<td>答全<br><small>book_openrnmt2e:4 → zh_myo:1 → zh_gas:2</small></td>
+<td>答全<br><small>book_openrnmt2e:4 → zh_myo:1 → zh_gas:2</small></td>
+</tr>
+<tr><th>修复复测</th>
+<td>答全<br><small>book_openrnmt2e:4 → zh_myo:1 → zh_gas:2</small></td>
+<td>答全<br><small>book_openrnmt2e:4 → zh_myo:1 → zh_gas:2</small></td>
+</tr>
+</table><h2>标准出处与教学摘要</h2><ol>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK607442/#ch9cardio.Coronary_Arteries_and_Veins">《医学术语》Medical Terminology</a>　<small>第9章 心血管系统术语 · 9.4 · 本地段号 10 · book_openrnmt2e:4</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnmt2e&amp;chapter=ch9cardio&amp;seq=10">本机原段</a>
+<p>冠状动脉从主动脉分出，为心肌输送含氧血液。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/pericardial-disease-and-myocarditis/myocarditis">心肌炎</a>　<small>心肌炎 · 网页内容块 3 · 2026-12-15 核对 · zh_myo:1</small>
+<p>心肌炎是发生在心肌即心脏肌肉组织的炎症，可伴有心肌组织损伤。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/lung-and-airway-disorders/biology-of-the-lungs-and-airways/exchanging-oxygen-and-carbon-dioxide">氧气和二氧化碳的交换</a>　<small>心脏 · 网页内容块 5 · 2026-12-15 核对 · zh_gas:2</small>
+<p>心脏推动血液循环。肺静脉将富氧血带回心脏左侧，再由左心室把血液泵往全身。</p></li>
+</ol></details>
+<details id="T15"><summary><b>T15</b><span>钾离子参与收缩的组织所在的器官，主要负责把血泵向全身的是哪个心腔？</span><mark>首测答全</mark></summary>
+<h2>标准证据链</h2><ol>
+<li>钾离子　<b>参与收缩</b>　心肌　<small>book_openrnnf2e:8</small></li>
+<li>心肌　<b>所在器官</b>　心脏　<small>zh_myo:1</small></li>
+<li>心脏　<b>主要体循环泵</b>　左心室　<small>zh_gas:2</small></li>
+</ol><table><tr><th>实际引用</th><th>规则重排</th><th>模型重排</th></tr>
+<tr><th>接入前</th>
+<td>未答全<br><small>无引用</small></td>
+<td>未答全<br><small>无引用</small></td>
+</tr>
+<tr><th>首测</th>
+<td>答全<br><small>book_openrnnf2e:8 → zh_myo:1 → zh_gas:2 → zh_heart:2</small></td>
+<td>答全<br><small>book_openrnnf2e:8 → zh_myo:1 → zh_gas:2 → zh_heart:2</small></td>
+</tr>
+<tr><th>修复复测</th>
+<td>答全<br><small>book_openrnnf2e:8 → zh_myo:1 → zh_gas:2 → zh_heart:2</small></td>
+<td>答全<br><small>book_openrnnf2e:8 → zh_myo:1 → zh_gas:2 → zh_heart:2</small></td>
+</tr>
+</table><h2>标准出处与教学摘要</h2><ol>
+<li><a target="_blank" rel="noreferrer" href="https://www.ncbi.nlm.nih.gov/books/NBK610839/#ptxv.s4.2">《基础护理》Nursing Fundamentals</a>　<small>第15章 液体与电解质 · 15.4 · 本地段号 37 · book_openrnnf2e:8</small>
+　<a href="http://127.0.0.1:8791/ui/books.html?book=openrnnf2e&amp;chapter=ptxv&amp;seq=37">本机原段</a>
+<p>钾离子参与维持正常心脏功能和心肌收缩，也与神经和其他肌肉的功能有关。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/pericardial-disease-and-myocarditis/myocarditis">心肌炎</a>　<small>心肌炎 · 网页内容块 3 · 2026-12-15 核对 · zh_myo:1</small>
+<p>心肌炎是发生在心肌即心脏肌肉组织的炎症，可伴有心肌组织损伤。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/lung-and-airway-disorders/biology-of-the-lungs-and-airways/exchanging-oxygen-and-carbon-dioxide">氧气和二氧化碳的交换</a>　<small>心脏 · 网页内容块 5 · 2026-12-15 核对 · zh_gas:2</small>
+<p>心脏推动血液循环。肺静脉将富氧血带回心脏左侧，再由左心室把血液泵往全身。</p></li>
+<li><a target="_blank" rel="noreferrer" href="https://www.msdmanuals.cn/home/heart-and-blood-vessel-disorders/biology-of-the-heart-and-blood-vessels/biology-of-the-heart">心脏生物学</a>　<small>左心室 · 网页内容块 31 · 2026-12-15 核对 · zh_heart:2</small>
+<p>左心室是向体循环泵血的心腔，射血时血液经主动脉瓣进入主动脉。</p></li>
+</ol></details>
+<p>教材节选与摘要来自 Open RN，Chippewa Valley Technical College 出版，<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。教学用途，未经临床审校。</p><script>if(location.protocol.startsWith("http"))for(const a of document.links){if(a.origin==="http://127.0.0.1:8791")a.href=location.origin+a.pathname+a.search}</script></html>

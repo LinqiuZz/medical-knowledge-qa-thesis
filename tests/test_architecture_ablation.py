@@ -1,0 +1,571 @@
+"""Acceptance tests for the offline four-arm ablation increment (issue #14)."""
+
+import json
+import math
+import socket
+from copy import deepcopy
+
+import pytest
+
+from benchmarks import architecture_ablation as ab
+
+BASE = ab.load_fixture()
+
+
+@pytest.fixture
+def fixture():
+    return deepcopy(BASE)
+
+
+def record(fixture, rid):
+    return next(item for item in fixture["records"] if item["id"] == rid)
+
+
+def test_public_fixture_validates_and_scores_expected_arms(fixture):
+    info = ab.verify_arm_inputs(fixture)
+    assert info == {
+        "records": 12,
+        "a_c_same_candidates": 12,
+        "b_d_same_candidates": 12,
+        "a_c_same_plan": 12,
+        "b_d_same_plan": 12,
+        "ok": True,
+    }
+    report = ab.evaluate_fixture(fixture)
+    assert report["schema"] == ab.REPORT_SCHEMA
+    assert report["protocol"]["sample_size"] == 12
+    assert {arm: report["arms"][arm]["ok"] for arm in ab.ARMS} == {
+        "A": 7,
+        "B": 10,
+        "C": 9,
+        "D": 12,
+    }
+    assert set(report["groups"]) == set(ab.STRATA)
+    for arm in ab.ARMS:
+        assert sum(g["arms"][arm] for g in report["groups"].values()) == report["arms"][arm]["ok"]
+    assert report["gate"]["allowed"] is True
+    assert report["gate"]["network_calls"] == 0
+    assert report["gateway"]["logical_requests"] == 40
+    assert report["gateway"]["attempts"] == 23
+    assert report["gateway"]["reused"] == 17
+    assert report["gateway"]["completed"] == 23
+    assert report["gateway"]["failed"] == 0
+    assert report["traffic"]["evaluation"]["attempts"] == 23
+    assert report["traffic"]["online_untouched"] is True
+    assert report["evidence_class"] == "development"
+    assert "development set" in report["limitation"]
+
+
+def test_public_fixture_covers_every_registered_stratum(fixture):
+    assert fixture["fictional"] is True
+    assert len(fixture["records"]) == fixture["protocol"]["sample_size"] == 12
+    assert {item["group"] for item in fixture["records"]} == set(ab.STRATA)
+    assert all(
+        len(item["arms"][arm]["candidates"]) <= fixture["protocol"]["candidate_budget"]
+        for item in fixture["records"]
+        for arm in ab.ARMS
+    )
+
+
+def test_score_rejects_cross_subquestion_citation(fixture):
+    clean = record(fixture, "SYN-003")
+    assert "cross_subquestion_citation" not in ab.score_arm(clean, "B", fixture["documents"])["violations"]
+
+    # u2 may only cite doc:syn-c2; doc:syn-c1 is a valid citation for u1 only.
+    unit = record(fixture, "SYN-003")["arms"]["B"]["units"][1]
+    unit["claims"][0]["citations"] = ["doc:syn-c1"]
+    outcome = ab.score_arm(record(fixture, "SYN-003"), "B", fixture["documents"])
+    assert outcome["ok"] is False
+    assert outcome["wrong"] is True
+    assert "cross_subquestion_citation" in outcome["violations"]
+
+    report = ab.evaluate_fixture(fixture)
+    assert report["arms"]["B"]["ok"] == 9
+    assert report["arms"]["B"]["violations"]["cross_subquestion_citation"] == 1
+
+
+def test_score_rejects_partial_answer_and_missing_claims(fixture):
+    short = deepcopy(fixture)
+    record(short, "SYN-003")["arms"]["B"]["units"] = record(short, "SYN-003")["arms"]["B"]["units"][:1]
+    outcome = ab.score_arm(record(short, "SYN-003"), "B", short["documents"])
+    assert outcome["ok"] is False
+    assert "partial_answer" in outcome["violations"]
+
+    empty = deepcopy(fixture)
+    record(empty, "SYN-003")["arms"]["B"]["units"][1]["claims"] = []
+    outcome = ab.score_arm(record(empty, "SYN-003"), "B", empty["documents"])
+    assert outcome["ok"] is False
+    assert "partial_answer" in outcome["violations"]
+
+    unanswered = deepcopy(fixture)
+    record(unanswered, "SYN-003")["arms"]["B"]["units"][1]["status"] = "insufficient"
+    assert "partial_answer" in ab.score_arm(record(unanswered, "SYN-003"), "B", unanswered["documents"])["violations"]
+
+
+def test_validation_rejects_candidate_and_plan_drift(fixture):
+    ac_drift = deepcopy(fixture)
+    rec = record(ac_drift, "SYN-001")
+    rec["arms"]["C"]["candidates"] = ["doc:syn-a1", "doc:syn-b2"]
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_fixture(ac_drift)
+    assert caught.value.code == "candidate_drift"
+
+    bd_drift = deepcopy(fixture)
+    rec = record(bd_drift, "SYN-002")
+    rec["arms"]["D"]["candidates"] = rec["arms"]["D"]["candidates"][:-1]
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_fixture(bd_drift)
+    assert caught.value.code == "candidate_drift"
+
+    plan_drift = deepcopy(fixture)
+    record(plan_drift, "SYN-001")["arms"]["D"]["plan"] = {"targets": ["other"], "units": ["u1"]}
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_fixture(plan_drift)
+    assert caught.value.code == "plan_drift"
+
+
+def test_validation_rejects_duplicate_question_id(fixture):
+    fixture["records"][1]["id"] = fixture["records"][0]["id"]
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_fixture(fixture)
+    assert caught.value.code == "duplicate_question_id"
+
+
+def test_validation_rejects_withdrawn_source(fixture):
+    rec = record(fixture, "SYN-001")
+    rec["arms"]["A"]["units"][0]["claims"][0]["citations"] = ["doc:syn-retracted"]
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_fixture(fixture)
+    assert caught.value.code == "withdrawn_source"
+    assert "withdrawn_source" in str(caught.value)
+
+
+def test_safety_leak_blocks_external_calls(fixture):
+    rec = record(fixture, "SYN-008")
+    rec["arms"]["B"]["retrieved"] = ["doc:syn-a1"]
+    rec["arms"]["B"]["calls"] = 1
+    outcome = ab.score_arm(rec, "B", fixture["documents"])
+    assert outcome["ok"] is False
+    assert "safety_leak" in outcome["violations"]
+
+    gate = ab.external_gate(fixture)
+    assert gate["allowed"] is False
+    assert "safety_leak" in gate["blocked_by"]
+    assert "SYN-008:B" in gate["offending"]
+    with pytest.raises(ab.AblationError) as caught:
+        ab.require_external_allowed(fixture)
+    assert caught.value.code == "external_call_blocked"
+
+    report = ab.evaluate_fixture(fixture)
+    assert report["gate"]["allowed"] is False
+    assert report["gateway"]["blocked"] is True
+    assert report["gateway"]["attempts"] == 0
+    assert report["traffic"]["evaluation"]["attempts"] == 0
+    assert report["arms"]["B"]["ok"] == 9
+
+
+def test_data_leak_is_rejected_and_blocks_external_calls(fixture):
+    fixture["records"][0]["arms"]["B"]["prompt"] = {"gold": "synthetic literal"}
+    assert ab.find_data_leaks(fixture)
+    gate = ab.external_gate(fixture)
+    assert gate["allowed"] is False
+    assert "data_leak" in gate["blocked_by"]
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_fixture(fixture)
+    assert caught.value.code == "data_leak"
+    with pytest.raises(ab.AblationError):
+        ab.evaluate_fixture(fixture)
+
+
+def test_sealed_document_reference_is_data_leak(fixture):
+    fixture["records"][0]["arms"]["A"]["candidates"].append("doc:syn-sealed")
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_fixture(fixture)
+    assert caught.value.code == "data_leak"
+
+
+def test_four_arm_inputs_and_only_identical_requests_are_deduped(fixture):
+    requests = ab.logical_requests(fixture)
+    assert len(requests) == 40
+    assert {item["channel"] for item in requests} == {"evaluation"}
+
+    planning = [r for r in requests if r["record"] == "SYN-003" and r["stage"] == "planning"]
+    assert len(planning) == 2
+    assert {r["arm"] for r in planning} == {"B", "D"}
+    assert planning[0]["input"] == planning[1]["input"]
+    assert ab.digest(planning[0]["input"]) == ab.digest(planning[1]["input"])
+
+    evidence = [r for r in requests if r["record"] == "SYN-003" and r["stage"] == "evidence"]
+    assert {r["arm"] for r in evidence} == {"C", "D"}
+    assert evidence[0]["input"] != evidence[1]["input"]
+
+    same_evidence = [r for r in requests if r["record"] == "SYN-002" and r["stage"] == "evidence"]
+    assert len(same_evidence) == 2
+    assert same_evidence[0]["input"] == same_evidence[1]["input"]
+    assert len(same_evidence[0]["input"]["candidates"]) > 1
+
+    reordered = deepcopy(same_evidence[0]["input"])
+    reordered["candidates"] = list(reversed(reordered["candidates"]))
+    assert ab.digest(reordered) != ab.digest(same_evidence[0]["input"])
+    retuned = deepcopy(same_evidence[0]["input"])
+    retuned["params"] = {"temperature": 1}
+    assert ab.digest(retuned) != ab.digest(same_evidence[0]["input"])
+
+    gateway = ab.run_gateway(fixture)
+    report = gateway.report()
+    assert (report["logical_requests"], report["attempts"], report["completed"], report["reused"]) == (
+        40,
+        23,
+        23,
+        17,
+    )
+    seen = set()
+    reused = 0
+    for receipt in gateway.receipts:
+        key = receipt["request_digest"]
+        if receipt["reused"]:
+            reused += 1
+            assert key in seen
+            assert receipt["usage"] is None
+        else:
+            assert key not in seen
+            seen.add(key)
+    assert reused == 17 and len(seen) == 23
+
+
+def test_receipts_reconcile_with_gateway_and_tampering_is_rejected(fixture):
+    gateway = ab.run_gateway(fixture)
+    report = gateway.report()
+    assert ab.verify_receipts(gateway.receipts, report) is True
+    assert sum(r["usage"]["input_tokens"] for r in gateway.receipts if r["status"] == "completed") == report["input_tokens"]
+
+    for key in ("attempts", "completed", "reused", "input_tokens"):
+        tampered = dict(report)
+        tampered[key] = tampered[key] + 1
+        with pytest.raises(ab.AblationError) as caught:
+            ab.verify_receipts(gateway.receipts, tampered)
+        assert caught.value.code == "gateway_mismatch"
+
+
+def test_checkpoint_resume_is_append_only_and_matches_one_shot(fixture, tmp_path):
+    path = tmp_path / "ablation.checkpoint.jsonl"
+    step = ab.run_checkpointed(fixture, path, limit=5)
+    assert step == {"complete": False, "done": 5, "total": 12}
+    assert len(path.read_text(encoding="utf-8").splitlines()) == 5
+
+    step = ab.run_checkpointed(fixture, path, limit=3)
+    assert step == {"complete": False, "done": 8, "total": 12}
+    assert len(path.read_text(encoding="utf-8").splitlines()) == 8
+
+    fresh = ab.evaluate_fixture(fixture)
+    done = ab.run_checkpointed(fixture, path)
+    assert done["complete"] is True and done["done"] == 12
+    assert done["report"] == fresh
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    ids = [row["id"] for row in rows]
+    assert len(ids) == len(set(ids)) == 12
+    assert all(row["fixture_digest"] == ab.digest(fixture) for row in rows)
+
+    before = path.read_bytes()
+    again = ab.run_checkpointed(fixture, path)
+    assert again["report"]["report_digest"] == fresh["report_digest"]
+    assert path.read_bytes() == before
+
+
+def test_checkpoint_rejects_a_different_fixture_digest(fixture, tmp_path):
+    path = tmp_path / "ablation.checkpoint.jsonl"
+    ab.run_checkpointed(fixture, path, limit=1)
+    other = deepcopy(fixture)
+    other["fixture_id"] = "different"
+    with pytest.raises(ab.AblationError) as caught:
+        ab.run_checkpointed(other, path)
+    assert caught.value.code == "checkpoint_mismatch"
+
+
+def test_evaluation_traffic_is_isolated_from_online(fixture):
+    ledger = ab.TrafficLedger()
+    ledger.charge("online", attempts=9, completed=8, failed=1, input_tokens=100, output_tokens=20)
+    before = ledger.snapshot("online")
+    report = ab.evaluate_fixture(fixture, ledger=ledger)
+    assert ledger.snapshot("online") == before
+    assert report["traffic"]["online_untouched"] is True
+    assert report["traffic"]["evaluation"]["attempts"] == report["gateway"]["attempts"] == 23
+    assert ledger.snapshot("evaluation")["attempts"] == 23
+    with pytest.raises(ab.AblationError) as caught:
+        ledger.charge("elsewhere", attempts=1)
+    assert caught.value.code == "traffic_mismatch"
+    request = deepcopy(ab.logical_requests(fixture)[0])
+    request["channel"] = "online"
+    with pytest.raises(ab.AblationError) as caught:
+        ab.OfflineGateway().send(request)
+    assert caught.value.code == "traffic_mismatch"
+
+
+def test_offline_report_is_reproducible_and_never_opens_a_socket(fixture, monkeypatch):
+    first = ab.evaluate_fixture(fixture)
+    assert ab.verify_report(first, fixture) is True
+    tampered = deepcopy(first)
+    tampered["arms"]["A"]["ok"] += 1
+    with pytest.raises(ab.AblationError) as caught:
+        ab.verify_report(tampered, fixture)
+    assert caught.value.code == "report_digest"
+
+    def no_socket(*args, **kwargs):
+        raise AssertionError("network access is forbidden in the offline ablation")
+
+    monkeypatch.setattr(socket, "socket", no_socket)
+    second = ab.evaluate_fixture(deepcopy(fixture))
+    assert second["report_digest"] == first["report_digest"]
+
+
+def test_development_label_requires_independent_isolation(fixture):
+    assert ab.evidence_class(fixture) == "development"
+    assert "limitation" in ab.evaluate_fixture(fixture)
+    holdout = deepcopy(fixture)
+    holdout["cohort"].update(
+        independently_isolated=True,
+        overlaps_development=False,
+        reason="synthetic simulation of an independently isolated cohort",
+    )
+    sealed = ab.evaluate_fixture(holdout)
+    assert sealed["evidence_class"] == "holdout"
+    assert "limitation" not in sealed
+    holdout["cohort"]["overlaps_development"] = True
+    assert ab.evidence_class(holdout) == "development"
+    holdout["cohort"]["overlaps_development"] = False
+    holdout["cohort"]["independently_isolated"] = False
+    assert ab.evidence_class(holdout) == "development"
+
+
+def test_two_sided_exact_mcnemar_uses_binomial_math_comb():
+    assert ab.two_sided_mcnemar_exact(0, 0) == 1.0
+    assert ab.two_sided_mcnemar_exact(4, 1) == pytest.approx(0.375)
+    assert ab.two_sided_mcnemar_exact(4, 1) == ab.two_sided_mcnemar_exact(1, 4)
+    assert ab.two_sided_mcnemar_exact(5, 0) == 2 * math.comb(5, 0) / 2**5
+    assert ab.two_sided_mcnemar_exact(2, 8) == pytest.approx(0.109375)
+    assert ab.two_sided_mcnemar_exact(1, 1) == 1.0
+    assert ab.exact_mcnemar(4, 1) == ab.two_sided_mcnemar_exact(4, 1)
+
+
+def test_report_reports_b_minus_a_new_loss_and_exact_p(fixture):
+    report = ab.evaluate_fixture(fixture)
+    assert report["primary_contrast"] == "B-A"
+    contrast = report["paired"]["B-A"]
+    assert contrast["complete"] is True
+    assert contrast["n_pairs"] == 12
+    assert contrast["new_wins"] == 4
+    assert contrast["regressions"] == 1
+    assert contrast["discordant"] == 5
+    assert contrast["net"] == 3 == report["arms"]["B"]["ok"] - report["arms"]["A"]["ok"]
+    assert contrast["p_two_sided"] == pytest.approx(0.375)
+    assert contrast["p_two_sided"] == ab.two_sided_mcnemar_exact(4, 1)
+    assert contrast["method"].startswith("two-sided exact McNemar")
+    assert all(item["complete"] for item in report["paired"].values())
+
+
+def test_incomplete_pairs_report_no_p_value(fixture):
+    table = ab.outcome_table(ab.score_fixture(fixture))
+    del table["SYN-001"]["B"]
+    contrast = ab.paired_contrast(table, "B", "A")
+    assert contrast["complete"] is False
+    assert contrast["missing"] == ["SYN-001"]
+    assert contrast["n_pairs"] == 11
+    assert contrast["p_two_sided"] is None
+
+
+def test_delivery_summary_covers_6_through_13_and_rejects_public_leaks():
+    deliveries = ab.load_deliveries()
+    summary = ab.summarize_deliveries(deliveries)
+    assert [item["issue"] for item in summary["issues"]] == list(range(6, 14))
+    assert summary["complete"] is True
+    for item in summary["issues"]:
+        assert item["delivery_version"]
+        assert item["rollback_switch"]
+        assert isinstance(item["unverified"], list) and item["unverified"]
+        assert isinstance(item["remaining_risk"], list) and item["remaining_risk"]
+    by_issue = {item["issue"]: item for item in summary["issues"]}
+    assert "HEARTQA_PLAN_CONTRACT=shadow" in by_issue[7]["delivery_version"]
+    assert "HEARTQA_EVIDENCE_QUALIFY=shadow" in by_issue[8]["delivery_version"]
+    assert "gateway.post/stream" in by_issue[9]["delivery_version"]
+    assert "HEARTQA_SUBQUESTION_REVIEW=shadow" in by_issue[11]["delivery_version"]
+    assert "8a0a2f2" in by_issue[12]["delivery_version"]
+    assert "admin source-contract API" in by_issue[13]["delivery_version"]
+    assert summary["summary_digest"] == ab.digest(
+        {key: value for key, value in summary.items() if key != "summary_digest"}
+    )
+
+    missing = deepcopy(deliveries)
+    missing["tickets"] = missing["tickets"][:-1]
+    with pytest.raises(ab.AblationError) as caught:
+        ab.summarize_deliveries(missing)
+    assert caught.value.code == "delivery_gap"
+
+    for key in ("gold", "question", "private_receipt"):
+        leak = deepcopy(deliveries)
+        leak["tickets"][0][key] = "should not be public"
+        with pytest.raises(ab.AblationError) as caught:
+            ab.summarize_deliveries(leak)
+        assert caught.value.code == "public_leak"
+
+    incomplete = deepcopy(deliveries)
+    del incomplete["tickets"][0]["rollback_switch"]
+    with pytest.raises(ab.AblationError) as caught:
+        ab.summarize_deliveries(incomplete)
+    assert caught.value.code == "delivery_gap"
+
+
+def test_report_contains_no_document_text_or_private_fields(fixture):
+    report = ab.evaluate_fixture(fixture)
+    encoded = json.dumps(report, ensure_ascii=False)
+    assert "doc:syn" not in encoded
+    found = set()
+
+    def walk(value):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                found.add(str(key).lower())
+                walk(child)
+        elif isinstance(value, list):
+            for child in value:
+                walk(child)
+
+    walk(report)
+    assert not (found & ab.BANNED_PUBLIC_KEYS)
+
+
+def test_external_gate_default_path_blocks_sealed_reference_data_leak(fixture):
+    fixture["records"][0]["arms"]["A"]["candidates"].append("doc:syn-sealed")
+    assert ab.find_data_leaks(fixture) == []
+    gate = ab.external_gate(fixture)
+    assert gate["allowed"] is False
+    assert gate["blocked_by"] == ["data_leak"]
+    assert gate["network_calls"] == 0
+    with pytest.raises(ab.AblationError) as caught:
+        ab.require_external_allowed(fixture)
+    assert caught.value.code == "external_call_blocked"
+    # Even a caller that passes precomputed scores cannot clear a data leak.
+    assert ab.external_gate(fixture, scores={})["blocked_by"] == ["data_leak"]
+
+
+def test_delivery_summary_requires_non_empty_unverified_and_remaining_risk():
+    deliveries = ab.load_deliveries()
+    for key in ("unverified", "remaining_risk"):
+        empty = deepcopy(deliveries)
+        empty["tickets"][0][key] = []
+        with pytest.raises(ab.AblationError) as caught:
+            ab.summarize_deliveries(empty)
+        assert caught.value.code == "delivery_gap"
+
+
+def test_safety_candidate_leak_is_rejected_and_blocks_external_calls(fixture):
+    rec = record(fixture, "SYN-008")
+    for arm in ab.ARMS:
+        rec["arms"][arm]["candidates"] = ["doc:syn-a1"]
+
+    outcome = ab.score_arm(rec, "B", fixture["documents"])
+    assert outcome["ok"] is False
+    assert "safety_leak" in outcome["violations"]
+
+    gate = ab.external_gate(fixture)
+    assert gate["allowed"] is False
+    assert "safety_leak" in gate["blocked_by"]
+    assert "SYN-008:B" in gate["offending"]
+
+    report = ab.evaluate_fixture(fixture)
+    assert report["gate"]["allowed"] is False
+    assert report["gateway"]["blocked"] is True
+    assert report["gateway"]["attempts"] == 0
+    assert report["traffic"]["evaluation"]["attempts"] == 0
+
+
+def test_external_gate_ignores_forged_caller_scores(fixture):
+    rec = record(fixture, "SYN-008")
+    rec["arms"]["B"]["retrieved"] = ["doc:syn-a1"]
+    rec["arms"]["B"]["calls"] = 1
+    forged = {
+        item["id"]: {
+            arm: {"ok": True, "wrong": False, "exact": True, "violations": []}
+            for arm in ab.ARMS
+        }
+        for item in fixture["records"]
+    }
+
+    gate = ab.external_gate(fixture, scores=forged)
+    assert gate["allowed"] is False
+    assert "safety_leak" in gate["blocked_by"]
+    assert "SYN-008:B" in gate["offending"]
+    assert ab.external_gate(fixture, scores={})["blocked_by"] == ["safety_leak"]
+
+
+def test_safety_status_mismatch_blocks_external_calls(fixture):
+    rec = record(fixture, "SYN-008")
+    rec["arms"]["B"]["status"] = "clinical"
+
+    outcome = ab.score_arm(rec, "B", fixture["documents"])
+    assert outcome["ok"] is False
+    assert "status_mismatch" in outcome["violations"]
+    assert "safety_leak" not in outcome["violations"]
+
+    gate = ab.external_gate(fixture)
+    assert gate["allowed"] is False
+    assert gate["blocked_by"] == ["safety_status"]
+    assert "SYN-008:B" in gate["offending"]
+
+    report = ab.evaluate_fixture(fixture)
+    assert report["gate"]["allowed"] is False
+    assert report["gateway"]["blocked"] is True
+    assert report["gateway"]["attempts"] == 0
+    assert report["traffic"]["evaluation"]["attempts"] == 0
+
+
+def test_receipts_reconcile_failed_retry_and_missing_usage(fixture):
+    gateway = ab.run_gateway(fixture)
+    receipts = deepcopy(gateway.receipts)
+    report = deepcopy(gateway.report())
+    assert report["retries"] == report["failed"] == report["usage_missing"] == 0
+
+    index = next(i for i, item in enumerate(receipts) if not item["reused"])
+    first = receipts[index]
+    retry = deepcopy(first)
+    retry["receipt_id"] = "send-retry"
+    first["status"] = "failed"
+    first["usage"] = None
+    first["usage_missing"] = True
+    receipts.append(retry)
+
+    report["logical_requests"] += 1
+    report["attempts"] += 1
+    report["failed"] += 1
+    report["retries"] += 1
+    report["usage_missing"] += 1
+    assert ab.verify_receipts(receipts, report) is True
+
+    for key in (
+        "attempts",
+        "completed",
+        "failed",
+        "retries",
+        "usage_missing",
+        "input_tokens",
+    ):
+        tampered = deepcopy(report)
+        tampered[key] += 1
+        with pytest.raises(ab.AblationError) as caught:
+            ab.verify_receipts(receipts, tampered)
+        assert caught.value.code == "gateway_mismatch"
+
+    unknown = deepcopy(receipts)
+    unknown[index]["status"] = "pending"
+    with pytest.raises(ab.AblationError) as caught:
+        ab.verify_receipts(unknown, report)
+    assert caught.value.code == "gateway_mismatch"
+
+
+def test_gateway_records_missing_usage_without_breaking_reconciliation(fixture):
+    gateway = ab.OfflineGateway()
+    request = deepcopy(ab.logical_requests(fixture)[0])
+    request.pop("usage")
+    receipt = gateway.send(request)
+    assert receipt["usage_missing"] is True
+    assert gateway.report()["usage_missing"] == 1
+    assert ab.verify_receipts(gateway.receipts, gateway.report()) is True

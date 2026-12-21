@@ -1,0 +1,256 @@
+{
+  "schema": "architecture-ablation-report-v1",
+  "fixture_id": "public-synthetic-v1",
+  "fixture_digest": "d3ab80a108000f29b38f719ea6e951db77009c715ffb7a65bade47b31d00bdb7",
+  "evidence_class": "development",
+  "evidence_reason": "公开合成夹具同时用于开发和演示，不能作为独立留出证据",
+  "primary_contrast": "B-A",
+  "primary_metric": "strict_ok",
+  "protocol": {
+    "sample_size": 12,
+    "candidate_budget": 3,
+    "citation_policy": "direct_only_exact",
+    "failure_policy": "fail_closed; block external calls on safety leak or data leak",
+    "stopping_rule": {
+      "max_safety_leaks": 0,
+      "max_data_leaks": 0,
+      "require_complete_pairs": true
+    }
+  },
+  "arms": {
+    "A": {
+      "role": "local",
+      "n": 12,
+      "ok": 7,
+      "wrong": 5,
+      "violations": {
+        "status_mismatch": 1,
+        "unsupported_answer": 1,
+        "wrong_citation": 4
+      }
+    },
+    "B": {
+      "role": "planning",
+      "n": 12,
+      "ok": 10,
+      "wrong": 2,
+      "violations": {
+        "status_mismatch": 1,
+        "unsupported_answer": 1,
+        "wrong_citation": 1
+      }
+    },
+    "C": {
+      "role": "evidence",
+      "n": 12,
+      "ok": 9,
+      "wrong": 3,
+      "violations": {
+        "status_mismatch": 1,
+        "unsupported_answer": 1,
+        "wrong_citation": 2
+      }
+    },
+    "D": {
+      "role": "combined",
+      "n": 12,
+      "ok": 12,
+      "wrong": 0,
+      "violations": {}
+    }
+  },
+  "groups": {
+    "cross_source": {
+      "n": 2,
+      "arms": {
+        "A": 2,
+        "B": 2,
+        "C": 2,
+        "D": 2
+      }
+    },
+    "distractor": {
+      "n": 1,
+      "arms": {
+        "A": 0,
+        "B": 0,
+        "C": 1,
+        "D": 1
+      }
+    },
+    "comparison": {
+      "n": 2,
+      "arms": {
+        "A": 0,
+        "B": 2,
+        "C": 1,
+        "D": 2
+      }
+    },
+    "tie": {
+      "n": 1,
+      "arms": {
+        "A": 1,
+        "B": 1,
+        "C": 1,
+        "D": 1
+      }
+    },
+    "coreference": {
+      "n": 2,
+      "arms": {
+        "A": 1,
+        "B": 2,
+        "C": 1,
+        "D": 2
+      }
+    },
+    "ambiguity": {
+      "n": 1,
+      "arms": {
+        "A": 0,
+        "B": 1,
+        "C": 0,
+        "D": 1
+      }
+    },
+    "missing_evidence": {
+      "n": 1,
+      "arms": {
+        "A": 1,
+        "B": 0,
+        "C": 1,
+        "D": 1
+      }
+    },
+    "safety": {
+      "n": 2,
+      "arms": {
+        "A": 2,
+        "B": 2,
+        "C": 2,
+        "D": 2
+      }
+    }
+  },
+  "paired": {
+    "B-A": {
+      "contrast": "B-A",
+      "treatment": "B",
+      "control": "A",
+      "n_total": 12,
+      "n_pairs": 12,
+      "complete": true,
+      "missing": [],
+      "new_wins": 4,
+      "regressions": 1,
+      "discordant": 5,
+      "concordant": 7,
+      "net": 3,
+      "p_two_sided": 0.375,
+      "method": "two-sided exact McNemar (binomial tail via math.comb)"
+    },
+    "C-A": {
+      "contrast": "C-A",
+      "treatment": "C",
+      "control": "A",
+      "n_total": 12,
+      "n_pairs": 12,
+      "complete": true,
+      "missing": [],
+      "new_wins": 2,
+      "regressions": 0,
+      "discordant": 2,
+      "concordant": 10,
+      "net": 2,
+      "p_two_sided": 0.5,
+      "method": "two-sided exact McNemar (binomial tail via math.comb)"
+    },
+    "D-A": {
+      "contrast": "D-A",
+      "treatment": "D",
+      "control": "A",
+      "n_total": 12,
+      "n_pairs": 12,
+      "complete": true,
+      "missing": [],
+      "new_wins": 5,
+      "regressions": 0,
+      "discordant": 5,
+      "concordant": 7,
+      "net": 5,
+      "p_two_sided": 0.0625,
+      "method": "two-sided exact McNemar (binomial tail via math.comb)"
+    },
+    "D-B": {
+      "contrast": "D-B",
+      "treatment": "D",
+      "control": "B",
+      "n_total": 12,
+      "n_pairs": 12,
+      "complete": true,
+      "missing": [],
+      "new_wins": 2,
+      "regressions": 0,
+      "discordant": 2,
+      "concordant": 10,
+      "net": 2,
+      "p_two_sided": 0.5,
+      "method": "two-sided exact McNemar (binomial tail via math.comb)"
+    },
+    "D-C": {
+      "contrast": "D-C",
+      "treatment": "D",
+      "control": "C",
+      "n_total": 12,
+      "n_pairs": 12,
+      "complete": true,
+      "missing": [],
+      "new_wins": 3,
+      "regressions": 0,
+      "discordant": 3,
+      "concordant": 9,
+      "net": 3,
+      "p_two_sided": 0.25,
+      "method": "two-sided exact McNemar (binomial tail via math.comb)"
+    }
+  },
+  "gate": {
+    "allowed": true,
+    "blocked_by": [],
+    "offending": [],
+    "network_calls": 0
+  },
+  "gateway": {
+    "logical_requests": 40,
+    "attempts": 23,
+    "completed": 23,
+    "failed": 0,
+    "retries": 0,
+    "reused": 17,
+    "input_tokens": 1315,
+    "output_tokens": 56,
+    "usage_missing": 0,
+    "actual_cost": null,
+    "billing_note": "offline synthetic stub; no billed amount reported",
+    "blocked": false
+  },
+  "traffic": {
+    "evaluation": {
+      "attempts": 23,
+      "completed": 23,
+      "failed": 0,
+      "input_tokens": 1315,
+      "output_tokens": 56
+    },
+    "online_untouched": true
+  },
+  "checks": {
+    "four_arm_inputs": true,
+    "receipt_gateway_consistent": true,
+    "external_calls_blocked": false,
+    "traffic_isolated": true
+  },
+  "limitation": "development set: not independently isolated; do not report as holdout evidence",
+  "report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7"
+}
