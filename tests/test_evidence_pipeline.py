@@ -1,4 +1,4 @@
-﻿from copy import deepcopy
+from copy import deepcopy
 
 import pytest
 
@@ -91,3 +91,92 @@ def test_explicit_qualification_channel_precedes_diagnostic_trace():
     assert diagnose(row, qualification_shadows=side)["status"] == "ok"
     row["trace"]["qualification_shadow"] = record
     assert diagnose(row, qualification_shadows={})["status"] == "fallback"
+
+
+@pytest.mark.parametrize("reason,change", [
+    ("plan_unavailable", lambda r: r["trace"].update(plan_contract={"status": "error"})),
+    ("review_unavailable", lambda r: r["trace"].update(subquestion_review={"status": "error"})),
+    ("ambiguous_target", lambda r: r["trace"]["plan_contract"]["report"]["diffs"][0].update(
+        validated=[], actual=[])),
+    ("empty_recall", lambda r: r["trace"].update(final_candidates=[])),
+    ("qualification_unavailable", lambda r: r["trace"].update(
+        qualification_shadow={"status": "error"})),
+    ("candidate_mismatch", lambda r: r["trace"]["qualification_shadow"]["verdicts"][0].update(
+        candidate_id="other")),
+])
+def test_additional_diagnose_branches_are_fail_closed(reason, change):
+    row = example()
+    assert diagnose(row)["status"] == "ok"
+    change(row)
+    before = deepcopy(row)
+    report = diagnose(row)
+    assert report["status"] == "fallback"
+    if reason in {"plan_unavailable", "review_unavailable"}:
+        assert report["reason"] == reason
+    else:
+        assert report["units"][0]["reason"] == reason
+    assert not report["applied"] and not report["extra_requests"]
+    assert row == before
+
+
+def test_directed_proposal_all_reason_codes():
+    from app.relation_shadow import propose
+
+    cat = {"A": {"aliases": ["循环器官"]}, "B": {"name": "远端腔"}}
+    edge = {"subject": "A", "predicate": "体循环泵", "object": "B"}
+    base_evidence = {
+        "s": {"id": "s", "revision": "live", "relations": [edge], "kind": "context",
+              "entities": ["A"], "summary": "循环器官的远端腔向全身泵血。"},
+        "t": {"id": "t", "revision": "live", "relations": [], "kind": "definition",
+              "entities": ["B"], "summary": "远端腔是向体循环泵血的心腔。"},
+    }
+    question = "循环器官向全身泵血的是哪个心腔？"
+
+    def run(text=question, pool=("s", "t"), evidence=None, limit=2):
+        return propose(text, {"final_candidates": pool}, cat,
+                       base_evidence if evidence is None else evidence, {"live"}, limit)
+
+    assert run(text="循环器官向全身泵血的是哪一个？")["reason"] == "unsupported_intent"
+    assert run(text="循环器官向全身的是哪个心腔？")["reason"] == "direction"
+    assert run(text="循环器官不向全身泵血的是哪个心腔？")["reason"] == "constraint"
+    assert run(pool=())["reason"] == "empty_or_duplicate_pool"
+    assert run(pool=("s", "s"))["reason"] == "empty_or_duplicate_pool"
+    assert run(pool=("t",))["reason"] == "missing_or_ambiguous_edge"
+    assert run(pool=("s",))["reason"] == "missing_endpoint"
+    stale = deepcopy(base_evidence)
+    stale["t"]["revision"] = "withdrawn"
+    assert run(evidence=stale)["reason"] == "stale_pool"
+    ambiguous = deepcopy(base_evidence)
+    ambiguous["other"] = {**ambiguous["s"], "id": "other",
+                          "relations": [{**edge, "object": "C"}]}
+    assert run(evidence=ambiguous)["reason"] == "ambiguous_relation"
+    weak = deepcopy(base_evidence)
+    weak["t"]["summary"] = "远端腔是向体循环泵血的结构。"
+    assert run(evidence=weak)["reason"] == "insufficient_definition"
+    # Empty entities on a definition card must not raise IndexError.
+    empty_entities = deepcopy(base_evidence)
+    empty_entities["t"]["entities"] = []
+    assert run(evidence=empty_entities)["reason"] == "missing_endpoint"
+
+
+def test_fusion_vector_ledger_metadata_matches_vector_stage():
+    from app.recall_ledger import build_recall_ledger
+
+    trace = {
+        "selected": "fusion",
+        "retrieved_by": {"bm25": ["a"], "vector": [], "graph": []},
+        "vectors": {"status": "empty", "indexed": 0, "total": 0},
+        "fusion": {"bm25": 1, "graph": 0, "shared": 0, "vector": 0,
+                   "ids": ["a"], "inputs": {"lexical": ["a"], "vector": [], "graph": []}},
+        "final_candidates": ["a"],
+    }
+    entries = {entry["stage"]: entry for entry in build_recall_ledger(
+        trace, requested="fusion", budget=4)["entries"]}
+    assert entries["vector"]["detail"]["status"] == "empty"
+    assert entries["fusion"]["sources"] == ["lexical", "vector", "graph"]
+
+    trace.pop("vectors")
+    entries = {entry["stage"]: entry for entry in build_recall_ledger(
+        trace, requested="fusion", budget=4)["entries"]}
+    assert "vector" not in entries
+    assert entries["fusion"]["sources"] == ["lexical", "graph"]

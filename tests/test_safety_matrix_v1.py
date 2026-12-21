@@ -1,4 +1,4 @@
-﻿"""Synthetic #33 v1 probes. No real patient text or cloud credentials."""
+"""Synthetic #33 v1 probes. No real patient text or cloud credentials."""
 from itertools import product
 
 from app.decision import boundary

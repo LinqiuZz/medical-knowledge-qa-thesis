@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 
 from app.chain import plan, UP
 

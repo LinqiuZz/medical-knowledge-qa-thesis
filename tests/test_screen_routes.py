@@ -1,4 +1,4 @@
-﻿"""Exercise HTTP safety before attachment, dialogue, graph and model work."""
+"""Exercise HTTP safety before attachment, dialogue, graph and model work."""
 from collections import Counter
 import json
 

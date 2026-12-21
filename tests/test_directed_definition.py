@@ -1,4 +1,4 @@
-﻿"""Directed property evidence must survive definition fallback at both HTTP routes."""
+"""Directed property evidence must survive definition fallback at both HTTP routes."""
 import json
 
 import pytest
@@ -32,8 +32,19 @@ CASES = (
     ("右心房承担向周身泵血的功能吗？", None),
     ("右心房会把血泵往全身吗？", None),
     ("右心房是向全身送血的心腔吗？", None),
+    # A-01: subject-verb-object and alternative directional orders must be refused.
+    ("右心房泵血到全身吗？", None),
+    ("右心房泵血至全身吗？", None),
+    ("右心房送血到全身吗？", None),
+    ("右心房送血至全身吗？", None),
+    ("右心房泵血向全身吗？", None),
+    ("右心房向全身输血吗？", None),
+    ("右心房负责泵血到全身吗？", None),
+    ("右心房输血给全身吗？", None),
+    ("右心房把血泵到全身吗？", None),
     ("左心室向全身供血吗？", "体循环泵血"),
     ("左心室会把血泵往全身吗？", "体循环泵血"),
+    ("左心室泵血到全身吗？", "体循环泵血"),
     ("右心房有什么作用？", "接收回流血液"),
 )
 
@@ -75,7 +86,25 @@ def test_bound_flow_definition(client, monkeypatch, suffix):
     ("甲泵可能向远端供血。", False),
     ("甲泵接收回流血。乙泵向远端供血。", False),
     ("甲泵与乙泵相比，乙泵负责向远端供血。", False),
+    ("甲泵泵血到远端。", True),
+    ("甲泵泵血至远端。", True),
+    ("甲泵送血到远端。", True),
+    ("甲泵向远端输血。", True),
+    ("甲泵不泵血到远端。", False),
 ])
 def test_subject_polarity_and_destination_share_one_clause(statement, expected):
     from app.focus import supports_flow
     assert supports_flow(statement, ["甲泵"], "远端") is expected
+
+
+def test_flow_destinations_orders_and_fail_closed_cue():
+    from app.focus import flow_destinations, has_flow_cue
+    for text in ("右心房泵血到全身吗？", "右心房泵血至全身吗？", "右心房送血到全身吗？",
+                 "右心房送血至全身吗？", "右心房泵血向全身吗？", "右心房向全身输血吗？",
+                 "右心房把血泵到全身吗？", "左心室把血液输送到全身吗？"):
+        assert flow_destinations(text) == ["体循环"], text
+    # Directional syntax that the local grammar cannot resolve still counts as
+    # a direction cue so definition retrieval fails closed.
+    assert has_flow_cue("右心房输血给全身吗？")
+    assert flow_destinations("右心房输血给全身吗？") == []
+    assert not has_flow_cue("右心房有什么作用？")

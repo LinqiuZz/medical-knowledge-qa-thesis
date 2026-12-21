@@ -95,8 +95,17 @@ def test_paired_baseline(offline, monkeypatch):
 def test_scope_is_bound_to_returned_citations(tmp_path, monkeypatch):
     monkeypatch.setenv("ECG_DB", str(tmp_path / "scope.sqlite3"))
     monkeypatch.setenv("ECG_SEED_PROFILE", "full")
-    for key in ("NEO4J_URI", "JEV_API_KEY", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
+    for key in ("NEO4J_URI", "JEV_API_KEY", "TYPESAFE_API_KEY", "WEMM_API_KEY",
+                "LINGSHU_API_KEY", "QWEN_RERANK_API_KEY", "LANGFUSE_PUBLIC_KEY",
+                "LANGFUSE_SECRET_KEY", "HEARTQA_PLAN_CONTRACT",
+                "HEARTQA_EVIDENCE_PIPELINE", "HEARTQA_EVIDENCE_QUALIFY"):
         monkeypatch.delenv(key, raising=False)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("unexpected model or retrieval call")
+
+    monkeypatch.setattr(gateway, "post", forbidden)
+    monkeypatch.setattr(gateway, "stream", forbidden)
     with TestClient(create_app()) as client:
         for suffix in ("", "/stream"):
             for question in (
@@ -125,3 +134,59 @@ def test_automatic_shadow_projects_only_candidate_proof(offline, monkeypatch):
         for index, budget in ((1, 4), (2, 16), (3, 16)):
             other, = results(client, suffix, CASES[index], budget)
             assert other["trace"]["evidence_pipeline"].get("proposal", {}).get("status") != "supported"
+
+
+def test_shadow_build_exception_never_breaks_answer(offline, monkeypatch):
+    from app import plan_adapter
+    client, _ = offline
+    monkeypatch.delenv("HEARTQA_EVIDENCE_PIPELINE", raising=False)
+    monkeypatch.delenv("HEARTQA_PLAN_CONTRACT", raising=False)
+    base, = results(client, "", CASES[0])
+    monkeypatch.setenv("HEARTQA_EVIDENCE_PIPELINE", "shadow")
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(plan_adapter, "build_shadow", boom)
+    row, = results(client, "", CASES[0])
+    assert row["status"] == base["status"] and row["answer"] == base["answer"]
+    assert row["claims"] == base["claims"] and row["citations"] == base["citations"]
+    shadow = row["trace"]["plan_contract"]
+    assert shadow["status"] == "error" and shadow["stage"] == "plan"
+    assert shadow["reason"] == "RuntimeError"
+
+
+def test_compare_shadow_keeps_formal_fields(tmp_path, monkeypatch):
+    class Graph:
+        driver = None
+
+        def retrieve(self, ids, articles, budget):
+            return []
+
+        def close(self):
+            pass
+
+    for key in ("NEO4J_URI", "JEV_API_KEY", "TYPESAFE_API_KEY", "WEMM_API_KEY",
+                "LINGSHU_API_KEY", "QWEN_RERANK_API_KEY", "LANGFUSE_PUBLIC_KEY",
+                "LANGFUSE_SECRET_KEY", "HEARTQA_PLAN_CONTRACT"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "compare.sqlite3"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "textbooks")
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("unexpected model or retrieval call")
+
+    monkeypatch.setattr(gateway, "post", forbidden)
+    monkeypatch.setattr(gateway, "stream", forbidden)
+    with TestClient(create_app(graph_factory=Graph)) as client:
+        for text in (CASES[0], CASES[1]):
+            monkeypatch.delenv("HEARTQA_EVIDENCE_PIPELINE", raising=False)
+            base = results(client, "/compare?expanded=true", text)
+            monkeypatch.setenv("HEARTQA_EVIDENCE_PIPELINE", "shadow")
+            shadow = results(client, "/compare?expanded=true", text)
+            assert len(base) == len(shadow) == 3
+            for left, right in zip(base, shadow):
+                for key in ("status", "answer", "claims", "citations"):
+                    assert right[key] == left[key], (text, key)
+                for key in ("final_candidates", "paths", "selected_ids"):
+                    assert right["trace"].get(key) == left["trace"].get(key), (text, key)

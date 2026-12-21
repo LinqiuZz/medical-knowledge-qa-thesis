@@ -1,4 +1,4 @@
-﻿"""Shared semantic comparisons and invariants for #47."""
+"""Shared semantic comparisons and invariants for #47."""
 import pytest
 from app.numeric_semantics import Comparison, assess, compare, parse, missing_numbers
 
@@ -60,3 +60,32 @@ def test_conversion_and_dimension_invariants():
             assert compare(q, q) == Comparison.EQUIVALENT
             assert compare(q, quantity(f"{1000*n}{small}")) == Comparison.EQUIVALENT
             assert compare(q, quantity(f"{n}mol")) == Comparison.CONFLICT
+
+
+@pytest.mark.parametrize("a,b", [
+    ("5 mM", "5 mm"), ("5M", "5m"), ("5 mM", "5 mM"), ("5M", "5M"),
+])
+def test_case_ambiguous_units_fail_closed(a, b):
+    assert compare(quantity(a), quantity(b)) == Comparison.INSUFFICIENT
+    assert missing_numbers(a, b)
+
+
+@pytest.mark.parametrize("a,b,expected", [
+    ("760 mmHg", "101325 Pa", Comparison.EQUIVALENT),
+    ("760 mmHg", "100 Pa", Comparison.CONFLICT),
+    ("1 kPa", "1000 Pa", Comparison.EQUIVALENT),
+    ("1 kPa", "999 Pa", Comparison.CONFLICT),
+])
+def test_pressure_conversion_uses_rational_approximation(a, b, expected):
+    assert compare(quantity(a), quantity(b)) == expected
+    assert compare(quantity(b), quantity(a)) == expected
+
+
+def test_missing_numbers_decimal_format():
+    assert missing_numbers("0.5 g", "1 g") == ["0.5"]
+    assert missing_numbers("0.007 g", "0.008 g") == ["0.007"]
+    assert missing_numbers("760 mmHg", "101325 Pa") == []
+    assert missing_numbers("760 mmHg", "100 Pa") == ["101325"]
+    assert missing_numbers("1000 mg", "1 g") == []
+    for value in missing_numbers("0.5 g", "1 g") + missing_numbers("760 mmHg", "100 Pa"):
+        assert "/" not in value

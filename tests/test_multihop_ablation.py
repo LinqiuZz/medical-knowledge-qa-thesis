@@ -2034,3 +2034,14 @@ def test_production_vector_fusion_contributors(monkeypatch):
     entry = next(e for e in trace["recall_ledger"]["entries"] if e["stage"] == "fusion")
     assert entry["sources"] == ["lexical", "vector", "graph"]
     assert entry["detail"]["inputs"] == fusion["inputs"]
+
+    with frozen_database():
+        monkeypatch.setattr(vector_index, "search", lambda *args: (
+            [], {"status": "empty", "indexed": 0, "total": 0}
+        ))
+        trace = workflow.answer(q.model_copy(update={"semantic": True}), Recall(Graph()))["trace"]
+    assert trace["fusion"]["vector"] == 0
+    assert trace["fusion"]["inputs"]["vector"] == []
+    entries = {e["stage"]: e for e in trace["recall_ledger"]["entries"]}
+    assert entries["vector"]["detail"]["status"] == "empty"
+    assert entries["fusion"]["sources"] == ["lexical", "vector", "graph"]

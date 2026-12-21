@@ -543,3 +543,34 @@ def test_numeric_semantics_in_qualification(claim, actual, reason):
     assert verdict.reason == reason
     if reason != "supported":
         assert verdict.hard and not verdict.reviewable
+
+
+def test_missing_numeric_value_is_declared_hard_fail_closed():
+    # Issue #47 explicit policy: an unbound requested numeric value is HARD
+    # value_insufficient even when the sentence contains no parseable number.
+    verdict, _ = reason_of("甲酶有亚基。", Constraint(predicate="有", value="4"))
+    assert verdict.reason == "value_insufficient"
+    assert verdict.hard and not verdict.reviewable
+
+
+def test_negation_scope_across_attributive_stays_uncertain():
+    # The 不 modifies the attributive (不伴有贫血的患者), not the predicate 抑制.
+    verdict, _ = reason_of("甲酶是不伴有贫血的患者抑制乙酶。", Constraint(predicate="抑制", value="乙酶"))
+    assert verdict.reason == "semantic_uncertain"
+    assert not verdict.hard and verdict.reviewable
+    # A contrast connector still bounds the negation scope tightly.
+    ok, _ = reason_of("甲酶不伴有贫血却抑制乙酶。", Constraint(predicate="抑制", value="乙酶"))
+    assert ok.eligible
+
+
+def test_comma_heuristic_keeps_real_clause_boundaries():
+    from app.qualification import _iter_clauses
+
+    def clauses(text):
+        return [piece for piece, _, _ in _iter_clauses(text, 0)]
+
+    assert clauses("甲酶有1,000") == ["甲酶有1,000"]
+    assert clauses("区间(1,2]mg") == ["区间(1,2]mg"]
+    assert clauses("剂量为5,300例患者抑制乙酶") == ["剂量为5", "300例患者抑制乙酶"]
+    assert clauses("剂量为5，300例患者抑制乙酶") == ["剂量为5", "300例患者抑制乙酶"]
+    assert clauses("剂量为5,7 mg") == ["剂量为5", "7 mg"]
