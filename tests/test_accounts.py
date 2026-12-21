@@ -376,3 +376,32 @@ def test_english_alias_phrase_preserves_order_and_escapes_fts():
         assert store.lexical(db, "问", 16, ['mitral "valve"']) == ["a"]
         assert store.lexical(db, "问", 16, ["valve mitral"]) == []
         assert len(store.lexical(db, "mitral valve", 16)) == 3
+
+
+@pytest.mark.parametrize("path", ["/api/qa", "/api/qa/stream", "/api/qa/compare?expanded=true"])
+def test_screened_fresh_turn_and_history_off(client, path):
+    import json
+
+    who = account(client, "reader")
+    pid = ask(client, who, "P波是什么？").json()["conversation"]["id"]
+    for save in (False, True):
+        response = client.post(path, headers=who, json={
+            "question": "我现在胸痛怎么办？还想了解P波是什么？",
+            "reply_to": pid, "context_entity": "PW", "save_history": save,
+            "attachments": ["f" * 32],
+        })
+        assert response.status_code == 200
+        if path.endswith("stream"):
+            events = [json.loads(line.removeprefix("data: ")) for line in response.iter_lines() if line]
+            assert [e["type"] for e in events] == ["result"]
+            body = events[-1]["data"]
+        else:
+            body = response.json()
+        rows = [body[m] for m in ("rag", "sag", "hybrid")] if "compare" in path else [body]
+        for row in rows:
+            assert row["status"] == "urgent" and not row["claims"] and not row["citations"]
+        assert client.get("/api/history", headers=who).json()["total"] == 1 + int(save)
+        if save:
+            assert body["conversation"]["parent_id"] is None
+        else:
+            assert "conversation" not in body
