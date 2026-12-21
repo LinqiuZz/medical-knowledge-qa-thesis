@@ -60,7 +60,7 @@
     "source_family"
   ],
   "schema": "eval-integrity/v1",
-  "script_sha256": "de9a083be40fb1c52e30e436c330d7546c48a9e62a6c2ea76e567311960236e6",
+  "script_sha256": "ae011f30f6e9e18e11e3954e18dbb1ccae76d805ee436290b5e37e321f673583",
   "script_version": "eval-integrity/v1.0.0",
   "tasks": {
     "jev_calibration": {
@@ -115,7 +115,7 @@
           },
           "records": 74,
           "scored_records": 74,
-          "sha256_lf": "f3cf2a0b1ff4824f4dc642cc285bf1d49976b07d89eff64952533c5825154d32"
+          "sha256_lf": "bc27fe3e86ed352b27f3d6879e1fb74c15dcbcf479d0211c53b7822e2914b9f2"
         }
       },
       "inventory": {
@@ -132,7 +132,7 @@
           "mention_aligned_records": 70,
           "records": 74,
           "schema": "jev-calibration-e2/v1",
-          "sha256_lf": "f3cf2a0b1ff4824f4dc642cc285bf1d49976b07d89eff64952533c5825154d32",
+          "sha256_lf": "bc27fe3e86ed352b27f3d6879e1fb74c15dcbcf479d0211c53b7822e2914b9f2",
           "switch_gate": {
             "blocked_by": [
               "no_independent_holdout",
@@ -264,7 +264,7 @@
           },
           "records": 12,
           "scored_records": 12,
-          "sha256_lf": "b12ae308b572e53967307518a71693ebad7416915b77a48fc6c6791af42285b2"
+          "sha256_lf": "bbc43bd0e8fd32fd8118f65384477e5e4d2af635f865f6e89a105b4718c92c0e"
         }
       },
       "inventory": {
@@ -283,7 +283,7 @@
           "file": {
             "path": "data/knowledge.json",
             "present": true,
-            "sha256_lf": "42618cbff908533382146b6ae2a3a490189d56d2b7c1285f46083819b091bf3c"
+            "sha256_lf": "52f3da4657d86b8f506c84956cfb7549d56efe022dbc821c10667c61eff22db7"
           },
           "passages": 9,
           "source_families": [
@@ -425,7 +425,7 @@
           },
           "records": 36,
           "scored_records": 36,
-          "sha256_lf": "bda9d2a82635a3baad7cc413bfb9ed834ebbab2763dfecb2cd0dea646f3882e1"
+          "sha256_lf": "06ccdff9eebdba1887285594d9cb0f63446398a1c1991403b442b6c26bf9b623"
         }
       },
       "inventory": {
@@ -506,7 +506,7 @@
         "training_artifact": {
           "path": "data/sag2-scorer.json",
           "present": true,
-          "sha256_lf": "cb27cd375218de16f6753786624a255776e637b2ee37970eff39e7c51b4db41f"
+          "sha256_lf": "6dfa1ba5fe0500cde55d174e24d6132bf30a639fac1fb5a22e574f80e46bf2f1"
         }
       },
       "status": "verified_offline_reproducible",
@@ -612,7 +612,7 @@
           },
           "records": 20,
           "scored_records": 16,
-          "sha256_lf": "dcfbb3aef2cae8c76160867285cb7d74595d0064eeba1cec9f1b83afd46ef897"
+          "sha256_lf": "8d42a4bffa7343070947f1c16035c47189ac8529f75468d4e72b9110f433f8f6"
         },
         "atlas-cases": {
           "artifact": "benchmarks/atlas-cases.json",
@@ -724,7 +724,7 @@
           },
           "records": 48,
           "scored_records": 40,
-          "sha256_lf": "641bdee36c29873b4290625d0b09121728da2f0f8c2ac0ec2d9925154e1d6729"
+          "sha256_lf": "5b50725a3203b5f60a5bb48d811c7a2602bcc772b20bb74aeb3e501098b91de8"
         },
         "atlas-holdout": {
           "artifact": "benchmarks/atlas-holdout.json",
@@ -832,7 +832,7 @@
           },
           "records": 30,
           "scored_records": 24,
-          "sha256_lf": "7ac043970af59acc8cd496525195b374c27aab115a8fe9e36fcc1125308a47ca"
+          "sha256_lf": "db4693f7c84f5a289269b963af53b1f1d43c24c1048178cdf4d2572aaff2ed75"
         },
         "cardio-heldout": {
           "artifact": "benchmarks/cardio-heldout.json",
@@ -900,7 +900,7 @@
           },
           "records": 40,
           "scored_records": 32,
-          "sha256_lf": "a7abe513beacdb31cdd9c1f9286f57c5f930ed37d0f5300e307518f7defb34db"
+          "sha256_lf": "dbe04ea2dcd49e90cb017d17b9b03095cd281e71e193b8ef87a1f3c038abd789"
         }
       },
       "inventory": {
@@ -909,17 +909,17 @@
             {
               "path": "data/knowledge.json",
               "present": true,
-              "sha256_lf": "42618cbff908533382146b6ae2a3a490189d56d2b7c1285f46083819b091bf3c"
+              "sha256_lf": "52f3da4657d86b8f506c84956cfb7549d56efe022dbc821c10667c61eff22db7"
             },
             {
               "path": "data/wiki-extra.json",
               "present": true,
-              "sha256_lf": "a4379a6a6ad509870c5962a8303c4c733e83bcabc0c24a71f621eb75fbc8e862"
+              "sha256_lf": "90f335d9f12913a5f5e7f74850627605079e5c023b603379730e96b68490b808"
             },
             {
               "path": "data/ecg-atlas.json",
               "present": true,
-              "sha256_lf": "d70fe1e1ceecfe246cb3c591d81e2d3486587467dba442e204650896185633dc"
+              "sha256_lf": "3fd6290fc548fa0a03cd9008a4ba146ab6270c9897fe8bfe2e0312e77152d33c"
             }
           ],
           "passages": 51,
@@ -1003,7 +1003,7 @@
         "training_artifact": {
           "path": "data/route-model.json",
           "present": true,
-          "sha256_lf": "6b7aea0be406b30adda2bcb1034d6b8656ab31d3be1e8c1e609430e94398bd04"
+          "sha256_lf": "524977af8b1ee26e1f7e88643cb057d30159d5a45057d83ecbd77f68af95afae"
         }
       },
       "status": "verified_inputs_observations_unverified",
@@ -1012,7 +1012,7 @@
   },
   "verification": {
     "raw_record_digest_policy": "missing raw-record digest => unverified (never reported as clean)",
-    "script_sha256": "de9a083be40fb1c52e30e436c330d7546c48a9e62a6c2ea76e567311960236e6",
+    "script_sha256": "ae011f30f6e9e18e11e3954e18dbb1ccae76d805ee436290b5e37e321f673583",
     "script_version": "eval-integrity/v1.0.0",
     "unverified": [
       {

@@ -1282,14 +1282,18 @@ def write_audit(
     report = render_report(audit)
     for path in (audit_path, report_path, manifest_path):
         path.parent.mkdir(parents=True, exist_ok=True)
+    # Pin LF newlines so regenerated artifacts are byte-identical to the
+    # committed files on Windows as well as POSIX.
     audit_path.write_text(
         json.dumps(audit, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
-    report_path.write_text(report, encoding="utf-8")
+    report_path.write_text(report, encoding="utf-8", newline="\n")
     manifest_path.write_text(
         json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     return audit_path, report_path, manifest_path
 
