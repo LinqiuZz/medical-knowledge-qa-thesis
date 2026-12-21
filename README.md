@@ -42,6 +42,8 @@
 
 **架构升级（PR #23 已合并；[Draft PR #24](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/24)）**　[交付记录](docs/ARCHITECTURE-UPGRADE-PROGRESS-20261218.md) · [测试记录](docs/ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md) · [混合排除修正后 v3 复测](benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/report.md) · [审查复核复测](benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/review-retest-20261218.md) · [Round 4 #12 Trial 账本修正后 v3 复测](benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md) · [Round 5 #12 fusion 贡献 ids 后 v3 复测](benchmarks/results/v3-architecture-20261218-fusion-provenance/report.md) · [Round 6 #12 本地快照图谱四臂（时延已失效）](benchmarks/results/v3-architecture-20261218-snapshot-graph/report.md) · [Round 8 #29/#30 复核修复与更正后四臂时延](benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md) · [Round 9 #14 公开合成四臂验收报告](benchmarks/results/architecture-ablation-public-20261218/report.md)
 
+**R3 验收回执**　[#25 当前受测提交 a73f7ad 公开离线回执（368/368）](benchmarks/results/r3-acceptance-20261220-a73f7ad/README.md) · [含私有历史回执（404/404，单列）](benchmarks/results/r3-acceptance-20261220-a73f7ad-private-history/README.md) · [上一轮 1702b48 公开离线回执（368/368，历史保留）](benchmarks/results/r3-acceptance-20261219-1702b48/README.md) · [R3 验收文档](docs/R3-ACCEPTANCE-20261218.md)
+
 [贡献指南](CONTRIBUTING.md) · [仓库管理规范](docs/REPOSITORY_MANAGEMENT.md) · [技术交接](docs/HANDOFF.md)
 
 > 本仓库是公开的毕业设计仓库。可选的云服务密钥和数据库密码只在本机配置：复制 [config.example.ps1](config.example.ps1) 为已被 `.gitignore` 忽略的 `config.local.ps1`（或在进程环境变量中设置），`start.ps1` 启动时读取。请勿提交 API Key、访问令牌、数据库密码、个人数据、运行数据库、备份或本地大模型基座。CI 会在 PR/push 的提交范围及每周全历史运行 secret-scan；单次扫描通过不代表整个历史绝无凭据。
