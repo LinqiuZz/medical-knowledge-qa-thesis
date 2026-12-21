@@ -10,6 +10,7 @@ from unittest.mock import patch
 from app import gateway, store, workflow
 from app.models import Question
 from app.recall import Recall
+from benchmarks.evidence_pairs import git_binding
 
 
 def replay(db):
@@ -34,9 +35,10 @@ def replay(db):
                    "answer": result["answer"], "claims": result["claims"],
                    "citations": [card["id"] for card in result["citations"]],
                    "candidates": trace.get("final_candidates"), "paths": trace.get("paths"),
-                   "elapsed_ms": round(elapsed, 2)}
+                   "gap": trace.get("gap"), "elapsed_ms": round(elapsed, 2)}
 
 
 if __name__ == "__main__":
     rows = list(replay(Path(sys.argv[1])))
-    Path(sys.argv[2]).write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf8")
+    output = {**git_binding(), "rows": rows}
+    Path(sys.argv[2]).write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding="utf8")

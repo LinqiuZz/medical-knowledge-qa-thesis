@@ -167,6 +167,10 @@ def flow_destinations(text):
     for match in _BLOOD_FLOW.finditer(norm(text)):
         name = match["before"] or match["after"] or match["after2"]
         name = _FLOW_BOUNDARY.split(name, 1)[0]
+        # In 为向<destination>泵血 the matched 为 is the copula and 向 begins
+        # the destination phrase.
+        if match["before"] is not None and len(name) > 1 and name[0] in "向往到至入":
+            name = name[1:]
         targets.append(_DESTINATION_NAMES.get(name, name))
     return targets
 
@@ -177,18 +181,31 @@ def has_flow_cue(text):
     return bool(_FLOW_CUE.search(text) and _DIRECTION_CUE.search(text))
 
 
+_FLOW_NEGATION = re.compile(r"不|未|没有|并非|而是|不是|不能|可能")
+_FLOW_LEAD = re.compile(
+    r"(?:的|之|是|为|可|可以|能|会|要|主要|功能|作用|职责|任务|特点|"
+    r"负责|承担|承担着|用来|用于|专门|一直|持续|直接|将|把|也|则|就|"
+    r"通过|借助|经|由|有|具有|表现|（|）|\(|\)|“|”|\"|『|』)*"
+)
+
+
 def supports_flow(summary, aliases, target):
     """Only a positive assertion in the named subject's own clause qualifies."""
-    for clause in re.split(r"[,。;!?]", norm(summary)):
+    for clause in re.split(r"[,、。;!?]", norm(summary)):
         for alias in aliases:
             name = norm(alias)
             if not name or not clause.startswith(name):
                 continue
             tail = clause[len(name):]
-            if re.search(r"不|未|没有|并非|而是|不是|不能|可能", tail):
-                continue
             flow = _BLOOD_FLOW.search(tail)
-            if flow and re.fullmatch(r"(?:是|可|能|会|主要|负责|承担|用来|用于)*", tail[:flow.start()]):
-                if flow_destinations(tail) == [target]:
-                    return True
+            if not flow:
+                continue
+            prefix = tail[: flow.start()]
+            # Negation qualifies the predicate only when it precedes the flow
+            # verb in the same clause; a trailing contrast ( ...泵血而不是... )
+            # does not cancel the asserted flow.
+            if _FLOW_NEGATION.search(prefix) or not _FLOW_LEAD.fullmatch(prefix):
+                continue
+            if flow_destinations(tail) == [target]:
+                return True
     return False

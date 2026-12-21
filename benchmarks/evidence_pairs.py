@@ -10,6 +10,7 @@ import json
 import os
 import runpy
 import statistics
+import subprocess
 import sys
 from contextlib import nullcontext
 from pathlib import Path
@@ -19,6 +20,32 @@ from unittest.mock import patch
 from app import chain, gateway, planning, store, workflow
 from app.models import Question
 from app.recall import Recall
+
+BASE_COMMIT = "4a47a267bd17af0eafd50157e12fcfec32786412"
+REFERENCE_COMMIT = "90f0be66a14f1188e6b6ebabcd12ff1d8342d375"
+
+
+def _git(*args):
+    try:
+        result = subprocess.run(["git", *args], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def git_binding():
+    """Candidate commit/tree, dirty flag and comparison baselines for the JSON."""
+    commit = _git("rev-parse", "HEAD")
+    tree = _git("rev-parse", "HEAD^{tree}")
+    status = _git("status", "--porcelain")
+    return {
+        "candidate_commit": commit,
+        "candidate_tree": tree,
+        "dirty": None if status is None else bool(status),
+        "base_commit": _git("rev-parse", "--verify", f"{BASE_COMMIT}^{{commit}}"),
+        "base_tree": _git("rev-parse", "--verify", f"{BASE_COMMIT}^{{tree}}"),
+        "reference_commit": _git("rev-parse", "--verify", f"{REFERENCE_COMMIT}^{{commit}}"),
+    }
 
 
 def evaluate(db, holdout=False):
@@ -37,7 +64,7 @@ def evaluate(db, holdout=False):
                 and card["kind"] == "definition"}
     assert support and endpoint
     report = {"passages": len(evidence), "model": "not_run",
-              "extra_development_set": bool(holdout), "arms": {}}
+              "extra_development_set": bool(holdout), **git_binding(), "arms": {}}
     snapshot_payload = {
         pid: {
             key: evidence[pid].get(key)
