@@ -26,7 +26,20 @@ import {
 } from '@lucide/vue'
 import Login from './Login.vue'
 import Mark from './Mark.vue'
-import { health, refresh, message, api, fail, account, restore } from './service.js'
+import {
+  health,
+  refresh,
+  catalogError,
+  catalogLoading,
+  catalogLoaded,
+  ensureCatalog,
+  refreshCatalog,
+  message,
+  api,
+  fail,
+  account,
+  restore,
+} from './service.js'
 import Ask from './Ask.vue'
 import Wiki from './Wiki.vue'
 import Books from './Books.vue'
@@ -82,6 +95,9 @@ const route = computed(() => {
   const allowed = groups.value.some(([, rows]) => rows.some(([k]) => k === page))
   return { page: allowed ? page : home, id: allowed ? id : null, path: allowed ? path : null }
 })
+const catalogPages = new Set(['ask', 'wiki', 'network', 'ecg', 'history'])
+const catalogNeeded = computed(() => !staticPage && catalogPages.has(route.value.page))
+const catalogSettled = computed(() => catalogLoaded.value || !!catalogError.value)
 const components = {
   ask: Ask,
   wiki: Wiki,
@@ -154,11 +170,15 @@ function click(e) {
   const id = e.target.closest('[data-ref]')?.dataset.ref
   if (id) show(id)
 }
+function retryCatalog() {
+  refreshCatalog().catch(fail)
+}
 async function init() {
   problem.value = ''
   try {
     await refresh()
     ready.value = true
+    if (catalogNeeded.value) ensureCatalog()
   } catch (e) {
     problem.value = e.message
   }
@@ -168,7 +188,10 @@ function change() {
   dialog.value?.close()
   hash.value = location.hash
   window.scrollTo({ top: 0, behavior: 'instant' })
-  if (ready.value) refresh().catch(fail)
+  if (ready.value) {
+    refresh().catch(fail)
+    if (catalogNeeded.value) ensureCatalog()
+  }
 }
 function escape(e) {
   if (e.key === 'Escape') menu.value = false
@@ -281,8 +304,32 @@ onUnmounted(() => {
           <button @click="init">重新连接</button>
         </section>
         <div v-else-if="!ready" class="loading"><Activity class="breath" /> 正在连接本地知识库…</div>
+        <div
+          v-else-if="catalogNeeded && !catalogSettled"
+          class="loading"
+          id="catalog-loading"
+        >
+          <Activity class="breath" /> 正在加载术语百科…
+        </div>
+        <section
+          v-if="ready && catalogNeeded && catalogError"
+          id="catalog-error"
+          class="panel catalog-warning"
+          role="alert"
+        >
+          <p>
+            术语百科目录加载失败：{{ catalogError }}。当前页面依赖百科目录，部分术语名称或选择项可能暂不可用。
+          </p>
+          <button id="retry-catalog" type="button" :disabled="catalogLoading" @click="retryCatalog">
+            {{ catalogLoading ? '正在重试…' : '重试加载百科目录' }}
+          </button>
+        </section>
         <Transition name="page" mode="out-in"
-          ><component v-if="ready" :is="components[route.page]" :key="staticPage || hash" :route="route"
+          ><component
+            v-if="ready && (!catalogNeeded || catalogSettled)"
+            :is="components[route.page]"
+            :key="staticPage || hash"
+            :route="route"
         /></Transition>
       </main>
       <footer class="disclaimer">
@@ -340,6 +387,13 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.catalog-warning {
+  margin-bottom: 16px;
+  border-left: 3px solid var(--highlight);
+}
+.catalog-warning p {
+  margin: 0 0 10px;
+}
 .account-link span {
   white-space: nowrap;
   text-overflow: ellipsis;

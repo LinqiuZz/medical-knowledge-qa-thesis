@@ -1,7 +1,16 @@
 <script setup>
 import { ref, shallowRef, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { Plus, RefreshCw, LogOut } from '@lucide/vue'
-import { api, signOut, normalizeTerm, labels, notice, fail, refresh } from './service.js'
+import {
+  api,
+  signOut,
+  normalizeTerm,
+  labels,
+  notice,
+  fail,
+  refresh,
+  refreshCatalog,
+} from './service.js'
 import Draft from './Draft.vue'
 const busy = ref(false),
   note = ref(''),
@@ -87,6 +96,7 @@ async function action(act, data) {
     if (act === 'sync') {
       await api('/api/admin/graph/sync', {})
       await refresh()
+      await refreshCatalog()
       return notice('已同步图谱')
     }
     if (act === 'logout') {
@@ -122,7 +132,10 @@ async function action(act, data) {
     } else return
     await reload()
     if (s === selection.value && !disposed) await edit(rid)
-    if (['publish', 'withdraw'].includes(act)) await refresh()
+    if (['publish', 'withdraw'].includes(act)) {
+      await refresh()
+      await refreshCatalog()
+    }
     notice('操作已记录')
   } catch (e) {
     handle(e)
