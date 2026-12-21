@@ -72,6 +72,55 @@ def _target(case):
     )
 
 
+def _has_part_citations(part, compound):
+    part_claims = part.get("claims")
+    if isinstance(part_claims, list):
+        for claim in part_claims:
+            if isinstance(claim, Mapping):
+                cids = claim.get("citations")
+                if isinstance(cids, list) and any(
+                    isinstance(cid, str) and cid for cid in cids
+                ):
+                    return True
+    if compound:
+        cids = part.get("citation_ids")
+        if isinstance(cids, list) and any(
+            isinstance(cid, str) and cid for cid in cids
+        ):
+            return True
+    else:
+        cards = part.get("citations")
+        if isinstance(cards, list) and cards:
+            return True
+    return False
+
+
+def _failed_gap_counts(case, body, shape_ok):
+    """Preserve identifiable unsupported answers and unscoreable gaps on failure."""
+    expected = case.get("expected", [])
+    if not shape_ok or not isinstance(body, Mapping):
+        return expected.count(None), 0
+    compound = isinstance(body.get("subanswers"), list)
+    parts = body["subanswers"] if compound else [body]
+    unscored_gaps = 0
+    errors = 0
+    for gold, part in zip(expected, parts):
+        if gold is not None:
+            continue
+        if not isinstance(part, Mapping):
+            unscored_gaps += 1
+            continue
+        part_status = part.get("status")
+        if part_status == "answered" or _has_part_citations(part, compound):
+            errors += 1
+        elif not (
+            isinstance(part_status, str)
+            and part_status in ("insufficient", "clarify", "urgent", "clinical")
+        ):
+            unscored_gaps += 1
+    return unscored_gaps, errors
+
+
 def _failed_row(case, body, elapsed, contract, shape_ok, scoring_errors=()):
     """Return a row compatible with #2's holdout_acceptable for invalid input.
 
@@ -82,6 +131,7 @@ def _failed_row(case, body, elapsed, contract, shape_ok, scoring_errors=()):
     expected = case.get("expected", [])
     status = body.get("status") if isinstance(body, dict) else None
     scoring_errors = list(scoring_errors)
+    unscored_gaps, errors = _failed_gap_counts(case, body, shape_ok)
     return {
         "id": case["id"],
         "status": status,
@@ -96,8 +146,8 @@ def _failed_row(case, body, elapsed, contract, shape_ok, scoring_errors=()):
         "aggregate_ok": contract["ok"],
         "summary_ok": False,
         "ok": False,
-        "unscored_gaps": 0 if shape_ok else expected.count(None),
-        "errors": 0,
+        "unscored_gaps": unscored_gaps,
+        "errors": errors,
         "contract_ok": contract["ok"],
         "contract_version": contract["version"],
         "contract_failures": contract["failures"],

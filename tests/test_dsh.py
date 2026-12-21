@@ -623,3 +623,104 @@ def test_holdout_gate_rejects_when_summary_ok_is_false():
     assert _holdout_acceptable_7237(row) is True
     row["summary_ok"] = False
     assert _holdout_acceptable_7237(row) is False
+
+
+@pytest.mark.parametrize("bad_id", [True, 1.0, "1", 2])
+@pytest.mark.parametrize("case_id", ["S4", "HM1"])
+def test_top_level_claim_subquestion_id_only_fails_dsh_and_holdout_gate(
+    client, case_id, bad_id
+):
+    if case_id == "HM1":
+        case = {
+            "id": "HM1",
+            "question": "P 波反映哪部分的电活动？另外，Holter 记录仪的防水等级是多少？",
+            "expected": ["medline.2", None],
+        }
+    else:
+        case = next(c for c in cases() if c["id"] == case_id)
+
+    def _mutate(body):
+        body["claims"][0]["subquestion_id"] = bad_id
+
+    row = check(_MutatingClient(client, _mutate), case, "rag", "none")
+    assert row["ok"] is False
+    assert row["contract_ok"] is False
+    assert row["summary_ok"] is False
+    assert "claims[0].subquestion_id" in row["contract_failed_fields"]
+    assert _holdout_acceptable_7237(row) is False
+
+
+def _replace_gap_with_cited_answer(body):
+    first = body["subanswers"][0]
+    first_claim = deepcopy(first["claims"][0])
+    first_claim["subquestion_id"] = 2
+    gap = body["subanswers"][1]
+    gap["status"] = "answered"
+    gap["answer"] = first_claim["text"]
+    gap["claims"] = [first_claim]
+    gap["citation_ids"] = list(first["citation_ids"])
+    gap["trace"] = deepcopy(first["trace"])
+    body["status"] = "answered"
+    body["claims"] = [deepcopy(first["claims"][0]), first_claim]
+    body["answer"] = "\n".join(
+        f"{n}. {part['question']}：{part['answer']}"
+        for n, part in enumerate(body["subanswers"], 1)
+    )
+
+
+def test_failed_row_preserves_unsupported_and_unscored_gap_counts(client):
+    hm1 = {
+        "id": "HM1",
+        "question": "P 波反映哪部分的电活动？另外，Holter 记录仪的防水等级是多少？",
+        "expected": ["medline.2", None],
+    }
+
+    # 1) Valid structure with wrong cited gap answer -> errors=1, unscored_gaps=0.
+    valid_wrong = check(
+        _MutatingClient(client, _replace_gap_with_cited_answer), hm1, "rag", "none"
+    )
+    assert valid_wrong["ok"] is False
+    assert valid_wrong["errors"] == 1
+    assert valid_wrong["unscored_gaps"] == 0
+
+    # 2) Same wrong answer + cleared top-level claims (contract fails, shape_ok=True).
+    def _clear_claims(body):
+        _replace_gap_with_cited_answer(body)
+        body["claims"] = []
+
+    cleared = check(_MutatingClient(client, _clear_claims), hm1, "rag", "none")
+    assert cleared["ok"] is False and cleared["contract_ok"] is False
+    assert cleared["shape_ok"] is True
+    assert cleared["errors"] == 1
+    assert cleared["unscored_gaps"] == 0
+
+    # 3) Same wrong answer + missing trace (scoring precondition fails, shape_ok=True).
+    def _drop_trace(body):
+        _replace_gap_with_cited_answer(body)
+        body["subanswers"][1].pop("trace", None)
+
+    no_trace = check(_MutatingClient(client, _drop_trace), hm1, "rag", "none")
+    assert no_trace["ok"] is False and no_trace["contract_ok"] is True
+    assert no_trace["shape_ok"] is True
+    assert no_trace["errors"] == 1
+    assert no_trace["unscored_gaps"] == 0
+
+    # 4) Deleted second subanswer (shape_ok=False) -> unscored_gaps=1, errors=0.
+    def _drop_second(body):
+        body["subanswers"] = body["subanswers"][:1]
+
+    dropped = check(_MutatingClient(client, _drop_second), hm1, "rag", "none")
+    assert dropped["ok"] is False and dropped["shape_ok"] is False
+    assert dropped["errors"] == 0
+    assert dropped["unscored_gaps"] == 1
+
+    # 5) Unscoreable second subanswer (shape_ok=True, missing status, no citations).
+    def _corrupt_gap_status(body):
+        body["subanswers"][1].pop("status", None)
+
+    unscoreable = check(
+        _MutatingClient(client, _corrupt_gap_status), hm1, "rag", "none"
+    )
+    assert unscoreable["ok"] is False and unscoreable["shape_ok"] is True
+    assert unscoreable["errors"] == 0
+    assert unscoreable["unscored_gaps"] == 1

@@ -53,15 +53,23 @@ flowchart TD
 
 | v1 字段 | 写入方 | 读取方 | 缺省行为 |
 |---|---|---|---|
+| `version` | `subquestion_result.blank()`（新契约恒为 1） | `get()`、`view()`、`ensure()` | 缺失或不为 1 时按无契约处理，由 `legacy()` 从旧字段推导 |
 | `id`、`question`、`status` | QA 收口、工作流编号 | 汇总与历史 | 未赋值为 null，展示使用响应字段 |
 | `intent`、`entities` | 检索解析成功后立即写入，包括随后要求澄清的分支 | 工作流追问与证据复核 | 解析失败时意图为 null、实体为空列表 |
 | `target_entities`、`excluded_entities` | 工作流角色计划 | 汇总与影子复核 | 空列表 |
 | `depends_on`、`reference`、`reference_failed`、`context_sources` | 工作流依赖解析 | 追问与引用校验 | 依赖、来源为空列表，指代为 null，失败标记默认 false |
 | `source_revisions`、`citation_ids`、`support_paths`、`candidate_ids` | QA 证据组装 | 版本复核与引用汇总 | 版本映射为空对象，其余为空列表 |
 | `chain`、`chain_endpoint`、`chain_complete` | QA 检索结果 | 证据复核、追问与灵枢摘录 | 标记为 false，终点为 null。仅完整链限定摘录末句 |
-| `gap`、`selected`、`route_provider`、`route_backup`、`review_decision`、`fallback` | QA 返回时保存本次路由和复核决定 | 工作流重试 | 回退标记为 false，其他值为 null。没有可用路径时不重试 |
+| `gap`、`selected`、`route_provider`、`route_backup`、`review_decision`、`fallback` | QA 返回时保存本次路由和复核决定 | 工作流重试；历史 `method`（复合结果先按各子问 `selected` 汇总） | 回退标记为 false，其他值为 null；`selected` 缺失时历史 `method` 仅在无有效契约的旧响应中回退 `trace`，再回退保存键。没有可用路径时不重试 |
 
-旧历史记录或调用方缺少有效 v1 契约时，兼容层从原有字段和 `trace` 恢复可用元数据。实现与缺省字段见 [subquestion_result.py](../app/subquestion_result.py)。
+历史 `method` 的复合结果投影先读取各 `subanswers[i]` 契约（无契约时由 `legacy()` 从该子问 `trace` 推导）的 `selected`，按与 `qa.assemble` 相同的 common 规则汇总：唯一值取该值，多个不同值记 `mixed`，均为空则为空并回退保存键；只要存在有效 v1 契约，就不再读取顶层诊断 `trace.selected`。旧版兼容层还会从 `trace.roles` 中 `role=="excluded"` 的提及恢复 `excluded_entities`。实现与缺省字段见 [subquestion_result.py](../app/subquestion_result.py)。
+
+分阶段迁移的调用点：
+
+- 本 PR（阶段 A）：`app/qa.py` 的 `_answer_one.done`/`_gap`/`assemble`，`app/workflow.py` 的 `collect`/`batch`/`_write_contract`/`_attach_plan_trace`/`_needs_retry`/`_retry_result`，`app/entity_roles.py::follow`，`app/personal.py::save`，`app/lingshu.py::grounded`。
+- #18 规划契约影子：`app/plan_adapter.py::trace_shadow` 的 `actual.entities` 与 `legacy.target_entities` 改读 `subquestion_result.view(row)`；无契约旧响应走 `legacy()`。
+- #19 证据资格影子：`app/retrieval.py::retrieve` 同时写入公开投影 `trace["qualification_shadow"]` 与侧信道 `shadow["qualification"]`；`app/workflow.py` 的 `collect`/`batch` 把 `_shadow_inputs` 收集到 `State.qualification_shadows`，不进入响应。
+- #20 子问复核影子：`app/qa.py::subquestion_review_shadow` 接收显式 `shadow_inputs` 参数，`_subquestion_shadow_record` 从契约视图读取 `target_entities`、`excluded_entities`、`intent`、`depends_on`、`reference_failed`、`support_paths`、`chain`、`gap` 与候选顺序；`app/workflow.py::_answer` 传入 State 的 `qualification_shadows`，不再从 `trace.qualification_shadow` 反推资格结果。
 
 | 职责 | 代码 | 约束 |
 |---|---|---|

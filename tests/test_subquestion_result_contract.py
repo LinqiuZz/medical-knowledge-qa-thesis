@@ -10,7 +10,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from app import entity_roles, qa, qualification_adapter, store, subquestion_result, workflow
+from app import entity_roles, personal, qa, qualification_adapter, store, subquestion_result, workflow
 from app.api import questions as questions_api
 from app.main import create_app
 from app.models import Question
@@ -406,6 +406,127 @@ def test_history_semantics_survive_trace_redaction(core_store, monkeypatch):
         ).json()
         assert {topic["id"] for topic in detail["topics"]} == {"PW"}
         assert detail["responses"][0]["parts"][0]["entities"] == ["PW"]
+
+
+def test_compound_history_method_reads_subquestion_contracts(core_store, monkeypatch):
+    with TestClient(create_app()) as client:
+        password = uuid.uuid4().hex
+        registered = client.post(
+            "/api/auth/register", json={"username": "method28", "password": password}
+        )
+        assert registered.status_code == 201
+        headers = {"Authorization": "Bearer " + registered.json()["access_token"]}
+        payload = {
+            "question": "P波是什么？QRS波群是什么？",
+            "decision": "local",
+            "semantic": False,
+            "rerank": False,
+            "generator": "extract",
+            "candidate_limit": 4,
+        }
+        original_answer = questions_api.answer
+
+        def answer_with_poisoned_top_trace(q, recall, observer=None, *, offline_plan=None):
+            result = original_answer(q, recall, observer, offline_plan=offline_plan)
+            result.setdefault("trace", {})["selected"] = "POISONED"
+            return result
+
+        clean = client.post("/api/qa", json=payload, headers=headers)
+        assert clean.status_code == 200
+        clean_result = clean.json()
+        monkeypatch.setattr(questions_api, "answer", answer_with_poisoned_top_trace)
+        poisoned = client.post("/api/qa", json=payload, headers=headers)
+        assert poisoned.status_code == 200
+        poisoned_result = poisoned.json()
+        clean_detail = client.get(
+            f"/api/history/{clean_result['conversation']['id']}", headers=headers
+        ).json()
+        poisoned_detail = client.get(
+            f"/api/history/{poisoned_result['conversation']['id']}", headers=headers
+        ).json()
+
+    assert clean_result["trace"]["selected"] == "rag"
+    assert poisoned_result["trace"]["selected"] == "POISONED"
+    assert [
+        part["contract"]["selected"] for part in poisoned_result["subanswers"]
+    ] == ["rag", "rag"]
+    assert clean_detail["responses"][0]["method"] == "rag"
+    assert poisoned_detail["responses"][0]["method"] == "rag"
+    assert [
+        part["entities"] for part in poisoned_detail["responses"][0]["parts"]
+    ] == [["PW"], ["QRS"]]
+
+
+def test_selected_method_aggregates_subquestion_contracts():
+    def compound(subanswers, top="POISONED"):
+        return {
+            "status": "answered",
+            "subanswers": subanswers,
+            "trace": {"selected": top},
+        }
+
+    def contract_part(index, selected):
+        contract = subquestion_result.blank("answered")
+        contract.update(id=index, selected=selected)
+        return {"id": index, "status": "answered", "contract": contract}
+
+    def legacy_part(index, selected):
+        trace = {} if selected is None else {"selected": selected}
+        return {"id": index, "status": "answered", "trace": trace}
+
+    assert personal._selected_method(
+        compound([contract_part(1, "rag"), contract_part(2, "rag")])
+    ) == "rag"
+    assert personal._selected_method(
+        compound([contract_part(1, "rag"), contract_part(2, "sag")])
+    ) == "mixed"
+    # A contract is authoritative even when selected is null; the aggregate
+    # trace is diagnostic only and must not resurrect a method.
+    assert personal._selected_method(
+        compound([contract_part(1, None), contract_part(2, None)])
+    ) is None
+    assert personal._selected_method(
+        compound([legacy_part(1, "rag"), legacy_part(2, "rag")])
+    ) == "rag"
+    assert personal._selected_method(
+        compound([legacy_part(1, "rag"), legacy_part(2, "sag")])
+    ) == "mixed"
+    assert personal._selected_method(
+        compound([legacy_part(1, None), legacy_part(2, None)], top="sag")
+    ) == "sag"
+    assert personal._selected_method({"trace": {"selected": "sag"}}) == "sag"
+    single = subquestion_result.blank("answered")
+    single.update(selected="sag")
+    assert personal._selected_method(
+        {"contract": single, "trace": {"selected": "rag"}}
+    ) == "sag"
+
+
+def test_legacy_contract_restores_excluded_entities():
+    legacy = {
+        "status": "answered",
+        "answer": "资料不足。",
+        "claims": [],
+        "citations": [],
+        "trace": {
+            "roles": [
+                {"role": "excluded", "entity_id": "C"},
+                {"role": "target", "entity_id": "A"},
+                {"role": "excluded", "entity_id": "D"},
+                {"role": "excluded", "entity_id": None},
+                "not-a-role",
+            ],
+            "target_entities": ["A", "B"],
+            "entities": ["A", "B"],
+            "selected": "rag",
+        },
+    }
+    assert subquestion_result.get(legacy) is None
+    assert subquestion_result.legacy(legacy)["excluded_entities"] == ["C", "D"]
+    assert subquestion_result.view(legacy)["excluded_entities"] == ["C", "D"]
+    record = qa._subquestion_shadow_record(legacy, 1, "A 是什么？", {}, {})
+    assert record["excluded_entities"] == ["C", "D"]
+    assert record["target_entities"] == ["A", "B"]
 
 
 def test_gap_keeps_parsed_business_fields():

@@ -144,6 +144,13 @@ def legacy(part: Mapping[str, Any]) -> dict[str, Any]:
         intent=trace.get("intent"),
         entities=_ids(trace.get("entities")),
         target_entities=_ids(trace.get("target_entities") or trace.get("entities")),
+        excluded_entities=[
+            str(mention.get("entity_id"))
+            for mention in trace.get("roles") or ()
+            if isinstance(mention, Mapping)
+            and mention.get("role") == "excluded"
+            and mention.get("entity_id") is not None
+        ],
         depends_on=_depends(trace.get("depends_on")),
         reference=trace.get("reference"),
         reference_failed=bool(trace.get("reference_failed")),
