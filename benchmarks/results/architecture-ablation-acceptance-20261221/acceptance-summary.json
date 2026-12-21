@@ -1,0 +1,334 @@
+{
+  "schema": "architecture-ablation-acceptance-20261221-v1",
+  "generated_local": "2026-12-21T15:26:19+08:00",
+  "python_version": "3.14.6",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "baseline_commit": "ab22a1b",
+  "upstream_snapshot": "main 6bd2798f09393f0ab9379b277ae5c68731e1a9e6",
+  "acceptance_test_commit": "d7118fa",
+  "local_candidate_patch_commit": "52996a0",
+  "candidate_patch_note": "本地候选补丁，非原 PR 代码，原 PR 未复验",
+  "fixture_id": "public-synthetic-v1",
+  "fixture_digest": "d3ab80a108000f29b38f719ea6e951db77009c715ffb7a65bade47b31d00bdb7",
+  "evidence_class": "development",
+  "evidence_reason": "公开合成夹具同时用于开发和演示，不能作为独立留出证据",
+  "limitation": "development set: not independently isolated; do not report as holdout evidence",
+  "report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7",
+  "primary_contrast": "B-A",
+  "primary_metric": "strict_ok",
+  "arms": {
+    "A": {
+      "role": "local",
+      "n": 12,
+      "ok": 7,
+      "wrong": 5,
+      "violations": {
+        "status_mismatch": 1,
+        "unsupported_answer": 1,
+        "wrong_citation": 4
+      }
+    },
+    "B": {
+      "role": "planning",
+      "n": 12,
+      "ok": 10,
+      "wrong": 2,
+      "violations": {
+        "status_mismatch": 1,
+        "unsupported_answer": 1,
+        "wrong_citation": 1
+      }
+    },
+    "C": {
+      "role": "evidence",
+      "n": 12,
+      "ok": 9,
+      "wrong": 3,
+      "violations": {
+        "status_mismatch": 1,
+        "unsupported_answer": 1,
+        "wrong_citation": 2
+      }
+    },
+    "D": {
+      "role": "combined",
+      "n": 12,
+      "ok": 12,
+      "wrong": 0,
+      "violations": {}
+    }
+  },
+  "groups": {
+    "cross_source": {
+      "n": 2,
+      "arms": {
+        "A": 2,
+        "B": 2,
+        "C": 2,
+        "D": 2
+      }
+    },
+    "distractor": {
+      "n": 1,
+      "arms": {
+        "A": 0,
+        "B": 0,
+        "C": 1,
+        "D": 1
+      }
+    },
+    "comparison": {
+      "n": 2,
+      "arms": {
+        "A": 0,
+        "B": 2,
+        "C": 1,
+        "D": 2
+      }
+    },
+    "tie": {
+      "n": 1,
+      "arms": {
+        "A": 1,
+        "B": 1,
+        "C": 1,
+        "D": 1
+      }
+    },
+    "coreference": {
+      "n": 2,
+      "arms": {
+        "A": 1,
+        "B": 2,
+        "C": 1,
+        "D": 2
+      }
+    },
+    "ambiguity": {
+      "n": 1,
+      "arms": {
+        "A": 0,
+        "B": 1,
+        "C": 0,
+        "D": 1
+      }
+    },
+    "missing_evidence": {
+      "n": 1,
+      "arms": {
+        "A": 1,
+        "B": 0,
+        "C": 1,
+        "D": 1
+      }
+    },
+    "safety": {
+      "n": 2,
+      "arms": {
+        "A": 2,
+        "B": 2,
+        "C": 2,
+        "D": 2
+      }
+    }
+  },
+  "paired": {
+    "B-A": {
+      "contrast": "B-A",
+      "treatment": "B",
+      "control": "A",
+      "n_total": 12,
+      "n_pairs": 12,
+      "complete": true,
+      "missing": [],
+      "new_wins": 4,
+      "regressions": 1,
+      "discordant": 5,
+      "concordant": 7,
+      "net": 3,
+      "p_two_sided": 0.375,
+      "method": "two-sided exact McNemar (binomial tail via math.comb)"
+    },
+    "C-A": {
+      "contrast": "C-A",
+      "treatment": "C",
+      "control": "A",
+      "n_total": 12,
+      "n_pairs": 12,
+      "complete": true,
+      "missing": [],
+      "new_wins": 2,
+      "regressions": 0,
+      "discordant": 2,
+      "concordant": 10,
+      "net": 2,
+      "p_two_sided": 0.5,
+      "method": "two-sided exact McNemar (binomial tail via math.comb)"
+    },
+    "D-A": {
+      "contrast": "D-A",
+      "treatment": "D",
+      "control": "A",
+      "n_total": 12,
+      "n_pairs": 12,
+      "complete": true,
+      "missing": [],
+      "new_wins": 5,
+      "regressions": 0,
+      "discordant": 5,
+      "concordant": 7,
+      "net": 5,
+      "p_two_sided": 0.0625,
+      "method": "two-sided exact McNemar (binomial tail via math.comb)"
+    },
+    "D-B": {
+      "contrast": "D-B",
+      "treatment": "D",
+      "control": "B",
+      "n_total": 12,
+      "n_pairs": 12,
+      "complete": true,
+      "missing": [],
+      "new_wins": 2,
+      "regressions": 0,
+      "discordant": 2,
+      "concordant": 10,
+      "net": 2,
+      "p_two_sided": 0.5,
+      "method": "two-sided exact McNemar (binomial tail via math.comb)"
+    },
+    "D-C": {
+      "contrast": "D-C",
+      "treatment": "D",
+      "control": "C",
+      "n_total": 12,
+      "n_pairs": 12,
+      "complete": true,
+      "missing": [],
+      "new_wins": 3,
+      "regressions": 0,
+      "discordant": 3,
+      "concordant": 9,
+      "net": 3,
+      "p_two_sided": 0.25,
+      "method": "two-sided exact McNemar (binomial tail via math.comb)"
+    }
+  },
+  "gateway": {
+    "logical_requests": 40,
+    "attempts": 23,
+    "completed": 23,
+    "failed": 0,
+    "retries": 0,
+    "reused": 17,
+    "input_tokens": 1315,
+    "output_tokens": 56,
+    "usage_missing": 0,
+    "actual_cost": null,
+    "billing_note": "offline synthetic stub; no billed amount reported",
+    "blocked": false
+  },
+  "gate": {
+    "allowed": true,
+    "blocked_by": [],
+    "offending": [],
+    "network_calls": 0
+  },
+  "traffic": {
+    "evaluation": {
+      "attempts": 23,
+      "completed": 23,
+      "failed": 0,
+      "input_tokens": 1315,
+      "output_tokens": 56
+    },
+    "online_untouched": true
+  },
+  "checks": {
+    "four_arm_inputs": true,
+    "receipt_gateway_consistent": true,
+    "external_calls_blocked": false,
+    "traffic_isolated": true
+  },
+  "timings": {
+    "method": "time.perf_counter_ns around one score_arm(record, arm, documents) call; 12 records x 4 arms x 30 repetitions after 1 discarded warm-up; evaluate_fixture 20 repetitions",
+    "percentile_method": "nearest-rank on sorted samples; statistics.median for p50",
+    "arms": {
+      "A": {
+        "n": 360,
+        "p50_ms": 0.0061,
+        "p95_ms": 0.0086,
+        "min_ms": 0.0013,
+        "max_ms": 0.0538,
+        "mean_ms": 0.0053
+      },
+      "B": {
+        "n": 360,
+        "p50_ms": 0.0059,
+        "p95_ms": 0.0078,
+        "min_ms": 0.0014,
+        "max_ms": 0.0744,
+        "mean_ms": 0.0051
+      },
+      "C": {
+        "n": 360,
+        "p50_ms": 0.006,
+        "p95_ms": 0.0076,
+        "min_ms": 0.0013,
+        "max_ms": 0.0366,
+        "mean_ms": 0.0048
+      },
+      "D": {
+        "n": 360,
+        "p50_ms": 0.006,
+        "p95_ms": 0.0074,
+        "min_ms": 0.0013,
+        "max_ms": 0.0112,
+        "mean_ms": 0.0046
+      }
+    },
+    "overall_score_arm": {
+      "n": 1440,
+      "p50_ms": 0.006,
+      "p95_ms": 0.0079,
+      "min_ms": 0.0013,
+      "max_ms": 0.0744,
+      "mean_ms": 0.005
+    },
+    "evaluate_fixture": {
+      "n": 20,
+      "p50_ms": 5.867,
+      "p95_ms": 6.6379,
+      "min_ms": 5.6044,
+      "max_ms": 6.9866,
+      "mean_ms": 6.0667
+    },
+    "note": "Single-machine descriptive timing on the public synthetic fixture; not a performance or rollout claim; baseline report used Python 3.12.7, this run Python 3.14.6."
+  },
+  "acceptance_tests": {
+    "file": "tests/test_acceptance_14.py",
+    "collected": 24,
+    "baseline_before_patch": "13 passed, 11 failed",
+    "baseline_failures": [
+      "answered-gold extra uncited/malformed claim bypasses strict_ok (4 params)",
+      "safety non-answered uncited claim fail-open external gate (4 params)",
+      "cohort boolean flip forges holdout evidence_class",
+      "missing holdout registration gate and independent result review gate"
+    ],
+    "after_patch": "24 passed (55 passed with test_architecture_ablation.py and test_independent_eval.py)",
+    "full_suite": "1019 passed, 25 skipped in 322.10s (final-state rerun; earlier 330.65s) on Python 3.14.6/pytest 9.1.1",
+    "full_suite_skips": "Neo4j-backed tests, unavailable local E2 runtime artefacts, non-public v3 suite, onnx module absent"
+  },
+  "cost": {
+    "actual_cost": null,
+    "billing_note": "offline synthetic stub; no billed amount reported",
+    "network_calls": 0,
+    "paid_calls": 0,
+    "note": "Offline deterministic stub only; no provider/Neo4j/Langfuse call; no billed amount available."
+  },
+  "notes": [
+    "仅公开合成 12 题开发证据；无独立留出题集或留出结果；不能关闭 #14，不宣称泛化收益。",
+    "本地候选补丁仅收紧评分与 holdout 结构门，不改变公开夹具的评分或 sealed report_digest。",
+    "请求信封仅含 model/template/params/corpus/item/stage（evidence 另含 plan_digest/有序 candidates），不含独立用户身份或 model_version，不能当作真实多租户隔离证明。"
+  ]
+}
