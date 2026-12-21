@@ -2,6 +2,8 @@
 
 import json
 import os
+
+from . import usage_governance
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -74,7 +76,8 @@ class EvidenceReview:
                 self.deadline = start + timeout
             if start >= self.deadline:
                 raise TimeoutError
-            raw = self.invoke(prompt(question, context, cards), self.deadline, trace)
+            with usage_governance.guard("dsh"):
+                raw = self.invoke(prompt(question, context, cards), self.deadline, trace)
             if monotonic() >= self.deadline:
                 raise TimeoutError
             try:

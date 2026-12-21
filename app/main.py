@@ -55,6 +55,7 @@ def create_app(*, graph_factory=KnowledgeGraph) -> FastAPI:
         redoc_url=None,
         lifespan=lifespan,
     )
+    app.state.question_keys = questions.RequestKeys()
     app.state.graph_factory = graph_factory
     app.add_middleware(RequestPolicy)
     app.add_exception_handler(GraphUnavailable, errors.graph_error)

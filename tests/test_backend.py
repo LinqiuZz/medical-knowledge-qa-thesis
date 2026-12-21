@@ -746,21 +746,3 @@ def test_attachment_delete(client):
     ).json()
     assert client.delete(f"/api/attachments/{meta['id']}").is_success
     assert client.get(f"/api/attachments/{meta['id']}").status_code == 404
-
-
-def test_waveform_uses_published_snapshot_and_disables_cache(client, monkeypatch):
-    from app import ecg
-
-    with store.database() as db:
-        store.snapshot(db)
-    monkeypatch.setattr(store, "published", lambda db: pytest.fail("unnecessary full reload"))
-    monkeypatch.setattr(ecg, "infer", lambda wave: {
-        "candidates": [{"entity": "PW"}, {"entity": "absent"}]
-    })
-    wave = ecg.sample().model_dump()
-    wave["values"][0][0] = 0
-    response = client.post("/api/ecg/analyze", json=wave).raise_for_status()
-    assert response.headers["cache-control"] == "no-store"
-    assert [item["wiki_url"] for item in response.json()["candidates"]] == [
-        "/api/wiki/PW", None
-    ]

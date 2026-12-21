@@ -6,17 +6,13 @@ from .. import auth, board, store
 router = APIRouter()
 
 
-def _public_report(path):
-    if not path.is_file():
-        raise HTTPException(404, "评测报告暂不可用")
-    return FileResponse(path, media_type="application/json", headers={"Cache-Control": "no-store"})
-
-
 @router.get("/api/evaluation/passages", response_class=FileResponse)
 def passage_evaluation():
     """Frozen public teaching benchmark only. No runtime requests or database access."""
-    return _public_report(
+    return FileResponse(
         store.ROOT / "benchmarks" / "results" / "passages" / "run.json",
+        media_type="application/json",
+        headers={"Cache-Control": "no-store"},
     )
 
 
@@ -31,14 +27,18 @@ def bridge_report(request: Request):
         "bridge-regression": "regression.json",
         "bridge-replay": "replay.json",
     }[request.url.path.rsplit("/", 1)[-1]]
-    return _public_report(
+    return FileResponse(
         store.ROOT / "benchmarks" / "results" / "bridge" / filename,
+        media_type="application/json",
+        headers={"Cache-Control": "no-store"},
     )
 
 
 def _mixed_report(filename: str):
-    return _public_report(
+    return FileResponse(
         store.ROOT / "benchmarks" / "results" / "mixed" / filename,
+        media_type="application/json",
+        headers={"Cache-Control": "no-store"},
     )
 
 
@@ -55,32 +55,40 @@ def mixed_lookup_evaluation():
 @router.get("/api/evaluation/hpo", response_class=FileResponse)
 def hpo_evaluation():
     """Paired scores over the HPO holdout, never runtime questions."""
-    return _public_report(
+    return FileResponse(
         store.ROOT / "benchmarks" / "results" / "hpo" / "run.json",
+        media_type="application/json",
+        headers={"Cache-Control": "no-store"},
     )
 
 
 @router.get("/api/evaluation/hpo-lookup", response_class=FileResponse)
 def hpo_lookup_evaluation():
     """Engineering replay, separate from the frozen blind comparison."""
-    return _public_report(
+    return FileResponse(
         store.ROOT / "benchmarks" / "results" / "hpo" / "lookup.json",
+        media_type="application/json",
+        headers={"Cache-Control": "no-store"},
     )
 
 
 @router.get("/api/evaluation/hpo-confirm", response_class=FileResponse)
 def hpo_confirmation():
     """New terms, four conditions, before the clause-boundary repair."""
-    return _public_report(
+    return FileResponse(
         store.ROOT / "benchmarks" / "results" / "hpo" / "confirm.json",
+        media_type="application/json",
+        headers={"Cache-Control": "no-store"},
     )
 
 
 @router.get("/api/evaluation/hpo-repaired", response_class=FileResponse)
 def hpo_repaired():
     """Replay the confirmation set with repaired clause boundaries."""
-    return _public_report(
+    return FileResponse(
         store.ROOT / "benchmarks" / "results" / "hpo" / "repaired.json",
+        media_type="application/json",
+        headers={"Cache-Control": "no-store"},
     )
 
 
