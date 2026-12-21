@@ -53,15 +53,23 @@ flowchart TD
 
 | v1 字段 | 写入方 | 读取方 | 缺省行为 |
 |---|---|---|---|
+| `version` | `subquestion_result.blank()`（新契约恒为 1） | `get()`、`view()`、`ensure()` | 缺失或不为 1 时按无契约处理，由 `legacy()` 从旧字段推导 |
 | `id`、`question`、`status` | QA 收口、工作流编号 | 汇总与历史 | 未赋值为 null，展示使用响应字段 |
 | `intent`、`entities` | 检索解析成功后立即写入，包括随后要求澄清的分支 | 工作流追问与证据复核 | 解析失败时意图为 null、实体为空列表 |
 | `target_entities`、`excluded_entities` | 工作流角色计划 | 汇总与影子复核 | 空列表 |
 | `depends_on`、`reference`、`reference_failed`、`context_sources` | 工作流依赖解析 | 追问与引用校验 | 依赖、来源为空列表，指代为 null，失败标记默认 false |
 | `source_revisions`、`citation_ids`、`support_paths`、`candidate_ids` | QA 证据组装 | 版本复核与引用汇总 | 版本映射为空对象，其余为空列表 |
 | `chain`、`chain_endpoint`、`chain_complete` | QA 检索结果 | 证据复核、追问与灵枢摘录 | 标记为 false，终点为 null。仅完整链限定摘录末句 |
-| `gap`、`selected`、`route_provider`、`route_backup`、`review_decision`、`fallback` | QA 返回时保存本次路由和复核决定 | 工作流重试 | 回退标记为 false，其他值为 null。没有可用路径时不重试 |
+| `gap`、`selected`、`route_provider`、`route_backup`、`review_decision`、`fallback` | QA 返回时保存本次路由和复核决定 | 工作流重试；历史 `method`（复合结果先按各子问 `selected` 汇总） | 回退标记为 false，其他值为 null；`selected` 缺失时历史 `method` 仅在无有效契约的旧响应中回退 `trace`，再回退保存键。没有可用路径时不重试 |
 
-旧历史记录或调用方缺少有效 v1 契约时，兼容层从原有字段和 `trace` 恢复可用元数据。实现与缺省字段见 [subquestion_result.py](../app/subquestion_result.py)。
+历史 `method` 的复合结果投影先读取各 `subanswers[i]` 契约（无契约时由 `legacy()` 从该子问 `trace` 推导）的 `selected`，按与 `qa.assemble` 相同的 common 规则汇总：唯一值取该值，多个不同值记 `mixed`，均为空则为空并回退保存键；只要存在有效 v1 契约，就不再读取顶层诊断 `trace.selected`。旧版兼容层还会从 `trace.roles` 中 `role=="excluded"` 的提及恢复 `excluded_entities`。实现与缺省字段见 [subquestion_result.py](../app/subquestion_result.py)。
+
+分阶段迁移的调用点：
+
+- 本 PR（阶段 A）：`app/qa.py` 的 `_answer_one.done`/`_gap`/`assemble`，`app/workflow.py` 的 `collect`/`batch`/`_write_contract`/`_attach_plan_trace`/`_needs_retry`/`_retry_result`，`app/entity_roles.py::follow`，`app/personal.py::save`，`app/lingshu.py::grounded`。
+- #18 规划契约影子：`app/plan_adapter.py::trace_shadow` 的 `actual.entities` 与 `legacy.target_entities` 改读 `subquestion_result.view(row)`；无契约旧响应走 `legacy()`。
+- #19 证据资格影子：`app/retrieval.py::retrieve` 同时写入公开投影 `trace["qualification_shadow"]` 与侧信道 `shadow["qualification"]`；`app/workflow.py` 的 `collect`/`batch` 把 `_shadow_inputs` 收集到 `State.qualification_shadows`，不进入响应。
+- #20 子问复核影子：`app/qa.py::subquestion_review_shadow` 接收显式 `shadow_inputs` 参数，`_subquestion_shadow_record` 从契约视图读取 `target_entities`、`excluded_entities`、`intent`、`depends_on`、`reference_failed`、`support_paths`、`chain`、`gap` 与候选顺序；`app/workflow.py::_answer` 传入 State 的 `qualification_shadows`，不再从 `trace.qualification_shadow` 反推资格结果。
 
 | 职责 | 代码 | 约束 |
 |---|---|---|
@@ -152,3 +160,27 @@ LangGraph 节点在真实执行期间分别建立 `node.screen`、`node.plan`、
 - 在 SQLite 短事务里获取已发布版本。每个进程根据库路径和非草稿版本状态缓存一份只读目录。JEV 决策和查询图谱前已释放检索阶段的 SQLite 事务。发布前先校验草稿，再在写事务外备份和同步图谱，最后取得写锁复核发布集合、版本及审核结果，提交全文索引和发布状态。汇总时重查可见版本。详见[模型网关与维护任务](PLATFORM-ACCEPTANCE-20261216.md)。
 - 同源浏览器页面复用 HTTP 合约。修改资料前保存 SQLite 快照，恢复时新建目标库、撤销会话、重建全文索引。Neo4j 是可重建投影。
 - [14 题与合成负载](../benchmarks/results/acceptance/report.md)用于回归。检索规则仍受措辞影响，尤其需要未见属性、多候选冲突、关系缺边的盲测。独立 Bolt、Uvicorn 和 SDK 正例需单独验证。默认链式子问依赖与共享预算按序处理；只有显式 `ECG_PARALLEL_SUBQUESTIONS=1` 才走并行阶段，且子问依赖按阶段隔离、共享预算按串行语义收口（见上与[并行实验](../benchmarks/results/parallel/report.md)，2026-12-18 复跑 38/38 一致、22 道分阶段，P50 串行 19.55 ms、并行 23.10 ms，并行未加速）。
+
+
+## 知识库统一发布一致性边界与恢复顺序（#36）
+
+- **统一协调入口与严格执行顺序**：单篇发布（`publication.publish`）、批量来源契约导入（`publication.publish_batch`）、下架（`publication.withdraw`）与回滚（`publication.rollback`）共用进程互斥锁 `_changes`，其中单篇发布、批量导入和回滚按下列流程切换版本。下架只移除活跃版本，具体流程见下文。
+  1. **只读校验预检**：校验来源契约审批、版本基线、实体目录冲突（批内冲突与输入顺序无关）、重复来源及相同内容摘要去重（已契约来源相同内容不递增有效版本；未通过项不触发备份与写库）。
+  2. **发布前快照备份**：在写事务外执行 `backup.snapshot()`，生成经 `PRAGMA integrity_check` 校验且撤销 `session` 的独立 SQLite 快照；备份失败立即中止，旧版本完全不变。
+  3. **新版本图谱预备与索引核对**：启用 Neo4j 时，在切换读路径前执行 `_stage_graph()`，同步本次目标版本及历史缺失的活跃版本，并调用 `synced_revisions` 核对预期活跃版本集完整落库；同步或核对失败返回 `503` 且不切换 SQLite。图谱核对能力判断统一使用 `graph.revision_sync_status()` / `graph.can_verify_revisions()`，由发布协调、图谱补齐任务与可用性查询共用同一谓词。
+  4. **切换读路径（SQLite + FTS5 单事务原子提交）**：在 `BEGIN IMMEDIATE` 事务中复核活跃发布集合、内容与契约审核状态（冲突返回 `409`），同事务原子更新 `revision.state`、`passage` 与 `lex` 全文索引并写审计日志；任一写入失败整批回滚，未提交的图谱 staged revision 因不在 SQLite `published` 集合内对所有读路径不可见。单篇发布与回滚共用 `_single_transition()` 编排同一「校验预检 → 备份 → 图谱预备 → 写事务复核 → 状态切换」骨架，仅验证/提交动作与冲突提示不同。
+  5. **异步向量刷新隔离**：SQLite 提交完成后在锁外调用 `trigger_refresh()` 入队后台 `Jobs` 向量刷新；入队或构建失败均保留已提交的版本。入队抛错时协调器尝试写入 `vector_refresh_failed` 审计日志。入队后构建失败记录在任务状态中，可另查向量索引可用性。
+- **批次结果审计**：`publish_batch()` 把批次结果以未截断 JSON 写入 `batch_publish` 审计（`batch_id`、`created`、`skipped`、`rejected`、`publication_before`、`publication`）；无接受项时按是否有拒绝写 `batch_publish_rejected` 或 `batch_publish_skipped`，同样包含被拒/跳过来源与原因，请求结束后仍可按批次重建操作结果。
+- **下架流程**：已下架的版本直接返回，其他非发布版本返回 409。对已发布版本，先记录活跃版本集合并备份，再在写事务内复核集合，变化时返回 409。通过后调用 `store.retire`。下架跳过图谱预备，读路径按 SQLite 活跃版本过滤旧图数据。下架成功后由维护接口在锁外触发向量刷新。
+- **跨存储一致性保证边界**：
+  - **SQLite + FTS5（强一致原子切换）**：`revision.state` 与 `lex` 始终在同一 SQLite 事务内切换，进程内 `store.snapshot` 按 `(库路径, 非草稿版本状态)` 缓存并即时失效，读写并发期间不会出现半发布或跨版本混读。
+  - **Neo4j（可选，版本作用域硬过滤）**：所有图谱读路径（`retrieve`、`neighborhood`）均先验证 SQLite 当前 `published` 版本集合已全部同步并按 `rev IN $revs` 硬过滤，读后再次核对活跃版本集合（变更返回 `409`）。未配置 `NEO4J_URI` 时自动跳过图谱同步，`GET /api/admin/knowledge/availability` 返回 `neo4j.state="unavailable"`（`reason="not_configured"`），本地 RAG/SAG2、Wiki 与本地关系探索正常运行。
+  - **向量索引（异步内容寻址，不跨版本混读）**：`vector_index` 以当前活跃 `cards` 的内容哈希集合过滤查询矩阵，旧版或已撤回段落即使暂存于磁盘也不会被召回；刷新未完成或失败期间，`/api/admin/knowledge/availability` 与问答 `trace.vectors` 显式报告 `partial`/`stale`（未配置向量模型时为 `disabled`）。
+  - **撤回失效范围**：`POST /api/revisions/{rid}/withdraw` 提交后，被撤回来源的正文与 FTS、`GET /api/evidence/{pid}`、`GET /api/wiki` 与 `/api/wiki/{entity}`（含共享实体的段落/关系/关联项）、`GET /api/graph/{entity}`、`GET /api/explore/{entity}`、`source_contract.trace_citation`/`trace_relation`/`scoring_units`、问答（`rag`/`sag`/`semantic`/`compare`）、进程快照缓存、向量矩阵缓存及历史追问（`dialogue.topics`/`reply_to`）立即失效，不再被新回答使用。
+- **失败恢复顺序**：
+  1. 确认当前 SQLite 活跃版本与 `backups/` 快照完好（`GET /api/admin/sources`、`GET /api/admin/knowledge/availability`）。
+  2. 若备份/图谱/SQLite 阶段失败或发布过程中断，旧版本保持可读；服务重启时 `lifespan` 自动执行 `store.init()`、图谱全量活跃版本补齐与异步向量刷新。
+  3. 人工恢复按顺序执行：补齐图谱（`POST /api/admin/graph/sync` 或重放幂等导入 `POST /api/admin/source-contracts/import` / `POST /api/revisions/{rid}/publish`）→ 触发向量重建（`POST /api/admin/jobs {"kind":"vectors"}`）→ 核对 `GET /api/admin/knowledge/availability` 四类索引均恢复 `ready`（未启用 Neo4j/向量时为对应 `unavailable`/`disabled`）。
+- **回退步骤**：
+  - **在线版本回滚（优先）**：调用 `POST /api/revisions/{rid}/rollback`（经由 `publication.rollback`），复用相同的「校验 → 备份 → 图谱预备与核对 → SQLite+FTS 单事务切回旧版本 → 异步向量刷新」流程；重复回滚幂等且不重复触发备份与刷新。
+  - **离线快照恢复（数据库异常时）**：停止服务 → 执行 `python -m app.backup --restore <BACKUP_SQLITE> <NEW_DB>`（校验完整性、撤销全部 `session`、按已发布版本重建 `lex` 全文索引并记录 `restore` 审计）→ 将 `ECG_DB` 指向 `<NEW_DB>` 启动服务（`lifespan` 自动同步 Neo4j 并刷新向量）→ 调用 `GET /api/admin/knowledge/availability` 验收。

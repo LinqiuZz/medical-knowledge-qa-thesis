@@ -468,7 +468,8 @@ def _review_input(
             for entity in (view.get("target_entities") or view.get("entities") or ())
         ]
     else:
-        targets = _targets(structure, diff)
+        # Legacy responses may predate the shadow plan. Keep their recorded targets.
+        targets = _targets(structure, diff) or list(view.get("target_entities") or ())
     paths = _support_paths(view)
     required_paths, chain_broken = _path_requirements(view, paths)
     claims = [

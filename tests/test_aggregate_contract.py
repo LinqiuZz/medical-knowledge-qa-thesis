@@ -465,3 +465,13 @@ def test_claim_subquestion_id_requires_plain_int(bad_id):
     report = validate(body)
     assert report["ok"] is False
     assert "subanswers[0].claims[0].subquestion_id" in report["failed_fields"]
+    assert "claims[0].subquestion_id" in report["failed_fields"]
+
+
+@pytest.mark.parametrize("bad_id", [True, 1.0, "1", None, [1], 2])
+def test_top_level_claim_subquestion_id_only_mutation_rejected(bad_id):
+    body = _s4()
+    body["claims"][0]["subquestion_id"] = bad_id
+    report = validate(body)
+    assert report["ok"] is False
+    assert "claims[0].subquestion_id" in report["failed_fields"]

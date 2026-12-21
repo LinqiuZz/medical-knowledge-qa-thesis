@@ -12,6 +12,8 @@
 
 [独立多跳四方案对照（2026-12-16）](results/independent/report.md) · [管理员评测看板](http://127.0.0.1:8791/#admin-eval)
 
+[#39 链式关系跨度与显式步数审计](results/multihop-plan-39-20261218/report.md)（首次） · [Round 4 修复后正式复测（2026-12-20，受测 `9bf5f20`）](results/multihop-plan-39-20261220-rerun/report.md)（新增复测完整记录，不替代首次） · Round 3 验证 [verification-defdcf2.md](results/multihop-plan-39-20261218/verification-defdcf2.md)（历史：[ae13d0a 复审 head 基线](results/multihop-plan-39-20261218/verification-ae13d0ab.md)、[bb30035 实现提交](results/multihop-plan-39-20261218/verification-bb30035.md)）
+
 [JEV 按需调用 Qwen 的三组对照（2026-12-16）](results/adaptive/report.md)。关闭、全量与按需的完整率为 22/24、23/24、23/24；唯一改善与关系补查缺陷混淆，修复后的本地复测在无 Qwen 时 24/24。
 
 [78 道心电科普题、五组召回与候选限制实验](results/atlas/report.md) · [资料关系索引](../docs/ECG_SOURCES.md)。保留首次结果和修复后回归。下方早期实验数据沿用各自的原始语料。
@@ -100,4 +102,6 @@ python benchmarks/run.py --jev --output benchmarks/results/my-jev-run
 
 ## 聚合响应结构契约（#26）
 
-`benchmarks/aggregate_contract.py` 是独立于生产组装函数的纯结构校验。v1.0 校验聚合正文与子问正文的顺序/归属、顶层 claims 与子问展平 claims、citation 绑定和合法状态形态；`benchmarks.dsh.check` 已接入，评分策略不变。[版本差异与 #25 离线配对验收接入点](../docs/AGGREGATE-RESPONSE-CONTRACT.md)。
+`benchmarks/aggregate_contract.py` 是独立于生产组装函数的纯结构校验。v1.0 校验聚合正文与子问正文的顺序/归属、顶层 claims 与子问展平 claims、citation 绑定和合法状态形态。`benchmarks.dsh.check` 已接入；结构失败成为前置硬门禁，因此评分口径较 `80c3faf` 收严（对结构合法响应的评分步骤不变）。[版本差异、合并依赖与 #51 离线配对验收接入点](../docs/AGGREGATE-RESPONSE-CONTRACT.md)。
+
+离线配对复测入口 [`benchmarks.aggregate_contract_retest`](aggregate_contract_retest.py) 用同一批真实离线响应成对运行旧（`80c3faf`）/新 `dsh.check` 并统一调用 `validate_aggregate`；[报告与逐样本结果](results/aggregate-contract-20261220/report.md)（12 条原始响应 + 31 条变异：旧 16/31 通过、11 次异常 → 新 0/31 通过、0 异常）。这是离线结构复测，不是真实模型/Neo4j 正式基准。复跑：`python -m benchmarks.aggregate_contract_retest`（默认写入独立时间戳目录，禁止静默覆盖已有归档）。

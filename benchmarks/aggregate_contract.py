@@ -17,10 +17,12 @@ Public API::
 
     assert_valid(body)        # raises AggregateContractError
 
-Both DSH acceptance (``benchmarks/dsh.py``) and the offline paired acceptance
-(candidate ``benchmarks/r3_acceptance.py``) use this same validator.  Their
-golden sources, expected status, review decisions and generator policies stay
-local to each evaluator.
+DSH acceptance (``benchmarks/dsh.py``) and offline paired acceptance use this
+same validator: the minimal paired retest entry
+``benchmarks/aggregate_contract_retest.py`` in this branch, and the full #25 R3
+runner ``benchmarks/r3_acceptance.py`` in PR #51.  Their golden sources,
+expected status, review decisions and generator policies stay local to each
+evaluator.
 
 CHANGELOG
 ---------
@@ -290,13 +292,34 @@ def _compound(body, status, answer, claims, cards, failures):
                     "claims_on_non_answered",
                     "非 answered 子问必须没有 claims。",
                 )
-    if claims is not None and claims != flat:
-        _fail(
-            failures,
-            "claims",
-            "claims_not_flattened",
-            "顶层 claims 必须按子问顺序等于各 subanswers 的 claims 展平结果。",
-        )
+    if claims is not None:
+        for top_index, top_claim in enumerate(claims):
+            if not isinstance(top_claim, Mapping):
+                continue
+            top_subquestion = top_claim.get("subquestion_id")
+            if not _is_int_id(top_subquestion):
+                _fail(
+                    failures,
+                    f"claims[{top_index}].subquestion_id",
+                    "claim_not_bound_to_subanswer",
+                    "顶层 claim 的 subquestion_id 必须是严格整数。",
+                )
+            elif top_index < len(flat) and isinstance(flat[top_index], Mapping):
+                flat_subquestion = flat[top_index].get("subquestion_id")
+                if _is_int_id(flat_subquestion) and top_subquestion != flat_subquestion:
+                    _fail(
+                        failures,
+                        f"claims[{top_index}].subquestion_id",
+                        "claim_not_bound_to_subanswer",
+                        f"顶层 claim 的 subquestion_id 应为 {flat_subquestion}。",
+                    )
+        if claims != flat:
+            _fail(
+                failures,
+                "claims",
+                "claims_not_flattened",
+                "顶层 claims 必须按子问顺序等于各 subanswers 的 claims 展平结果。",
+            )
     if usable and isinstance(answer, str):
         expected = "\n".join(
             f"{number}. {part['question']}{ANSWER_SEPARATOR}{part['answer']}"

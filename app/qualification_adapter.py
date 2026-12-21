@@ -19,7 +19,7 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping, Sequence
 
-from .properties import _NEGATIVE
+from .properties import _NEGATIVE, _normalize
 from .qualification import Constraint, PublishedSnapshot, Subquestion, qualify
 from .terms import norm
 
@@ -223,6 +223,22 @@ def _has_negation(question: str) -> bool:
     return bool(_NEGATIVE.search(norm(question)))
 
 
+def _right_value(match: Any, question: str) -> str:
+    """Read the original object span preserved by ``property_filter``."""
+    span = getattr(match, "right_span", None)
+    if (
+        isinstance(span, tuple)
+        and len(span) == 2
+        and isinstance(span[0], int)
+        and isinstance(span[1], int)
+        and 0 <= span[0] < span[1] <= len(question)
+    ):
+        raw = question[span[0] : span[1]].strip()
+        if raw and _normalize(norm(raw)) == match.right:
+            return raw
+    return match.right
+
+
 def map_query(
     query: Any,
     question: str,
@@ -303,7 +319,7 @@ def map_query(
             return MappingResult(None, "invalid_plan", "unsupported_qualifier_scope")
         constraint = Constraint(
             predicate=str(match.left),
-            value=str(match.right),
+            value=_right_value(match, question),
             quantity=match.count or None,
             modifier=str(match.modifier or ""),
         )
