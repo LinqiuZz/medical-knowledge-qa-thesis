@@ -435,16 +435,42 @@ def _entity_aliases(subquestion: Subquestion, snapshot: PublishedSnapshot) -> li
     return list(dict.fromkeys(normalized))
 
 
+def _resolve_value_owner_ids(
+    value: str, snapshot: PublishedSnapshot, owners: Mapping[str, frozenset[str]]
+) -> tuple[frozenset[str], bool]:
+    """Resolve a constraint value to registered entity IDs without guessing.
+
+    1. Prefer an exact raw ID match against registered snapshot entities,
+       returning only that ID so normalized aliases on other entities cannot
+       bleed into the match.
+    2. Otherwise fall back to normalized alias owners and case/width-folded
+       registered IDs. When folded IDs exist and more than one distinct
+       entity matches (e.g. ``ABC`` and ``abc``, or a folded ID colliding
+       with another entity's alias), mark the match ambiguous.
+    """
+    if not value:
+        return frozenset(), False
+    raw = str(value).strip()
+    registered = set(snapshot.aliases) | set(snapshot.revisions)
+    if raw in registered:
+        return frozenset({raw}), False
+    normalized = _text(value)
+    ids = set(owners.get(normalized, ()))
+    if normalized:
+        folded = {
+            entity_id for entity_id in registered if _text(entity_id) == normalized
+        }
+        if folded:
+            ids.update(folded)
+            return frozenset(ids), len(ids) > 1
+    return frozenset(ids), False
+
+
 def _value_owner_ids(
     value: str, snapshot: PublishedSnapshot, owners: Mapping[str, frozenset[str]]
 ) -> frozenset[str]:
-    if not value:
-        return frozenset()
-    normalized = _text(value)
-    ids = set(owners.get(normalized, ()))
-    if str(value) in snapshot.aliases or str(value) in snapshot.revisions:
-        ids.add(str(value))
-    return frozenset(ids)
+    ids, _ = _resolve_value_owner_ids(value, snapshot, owners)
+    return ids
 
 
 def _relation_tuple(edge: object) -> tuple[str, str, str] | None:
@@ -857,7 +883,9 @@ def _evaluate_candidate(
     constraints = subquestion.constraints or (Constraint(),)
     gathered: set[str] = set()
     for constraint in constraints:
-        value_ids = _value_owner_ids(_text(constraint.value), snapshot, owners)
+        value_ids, ambiguous_value = _resolve_value_owner_ids(
+            constraint.value, snapshot, owners
+        )
         direction_reason = _relation_direction_reason(
             candidate,
             subquestion.target,
@@ -866,6 +894,8 @@ def _evaluate_candidate(
         )
         if direction_reason:
             gathered.add(direction_reason)
+        elif ambiguous_value:
+            gathered.add("ambiguous_relation")
         if constraint.unique and constraint.predicate:
             objects = _snapshot_relation_objects(
                 snapshot, candidate, subquestion.target, _text(constraint.predicate)

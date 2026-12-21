@@ -192,6 +192,12 @@ Moark 的自动选路在一次请求中给出首选路径和备用方案。仅�
 
 独立多跳题集由工程人员从当前教学库编制，未经独立医学审稿或外部盲测。36 题的两跳/三跳对照、固定设置、严格匹配口径和已知局限见[独立多跳报告](benchmarks/results/independent/report.md)。
 
+链式问题的关系跨度与显式步数（如“向上查两级上位表型”“QT间期起点所在波群”）在 `app/chain.py` 统一解析，规划结果包含锚点、关系顺序、方向、跳数与失败原因；需要回退旧规划时设置环境变量 `ECG_CHAIN_PLAN=legacy`。详见 [#39 首次审计报告](benchmarks/results/multihop-plan-39-20261218/report.md)与 [Round 4 修复后正式复测（2026-12-20，受测 `9bf5f20`）](benchmarks/results/multihop-plan-39-20261220-rerun/report.md)。首次历史证据缺失、部分解决；新增复测完整记录，不替代首次。
+
+**Windows 已有工作树升级**：`324a465` 为 `pip-freeze.txt` 新增的 `text eol=lf` 不会自动刷新已有工作树。若 `git ls-files --eol -- benchmarks/results/multihop-plan-39-20261220-rerun/pip-freeze.txt` 仍显示 `w/crlf`（即使 `git status` 干净），先删除该工作树文件，再执行 `git restore --source=HEAD --worktree -- benchmarks/results/multihop-plan-39-20261220-rerun/pip-freeze.txt` 重新检出；详见复测报告 §9.3。
+
+Round 3 验证见 [verification-defdcf2.md](benchmarks/results/multihop-plan-39-20261218/verification-defdcf2.md)（受测提交 `defdcf2`）；历史记录：[ae13d0a 复审 head 复验](benchmarks/results/multihop-plan-39-20261218/verification-ae13d0ab.md)（修复前基线）、[bb30035 实现提交复验](benchmarks/results/multihop-plan-39-20261218/verification-bb30035.md)。
+
 ## 可选的逐子问证据复核
 
 两个问答端点都支持 reviewer，默认 none。设为 dsh 时由 DeepSeek Harness SDK 调用本机 Ollama 的 qwen3.5:4b，仅选取当前子问的候选编号。generator 仍默认 extract。服务故障、超时或编号不合规时，该子问返回 insufficient，不放行未经复核的答案。仅资料不足允许自动换路一次。拒答原因见单问或各子问的 trace.review，重试过程见 trace.attempts。
