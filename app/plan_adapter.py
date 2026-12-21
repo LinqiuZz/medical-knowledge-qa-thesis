@@ -13,7 +13,7 @@ import os
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from . import entity_roles
+from . import entity_roles, subquestion_result
 from .plan_contract import QuestionPlan, build, validate
 
 ENV = "HEARTQA_PLAN_CONTRACT"
@@ -142,6 +142,11 @@ def trace_shadow(
             }
         actual: dict[int, list[str]] = {}
         for index, row in enumerate(rows):
+            contract = subquestion_result.get(row)
+            if contract is not None:
+                entities = contract.get("entities")
+                actual[index] = list(entities) if isinstance(entities, list) else []
+                continue
             trace = row.get("trace") if isinstance(row, Mapping) else None
             entities = trace.get("entities") if isinstance(trace, Mapping) else None
             if not isinstance(entities, list):
@@ -181,13 +186,18 @@ def trace_shadow(
         legacy = []
         proposals = shadow.get("proposals") or []
         for index, row in enumerate(rows):
-            trace = row.get("trace") or {}
+            contract = subquestion_result.get(row)
+            if contract is not None:
+                targets = list(contract.get("target_entities") or [])
+            else:
+                trace = row.get("trace") or {}
+                targets = list(trace.get("target_entities") or [])
             legacy.append(
                 {
                     "index": index,
                     "status": row.get("status"),
                     "proposal": proposals[index] if index < len(proposals) else [],
-                    "target_entities": list(trace.get("target_entities") or []),
+                    "target_entities": targets,
                     "entities": actual[index],
                     "direct_evidence": prior[index]["direct_evidence"],
                 }

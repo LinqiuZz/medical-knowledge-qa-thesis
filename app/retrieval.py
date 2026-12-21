@@ -4,7 +4,13 @@ import re
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-from . import chain, entity_roles, qualification_adapter, store
+from . import (
+    chain,
+    entity_roles,
+    qualification_adapter,
+    store,
+    subquestion_result,
+)
 from .focus import FUNCTION_EVIDENCE
 from .planning import Gap, parse
 from .recall import collect
@@ -69,7 +75,7 @@ def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, p
     }
 
 
-def retrieve(q, recall, trace):
+def retrieve(q, recall, trace, shadows=None):
     if q._plan:
         q = q.model_copy(update={"question": q._plan["query"]})
     with store.database() as db:
@@ -101,7 +107,7 @@ def retrieve(q, recall, trace):
     if qualification_adapter.shadow_enabled():
         try:
             with store.database() as db:
-                trace["qualification_shadow"] = qualification_adapter.shadow_record(
+                record = qualification_adapter.shadow_record(
                     db,
                     query,
                     q.question,
@@ -113,10 +119,15 @@ def retrieve(q, recall, trace):
                 )
         except Exception as error:
             # A diagnostic must never affect the legacy answer path.
-            trace["qualification_shadow"] = {
+            record = {
                 "status": "error",
                 "error": type(error).__name__,
             }
+        trace["qualification_shadow"] = record
+        if shadows is not None:
+            # Explicit side channel for downstream review shadow; the trace
+            # value above is only a public diagnostic projection.
+            shadows["qualification_shadow"] = record
 
     if plan:
         expansion = trace.get("expansion", {})
@@ -132,7 +143,7 @@ def retrieve(q, recall, trace):
                 "clarify", "这一步关系有多个可能的目标，请补充要查询的具体术语。"
             )
         proof, edges, missing = chain.follow(plan, ids[0], candidates)
-        prior = q._plan.get("context_sources")
+        prior = subquestion_result.plan_context_sources(q._plan)
         if prior and missing is None:
             alternative = chain.reuse_bridge(
                 plan, ids[0], candidates, edges, prior, catalogue

@@ -25,6 +25,7 @@ from . import (
     references,
     semantic,
     store,
+    subquestion_result,
     usage_governance,
 )
 from .compound import RELATION, context_for, needs_previous, split_question
@@ -69,6 +70,7 @@ class State(TypedDict, total=False):
     result: dict
     response: dict
     nodes: list[dict]
+    qualification_shadows: dict
 
 
 NODE_LABELS = {
@@ -350,16 +352,27 @@ def prepare(s: State, runtime: Runtime[Services]):
         s["parts"],
     )
 
+def _take_shadows(state, result, index):
+    shadows = dict(state.get("qualification_shadows") or {})
+    side = result.pop(qa.SHADOW_CHANNEL, None)
+    if isinstance(side, dict) and side:
+        shadows[index] = side
+    return shadows
+
+
 def retrieve(s: State, runtime: Runtime[Services]):
+    index = len(s.get("parts", [])) + 1
     with _bind_subquestion(s["current"], len(s.get("parts", []))):
-        return {
-            "result": qa._answer_one(
-                s["current"],
-                runtime.context.recall,
-                reviewer=runtime.context.reviewer,
-                compound=len(s["units"]) > 1,
-            )
-        }
+        result = qa._answer_one(
+            s["current"],
+            runtime.context.recall,
+            reviewer=runtime.context.reviewer,
+            compound=len(s["units"]) > 1,
+        )
+    return {
+        "result": result,
+        "qualification_shadows": _take_shadows(s, result, index),
+    }
 
 
 def _bind_subquestion(current, index):
@@ -445,57 +458,74 @@ def _retry_result(current, original, compound, recall, reviewer, index):
 
 
 def retry(s: State, runtime: Runtime[Services]):
+    index = len(s.get("parts", [])) + 1
+    result = _retry_result(
+        s["current"],
+        s["result"],
+        len(s["units"]) > 1,
+        runtime.context.recall,
+        runtime.context.reviewer,
+        len(s.get("parts", [])),
+    )
     return {
-        "result": _retry_result(
-            s["current"],
-            s["result"],
-            len(s["units"]) > 1,
-            runtime.context.recall,
-            runtime.context.reviewer,
-            len(s.get("parts", [])),
-        )
+        "result": result,
+        "qualification_shadows": _take_shadows(s, result, index),
     }
 
 
 def _attach_plan_trace(item, role_plan, planner):
-    item["trace"].update(
+    trace = item.setdefault("trace", {})
+    view = subquestion_result.view(item)
+    entities = view.get("entities") or trace.get("entities") or []
+    targets = role_plan["targets"] or entities
+    trace.update(
         roles=role_plan["mentions"],
         planner=planner,
-        target_entities=role_plan["targets"] or item["trace"]["entities"],
+        target_entities=targets,
         candidate_entities=role_plan["candidates"],
     )
+    contract_fields = {"target_entities": targets}
     if role_plan.get("depends_on"):
-        item["trace"].update(
+        trace.update(
             depends_on=role_plan["depends_on"], reference=role_plan["reference"]
         )
+        contract_fields["depends_on"] = role_plan["depends_on"]
     if qa.subquestion_review_shadow_enabled():
         # Record only what the legacy planner already resolved.  The #11
         # shadow view reads these fields; the answer path never does.
         if role_plan.get("missing_context"):
-            item["trace"]["reference_failed"] = True
+            trace["reference_failed"] = True
         if role_plan.get("antecedent") is not None and not role_plan.get("depends_on"):
-            item["trace"]["depends_on"] = int(role_plan["antecedent"]) + 1
+            trace["depends_on"] = int(role_plan["antecedent"]) + 1
+    subquestion_result.ensure(item, **contract_fields)
 
 
 def _merge_part(parts, units, current, explicit, result, context_sources=None):
     sub_id = len(parts) + 1
+    trace = result.setdefault("trace", {})
     if context_sources:
-        result["trace"]["context_sources"] = context_sources
+        trace["context_sources"] = context_sources
     for claim in result["claims"]:
         claim["subquestion_id"] = sub_id
-    if result["trace"].get("chain_endpoint"):
-        previous = [result["trace"]["chain_endpoint"]]
+    subquestion_result.ensure(result, status=result.get("status"))
+    if context_sources is not None:
+        subquestion_result.ensure(
+            result, context_sources=list(context_sources)
+        )
+    view = subquestion_result.view(result)
+    if view.get("chain_endpoint"):
+        previous = [view["chain_endpoint"]]
     elif (
         current.context_entity
         and explicit
-        and result["trace"].get("intent") == "comparison"
+        and view.get("intent") == "comparison"
     ):
         previous = [*explicit, current.context_entity]
     else:
         previous = explicit or (
             [current.context_entity]
             if current.context_entity
-            else result["trace"]["entities"]
+            else view.get("entities", [])
         )
     return list(dict.fromkeys(previous)), {
         "id": sub_id,
@@ -508,8 +538,15 @@ def collect(s: State, runtime: Runtime[Services]):
     item = s["result"]
     role_plan = s["current"]._plan
     _attach_plan_trace(item, role_plan, s["planner"])
+    shadows = dict(s.get("qualification_shadows") or {})
     if len(s["units"]) == 1:
-        return {"response": item}
+        side = item.pop(qa.SHADOW_CHANNEL, None)
+        update = {"response": item}
+        if isinstance(side, dict) and side:
+            shadows[1] = side
+            update["qualification_shadows"] = shadows
+        return update
+    side = item.pop(qa.SHADOW_CHANNEL, None)
     previous, part = _merge_part(
         s["parts"],
         s["units"],
@@ -518,7 +555,13 @@ def collect(s: State, runtime: Runtime[Services]):
         item,
         s.get("context_sources"),
     )
-    return {"previous": previous, "parts": [*s["parts"], part]}
+    if isinstance(side, dict) and side:
+        shadows[part["id"]] = side
+    return {
+        "previous": previous,
+        "parts": [*s["parts"], part],
+        "qualification_shadows": shadows,
+    }
 
 
 def after_part(s: State):
@@ -599,6 +642,7 @@ def batch(s: State, runtime: Runtime[Services]):
     recall = runtime.context.recall
     reviewer = runtime.context.reviewer
     parts, previous = [], []
+    shadows = {}
     for stage in stages:
         used = {pid for p in parts for claim in p["claims"] for pid in claim["citations"]}
         reserved = len(units) - (stage[-1] + 1)
@@ -672,6 +716,7 @@ def batch(s: State, runtime: Runtime[Services]):
             remaining -= len(new_ids)
         for item, result in slots:
             _attach_plan_trace(result, item["current"]._plan, s["planner"])
+            side = result.pop(qa.SHADOW_CHANNEL, None)
             previous, part = _merge_part(
                 parts,
                 units,
@@ -680,10 +725,12 @@ def batch(s: State, runtime: Runtime[Services]):
                 result,
                 item.get("context_sources"),
             )
+            if isinstance(side, dict) and side:
+                shadows[part["id"]] = side
             parts.append(part)
     response = qa.assemble(q, parts, s["start"])
     response["trace"]["parallel_stages"] = [[i + 1 for i in stage] for stage in stages]
-    return {"response": response}
+    return {"response": response, "qualification_shadows": shadows}
 
 
 def finish(s: State, runtime: Runtime[Services]):
@@ -872,7 +919,11 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
                     evidence = store.snapshot(db)[2]
                     active_ids = store.active_ids(db)
                 result["trace"]["subquestion_review"] = qa.subquestion_review_shadow(
-                    q, result, evidence=evidence, active_ids=active_ids
+                    q,
+                    result,
+                    evidence=evidence,
+                    active_ids=active_ids,
+                    qualification_shadows=state.get("qualification_shadows") or {},
                 )
             except Exception as exc:  # the shadow must never break an answer
                 result["trace"]["subquestion_review"] = {

@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
-from . import auth, dialogue, store
+from . import auth, dialogue, store, subquestion_result
 
 router = APIRouter(prefix="/api/history", tags=["我的问答"])
 
@@ -25,11 +25,12 @@ def save(actor, question, responses, mode):
             ids = dict.fromkeys(
                 pid for claim in part.get("claims", []) for pid in claim["citations"]
             )
+            view = subquestion_result.view(part)
             parts.append(
                 {
                     "question": part.get("question"),
                     "answer": part["answer"],
-                    "entities": part["trace"]["entities"],
+                    "entities": list(view.get("entities") or []),
                     "sources": [
                         {
                             "id": pid,
@@ -42,10 +43,11 @@ def save(actor, question, responses, mode):
                     ],
                 }
             )
+        result_view = subquestion_result.view(result)
         snapshots.append(
             {
-                "method": result["trace"].get("selected") or key,
-                "status": result["status"],
+                "method": result_view.get("selected") or key,
+                "status": result.get("status") or result_view.get("status"),
                 "parts": parts,
             }
         )

@@ -5,7 +5,7 @@ from time import perf_counter
 
 import httpx
 
-from . import store, textbooks, usage_governance
+from . import store, subquestion_result, textbooks, usage_governance
 from .decision import boundary
 from .focus import requested_detail
 from .planning import Gap
@@ -121,6 +121,9 @@ def local_generate(question, cards):
         return cards, [], "extract_ollama_unavailable_or_invalid"
 
 
+SHADOW_CHANNEL = "_qualification_shadows"
+
+
 def _answer_one(q, recall: Recall, *, reviewer, compound=False):
     start = perf_counter()
     trace = {
@@ -132,21 +135,42 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
         "entities": [],
         "paths": [],
     }
+    shadows = {}
 
     def done(status, text, claims=None, citations=None):
         trace["elapsed_ms"] = round((perf_counter() - start) * 1000, 2)
-        return {
+        chain = trace.get("chain")
+        result = {
             "status": status,
             "answer": text,
             "claims": claims or [],
             "citations": citations or [],
             "trace": trace,
+            "contract": subquestion_result.blank(
+                status=status,
+                selected=trace.get("selected"),
+                chain_endpoint=trace.get("chain_endpoint"),
+                source_revisions=subquestion_result.revisions_from_cards(
+                    citations or []
+                ),
+                entities=trace.get("entities"),
+                intent=trace.get("intent"),
+                chain_complete=bool(
+                    isinstance(chain, dict) and chain.get("complete")
+                ),
+                paths=trace.get("paths"),
+            ),
         }
+        if shadows:
+            # Explicit side channel for the downstream review shadow; the
+            # public trace entry is only a diagnostic projection.
+            result[SHADOW_CHANNEL] = dict(shadows)
+        return result
 
     guard = boundary(q.question)
     if guard:
         return done(*guard)
-    result = retrieve(q, recall, trace)
+    result = retrieve(q, recall, trace, shadows=shadows)
     if isinstance(result, Gap):
         return done(result.status, result.reason)
     ids, intent = result.ids, result.intent
@@ -310,12 +334,17 @@ def _gap(status, message):
             "paths": [],
             "retrieval_ms": None,
         },
+        "contract": subquestion_result.blank(status=status),
     }
 
 
 def call_totals(items):
     return {
-        key: sum(item["trace"].get("retrieval_api_calls", {}).get(key, 0) for item in items if item)
+        key: sum(
+            (item.get("trace") or {}).get("retrieval_api_calls", {}).get(key, 0)
+            for item in items
+            if item
+        )
         for key in ("jev_route", "jev_rerank", "qwen")
     }
 
@@ -329,7 +358,12 @@ def subquestion_review_shadow_enabled():
     return os.getenv(SUBQUESTION_REVIEW_ENV) == "shadow"
 
 
-def _subquestion_shadow_record(part, index, question, evidence, cards):
+_UNSET = object()
+
+
+def _subquestion_shadow_record(
+    part, index, question, evidence, cards, qualification=_UNSET
+):
     """Project one assembled subanswer into the issue #11 plain record."""
     trace = part.get("trace") or {}
     filter_rows = (trace.get("filter") or {}).get("candidates") or ()
@@ -378,10 +412,12 @@ def _subquestion_shadow_record(part, index, question, evidence, cards):
             support.add(row["support"])
         paths.append(row)
 
-    # #8 currently only publishes reviewable ids in its own shadow trace.
-    # Read them when present; never run qualification from here.
+    # #8 currently only publishes reviewable ids in its own shadow record.
+    # New callers pass it through an explicit side channel; the public trace
+    # is read only for legacy direct callers that did not supply one.
+    if qualification is _UNSET:
+        qualification = trace.get("qualification_shadow")
     reviewable = set()
-    qualification = trace.get("qualification_shadow")
     if isinstance(qualification, dict) and qualification.get("status") == "ok":
         reviewable = {
             str(candidate_id) for candidate_id in qualification.get("reviewable_ids") or ()
@@ -478,7 +514,9 @@ def _subquestion_shadow_record(part, index, question, evidence, cards):
     }
 
 
-def subquestion_review_shadow(q, result, *, evidence, active_ids):
+def subquestion_review_shadow(
+    q, result, *, evidence, active_ids, qualification_shadows=None
+):
     """Build the opt-in, trace-only #11 subquestion review view.
 
     No model call is made: every subquestion is reviewed with decision=None,
@@ -486,6 +524,10 @@ def subquestion_review_shadow(q, result, *, evidence, active_ids):
     applied.  The view reuses the assembled claims, citation cards, support
     paths and the request's existing citation budget.  Callers only attach
     the returned dict to ``trace``; the answer itself is never touched.
+
+    ``qualification_shadows`` is the explicit #8 side channel keyed by
+    subquestion id.  When supplied (even as an empty mapping) the public trace
+    is never consulted for qualification reviewable ids.
     """
 
     from . import subquestion_review as review
@@ -498,10 +540,26 @@ def subquestion_review_shadow(q, result, *, evidence, active_ids):
         for card in result.get("citations") or ()
         if isinstance(card, dict) and card.get("id") is not None
     }
-    records = [
-        _subquestion_shadow_record(part, index, q.question, evidence, cards)
-        for index, part in enumerate(rows, 1)
-    ]
+    records = []
+    for index, part in enumerate(rows, 1):
+        if qualification_shadows is None:
+            qualification = _UNSET
+        else:
+            qualification = qualification_shadows.get(index)
+            if qualification is None:
+                qualification = qualification_shadows.get(str(index))
+            if isinstance(qualification, dict) and "qualification_shadow" in qualification:
+                qualification = qualification.get("qualification_shadow")
+        records.append(
+            _subquestion_shadow_record(
+                part,
+                index,
+                q.question,
+                evidence,
+                cards,
+                qualification=qualification,
+            )
+        )
     aggregated = review.review_subquestions(
         records,
         None,
@@ -540,30 +598,45 @@ def assemble(q, parts, start):
     for item in parts:
         direct = {pid for claim in item["claims"] for pid in claim["citations"]}
         local_cards = {c["id"]: c for c in item.pop("citations")}
+        contract = subquestion_result.view(item)
         if item["status"] == "answered":
             issue = None
+            revisions = subquestion_result.revision_map(item, cards=local_cards)
             if (
                 not direct
                 or not direct <= local_cards.keys()
                 or any(
-                    pid not in cards for pid in item["trace"].get("context_sources", [])
+                    pid not in cards
+                    for pid in contract.get("context_sources", [])
                 )
-                or any(c["revision"] not in published for c in local_cards.values())
+                or any(revision not in published for revision in revisions.values())
+                or not set(local_cards) <= set(revisions)
+                or not direct <= set(revisions)
             ):
                 issue = "来源已更新或缺少可核对的直接出处，请重新查询。"
             elif len(allowed | direct) > q.limit:
                 issue = "本次回答的直接引用数量已达上限，请单独查询这个子问。"
             if issue:
                 item.update(status="insufficient", answer=issue, claims=[])
-                item["trace"]["paths"] = []
+                item.setdefault("trace", {})["paths"] = []
                 item["trace"].pop("evidence_links", None)
                 item["trace"].pop("context_sources", None)
                 item["trace"].pop("expansion", None)
+                subquestion_result.ensure(
+                    item,
+                    status="insufficient",
+                    context_sources=[],
+                    paths=[],
+                    source_revisions=revisions,
+                )
                 direct.clear()
             else:
                 allowed.update(direct)
                 cards.update(local_cards)
-                paths.extend(item["trace"]["paths"])
+                paths.extend(contract.get("paths", []))
+                subquestion_result.ensure(item, status=item["status"])
+        else:
+            subquestion_result.ensure(item, status=item["status"])
         item["citation_ids"] = sorted(direct)
     completed = sum(p["status"] == "answered" for p in parts)
     status = (
@@ -582,8 +655,12 @@ def assemble(q, parts, start):
         values = {v for v in values if v not in ("none", None)}
         return (values.pop() if len(values) == 1 else "mixed") if values else empty
 
-    traces = [p["trace"] for p in parts]
-    measured = [t["retrieval_ms"] for t in traces if t["retrieval_ms"] is not None]
+    traces = [p.get("trace") or {} for p in parts]
+    measured = [
+        t["retrieval_ms"]
+        for t in traces
+        if isinstance(t.get("retrieval_ms"), (int, float))
+    ]
     return {
         "status": status,
         "answer": "\n".join(
@@ -594,14 +671,24 @@ def assemble(q, parts, start):
         "subanswers": parts,
         "trace": {
             "requested": q.mode,
-            "selected": common((t["selected"] for t in traces), None),
+            "selected": common((t.get("selected") for t in traces), None),
             "retrieval_api_calls": call_totals(parts),
             "decision": {
-                "provider": common((t["decision"]["provider"] for t in traces), "none"),
+                "provider": common(
+                    (
+                        (t.get("decision") or {}).get("provider", "none")
+                        for t in traces
+                    ),
+                    "none",
+                ),
                 "reason": "per_subquestion",
             },
-            "generator": common((t["generator"] for t in traces), "none"),
-            "entities": list(dict.fromkeys(i for t in traces for i in t["entities"])),
+            "generator": common((t.get("generator") for t in traces), "none"),
+            "entities": list(
+                dict.fromkeys(
+                    i for t in traces for i in (t.get("entities") or [])
+                )
+            ),
             "paths": list(
                 {
                     (p["from"], p["predicate"], p["to"], p["support"]): p for p in paths
