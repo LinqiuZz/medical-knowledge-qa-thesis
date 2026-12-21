@@ -220,18 +220,25 @@ def _canonical(value):
 
 
 def receipt_digest(sample):
-    receipt = sample.get("receipt")
+    receipt = sample.get("receipt") if isinstance(sample, dict) else None
     return sha256(_canonical(receipt).encode()).hexdigest()[:16]
 
 
 def _local_state(unit):
-    roles = [m["role"] for m in unit.get("mentions", [])]
+    if not isinstance(unit, dict):
+        unit = {}
+    mentions = unit.get("mentions")
+    if not isinstance(mentions, (list, tuple)):
+        mentions = []
+    safe_mentions = [m for m in mentions if isinstance(m, dict)]
+    roles = [m.get("role") for m in safe_mentions]
     explicit = [
-        m["entity_id"]
-        for m, role in zip(unit.get("mentions", []), roles)
+        m.get("entity_id")
+        for m, role in zip(safe_mentions, roles)
         if role in {"target", "comparison"}
     ]
-    targets = list(unit["targets"]) if "targets" in unit else _dedupe(explicit)
+    raw_targets = unit.get("targets")
+    targets = list(raw_targets) if isinstance(raw_targets, (list, tuple)) else _dedupe(explicit)
     return {
         "roles": roles,
         "clarify": bool(unit.get("ambiguous", False)),
@@ -269,12 +276,19 @@ def _mention_tuple(mention):
 
 
 def _unit_of_key(key):
+    """Best-effort unit index for an answer key; never raises on malformed keys."""
+
+    if not isinstance(key, str):
+        return None
     if key.startswith("role"):
-        return int(key[4:].split("_", 1)[0])
+        head = key[4:].split("_", 1)[0]
+        return int(head) if head.isdigit() else None
     if key.startswith("unit"):
-        return int(key[4:])
+        rest = key[4:]
+        return int(rest) if rest.isdigit() else None
     if key.startswith("ref"):
-        return int(key[3:])
+        rest = key[3:]
+        return int(rest) if rest.isdigit() else None
     return None
 
 
@@ -288,42 +302,120 @@ def decode_receipt(sample):
     are applied during replay because they need the ordered local plan.
     """
 
-    units = list(sample.get("units") or [])
-    receipt = sample.get("receipt")
     errors = []
 
     def err(reason, key=None, unit=None):
         errors.append({"reason": reason, "key": key, "unit": unit})
 
-    if not isinstance(receipt, dict):
-        err("missing_field", "receipt")
+    def fail():
         return {"valid": False, "errors": errors, "units": [], "decisions": []}
+
+    if not isinstance(sample, dict):
+        err("invalid_structure", "sample")
+        return fail()
+
+    raw_units = sample.get("units")
+    if raw_units is None:
+        err("missing_field", "units")
+        raw_units = []
+    elif not isinstance(raw_units, (list, tuple)):
+        err("invalid_structure", "units")
+        raw_units = []
+    units = list(raw_units)
+
+    # Fail-closed structural validation of every unit before touching the
+    # receipt.  Malformed units must never crash replay or be silently accepted.
+    for i, unit in enumerate(units):
+        if not isinstance(unit, dict):
+            err("invalid_structure", f"unit{i}", i)
+            continue
+        if "mentions" not in unit:
+            err("missing_field", f"unit{i}.mentions", i)
+        elif not isinstance(unit["mentions"], list):
+            err("invalid_structure", f"unit{i}.mentions", i)
+        else:
+            for j, mention in enumerate(unit["mentions"]):
+                if (
+                    not isinstance(mention, dict)
+                    or type(mention.get("start")) is not int
+                    or type(mention.get("end")) is not int
+                    or mention["start"] < 0
+                    or mention["end"] <= mention["start"]
+                    or not isinstance(mention.get("entity_id"), str)
+                    or not mention["entity_id"]
+                    or mention.get("role") not in ROLE_OPTIONS
+                ):
+                    err("invalid_structure", f"unit{i}.mentions[{j}]", i)
+                    break
+        if "ambiguous" in unit and type(unit["ambiguous"]) is not bool:
+            err("invalid_structure", f"unit{i}.ambiguous", i)
+        if "targets" in unit and (
+            not isinstance(unit["targets"], list)
+            or any(not isinstance(x, str) for x in unit["targets"])
+        ):
+            err("invalid_structure", f"unit{i}.targets", i)
+        if "candidates" in unit and (
+            not isinstance(unit["candidates"], list)
+            or any(not isinstance(x, str) for x in unit["candidates"])
+        ):
+            err("invalid_structure", f"unit{i}.candidates", i)
+        for field in ("has_reference", "reference_cue", "direct_evidence"):
+            if field in unit and type(unit[field]) is not bool:
+                err("invalid_structure", f"unit{i}.{field}", i)
+        if "query" in unit and not isinstance(unit["query"], str):
+            err("invalid_structure", f"unit{i}.query", i)
+        if "detected_mentions" in unit:
+            detected = unit["detected_mentions"]
+            if not isinstance(detected, list) or any(
+                not (
+                    (
+                        isinstance(item, dict)
+                        and {"start", "end", "entity_id"} <= set(item)
+                    )
+                    or (isinstance(item, (list, tuple)) and len(item) >= 3)
+                )
+                for item in detected
+            ):
+                err("invalid_structure", f"unit{i}.detected_mentions", i)
+
+    if "receipt" not in sample:
+        err("missing_field", "receipt")
+        return fail()
+    receipt = sample.get("receipt")
+    if not isinstance(receipt, dict):
+        err("invalid_structure", "receipt")
+        return fail()
 
     if "model" not in receipt:
         err("missing_field", "model")
     elif receipt.get("model") != MODEL:
         err("invalid_model", "model")
-    extra = set(receipt) - RECEIPT_KEYS
-    if extra:
-        err("invalid_structure", sorted(extra)[0])
+    extra_receipt = set(receipt) - RECEIPT_KEYS
+    if extra_receipt:
+        err("invalid_structure", sorted(extra_receipt, key=str)[0])
+    if "answers" not in receipt:
+        err("missing_field", "answers")
+        return fail()
     answers = receipt.get("answers")
     if not isinstance(answers, dict):
-        err("missing_field", "answers")
-        return {"valid": False, "errors": errors, "units": [], "decisions": []}
+        err("invalid_structure", "answers")
+        return fail()
 
     expected = {}
     for i, unit in enumerate(units):
-        for j in range(len(unit.get("mentions", []))):
+        mentions = unit.get("mentions") if isinstance(unit, dict) else None
+        mention_count = len(mentions) if isinstance(mentions, list) else 0
+        for j in range(mention_count):
             expected[f"role{i}_{j}"] = ("role", i, j)
         expected[f"unit{i}"] = ("clarify", i, None)
-        if _has_reference(unit, answers, i):
+        if isinstance(unit, dict) and _has_reference(unit, answers, i):
             expected[f"ref{i}"] = ("antecedent", i, None)
 
-    for key in sorted(set(expected) - set(answers)):
+    for key in sorted(set(expected) - set(answers), key=str):
         kind, i, _ = expected[key]
         err("missing_field", key, i)
-    for key in sorted(set(answers) - set(expected)):
-        err("invalid_structure", key, _unit_of_key(key) if key.startswith(("role", "unit", "ref")) else None)
+    for key in sorted(set(answers) - set(expected), key=str):
+        err("invalid_structure", key, _unit_of_key(key))
 
     parsed = []
     decisions = []
@@ -479,7 +571,12 @@ def _replay_decoded(sample, decoded, policy):
     are always rejected for the affected unit.
     """
 
-    units = sample.get("units") or []
+    if not isinstance(sample, dict):
+        sample = {}
+    raw_units = sample.get("units")
+    if not isinstance(raw_units, (list, tuple)):
+        raw_units = []
+    units = list(raw_units)
     n = len(units)
     local = [_local_state(unit) for unit in units]
     base_result = {
@@ -499,12 +596,24 @@ def _replay_decoded(sample, decoded, policy):
     }
     if not decoded["valid"]:
         reasons = [e["reason"] for e in decoded["errors"]]
+        root_reason = reasons[0] if reasons else "invalid_structure"
         base_result.update(
             status="fallback",
-            reason=reasons[0] if reasons else "invalid_structure",
+            reason=root_reason,
             reasons=reasons,
             error_details=decoded["errors"],
             whole_question_fallback=True,
+            unit_results=[
+                {
+                    "index": i,
+                    "status": "fallback",
+                    "reason": root_reason,
+                    "reasons": [root_reason],
+                    "failed_kinds": [],
+                    "whole_question_fallback": True,
+                }
+                for i in range(n)
+            ],
         )
         return base_result
 
@@ -1121,6 +1230,33 @@ def _summarize(samples, runs, policy, arm=None):
     accepted_count = sum(1 for r in runs if r["status"] in {"accepted", "clarify", "partial"})
     changed_records = sum(1 for r in runs if r["changed_targets"])
 
+    unit_status = Counter()
+    for run in runs:
+        for unit in run["unit_results"]:
+            if unit["status"] in {"accepted", "clarify"}:
+                unit_status["accepted_by_model"] += 1
+            elif unit["status"] == "fallback":
+                if unit["reason"] == "low_confidence":
+                    unit_status["low_confidence_fallback"] += 1
+                else:
+                    unit_status["hard_rejected"] += 1
+    decision_sources = {
+        "accepted_by_model": unit_status["accepted_by_model"],
+        "low_confidence_fallback": unit_status["low_confidence_fallback"],
+        "hard_rejected": unit_status["hard_rejected"],
+        "model_changed_choice": sum(
+            bool(row["changed_choice"]) for rows in all_rows for row in rows
+        ),
+        "local_override_units": sum(
+            sum(bool(x) for x in r["changed_units"]) for r in runs
+        ),
+        "denominator_units": sum(len(r["unit_results"]) for r in runs),
+        "note": (
+            "区分模型选择/本地解析差异、置信度回退与结构/语义硬拒绝；"
+            "local_override_units 为最终目标相对本地计划发生变化的子问数"
+        ),
+    }
+
     summary = {
         "schema": SCHEMA,
         "policy": policy.as_dict(),
@@ -1132,6 +1268,7 @@ def _summarize(samples, runs, policy, arm=None):
         "bins": bins,
         "by_kind": by_kind,
         "fallback_reasons": dict(sorted(fallback_reasons.items())),
+        "decision_sources": decision_sources,
         "statuses": dict(Counter(r["status"] for r in runs)),
         "accepted": accepted_count,
         "changed_targets": {
@@ -1159,12 +1296,23 @@ def evaluate(samples, policy=BASELINE_POLICY, *, arm=None):
     return _summarize(samples, runs, policy, arm=arm)
 
 
-def compare(samples, candidate):
+def compare(
+    samples,
+    candidate,
+    *,
+    evidence_class=None,
+    development_subset=False,
+    source_cohort_size=None,
+):
     """Replay the same receipts under baseline and candidate policies.
 
     `decode_receipt` is called exactly once per sample; both policies consume
     that same decoded object.  This is the structural receipt-reuse guarantee
     (no additional model or network call exists in this module).
+
+    Optional metadata lets callers mark a post-hoc error subset (for example
+    the 74/96 A-failure development subset) as non-extrapolatable.  It never
+    changes replay results or thresholds.
     """
 
     samples = list(samples)
@@ -1236,7 +1384,7 @@ def compare(samples, candidate):
         "baseline_complete": baseline["outcomes"].get("complete") is True,
         "candidate_complete": cand["outcomes"].get("complete") is True,
     }
-    return {
+    out = {
         "schema": SCHEMA,
         "denominator": len(samples),
         "baseline": baseline,
@@ -1250,6 +1398,13 @@ def compare(samples, candidate):
             "shared_between_policies": True,
         },
     }
+    if evidence_class is not None:
+        out["evidence_class"] = evidence_class
+    if development_subset:
+        out["development_subset"] = True
+    if source_cohort_size is not None:
+        out["source_cohort_size"] = int(source_cohort_size)
+    return out
 
 
 def switch_decision(comparison, *, holdout_validated=False):
@@ -1266,6 +1421,12 @@ def switch_decision(comparison, *, holdout_validated=False):
     blocked = []
     if not holdout_validated:
         blocked.append("no_independent_holdout")
+    development_subset = bool(
+        comparison.get("development_subset") is True
+        or comparison.get("evidence_class") == "development_post_hoc"
+    )
+    if development_subset:
+        blocked.append("development_post_hoc_subset")
     base = comparison.get("baseline", {})
     cand = comparison.get("candidate", {})
     b_out = base.get("outcomes") or {}
@@ -1299,10 +1460,15 @@ def switch_decision(comparison, *, holdout_validated=False):
             blocked.append("wrong_citation_increased")
     return {
         "recommend_switch": not blocked,
+        "blocked": bool(blocked),
         "blocked_by": blocked,
         "default_policy": BASELINE_NAME,
         "default_changed": False,
         "holdout_validated": bool(holdout_validated),
+        "evidence_class": comparison.get("evidence_class"),
+        "development_subset": development_subset,
+        "source_cohort_size": comparison.get("source_cohort_size"),
+        "extrapolation_allowed": bool(not blocked and not development_subset),
     }
 
 
@@ -1324,6 +1490,12 @@ def main(argv=None):
     parser.add_argument("--whole-question", action="store_true",
                         help="candidate uses whole-question instead of per-unit fallback")
     parser.add_argument("--holdout-validated", action="store_true")
+    parser.add_argument(
+        "--development-subset",
+        action="store_true",
+        help="mark this cohort as a post-hoc error/development subset (not holdout)",
+    )
+    parser.add_argument("--source-cohort-size", type=int, default=None)
     parser.add_argument("--compact", action="store_true")
     args = parser.parse_args(argv)
 
@@ -1334,7 +1506,13 @@ def main(argv=None):
         antecedent=args.antecedent,
         per_unit_fallback=not args.whole_question,
     )
-    comparison = compare(samples, candidate)
+    comparison = compare(
+        samples,
+        candidate,
+        evidence_class="development_post_hoc" if args.development_subset else None,
+        development_subset=args.development_subset,
+        source_cohort_size=args.source_cohort_size,
+    )
     decision = switch_decision(comparison, holdout_validated=args.holdout_validated)
     payload = {"comparison": comparison, "decision": decision}
     print(json.dumps(payload, ensure_ascii=False, indent=None if args.compact else 2))

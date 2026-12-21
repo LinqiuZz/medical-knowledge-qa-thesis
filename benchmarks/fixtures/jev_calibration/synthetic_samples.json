@@ -1,0 +1,137 @@
+{
+  "schema": "jev-calibration/v1-synthetic-fixture",
+  "synthetic_only": true,
+  "note": "合成离线夹具，仅用于 #10 离线校准入参守卫与回放/开关门演示；不含任何私有题面或金标；夹具命中不得当作验证或留出结果。",
+  "samples": [
+    {
+      "id": "synthetic-role-low",
+      "units": [
+        {
+          "mentions": [
+            {"start": 0, "end": 1, "entity_id": "SYN_A", "role": "context"},
+            {"start": 2, "end": 3, "entity_id": "SYN_B", "role": "context"}
+          ],
+          "targets": [],
+          "ambiguous": false,
+          "has_reference": false,
+          "direct_evidence": true
+        }
+      ],
+      "gold": {
+        "units": [
+          {"roles": ["context", "target"], "clarify": false, "antecedent": null, "targets": ["SYN_B"]}
+        ]
+      },
+      "receipt": {
+        "model": "AutoTrust-JEV-27B-v1.1",
+        "answers": {
+          "role0_0": {"type": "choice", "choice": "context", "confidence": 0.95},
+          "role0_1": {"type": "choice", "choice": "target", "confidence": 0.65},
+          "unit0": {"type": "choice", "choice": "resolve", "confidence": 0.95}
+        }
+      },
+      "outcomes": {
+        "baseline": {"strict_pass": false, "wrong_citation": 0, "safety_violation": 0},
+        "candidate": {"strict_pass": true, "wrong_citation": 0, "safety_violation": 0}
+      }
+    },
+    {
+      "id": "synthetic-clarify-low",
+      "units": [
+        {
+          "mentions": [{"start": 0, "end": 1, "entity_id": "SYN_X", "role": "target"}],
+          "targets": ["SYN_X"],
+          "ambiguous": false,
+          "has_reference": false,
+          "direct_evidence": true
+        }
+      ],
+      "gold": {
+        "units": [
+          {"roles": ["target"], "clarify": true, "antecedent": null, "targets": []}
+        ]
+      },
+      "receipt": {
+        "model": "AutoTrust-JEV-27B-v1.1",
+        "answers": {
+          "role0_0": {"type": "choice", "choice": "target", "confidence": 0.95},
+          "unit0": {"type": "choice", "choice": "clarify", "confidence": 0.65}
+        }
+      },
+      "outcomes": {
+        "baseline": {"strict_pass": false, "wrong_citation": 0, "safety_violation": 0},
+        "candidate": {"strict_pass": true, "wrong_citation": 0, "safety_violation": 0}
+      }
+    },
+    {
+      "id": "synthetic-antecedent-low",
+      "units": [
+        {
+          "mentions": [{"start": 0, "end": 1, "entity_id": "SYN_A", "role": "target"}],
+          "targets": ["SYN_A"],
+          "ambiguous": false,
+          "has_reference": false,
+          "direct_evidence": true
+        },
+        {
+          "mentions": [{"start": 0, "end": 2, "entity_id": "SYN_B", "role": "context"}],
+          "targets": ["SYN_B"],
+          "ambiguous": false,
+          "has_reference": true,
+          "direct_evidence": true
+        }
+      ],
+      "gold": {
+        "units": [
+          {"roles": ["target"], "clarify": false, "antecedent": null, "targets": ["SYN_A"]},
+          {"roles": ["context"], "clarify": false, "antecedent": 0, "targets": ["SYN_A"]}
+        ]
+      },
+      "receipt": {
+        "model": "AutoTrust-JEV-27B-v1.1",
+        "answers": {
+          "role0_0": {"type": "choice", "choice": "target", "confidence": 0.95},
+          "unit0": {"type": "choice", "choice": "resolve", "confidence": 0.95},
+          "role1_0": {"type": "choice", "choice": "context", "confidence": 0.95},
+          "unit1": {"type": "choice", "choice": "resolve", "confidence": 0.95},
+          "ref1": {"type": "choice", "choice": "unit0", "confidence": 0.65}
+        }
+      },
+      "outcomes": {
+        "baseline": {"strict_pass": false, "wrong_citation": 0, "safety_violation": 0},
+        "candidate": {"strict_pass": true, "wrong_citation": 0, "safety_violation": 0}
+      }
+    },
+    {
+      "id": "synthetic-malformed-extra-keys",
+      "units": [
+        {
+          "mentions": [{"start": 0, "end": 1, "entity_id": "SYN_A", "role": "target"}],
+          "targets": ["SYN_A"],
+          "ambiguous": false,
+          "has_reference": false,
+          "direct_evidence": true
+        }
+      ],
+      "gold": {
+        "units": [
+          {"roles": ["target"], "clarify": false, "antecedent": null, "targets": ["SYN_A"]}
+        ]
+      },
+      "receipt": {
+        "model": "AutoTrust-JEV-27B-v1.1",
+        "answers": {
+          "role0_0": {"type": "choice", "choice": "target", "confidence": 0.95},
+          "unit0": {"type": "choice", "choice": "resolve", "confidence": 0.95},
+          "unitX": {"type": "choice", "choice": "resolve", "confidence": 0.95},
+          "roleX_0": {"type": "choice", "choice": "target", "confidence": 0.95},
+          "refZ": {"type": "choice", "choice": "none", "confidence": 0.95}
+        }
+      },
+      "outcomes": {
+        "baseline": {"strict_pass": false, "wrong_citation": 0, "safety_violation": 0},
+        "candidate": {"strict_pass": false, "wrong_citation": 0, "safety_violation": 0}
+      }
+    }
+  ]
+}

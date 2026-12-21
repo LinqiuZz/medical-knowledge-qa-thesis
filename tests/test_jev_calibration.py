@@ -6,6 +6,7 @@ All fixtures are synthetic and contain no sealed questions or gold data.
 from __future__ import annotations
 
 import ast
+import json
 import math
 import socket
 from copy import deepcopy
@@ -835,3 +836,319 @@ def test_replay_matches_production_ambiguous_resolve_guard():
     )
     assert production_ok is False and production_reason == "protected"
     assert replay_ok is False and run["reason"] == "protected"
+
+@pytest.mark.parametrize(
+    "key",
+    ["unitX", "roleX_0", "refZ", "unit0_extra", "role_0_x", "ref_1", "weird key"],
+)
+def test_malformed_extra_answer_keys_fail_closed(key):
+    sample = clean_single()
+    sample["receipt"]["answers"][key] = ch("target")
+    run = cal.replay(sample, lenient())
+    assert run["status"] == "fallback"
+    assert run["reason"] == "invalid_structure"
+    assert "invalid_structure" in run["reasons"]
+    assert run["stages"]["proposal"]["available"] is False
+
+
+@pytest.mark.parametrize(
+    "mutate, reason",
+    [
+        (lambda s: None, "invalid_structure"),
+        (lambda s: "not-a-sample", "invalid_structure"),
+        (lambda s: {**s, "units": "not-a-list"}, "invalid_structure"),
+        (lambda s: {**s, "units": {"0": s["units"][0]}}, "invalid_structure"),
+        (lambda s: {**s, "units": [None]}, "invalid_structure"),
+        (lambda s: {**s, "units": [{"mentions": "x"}]}, "invalid_structure"),
+        (
+            lambda s: {
+                **s,
+                "units": [{"mentions": [{"start": 0, "end": 1, "entity_id": "A"}]}],
+            },
+            "invalid_structure",
+        ),
+        (
+            lambda s: {
+                **s,
+                "units": [
+                    {
+                        "mentions": [
+                            {
+                                "start": 0,
+                                "end": 1,
+                                "entity_id": "A",
+                                "role": "weird",
+                            }
+                        ]
+                    }
+                ],
+            },
+            "invalid_structure",
+        ),
+        (
+            lambda s: {**s, "units": [{**s["units"][0], "targets": "A"}]},
+            "invalid_structure",
+        ),
+        (
+            lambda s: {**s, "units": [{**s["units"][0], "candidates": "x"}]},
+            "invalid_structure",
+        ),
+        (
+            lambda s: {**s, "units": [{**s["units"][0], "direct_evidence": "yes"}]},
+            "invalid_structure",
+        ),
+        (
+            lambda s: {**s, "units": [{**s["units"][0], "detected_mentions": "x"}]},
+            "invalid_structure",
+        ),
+        (lambda s: {**s, "receipt": None}, "invalid_structure"),
+        (lambda s: {**s, "receipt": "x"}, "invalid_structure"),
+        (lambda s: {**s, "receipt": {**s["receipt"], "answers": []}}, "invalid_structure"),
+        (lambda s: {**s, "receipt": {**s["receipt"], "extra": 1}}, "invalid_structure"),
+        (
+            lambda s: {
+                **s,
+                "receipt": {
+                    **s["receipt"],
+                    "answers": {**s["receipt"]["answers"], "unit0": "resolve"},
+                },
+            },
+            "invalid_structure",
+        ),
+        (
+            lambda s: {
+                **s,
+                "receipt": {
+                    **s["receipt"],
+                    "answers": {
+                        **s["receipt"]["answers"],
+                        "unit0": {**s["receipt"]["answers"]["unit0"], "type": "text"},
+                    },
+                },
+            },
+            "invalid_structure",
+        ),
+        (
+            lambda s: {
+                **s,
+                "receipt": {
+                    **s["receipt"],
+                    "answers": {
+                        **s["receipt"]["answers"],
+                        "unit0": {
+                            **s["receipt"]["answers"]["unit0"],
+                            "extra": True,
+                        },
+                    },
+                },
+            },
+            "invalid_structure",
+        ),
+        (lambda s: {k: v for k, v in s.items() if k != "units"}, "missing_field"),
+        (lambda s: {**s, "units": [{}]}, "missing_field"),
+        (lambda s: {k: v for k, v in s.items() if k != "receipt"}, "missing_field"),
+        (
+            lambda s: {
+                **s,
+                "receipt": {
+                    "answers": s["receipt"]["answers"],
+                },
+            },
+            "missing_field",
+        ),
+    ],
+)
+def test_malformed_sample_structures_fail_closed(mutate, reason):
+    sample = mutate(deepcopy(clean_single()))
+    run = cal.replay(sample, lenient())
+    assert run["status"] == "fallback"
+    assert run["reason"] == reason
+    assert reason in run["reasons"]
+
+
+@pytest.mark.parametrize(
+    "mutate, reason",
+    [
+        (
+            lambda s: s["receipt"]["answers"]["role0_0"].__setitem__("choice", "bogus"),
+            "unknown_option",
+        ),
+        (
+            lambda s: s["receipt"]["answers"]["unit0"].__setitem__("choice", "maybe"),
+            "unknown_option",
+        ),
+        (
+            lambda s: s["receipt"]["answers"]["role0_0"].__setitem__("confidence", math.nan),
+            "nonfinite_score",
+        ),
+        (
+            lambda s: s["receipt"]["answers"]["role0_0"].__setitem__("confidence", -math.inf),
+            "nonfinite_score",
+        ),
+        (
+            lambda s: s["receipt"]["answers"]["role0_0"].__setitem__("confidence", "0.9"),
+            "invalid_confidence",
+        ),
+        (
+            lambda s: s["receipt"]["answers"]["unit0"].__setitem__("confidence", None),
+            "invalid_confidence",
+        ),
+        (
+            lambda s: s["receipt"]["answers"]["unit0"].__setitem__("confidence", True),
+            "invalid_confidence",
+        ),
+        (
+            lambda s: s["receipt"]["answers"]["role0_0"].pop("choice"),
+            "missing_field",
+        ),
+        (
+            lambda s: s["receipt"]["answers"]["role0_0"].pop("type"),
+            "missing_field",
+        ),
+    ],
+)
+def test_unknown_option_nonfinite_and_missing_answer_fields_fail_closed(mutate, reason):
+    sample = clean_single()
+    mutate(sample)
+    run = cal.replay(sample, lenient())
+    assert run["status"] == "fallback"
+    assert run["reason"] == reason
+    assert reason in run["reasons"]
+
+
+def test_malformed_reference_answer_option_fails_closed():
+    sample = antecedent_sample()
+    sample["receipt"]["answers"]["ref1"] = ch("unitZ")
+    run = cal.replay(sample, lenient())
+    assert run["status"] == "fallback"
+    assert run["reason"] == "unknown_option"
+
+    sample = antecedent_sample()
+    sample["receipt"]["answers"]["ref1"] = ch("unit0", math.nan)
+    run = cal.replay(sample, lenient())
+    assert run["status"] == "fallback"
+    assert run["reason"] == "nonfinite_score"
+
+
+def test_decision_sources_distinguish_model_fallback_and_hard_reject():
+    report = cal.evaluate([clean_single()], cal.BASELINE_POLICY)
+    sources = report["decision_sources"]
+    assert sources["accepted_by_model"] == 1
+    assert sources["low_confidence_fallback"] == 0
+    assert sources["hard_rejected"] == 0
+    assert sources["denominator_units"] == 1
+
+    report = cal.evaluate([role_sample()], cal.BASELINE_POLICY)
+    sources = report["decision_sources"]
+    assert sources["low_confidence_fallback"] == 1
+    assert sources["hard_rejected"] == 0
+    assert sources["model_changed_choice"] == 1
+
+    bad = clean_single()
+    bad["receipt"]["answers"]["unitX"] = ch("resolve")
+    report = cal.evaluate([bad], cal.BASELINE_POLICY)
+    sources = report["decision_sources"]
+    assert sources["hard_rejected"] == 1
+    assert sources["accepted_by_model"] == 0
+    assert sources["low_confidence_fallback"] == 0
+
+
+def test_switch_gate_blocks_development_subset_even_with_holdout():
+    candidate = cal.candidate_policy(role=0.60, clarify=0.60, antecedent=0.60)
+    comparison = cal.compare(
+        _outcomes(samples()),
+        candidate,
+        evidence_class="development_post_hoc",
+        development_subset=True,
+        source_cohort_size=96,
+    )
+    assert comparison["development_subset"] is True
+    assert comparison["source_cohort_size"] == 96
+    decision = cal.switch_decision(comparison, holdout_validated=True)
+    assert decision["recommend_switch"] is False
+    assert decision["blocked"] is True
+    assert "development_post_hoc_subset" in decision["blocked_by"]
+    assert "no_independent_holdout" not in decision["blocked_by"]
+    assert decision["default_policy"] == "baseline-0.80"
+    assert decision["default_changed"] is False
+    assert decision["extrapolation_allowed"] is False
+    assert decision["development_subset"] is True
+    assert decision["source_cohort_size"] == 96
+
+
+def test_switch_gate_blocks_when_results_incomplete_or_no_holdout():
+    candidate = cal.candidate_policy(role=0.60, clarify=0.60, antecedent=0.60)
+    comparison = cal.compare(samples(), candidate)
+    decision = cal.switch_decision(comparison)
+    assert decision["recommend_switch"] is False
+    assert decision["blocked"] is True
+    assert "no_independent_holdout" in decision["blocked_by"]
+    assert "outcomes_missing" in decision["blocked_by"]
+    assert "outcomes_incomplete" in decision["blocked_by"]
+    assert decision["default_policy"] == "baseline-0.80"
+    assert decision["default_changed"] is False
+    assert decision["extrapolation_allowed"] is False
+
+    partial = _outcomes(samples())
+    partial[0].pop("outcomes")
+    decision = cal.switch_decision(
+        cal.compare(partial, candidate), holdout_validated=True
+    )
+    assert decision["recommend_switch"] is False
+    assert decision["blocked"] is True
+    assert "outcomes_incomplete" in decision["blocked_by"]
+    assert decision["default_changed"] is False
+
+
+def test_synthetic_fixture_fails_closed_and_never_claims_validation(capsys):
+    fixture = (
+        Path(__file__).resolve().parents[1]
+        / "benchmarks"
+        / "fixtures"
+        / "jev_calibration"
+        / "synthetic_samples.json"
+    )
+    data = json.loads(fixture.read_text("utf-8"))
+    assert data["synthetic_only"] is True
+    samples_list = data["samples"]
+    assert len(samples_list) == 4
+    bad = cal.replay(samples_list[-1], cal.BASELINE_POLICY)
+    assert bad["status"] == "fallback"
+    assert bad["reason"] == "invalid_structure"
+
+    candidate = cal.candidate_policy(role=0.60, clarify=0.60, antecedent=0.60)
+    comparison = cal.compare(
+        samples_list,
+        candidate,
+        evidence_class="development_post_hoc",
+        development_subset=True,
+        source_cohort_size=96,
+    )
+    assert comparison["receipt_reuse"]["shared_between_policies"] is True
+    assert comparison["receipt_reuse"]["network_calls"] == 0
+    assert set(comparison["baseline"]["stages"]) == {"proposal", "validated", "actual"}
+    decision = cal.switch_decision(comparison, holdout_validated=True)
+    assert decision["recommend_switch"] is False
+    assert decision["blocked"] is True
+    assert "development_post_hoc_subset" in decision["blocked_by"]
+    assert decision["default_changed"] is False
+
+    cal.main(
+        [
+            str(fixture),
+            "--development-subset",
+            "--source-cohort-size",
+            "96",
+            "--compact",
+        ]
+    )
+    captured = json.loads(capsys.readouterr().out)
+    cli_decision = captured["decision"]
+    assert cli_decision["recommend_switch"] is False
+    assert cli_decision["blocked"] is True
+    assert cli_decision["default_policy"] == "baseline-0.80"
+    assert cli_decision["default_changed"] is False
+    assert "no_independent_holdout" in cli_decision["blocked_by"]
+    assert "development_post_hoc_subset" in cli_decision["blocked_by"]
+    assert cli_decision["source_cohort_size"] == 96
+    assert cli_decision["extrapolation_allowed"] is False
