@@ -37,6 +37,8 @@ quantity_conflict    HARD: the requested count differs from the explicit
                      enumeration (数字矛盾).
 value_conflict       HARD: an explicit requested value/number contradicts
                      the sentence.
+value_insufficient   HARD: a requested numeric value cannot be bound safely
+                     to the matching clause (issue #47 fail-closed policy).
 qualifier_conflict   HARD: requested modifier/qualifier is not bound in
                      the same clause as the predicate.
 cross_sentence       HARD: matching pieces only occur across a sentence or
