@@ -765,8 +765,16 @@ class Ledger:
             )
             self._cache[admission.key] = copy.deepcopy(body)
 
-    def attempt_failed(self, admission: Admission, exc: BaseException) -> Failure:
-        """Record a failed attempt, classify it and apply stop/cooldown policy."""
+    def attempt_failed(
+        self, admission: Admission, exc: BaseException, *, halt: bool = True
+    ) -> Failure:
+        """Record a failed attempt, classify it and apply stop/cooldown policy.
+
+        ``halt=False`` keeps the failure fully accounted (counts and the
+        sanitized event) while leaving the request's stop/cooldown state
+        untouched.  Optional shadow (side-channel) calls use it so their
+        failure can never interrupt the main answer.
+        """
         failure = classify_exception(exc)
         with self._lock:
             counts_logical = not admission.recorded
@@ -784,6 +792,8 @@ class Ledger:
                 status=failure.status,
                 counts_logical=counts_logical,
             )
+            if not halt:
+                return failure
             if failure.action == "stop":
                 self._halted_by = failure.reason
                 self._halt_until = None

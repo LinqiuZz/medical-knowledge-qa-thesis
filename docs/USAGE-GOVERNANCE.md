@@ -18,6 +18,7 @@
 - 实际发送前先原子预占身份、分类和服务三层窗口及并发槽位；未发送即取消/超时/拒绝时释放槽位并退回窗口计数。
 - 正常完成、异常、客户端断开（`GeneratorExit`）、取消、超时和无回执均通过 `finally` 释放槽位并写入一条脱敏回执。
 - 已开始发送的尝试按实际次数计数；`compare` 各模式和复合问答各子问的每次真实传输均单独计数，重复的相同缓存键不重复占用。
+- Shadow（语义规划/证据影子）调用同样按 `shadow` 分类计数并受服务总上限约束，但其失败只记录在 `shadow` 分类、脱敏日志与请求账本计数中，不会触发主请求账本的停止/冷却状态，主回答及后续流式生成继续。
 - `counts.unknown_cost` 单列“已发送但费用未知”的尝试，并拆分 `no_receipt`（如读超时、断连、无 `[DONE]`）与 `unreported_usage`（成功但提供方未返回用量）。不再回执的调用不会计入成功。
 - `GET /api/admin/models/usage` 除原网关报告外返回 `governance` 报告；`usage_governance.reconcile_usage(gateway_report, ledger_snapshot, governance_report)` 可核对网关、预算账本与治理脱敏日志三处 attempts/success/failure 计数。报告只含随机盐后的身份摘要、分类、结果和错误类型名，不含账号、IP、问题、正文、提示词、凭据或异常消息。
   同一账本混合类别时用 `category=("cloud", "shadow")`（或列表）按所选类别汇总核对，单类别调用保持原来的参数与返回形状；返回结果另外列出 `categories` 与逐类别治理计数 `by_category`，空类别或未知类别抛出 `ValueError`。
@@ -27,7 +28,7 @@
 - 状态只保存在当前 Python 进程内存中，默认 `scope=process`、`boundary=in-memory per process; not shared across workers; restart resets windows and slots`。多 worker 部署时各进程独立计数，服务总上限不是集群级硬上限；如无法切到单 worker 或共享后端，应使用更紧的 `HEARTQA_USAGE_PROFILE=conservative` 并按 worker 数人工下调各 `*_PER_WINDOW`/`*_CONCURRENCY`。
 - 进程重启会清空窗口和所有活动槽位；重启前已发送但未收到回执的调用不会跨进程补记，仍由提供方账单核对。
 - 默认配置缺省为 `balanced`；`HEARTQA_USAGE_PROFILE=conservative` 与 `balanced` 使用相同的时间窗长度（仍由 `HEARTQA_USAGE_WINDOW_SECONDS` 控制，默认 60 秒），但等待时限降为 250 毫秒（默认 1000）、单请求尝试上限降为 8（默认 24），并下调各身份/分类/服务总窗口与并发上限（如 `cloud` 60 次/2 并发、服务总量 120 次/4 并发；`balanced` 分别为 600 次/8 并发和 1200 次/16 并发）。非法数值、越界、未知 profile 或未知开关会抛出 `ValueError` 失败关闭，不会静默放宽限制。
-- 临时回退可显式设置 `HEARTQA_USAGE_GOVERNANCE=off`，恢复原有网关访客窗口与请求账本路径；该开关只用于应急回退，不改变数据或数据库结构。
+- 临时回退可显式设置 `HEARTQA_USAGE_GOVERNANCE=off`，恢复原有网关访客窗口与请求账本路径；治理报告保持 `enforcing=false` 且计数、日志为空，该开关只用于应急回退，不改变数据或数据库结构。
 
 ## 与 PR #31 的关系
 

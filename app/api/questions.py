@@ -79,6 +79,9 @@ def _choose_topic(q, choices):
 def _prepare(q, actor):
     terminal = screened_result(q)
     if terminal is not None:
+        # Mirrors dialogue.resolve(): a screened request starts a fresh turn.
+        if q.reply_to is not None or q.context_entity is not None:
+            q = q.model_copy(update={"reply_to": None, "context_entity": None})
         return q, None, terminal
     for aid in q.attachments:
         attachments.check_owner(aid, actor.name if actor else None)
@@ -155,6 +158,8 @@ def qa(q: Question, request: Request, actor: auth.OptionalActor):
     """默认 auto + jev。设置 decision=local、semantic=false、generator=extract 使用本地问答。"""
     q, choices, terminal = _prepare(q, actor)
     if terminal is not None:
+        if turn := personal.save(actor, q, {q.mode: terminal}, q.mode):
+            terminal["conversation"] = turn
         return terminal
     trace_metadata = _trace_metadata(request)
     for event in _events(q, request.app.state.graph, actor, choices, trace_metadata):
@@ -171,6 +176,10 @@ def stream(q: Question, request: Request, actor: auth.OptionalActor):
 
     def encode(event):
         return "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
+
+    if terminal is not None:
+        if turn := personal.save(actor, q, {q.mode: terminal}, q.mode):
+            terminal["conversation"] = turn
 
     def send():
         if terminal is not None:
@@ -214,7 +223,12 @@ def compare(
     q, choices, terminal = _prepare(q, actor)
     if terminal is not None:
         modes = ("rag", "sag", "hybrid") if expanded else ("rag", "sag")
-        return {"revisions": [], **{mode: terminal for mode in modes}}
+        result = {"revisions": [], **{mode: terminal for mode in modes}}
+        if turn := personal.save(
+            actor, q, {mode: terminal for mode in modes}, "compare3" if expanded else "compare"
+        ):
+            result["conversation"] = turn
+        return result
     if choices:
         gap = _choose_topic(q, choices)
         return {

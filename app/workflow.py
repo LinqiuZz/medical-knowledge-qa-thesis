@@ -743,6 +743,13 @@ def screened_result(q):
     guard = boundary(q.question)
     if not guard:
         return None
+    if guard[0] == "insufficient":
+        # A pricing/property boundary inside a compound question must stay a
+        # subquestion gap so the other clause can still be answered (partial).
+        from .compound import split_question
+
+        if len(split_question(q.question, {})) > 1:
+            return None
     result = qa._gap(*guard)
     trace = result["trace"]
     trace.update(requested=q.mode, workflow="langgraph", elapsed_ms=0,

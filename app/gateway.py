@@ -144,7 +144,7 @@ class Gateway:
             }
 
     @contextmanager
-    def attempt(self, provider, *, retry=False, before_send=None):
+    def attempt(self, provider, *, retry=False, before_send=None, category=None):
         counts = self.stats[provider]
         if not self.slots.acquire(timeout=1):
             with self.lock:
@@ -168,7 +168,7 @@ class Gateway:
                             "访客模型额度暂时用完，请稍后重试或登录。",
                             headers={"Retry-After": str(delay)},
                         )
-            category = usage_governance.current_category("cloud")
+            category = category or usage_governance.current_category("cloud")
             try:
                 lease = governor.admit(category)
                 # Admission may wait. An expired reservation must still be
@@ -261,6 +261,7 @@ def post(provider, url, *, client=None, timeout=None, **options):
     options["timeout"] = _options(provider, timeout)
     ledger = model_budget.current()
     if ledger is not None:
+        category = usage_governance.current_category("cloud")
         payload = options.get("json")
         key = ledger.http_request_key(provider=provider, url=url, payload=payload)
         model = payload.get("model") if isinstance(payload, dict) else None
@@ -280,7 +281,10 @@ def post(provider, url, *, client=None, timeout=None, **options):
             recorded = False
             try:
                 with transport.attempt(
-                    provider, retry=_index_retry.get(), before_send=before_send
+                    provider,
+                    retry=_index_retry.get(),
+                    before_send=before_send,
+                    category=category,
                 ) as usage:
                     ledger.attempt_started(admission)
                     started = True
@@ -297,7 +301,9 @@ def post(provider, url, *, client=None, timeout=None, **options):
                 if not started:
                     ledger.abandon(admission, reason=_abandon_reason(exc))
                 elif not recorded:
-                    ledger.attempt_failed(admission, exc)
+                    ledger.attempt_failed(
+                        admission, exc, halt=category != "shadow"
+                    )
                 raise
     with transport.attempt(provider, retry=_index_retry.get()) as usage:
         response = (client or httpx).post(url, **options)
@@ -342,6 +348,7 @@ def stream(provider, url, decode, **options):
 
 def _stream_with_ledger(ledger, provider, url, decode, options):
     """Ledger-aware streaming with the same pre-content retry boundary."""
+    category = usage_governance.current_category("cloud")
     payload = options.get("json")
     model = payload.get("model") if isinstance(payload, dict) else None
     key = ledger.http_request_key(
@@ -367,7 +374,10 @@ def _stream_with_ledger(ledger, provider, url, decode, options):
 
             try:
                 with transport.attempt(
-                    provider, retry=attempt > 0, before_send=before_send
+                    provider,
+                    retry=attempt > 0,
+                    before_send=before_send,
+                    category=category,
                 ) as usage:
                     ledger.attempt_started(admission)
                     begun = True
@@ -390,7 +400,9 @@ def _stream_with_ledger(ledger, provider, url, decode, options):
                 if not begun:
                     ledger.abandon(admission, reason=_abandon_reason(exc))
                 else:
-                    ledger.attempt_failed(admission, exc)
+                    ledger.attempt_failed(
+                        admission, exc, halt=category != "shadow"
+                    )
                 if (
                     emitted
                     or attempt >= POLICIES[provider].retries
@@ -406,5 +418,7 @@ def _stream_with_ledger(ledger, provider, url, decode, options):
                 if not begun:
                     ledger.abandon(admission, reason=_abandon_reason(exc))
                 elif not recorded:
-                    ledger.attempt_failed(admission, exc)
+                    ledger.attempt_failed(
+                        admission, exc, halt=category != "shadow"
+                    )
                 raise
