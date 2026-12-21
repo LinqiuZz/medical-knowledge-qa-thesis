@@ -69,8 +69,12 @@
    现在 `check` 在结构失败时返回 `ok=False` 与 `contract_failures`，并带
    `contract_ok`、`contract_version`、`contract_failed_fields`。
 
-评分策略未改：DSH 的 gold 来源、状态目标、检索路径/生成器、复核决定、
-`/api/evidence` 回读与 reviewer 检查仍在 `check` 原处执行；本契约只决定结构可信。
+对**结构合法**的响应，DSH 的 gold 来源、状态目标、检索路径/生成器、复核决定、
+`/api/evidence` 回读与 reviewer 检查仍在 `check` 原处执行（评分步骤未改）。
+但结构违规从「可能仍通过 / 抛异常」变为**前置硬门禁**（`ok=False` 且
+`summary_ok=False`），因此整体评分口径较 `80c3faf` 已收严，不能把旧成绩直接与
+新口径混算。新口径以 `aggregate-extractive-response 1.0` 为版本；本地离线对照
+与限制见「评分口径收严的复测证据（§9.1/§9.2）」。
 
 ## 接入点
 
@@ -96,35 +100,47 @@
 保留 `contract_ok=True`，并用 `scoring_errors`、`scoring_failed_fields` 给出字段，
 不再在评分里抛 `KeyError`。
 
-### 留给 #25 集成：候选分支 `benchmarks/r3_acceptance.py`
+### 已接入：本 PR 的最小离线配对复测入口 `benchmarks/aggregate_contract_retest.py`
 
-候选 a113218 的 `candidate_phase`（约 343 行）把 `plain` / `stream`（SSE 最后
-`result`）/ `workflow` 的响应收进 `phases`，`validate_paired`（约 561 行）目前只比
-较状态、formal view、节点计数等，没有结构校验。在该逐 case 循环里加以下检查即可
-复用（不改已有评分 check，也不要替换 `formal_view` 比较）：
+PR #48 的树不包含 #25 的完整 R3 验收器 `benchmarks/r3_acceptance.py`。为了让本 PR
+自己也能离线验证「同一批真实响应在旧/新评分下成对比较，并统一调用
+`validate_aggregate`」，新增最小入口 `benchmarks/aggregate_contract_retest.py`：
 
-```python
-from benchmarks.aggregate_contract import validate as validate_aggregate
+- 对 `benchmarks/dsh_cases.json` 的 11 道冻结题与 #2 的 HM1 共 12 条真实
+  `/api/qa` 响应（FastAPI TestClient、full 种子、隔离临时 SQLite；无 Neo4j、
+  无真实模型）逐条调用 `validate_aggregate(body)`；再分别用旧
+  `80c3faf:benchmarks/dsh.py` 的 `check`（归档为
+  `benchmarks/results/aggregate-contract-20261220/legacy_dsh_80c3faf.py`，
+  SHA-256 固定）与当前 `benchmarks/dsh.py::check` 对**同一份响应的深拷贝**
+  评分，形成 paired baseline/candidate 行。
+- 对 31 条 deep-copy 变异（空行、复合正文、顶层 claims/citations、失败行）同样
+  成对评分并记录 `contract_failed_fields` / `scoring_failed_fields`。
+- 任一原始真实响应不满足契约、原始响应 ok 数发生回归、任一变异被 candidate
+  接受或抛异常、或 `reviewer=dsh` 注入 accept 的正例对照不通过时，入口以非零
+  退出（`verification.result != "PASS"`）。
+- 测试：`tests/test_aggregate_contract_retest.py`（旧评分器 blob 哈希、离线环境
+  隔离与恢复、43 样本 paired 计数、字段定位、`reviewer=dsh` 对照）。
 
-# validate_paired(...) 的 for case in fixture["cases"] 循环内
-for path in ("plain", "stream"):
-    for label, phase in (("baseline", baseline), ("candidate_off", off), ("candidate_on", on)):
-        report = validate_aggregate(phase[path][cid])
-        add_check(
-            checks,
-            f"{path}:{cid}:{label}:aggregate_contract",
-            report["ok"],
-            report["failures"],
-        )
-for label, phase in (("candidate_off", off), ("candidate_on", on)):
-    report = validate_aggregate(phase["workflow"][cid])
-    add_check(checks, f"{cid}:workflow:{label}:aggregate_contract", report["ok"], report["failures"])
-```
+命令与完整结果归档在 `benchmarks/results/aggregate-contract-20261220/`（见下节）。
 
-`r3_acceptance` 的 `formal_view` / 状态期望 / 影子开关 / 节点计数 / 预算策略均保留。
-SSE 必须使用最终 `result` 对象；`plain` 与 `stream` 都调用同一个 `validate`。
-额外检查会让 5 个既有 fixture case × 路径 × 阶段的 `checks` 增加布尔项；不改
-fixture、旧回执或旧成绩文件。
+### 外部依赖：#51（#25）的完整离线配对验收 `benchmarks/r3_acceptance.py`
+
+PR #48 不能替代 #25 的 R3 验收器：它属于 PR #51
+（`feat/25-architecture-convergence`），本树没有该文件，也没有其
+`benchmarks/fixtures/r3-acceptance-20261218.json` 与 5 题 × 路径 × 阶段的矩阵。
+据 Round 2 复审在 #51 head `1702b484d8a30d16b1d9c91d70f9e09f023a9091` 的只读核对：
+`benchmarks/r3_acceptance.py` 的 `validate_paired` 已在 `plain`/`stream` 的
+`baseline`/`candidate_off`/`candidate_on` 以及 `workflow` 的
+`candidate_off`/`candidate_on` 上调用同一个 `validate_aggregate`（48、767、775 行），
+`tests/test_r3_acceptance.py` 有 4 项 aggregate 契约变异测试通过（270-312 行）。
+本轮修复**没有修改 #51 的 worktree，也没有在 #48 树重跑 #51 的测试**；合并时以
+#51 当前 head 为准再复核。
+
+**合并顺序依赖**：本 PR 的 `Closes #26` 只有在 #48 与 #51 都落地后才完整成立
+（先合 #48，或把 #48 合入 #51 后再合 #51，使 #51 的 `r3_acceptance.py` 使用本 PR
+的 `aggregate_contract.validate` 并带上其测试）。若只合 #48 不合 #51，#26 的
+「离线配对验收复用相同结构校验」仅由本 PR 的最小离线入口与测试覆盖，完整 R3
+验收仍未合入；合并说明应保留本依赖，不能把 #48 单独宣称为全部验收完成。
 
 ### #2 holdout 合并注意事项（#25）
 
@@ -142,6 +158,29 @@ fixture、旧回执或旧成绩文件。
 这样错绑 `subquestion_id` 或 `citation_ids` 这类只有新契约能发现的结构失败，
 不会被「允许误拒」的宽限覆盖。
 
+## 评分口径收严的复测证据（§9.1/§9.2）
+
+2026-12-20 在本分支（基于 `80c3faf`）用本地公开材料重跑了旧/新评分的成对对照，
+并归档到 [`benchmarks/results/aggregate-contract-20261220/report.md`](../benchmarks/results/aggregate-contract-20261220/report.md)
+（代码提交、环境、命令、输入与结果哈希见同目录 `retest.json` 的 `provenance`）：
+
+- 输入：`benchmarks/dsh_cases.json` 11 道冻结题（LF SHA-256 `8f4e9464…4332fb4`）
+  + #2 的 HM1；12 条真实离线响应（TestClient、full 种子、隔离临时 SQLite；无
+  Neo4j / Ollama / 云密钥）。12/12 原始响应通过 `validate_aggregate`。
+- 对照：同一响应分别交旧 `80c3faf` `dsh.check` 与新 `check`（paired）。原始响应
+  旧/新均为 10/12 ok（S1/S2 在无图离线环境两边都失败，不计为回归）；31 条
+  deep-copy 变异旧口径 16/31 ok、11 次抛异常，新口径 0/31 ok、0 异常，全部由
+  `contract_failed_fields` 或 `scoring_failed_fields` 定位。
+- 复跑：`python -m benchmarks.aggregate_contract_retest`（默认写入
+  `benchmarks/results/aggregate-contract-retest-<YYYYMMDD-HHMMSS>`，拒绝静默
+  覆盖含 `retest.json` / `environment.json` 的已有归档；如需指定执行人传
+  `--executor` 或设 `ECG_RETEST_EXECUTOR`）。
+- **限制**：这是离线结构/评分对照，**不是正式模型基准**，没有在真实 DSH SDK +
+  Ollama + Neo4j 上重跑 11 题；旧 `benchmarks/results/dsh-review/` 与
+  `benchmarks/results/acceptance/` 的原始回答正文未归档，无法用新契约回放旧
+  成绩。正式重跑需要对应环境，本环境不可用；在此之前不得把旧 `dsh-review`
+  成绩直接当作新口径结果，也不得把本目录计为正式基准成绩。
+
 ## 验证与回归
 
 - 纯契约：`tests/test_aggregate_contract.py`（正例、追加/删除/改写/重排、
@@ -149,4 +188,6 @@ fixture、旧回执或旧成绩文件。
   单问安全响应、畸形输入、版本与独立性）。
 - 真实响应：`tests/test_dsh.py` 的 S4 原始与 8 种响应副本变异、M1 部分回答、
   B1/B2 正常拒答、#2 的 HM1 字面题、`summary_ok` 门禁。
+- 离线配对复测入口：`tests/test_aggregate_contract_retest.py`（旧评分器 blob 哈希、
+  离线环境隔离与恢复、43 样本 paired 计数、字段定位、`reviewer=dsh` 对照）。
 - 测试只对 `/api/qa` 返回的 `deepcopy` 做变异，不改冻结题集或旧成绩。
