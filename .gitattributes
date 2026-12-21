@@ -2,3 +2,4 @@ data/*.hea -text
 data/*.dat binary
 *.onnx binary
 *.safetensors binary
+benchmarks/results/multihop-plan-39-20261220-rerun/pip-freeze.txt text eol=lf
