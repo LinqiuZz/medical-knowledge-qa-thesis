@@ -439,23 +439,36 @@ export function activate() {
       if (idx === loadNo) fail()
     }
   }
-  $('dataset').onchange = builtin
+  const presets = [
+    'bridge',
+    'bridge-replay',
+    'bridge-terminal',
+    'bridge-regression',
+    'mixed',
+    'mixed-lookup',
+    'hpo',
+    'passages',
+    'hpo-lookup',
+    'hpo-confirm',
+    'hpo-repaired',
+  ]
+  function syncSet() {
+    const url = new URL(location.href)
+    const value = $('dataset').value
+    if (url.searchParams.get('set') === value) return
+    url.searchParams.set('set', value)
+    history.pushState({ set: value }, '', url)
+  }
+  $('dataset').onchange = () => {
+    syncSet()
+    builtin()
+  }
+  window.addEventListener('popstate', () => {
+    const value = new URLSearchParams(location.search).get('set')
+    $('dataset').value = presets.includes(value) ? value : 'bridge'
+    builtin()
+  })
   const preset = new URLSearchParams(location.search).get('set')
-  if (
-    [
-      'bridge',
-      'bridge-replay',
-      'bridge-terminal',
-      'bridge-regression',
-      'mixed',
-      'mixed-lookup',
-      'hpo',
-      'passages',
-      'hpo-lookup',
-      'hpo-confirm',
-      'hpo-repaired',
-    ].includes(preset)
-  )
-    $('dataset').value = preset
+  if (presets.includes(preset)) $('dataset').value = preset
   builtin()
 }

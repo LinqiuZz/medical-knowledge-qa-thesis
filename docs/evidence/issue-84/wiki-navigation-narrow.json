@@ -1,0 +1,481 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/ui/books.html?q=%E5%BF%83%E7%94%B5%E5%9B%BE"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/style.css"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/app.js"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/health"
+    },
+    {
+      "method": "GET",
+      "path": "/api/textbooks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/textbooks/search?q=%E5%BF%83%E7%94%B5%E5%9B%BE&limit=8"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/books.html?q=%E5%BF%83%E7%94%B5%E5%9B%BE&limit=8&offset=8"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/style.css"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/app.js"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/health"
+    },
+    {
+      "method": "GET",
+      "path": "/api/textbooks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/textbooks/search?q=%E5%BF%83%E7%94%B5%E5%9B%BE&limit=8&offset=8"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/books.html?q=%E5%BF%83%E7%94%B5%E5%9B%BE&limit=8&offset=8"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/style.css"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/app.js"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/health"
+    },
+    {
+      "method": "GET",
+      "path": "/api/textbooks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/textbooks/search?q=%E5%BF%83%E7%94%B5%E5%9B%BE&limit=8&offset=8"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/books.html?q=%E5%BF%83%E7%94%B5%E5%9B%BE"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/style.css"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/app.js"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/health"
+    },
+    {
+      "method": "GET",
+      "path": "/api/textbooks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/textbooks/search?q=%E5%BF%83%E7%94%B5%E5%9B%BE&limit=8"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/books.html?q=%E5%BF%83%E7%94%B5%E5%9B%BE&limit=8&offset=8"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/style.css"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/app.js"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/health"
+    },
+    {
+      "method": "GET",
+      "path": "/api/textbooks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/textbooks/search?q=%E5%BF%83%E7%94%B5%E5%9B%BE&limit=8&offset=8"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/eval.html?set=bridge"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/style.css"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/app.js"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/health"
+    },
+    {
+      "method": "GET",
+      "path": "/api/evaluation/bridge"
+    },
+    {
+      "method": "GET",
+      "path": "/api/evaluation/hpo"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/eval.html?set=hpo"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/style.css"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/app.js"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/health"
+    },
+    {
+      "method": "GET",
+      "path": "/api/evaluation/hpo"
+    },
+    {
+      "method": "GET",
+      "path": "/api/evaluation/bridge"
+    },
+    {
+      "method": "GET",
+      "path": "/api/evaluation/hpo"
+    },
+    {
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/style.css"
+    },
+    {
+      "method": "GET",
+      "path": "/ui/app.js"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me"
+    },
+    {
+      "method": "GET",
+      "path": "/health"
+    },
+    {
+      "method": "GET",
+      "path": "/api/wiki"
+    },
+    {
+      "method": "GET",
+      "path": "/api/wiki/ECG"
+    },
+    {
+      "method": "GET",
+      "path": "/api/wiki"
+    },
+    {
+      "method": "GET",
+      "path": "/api/wiki/ECG"
+    }
+  ],
+  "responses": [
+    {
+      "path": "/ui/books.html?q=%E5%BF%83%E7%94%B5%E5%9B%BE",
+      "status": 200
+    },
+    {
+      "path": "/ui/style.css",
+      "status": 200
+    },
+    {
+      "path": "/ui/app.js",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "path": "/api/textbooks",
+      "status": 200
+    },
+    {
+      "path": "/api/textbooks/search?q=%E5%BF%83%E7%94%B5%E5%9B%BE&limit=8",
+      "status": 200
+    },
+    {
+      "path": "/ui/books.html?q=%E5%BF%83%E7%94%B5%E5%9B%BE&limit=8&offset=8",
+      "status": 200
+    },
+    {
+      "path": "/ui/style.css",
+      "status": 200
+    },
+    {
+      "path": "/ui/app.js",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "path": "/api/textbooks",
+      "status": 200
+    },
+    {
+      "path": "/api/textbooks/search?q=%E5%BF%83%E7%94%B5%E5%9B%BE&limit=8&offset=8",
+      "status": 200
+    },
+    {
+      "path": "/ui/books.html?q=%E5%BF%83%E7%94%B5%E5%9B%BE&limit=8&offset=8",
+      "status": 200
+    },
+    {
+      "path": "/ui/style.css",
+      "status": 200
+    },
+    {
+      "path": "/ui/app.js",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "path": "/api/textbooks",
+      "status": 200
+    },
+    {
+      "path": "/api/textbooks/search?q=%E5%BF%83%E7%94%B5%E5%9B%BE&limit=8&offset=8",
+      "status": 200
+    },
+    {
+      "path": "/ui/books.html?q=%E5%BF%83%E7%94%B5%E5%9B%BE",
+      "status": 200
+    },
+    {
+      "path": "/ui/style.css",
+      "status": 200
+    },
+    {
+      "path": "/ui/app.js",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "path": "/api/textbooks",
+      "status": 200
+    },
+    {
+      "path": "/api/textbooks/search?q=%E5%BF%83%E7%94%B5%E5%9B%BE&limit=8",
+      "status": 200
+    },
+    {
+      "path": "/ui/books.html?q=%E5%BF%83%E7%94%B5%E5%9B%BE&limit=8&offset=8",
+      "status": 200
+    },
+    {
+      "path": "/ui/style.css",
+      "status": 200
+    },
+    {
+      "path": "/ui/app.js",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "path": "/api/textbooks",
+      "status": 200
+    },
+    {
+      "path": "/api/textbooks/search?q=%E5%BF%83%E7%94%B5%E5%9B%BE&limit=8&offset=8",
+      "status": 200
+    },
+    {
+      "path": "/ui/eval.html?set=bridge",
+      "status": 200
+    },
+    {
+      "path": "/ui/style.css",
+      "status": 200
+    },
+    {
+      "path": "/ui/app.js",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "path": "/api/evaluation/bridge",
+      "status": 200
+    },
+    {
+      "path": "/api/evaluation/hpo",
+      "status": 200
+    },
+    {
+      "path": "/ui/eval.html?set=hpo",
+      "status": 200
+    },
+    {
+      "path": "/ui/style.css",
+      "status": 200
+    },
+    {
+      "path": "/ui/app.js",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "path": "/api/evaluation/hpo",
+      "status": 200
+    },
+    {
+      "path": "/api/evaluation/bridge",
+      "status": 200
+    },
+    {
+      "path": "/api/evaluation/hpo",
+      "status": 200
+    },
+    {
+      "path": "/",
+      "status": 200
+    },
+    {
+      "path": "/ui/style.css",
+      "status": 200
+    },
+    {
+      "path": "/ui/app.js",
+      "status": 200
+    },
+    {
+      "path": "/api/auth/me",
+      "status": 200
+    },
+    {
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "path": "/api/wiki",
+      "status": 503
+    },
+    {
+      "path": "/api/wiki/ECG",
+      "status": 200
+    },
+    {
+      "path": "/api/wiki",
+      "status": 200
+    },
+    {
+      "path": "/api/wiki/ECG",
+      "status": 200
+    }
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+  ]
+}

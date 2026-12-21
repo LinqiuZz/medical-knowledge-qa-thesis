@@ -1,0 +1,38 @@
+[
+  {
+    "case": "desktop-ask-attachments",
+    "pageerrors": [],
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    ]
+  },
+  {
+    "case": "desktop-ask-followup",
+    "pageerrors": [],
+    "consoleErrors": []
+  },
+  {
+    "case": "narrow-ask-stream",
+    "pageerrors": [],
+    "consoleErrors": []
+  },
+  {
+    "case": "desktop-admin-eval",
+    "pageerrors": [],
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    ]
+  },
+  {
+    "case": "desktop-member-denied",
+    "pageerrors": [],
+    "consoleErrors": []
+  },
+  {
+    "case": "narrow-admin-eval",
+    "pageerrors": [],
+    "consoleErrors": []
+  }
+]
