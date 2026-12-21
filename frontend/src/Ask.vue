@@ -161,6 +161,45 @@ const attachments = ref([]),
   attachError = ref('')
 const uploading = computed(() => attachments.value.some((item) => item.uploading))
 const exampleIds = computed(() => (batch.value ? [5, 6, 7, 8] : [1, 3, 5, 4]))
+function safeTrace(trace) {
+  const safe = trace && typeof trace === 'object' ? trace : {}
+  return {
+    ...safe,
+    entities: Array.isArray(safe.entities) ? safe.entities : [],
+    paths: Array.isArray(safe.paths) ? safe.paths : [],
+    attempts: Array.isArray(safe.attempts) ? safe.attempts : [],
+  }
+}
+function safeClaims(claims) {
+  return (Array.isArray(claims) ? claims : [])
+    .filter((claim) => claim && typeof claim === 'object')
+    .map((claim) => ({
+      ...claim,
+      citations: Array.isArray(claim.citations) ? claim.citations : [],
+    }))
+}
+function safeCitations(citations) {
+  return Array.isArray(citations) ? citations.filter((item) => item && typeof item === 'object') : []
+}
+// 异常响应形状（如缺少 trace）不应让问答区整体消失：展示前补齐卡片渲染需要的数组与对象。
+function safeAnswer(answer) {
+  const safe = answer && typeof answer === 'object' ? answer : {}
+  const parts = (Array.isArray(safe.subanswers) && safe.subanswers.length ? safe.subanswers : [safe])
+    .filter((part) => part && typeof part === 'object')
+    .map((part) => ({
+      ...part,
+      claims: safeClaims(part.claims),
+      citations: safeCitations(part.citations),
+      trace: safeTrace(part.trace),
+    }))
+  return {
+    ...safe,
+    claims: safeClaims(safe.claims),
+    citations: safeCitations(safe.citations),
+    trace: safeTrace(safe.trace),
+    parts,
+  }
+}
 const cards = computed(() => {
   const r = result.value
   if (!r || r.conversation?.needs_choice) return []
@@ -173,14 +212,14 @@ const cards = computed(() => {
         ]
       : [[r, '回答与依据']]
   )
-    .filter(([a]) => a)
+    .filter(([a]) => a && typeof a === 'object')
     .map(([a, title]) => {
-      const parts = a.subanswers || [a]
+      const safe = safeAnswer(a)
       return {
-        a,
+        a: safe,
         title,
-        parts,
-        keywords: [...new Set(parts.flatMap((p) => p.trace.entities || []))].slice(0, 3),
+        parts: safe.parts,
+        keywords: [...new Set(safe.parts.flatMap((p) => p.trace.entities || []))].slice(0, 3),
       }
     })
 })
@@ -211,10 +250,12 @@ const imageReferences = computed(() => references.value.filter((item) => item.ki
 const textReferences = computed(() => references.value.filter((item) => item.kind === 'text'))
 const fileReferences = computed(() => references.value.filter((item) => item.kind === 'file'))
 function citations(part, answer) {
-  return [...new Set(part.claims.flatMap((c) => c.citations))].map((id) => ({
-    ...answer.citations.find((c) => c.id === id),
-    n: answer.citations.findIndex((c) => c.id === id) + 1,
-  }))
+  return [...new Set(part.claims.flatMap((c) => c.citations))]
+    .filter((id) => typeof id === 'string')
+    .map((id) => {
+      const index = answer.citations.findIndex((c) => c.id === id)
+      return { ...(index >= 0 ? answer.citations[index] : { id }), n: index + 1 }
+    })
 }
 function link(t) {
   return '#network/' + t.entities[0] + '/' + t.paths.map(factKey).join(',')

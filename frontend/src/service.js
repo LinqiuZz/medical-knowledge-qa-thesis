@@ -1,5 +1,6 @@
 import { shallowRef, ref as state, computed } from 'vue'
 import { withKey, withReconnect } from './idempotency.js'
+import { bodyReadError, classifyBody, invalidJsonError } from './response.js'
 export const health = shallowRef({}),
   catalog = shallowRef([]),
   message = state('')
@@ -126,7 +127,17 @@ async function request(path, opt, sent, stream) {
       await reader.cancel().catch(() => {})
     }
   }
-  const data = await r.json().catch(() => ({}))
+  let text
+  try {
+    text = await r.text()
+  } catch (cause) {
+    // 用户主动停止仍按 AbortError 处理；其余读取响应体失败属于传输中断，交给 withReconnect 同键重试。
+    if (cause && cause.name === 'AbortError') throw cause
+    throw bodyReadError(r.status, cause)
+  }
+  const body = classifyBody(r.status, text)
+  if (body.kind === 'invalid-json') throw invalidJsonError(r.status)
+  const data = body.data
   if (!r.ok) {
     const issue = data.detail?.[0]
     const fields = {
@@ -167,6 +178,7 @@ async function request(path, opt, sent, stream) {
       typeof data.detail === 'string' ? data.detail : reason || '请求失败，请检查服务及输入格式',
     )
     error.status = r.status
+    error.reconnect = false
     throw error
   }
   return data
