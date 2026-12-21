@@ -1,6 +1,9 @@
 import { shallowRef, ref as state, computed } from 'vue'
 export const health = shallowRef({}),
   catalog = shallowRef([]),
+  catalogLoading = state(false),
+  catalogLoaded = state(false),
+  catalogError = state(''),
   message = state('')
 export const terms = computed(() => new Map(catalog.value.map((x) => [x.id, x])))
 export const name = (id) => terms.value.get(id)?.name || id
@@ -182,9 +185,29 @@ export function sourceLabel(card) {
 let ticket = 0
 export async function refresh() {
   const current = ++ticket
-  const [snapshot, entries] = await Promise.all([api('/health'), api('/api/wiki')])
-  if (current === ticket) {
-    health.value = snapshot
-    catalog.value = entries
+  const snapshot = await api('/health')
+  if (current === ticket) health.value = snapshot
+}
+let catalogTicket = 0
+export async function loadCatalog(force = false) {
+  if (catalogLoading.value) return
+  if (!force && (catalogLoaded.value || catalogError.value)) return
+  const current = ++catalogTicket
+  catalogLoading.value = true
+  catalogError.value = ''
+  try {
+    const entries = await api('/api/wiki')
+    if (current !== catalogTicket) return
+    catalog.value = Array.isArray(entries) ? entries : []
+    catalogLoaded.value = true
+  } catch (e) {
+    if (current !== catalogTicket) return
+    catalog.value = []
+    catalogLoaded.value = false
+    catalogError.value = e.message || String(e)
+  } finally {
+    if (current === catalogTicket) catalogLoading.value = false
   }
 }
+export const ensureCatalog = () => loadCatalog()
+export const refreshCatalog = () => loadCatalog(true)

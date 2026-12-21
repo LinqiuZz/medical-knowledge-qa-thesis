@@ -370,9 +370,23 @@ export function activate() {
     $('overview').hidden = $('inspect').hidden = false
     render()
   }
-  function fail() {
-    $('meta').textContent = '无法读取这份评测报告，请检查导出的报告格式和题目数量。'
+  function clearView() {
+    report = undefined
+    selected = null
+    cases = undefined
     $('overview').hidden = $('inspect').hidden = true
+    $('summary').replaceChildren()
+    $('scores').replaceChildren()
+    $('questions').replaceChildren()
+    $('detail').replaceChildren()
+    $('study').textContent = ''
+    $('scope').textContent = ''
+    $('source').textContent = ''
+  }
+  function fail(message) {
+    clearView()
+    $('meta').textContent =
+      message || '无法读取这份评测报告，请检查导出的报告格式和题目数量。'
   }
   for (const id of ['mode', 'budget', 'baseline', 'filter', 'lookup'])
     $(id).onchange = () => {
@@ -384,6 +398,8 @@ export function activate() {
     const f = $('file').files[0]
     if (!f) return
     const idx = ++loadNo
+    clearView()
+    $('meta').textContent = '读取本机报告…'
     try {
       if (f.size > 8 * 1024 * 1024) throw Error()
       const data = JSON.parse(await f.text())
@@ -400,10 +416,25 @@ export function activate() {
     const url = '/api/evaluation/' + key
     $('download').href = url
     $('download').download = key + '.json'
+    clearView()
+    $('meta').textContent = '读取本地评测记录…'
+    let res
     try {
-      const res = await fetch(url),
-        data = await res.json()
-      if (idx === loadNo) openReport(data, '内置评测')
+      res = await fetch(url)
+    } catch (e) {
+      if (idx === loadNo) fail('无法读取内置评测报告：' + (e?.message || '网络请求失败'))
+      return
+    }
+    const data = await res.json().catch(() => ({}))
+    if (idx !== loadNo) return
+    if (!res.ok) {
+      const detail =
+        typeof data?.detail === 'string' && data.detail ? data.detail : 'HTTP ' + res.status
+      fail('无法读取内置评测报告：' + detail)
+      return
+    }
+    try {
+      openReport(data, '内置评测')
     } catch {
       if (idx === loadNo) fail()
     }

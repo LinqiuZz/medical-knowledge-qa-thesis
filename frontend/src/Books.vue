@@ -40,7 +40,11 @@ function search() {
 function page(delta) {
   location.href = url({ ...Object.fromEntries(params), offset: offset + delta })
 }
+function retry() {
+  location.reload()
+}
 onMounted(async () => {
+  error.value = ''
   try {
     const shelf = await api('/api/textbooks')
     total.value = shelf
@@ -53,7 +57,12 @@ onMounted(async () => {
       data.value = await api('/api/textbooks/search?' + params)
     }
   } catch (e) {
-    error.value = e.message
+    data.value = undefined
+    if (!total.value) {
+      total.value = undefined
+      books.value = {}
+    }
+    error.value = e.message || '教材加载失败，请稍后重试。'
   }
 })
 function searchExample(word) {
@@ -111,7 +120,10 @@ function searchExample(word) {
         </button>
       </div>
     </form>
-    <p v-if="error" role="alert">{{ error }} <a href="/ui/books.html">回到目录</a></p>
+    <p v-if="error" role="alert" id="books-error">
+      {{ error }} <button type="button" id="retry-books" @click="retry">重试</button>
+      <a href="/ui/books.html">回到目录</a>
+    </p>
     <template v-else-if="data"
       ><div class="spread">
         <h2 id="total">
