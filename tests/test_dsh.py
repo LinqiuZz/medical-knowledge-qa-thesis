@@ -1,6 +1,7 @@
 import json
 import sys
 import threading
+from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -9,7 +10,8 @@ from fastapi.testclient import TestClient
 
 from app import dsh, review, store
 from app.main import app
-from benchmarks.dsh import cases
+from benchmarks import aggregate_contract
+from benchmarks.dsh import cases, check, holdout_acceptable, summarize
 
 
 @pytest.fixture
@@ -313,3 +315,195 @@ def test_compare_review_contract(client, monkeypatch):
         trace = result[mode]["trace"]
         assert trace["selected"] == mode and trace["generator"] == "extract"
         assert trace["review"]["accepted"] == result[mode]["claims"][0]["citations"]
+
+
+class FixedClient:
+    """Serve one fixed response body and its citation cards for scoring."""
+
+    def __init__(self, body, cards):
+        self.body = body
+        self.cards = {c["id"]: c for c in cards}
+
+    def post(self, path, json, *, headers):
+        assert path == "/api/qa"
+        assert headers["X-HeartQA-Benchmark"] == "dsh"
+        return self._response(self.body)
+
+    def get(self, path):
+        pid = path.removeprefix("/api/evidence/")
+        return self._response(self.cards[pid])
+
+    @staticmethod
+    def _response(data):
+        response = SimpleNamespace(json=lambda: data)
+        response.raise_for_status = lambda: response
+        return response
+
+
+def raw_answer(client, case, mode="rag"):
+    return (
+        client.post(
+            "/api/qa",
+            headers={"X-HeartQA-Benchmark": "dsh"},
+            json={"question": case["question"], "mode": mode},
+        )
+        .raise_for_status()
+        .json()
+    )
+
+
+def case_by_id(cid):
+    return next(case for case in cases() if case["id"] == cid)
+
+
+def test_real_responses_pass_contract_and_carry_version(client):
+    for cid in ("S4", "M1", "G1", "B1", "B2"):
+        case = case_by_id(cid)
+        body = raw_answer(client, case)
+        result = aggregate_contract.validate(body)
+        assert result["ok"] is True, (cid, result)
+        row = check(client, case, "rag", "none")
+        assert row["ok"] is True, (cid, row)
+        assert row["contract_ok"] is True
+        assert row["contract_version"] == aggregate_contract.CONTRACT_VERSION
+        assert row["contract_failures"] == []
+        assert row["contract_failed_fields"] == []
+        assert row["scoring_errors"] == []
+        assert holdout_acceptable(row) is True
+
+
+def _mutate_s4(name, body):
+    if name == "append_answer":
+        body["answer"] += "\n3. 无依据的额外结论。"
+    elif name == "delete_answer":
+        body["answer"] = body["answer"].splitlines()[0]
+    elif name == "rewrite_answer":
+        body["answer"] = body["answer"].replace("心房", "心室")
+    elif name == "reorder_subanswers":
+        body["subanswers"].reverse()
+    elif name == "clear_top_claims":
+        body["claims"] = []
+    elif name == "duplicate_top_claim":
+        body["claims"].append(deepcopy(body["claims"][0]))
+    elif name == "misbind_ownership":
+        body["subanswers"][0]["claims"][0]["subquestion_id"] = 2
+        body["claims"][0]["subquestion_id"] = 2
+    elif name == "missing_citation":
+        body["citations"].pop(0)
+    elif name == "rewrite_subquestion_id_bool":
+        body["subanswers"][1]["id"] = True
+    else:
+        raise AssertionError(name)
+    return body
+
+
+S4_MUTATION_FIELDS = {
+    "append_answer": "answer",
+    "delete_answer": "answer",
+    "rewrite_answer": "answer",
+    "reorder_subanswers": "subanswers[0].id",
+    "clear_top_claims": "claims",
+    "duplicate_top_claim": "claims",
+    "misbind_ownership": "subanswers[0].claims[0].subquestion_id",
+    "missing_citation": "citations",
+    "rewrite_subquestion_id_bool": "subanswers[1].id",
+}
+
+
+@pytest.mark.parametrize("mutation,field", S4_MUTATION_FIELDS.items())
+def test_s4_response_copy_mutations_fail_with_fields(client, mutation, field):
+    case = case_by_id("S4")
+    original = raw_answer(client, case)
+    assert aggregate_contract.validate(original)["ok"] is True
+    cards = original["citations"]
+    body = _mutate_s4(mutation, deepcopy(original))
+    row = check(FixedClient(body, cards), case, "rag", "none")
+    assert row["ok"] is False
+    assert row["contract_ok"] is False
+    assert row["contract_version"] == aggregate_contract.CONTRACT_VERSION
+    assert row["summary_ok"] is False
+    assert row["visible_ok"] is False
+    assert row["parts"] == []
+    assert row["expected_parts"] == len(case["expected"])
+    assert row["contract_failures"]
+    assert field in row["contract_failed_fields"]
+    assert holdout_acceptable(row) is False
+    assert holdout_acceptable({**row, "summary_ok": True, "visible_ok": True}) is False
+
+
+def test_partial_hm1_copy_mutations_keep_gap_denominator_and_block_waiver(client):
+    case = case_by_id("M1")
+    original = raw_answer(client, case)
+    cards = original["citations"]
+    good = check(FixedClient(original, cards), case, "rag", "none")
+    assert good["ok"] is True and good["contract_ok"] is True
+    assert holdout_acceptable(good) is True
+
+    for mutate in (
+        lambda body: body.update(claims=[]),
+        lambda body: body.update(answer=body["answer"] + "\n3. 追加"),
+    ):
+        body = deepcopy(original)
+        mutate(body)
+        row = check(FixedClient(body, cards), case, "rag", "none")
+        assert row["ok"] is False and row["contract_ok"] is False
+        assert row["expected_parts"] == 2
+        assert row["unscored_gaps"] == case["expected"].count(None) == 1
+        assert row["summary_ok"] is False and row["visible_ok"] is False
+        assert holdout_acceptable(row) is False
+        assert holdout_acceptable({**row, "summary_ok": True, "visible_ok": True}) is False
+
+
+@pytest.mark.parametrize(
+    "remove,field",
+    [
+        (lambda body: body["subanswers"][0].pop("trace"), "subanswers[0].trace"),
+        (lambda body: body["citations"][0].pop("summary"), "citations[0].summary"),
+        (lambda body: body["citations"][0].pop("source"), "citations[0].source"),
+    ],
+)
+def test_scoring_field_precheck_avoids_key_error(client, remove, field):
+    case = case_by_id("M1")
+    body = deepcopy(raw_answer(client, case))
+    cards = body["citations"]
+    remove(body)
+    row = check(FixedClient(body, cards), case, "rag", "none")
+    assert row["ok"] is False
+    assert row["contract_ok"] is True
+    assert row["summary_ok"] is False and row["visible_ok"] is False
+    assert field in {error["field"] for error in row["scoring_errors"]}
+    assert row["unscored_gaps"] == case["expected"].count(None)
+    assert holdout_acceptable(row) is False
+
+
+def test_single_missing_trace_is_a_precheck_failure(client):
+    case = case_by_id("B1")
+    body = deepcopy(raw_answer(client, case))
+    body.pop("trace")
+    row = check(FixedClient(body, []), case, "rag", "none")
+    assert row["ok"] is False
+    assert row["contract_ok"] is True
+    assert "trace" in {error["field"] for error in row["scoring_errors"]}
+    assert holdout_acceptable(row) is False
+    summary = summarize([row])
+    assert summary["unscored_gaps"] == 0 and summary["unsupported"] == 0
+
+
+def test_holdout_acceptable_hard_gates():
+    base = {
+        "ok": False,
+        "summary_ok": True,
+        "visible_ok": True,
+        "contract_ok": True,
+        "parts": [{"status": "reject", "sources": []}],
+    }
+    assert holdout_acceptable(base) is True
+    for change in (
+        {"contract_ok": False},
+        {"aggregate_ok": False},
+        {"scoring_errors": [{"field": "trace"}]},
+        {"summary_ok": False},
+        {"visible_ok": False},
+    ):
+        assert holdout_acceptable({**base, **change}) is False
+    assert holdout_acceptable(None) is False

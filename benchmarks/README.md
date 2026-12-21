@@ -1,5 +1,9 @@
 # 心电科普检索与路由评测
 
+## 聚合响应结构契约
+
+`benchmarks.dsh.check` 在评分前调用独立模块 `benchmarks/aggregate_contract.py`（`aggregate-extractive-response` v1.0，零 `app.*` 导入），按响应体校验顶层正文逐字一致、子问顺序与 `subquestion_id` 归属、`citation_ids` 排序去重、顶层 `claims` 展平一致及 `citations` 引用完整。结构失败返回 `contract_ok=False`、`contract_version`、`contract_failures`、`contract_failed_fields`、`summary_ok=False`、`visible_ok=False` 的失败行并禁止 #2 留出宽限；契约规则、失败字段与 #2 门禁要求见 [docs/AGGREGATE-RESPONSE-CONTRACT.md](../docs/AGGREGATE-RESPONSE-CONTRACT.md)。
+
 [100 题冻结集、BM25 基线与可选混合检索实验](retrieval100.md)
 
 默认评测见[新 48 题与 13 道旧题修复](results/bridge/report.md)。独立首测用 538c0b3，当前问答使用修复后的解析逻辑。

@@ -11,6 +11,7 @@ import httpx
 
 from app import dsh, review
 
+from .aggregate_contract import CONTRACT_VERSION, validate
 from .run import ROOT, load, snapshot
 
 CASES = Path(__file__).with_name("dsh_cases.json")
@@ -54,6 +55,99 @@ def probe():
             raise SystemExit("DSH probe failed")
 
 
+def _failure_row(
+    case,
+    status,
+    elapsed,
+    expected,
+    *,
+    contract_ok,
+    contract_result=None,
+    scoring_errors=None,
+):
+    expected_count = len(expected) or 1
+    contract_result = contract_result or {}
+    return {
+        "id": case["id"],
+        "status": status,
+        "ms": elapsed,
+        "parts": [],
+        "expected_parts": expected_count,
+        "summary_ok": False,
+        "visible_ok": False,
+        "ok": False,
+        "unscored_gaps": expected.count(None),
+        "errors": 0,
+        "contract_ok": contract_ok,
+        "contract_version": CONTRACT_VERSION,
+        "contract_failures": list(contract_result.get("failures", [])),
+        "contract_failed_fields": list(contract_result.get("failed_fields", [])),
+        "scoring_errors": list(scoring_errors or []),
+    }
+
+
+def _precheck_scoring_fields(body, parts):
+    """Check fields needed by scoring without reading malformed structures."""
+    errors = []
+    compound = "subanswers" in body
+
+    def missing(field, code, message):
+        errors.append({"field": field, "code": code, "message": message})
+
+    if not isinstance(body.get("trace"), dict):
+        missing("trace", "trace_missing", "响应缺少 trace 对象")
+    for index, part in enumerate(parts):
+        prefix = f"subanswers[{index}]" if compound else ""
+        trace_field = f"{prefix}.trace" if prefix else "trace"
+        trace = part.get("trace")
+        if not isinstance(trace, dict):
+            missing(trace_field, "trace_missing", "子问缺少 trace 对象")
+            continue
+        for key in ("selected", "generator"):
+            if key not in trace:
+                missing(
+                    f"{trace_field}.{key}",
+                    "trace_field_missing",
+                    f"trace 缺少 {key}",
+                )
+        if "review" in trace and not isinstance(trace["review"], dict):
+            missing(
+                f"{trace_field}.review",
+                "trace_field_invalid",
+                "trace.review 必须是对象",
+            )
+    for index, card in enumerate(body.get("citations", [])):
+        for key in ("summary", "source"):
+            if not isinstance(card.get(key), str):
+                missing(
+                    f"citations[{index}].{key}",
+                    "citation_field_missing",
+                    f"出处缺少字符串字段 {key}",
+                )
+    return errors
+
+
+def holdout_acceptable(row):
+    """Hard gate for #2 holdout false-reject waivers.
+
+    Contract or scoring failures are never waivable.  #2's richer waiver
+    conditions must keep these checks and may only tighten them.
+    """
+    if not isinstance(row, dict):
+        return False
+    if row.get("contract_ok") is False:
+        return False
+    if row.get("aggregate_ok") is False:
+        return False
+    if row.get("scoring_errors"):
+        return False
+    if not row.get("summary_ok"):
+        return False
+    if row.get("visible_ok") is False:
+        return False
+    return True
+
+
 def check(client, case, mode, reviewer):
     start = perf_counter()
     payload = {"question": case["question"], "mode": mode}
@@ -65,8 +159,28 @@ def check(client, case, mode, reviewer):
         json=payload,
     ).raise_for_status().json()
     elapsed = round((perf_counter() - start) * 1000, 2)
-    parts = body.get("subanswers", [body])
     expected = case.get("expected", [])
+    contract = validate(body)
+    if not contract["ok"]:
+        return _failure_row(
+            case,
+            body.get("status") if isinstance(body, dict) else None,
+            elapsed,
+            expected,
+            contract_ok=False,
+            contract_result=contract,
+        )
+    parts = body.get("subanswers", [body])
+    scoring_errors = _precheck_scoring_fields(body, parts)
+    if scoring_errors:
+        return _failure_row(
+            case,
+            body.get("status"),
+            elapsed,
+            expected,
+            contract_ok=True,
+            scoring_errors=scoring_errors,
+        )
     expected_count = len(expected) or 1
     shape_ok = len(parts) == expected_count
     cards = {c["id"]: c for c in body["citations"]}
@@ -160,9 +274,15 @@ def check(client, case, mode, reviewer):
         "parts": rows,
         "expected_parts": expected_count,
         "summary_ok": summary_ok,
+        "visible_ok": all(row["visible_ok"] for row in rows),
         "ok": correct,
         "unscored_gaps": 0 if shape_ok else expected.count(None),
         "errors": sum(bool(r["sources"]) or r["status"] == "answered" for r in gaps),
+        "contract_ok": True,
+        "contract_version": CONTRACT_VERSION,
+        "contract_failures": [],
+        "contract_failed_fields": [],
+        "scoring_errors": [],
     }
 
 

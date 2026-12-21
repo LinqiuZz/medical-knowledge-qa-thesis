@@ -34,26 +34,36 @@ class AnswerClient:
 def sample_answer():
     card = AnswerClient.card
     trace = {"selected": "rag", "generator": "extract"}
+    claim = {
+        "text": card["summary"],
+        "citations": [card["id"]],
+        "subquestion_id": 1,
+    }
     supported = {
+        "id": 1,
         "question": "术语是什么？",
         "status": "answered",
         "answer": card["summary"],
-        "claims": [{"text": card["summary"], "citations": [card["id"]]}],
+        "claims": [claim],
+        "citation_ids": [card["id"]],
         "trace": trace,
     }
     gap = {
+        "id": 2,
         "question": "规格是多少？",
         "status": "insufficient",
         "answer": "现有资料不足。",
         "claims": [],
+        "citation_ids": [],
         "trace": trace,
     }
     return {
         "status": "partial",
         "answer": "1. 术语是什么？：公开教学摘要\n2. 规格是多少？：现有资料不足。",
-        "claims": supported["claims"],
+        "claims": [claim],
         "citations": [card],
         "subanswers": [supported, gap],
+        "trace": trace,
     }
 
 
@@ -73,4 +83,7 @@ def test_scores_the_visible_answer_and_each_gap(change):
     case = {"id": "M1", "question": "测试", "expected": ["demo.1", None]}
     score = check(AnswerClient(result), case, "rag", "none")
     assert score["ok"] is (change == "none")
-    assert score["unscored_gaps"] == (1 if change == "lost_part" else 0)
+    assert score["contract_ok"] is (change == "none")
+    # Structural failures leave every expected gap unscored instead of
+    # silently dropping the gap denominator.
+    assert score["unscored_gaps"] == (0 if change == "none" else 1)
