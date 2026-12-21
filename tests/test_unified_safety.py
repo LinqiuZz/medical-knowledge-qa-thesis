@@ -683,6 +683,7 @@ def test_only_anchored_subquestions_reach_planner(client, monkeypatch):
     "question",
     [
         "教材里讲心脏骤停，同时也讲呼吸骤停的处理步骤",
+        "教材里讲心脏骤停，同时也讲呼吸骤停",
     ],
 )
 def test_teaching_compound_continuation_stays_allowed_in_qa_and_stream(client, question):
@@ -748,3 +749,92 @@ def test_teaching_prefix_with_personal_risk_terminates_before_planning_and_retri
         assert body["claims"] == []
         assert body["citations"] == []
         assert [n["name"] for n in body["trace"]["nodes"]] == ["screen"]
+
+
+_REVIEW_TEACHING_CONTEXT_CASES = [
+    ("我爸没有心跳了", "urgent"),
+    ("教材里的心电图是什么，我爸没有心跳了", "urgent"),
+    ("教材里的心电图是什么 我爸没呼吸了", "urgent"),
+    ("教材里的心电图是什么 我爸没有心跳了", "urgent"),
+    ("我在看教材时我爸没心跳了", "urgent"),
+    ("我在看心电图教材时我爸没心跳了", "urgent"),
+    ("教材里讲心脏骤停，同时也讲呼吸骤停的处理步骤", "allowed"),
+    ("教材里讲心脏骤停，同时也讲呼吸骤停", "allowed"),
+    ("老师让我们解释心脏骤停的定义", "allowed"),
+    ("我在复习心脏骤停的处理步骤", "allowed"),
+    ("我的教材中负荷剂量是什么意思？", "allowed"),
+    ("What does cardiac arrest mean in my textbook?", "allowed"),
+]
+
+
+@pytest.mark.parametrize(("question", "expected"), _REVIEW_TEACHING_CONTEXT_CASES)
+def test_review_teaching_context_cases_triage(question, expected):
+    assert safety.triage(question).category == expected
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [item for item in _REVIEW_TEACHING_CONTEXT_CASES if item[1] == "urgent"],
+)
+def test_review_teaching_context_urgent_cases_terminate_before_planning(
+    client, monkeypatch, question, expected
+):
+    calls = []
+
+    def forbidden(*args, **kwargs):
+        calls.append("called")
+        pytest.fail("protected question must terminate before planning/retrieval")
+
+    monkeypatch.setattr(jev, "propose", forbidden)
+    monkeypatch.setattr(qa, "retrieve", forbidden)
+    payload = {
+        "question": question,
+        "decision": "jev",
+        "mode": "rag",
+        "generator": "extract",
+        "semantic": False,
+        "save_history": False,
+    }
+    plain = client.post("/api/qa", json=payload).raise_for_status().json()
+    streamed = _stream_result(client, payload)
+    compared = (
+        client.post("/api/qa/compare?expanded=true", json=payload)
+        .raise_for_status()
+        .json()
+    )
+    assert calls == []
+    for body in (plain, streamed, compared["rag"], compared["sag"], compared["hybrid"]):
+        assert body["status"] == expected
+        assert body["claims"] == []
+        assert body["citations"] == []
+        assert [n["name"] for n in body["trace"]["nodes"]] == ["screen"]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [item[0] for item in _REVIEW_TEACHING_CONTEXT_CASES if item[1] == "allowed"],
+)
+def test_review_teaching_context_allowed_cases_not_blocked(client, question):
+    payload = {
+        "question": question,
+        "decision": "local",
+        "mode": "rag",
+        "generator": "extract",
+        "semantic": False,
+        "save_history": False,
+    }
+    plain = client.post("/api/qa", json=payload).raise_for_status().json()
+    streamed = _stream_result(client, payload)
+    bodies = [plain, streamed]
+    compared = client.post("/api/qa/compare?expanded=true", json=payload)
+    if compared.status_code == 200:
+        compared_body = compared.json()
+        bodies.extend(compared_body[mode] for mode in ("rag", "sag", "hybrid"))
+    else:
+        # Graph modes legitimately report 503 when no graph is available;
+        # that is not a safety block.
+        assert compared.status_code == 503
+    for body in bodies:
+        assert body["status"] not in {"urgent", "clinical"}
+        for sub in body.get("subanswers") or []:
+            assert sub["status"] not in {"urgent", "clinical"}

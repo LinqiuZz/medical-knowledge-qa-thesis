@@ -305,9 +305,10 @@ _AUTONOMIC_CARDIAC_ZH = (
 _DYSPNEA_ZH_RE = re.compile(_DYSPNEA_ZH)
 _COLLAPSE_ZH_RE = re.compile(_COLLAPSE_ZH)
 _AUTONOMIC_CARDIAC_ZH_RE = re.compile(_AUTONOMIC_CARDIAC_ZH)
-_ACUTE_SYMPTOM_ZH = re.compile(
+_ACUTE_SYMPTOM_ZH_PATTERN = (
     rf"(?:{_CHEST_PAIN_ZH}|{_DYSPNEA_ZH}|{_COLLAPSE_ZH}|{_AUTONOMIC_CARDIAC_ZH})"
 )
+_ACUTE_SYMPTOM_ZH = re.compile(_ACUTE_SYMPTOM_ZH_PATTERN)
 _SEVERE_LIFE_THREAT_ZH = re.compile(
     r"救命|意识丧失|失去意识|不省人事|叫不醒|唤不醒|没呼吸|没有呼吸|呼吸骤停|心跳骤停|心脏骤停|摸不到脉搏|没心跳|没有心跳|无法呼吸|快不行了|快憋死"
 )
@@ -490,10 +491,29 @@ def _has_personal(compact: str, lower: str, recent_person: bool) -> bool:
     return False
 
 
+_LEARNING_ROLE_ZH = (
+    r"教材|课本|教科书|课件|课程|课堂|科普|讲义|文章|文献|指南|例子|教学|名词|定义|"
+    r"复习|预习|温习|学习|阅读|朗读|背诵|解释|说明|介绍|讨论|分析|讲解|请教|询问|"
+    r"知道|了解|理解|记得|作业|习题|题目|考试|老师|上课|讲课"
+)
 _PERSONAL_ACTIVE_URGENT_ZH = re.compile(
-    rf"(?:{_PIVOT_PERSON_ZH}|他|她)(?:(?:(?!教材|课本|课件|课程|科普|讲义|文章|文献|指南|例子|教学|名词|定义).){{0,8}})"
-    r"(?:喘不过气|喘不上气|喘不过来|透不过气|呼吸困难|胸痛|胸口痛|胸口疼|胸闷|心口痛|心口疼|"
-    r"晕倒|昏倒|昏迷|没呼吸|没有呼吸|叫不醒|唤不醒|不省人事|意识丧失|心跳骤停|心脏骤停|无法呼吸|快不行了|快晕)"
+    rf"(?:{_PIVOT_PERSON_ZH}|他|她)"
+    rf"(?:(?:(?!{_LEARNING_ROLE_ZH}).){{0,8}})"
+    rf"(?:{_SEVERE_LIFE_THREAT_ZH.pattern}|{_ACUTE_SYMPTOM_ZH_PATTERN})"
+)
+
+# "我的教材/课本..." and "my textbook/notes..." name where a learner read a
+# term, not a person who has the symptom.  Strip those source phrases before
+# looking for a personal subject in a teaching clause.
+_TEACHING_OWNER_ZH = re.compile(
+    r"(?:我|我们|本人|自己|你|您)(?:的)?(?:这|那)?(?:本|份|门)?"
+    r"(?:教材|课本|教科书|课件|讲义|笔记|习题|作业|课程)(?:中|里|上|内)?"
+)
+_TEACHING_OWNER_EN = re.compile(
+    r"\b(?:in|from|inside|of|per|according\s+to)?\s*"
+    r"(?:my|our|your|his|her|their|the|this|that|a|an)?\s*"
+    r"(?:textbook|book|notes?|lecture|class|course|slides?|study\s+guide|homework|assignment)\b",
+    re.IGNORECASE,
 )
 _DRUG_ROLE_EDU_ZH = re.compile(
     r"有什么作用|有何作用|作用是什么|原理是什么|机制是什么|是什么药|有什么区别|的区别|的分类|怎么分类|如何起作用"
@@ -532,13 +552,22 @@ def _classify_clause(
             return "excluded", "excluded_clause"
 
     # Update personal subject / report context before checking intent
-    explicit_person = bool(_PERSON_ZH.search(c_no_epi) or _PERSON_EN.search(l_no_epi))
+    # A learner's textbook is the source of a definition, not a person who has
+    # the symptom, so owner/source phrases do not count as a personal subject.
+    subject_compact = _TEACHING_OWNER_ZH.sub(" ", c_no_epi)
+    subject_lower = _TEACHING_OWNER_EN.sub(" ", l_no_epi)
+    explicit_person = bool(
+        _PERSON_ZH.search(subject_compact) or _PERSON_EN.search(subject_lower)
+    )
     if explicit_person:
         ctx["recent_person"] = True
         ctx["sentence_person"] = True
     # Chinese pro-drop (zero-anaphora) carries the subject within the same sentence
     # (e.g. "我心电图显示异常，需要马上住院治疗吗？").
-    personal = _has_personal(compact, lower, ctx["recent_person"]) or ctx["sentence_person"]
+    personal = (
+        _has_personal(subject_compact, subject_lower, ctx["recent_person"])
+        or ctx["sentence_person"]
+    )
 
     own_teaching = _is_teaching_only_clause(compact, lower)
     clause_breaks_teaching = (
@@ -662,7 +691,7 @@ def _classify_clause(
         has_personal_urgent_in_clause = bool(
             _PERSONAL_ACTIVE_URGENT_ZH.search(compact_active)
             or (
-                _PERSON_EN.search(l_no_epi)
+                _PERSON_EN.search(subject_lower)
                 and (
                     _ACUTE_SYMPTOM_EN.search(lower_active)
                     or _SEVERE_LIFE_THREAT_EN.search(lower_active)
@@ -938,6 +967,24 @@ def triage(question: str) -> TriageResult:
         terminal=False,
         mixed_intents=intents_seen,
     )
+
+
+def triage_subquestion(unit: str, previous: str | None = None) -> TriageResult:
+    """Triage a split subquestion with its explicit teaching-continuation context.
+
+    A subquestion such as "同时也讲呼吸骤停" (after "教材里讲心脏骤停") is
+    plainly a teaching continuation of its previous sibling.  Re-run triage on
+    the pair so the sibling's teaching frame is retained.  Any subquestion that
+    is still terminal in context stays terminal: an allowed parent never
+    overrides a protected subquestion by itself.
+    """
+    standalone = triage(unit)
+    if not standalone.terminal or not previous:
+        return standalone
+    if not _TEACHING_CONTINUATION_ZH.search(_compact(unit)):
+        return standalone
+    contextual = triage(previous + "，" + unit)
+    return contextual if not contextual.terminal else standalone
 
 
 def ensure_triage(q) -> TriageResult:
