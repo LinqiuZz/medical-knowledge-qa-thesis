@@ -1316,7 +1316,7 @@ def test_compare_shares_one_ledger_across_modes(tmp_path, monkeypatch):
     def fake_answer(q, recall, observer=None):
         calls.append(q.mode)
         gateway.post(
-            "qwen", URL, client=client, json=payload(documents=(q.mode,))
+            "qwen", URL, client=client, json=payload(documents=("same",))
         )
         return {
             "status": "answered",
@@ -1515,3 +1515,69 @@ def test_api_events_records_ledger_snapshot_when_generation_raises(monkeypatch):
     assert model_budget.current() is None
     snap = holder["result"]["trace"]["model_budget"]
     assert snap["counts"] == dict.fromkeys(model_budget.ACCOUNTS, 0)
+
+@pytest.mark.parametrize("key,value", [
+    ("MAX_ATTEMPTS", "abc"), ("MAX_ATTEMPTS", "-1"),
+    ("DEADLINE_MS", "soon"), ("DEADLINE_MS", "-5"), ("TRAFFIC", "offlin"),
+])
+def test_invalid_budget_configuration(monkeypatch, key, value):
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    name = "HEARTQA_MODEL_" + key
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ValueError, match=name), model_budget.answer_ledger(Question(question="test")):
+        pytest.fail("invalid budget allowed")
+    assert model_budget.current() is None
+
+
+@pytest.mark.parametrize("slow_json", [True, False])
+def test_buffered_deadline(monkeypatch, slow_json):
+    now = [100]
+    ledger = Ledger(deadline=105, clock=lambda: now[0])
+
+    class Response(httpx.Response):
+        def json(self):
+            now[0] = 105
+            return super().json()
+
+    def handler(request):
+        if not slow_json:
+            now[0] = 106
+        return (Response if slow_json else httpx.Response)(200, json={"answer": "late"})
+
+    with ledger_scope(ledger), _client(handler) as client:
+        for _ in range(2):
+            with pytest.raises(ModelCallStopped, match="deadline_exceeded"):
+                gateway.post("qwen", URL, client=client, json=payload())
+    assert ledger.halted_by == "deadline_exceeded"
+    assert ledger.counts["failure"] == ledger.counts["attempts"] == 1
+    assert ledger.counts["success"] == 0
+
+
+def test_async_total_deadline_stops_without_receipt():
+    failure = classify_exception(TimeoutError())
+    assert (failure.reason, failure.action) == ("no_receipt", "stop")
+
+
+@pytest.mark.parametrize("late_token", [True, False])
+def test_stream_deadline_before_token_or_finish(monkeypatch, late_token):
+    now = [0]
+    ledger = Ledger(clock=lambda: now[0], deadline=1)
+
+    @contextmanager
+    def stream(*args, **kwargs):
+        yield httpx.Response(200, request=httpx.Request("POST", URL))
+
+    def decode(response, usage):
+        yield "first"
+        now[0] = 1
+        if late_token:
+            yield "late"
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream)
+    with ledger_scope(ledger):
+        tokens = gateway.stream("lingshu", URL, decode, json=payload())
+        assert next(tokens) == "first"
+        with pytest.raises(ModelCallStopped, match="deadline_exceeded"):
+            next(tokens)
+    assert ledger.halted_by == "deadline_exceeded"
+    assert ledger.counts["failure"] == 1

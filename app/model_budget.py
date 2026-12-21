@@ -68,7 +68,7 @@ TRAFFIC = ("online", "offline")
 
 
 class ModelCallStopped(httpx.HTTPError):
-    """The ledger refused a call before it was sent.
+    """The ledger refused a call or stopped a late response.
 
     Subclassing HTTPError lets every existing provider adapter use its normal
     httpx fallback branch without needing new exception handling.
@@ -239,6 +239,8 @@ def classify_status(status: int, retry_after: float | None = None) -> Failure:
 
 def classify_exception(exc: BaseException) -> Failure:
     """Classify transport exceptions without reading their message text."""
+    if isinstance(exc, ModelCallStopped):
+        return Failure(exc.reason, 'stop')
     if isinstance(exc, httpx.HTTPStatusError):
         response = exc.response
         retry_after = None
@@ -252,7 +254,7 @@ def classify_exception(exc: BaseException) -> Failure:
         return Failure("network_error", "degrade")
     if isinstance(exc, httpx.PoolTimeout):
         return Failure("gateway_busy", "degrade")
-    if isinstance(exc, httpx.TimeoutException):
+    if isinstance(exc, (httpx.TimeoutException, TimeoutError)):
         # A read/write timeout may follow a sent request: never auto retry.
         return Failure("no_receipt", "stop")
     if isinstance(exc, httpx.RemoteProtocolError):
@@ -450,6 +452,7 @@ class Ledger:
     def bind(self, **overrides: Any) -> Iterator["Ledger"]:
         """Temporarily override key fields, e.g. one subquestion/candidate set."""
         allowed = {
+            "compare_mode",
             "model",
             "template",
             "params",
@@ -498,6 +501,9 @@ class Ledger:
         model = self._binding_value("model", body.get("model", provider))
         candidates = self._binding_value("candidates", _infer_candidates(payload))
         params = self._binding_value("params", payload)
+        mode = self._binding_value("compare_mode", None)
+        if mode is not None:
+            params = {"compare_mode": mode, "payload": params}
         if stream:
             # A streamed completion and a POST body are not interchangeable.
             params = {"payload": params, "stream": True}
@@ -833,9 +839,12 @@ def _env_int(name: str) -> int | None:
     if raw is None or not raw.strip():
         return None
     try:
-        return int(raw)
-    except ValueError:
-        return None
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be an integer") from exc
+    if value < 0:
+        raise ValueError(f"{name} must be non-negative")
+    return value
 
 
 @contextmanager
@@ -859,9 +868,9 @@ def answer_ledger(q: Any) -> Iterator["Ledger | None"]:
         return
     max_attempts = _env_int("HEARTQA_MODEL_MAX_ATTEMPTS")
     deadline_ms = _env_int("HEARTQA_MODEL_DEADLINE_MS")
-    traffic = (os.getenv("HEARTQA_MODEL_TRAFFIC") or "online").strip().lower()
+    traffic = (os.getenv("HEARTQA_MODEL_TRAFFIC") or "").strip().lower() or "online"
     if traffic not in TRAFFIC:
-        traffic = "online"
+        raise ValueError("HEARTQA_MODEL_TRAFFIC must be online or offline")
     clock = time.monotonic
     deadline = clock() + deadline_ms / 1000 if deadline_ms and deadline_ms > 0 else None
     ledger = Ledger(

@@ -738,6 +738,27 @@ class UnboundReference(ValueError):
     """Discard the entire offline replay when a proposed dependency fails."""
 
 
+def screened_result(q):
+    """Return a terminal response before touching request resources."""
+    guard = boundary(q.question)
+    if not guard:
+        return None
+    result = qa._gap(*guard)
+    trace = result["trace"]
+    trace.update(requested=q.mode, workflow="langgraph", elapsed_ms=0,
+                 nodes=[{"name": "screen", "status": guard[0]}],
+                 triage={"status": guard[0]}, retrieval_api_calls={})
+    if os.getenv("HEARTQA_JEV_EVIDENCE") == "shadow" and q.decision == "jev":
+        trace["semantic_evidence"] = {"status": "skipped", "calls": 0, "action": "keep"}
+    if qa.subquestion_review_shadow_enabled():
+        trace["subquestion_review"] = {
+            "mode": "shadow", "status": "skipped", "stage": "safety",
+            "reason": "safety_screen", "safety": guard[0],
+            "applied": False, "extra_requests": 0,
+        }
+    return result
+
+
 def answer(q, recall: Recall, observer=None, *, offline_plan=None):
     with model_budget.answer_ledger(q) as ledger:
         if ledger is not None:

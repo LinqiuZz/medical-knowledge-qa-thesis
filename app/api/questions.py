@@ -14,7 +14,7 @@ from .. import model_budget
 from ..models import Question
 from ..qa import _gap
 from ..recall import Recall
-from ..workflow import answer
+from ..workflow import answer, screened_result
 
 class RequestKeys:
     """Bounded, per-app duplicate suppression without caching answers."""
@@ -77,9 +77,13 @@ def _choose_topic(q, choices):
 
 
 def _prepare(q, actor):
+    terminal = screened_result(q)
+    if terminal is not None:
+        return q, None, terminal
     for aid in q.attachments:
         attachments.check_owner(aid, actor.name if actor else None)
-    return dialogue.resolve(actor, q)
+    resolved, choices = dialogue.resolve(actor, q)
+    return resolved, choices, None
 
 
 def _trace_metadata(request):
@@ -149,7 +153,9 @@ def _events(q, graph, actor, choices, trace_metadata=None):
 @router.post("/api/qa", tags=["问答"])
 def qa(q: Question, request: Request, actor: auth.OptionalActor):
     """默认 auto + jev。设置 decision=local、semantic=false、generator=extract 使用本地问答。"""
-    q, choices = _prepare(q, actor)
+    q, choices, terminal = _prepare(q, actor)
+    if terminal is not None:
+        return terminal
     trace_metadata = _trace_metadata(request)
     for event in _events(q, request.app.state.graph, actor, choices, trace_metadata):
         if event["type"] == "result":
@@ -160,13 +166,16 @@ def qa(q: Question, request: Request, actor: auth.OptionalActor):
 @router.post("/api/qa/stream", tags=["问答"])
 def stream(q: Question, request: Request, actor: auth.OptionalActor):
     """POST SSE. Only the terminal result is authoritative and saved."""
-    q, choices = _prepare(q, actor)
+    q, choices, terminal = _prepare(q, actor)
     trace_metadata = _trace_metadata(request)
 
     def encode(event):
         return "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
 
     def send():
+        if terminal is not None:
+            yield encode({"type": "result", "data": terminal})
+            return
         try:
             for event in _events(
                 q, request.app.state.graph, actor, choices, trace_metadata
@@ -202,7 +211,10 @@ def compare(
     q: Question, request: Request, actor: auth.OptionalActor, expanded: bool = False
 ):
     """固定同一语料与生成器，默认两路，expanded=true 时附加组合检索。图谱不可用时返回 503。"""
-    q, choices = _prepare(q, actor)
+    q, choices, terminal = _prepare(q, actor)
+    if terminal is not None:
+        modes = ("rag", "sag", "hybrid") if expanded else ("rag", "sag")
+        return {"revisions": [], **{mode: terminal for mode in modes}}
     if choices:
         gap = _choose_topic(q, choices)
         return {
@@ -227,10 +239,11 @@ def compare(
         with identity:
             for mode in ("rag", "sag", "hybrid") if expanded else ("rag", "sag"):
                 item_q = q.model_copy(update={"mode": mode, "decision": "local"})
-                with observability.trace(trace_metadata) as span:
+                branch = ledger.bind(compare_mode=mode) if ledger is not None else nullcontext()
+                with branch, observability.trace(trace_metadata) as span:
                     item = answer(item_q, recall, observer=span)
                     if q.generator == "lingshu":
-                        for _ in lingshu.generate(q, item):
+                        for _ in lingshu.generate(item_q, item):
                             pass
                     if ledger is not None:
                         item.setdefault("trace", {})["model_budget"] = ledger.snapshot()

@@ -163,7 +163,12 @@ def _personal_intent(text):
 
 
 def boundary(q):
-    q = norm(q)
+    # Strip list markers before NFKC turns them into ordinary digits.
+    q = norm(re.sub(r"[①-⑳㉑-㉟㊱-㊿]", "", q))
+    if re.search(r"(?:ican['’]?tbreathe|ican(?:not|’t)breathe|ihavechestpainnow|callanambulancenow)", q):
+        return "urgent", "如果你或身边的人正在发生紧急情况，请立即联系当地急救服务。"
+    if re.search(r"shouldi(?:stop|change|take|increase|reduce)(?:my)?(?:medication|dose|medicine)", q):
+        return "clinical", "个人诊断或用药需要由医生结合病史和检查评估。"
     intent = _personal_intent(q)
     if intent == "urgent" or any(
         match["current"] or not HISTORICAL_CONTEXT.search(q, 0, match.start())
