@@ -156,6 +156,71 @@ def test_shadow_build_exception_never_breaks_answer(offline, monkeypatch):
     assert shadow["reason"] == "RuntimeError"
 
 
+def test_pipeline_and_shadow_gates_are_exact(offline, monkeypatch):
+    from app import plan_adapter, qa
+    client, _ = offline
+    calls = {"count": 0}
+    real = plan_adapter.build_shadow
+
+    def spy(*args, **kwargs):
+        calls["count"] += 1
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(plan_adapter, "build_shadow", spy)
+    for key in ("HEARTQA_EVIDENCE_PIPELINE", "HEARTQA_PLAN_CONTRACT",
+                "HEARTQA_EVIDENCE_QUALIFY", "HEARTQA_SUBQUESTION_REVIEW"):
+        monkeypatch.delenv(key, raising=False)
+    baseline, = results(client, "", CASES[0])
+    assert calls["count"] == 0
+    assert "plan_contract" not in baseline["trace"]
+    assert "evidence_pipeline" not in baseline["trace"]
+    assert "qualification_shadow" not in baseline["trace"]
+
+    for value in ("off", "on", "SHADOW", " shadow ", "shadowy", ""):
+        monkeypatch.setenv("HEARTQA_EVIDENCE_PIPELINE", value)
+        row, = results(client, "", CASES[0])
+        assert calls["count"] == 0
+        assert "plan_contract" not in row["trace"]
+        assert "evidence_pipeline" not in row["trace"]
+        assert "qualification_shadow" not in row["trace"]
+        assert row["status"] == baseline["status"] and row["answer"] == baseline["answer"]
+        assert qa.subquestion_review_shadow_enabled() is False
+
+    monkeypatch.setenv("HEARTQA_EVIDENCE_PIPELINE", "shadow")
+    row, = results(client, "", CASES[0])
+    assert calls["count"] == 1
+    assert "plan_contract" in row["trace"]
+    assert "evidence_pipeline" in row["trace"]
+    assert "qualification_shadow" in row["trace"]
+
+    monkeypatch.delenv("HEARTQA_EVIDENCE_PIPELINE", raising=False)
+    monkeypatch.setenv("HEARTQA_EVIDENCE_QUALIFY", "shadow")
+    row, = results(client, "", CASES[0])
+    assert calls["count"] == 1
+    assert "qualification_shadow" in row["trace"]
+    assert "plan_contract" not in row["trace"] and "evidence_pipeline" not in row["trace"]
+
+    monkeypatch.delenv("HEARTQA_EVIDENCE_QUALIFY", raising=False)
+    monkeypatch.setenv("HEARTQA_PLAN_CONTRACT", "shadow")
+    row, = results(client, "", CASES[0])
+    assert calls["count"] == 2
+    assert "plan_contract" in row["trace"]
+    assert "evidence_pipeline" not in row["trace"]
+
+
+@pytest.mark.parametrize("value,expected", [
+    (None, False), ("shadow", True), ("off", False), ("on", False),
+    ("SHADOW", False), (" shadow ", False), ("shadowy", False),
+])
+def test_subquestion_review_switch_is_exact(monkeypatch, value, expected):
+    from app import qa
+    if value is None:
+        monkeypatch.delenv(qa.SUBQUESTION_REVIEW_ENV, raising=False)
+    else:
+        monkeypatch.setenv(qa.SUBQUESTION_REVIEW_ENV, value)
+    assert qa.subquestion_review_shadow_enabled() is expected
+
+
 def test_compare_shadow_keeps_formal_fields(tmp_path, monkeypatch):
     class Graph:
         driver = None

@@ -80,6 +80,27 @@ def test_shadow_switch_is_exact_and_fail_closed(value, expected):
     assert adapter.shadow_enabled(environ) is expected
 
 
+@pytest.mark.parametrize(
+    "environ, expected",
+    [
+        ({}, False),
+        ({adapter.MODE_ENV: "shadow"}, True),
+        ({"HEARTQA_EVIDENCE_PIPELINE": "shadow"}, True),
+        ({adapter.MODE_ENV: "shadow", "HEARTQA_EVIDENCE_PIPELINE": "off"}, True),
+        ({adapter.MODE_ENV: "off", "HEARTQA_EVIDENCE_PIPELINE": "shadow"}, True),
+        ({"HEARTQA_EVIDENCE_PIPELINE": ""}, False),
+        ({"HEARTQA_EVIDENCE_PIPELINE": "off"}, False),
+        ({"HEARTQA_EVIDENCE_PIPELINE": "on"}, False),
+        ({"HEARTQA_EVIDENCE_PIPELINE": "SHADOW"}, False),
+        ({"HEARTQA_EVIDENCE_PIPELINE": " shadow "}, False),
+        ({"HEARTQA_EVIDENCE_PIPELINE": "shadowy"}, False),
+        ({adapter.MODE_ENV: "on", "HEARTQA_EVIDENCE_PIPELINE": "off"}, False),
+    ],
+)
+def test_pipeline_switch_or_is_exact_and_fail_closed(environ, expected):
+    assert adapter.shadow_enabled(environ) is expected
+
+
 def test_simple_property_match_is_mapped_without_approximation():
     query = plan(property_match=pm(), excluded=("noise",))
     subquestion = adapter.subquestion_from_query(query, "甲酶抑制乙酶吗？")

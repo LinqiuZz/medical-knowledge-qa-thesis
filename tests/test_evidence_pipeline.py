@@ -159,6 +159,22 @@ def test_directed_proposal_all_reason_codes():
     assert run(evidence=empty_entities)["reason"] == "missing_endpoint"
 
 
+def test_evidence_git_binding_fields():
+    from benchmarks.evidence_pairs import BASE_COMMIT, REFERENCE_COMMIT, git_binding
+
+    binding = git_binding()
+    assert set(binding) == {
+        "candidate_commit", "candidate_tree", "dirty",
+        "base_commit", "base_tree", "reference_commit",
+    }
+    assert binding["base_commit"] == BASE_COMMIT
+    assert binding["reference_commit"] == REFERENCE_COMMIT
+    assert binding["candidate_commit"] and len(binding["candidate_commit"]) == 40
+    assert binding["candidate_tree"] and len(binding["candidate_tree"]) == 40
+    assert binding["base_tree"] and len(binding["base_tree"]) == 40
+    assert isinstance(binding["dirty"], bool)
+
+
 def test_fusion_vector_ledger_metadata_matches_vector_stage():
     from app.recall_ledger import build_recall_ledger
 

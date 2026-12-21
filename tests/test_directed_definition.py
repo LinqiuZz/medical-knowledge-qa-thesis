@@ -91,10 +91,28 @@ def test_bound_flow_definition(client, monkeypatch, suffix):
     ("甲泵送血到远端。", True),
     ("甲泵向远端输血。", True),
     ("甲泵不泵血到远端。", False),
+    # Legitimate summaries must not be over-rejected (A-01 balance).
+    ("甲泵的主要功能是向远端供血。", True),
+    ("甲泵的主要作用为向远端泵血。", True),
+    ("甲泵承担着向远端供血的任务。", True),
+    ("甲泵通过向远端泵血维持循环。", True),
+    ("甲泵向远端供血而不是接收回流。", True),
+    ("甲泵是向远端泵血的心腔，不是接收回流的腔室。", True),
+    ("甲泵负责把血液泵到远端。", True),
+    ("甲泵不是向远端供血。", False),
+    ("甲泵未向远端供血。", False),
+    ("甲泵没有向远端供血。", False),
+    ("甲泵与乙泵相比负责向远端供血。", False),
 ])
 def test_subject_polarity_and_destination_share_one_clause(statement, expected):
     from app.focus import supports_flow
     assert supports_flow(statement, ["甲泵"], "远端") is expected
+
+
+def test_supports_flow_accepts_through_phrase_without_other_subject():
+    from app.focus import supports_flow
+    assert supports_flow("冠状动脉是为心肌输送血液的血管。", ["冠状动脉"], "心肌")
+    assert not supports_flow("冠状动脉由另一血管向心肌供血。", ["冠状动脉"], "心肌")
 
 
 def test_flow_destinations_orders_and_fail_closed_cue():
