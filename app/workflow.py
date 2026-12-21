@@ -2,9 +2,6 @@
 
 import os
 import re
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import nullcontext
-from contextvars import copy_context
 from dataclasses import dataclass
 from time import perf_counter
 from typing import TypedDict
@@ -25,16 +22,25 @@ from . import (
     references,
     semantic,
     store,
+    subquestion_execution,
     subquestion_result,
     usage_governance,
 )
-from .compound import RELATION, context_for, needs_previous, split_question
+from .compound import context_for, split_question
 from .decision import boundary
-from .graph import GraphUnavailable
 from .models import Question
 from .recall import Recall
 from .retrieval import experiment
 from .review import EvidenceReview, for_request
+from .subquestion_execution import (
+    attach_plan_trace as _attach_plan_trace,
+)
+from .subquestion_execution import (
+    merge_part as _merge_part,
+)
+from .subquestion_execution import (
+    stage_units,
+)
 
 
 PARALLEL_ENV = "ECG_PARALLEL_SUBQUESTIONS"
@@ -361,176 +367,44 @@ def _take_shadows(state, result, index):
 
 
 def retrieve(s: State, runtime: Runtime[Services]):
-    index = len(s.get("parts", [])) + 1
-    with _bind_subquestion(s["current"], len(s.get("parts", []))):
-        result = qa._answer_one(
-            s["current"],
-            runtime.context.recall,
-            reviewer=runtime.context.reviewer,
-            compound=len(s["units"]) > 1,
-        )
+    index = len(s.get("parts", []))
+    result = subquestion_execution.run_unit(
+        s["current"],
+        runtime.context.recall,
+        runtime.context.reviewer,
+        index,
+        ledger=model_budget.current(),
+        compound=len(s["units"]) > 1,
+        retry=False,
+    )
     return {
         "result": result,
-        "qualification_shadows": _take_shadows(s, result, index),
+        "qualification_shadows": _take_shadows(s, result, index + 1),
     }
 
 
-def _bind_subquestion(current, index):
-    """Scope one subquestion so equal payloads across subquestions never reuse."""
-    ledger = model_budget.current()
-    if ledger is None:
-        return nullcontext()
-    return ledger.bind(
-        subquestion={"index": index, "text": current.question}
-    )
-
-
-def _needs_retry(question, result):
-    trace = result["trace"]
-    choice = trace["decision"]
-    jev = choice.get("provider") == "jev"
-    return (
-        question.mode == "auto"
-        and result["status"] == "insufficient"
-        and (
-            choice.get("backup") in {"rag", "sag", "hybrid"}
-            if jev
-            else trace["selected"] in {"rag", "sag"}
-        )
-        and trace.get("review", {}).get("decision") in {None, "reject", "accept"}
-        and trace.get("gap") != "unsupported_aspect"
-        and not trace.get("fallback")
-    )
-
-
 def next_retrieval(s: State):
-    return "retry" if _needs_retry(s["question"], s["result"]) else "collect"
-
-
-def _retry_result(current, original, compound, recall, reviewer, index):
-    first = original["trace"]["selected"]
-    decision = original["trace"]["decision"]
-    jev = decision["provider"] == "jev"
-    other = decision["backup"] if jev else ("sag" if first == "rag" else "rag")
-    second = current.model_copy(
-        update={"mode": other, "decision": "jev" if jev else "local"}
+    return (
+        "retry"
+        if subquestion_execution.needs_retry(s["question"], s["result"])
+        else "collect"
     )
-    try:
-        with _bind_subquestion(current, index):
-            candidate = qa._answer_one(
-                second,
-                recall,
-                reviewer=reviewer,
-                compound=compound,
-            )
-    except HTTPException as exc:
-        if other not in {"sag", "hybrid"} or not isinstance(
-            exc.__cause__, GraphUnavailable
-        ):
-            raise
-        candidate = None
-    chosen = candidate if candidate and candidate["status"] == "answered" else original
-
-    def attempt(mode, item):
-        step = {"mode": mode, "status": item["status"] if item else "unavailable"}
-        if item and "review" in item["trace"]:
-            step["review"] = item["trace"]["review"]
-        if item:
-            for field in ("rerank_decision", "rerank", "retrieval_api_calls"):
-                if field in item["trace"]:
-                    step[field] = item["trace"][field]
-        return step
-
-    durations = [
-        x["trace"]["retrieval_ms"]
-        for x in (original, candidate)
-        if x and x["trace"]["retrieval_ms"] is not None
-    ]
-    chosen["trace"].update(
-        requested="auto",
-        decision=original["trace"]["decision"],
-        decision_ms=original["trace"].get("decision_ms"),
-        attempts=[attempt(first, original), attempt(other, candidate)],
-        retrieval_api_calls=qa.call_totals([original, candidate]),
-        retrieval_ms=round(sum(durations), 3) if durations else None,
-    )
-    return chosen
 
 
 def retry(s: State, runtime: Runtime[Services]):
-    index = len(s.get("parts", [])) + 1
-    result = _retry_result(
+    index = len(s.get("parts", []))
+    result = subquestion_execution.retry_result(
         s["current"],
         s["result"],
         len(s["units"]) > 1,
         runtime.context.recall,
         runtime.context.reviewer,
-        len(s.get("parts", [])),
+        index,
+        ledger=model_budget.current(),
     )
     return {
         "result": result,
-        "qualification_shadows": _take_shadows(s, result, index),
-    }
-
-
-def _attach_plan_trace(item, role_plan, planner):
-    trace = item.setdefault("trace", {})
-    view = subquestion_result.view(item)
-    entities = view.get("entities") or trace.get("entities") or []
-    targets = role_plan["targets"] or entities
-    trace.update(
-        roles=role_plan["mentions"],
-        planner=planner,
-        target_entities=targets,
-        candidate_entities=role_plan["candidates"],
-    )
-    contract_fields = {"target_entities": targets}
-    if role_plan.get("depends_on"):
-        trace.update(
-            depends_on=role_plan["depends_on"], reference=role_plan["reference"]
-        )
-        contract_fields["depends_on"] = role_plan["depends_on"]
-    if qa.subquestion_review_shadow_enabled():
-        # Record only what the legacy planner already resolved.  The #11
-        # shadow view reads these fields; the answer path never does.
-        if role_plan.get("missing_context"):
-            trace["reference_failed"] = True
-        if role_plan.get("antecedent") is not None and not role_plan.get("depends_on"):
-            trace["depends_on"] = int(role_plan["antecedent"]) + 1
-    subquestion_result.ensure(item, **contract_fields)
-
-
-def _merge_part(parts, units, current, explicit, result, context_sources=None):
-    sub_id = len(parts) + 1
-    trace = result.setdefault("trace", {})
-    if context_sources:
-        trace["context_sources"] = context_sources
-    for claim in result["claims"]:
-        claim["subquestion_id"] = sub_id
-    subquestion_result.ensure(result, status=result.get("status"))
-    if context_sources is not None:
-        subquestion_result.ensure(
-            result, context_sources=list(context_sources)
-        )
-    view = subquestion_result.view(result)
-    if view.get("chain_endpoint"):
-        previous = [view["chain_endpoint"]]
-    elif (
-        current.context_entity
-        and explicit
-        and view.get("intent") == "comparison"
-    ):
-        previous = [*explicit, current.context_entity]
-    else:
-        previous = explicit or (
-            [current.context_entity]
-            if current.context_entity
-            else view.get("entities", [])
-        )
-    return list(dict.fromkeys(previous)), {
-        "id": sub_id,
-        "question": units[sub_id - 1],
-        **result,
+        "qualification_shadows": _take_shadows(s, result, index + 1),
     }
 
 
@@ -570,68 +444,6 @@ def after_part(s: State):
     return "assemble" if len(s["parts"]) == len(s["units"]) else "prepare"
 
 
-REFERENCE_SURFACE = re.compile(
-    r"(?:这个|该|此|这种|这些|上述|那个)(?:波群|波形)"
-    r"|(?:这一|这个|该|这种|此)(?:心律|节律)"
-    r"|(?:这个|该|这项|这种|此)(?:检查|记录|监测)"
-    r"|(?:这种|这个|该)(?:现象|干扰)"
-)
-
-
-def _depends_on_earlier(text, plan, catalogue):
-    """Mirror the dependency triggers used by prepare and entity_roles.follow."""
-    if plan.get("named_term"):
-        return False
-    targets = plan.get("targets") or []
-    if (
-        plan.get("antecedent") is not None
-        or plan.get("depends_on")
-        or plan.get("reference")
-        or plan.get("missing_context")
-    ):
-        return True
-    if entity_roles.REF.search(text) or REFERENCE_SURFACE.search(text):
-        return True
-    if plan.get("intent") == "comparison" and len(targets) < 2:
-        return True
-    if not targets and text.startswith("并") and entity_roles.QUESTION_WORD.search(text):
-        return True
-    if not targets and re.search(
-        r"佩戴|检查时|检查当天|做这|该记录|分别(?:反映|代表)", text
-    ):
-        return True
-    if not targets and not entity_roles.DEICTIC.match(text):
-        path = chain.plan(text, leading=True)
-        if path and path.spans and path.spans[0][0] == 0:
-            return True
-    return needs_previous(text, catalogue)
-
-
-def stage_units(units, catalogue, plans=None):
-    """Group consecutive independent units; dependent units always run alone."""
-    stages, current = [], []
-    for index, text in enumerate(units):
-        plan = plans[index] if plans is not None else {}
-        if _depends_on_earlier(text, plan, catalogue):
-            if current:
-                stages.append(current)
-                current = []
-            stages.append([index])
-        else:
-            current.append(index)
-    if current:
-        stages.append(current)
-    return stages
-
-
-def _run_unit(current, recall, reviewer, index):
-    with _bind_subquestion(current, index):
-        result = qa._answer_one(current, recall, reviewer=reviewer, compound=True)
-    if _needs_retry(current, result):
-        result = _retry_result(current, result, True, recall, reviewer, index)
-    return result
-
-
 def batch(s: State, runtime: Runtime[Services]):
     """Run independent subquestions concurrently in order-preserving stages."""
     q = s["question"]
@@ -641,15 +453,18 @@ def batch(s: State, runtime: Runtime[Services]):
     stages = stage_units(units, catalogue, plans)
     recall = runtime.context.recall
     reviewer = runtime.context.reviewer
+    ledger = model_budget.current()
     parts, previous = [], []
     shadows = {}
     for stage in stages:
-        used = {pid for p in parts for claim in p["claims"] for pid in claim["citations"]}
+        used = subquestion_execution.used_citations(parts)
         reserved = len(units) - (stage[-1] + 1)
         available = max(q.limit - len(used) - reserved, 1)
         # Probe with the serial first-unit allowance, then settle each later
         # unit's limit from the budget actually left by its predecessors.
-        initial_limit = max(1, available - (len(stage) - 1))
+        initial_limit = subquestion_execution.initial_stage_limit(
+            available, len(stage)
+        )
         slots, jobs, initial_limits = [], {}, {}
         for position, index in enumerate(stage):
             item = _prepare_unit(
@@ -675,37 +490,52 @@ def batch(s: State, runtime: Runtime[Services]):
                 slots.append(None)
         if len(jobs) == 1:
             slot, (item, current) = next(iter(jobs.items()))
-            slots[slot] = (item, _run_unit(current, recall, reviewer, stage[slot]))
+            slots[slot] = (
+                item,
+                subquestion_execution.run_unit(
+                    current, recall, reviewer, stage[slot], ledger=ledger
+                ),
+            )
         elif jobs:
-            with ThreadPoolExecutor(max_workers=min(len(jobs), 4)) as pool:
-                # Workers start with an empty context.  Copy the parent context
-                # per job so the request ledger, its per-subquestion binding,
-                # the retrieval experiment and the request budget all reach the
-                # parallel calls without sharing one mutable Context object.
-                futures = {
-                    slot: pool.submit(
-                        copy_context().run,
-                        _run_unit,
-                        current,
-                        recall,
-                        reviewer,
-                        stage[slot],
-                    )
-                    for slot, (item, current) in jobs.items()
-                }
-                for slot, future in futures.items():
-                    slots[slot] = (jobs[slot][0], future.result())
+            tasks = {
+                slot: (current, stage[slot])
+                for slot, (item, current) in jobs.items()
+            }
+
+            def work(payload, active_ledger):
+                current, unit_index = payload
+                return subquestion_execution.run_unit(
+                    current,
+                    recall,
+                    reviewer,
+                    unit_index,
+                    ledger=active_ledger,
+                )
+
+            results = subquestion_execution.run_parallel(
+                tasks, work, ledger=ledger
+            )
+            for slot, result in results.items():
+                slots[slot] = (jobs[slot][0], result)
         remaining = available
         seen = set(used)
         for position, (item, result) in enumerate(slots):
             if position in initial_limits:
-                allowed = min(
+                allowed = subquestion_execution.settled_limit(
                     item["current"].limit,
-                    max(1, remaining - (len(stage) - position - 1)),
+                    remaining,
+                    position,
+                    len(stage),
                 )
                 if initial_limits[position] != allowed:
                     current = item["current"].model_copy(update={"limit": allowed})
-                    result = _run_unit(current, recall, reviewer, stage[position])
+                    result = subquestion_execution.run_unit(
+                        current,
+                        recall,
+                        reviewer,
+                        stage[position],
+                        ledger=ledger,
+                    )
                     slots[position] = (item, result)
             # Only finalized claims count. Probe results replaced above and
             # cards already used by earlier subquestions take no new slot.
