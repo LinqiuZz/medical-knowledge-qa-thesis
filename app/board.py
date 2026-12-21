@@ -14,7 +14,7 @@ from pathlib import Path
 from . import observability
 
 ROOT = Path(__file__).resolve().parents[1]
-REPORT = ROOT / "benchmarks" / "results" / "independent-v2" / "run.json"
+REPORT = ROOT / "benchmarks" / "results" / "independent" / "run.json"
 HISTORY = REPORT.with_name("history.json")
 MAX_OBSERVATIONS = 2000
 MAX_SCORES = 5000

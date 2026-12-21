@@ -120,11 +120,8 @@ def load_model(directory):
         raise ValueError("invalid probability thresholds")
     if not isinstance(config["version"], str) or not config["version"].strip():
         raise ValueError("missing version")
-    options = ort.SessionOptions()
-    options.intra_op_num_threads = 1
-    options.inter_op_num_threads = 1
     return ort.InferenceSession(
-        str(Path(directory) / "model.onnx"), sess_options=options, providers=["CPUExecutionProvider"]
+        str(Path(directory) / "model.onnx"), providers=["CPUExecutionProvider"]
     ), config
 
 
