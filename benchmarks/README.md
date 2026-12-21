@@ -97,3 +97,9 @@ python benchmarks/run.py --jev --output benchmarks/results/my-jev-run
 脚本在执行前后核对当前段落与版本。手动 SAG 故障会中止评测。结果分别保存最终用到的路径、提供方、模型返回的选择（新版服务）、可用的模型名和置信度、回退原因、直接证据、路径和计时。Jev 接通后，应再同时报告收到有效模型选择的覆盖率、在有效选择中的路由正确率和最终直接证据覆盖；低置信回退不能当作模型成功选中本地路径。
 
 每题在 outcomes.jsonl 的 `routing_units` 按原顺序保存每个单问或子问的路由决定、实际检索路径、回退和重试。summary.json 的 `unit_routing` 按首次运行统计。模型返回覆盖率的分子是实际收到有效选择的次数（包括低置信回退），分母是需要选路的次数；前置分流单列。采用次数指提供方为 Jev 的决策。冻结题只有整题偏好，所以模型匹配率只在有单一路径标注、未拆分且有有效返回的题目上计算。复合题的子问可逐次查阅，不计入这项匹配率。无可评分样本时报告保留空分母。
+
+## 聚合响应结构契约（#26）
+
+`benchmarks/aggregate_contract.py` 是独立于生产组装函数的纯结构校验。v1.0 校验聚合正文与子问正文的顺序/归属、顶层 claims 与子问展平 claims、citation 绑定和合法状态形态。`benchmarks.dsh.check` 已接入；结构失败成为前置硬门禁，因此评分口径较 `80c3faf` 收严（对结构合法响应的评分步骤不变）。[版本差异、合并依赖与 #51 离线配对验收接入点](../docs/AGGREGATE-RESPONSE-CONTRACT.md)。
+
+离线配对复测入口 [`benchmarks.aggregate_contract_retest`](aggregate_contract_retest.py) 用同一批真实离线响应成对运行旧（`80c3faf`）/新 `dsh.check` 并统一调用 `validate_aggregate`；[报告与逐样本结果](results/aggregate-contract-20261220/report.md)（12 条原始响应 + 31 条变异：旧 16/31 通过、11 次异常 → 新 0/31 通过、0 异常）。这是离线结构复测，不是真实模型/Neo4j 正式基准。复跑：`python -m benchmarks.aggregate_contract_retest`（默认写入独立时间戳目录，禁止静默覆盖已有归档）。
