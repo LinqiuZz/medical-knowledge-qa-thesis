@@ -4,7 +4,7 @@ from collections.abc import Mapping
 import json
 import os
 import re
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from contextvars import ContextVar
 from time import perf_counter
 
@@ -28,6 +28,16 @@ MAX_CHUNK_CHARS = 4096
 MAX_RAW_STREAM_LINES = 4096
 
 _cancel_check: ContextVar = ContextVar("lingshu_cancel_check", default=None)
+
+
+@contextmanager
+def _closing(stream):
+    try:
+        yield stream
+    finally:
+        close = getattr(stream, "close", None)
+        if callable(close):
+            close()
 
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _DISALLOWED_LINKS = re.compile(
@@ -268,7 +278,7 @@ def tokens(content, instruction):
             {"role": "user", "content": content},
         ],
     }
-    with closing(
+    with _closing(
         gateway.stream(
             "lingshu",
             ENDPOINT,
@@ -416,7 +426,7 @@ def visual(q, result, *, consented_ids=None):
     buffer: list[str] = []
     length = 0
     with gateway.send_guard(guard):
-        with closing(tokens(content, instruction)) as stream:
+        with _closing(tokens(content, instruction)) as stream:
             for piece in stream:
                 guard()
                 if not isinstance(piece, str):
@@ -498,7 +508,7 @@ def grounded(q, result, *, guard=None):
     total_chars = 0
     yield {"type": "progress", "section": "answer", "status": "buffering"}
     guard()
-    with gateway.send_guard(guard), closing(tokens(prompt, system)) as stream:
+    with gateway.send_guard(guard), _closing(tokens(prompt, system)) as stream:
         for piece in stream:
             guard()
             if not isinstance(piece, str):
