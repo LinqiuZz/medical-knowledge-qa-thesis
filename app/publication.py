@@ -15,8 +15,8 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
-from . import backup, embeddings, source_contract, store
-from .graph import GraphUnavailable, can_verify_revisions
+from . import backup, embeddings, source_contract, store, vector_index
+from .graph import GraphUnavailable, can_verify_revisions, revision_sync_status
 
 _changes = Lock()
 
@@ -165,6 +165,153 @@ def publish(rid, actor, graph):
     )
 
 
+def apply_batch(
+    con,
+    articles,
+    actor,
+    *,
+    _staged_rids=None,
+    _plan=None,
+) -> dict:
+    """Import an accepted batch through the real store draft/publish path.
+
+    A repeated call finds the same digest already published and creates no
+    revision, passage, relation, or FTS row.  Caller owns the transaction.
+    """
+    plan = (
+        _plan if _plan is not None else source_contract.preflight_batch(con, articles)
+    )
+    if _staged_rids is not None:
+        for article in plan.accepted:
+            rid_value = _staged_rids.get(article.source)
+            if not isinstance(rid_value, str) or not rid_value.strip():
+                raise ValueError(
+                    f"missing staged revision id for source: {article.source}"
+                )
+    active_by_id = store.published(con) if plan.accepted else {}
+    created: list[str] = []
+    for article in plan.accepted:
+        base = store.active(con, article.source)
+        staged_rid = _staged_rids[article.source] if _staged_rids is not None else None
+        other_catalogue = store.catalogue(
+            {k: a for k, a in active_by_id.items() if a.source != article.source}
+        )
+        rid = store.create(con, article, base, actor, _rid=staged_rid)
+        store.publish(con, rid, actor, _seed_catalogue=other_catalogue)
+        if base is not None:
+            active_by_id.pop(base, None)
+        active_by_id[rid] = article
+        created.append(rid)
+    return {
+        "created": created,
+        "skipped": dict(plan.skipped),
+        "rejected": dict(plan.rejected),
+    }
+
+
+def index_availability(con, graph=None) -> dict:
+    """Report explicit availability of each projection against the active snapshot."""
+    articles = source_contract.published_articles(con)
+    expected: set[str] = set()
+    for rid, article in articles.items():
+        expected.update(f"{rid}.{i}" for i in range(1, len(article.passages) + 1))
+    actual = {row[0] for row in con.execute("SELECT pid FROM lex")}
+    missing = sorted(expected - actual)
+    extra = sorted(actual - expected)
+    if not expected and not actual:
+        fts_state = "empty"
+    elif not missing and not extra:
+        fts_state = "ready"
+    elif expected & actual:
+        # At least one active passage is indexed: degraded, not unindexed.
+        fts_state = "partial"
+    else:
+        fts_state = "not_indexed"
+
+    vector = vector_index.availability(store.snapshot(con)[2])
+    result = {
+        "publication": source_contract.publication_digest(con),
+        "sqlite": {
+            "state": "ready",
+            "revisions": len(articles),
+            "passages": len(expected),
+        },
+        "fts": {
+            "state": fts_state,
+            "expected": len(expected),
+            "actual": len(actual),
+            "missing": missing[:20],
+            "extra": extra[:20],
+        },
+        "vector": vector,
+        "neo4j": {"state": "not_checked"},
+    }
+    if graph is not None:
+        expected_revs = list(articles)
+        capability = revision_sync_status(graph)
+        if capability == "not_configured":
+            result["neo4j"] = {
+                "state": "unavailable",
+                "reason": "not_configured",
+                "expected": len(expected_revs),
+                "synced": 0,
+                "missing": expected_revs[:20],
+            }
+        elif capability == "supported":
+            try:
+                synced = set(graph.synced_revisions(expected_revs))
+            except Exception as exc:
+                if not isinstance(exc, GraphUnavailable):
+                    raise
+                result["neo4j"] = {
+                    "state": "unavailable",
+                    "reason": "graph_unavailable",
+                    "detail": str(exc),
+                    "expected": len(expected_revs),
+                    "synced": 0,
+                    "missing": expected_revs[:20],
+                }
+            else:
+                matched = set(expected_revs) & synced
+                missing_revs = sorted(set(expected_revs) - synced)
+                if not missing_revs:
+                    result["neo4j"] = {
+                        "state": "ready",
+                        "expected": len(expected_revs),
+                        "synced": len(matched),
+                        "missing": [],
+                    }
+                else:
+                    result["neo4j"] = {
+                        "state": "stale",
+                        "reason": "missing_revisions",
+                        "expected": len(expected_revs),
+                        "synced": len(matched),
+                        "missing": missing_revs[:20],
+                    }
+        else:
+            try:
+                graph.retrieve([], expected_revs, 1)
+            except Exception as exc:  # GraphUnavailable is optional at import time
+                if not isinstance(exc, GraphUnavailable):
+                    raise
+                result["neo4j"] = {
+                    "state": "unavailable",
+                    "reason": "graph_unavailable",
+                    "expected": len(expected_revs),
+                    "synced": 0,
+                    "missing": expected_revs[:20],
+                }
+            else:
+                result["neo4j"] = {
+                    "state": "ready",
+                    "expected": len(expected_revs),
+                    "synced": len(expected_revs),
+                    "missing": [],
+                }
+    return result
+
+
 def publish_batch(articles, actor, graph, *, jobs=None):
     """Coordinate contracted batch publication with backup, graph sync and atomicity."""
     items = list(articles)
@@ -228,7 +375,7 @@ def publish_batch(articles, actor, graph, *, jobs=None):
                     for a, b in zip(recheck.accepted, plan.accepted)
                 ):
                     raise HTTPException(409, "来源契约审核状态已变化，请刷新后重试")
-                result = source_contract.apply_batch(
+                result = apply_batch(
                     db, items, actor, _staged_rids=staged_rids, _plan=recheck
                 )
                 after_publication = source_contract.publication_digest(db)

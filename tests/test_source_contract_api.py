@@ -11,7 +11,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, source_contract, store
+from app import auth, backup, source_contract, store
 from app.main import create_app
 from app.models import Article
 
@@ -339,3 +339,143 @@ def test_jobs_import_uses_contract_gate_but_keeps_legacy_opt_in(client, admin):
     legacy_job = submit_import_job(client, admin, legacy)
     assert legacy_job["state"] == "succeeded"
     assert len(legacy_job["result"]["drafts"]) == 1
+
+
+def test_admin_batch_mixed_outcomes_replay_rollback_and_unavailable_index(
+    client, admin, monkeypatch
+):
+    good = article("c13mixgood", "mg")
+    pending = article("c13mixpend", "mp")
+    skipped = article("c13mixskip", "ms")
+    bad = article("c13mixbad", "mb")
+
+    def register(item, approve=False):
+        response = client.post(
+            "/api/admin/source-contracts", headers=admin, json=contract_body(item)
+        )
+        assert response.status_code == 201
+        digest = response.json()["digest"]
+        if approve:
+            reviewed = client.post(
+                f"/api/admin/source-contracts/{item.source}/{digest}/review",
+                headers=admin,
+                json={"decision": "approved", "note": "批量回归审批"},
+            )
+            assert reviewed.status_code == 200
+        return digest
+
+    for item, approve in ((good, True), (pending, False), (skipped, True)):
+        register(item, approve=approve)
+
+    first = client.post(
+        "/api/admin/source-contracts/import",
+        headers=admin,
+        json={"articles": [skipped.model_dump(mode="json")]},
+    )
+    assert first.status_code == 200
+    skipped_rid = first.json()["created"][0]
+
+    calls = []
+    monkeypatch.setattr(
+        client.app.state.jobs, "refresh", lambda: calls.append("refresh")
+    )
+    mixed = client.post(
+        "/api/admin/source-contracts/import",
+        headers=admin,
+        json={
+            "articles": [
+                item.model_dump(mode="json")
+                for item in (good, bad, pending, skipped)
+            ]
+        },
+    )
+    assert mixed.status_code == 200
+    body = mixed.json()
+    assert len(body["created"]) == 1
+    good_rid = body["created"][0]
+    assert body["skipped"] == {skipped.source: "already_published"}
+    assert body["rejected"] == {
+        bad.source: ["unregistered_contract"],
+        pending.source: ["unreviewed"],
+    }
+    assert body["vector_refresh"] == "disabled"
+    assert calls == ["refresh"]
+    assert body["publication"] != body["publication_before"]
+
+    active = {row["source"]: row for row in client.get("/api/admin/sources", headers=admin).json()}
+    assert active[good.source]["id"] == good_rid
+    assert active[skipped.source]["id"] == skipped_rid
+    assert pending.source not in active and bad.source not in active
+
+    unavailable = client.get(
+        "/api/admin/knowledge/availability", headers=admin
+    ).json()
+    assert unavailable["publication"] == body["publication"]
+    assert unavailable["sqlite"]["state"] == "ready"
+    assert unavailable["fts"]["state"] == "ready"
+    assert unavailable["vector"]["status"] == "disabled"
+    assert unavailable["neo4j"]["state"] == "unavailable"
+    assert unavailable["neo4j"]["reason"] == "not_configured"
+
+    with store.database() as db:
+        revisions_before = db.execute("SELECT count(*) FROM revision").fetchone()[0]
+    replay = client.post(
+        "/api/admin/source-contracts/import",
+        headers=admin,
+        json={
+            "articles": [
+                item.model_dump(mode="json")
+                for item in (good, bad, pending, skipped)
+            ]
+        },
+    )
+    assert replay.status_code == 200
+    replay_body = replay.json()
+    assert replay_body["batch_id"] is None
+    assert replay_body["created"] == []
+    assert replay_body["skipped"] == {
+        good.source: "already_published",
+        skipped.source: "already_published",
+    }
+    assert replay_body["rejected"] == body["rejected"]
+    assert replay_body["publication_before"] == replay_body["publication"] == body["publication"]
+    assert replay_body["vector_refresh"] == "skipped"
+    assert calls == ["refresh"]
+    with store.database() as db:
+        assert db.execute("SELECT count(*) FROM revision").fetchone()[0] == revisions_before
+
+    # Failed batch leaves the committed head and effective revisions untouched
+    # and records the failed attempt in the audit trail.
+    newer = article("c13mixgood", "mg", "v2")
+    register(newer, approve=True)
+    real_snapshot = backup.snapshot
+    monkeypatch.setattr(
+        backup, "snapshot", lambda: (_ for _ in ()).throw(OSError("disk full"))
+    )
+    with pytest.raises(OSError, match="disk full"):
+        client.post(
+            "/api/admin/source-contracts/import",
+            headers=admin,
+            json={"articles": [newer.model_dump(mode="json")]},
+        )
+    monkeypatch.setattr(backup, "snapshot", real_snapshot)
+    assert calls == ["refresh"]
+    active = {row["source"]: row for row in client.get("/api/admin/sources", headers=admin).json()}
+    assert active[good.source]["id"] == good_rid
+    assert active[good.source]["version"] == 1
+    with store.database() as db:
+        assert db.execute("SELECT count(*) FROM revision").fetchone()[0] == revisions_before
+    audit = client.get("/api/admin/audit?limit=20", headers=admin).json()
+    assert any(row["action"] == "batch_publish_failed" for row in audit)
+
+    recovered = client.post(
+        "/api/admin/source-contracts/import",
+        headers=admin,
+        json={"articles": [newer.model_dump(mode="json")]},
+    )
+    assert recovered.status_code == 200
+    assert len(recovered.json()["created"]) == 1
+    assert calls == ["refresh", "refresh"]
+    active = {row["source"]: row for row in client.get("/api/admin/sources", headers=admin).json()}
+    assert active[good.source]["id"] == recovered.json()["created"][0]
+    assert active[good.source]["version"] == 2

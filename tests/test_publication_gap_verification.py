@@ -225,7 +225,7 @@ def test_driverless_verified_graph_adapter_is_staged_and_missing_sync_fails_clos
     assert len(out["created"]) == 1
     with store.database() as db:
         active_ids = set(store.published(db))
-        avail = source_contract.index_availability(db, adapter)
+        avail = publication.index_availability(db, adapter)
         assert avail["neo4j"]["state"] == "ready"
         assert avail["neo4j"]["expected"] == avail["neo4j"]["synced"] == len(active_ids)
     assert set(synced) == active_ids
@@ -279,16 +279,16 @@ def test_failed_batch_attempts_are_audited_and_retry_converges(kb, monkeypatch):
     graph.fail_sync = None
 
     # 3) SQLite commit failure rolls back and is audited.
-    real_apply = source_contract.apply_batch
+    real_apply = publication.apply_batch
 
     def failing_apply(con, articles, actor, *, _staged_rids=None, _plan=None):
         real_apply(con, articles, actor, _staged_rids=_staged_rids, _plan=_plan)
         raise sqlite3.OperationalError("simulated sqlite failure")
 
-    monkeypatch.setattr(source_contract, "apply_batch", failing_apply)
+    monkeypatch.setattr(publication, "apply_batch", failing_apply)
     with pytest.raises(sqlite3.OperationalError):
         publication.publish_batch([v2], "editor", graph)
-    monkeypatch.setattr(source_contract, "apply_batch", real_apply)
+    monkeypatch.setattr(publication, "apply_batch", real_apply)
 
     with store.database() as db:
         assert store.active(db, "gap_audit") == rid1
@@ -310,7 +310,7 @@ def test_failed_batch_attempts_are_audited_and_retry_converges(kb, monkeypatch):
     assert len(recovered["created"]) == 1
     assert recovered["batch_id"] not in {row["batch_id"] for row in rows}
     with store.database() as db:
-        avail = source_contract.index_availability(db, graph)
+        avail = publication.index_availability(db, graph)
         assert avail["sqlite"]["state"] == "ready"
         assert avail["fts"]["state"] == "ready"
         assert avail["neo4j"]["state"] == "ready"
