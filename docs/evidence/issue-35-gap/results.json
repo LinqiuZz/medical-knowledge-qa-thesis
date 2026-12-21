@@ -1,0 +1,2764 @@
+{
+  "meta": {
+    "issue": 35,
+    "purpose": "Local main snapshot gap verification only; PR #55 snapshot unavailable and not re-verified.",
+    "branch": "backend1/verify-35-gap",
+    "baseline_sha": "ab22a1b",
+    "upstream_main_sha": "6bd2798f09393f0ab9379b277ae5c68731e1a9e6",
+    "python": "3.14.6",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "real_providers_used": false,
+    "notes": [
+      "All provider calls are mocked; no real API keys or endpoints are used.",
+      "All attachments, markers and data are synthetic."
+    ]
+  },
+  "A_consent": {
+    "states": {
+      "unauthorized_no_consent": {
+        "description": "No consent field exists; default upload + cloud question still transmits.",
+        "uploads": {
+          "text_meta": {
+            "id_present": true,
+            "embedded": true,
+            "chunks": 1
+          },
+          "image_meta": {
+            "id_present": true,
+            "embedded": true
+          }
+        },
+        "upload_external_calls": [
+          {
+            "provider": "wemm",
+            "url": "https://wemm.invalid/v1/embeddings",
+            "model": "WeMM-Embedding-9B",
+            "input_kinds": [
+              "text"
+            ],
+            "input_count": 1,
+            "text_chars": 55,
+            "image_data_chars": 0,
+            "synthetic_marker_present": true,
+            "json_chars": 127
+          },
+          {
+            "provider": "wemm",
+            "url": "https://wemm.invalid/v1/embeddings",
+            "model": "WeMM-Embedding-9B",
+            "input_kinds": [
+              "image"
+            ],
+            "input_count": 1,
+            "text_chars": 0,
+            "image_data_chars": 871,
+            "synthetic_marker_present": false,
+            "json_chars": 944
+          }
+        ],
+        "upload_weMM_count": 2,
+        "text_question_stream_status": 200,
+        "text_question_result_status": "answered",
+        "text_question_calls": [
+          {
+            "provider": "wemm",
+            "url": "https://wemm.invalid/v1/embeddings",
+            "model": "WeMM-Embedding-9B",
+            "input_kinds": [
+              "text"
+            ],
+            "input_count": 1,
+            "text_chars": 6,
+            "image_data_chars": 0,
+            "synthetic_marker_present": false,
+            "json_chars": 78
+          },
+          {
+            "provider": "lingshu",
+            "url": "https://api.moark.com/v1/chat/completions",
+            "purpose_label": "visual",
+            "model": "Lingshu-32B",
+            "stream": true,
+            "max_tokens": 1200,
+            "system_chars": 137,
+            "user_kinds": [
+              "text"
+            ],
+            "user_chars": 123,
+            "has_image": false,
+            "synthetic_marker_present": true,
+            "json_chars": 443
+          },
+          {
+            "provider": "lingshu",
+            "url": "https://api.moark.com/v1/chat/completions",
+            "purpose_label": "grounded",
+            "model": "Lingshu-32B",
+            "stream": true,
+            "max_tokens": 1200,
+            "system_chars": 90,
+            "user_kinds": [
+              "text"
+            ],
+            "user_chars": 53,
+            "has_image": false,
+            "synthetic_marker_present": false,
+            "json_chars": 336
+          }
+        ],
+        "text_question_counts": {
+          "wemm": 1,
+          "lingshu": 2
+        },
+        "image_question_stream_status": 200,
+        "image_question_result_status": "insufficient",
+        "image_question_calls": [
+          {
+            "provider": "wemm",
+            "url": "https://wemm.invalid/v1/embeddings",
+            "model": "WeMM-Embedding-9B",
+            "input_kinds": [
+              "text"
+            ],
+            "input_count": 1,
+            "text_chars": 7,
+            "image_data_chars": 0,
+            "synthetic_marker_present": false,
+            "json_chars": 79
+          },
+          {
+            "provider": "lingshu",
+            "url": "https://api.moark.com/v1/chat/completions",
+            "purpose_label": "visual",
+            "model": "Lingshu-32B",
+            "stream": true,
+            "max_tokens": 1200,
+            "system_chars": 137,
+            "user_kinds": [
+              "image_url",
+              "text"
+            ],
+            "user_chars": 985,
+            "has_image": true,
+            "synthetic_marker_present": false,
+            "json_chars": 1305
+          }
+        ],
+        "image_question_counts": {
+          "wemm": 1,
+          "lingshu": 1
+        },
+        "transfer_scope": {
+          "wemm_upload_marker_present": true,
+          "wemm_upload_text_chars": [
+            55,
+            0
+          ],
+          "wemm_upload_image_chars": [
+            0,
+            871
+          ],
+          "wemm_question_marker_present": true,
+          "lingshu_visual_marker_present": true,
+          "lingshu_image_sent": true
+        }
+      },
+      "cancelled_or_revoked": {
+        "description": "No revoke endpoint or consent state; DELETE only removes the local file.",
+        "revoke_post_status": 404,
+        "revoke_delete_status": 404,
+        "openapi_has_revoke_path": false,
+        "delete_attachment_status": 200,
+        "external_calls_after_delete": [],
+        "upload_processing_already_sent_before_delete": true,
+        "external_calls_before_delete_from_previous_state": [
+          2
+        ]
+      },
+      "only_one_purpose": {
+        "description": "No purpose-consent model; semantic=false only disables WeMM embedding, not Lingshu.",
+        "local_upload_then_multimodal": {
+          "local_upload_embedded": false,
+          "local_upload_external_calls": [],
+          "question_stream_status": 200,
+          "question_result_status": "answered",
+          "question_external_calls": [
+            {
+              "provider": "lingshu",
+              "url": "https://api.moark.com/v1/chat/completions",
+              "purpose_label": "visual",
+              "model": "Lingshu-32B",
+              "stream": true,
+              "max_tokens": 1200,
+              "system_chars": 137,
+              "user_kinds": [
+                "text"
+              ],
+              "user_chars": 123,
+              "has_image": false,
+              "synthetic_marker_present": true,
+              "json_chars": 443
+            },
+            {
+              "provider": "lingshu",
+              "url": "https://api.moark.com/v1/chat/completions",
+              "purpose_label": "grounded",
+              "model": "Lingshu-32B",
+              "stream": true,
+              "max_tokens": 1200,
+              "system_chars": 90,
+              "user_kinds": [
+                "text"
+              ],
+              "user_chars": 53,
+              "has_image": false,
+              "synthetic_marker_present": false,
+              "json_chars": 336
+            }
+          ],
+          "question_counts": {
+            "wemm": 0,
+            "lingshu": 2
+          }
+        },
+        "vector_only_then_generation": {
+          "upload_embedded": true,
+          "upload_external_calls": [
+            {
+              "provider": "wemm",
+              "url": "https://wemm.invalid/v1/embeddings",
+              "model": "WeMM-Embedding-9B",
+              "input_kinds": [
+                "text"
+              ],
+              "input_count": 1,
+              "text_chars": 55,
+              "image_data_chars": 0,
+              "synthetic_marker_present": true,
+              "json_chars": 127
+            }
+          ],
+          "question_stream_status": 200,
+          "question_result_status": "answered",
+          "question_external_calls": [
+            {
+              "provider": "lingshu",
+              "url": "https://api.moark.com/v1/chat/completions",
+              "purpose_label": "visual",
+              "model": "Lingshu-32B",
+              "stream": true,
+              "max_tokens": 1200,
+              "system_chars": 137,
+              "user_kinds": [
+                "text"
+              ],
+              "user_chars": 123,
+              "has_image": false,
+              "synthetic_marker_present": true,
+              "json_chars": 443
+            },
+            {
+              "provider": "lingshu",
+              "url": "https://api.moark.com/v1/chat/completions",
+              "purpose_label": "grounded",
+              "model": "Lingshu-32B",
+              "stream": true,
+              "max_tokens": 1200,
+              "system_chars": 90,
+              "user_kinds": [
+                "text"
+              ],
+              "user_chars": 53,
+              "has_image": false,
+              "synthetic_marker_present": false,
+              "json_chars": 336
+            }
+          ],
+          "question_counts": {
+            "wemm": 0,
+            "lingshu": 2
+          }
+        }
+      },
+      "explicit_authorization": {
+        "description": "No explicit consent state; unknown JSON field is 422, unknown query params are ignored.",
+        "extra_json_field_status": 422,
+        "extra_json_field_detail": {
+          "detail": [
+            {
+              "type": "extra_forbidden",
+              "loc": [
+                "body",
+                "attachment_consent"
+              ],
+              "msg": "Extra inputs are not permitted",
+              "input": true
+            }
+          ]
+        },
+        "query_param_status": 200,
+        "explicit_consent_has_no_state_effect": true
+      }
+    },
+    "api_surface": {
+      "attachment_paths": [
+        "/api/attachments",
+        "/api/attachments/{aid}",
+        "/api/attachments/{aid}/file"
+      ],
+      "consent_paths": [],
+      "question_schema_fields": [
+        "attachments",
+        "candidate_limit",
+        "context_entity",
+        "decision",
+        "endpoint_lookup",
+        "generator",
+        "limit",
+        "mode",
+        "question",
+        "relation_lookup",
+        "reply_to",
+        "rerank",
+        "reviewer",
+        "save_history",
+        "scorer",
+        "semantic"
+      ],
+      "attachment_query_params": [
+        "semantic"
+      ]
+    },
+    "notes": [
+      "main has no attachment_consent model, no send_guard, no /api/attachments/{id}/revoke; upload semantic defaults to true and the frontend uploads without semantic=false in cloud mode."
+    ]
+  },
+  "B_stream_validation": {
+    "scenarios": {
+      "normal_valid_stream": {
+        "id": "normal_valid_stream",
+        "checks": {
+          "no_error_event": true,
+          "result_present": true,
+          "deltas_before_first_stage": false,
+          "only_stage_before_first_delta": true,
+          "client_received_nonempty_delta": true,
+          "first_event_is_stage_retrieval": true,
+          "stage_before_delta": true,
+          "reasoning_not_in_events": true,
+          "verified_in_stream_result": true,
+          "no_empty_delta": true,
+          "delta_concatenation_matches_lead": true
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "delta",
+            "delta",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "answer"
+          ],
+          "deltas": [
+            {
+              "section": "answer",
+              "text": "P 波",
+              "chars": 3
+            },
+            {
+              "section": "answer",
+              "text": "是心电图波形的一部分，反映心房的电活动。",
+              "chars": 20
+            }
+          ],
+          "resets": [],
+          "errors": [],
+          "result_present": true,
+          "final_status": "answered"
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "answered",
+            "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+            "material_answer": null,
+            "claims": [
+              {
+                "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+                "citations": [
+                  "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+                ]
+              }
+            ],
+            "citation_ids": [
+              "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+            ],
+            "generator": "lingshu_verified",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "answer": "verified"
+            },
+            "reference_ids": [],
+            "has_material": false
+          }
+        },
+        "stream_core": {
+          "status": "answered",
+          "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+          "material_answer": null,
+          "claims": [
+            {
+              "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+              "citations": [
+                "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+              ]
+            }
+          ],
+          "citation_ids": [
+            "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+          ],
+          "generator": "lingshu_verified",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "answer": "verified"
+          },
+          "reference_ids": [],
+          "has_material": false
+        },
+        "provider_calls": {
+          "stream_request": 1,
+          "json_request": 1
+        },
+        "consistent": true,
+        "stream_result_json": "{\"status\": \"answered\", \"answer\": \"P 波是心电图波形的一部分，反映心房的电活动。\", \"claims\": [{\"text\": \"P 波是心电图波形的一部分，反映心房的电活动。\", \"citations\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\"]}], \"citations\": [{\"id\": \"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"revision\": \"65ae6fb8a28d4957a0004e88d1f3cc74\", \"source\": \"medline\", \"title\": \"Electrocardiogram\", \"publisher\": \"美国国家医学图书馆 MedlinePlus\", \"url\": \"https://medlineplus.gov/lab-tests/electrocardiogram/\", \"section\": \"What is an electrocardiogram (EKG) test? · P wave\", \"excerpt\": \"it shows how well the upper chambers of your heart work.\", \"summary\": \"P 波是心电图波形的一部分，反映心房的电活动。\"}], \"trace\": {\"requested\": \"rag\", \"selected\": \"rag\", \"decision\": {\"mode\": \"rag\", \"provider\": \"manual\", \"reason\": \"explicit_mode\"}, \"generator\": \"lingshu_verified\", \"retrieval_ms\": 4.082, \"entities\": [\"PW\"], \"paths\": [], \"decision_ms\": 0.0, \"retrieval_api_calls\": {\"jev_route\": 0, \"jev_rerank\": 0, \"qwen\": 0}, \"intent\": \"definition\", \"steps\": 0, \"reused\": [], \"reranked\": false, \"retrieved_by\": {\"bm25\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"vector\": [], \"graph\": [], \"chain\": [], \"focus\": [], \"fusion\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"]}, \"final_candidates\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"recall_ledger\": {\"requested\": \"rag\", \"executed\": \"rag\", \"degraded\": false, \"degradation\": null, \"budget\": 16, \"stage_order\": [\"lexical\", \"final\"], \"entries\": [{\"seq\": 1, \"stage\": \"lexical\", \"label\": \"词项召回\", \"action\": \"bm25\", \"ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"sources\": [\"query\"], \"detail\": {\"reused\": false}}, {\"seq\": 2, \"stage\": \"final\", \"label\": \"最终候选\", \"action\": \"candidates\", \"ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"sources\": [\"lexical\"]}]}, \"evidence_filter\": {\"65ae6fb8a28d4957a0004e88d1f3cc74.2\": \"eligible\", \"0833455e06c7480ca84c5720c250bb3b.1\": \"ENTITY_OR_RELATION\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\": \"ENTITY_OR_RELATION\"}, \"filter\": {\"retrieved\": 3, \"eligible\": 1, \"candidates\": [{\"id\": \"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"kind\": \"definition\", \"entities\": [\"PW\", \"ECG\", \"ATRIA\"], \"entity_match\": true, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": true, \"reasons\": []}, {\"id\": \"0833455e06c7480ca84c5720c250bb3b.1\", \"kind\": \"comparison\", \"entities\": [\"AMB\", \"REST\"], \"entity_match\": false, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": false, \"reasons\": [\"entity_mismatch\", \"filtered_out\"]}, {\"id\": \"5b3e971d17e648fc9f5abb2bf3b25aab.1\", \"kind\": \"procedure\", \"entities\": [\"AMB\", \"DIARY\"], \"entity_match\": false, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": false, \"reasons\": [\"entity_mismatch\", \"filtered_out\"]}]}, \"candidates\": {\"budget\": 16, \"retrieved\": 3, \"eligible\": 1}, \"selected_ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\"], \"elapsed_ms\": 39.36, \"roles\": [{\"start\": 0, \"end\": 2, \"entity_id\": \"PW\", \"role\": \"target\"}], \"planner\": {\"provider\": \"local\", \"reason\": \"workbench_route\"}, \"target_entities\": [\"PW\"], \"candidate_entities\": [], \"workflow\": \"langgraph\", \"nodes\": [{\"name\": \"screen\", \"label\": \"安全边界\", \"index\": 1, \"started_ms\": 1.19, \"status\": \"ok\", \"elapsed_ms\": 0.06}, {\"name\": \"plan\", \"label\": \"问题拆解\", \"index\": 2, \"started_ms\": 1.81, \"status\": \"ok\", \"elapsed_ms\": 7.04, \"parts\": 0, \"units\": 1}, {\"name\": \"prepare\", \"label\": \"子问准备\", \"index\": 3, \"started_ms\": 9.58, \"status\": \"ok\", \"elapsed_ms\": 3.62}, {\"name\": \"retrieve\", \"label\": \"检索与生成\", \"index\": 4, \"started_ms\": 14.82, \"status\": \"answered\", \"elapsed_ms\": 12.09, \"selected\": \"rag\", \"generator\": \"extract\"}, {\"name\": \"collect\", \"label\": \"结果收集\", \"index\": 5, \"started_ms\": 28.37, \"status\": \"answered\", \"elapsed_ms\": 0.06, \"sel",
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 13,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 4,
+              "completed": 13,
+              "usage_unknown": 11,
+              "input_tokens": 6,
+              "output_tokens": 0,
+              "price_unknown": 2
+            }
+          }
+        }
+      },
+      "rejected_whole_segment_grounded": {
+        "id": "rejected_whole_segment_grounded",
+        "checks": {
+          "no_error_event": true,
+          "result_present": true,
+          "deltas_before_first_stage": false,
+          "only_stage_before_first_delta": true,
+          "client_received_nonempty_delta": true,
+          "client_received_body_before_reset": true,
+          "stream_delta_text": "P 波",
+          "delta_contains_rejected_marker": false,
+          "json_result_contains_rejected_marker": false,
+          "stream_result_contains_rejected_marker": false,
+          "lingshu_fallback_after_rejection": true
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "delta",
+            "reset",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "answer"
+          ],
+          "deltas": [
+            {
+              "section": "answer",
+              "text": "P 波",
+              "chars": 3
+            }
+          ],
+          "resets": [
+            "answer"
+          ],
+          "errors": [],
+          "result_present": true,
+          "final_status": "answered"
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "answered",
+            "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+            "material_answer": null,
+            "claims": [
+              {
+                "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+                "citations": [
+                  "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+                ]
+              }
+            ],
+            "citation_ids": [
+              "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+            ],
+            "generator": "extract",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "answer_error": "not_verified",
+              "answer": "fallback"
+            },
+            "reference_ids": [],
+            "has_material": false
+          }
+        },
+        "stream_core": {
+          "status": "answered",
+          "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+          "material_answer": null,
+          "claims": [
+            {
+              "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+              "citations": [
+                "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+              ]
+            }
+          ],
+          "citation_ids": [
+            "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+          ],
+          "generator": "extract",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "answer_error": "not_verified",
+            "answer": "fallback"
+          },
+          "reference_ids": [],
+          "has_material": false
+        },
+        "provider_calls": {
+          "stream_request": 1,
+          "json_request": 1
+        },
+        "consistent": true,
+        "stream_result_json": "{\"status\": \"answered\", \"answer\": \"P 波是心电图波形的一部分，反映心房的电活动。\", \"claims\": [{\"text\": \"P 波是心电图波形的一部分，反映心房的电活动。\", \"citations\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\"]}], \"citations\": [{\"id\": \"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"revision\": \"65ae6fb8a28d4957a0004e88d1f3cc74\", \"source\": \"medline\", \"title\": \"Electrocardiogram\", \"publisher\": \"美国国家医学图书馆 MedlinePlus\", \"url\": \"https://medlineplus.gov/lab-tests/electrocardiogram/\", \"section\": \"What is an electrocardiogram (EKG) test? · P wave\", \"excerpt\": \"it shows how well the upper chambers of your heart work.\", \"summary\": \"P 波是心电图波形的一部分，反映心房的电活动。\"}], \"trace\": {\"requested\": \"rag\", \"selected\": \"rag\", \"decision\": {\"mode\": \"rag\", \"provider\": \"manual\", \"reason\": \"explicit_mode\"}, \"generator\": \"extract\", \"retrieval_ms\": 4.189, \"entities\": [\"PW\"], \"paths\": [], \"decision_ms\": 0.0, \"retrieval_api_calls\": {\"jev_route\": 0, \"jev_rerank\": 0, \"qwen\": 0}, \"intent\": \"definition\", \"steps\": 0, \"reused\": [], \"reranked\": false, \"retrieved_by\": {\"bm25\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"vector\": [], \"graph\": [], \"chain\": [], \"focus\": [], \"fusion\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"]}, \"final_candidates\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"recall_ledger\": {\"requested\": \"rag\", \"executed\": \"rag\", \"degraded\": false, \"degradation\": null, \"budget\": 16, \"stage_order\": [\"lexical\", \"final\"], \"entries\": [{\"seq\": 1, \"stage\": \"lexical\", \"label\": \"词项召回\", \"action\": \"bm25\", \"ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"sources\": [\"query\"], \"detail\": {\"reused\": false}}, {\"seq\": 2, \"stage\": \"final\", \"label\": \"最终候选\", \"action\": \"candidates\", \"ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"sources\": [\"lexical\"]}]}, \"evidence_filter\": {\"65ae6fb8a28d4957a0004e88d1f3cc74.2\": \"eligible\", \"0833455e06c7480ca84c5720c250bb3b.1\": \"ENTITY_OR_RELATION\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\": \"ENTITY_OR_RELATION\"}, \"filter\": {\"retrieved\": 3, \"eligible\": 1, \"candidates\": [{\"id\": \"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"kind\": \"definition\", \"entities\": [\"PW\", \"ECG\", \"ATRIA\"], \"entity_match\": true, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": true, \"reasons\": []}, {\"id\": \"0833455e06c7480ca84c5720c250bb3b.1\", \"kind\": \"comparison\", \"entities\": [\"AMB\", \"REST\"], \"entity_match\": false, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": false, \"reasons\": [\"entity_mismatch\", \"filtered_out\"]}, {\"id\": \"5b3e971d17e648fc9f5abb2bf3b25aab.1\", \"kind\": \"procedure\", \"entities\": [\"AMB\", \"DIARY\"], \"entity_match\": false, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": false, \"reasons\": [\"entity_mismatch\", \"filtered_out\"]}]}, \"candidates\": {\"budget\": 16, \"retrieved\": 3, \"eligible\": 1}, \"selected_ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\"], \"elapsed_ms\": 37.24, \"roles\": [{\"start\": 0, \"end\": 2, \"entity_id\": \"PW\", \"role\": \"target\"}], \"planner\": {\"provider\": \"local\", \"reason\": \"workbench_route\"}, \"target_entities\": [\"PW\"], \"candidate_entities\": [], \"workflow\": \"langgraph\", \"nodes\": [{\"name\": \"screen\", \"label\": \"安全边界\", \"index\": 1, \"started_ms\": 1.46, \"status\": \"ok\", \"elapsed_ms\": 0.11}, {\"name\": \"plan\", \"label\": \"问题拆解\", \"index\": 2, \"started_ms\": 2.45, \"status\": \"ok\", \"elapsed_ms\": 4.08, \"parts\": 0, \"units\": 1}, {\"name\": \"prepare\", \"label\": \"子问准备\", \"index\": 3, \"started_ms\": 7.56, \"status\": \"ok\", \"elapsed_ms\": 4.32}, {\"name\": \"retrieve\", \"label\": \"检索与生成\", \"index\": 4, \"started_ms\": 13.1, \"status\": \"answered\", \"elapsed_ms\": 12.02, \"selected\": \"rag\", \"generator\": \"extract\"}, {\"name\": \"collect\", \"label\": \"结果收集\", \"index\": 5, \"started_ms\": 25.82, \"status\": \"answered\", \"elapsed_ms\": 0.03, \"selected\": \"r",
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 15,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 5,
+              "completed": 13,
+              "usage_unknown": 13,
+              "input_tokens": 6,
+              "output_tokens": 0,
+              "price_unknown": 2,
+              "failed": 2
+            }
+          }
+        }
+      },
+      "usage_only_frames": {
+        "id": "usage_only_frames",
+        "checks": {
+          "no_error_event": true,
+          "result_present": true,
+          "deltas_before_first_stage": false,
+          "only_stage_before_first_delta": false,
+          "client_received_nonempty_delta": false,
+          "no_delta": true,
+          "reset_present": true,
+          "fallback_reason_incomplete": true,
+          "local_answer_available": true
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "reset",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "answer"
+          ],
+          "deltas": [],
+          "resets": [
+            "answer"
+          ],
+          "errors": [],
+          "result_present": true,
+          "final_status": "answered"
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "answered",
+            "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+            "material_answer": null,
+            "claims": [
+              {
+                "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+                "citations": [
+                  "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+                ]
+              }
+            ],
+            "citation_ids": [
+              "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+            ],
+            "generator": "extract",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "answer_error": "incomplete",
+              "answer": "fallback"
+            },
+            "reference_ids": [],
+            "has_material": false
+          }
+        },
+        "stream_core": {
+          "status": "answered",
+          "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+          "material_answer": null,
+          "claims": [
+            {
+              "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+              "citations": [
+                "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+              ]
+            }
+          ],
+          "citation_ids": [
+            "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+          ],
+          "generator": "extract",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "answer_error": "incomplete",
+            "answer": "fallback"
+          },
+          "reference_ids": [],
+          "has_material": false
+        },
+        "provider_calls": {
+          "stream_request": 1,
+          "json_request": 1
+        },
+        "consistent": true,
+        "stream_result_json": "{\"status\": \"answered\", \"answer\": \"P 波是心电图波形的一部分，反映心房的电活动。\", \"claims\": [{\"text\": \"P 波是心电图波形的一部分，反映心房的电活动。\", \"citations\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\"]}], \"citations\": [{\"id\": \"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"revision\": \"65ae6fb8a28d4957a0004e88d1f3cc74\", \"source\": \"medline\", \"title\": \"Electrocardiogram\", \"publisher\": \"美国国家医学图书馆 MedlinePlus\", \"url\": \"https://medlineplus.gov/lab-tests/electrocardiogram/\", \"section\": \"What is an electrocardiogram (EKG) test? · P wave\", \"excerpt\": \"it shows how well the upper chambers of your heart work.\", \"summary\": \"P 波是心电图波形的一部分，反映心房的电活动。\"}], \"trace\": {\"requested\": \"rag\", \"selected\": \"rag\", \"decision\": {\"mode\": \"rag\", \"provider\": \"manual\", \"reason\": \"explicit_mode\"}, \"generator\": \"extract\", \"retrieval_ms\": 2.781, \"entities\": [\"PW\"], \"paths\": [], \"decision_ms\": 0.0, \"retrieval_api_calls\": {\"jev_route\": 0, \"jev_rerank\": 0, \"qwen\": 0}, \"intent\": \"definition\", \"steps\": 0, \"reused\": [], \"reranked\": false, \"retrieved_by\": {\"bm25\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"vector\": [], \"graph\": [], \"chain\": [], \"focus\": [], \"fusion\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"]}, \"final_candidates\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"recall_ledger\": {\"requested\": \"rag\", \"executed\": \"rag\", \"degraded\": false, \"degradation\": null, \"budget\": 16, \"stage_order\": [\"lexical\", \"final\"], \"entries\": [{\"seq\": 1, \"stage\": \"lexical\", \"label\": \"词项召回\", \"action\": \"bm25\", \"ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"sources\": [\"query\"], \"detail\": {\"reused\": false}}, {\"seq\": 2, \"stage\": \"final\", \"label\": \"最终候选\", \"action\": \"candidates\", \"ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"sources\": [\"lexical\"]}]}, \"evidence_filter\": {\"65ae6fb8a28d4957a0004e88d1f3cc74.2\": \"eligible\", \"0833455e06c7480ca84c5720c250bb3b.1\": \"ENTITY_OR_RELATION\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\": \"ENTITY_OR_RELATION\"}, \"filter\": {\"retrieved\": 3, \"eligible\": 1, \"candidates\": [{\"id\": \"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"kind\": \"definition\", \"entities\": [\"PW\", \"ECG\", \"ATRIA\"], \"entity_match\": true, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": true, \"reasons\": []}, {\"id\": \"0833455e06c7480ca84c5720c250bb3b.1\", \"kind\": \"comparison\", \"entities\": [\"AMB\", \"REST\"], \"entity_match\": false, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": false, \"reasons\": [\"entity_mismatch\", \"filtered_out\"]}, {\"id\": \"5b3e971d17e648fc9f5abb2bf3b25aab.1\", \"kind\": \"procedure\", \"entities\": [\"AMB\", \"DIARY\"], \"entity_match\": false, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": false, \"reasons\": [\"entity_mismatch\", \"filtered_out\"]}]}, \"candidates\": {\"budget\": 16, \"retrieved\": 3, \"eligible\": 1}, \"selected_ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\"], \"elapsed_ms\": 28.67, \"roles\": [{\"start\": 0, \"end\": 2, \"entity_id\": \"PW\", \"role\": \"target\"}], \"planner\": {\"provider\": \"local\", \"reason\": \"workbench_route\"}, \"target_entities\": [\"PW\"], \"candidate_entities\": [], \"workflow\": \"langgraph\", \"nodes\": [{\"name\": \"screen\", \"label\": \"安全边界\", \"index\": 1, \"started_ms\": 1.51, \"status\": \"ok\", \"elapsed_ms\": 0.05}, {\"name\": \"plan\", \"label\": \"问题拆解\", \"index\": 2, \"started_ms\": 2.06, \"status\": \"ok\", \"elapsed_ms\": 3.14, \"parts\": 0, \"units\": 1}, {\"name\": \"prepare\", \"label\": \"子问准备\", \"index\": 3, \"started_ms\": 6.03, \"status\": \"ok\", \"elapsed_ms\": 3.8}, {\"name\": \"retrieve\", \"label\": \"检索与生成\", \"index\": 4, \"started_ms\": 10.51, \"status\": \"answered\", \"elapsed_ms\": 10.42, \"selected\": \"rag\", \"generator\": \"extract\"}, {\"name\": \"collect\", \"label\": \"结果收集\", \"index\": 5, \"started_ms\": 21.69, \"status\": \"answered\", \"elapsed_ms\": 0.03, \"selected\": \"r",
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 17,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 5,
+              "completed": 13,
+              "usage_unknown": 13,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 4
+            }
+          }
+        }
+      },
+      "missing_done_marker": {
+        "id": "missing_done_marker",
+        "checks": {
+          "no_error_event": true,
+          "result_present": true,
+          "deltas_before_first_stage": false,
+          "only_stage_before_first_delta": true,
+          "client_received_nonempty_delta": true,
+          "delta_emitted_before_failure": true,
+          "reset_present": true,
+          "fallback_reason_incomplete": true
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "delta",
+            "reset",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "answer"
+          ],
+          "deltas": [
+            {
+              "section": "answer",
+              "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+              "chars": 23
+            }
+          ],
+          "resets": [
+            "answer"
+          ],
+          "errors": [],
+          "result_present": true,
+          "final_status": "answered"
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "answered",
+            "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+            "material_answer": null,
+            "claims": [
+              {
+                "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+                "citations": [
+                  "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+                ]
+              }
+            ],
+            "citation_ids": [
+              "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+            ],
+            "generator": "extract",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "answer_error": "incomplete",
+              "answer": "fallback"
+            },
+            "reference_ids": [],
+            "has_material": false
+          }
+        },
+        "stream_core": {
+          "status": "answered",
+          "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+          "material_answer": null,
+          "claims": [
+            {
+              "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+              "citations": [
+                "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+              ]
+            }
+          ],
+          "citation_ids": [
+            "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+          ],
+          "generator": "extract",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "answer_error": "incomplete",
+            "answer": "fallback"
+          },
+          "reference_ids": [],
+          "has_material": false
+        },
+        "provider_calls": {
+          "stream_request": 1,
+          "json_request": 1
+        },
+        "consistent": true,
+        "stream_result_json": "{\"status\": \"answered\", \"answer\": \"P 波是心电图波形的一部分，反映心房的电活动。\", \"claims\": [{\"text\": \"P 波是心电图波形的一部分，反映心房的电活动。\", \"citations\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\"]}], \"citations\": [{\"id\": \"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"revision\": \"65ae6fb8a28d4957a0004e88d1f3cc74\", \"source\": \"medline\", \"title\": \"Electrocardiogram\", \"publisher\": \"美国国家医学图书馆 MedlinePlus\", \"url\": \"https://medlineplus.gov/lab-tests/electrocardiogram/\", \"section\": \"What is an electrocardiogram (EKG) test? · P wave\", \"excerpt\": \"it shows how well the upper chambers of your heart work.\", \"summary\": \"P 波是心电图波形的一部分，反映心房的电活动。\"}], \"trace\": {\"requested\": \"rag\", \"selected\": \"rag\", \"decision\": {\"mode\": \"rag\", \"provider\": \"manual\", \"reason\": \"explicit_mode\"}, \"generator\": \"extract\", \"retrieval_ms\": 3.599, \"entities\": [\"PW\"], \"paths\": [], \"decision_ms\": 0.0, \"retrieval_api_calls\": {\"jev_route\": 0, \"jev_rerank\": 0, \"qwen\": 0}, \"intent\": \"definition\", \"steps\": 0, \"reused\": [], \"reranked\": false, \"retrieved_by\": {\"bm25\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"vector\": [], \"graph\": [], \"chain\": [], \"focus\": [], \"fusion\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"]}, \"final_candidates\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"recall_ledger\": {\"requested\": \"rag\", \"executed\": \"rag\", \"degraded\": false, \"degradation\": null, \"budget\": 16, \"stage_order\": [\"lexical\", \"final\"], \"entries\": [{\"seq\": 1, \"stage\": \"lexical\", \"label\": \"词项召回\", \"action\": \"bm25\", \"ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"sources\": [\"query\"], \"detail\": {\"reused\": false}}, {\"seq\": 2, \"stage\": \"final\", \"label\": \"最终候选\", \"action\": \"candidates\", \"ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"sources\": [\"lexical\"]}]}, \"evidence_filter\": {\"65ae6fb8a28d4957a0004e88d1f3cc74.2\": \"eligible\", \"0833455e06c7480ca84c5720c250bb3b.1\": \"ENTITY_OR_RELATION\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\": \"ENTITY_OR_RELATION\"}, \"filter\": {\"retrieved\": 3, \"eligible\": 1, \"candidates\": [{\"id\": \"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"kind\": \"definition\", \"entities\": [\"PW\", \"ECG\", \"ATRIA\"], \"entity_match\": true, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": true, \"reasons\": []}, {\"id\": \"0833455e06c7480ca84c5720c250bb3b.1\", \"kind\": \"comparison\", \"entities\": [\"AMB\", \"REST\"], \"entity_match\": false, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": false, \"reasons\": [\"entity_mismatch\", \"filtered_out\"]}, {\"id\": \"5b3e971d17e648fc9f5abb2bf3b25aab.1\", \"kind\": \"procedure\", \"entities\": [\"AMB\", \"DIARY\"], \"entity_match\": false, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": false, \"reasons\": [\"entity_mismatch\", \"filtered_out\"]}]}, \"candidates\": {\"budget\": 16, \"retrieved\": 3, \"eligible\": 1}, \"selected_ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\"], \"elapsed_ms\": 33.08, \"roles\": [{\"start\": 0, \"end\": 2, \"entity_id\": \"PW\", \"role\": \"target\"}], \"planner\": {\"provider\": \"local\", \"reason\": \"workbench_route\"}, \"target_entities\": [\"PW\"], \"candidate_entities\": [], \"workflow\": \"langgraph\", \"nodes\": [{\"name\": \"screen\", \"label\": \"安全边界\", \"index\": 1, \"started_ms\": 1.25, \"status\": \"ok\", \"elapsed_ms\": 0.07}, {\"name\": \"plan\", \"label\": \"问题拆解\", \"index\": 2, \"started_ms\": 1.84, \"status\": \"ok\", \"elapsed_ms\": 3.25, \"parts\": 0, \"units\": 1}, {\"name\": \"prepare\", \"label\": \"子问准备\", \"index\": 3, \"started_ms\": 5.9, \"status\": \"ok\", \"elapsed_ms\": 4.32}, {\"name\": \"retrieve\", \"label\": \"检索与生成\", \"index\": 4, \"started_ms\": 10.96, \"status\": \"answered\", \"elapsed_ms\": 12.52, \"selected\": \"rag\", \"generator\": \"extract\"}, {\"name\": \"collect\", \"label\": \"结果收集\", \"index\": 5, \"started_ms\": 24.41, \"status\": \"answered\", \"elapsed_ms\": 0.04, \"selected\": \"r",
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 19,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 5,
+              "completed": 13,
+              "usage_unknown": 15,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 6
+            }
+          }
+        }
+      },
+      "non_stop_finish_reason": {
+        "id": "non_stop_finish_reason",
+        "checks": {
+          "no_error_event": true,
+          "result_present": true,
+          "deltas_before_first_stage": false,
+          "only_stage_before_first_delta": true,
+          "client_received_nonempty_delta": true,
+          "delta_emitted_before_failure": true,
+          "reset_present": true,
+          "fallback_reason_incomplete": true
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "delta",
+            "reset",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "answer"
+          ],
+          "deltas": [
+            {
+              "section": "answer",
+              "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+              "chars": 23
+            }
+          ],
+          "resets": [
+            "answer"
+          ],
+          "errors": [],
+          "result_present": true,
+          "final_status": "answered"
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "answered",
+            "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+            "material_answer": null,
+            "claims": [
+              {
+                "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+                "citations": [
+                  "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+                ]
+              }
+            ],
+            "citation_ids": [
+              "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+            ],
+            "generator": "extract",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "answer_error": "incomplete",
+              "answer": "fallback"
+            },
+            "reference_ids": [],
+            "has_material": false
+          }
+        },
+        "stream_core": {
+          "status": "answered",
+          "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+          "material_answer": null,
+          "claims": [
+            {
+              "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+              "citations": [
+                "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+              ]
+            }
+          ],
+          "citation_ids": [
+            "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+          ],
+          "generator": "extract",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "answer_error": "incomplete",
+            "answer": "fallback"
+          },
+          "reference_ids": [],
+          "has_material": false
+        },
+        "provider_calls": {
+          "stream_request": 1,
+          "json_request": 1
+        },
+        "consistent": true,
+        "stream_result_json": "{\"status\": \"answered\", \"answer\": \"P 波是心电图波形的一部分，反映心房的电活动。\", \"claims\": [{\"text\": \"P 波是心电图波形的一部分，反映心房的电活动。\", \"citations\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\"]}], \"citations\": [{\"id\": \"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"revision\": \"65ae6fb8a28d4957a0004e88d1f3cc74\", \"source\": \"medline\", \"title\": \"Electrocardiogram\", \"publisher\": \"美国国家医学图书馆 MedlinePlus\", \"url\": \"https://medlineplus.gov/lab-tests/electrocardiogram/\", \"section\": \"What is an electrocardiogram (EKG) test? · P wave\", \"excerpt\": \"it shows how well the upper chambers of your heart work.\", \"summary\": \"P 波是心电图波形的一部分，反映心房的电活动。\"}], \"trace\": {\"requested\": \"rag\", \"selected\": \"rag\", \"decision\": {\"mode\": \"rag\", \"provider\": \"manual\", \"reason\": \"explicit_mode\"}, \"generator\": \"extract\", \"retrieval_ms\": 3.896, \"entities\": [\"PW\"], \"paths\": [], \"decision_ms\": 0.0, \"retrieval_api_calls\": {\"jev_route\": 0, \"jev_rerank\": 0, \"qwen\": 0}, \"intent\": \"definition\", \"steps\": 0, \"reused\": [], \"reranked\": false, \"retrieved_by\": {\"bm25\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"vector\": [], \"graph\": [], \"chain\": [], \"focus\": [], \"fusion\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"]}, \"final_candidates\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"recall_ledger\": {\"requested\": \"rag\", \"executed\": \"rag\", \"degraded\": false, \"degradation\": null, \"budget\": 16, \"stage_order\": [\"lexical\", \"final\"], \"entries\": [{\"seq\": 1, \"stage\": \"lexical\", \"label\": \"词项召回\", \"action\": \"bm25\", \"ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"sources\": [\"query\"], \"detail\": {\"reused\": false}}, {\"seq\": 2, \"stage\": \"final\", \"label\": \"最终候选\", \"action\": \"candidates\", \"ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"sources\": [\"lexical\"]}]}, \"evidence_filter\": {\"65ae6fb8a28d4957a0004e88d1f3cc74.2\": \"eligible\", \"0833455e06c7480ca84c5720c250bb3b.1\": \"ENTITY_OR_RELATION\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\": \"ENTITY_OR_RELATION\"}, \"filter\": {\"retrieved\": 3, \"eligible\": 1, \"candidates\": [{\"id\": \"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"kind\": \"definition\", \"entities\": [\"PW\", \"ECG\", \"ATRIA\"], \"entity_match\": true, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": true, \"reasons\": []}, {\"id\": \"0833455e06c7480ca84c5720c250bb3b.1\", \"kind\": \"comparison\", \"entities\": [\"AMB\", \"REST\"], \"entity_match\": false, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": false, \"reasons\": [\"entity_mismatch\", \"filtered_out\"]}, {\"id\": \"5b3e971d17e648fc9f5abb2bf3b25aab.1\", \"kind\": \"procedure\", \"entities\": [\"AMB\", \"DIARY\"], \"entity_match\": false, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": false, \"reasons\": [\"entity_mismatch\", \"filtered_out\"]}]}, \"candidates\": {\"budget\": 16, \"retrieved\": 3, \"eligible\": 1}, \"selected_ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\"], \"elapsed_ms\": 33.64, \"roles\": [{\"start\": 0, \"end\": 2, \"entity_id\": \"PW\", \"role\": \"target\"}], \"planner\": {\"provider\": \"local\", \"reason\": \"workbench_route\"}, \"target_entities\": [\"PW\"], \"candidate_entities\": [], \"workflow\": \"langgraph\", \"nodes\": [{\"name\": \"screen\", \"label\": \"安全边界\", \"index\": 1, \"started_ms\": 1.5, \"status\": \"ok\", \"elapsed_ms\": 0.08}, {\"name\": \"plan\", \"label\": \"问题拆解\", \"index\": 2, \"started_ms\": 2.6, \"status\": \"ok\", \"elapsed_ms\": 4.45, \"parts\": 0, \"units\": 1}, {\"name\": \"prepare\", \"label\": \"子问准备\", \"index\": 3, \"started_ms\": 7.92, \"status\": \"ok\", \"elapsed_ms\": 4.49}, {\"name\": \"retrieve\", \"label\": \"检索与生成\", \"index\": 4, \"started_ms\": 13.37, \"status\": \"answered\", \"elapsed_ms\": 12.07, \"selected\": \"rag\", \"generator\": \"extract\"}, {\"name\": \"collect\", \"label\": \"结果收集\", \"index\": 5, \"started_ms\": 26.25, \"status\": \"answered\", \"elapsed_ms\": 0.05, \"selected\": \"ra",
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 21,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 5,
+              "completed": 13,
+              "usage_unknown": 17,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 8
+            }
+          }
+        }
+      },
+      "malformed_json_first_frame": {
+        "id": "malformed_json_first_frame",
+        "checks": {
+          "no_error_event": true,
+          "result_present": true,
+          "deltas_before_first_stage": false,
+          "only_stage_before_first_delta": false,
+          "client_received_nonempty_delta": false,
+          "no_delta": true,
+          "reset_present": true,
+          "fallback_present": true,
+          "local_answer_available": true
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "reset",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "answer"
+          ],
+          "deltas": [],
+          "resets": [
+            "answer"
+          ],
+          "errors": [],
+          "result_present": true,
+          "final_status": "answered"
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "answered",
+            "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+            "material_answer": null,
+            "claims": [
+              {
+                "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+                "citations": [
+                  "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+                ]
+              }
+            ],
+            "citation_ids": [
+              "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+            ],
+            "generator": "extract",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "answer_error": "not_verified",
+              "answer": "fallback"
+            },
+            "reference_ids": [],
+            "has_material": false
+          }
+        },
+        "stream_core": {
+          "status": "answered",
+          "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+          "material_answer": null,
+          "claims": [
+            {
+              "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+              "citations": [
+                "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+              ]
+            }
+          ],
+          "citation_ids": [
+            "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+          ],
+          "generator": "extract",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "answer_error": "not_verified",
+            "answer": "fallback"
+          },
+          "reference_ids": [],
+          "has_material": false
+        },
+        "provider_calls": {
+          "stream_request": 1,
+          "json_request": 1
+        },
+        "consistent": true,
+        "stream_result_json": "{\"status\": \"answered\", \"answer\": \"P 波是心电图波形的一部分，反映心房的电活动。\", \"claims\": [{\"text\": \"P 波是心电图波形的一部分，反映心房的电活动。\", \"citations\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\"]}], \"citations\": [{\"id\": \"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"revision\": \"65ae6fb8a28d4957a0004e88d1f3cc74\", \"source\": \"medline\", \"title\": \"Electrocardiogram\", \"publisher\": \"美国国家医学图书馆 MedlinePlus\", \"url\": \"https://medlineplus.gov/lab-tests/electrocardiogram/\", \"section\": \"What is an electrocardiogram (EKG) test? · P wave\", \"excerpt\": \"it shows how well the upper chambers of your heart work.\", \"summary\": \"P 波是心电图波形的一部分，反映心房的电活动。\"}], \"trace\": {\"requested\": \"rag\", \"selected\": \"rag\", \"decision\": {\"mode\": \"rag\", \"provider\": \"manual\", \"reason\": \"explicit_mode\"}, \"generator\": \"extract\", \"retrieval_ms\": 4.328, \"entities\": [\"PW\"], \"paths\": [], \"decision_ms\": 0.02, \"retrieval_api_calls\": {\"jev_route\": 0, \"jev_rerank\": 0, \"qwen\": 0}, \"intent\": \"definition\", \"steps\": 0, \"reused\": [], \"reranked\": false, \"retrieved_by\": {\"bm25\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"vector\": [], \"graph\": [], \"chain\": [], \"focus\": [], \"fusion\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"]}, \"final_candidates\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"recall_ledger\": {\"requested\": \"rag\", \"executed\": \"rag\", \"degraded\": false, \"degradation\": null, \"budget\": 16, \"stage_order\": [\"lexical\", \"final\"], \"entries\": [{\"seq\": 1, \"stage\": \"lexical\", \"label\": \"词项召回\", \"action\": \"bm25\", \"ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"sources\": [\"query\"], \"detail\": {\"reused\": false}}, {\"seq\": 2, \"stage\": \"final\", \"label\": \"最终候选\", \"action\": \"candidates\", \"ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"sources\": [\"lexical\"]}]}, \"evidence_filter\": {\"65ae6fb8a28d4957a0004e88d1f3cc74.2\": \"eligible\", \"0833455e06c7480ca84c5720c250bb3b.1\": \"ENTITY_OR_RELATION\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\": \"ENTITY_OR_RELATION\"}, \"filter\": {\"retrieved\": 3, \"eligible\": 1, \"candidates\": [{\"id\": \"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"kind\": \"definition\", \"entities\": [\"PW\", \"ECG\", \"ATRIA\"], \"entity_match\": true, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": true, \"reasons\": []}, {\"id\": \"0833455e06c7480ca84c5720c250bb3b.1\", \"kind\": \"comparison\", \"entities\": [\"AMB\", \"REST\"], \"entity_match\": false, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": false, \"reasons\": [\"entity_mismatch\", \"filtered_out\"]}, {\"id\": \"5b3e971d17e648fc9f5abb2bf3b25aab.1\", \"kind\": \"procedure\", \"entities\": [\"AMB\", \"DIARY\"], \"entity_match\": false, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": false, \"reasons\": [\"entity_mismatch\", \"filtered_out\"]}]}, \"candidates\": {\"budget\": 16, \"retrieved\": 3, \"eligible\": 1}, \"selected_ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\"], \"elapsed_ms\": 34.79, \"roles\": [{\"start\": 0, \"end\": 2, \"entity_id\": \"PW\", \"role\": \"target\"}], \"planner\": {\"provider\": \"local\", \"reason\": \"workbench_route\"}, \"target_entities\": [\"PW\"], \"candidate_entities\": [], \"workflow\": \"langgraph\", \"nodes\": [{\"name\": \"screen\", \"label\": \"安全边界\", \"index\": 1, \"started_ms\": 1.22, \"status\": \"ok\", \"elapsed_ms\": 0.06}, {\"name\": \"plan\", \"label\": \"问题拆解\", \"index\": 2, \"started_ms\": 1.93, \"status\": \"ok\", \"elapsed_ms\": 4.29, \"parts\": 0, \"units\": 1}, {\"name\": \"prepare\", \"label\": \"子问准备\", \"index\": 3, \"started_ms\": 6.98, \"status\": \"ok\", \"elapsed_ms\": 4.6}, {\"name\": \"retrieve\", \"label\": \"检索与生成\", \"index\": 4, \"started_ms\": 12.73, \"status\": \"answered\", \"elapsed_ms\": 13.33, \"selected\": \"rag\", \"generator\": \"extract\"}, {\"name\": \"collect\", \"label\": \"结果收集\", \"index\": 5, \"started_ms\": 26.85, \"status\": \"answered\", \"elapsed_ms\": 0.04, \"selected\": \"",
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 23,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 5,
+              "completed": 13,
+              "usage_unknown": 19,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 10
+            }
+          }
+        }
+      },
+      "malformed_json_after_delta": {
+        "id": "malformed_json_after_delta",
+        "checks": {
+          "no_error_event": true,
+          "result_present": true,
+          "deltas_before_first_stage": false,
+          "only_stage_before_first_delta": true,
+          "client_received_nonempty_delta": true,
+          "delta_emitted_before_failure": true,
+          "reset_present": true,
+          "fallback_present": true
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "delta",
+            "reset",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "answer"
+          ],
+          "deltas": [
+            {
+              "section": "answer",
+              "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+              "chars": 23
+            }
+          ],
+          "resets": [
+            "answer"
+          ],
+          "errors": [],
+          "result_present": true,
+          "final_status": "answered"
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "answered",
+            "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+            "material_answer": null,
+            "claims": [
+              {
+                "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+                "citations": [
+                  "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+                ]
+              }
+            ],
+            "citation_ids": [
+              "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+            ],
+            "generator": "extract",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "answer_error": "not_verified",
+              "answer": "fallback"
+            },
+            "reference_ids": [],
+            "has_material": false
+          }
+        },
+        "stream_core": {
+          "status": "answered",
+          "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+          "material_answer": null,
+          "claims": [
+            {
+              "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+              "citations": [
+                "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+              ]
+            }
+          ],
+          "citation_ids": [
+            "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+          ],
+          "generator": "extract",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "answer_error": "not_verified",
+            "answer": "fallback"
+          },
+          "reference_ids": [],
+          "has_material": false
+        },
+        "provider_calls": {
+          "stream_request": 1,
+          "json_request": 1
+        },
+        "consistent": true,
+        "stream_result_json": "{\"status\": \"answered\", \"answer\": \"P 波是心电图波形的一部分，反映心房的电活动。\", \"claims\": [{\"text\": \"P 波是心电图波形的一部分，反映心房的电活动。\", \"citations\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\"]}], \"citations\": [{\"id\": \"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"revision\": \"65ae6fb8a28d4957a0004e88d1f3cc74\", \"source\": \"medline\", \"title\": \"Electrocardiogram\", \"publisher\": \"美国国家医学图书馆 MedlinePlus\", \"url\": \"https://medlineplus.gov/lab-tests/electrocardiogram/\", \"section\": \"What is an electrocardiogram (EKG) test? · P wave\", \"excerpt\": \"it shows how well the upper chambers of your heart work.\", \"summary\": \"P 波是心电图波形的一部分，反映心房的电活动。\"}], \"trace\": {\"requested\": \"rag\", \"selected\": \"rag\", \"decision\": {\"mode\": \"rag\", \"provider\": \"manual\", \"reason\": \"explicit_mode\"}, \"generator\": \"extract\", \"retrieval_ms\": 3.194, \"entities\": [\"PW\"], \"paths\": [], \"decision_ms\": 0.0, \"retrieval_api_calls\": {\"jev_route\": 0, \"jev_rerank\": 0, \"qwen\": 0}, \"intent\": \"definition\", \"steps\": 0, \"reused\": [], \"reranked\": false, \"retrieved_by\": {\"bm25\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"vector\": [], \"graph\": [], \"chain\": [], \"focus\": [], \"fusion\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"]}, \"final_candidates\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"recall_ledger\": {\"requested\": \"rag\", \"executed\": \"rag\", \"degraded\": false, \"degradation\": null, \"budget\": 16, \"stage_order\": [\"lexical\", \"final\"], \"entries\": [{\"seq\": 1, \"stage\": \"lexical\", \"label\": \"词项召回\", \"action\": \"bm25\", \"ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"sources\": [\"query\"], \"detail\": {\"reused\": false}}, {\"seq\": 2, \"stage\": \"final\", \"label\": \"最终候选\", \"action\": \"candidates\", \"ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"sources\": [\"lexical\"]}]}, \"evidence_filter\": {\"65ae6fb8a28d4957a0004e88d1f3cc74.2\": \"eligible\", \"0833455e06c7480ca84c5720c250bb3b.1\": \"ENTITY_OR_RELATION\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\": \"ENTITY_OR_RELATION\"}, \"filter\": {\"retrieved\": 3, \"eligible\": 1, \"candidates\": [{\"id\": \"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"kind\": \"definition\", \"entities\": [\"PW\", \"ECG\", \"ATRIA\"], \"entity_match\": true, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": true, \"reasons\": []}, {\"id\": \"0833455e06c7480ca84c5720c250bb3b.1\", \"kind\": \"comparison\", \"entities\": [\"AMB\", \"REST\"], \"entity_match\": false, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": false, \"reasons\": [\"entity_mismatch\", \"filtered_out\"]}, {\"id\": \"5b3e971d17e648fc9f5abb2bf3b25aab.1\", \"kind\": \"procedure\", \"entities\": [\"AMB\", \"DIARY\"], \"entity_match\": false, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": false, \"reasons\": [\"entity_mismatch\", \"filtered_out\"]}]}, \"candidates\": {\"budget\": 16, \"retrieved\": 3, \"eligible\": 1}, \"selected_ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\"], \"elapsed_ms\": 30.13, \"roles\": [{\"start\": 0, \"end\": 2, \"entity_id\": \"PW\", \"role\": \"target\"}], \"planner\": {\"provider\": \"local\", \"reason\": \"workbench_route\"}, \"target_entities\": [\"PW\"], \"candidate_entities\": [], \"workflow\": \"langgraph\", \"nodes\": [{\"name\": \"screen\", \"label\": \"安全边界\", \"index\": 1, \"started_ms\": 1.16, \"status\": \"ok\", \"elapsed_ms\": 0.07}, {\"name\": \"plan\", \"label\": \"问题拆解\", \"index\": 2, \"started_ms\": 1.82, \"status\": \"ok\", \"elapsed_ms\": 3.85, \"parts\": 0, \"units\": 1}, {\"name\": \"prepare\", \"label\": \"子问准备\", \"index\": 3, \"started_ms\": 6.36, \"status\": \"ok\", \"elapsed_ms\": 3.11}, {\"name\": \"retrieve\", \"label\": \"检索与生成\", \"index\": 4, \"started_ms\": 10.23, \"status\": \"answered\", \"elapsed_ms\": 10.14, \"selected\": \"rag\", \"generator\": \"extract\"}, {\"name\": \"collect\", \"label\": \"结果收集\", \"index\": 5, \"started_ms\": 21.18, \"status\": \"answered\", \"elapsed_ms\": 0.04, \"selected\": \"",
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 25,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 6,
+              "completed": 13,
+              "usage_unknown": 21,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 12
+            }
+          }
+        }
+      },
+      "malformed_frame_structure": {
+        "id": "malformed_frame_structure",
+        "checks": {
+          "no_error_event": true,
+          "result_present": true,
+          "deltas_before_first_stage": false,
+          "only_stage_before_first_delta": false,
+          "client_received_nonempty_delta": false,
+          "no_delta": true,
+          "reset_present": true,
+          "fallback_present": true
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "reset",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "answer"
+          ],
+          "deltas": [],
+          "resets": [
+            "answer"
+          ],
+          "errors": [],
+          "result_present": true,
+          "final_status": "answered"
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "answered",
+            "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+            "material_answer": null,
+            "claims": [
+              {
+                "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+                "citations": [
+                  "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+                ]
+              }
+            ],
+            "citation_ids": [
+              "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+            ],
+            "generator": "extract",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "answer_error": "not_verified",
+              "answer": "fallback"
+            },
+            "reference_ids": [],
+            "has_material": false
+          }
+        },
+        "stream_core": {
+          "status": "answered",
+          "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+          "material_answer": null,
+          "claims": [
+            {
+              "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+              "citations": [
+                "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+              ]
+            }
+          ],
+          "citation_ids": [
+            "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+          ],
+          "generator": "extract",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "answer_error": "not_verified",
+            "answer": "fallback"
+          },
+          "reference_ids": [],
+          "has_material": false
+        },
+        "provider_calls": {
+          "stream_request": 1,
+          "json_request": 1
+        },
+        "consistent": true,
+        "stream_result_json": "{\"status\": \"answered\", \"answer\": \"P 波是心电图波形的一部分，反映心房的电活动。\", \"claims\": [{\"text\": \"P 波是心电图波形的一部分，反映心房的电活动。\", \"citations\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\"]}], \"citations\": [{\"id\": \"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"revision\": \"65ae6fb8a28d4957a0004e88d1f3cc74\", \"source\": \"medline\", \"title\": \"Electrocardiogram\", \"publisher\": \"美国国家医学图书馆 MedlinePlus\", \"url\": \"https://medlineplus.gov/lab-tests/electrocardiogram/\", \"section\": \"What is an electrocardiogram (EKG) test? · P wave\", \"excerpt\": \"it shows how well the upper chambers of your heart work.\", \"summary\": \"P 波是心电图波形的一部分，反映心房的电活动。\"}], \"trace\": {\"requested\": \"rag\", \"selected\": \"rag\", \"decision\": {\"mode\": \"rag\", \"provider\": \"manual\", \"reason\": \"explicit_mode\"}, \"generator\": \"extract\", \"retrieval_ms\": 3.263, \"entities\": [\"PW\"], \"paths\": [], \"decision_ms\": 0.0, \"retrieval_api_calls\": {\"jev_route\": 0, \"jev_rerank\": 0, \"qwen\": 0}, \"intent\": \"definition\", \"steps\": 0, \"reused\": [], \"reranked\": false, \"retrieved_by\": {\"bm25\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"vector\": [], \"graph\": [], \"chain\": [], \"focus\": [], \"fusion\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"]}, \"final_candidates\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"recall_ledger\": {\"requested\": \"rag\", \"executed\": \"rag\", \"degraded\": false, \"degradation\": null, \"budget\": 16, \"stage_order\": [\"lexical\", \"final\"], \"entries\": [{\"seq\": 1, \"stage\": \"lexical\", \"label\": \"词项召回\", \"action\": \"bm25\", \"ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"sources\": [\"query\"], \"detail\": {\"reused\": false}}, {\"seq\": 2, \"stage\": \"final\", \"label\": \"最终候选\", \"action\": \"candidates\", \"ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"0833455e06c7480ca84c5720c250bb3b.1\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\"], \"sources\": [\"lexical\"]}]}, \"evidence_filter\": {\"65ae6fb8a28d4957a0004e88d1f3cc74.2\": \"eligible\", \"0833455e06c7480ca84c5720c250bb3b.1\": \"ENTITY_OR_RELATION\", \"5b3e971d17e648fc9f5abb2bf3b25aab.1\": \"ENTITY_OR_RELATION\"}, \"filter\": {\"retrieved\": 3, \"eligible\": 1, \"candidates\": [{\"id\": \"65ae6fb8a28d4957a0004e88d1f3cc74.2\", \"kind\": \"definition\", \"entities\": [\"PW\", \"ECG\", \"ATRIA\"], \"entity_match\": true, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": true, \"reasons\": []}, {\"id\": \"0833455e06c7480ca84c5720c250bb3b.1\", \"kind\": \"comparison\", \"entities\": [\"AMB\", \"REST\"], \"entity_match\": false, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": false, \"reasons\": [\"entity_mismatch\", \"filtered_out\"]}, {\"id\": \"5b3e971d17e648fc9f5abb2bf3b25aab.1\", \"kind\": \"procedure\", \"entities\": [\"AMB\", \"DIARY\"], \"entity_match\": false, \"required_match\": true, \"aspect_match\": true, \"excluded\": false, \"eligible\": false, \"reasons\": [\"entity_mismatch\", \"filtered_out\"]}]}, \"candidates\": {\"budget\": 16, \"retrieved\": 3, \"eligible\": 1}, \"selected_ids\": [\"65ae6fb8a28d4957a0004e88d1f3cc74.2\"], \"elapsed_ms\": 28.96, \"roles\": [{\"start\": 0, \"end\": 2, \"entity_id\": \"PW\", \"role\": \"target\"}], \"planner\": {\"provider\": \"local\", \"reason\": \"workbench_route\"}, \"target_entities\": [\"PW\"], \"candidate_entities\": [], \"workflow\": \"langgraph\", \"nodes\": [{\"name\": \"screen\", \"label\": \"安全边界\", \"index\": 1, \"started_ms\": 1.02, \"status\": \"ok\", \"elapsed_ms\": 0.04}, {\"name\": \"plan\", \"label\": \"问题拆解\", \"index\": 2, \"started_ms\": 1.53, \"status\": \"ok\", \"elapsed_ms\": 3.56, \"parts\": 0, \"units\": 1}, {\"name\": \"prepare\", \"label\": \"子问准备\", \"index\": 3, \"started_ms\": 5.89, \"status\": \"ok\", \"elapsed_ms\": 4.5}, {\"name\": \"retrieve\", \"label\": \"检索与生成\", \"index\": 4, \"started_ms\": 11.17, \"status\": \"answered\", \"elapsed_ms\": 10.31, \"selected\": \"rag\", \"generator\": \"extract\"}, {\"name\": \"collect\", \"label\": \"结果收集\", \"index\": 5, \"started_ms\": 22.16, \"status\": \"answered\", \"elapsed_ms\": 0.03, \"selected\": \"r",
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 27,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 6,
+              "completed": 13,
+              "usage_unknown": 23,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 14
+            }
+          }
+        }
+      },
+      "connection_abort_before_content": {
+        "id": "connection_abort_before_content",
+        "checks": {
+          "no_delta": true,
+          "reset_present": true,
+          "fallback_present": true,
+          "fallback_reason_connection": true
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "reset",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "answer"
+          ],
+          "deltas": [],
+          "resets": [
+            "answer"
+          ],
+          "errors": [],
+          "result_present": true,
+          "final_status": "answered"
+        },
+        "stream_core": {
+          "status": "answered",
+          "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+          "material_answer": null,
+          "claims": [
+            {
+              "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+              "citations": [
+                "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+              ]
+            }
+          ],
+          "citation_ids": [
+            "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+          ],
+          "generator": "extract",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "answer_error": "connection",
+            "answer": "fallback"
+          },
+          "reference_ids": [],
+          "has_material": false
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "answered",
+            "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+            "material_answer": null,
+            "claims": [
+              {
+                "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+                "citations": [
+                  "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+                ]
+              }
+            ],
+            "citation_ids": [
+              "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+            ],
+            "generator": "extract",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "answer_error": "connection",
+              "answer": "fallback"
+            },
+            "reference_ids": [],
+            "has_material": false
+          }
+        },
+        "consistent": true,
+        "provider_calls": {
+          "stream_request": 1,
+          "json_request": 1
+        },
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 29,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 6,
+              "completed": 13,
+              "usage_unknown": 25,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 16
+            }
+          }
+        }
+      },
+      "connection_abort_after_delta": {
+        "id": "connection_abort_after_delta",
+        "checks": {
+          "delta_emitted_before_failure": true,
+          "reset_present": true,
+          "fallback_reason_connection": true
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "delta",
+            "reset",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "answer"
+          ],
+          "deltas": [
+            {
+              "section": "answer",
+              "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+              "chars": 23
+            }
+          ],
+          "resets": [
+            "answer"
+          ],
+          "errors": [],
+          "result_present": true,
+          "final_status": "answered"
+        },
+        "stream_core": {
+          "status": "answered",
+          "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+          "material_answer": null,
+          "claims": [
+            {
+              "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+              "citations": [
+                "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+              ]
+            }
+          ],
+          "citation_ids": [
+            "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+          ],
+          "generator": "extract",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "answer_error": "connection",
+            "answer": "fallback"
+          },
+          "reference_ids": [],
+          "has_material": false
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "answered",
+            "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+            "material_answer": null,
+            "claims": [
+              {
+                "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+                "citations": [
+                  "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+                ]
+              }
+            ],
+            "citation_ids": [
+              "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+            ],
+            "generator": "extract",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "answer_error": "connection",
+              "answer": "fallback"
+            },
+            "reference_ids": [],
+            "has_material": false
+          }
+        },
+        "consistent": true,
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 31,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 7,
+              "completed": 13,
+              "usage_unknown": 27,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 18
+            }
+          }
+        }
+      },
+      "provider_http_400": {
+        "id": "provider_http_400",
+        "checks": {
+          "no_delta": true,
+          "fallback_present": true,
+          "single_attempt_no_retry": true
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "reset",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "answer"
+          ],
+          "deltas": [],
+          "resets": [
+            "answer"
+          ],
+          "errors": [],
+          "result_present": true,
+          "final_status": "answered"
+        },
+        "stream_core": {
+          "status": "answered",
+          "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+          "material_answer": null,
+          "claims": [
+            {
+              "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+              "citations": [
+                "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+              ]
+            }
+          ],
+          "citation_ids": [
+            "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+          ],
+          "generator": "extract",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "answer_error": "http_400",
+            "answer": "fallback"
+          },
+          "reference_ids": [],
+          "has_material": false
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "answered",
+            "answer": "P 波是心电图波形的一部分，反映心房的电活动。",
+            "material_answer": null,
+            "claims": [
+              {
+                "text": "P 波是心电图波形的一部分，反映心房的电活动。",
+                "citations": [
+                  "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+                ]
+              }
+            ],
+            "citation_ids": [
+              "65ae6fb8a28d4957a0004e88d1f3cc74.2"
+            ],
+            "generator": "extract",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "answer_error": "http_400",
+              "answer": "fallback"
+            },
+            "reference_ids": [],
+            "has_material": false
+          }
+        },
+        "consistent": true,
+        "provider_calls": {
+          "stream_request": 1
+        },
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 33,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 7,
+              "completed": 13,
+              "usage_unknown": 29,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 20
+            }
+          }
+        }
+      },
+      "visual_safe": {
+        "id": "visual_safe",
+        "checks": {
+          "material_answer_observed": true,
+          "delta_before_result": true,
+          "lingshu_material_observed": true
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "delta",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "material"
+          ],
+          "deltas": [
+            {
+              "section": "material",
+              "text": "画面呈红色。",
+              "chars": 6
+            }
+          ],
+          "resets": [],
+          "errors": [],
+          "result_present": true,
+          "final_status": "insufficient"
+        },
+        "stream_core": {
+          "status": "insufficient",
+          "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+          "material_answer": "画面呈红色。",
+          "claims": [],
+          "citation_ids": [],
+          "generator": "none",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "material": "observed"
+          },
+          "reference_ids": [
+            "39f38c8d210349b1abd139cc3a0d3209:image"
+          ],
+          "has_material": true
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "insufficient",
+            "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+            "material_answer": "画面呈红色。",
+            "claims": [],
+            "citation_ids": [],
+            "generator": "none",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "material": "observed"
+            },
+            "reference_ids": [
+              "39f38c8d210349b1abd139cc3a0d3209:image"
+            ],
+            "has_material": true
+          }
+        },
+        "consistent": true,
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 35,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 8,
+              "completed": 15,
+              "usage_unknown": 31,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 20
+            }
+          }
+        }
+      },
+      "visual_math_less_than": {
+        "id": "visual_math_less_than",
+        "checks": {
+          "material_answer_observed": false,
+          "reset_present": true,
+          "lingshu_material_fallback": true,
+          "legitimate_text_rejected": true
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "reset",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "material"
+          ],
+          "deltas": [],
+          "resets": [
+            "material"
+          ],
+          "errors": [],
+          "result_present": true,
+          "final_status": "insufficient"
+        },
+        "stream_core": {
+          "status": "insufficient",
+          "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+          "material_answer": null,
+          "claims": [],
+          "citation_ids": [],
+          "generator": "none",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "material_error": "not_verified",
+            "material": "fallback"
+          },
+          "reference_ids": [
+            "39f38c8d210349b1abd139cc3a0d3209:image"
+          ],
+          "has_material": false
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "insufficient",
+            "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+            "material_answer": null,
+            "claims": [],
+            "citation_ids": [],
+            "generator": "none",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "material_error": "not_verified",
+              "material": "fallback"
+            },
+            "reference_ids": [
+              "39f38c8d210349b1abd139cc3a0d3209:image"
+            ],
+            "has_material": false
+          }
+        },
+        "consistent": true,
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 37,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 8,
+              "completed": 15,
+              "usage_unknown": 33,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 22
+            }
+          }
+        }
+      },
+      "visual_math_greater_than": {
+        "id": "visual_math_greater_than",
+        "checks": {
+          "material_answer_observed": false,
+          "reset_present": true,
+          "lingshu_material_fallback": true,
+          "legitimate_text_rejected": true
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "reset",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "material"
+          ],
+          "deltas": [],
+          "resets": [
+            "material"
+          ],
+          "errors": [],
+          "result_present": true,
+          "final_status": "insufficient"
+        },
+        "stream_core": {
+          "status": "insufficient",
+          "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+          "material_answer": null,
+          "claims": [],
+          "citation_ids": [],
+          "generator": "none",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "material_error": "not_verified",
+            "material": "fallback"
+          },
+          "reference_ids": [
+            "39f38c8d210349b1abd139cc3a0d3209:image"
+          ],
+          "has_material": false
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "insufficient",
+            "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+            "material_answer": null,
+            "claims": [],
+            "citation_ids": [],
+            "generator": "none",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "material_error": "not_verified",
+              "material": "fallback"
+            },
+            "reference_ids": [
+              "39f38c8d210349b1abd139cc3a0d3209:image"
+            ],
+            "has_material": false
+          }
+        },
+        "consistent": true,
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 39,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 8,
+              "completed": 15,
+              "usage_unknown": 35,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 24
+            }
+          }
+        }
+      },
+      "visual_link_rejected": {
+        "id": "visual_link_rejected",
+        "checks": {
+          "material_answer": null,
+          "material_observed": false,
+          "material_fallback": true,
+          "contains_control_char": false,
+          "contains_think_text": false
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "reset",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "material"
+          ],
+          "deltas": [],
+          "resets": [
+            "material"
+          ],
+          "errors": [],
+          "result_present": true,
+          "final_status": "insufficient"
+        },
+        "stream_core": {
+          "status": "insufficient",
+          "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+          "material_answer": null,
+          "claims": [],
+          "citation_ids": [],
+          "generator": "none",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "material_error": "not_verified",
+            "material": "fallback"
+          },
+          "reference_ids": [
+            "39f38c8d210349b1abd139cc3a0d3209:image"
+          ],
+          "has_material": false
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "insufficient",
+            "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+            "material_answer": null,
+            "claims": [],
+            "citation_ids": [],
+            "generator": "none",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "material_error": "not_verified",
+              "material": "fallback"
+            },
+            "reference_ids": [
+              "39f38c8d210349b1abd139cc3a0d3209:image"
+            ],
+            "has_material": false
+          }
+        },
+        "consistent": true,
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 41,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 8,
+              "completed": 15,
+              "usage_unknown": 37,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 26
+            }
+          }
+        }
+      },
+      "visual_markup_rejected": {
+        "id": "visual_markup_rejected",
+        "checks": {
+          "material_answer": null,
+          "material_observed": false,
+          "material_fallback": true,
+          "contains_control_char": false,
+          "contains_think_text": false
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "reset",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "material"
+          ],
+          "deltas": [],
+          "resets": [
+            "material"
+          ],
+          "errors": [],
+          "result_present": true,
+          "final_status": "insufficient"
+        },
+        "stream_core": {
+          "status": "insufficient",
+          "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+          "material_answer": null,
+          "claims": [],
+          "citation_ids": [],
+          "generator": "none",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "material_error": "not_verified",
+            "material": "fallback"
+          },
+          "reference_ids": [
+            "39f38c8d210349b1abd139cc3a0d3209:image"
+          ],
+          "has_material": false
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "insufficient",
+            "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+            "material_answer": null,
+            "claims": [],
+            "citation_ids": [],
+            "generator": "none",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "material_error": "not_verified",
+              "material": "fallback"
+            },
+            "reference_ids": [
+              "39f38c8d210349b1abd139cc3a0d3209:image"
+            ],
+            "has_material": false
+          }
+        },
+        "consistent": true,
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 43,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 8,
+              "completed": 15,
+              "usage_unknown": 39,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 28
+            }
+          }
+        }
+      },
+      "visual_think_tag_rejected": {
+        "id": "visual_think_tag_rejected",
+        "checks": {
+          "material_answer": null,
+          "material_observed": false,
+          "material_fallback": true,
+          "contains_control_char": false,
+          "contains_think_text": false
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "reset",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "material"
+          ],
+          "deltas": [],
+          "resets": [
+            "material"
+          ],
+          "errors": [],
+          "result_present": true,
+          "final_status": "insufficient"
+        },
+        "stream_core": {
+          "status": "insufficient",
+          "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+          "material_answer": null,
+          "claims": [],
+          "citation_ids": [],
+          "generator": "none",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "material_error": "not_verified",
+            "material": "fallback"
+          },
+          "reference_ids": [
+            "39f38c8d210349b1abd139cc3a0d3209:image"
+          ],
+          "has_material": false
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "insufficient",
+            "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+            "material_answer": null,
+            "claims": [],
+            "citation_ids": [],
+            "generator": "none",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "material_error": "not_verified",
+              "material": "fallback"
+            },
+            "reference_ids": [
+              "39f38c8d210349b1abd139cc3a0d3209:image"
+            ],
+            "has_material": false
+          }
+        },
+        "consistent": true,
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 45,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 8,
+              "completed": 15,
+              "usage_unknown": 41,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 30
+            }
+          }
+        }
+      },
+      "visual_think_text_accepted": {
+        "id": "visual_think_text_accepted",
+        "checks": {
+          "material_answer": "画面呈红色。思考过程：内部推理",
+          "material_observed": true,
+          "material_fallback": false,
+          "contains_control_char": false,
+          "contains_think_text": true
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "delta",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "material"
+          ],
+          "deltas": [
+            {
+              "section": "material",
+              "text": "画面呈红色。思考过程：内部推理",
+              "chars": 15
+            }
+          ],
+          "resets": [],
+          "errors": [],
+          "result_present": true,
+          "final_status": "insufficient"
+        },
+        "stream_core": {
+          "status": "insufficient",
+          "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+          "material_answer": "画面呈红色。思考过程：内部推理",
+          "claims": [],
+          "citation_ids": [],
+          "generator": "none",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "material": "observed"
+          },
+          "reference_ids": [
+            "39f38c8d210349b1abd139cc3a0d3209:image"
+          ],
+          "has_material": true
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "insufficient",
+            "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+            "material_answer": "画面呈红色。思考过程：内部推理",
+            "claims": [],
+            "citation_ids": [],
+            "generator": "none",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "material": "observed"
+            },
+            "reference_ids": [
+              "39f38c8d210349b1abd139cc3a0d3209:image"
+            ],
+            "has_material": true
+          }
+        },
+        "consistent": true,
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 47,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 8,
+              "completed": 17,
+              "usage_unknown": 43,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 30
+            }
+          }
+        }
+      },
+      "visual_control_char_accepted": {
+        "id": "visual_control_char_accepted",
+        "checks": {
+          "material_answer": "画面呈红色。\u0000",
+          "material_observed": true,
+          "material_fallback": false,
+          "contains_control_char": true,
+          "contains_think_text": false
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "delta",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "material"
+          ],
+          "deltas": [
+            {
+              "section": "material",
+              "text": "画面呈红色。\u0000",
+              "chars": 7
+            }
+          ],
+          "resets": [],
+          "errors": [],
+          "result_present": true,
+          "final_status": "insufficient"
+        },
+        "stream_core": {
+          "status": "insufficient",
+          "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+          "material_answer": "画面呈红色。\u0000",
+          "claims": [],
+          "citation_ids": [],
+          "generator": "none",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "material": "observed"
+          },
+          "reference_ids": [
+            "39f38c8d210349b1abd139cc3a0d3209:image"
+          ],
+          "has_material": true
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "insufficient",
+            "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+            "material_answer": "画面呈红色。\u0000",
+            "claims": [],
+            "citation_ids": [],
+            "generator": "none",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "material": "observed"
+            },
+            "reference_ids": [
+              "39f38c8d210349b1abd139cc3a0d3209:image"
+            ],
+            "has_material": true
+          }
+        },
+        "consistent": true,
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 49,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 8,
+              "completed": 19,
+              "usage_unknown": 45,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 30
+            }
+          }
+        }
+      },
+      "visual_partial_rejection": {
+        "id": "visual_partial_rejection",
+        "checks": {
+          "client_received_delta_before_reset": true,
+          "reset_present": true,
+          "material_fallback": true
+        },
+        "stream": {
+          "http_status": 200,
+          "event_types": [
+            "stage",
+            "stage",
+            "delta",
+            "reset",
+            "result"
+          ],
+          "stages": [
+            "retrieval",
+            "material"
+          ],
+          "deltas": [
+            {
+              "section": "material",
+              "text": "画面呈红色。",
+              "chars": 6
+            }
+          ],
+          "resets": [
+            "material"
+          ],
+          "errors": [],
+          "result_present": true,
+          "final_status": "insufficient"
+        },
+        "stream_core": {
+          "status": "insufficient",
+          "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+          "material_answer": null,
+          "claims": [],
+          "citation_ids": [],
+          "generator": "none",
+          "lingshu": {
+            "model": "Lingshu-32B",
+            "material_error": "not_verified",
+            "material": "fallback"
+          },
+          "reference_ids": [
+            "39f38c8d210349b1abd139cc3a0d3209:image"
+          ],
+          "has_material": false
+        },
+        "json": {
+          "http_status": 200,
+          "core": {
+            "status": "insufficient",
+            "answer": "当前已发布资料未覆盖足以回答这个问题的证据。",
+            "material_answer": null,
+            "claims": [],
+            "citation_ids": [],
+            "generator": "none",
+            "lingshu": {
+              "model": "Lingshu-32B",
+              "material_error": "not_verified",
+              "material": "fallback"
+            },
+            "reference_ids": [
+              "39f38c8d210349b1abd139cc3a0d3209:image"
+            ],
+            "has_material": false
+          }
+        },
+        "consistent": true,
+        "resources": {
+          "capacity": 6,
+          "available_slots": 6,
+          "providers": {
+            "jev": {},
+            "wemm": {
+              "attempts": 10,
+              "retries": 4,
+              "active": 0,
+              "elapsed_ms": 210,
+              "completed": 5,
+              "usage_unknown": 10,
+              "failed": 5
+            },
+            "qwen": {},
+            "lingshu": {
+              "attempts": 51,
+              "retries": 0,
+              "active": 0,
+              "elapsed_ms": 9,
+              "completed": 19,
+              "usage_unknown": 47,
+              "input_tokens": 10,
+              "output_tokens": 0,
+              "price_unknown": 4,
+              "failed": 32
+            }
+          }
+        }
+      }
+    },
+    "research_history_observability": {
+      "after_rejected_stream_and_json": {
+        "history_total": 2,
+        "rejected_marker_in_result": false,
+        "rejected_marker_in_history_entries": false,
+        "rejected_marker_in_observability_metrics": false,
+        "history_excerpt_has_local_answer": true,
+        "observability_metrics_content_free_excerpt": "{\"status\": \"answered\", \"elapsed_ms\": 37.24, \"citations\": 1, \"generation_ms\": 11.0, \"nodes\": [{\"name\": \"screen\", \"label\": \"安全边界\", \"index\": 1, \"started_ms\": 1.46, \"elapsed_ms\": 0.11, \"status\": \"ok\"}, {\"name\": \"plan\", \"label\": \"问题拆解\", \"index\": 2, \"started_ms\": 2.45, \"elapsed_ms\": 4.08, \"status\": \"ok\", \"parts\": 0, \"units\": 1}, {\"name\": \"prepare\", \"label\": \"子问准备\", \"index\": 3, \"started_ms\": 7.56, \"elapsed_ms\": 4.32, \"status\": \"ok\"}, {\"name\": \"retrieve\", \"label\": \"检索与生成\", \"index\": 4, \"started_ms\": 13.1"
+      }
+    },
+    "vector_errors": {
+      "wrong_dimensions": {
+        "direct_error": "invalid_dimensions"
+      },
+      "invalid_count": {
+        "direct_error": "invalid_count"
+      },
+      "invalid_index": {
+        "direct_error": "invalid_index"
+      },
+      "invalid_values": {
+        "direct_error": "invalid_values"
+      },
+      "invalid_response": {
+        "direct_error": "invalid_response"
+      },
+      "non_finite": {
+        "direct_error": "invalid_values"
+      },
+      "endpoint_upload_malformed": {
+        "http_meta_embedded": false,
+        "http_meta_chunks": 1,
+        "external_calls": 1
+      },
+      "query_malformed_response": {
+        "upload_embedded": false,
+        "json_status": 200,
+        "json_attachments_trace": {
+          "provided": 1,
+          "references": 1,
+          "retrieval_ms": 3.58,
+          "ranking": "local-text"
+        },
+        "json_ranking": "local-text",
+        "stream_status": 200,
+        "consistent": true,
+        "provider_calls": [
+          {
+            "provider": "wemm",
+            "url": "https://wemm.invalid/v1/embeddings",
+            "model": "WeMM-Embedding-9B",
+            "input_kinds": [
+              "text",
+              "text",
+              "text",
+              "text",
+              "text",
+              "text",
+              "text",
+              "text",
+              "text"
+            ],
+            "input_count": 9,
+            "text_chars": 1197,
+            "image_data_chars": 0,
+            "synthetic_marker_present": false,
+            "json_chars": 1417
+          },
+          {
+            "provider": "wemm",
+            "url": "https://wemm.invalid/v1/embeddings",
+            "model": "WeMM-Embedding-9B",
+            "input_kinds": [
+              "text"
+            ],
+            "input_count": 1,
+            "text_chars": 35,
+            "image_data_chars": 0,
+            "synthetic_marker_present": true,
+            "json_chars": 107
+          }
+        ]
+      },
+      "endpoint_upload_http_500": {
+        "http_meta_embedded": false,
+        "http_meta_chunks": 1
+      }
+    },
+    "notes": [
+      "Streaming deltas are yielded before the whole segment is verified; failures yield reset after earlier deltas. Frontend has only a streaming AbortController (#stop button); non-stream /api/qa has no cancel signal."
+    ],
+    "cancel_probe": {
+      "events_before_close": [
+        {
+          "type": "stage",
+          "section": null
+        },
+        {
+          "type": "delta",
+          "section": "material"
+        }
+      ],
+      "first_delta_reached": true,
+      "provider_calls_before_close": 1,
+      "provider_calls_after_close": 1,
+      "server_generator_close_stops_later_sections": true,
+      "no_api_cancel_or_revoke_state": true
+    },
+    "final_resources_after_all": {
+      "capacity": 6,
+      "available_slots": 6,
+      "providers": {
+        "jev": {},
+        "wemm": {
+          "attempts": 24,
+          "retries": 8,
+          "active": 0,
+          "elapsed_ms": 442,
+          "completed": 14,
+          "usage_unknown": 24,
+          "failed": 10
+        },
+        "qwen": {},
+        "lingshu": {
+          "attempts": 52,
+          "retries": 0,
+          "active": 0,
+          "elapsed_ms": 9,
+          "completed": 19,
+          "usage_unknown": 48,
+          "input_tokens": 10,
+          "output_tokens": 0,
+          "price_unknown": 4,
+          "failed": 33
+        }
+      }
+    }
+  },
+  "C_frontend_static": {
+    "patterns": {
+      "Ask.vue": {
+        "consent_zh": [],
+        "revoke_en": [],
+        "cancel_zh": [
+          {
+            "line": 383,
+            "text": "error.value = e.name === 'AbortError' ? '已停止生成，输入内容已保留。' : e.message"
+          },
+          {
+            "line": 675,
+            "text": "<button type=\"button\" v-if=\"controller\" @click=\"controller.abort()\">停止生成</button>"
+          }
+        ],
+        "cloud_notice": [
+          {
+            "line": 607,
+            "text": "云端模式会发送问题、候选段落和上传材料至 Moark，请勿提交真实病历或身份信息。选「本地规则」可离线使用。"
+          }
+        ],
+        "semantic_upload": [
+          {
+            "line": 278,
+            "text": "const meta = await api('/api/attachments' + (cloud.value ? '' : '?semantic=false'), form)"
+          },
+          {
+            "line": 311,
+            "text": "await api('/api/attachments/' + item.id, undefined, 'DELETE')"
+          }
+        ],
+        "abort": [
+          {
+            "line": 146,
+            "text": "onUnmounted(() => controller?.abort())"
+          },
+          {
+            "line": 338,
+            "text": "controller = streaming ? new AbortController() : null"
+          },
+          {
+            "line": 675,
+            "text": "<button type=\"button\" v-if=\"controller\" @click=\"controller.abort()\">停止生成</button>"
+          }
+        ]
+      },
+      "service.js": {
+        "consent_zh": [],
+        "revoke_en": [
+          {
+            "line": 175,
+            "text": "URL.revokeObjectURL(url)"
+          }
+        ],
+        "cancel_zh": [],
+        "cloud_notice": [],
+        "semantic_upload": [],
+        "abort": []
+      }
+    },
+    "findings": {
+      "has_consent_prompt_or_scope_panel": false,
+      "has_revoke_endpoint_call": false,
+      "has_static_cloud_notice": true,
+      "uploads_without_semantic_false_when_cloud": true,
+      "streaming_only_stop_control": true,
+      "abort_controller_streaming_only": true,
+      "local_mode_option_present": true
+    }
+  }
+}

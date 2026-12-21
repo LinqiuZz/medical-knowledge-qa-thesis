@@ -1,0 +1,303 @@
+{
+  "meta": {
+    "description": "Issue #35 frontend probe on local main snapshot; PR #55 not re-verified.",
+    "hostBoundToLoopback": true,
+    "realProvidersUsed": false,
+    "chrome": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "time": "2026-12-21T07:54:55.412Z"
+  },
+  "viewports": [
+    {
+      "viewport": {
+        "name": "desktop-1440x900",
+        "width": 1440,
+        "height": 900
+      },
+      "beforeUpload": {
+        "keywordMatches": {},
+        "consentControls": [],
+        "dialogs": 0,
+        "providerHint": "云端模式会发送问题、候选段落和上传材料至 Moark，请勿提交真实病历或身份信息。选「本地规则」可离线使用。",
+        "modeOptions": [
+          "JEV 智能选路",
+          "本地规则",
+          "本地模型 · 实验",
+          "文档 RAG",
+          "图谱 SAG",
+          "RAG + 图谱 + SAG2",
+          "SAG2 词项扩展",
+          "三路对照",
+          "两路对照"
+        ],
+        "selectedMode": "auto",
+        "overflowX": false,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "visibleButtonLabels": [
+          "心知 HeartQA",
+          "知识问答",
+          "术语百科",
+          "教材库",
+          "知识图谱",
+          "心电样例",
+          "检索评测",
+          "登录 / 注册",
+          "接口文档",
+          "切换侧栏",
+          "登录",
+          "深色模式",
+          "使用说明",
+          "附件",
+          "提问",
+          "复制回答",
+          "1 北京清华长庚医院 · 第 1 段",
+          "动态心电图",
+          "P波",
+          "QRS波群",
+          "窦性心律",
+          "换一换",
+          "P 波反映什么？QRS 波群又反映什么？",
+          "QTc 校正的原始间期终点所在的波形反映什么？",
+          "心输出量和每搏输出量分别是什么？",
+          "心脏磁共振是什么？脉搏血氧测定又是什么意思？",
+          "PTB-XL / 00009 从一段心电波形开始 12 导联 · 100 Hz",
+          "HPO 2026-12-09 ↗"
+        ]
+      },
+      "afterUpload": {
+        "keywordMatches": {},
+        "consentControls": [],
+        "dialogs": 0,
+        "providerHint": "云端模式会发送问题、候选段落和上传材料至 Moark，请勿提交真实病历或身份信息。选「本地规则」可离线使用。",
+        "modeOptions": [
+          "JEV 智能选路",
+          "本地规则",
+          "本地模型 · 实验",
+          "文档 RAG",
+          "图谱 SAG",
+          "RAG + 图谱 + SAG2",
+          "SAG2 词项扩展",
+          "三路对照",
+          "两路对照"
+        ],
+        "selectedMode": "auto",
+        "overflowX": false,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "visibleButtonLabels": [
+          "心知 HeartQA",
+          "知识问答",
+          "术语百科",
+          "教材库",
+          "知识图谱",
+          "心电样例",
+          "检索评测",
+          "登录 / 注册",
+          "接口文档",
+          "切换侧栏",
+          "登录",
+          "深色模式",
+          "使用说明",
+          "移除 synthetic-note.txt",
+          "附件 1/5",
+          "提问",
+          "复制回答",
+          "1 北京清华长庚医院 · 第 1 段",
+          "动态心电图",
+          "P波",
+          "QRS波群",
+          "窦性心律",
+          "换一换",
+          "P 波反映什么？QRS 波群又反映什么？",
+          "QTc 校正的原始间期终点所在的波形反映什么？",
+          "心输出量和每搏输出量分别是什么？",
+          "心脏磁共振是什么？脉搏血氧测定又是什么意思？",
+          "PTB-XL / 00009 从一段心电波形开始 12 导联 · 100 Hz",
+          "HPO 2026-12-09 ↗"
+        ]
+      },
+      "upload": {
+        "requestUrl": "/api/attachments",
+        "httpStatus": 200,
+        "hasSemanticFalseQuery": false,
+        "noConsentPromptAppeared": true
+      },
+      "requestLog": [
+        {
+          "method": "POST",
+          "url": "/api/qa"
+        },
+        {
+          "method": "POST",
+          "url": "/api/attachments"
+        }
+      ],
+      "dialogsVisible": 0,
+      "pageErrors": [],
+      "screenshots": [
+        "/docs/evidence/issue-35-gap/screenshots/ask-desktop-1440x900-before-upload.png",
+        "/docs/evidence/issue-35-gap/screenshots/ask-desktop-1440x900-after-upload.png"
+      ]
+    },
+    {
+      "viewport": {
+        "name": "narrow-390x844",
+        "width": 390,
+        "height": 844
+      },
+      "beforeUpload": {
+        "keywordMatches": {},
+        "consentControls": [],
+        "dialogs": 0,
+        "providerHint": "云端模式会发送问题、候选段落和上传材料至 Moark，请勿提交真实病历或身份信息。选「本地规则」可离线使用。",
+        "modeOptions": [
+          "JEV 智能选路",
+          "本地规则",
+          "本地模型 · 实验",
+          "文档 RAG",
+          "图谱 SAG",
+          "RAG + 图谱 + SAG2",
+          "SAG2 词项扩展",
+          "三路对照",
+          "两路对照"
+        ],
+        "selectedMode": "auto",
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "visibleButtonLabels": [
+          "心知 HeartQA",
+          "知识问答",
+          "术语百科",
+          "教材库",
+          "知识图谱",
+          "心电样例",
+          "检索评测",
+          "登录 / 注册",
+          "接口文档",
+          "切换侧栏",
+          "登录",
+          "深色模式",
+          "使用说明",
+          "上传图片或文件，单个不超过 50 MB",
+          "提问",
+          "复制回答",
+          "1 北京清华长庚医院 · 第 1 段",
+          "动态心电图",
+          "P波",
+          "QRS波群",
+          "窦性心律",
+          "换一换",
+          "P 波反映什么？QRS 波群又反映什么？",
+          "QTc 校正的原始间期终点所在的波形反映什么？",
+          "心输出量和每搏输出量分别是什么？",
+          "心脏磁共振是什么？脉搏血氧测定又是什么意思？",
+          "PTB-XL / 00009 从一段心电波形开始 12 导联 · 100 Hz",
+          "HPO 2026-12-09 ↗"
+        ]
+      },
+      "afterUpload": {
+        "keywordMatches": {},
+        "consentControls": [],
+        "dialogs": 0,
+        "providerHint": "云端模式会发送问题、候选段落和上传材料至 Moark，请勿提交真实病历或身份信息。选「本地规则」可离线使用。",
+        "modeOptions": [
+          "JEV 智能选路",
+          "本地规则",
+          "本地模型 · 实验",
+          "文档 RAG",
+          "图谱 SAG",
+          "RAG + 图谱 + SAG2",
+          "SAG2 词项扩展",
+          "三路对照",
+          "两路对照"
+        ],
+        "selectedMode": "auto",
+        "overflowX": false,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "visibleButtonLabels": [
+          "心知 HeartQA",
+          "知识问答",
+          "术语百科",
+          "教材库",
+          "知识图谱",
+          "心电样例",
+          "检索评测",
+          "登录 / 注册",
+          "接口文档",
+          "切换侧栏",
+          "登录",
+          "深色模式",
+          "使用说明",
+          "移除 synthetic-note.txt",
+          "上传图片或文件，单个不超过 50 MB",
+          "提问",
+          "复制回答",
+          "1 北京清华长庚医院 · 第 1 段",
+          "动态心电图",
+          "P波",
+          "QRS波群",
+          "窦性心律",
+          "换一换",
+          "P 波反映什么？QRS 波群又反映什么？",
+          "QTc 校正的原始间期终点所在的波形反映什么？",
+          "心输出量和每搏输出量分别是什么？",
+          "心脏磁共振是什么？脉搏血氧测定又是什么意思？",
+          "PTB-XL / 00009 从一段心电波形开始 12 导联 · 100 Hz",
+          "HPO 2026-12-09 ↗"
+        ]
+      },
+      "upload": {
+        "requestUrl": "/api/attachments",
+        "httpStatus": 200,
+        "hasSemanticFalseQuery": false,
+        "noConsentPromptAppeared": true
+      },
+      "requestLog": [
+        {
+          "method": "POST",
+          "url": "/api/qa"
+        },
+        {
+          "method": "POST",
+          "url": "/api/attachments"
+        }
+      ],
+      "dialogsVisible": 0,
+      "pageErrors": [],
+      "screenshots": [
+        "/docs/evidence/issue-35-gap/screenshots/ask-narrow-390x844-before-upload.png",
+        "/docs/evidence/issue-35-gap/screenshots/ask-narrow-390x844-after-upload.png"
+      ]
+    }
+  ],
+  "summary": {
+    "anyConsentOrScopeControls": false,
+    "consentControlsDesktop": [],
+    "consentControlsNarrow": [],
+    "dialogsVisible": [
+      0,
+      0
+    ],
+    "staticProviderHintDesktop": "云端模式会发送问题、候选段落和上传材料至 Moark，请勿提交真实病历或身份信息。选「本地规则」可离线使用。",
+    "staticProviderHintNarrow": "云端模式会发送问题、候选段落和上传材料至 Moark，请勿提交真实病历或身份信息。选「本地规则」可离线使用。",
+    "uploadRequestUrls": [
+      "/api/attachments",
+      "/api/attachments"
+    ],
+    "uploadsWithoutSemanticFalse": [
+      true,
+      true
+    ],
+    "noConsentPromptAfterUpload": [
+      true,
+      true
+    ],
+    "overflowX": [
+      false,
+      false
+    ],
+    "pageErrors": []
+  }
+}
