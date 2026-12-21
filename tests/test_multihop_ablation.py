@@ -1394,3 +1394,614 @@ def test_retrieval_score_takes_elapsed_ms_without_rescaling():
         result, cards, trial, elapsed_ms=125.0,
     )
     assert row["ms"] == 125.0
+
+
+def test_isolated_graph_preserves_primary_exception_and_closes_on_cleanup_failure(monkeypatch):
+    from app.graph import GraphUnavailable
+    from benchmarks import model_arms
+
+    events = []
+
+    class FakeGraph:
+        def __init__(self):
+            self.scope = None
+
+        def sync(self, articles):
+            events.append(("sync", self.scope))
+
+        def run(self, work, write=False):
+            events.append(("cleanup", self.scope, write))
+            raise GraphUnavailable("simulated cleanup failure")
+
+        def close(self):
+            events.append(("close", self.scope))
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", FakeGraph)
+    with pytest.raises(RuntimeError, match="primary evaluation failure") as exc_info:
+        with model_arms.isolated_graph({}, "scope-primary"):
+            raise RuntimeError("primary evaluation failure")
+    assert ("close", "scope-primary") in events
+    notes = getattr(exc_info.value, "__notes__", [])
+    assert any("simulated cleanup failure" in note and "scope-primary" in note for note in notes)
+
+    events.clear()
+
+    class FailingSyncGraph(FakeGraph):
+        def sync(self, articles):
+            events.append(("sync", self.scope))
+            raise GraphUnavailable("sync failed first")
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", FailingSyncGraph)
+    with pytest.raises(GraphUnavailable, match="sync failed first") as exc_info:
+        with model_arms.isolated_graph({}, "scope-sync"):
+            pass
+    assert ("close", "scope-sync") in events
+    notes = getattr(exc_info.value, "__notes__", [])
+    assert any("simulated cleanup failure" in note for note in notes)
+
+    events.clear()
+
+    class FailingCleanupAndCloseGraph(FakeGraph):
+        def close(self):
+            events.append(("close", self.scope))
+            raise RuntimeError("close failed")
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", FailingCleanupAndCloseGraph)
+    with pytest.raises(GraphUnavailable, match="simulated cleanup failure") as exc_info:
+        with model_arms.isolated_graph({}, "scope-cleanup-only"):
+            pass
+    assert ("close", "scope-cleanup-only") in events
+    notes = getattr(exc_info.value, "__notes__", [])
+    assert any("close failed" in note for note in notes)
+
+
+def test_isolated_graph_attaches_cleanup_and_close_notes_to_base_exception(monkeypatch):
+    from app.graph import GraphUnavailable
+    from benchmarks import model_arms
+
+    events = []
+
+    class FailingCleanupAndCloseGraph:
+        def __init__(self):
+            self.scope = None
+
+        def sync(self, articles):
+            events.append(("sync", self.scope))
+
+        def run(self, work, write=False):
+            events.append(("cleanup", self.scope, write))
+            raise GraphUnavailable("cleanup failed after interrupt")
+
+        def close(self):
+            events.append(("close", self.scope))
+            raise RuntimeError("close failed after interrupt")
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", FailingCleanupAndCloseGraph)
+    with pytest.raises(SystemExit) as exc_info:
+        with model_arms.isolated_graph({}, "scope-base-exception"):
+            raise SystemExit(2)
+
+    assert exc_info.value.code == 2
+    assert events == [
+        ("sync", "scope-base-exception"),
+        ("cleanup", "scope-base-exception", True),
+        ("close", "scope-base-exception"),
+    ]
+    # BaseException.add_note is part of the supported Python 3.12 runtime;
+    # both diagnostics must be attached directly, without a hasattr fallback.
+    notes = exc_info.value.__notes__
+    assert len(notes) == 2
+    assert "isolated_graph cleanup failed" in notes[0]
+    assert "cleanup failed after interrupt" in notes[0]
+    assert "scope-base-exception" in notes[0]
+    assert "isolated_graph close failed" in notes[1]
+    assert "close failed after interrupt" in notes[1]
+    assert "scope-base-exception" in notes[1]
+
+
+@pytest.mark.parametrize("failure", ["calls", "over_budget", "score"])
+def test_simulated_neo4j_double_failure_cli_propagates_and_writes_no_receipt(
+    monkeypatch, tmp_path, failure
+):
+    from app.graph import GraphUnavailable
+    from benchmarks import model_arms, retrieval
+
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    closed = []
+
+    class CleanupFailingGraph:
+        def sync(self, articles):
+            return None
+
+        def run(self, work, write=False):
+            raise GraphUnavailable("simulated cleanup failure")
+
+        def close(self):
+            closed.append(True)
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", CleanupFailingGraph)
+    monkeypatch.setenv("NEO4J_URI", "bolt://synthetic.invalid")
+    monkeypatch.setenv("ECG_BENCH_GRAPH_WRITE", "1")
+    before = os.environ.get("ECG_GRAPH_SCOPE")
+
+    if failure == "calls":
+        monkeypatch.setattr(fixture.runner, "_api_calls", lambda trace: 1)
+        expected = ("S01", "graph", "paid retrieval API call")
+    elif failure == "over_budget":
+        def answer(question, recall):
+            return {
+                "status": "insufficient",
+                "claims": [],
+                "citations": [],
+                "trace": {
+                    "retrieved_by": {"fusion": ["x1", "x2", "x3", "x4", "x5"]},
+                    "evidence_filter": {},
+                },
+            }
+
+        monkeypatch.setattr(fixture.workflow, "answer", answer)
+        expected = ("S01", "graph", "more than budget candidates")
+    else:
+        def boom(*args, **kwargs):
+            raise ValueError("synthetic scoring failure")
+
+        monkeypatch.setattr(retrieval, "score", boom)
+        expected = ("S01", "graph", "scoring failed", "ValueError: synthetic scoring failure")
+
+    output = tmp_path / f"double-failure-{failure}.json"
+    with pytest.raises(RuntimeError) as exc_info:
+        fixture.runner.main(
+            [
+                "--source-db", str(fixture.source_db),
+                "--case-id", "S01",
+                "--arm", "graph",
+                "--graph-backend", "neo4j",
+                "--budget", "4",
+                "--output", str(output),
+            ]
+        )
+
+    message = str(exc_info.value)
+    for token in expected:
+        assert token in message
+    notes = getattr(exc_info.value, "__notes__", [])
+    assert any("simulated cleanup failure" in note for note in notes)
+    assert closed == [True]
+    assert not output.exists()
+    assert os.environ.get("ECG_GRAPH_SCOPE") == before
+
+
+def test_real_isolated_graph_sync_unavailable_with_cleanup_failure_keeps_first_reason(
+    monkeypatch, tmp_path
+):
+    from app.graph import GraphUnavailable
+    from benchmarks import model_arms
+
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    closed = []
+
+    class UnavailableGraph:
+        def sync(self, articles):
+            raise GraphUnavailable("sync unavailable")
+
+        def run(self, work, write=False):
+            raise GraphUnavailable("cleanup unavailable")
+
+        def close(self):
+            closed.append(True)
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", UnavailableGraph)
+    monkeypatch.setenv("NEO4J_URI", "bolt://synthetic.invalid")
+    monkeypatch.setenv("ECG_BENCH_GRAPH_WRITE", "1")
+    before = os.environ.get("ECG_GRAPH_SCOPE")
+
+    report = fixture.runner.run_four_arm_v3(case_ids=["S01"], graph_backend="neo4j")
+
+    assert report["status"] == "partial"
+    assert report["missing_arms"] == ["graph"]
+    assert report["environment"]["graph"]["status"] == "unverified"
+    assert "sync unavailable" in report["environment"]["graph"]["reason"]
+    assert report["arms"]["graph"]["status"] == "unverified"
+    assert closed == [True]
+    assert os.environ.get("ECG_GRAPH_SCOPE") == before
+
+
+def test_real_isolated_graph_graph_unavailable_run_error_with_cleanup_failure_stays_unverified(
+    monkeypatch, tmp_path
+):
+    from app.graph import GraphUnavailable
+    from benchmarks import model_arms
+
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    closed = []
+
+    class CleanupFailingGraph:
+        def sync(self, articles):
+            return None
+
+        def run(self, work, write=False):
+            raise GraphUnavailable("cleanup unavailable")
+
+        def close(self):
+            closed.append(True)
+
+    def unavailable_answer(question, recall):
+        if recall.graph is None:
+            return {
+                "status": "insufficient",
+                "claims": [],
+                "citations": [],
+                "trace": {"retrieved_by": {"fusion": []}, "evidence_filter": {}},
+            }
+        raise GraphUnavailable("graph read unavailable mid-run")
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", CleanupFailingGraph)
+    monkeypatch.setattr(fixture.workflow, "answer", unavailable_answer)
+    monkeypatch.setenv("NEO4J_URI", "bolt://synthetic.invalid")
+    monkeypatch.setenv("ECG_BENCH_GRAPH_WRITE", "1")
+    before = os.environ.get("ECG_GRAPH_SCOPE")
+
+    report = fixture.runner.run_four_arm_v3(case_ids=["S01"], graph_backend="neo4j")
+
+    assert report["status"] == "partial"
+    assert report["missing_arms"] == ["graph"]
+    assert report["environment"]["graph"]["status"] == "unverified"
+    assert "graph read unavailable mid-run" in report["environment"]["graph"]["reason"]
+    assert report["arms"]["graph"]["status"] == "unverified"
+    assert "graph" not in report["records"]
+    assert closed == [True]
+    assert os.environ.get("ECG_GRAPH_SCOPE") == before
+
+
+def test_real_isolated_graph_cleanup_only_failure_marks_graph_unverified(monkeypatch, tmp_path):
+    from app.graph import GraphUnavailable
+    from benchmarks import model_arms
+
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    closed = []
+
+    class CleanupOnlyFailingGraph:
+        def sync(self, articles):
+            return None
+
+        def run(self, work, write=False):
+            raise GraphUnavailable("cleanup-only failure")
+
+        def close(self):
+            closed.append(True)
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", CleanupOnlyFailingGraph)
+    monkeypatch.setenv("NEO4J_URI", "bolt://synthetic.invalid")
+    monkeypatch.setenv("ECG_BENCH_GRAPH_WRITE", "1")
+    before = os.environ.get("ECG_GRAPH_SCOPE")
+
+    report = fixture.runner.run_four_arm_v3(case_ids=["S01"], graph_backend="neo4j")
+
+    assert report["status"] == "partial"
+    assert report["missing_arms"] == ["graph"]
+    assert report["environment"]["graph"]["status"] == "unverified"
+    assert "cleanup-only failure" in report["environment"]["graph"]["reason"]
+    assert report["arms"]["graph"]["status"] == "unverified"
+    assert "graph" not in report["records"]
+    assert closed == [True]
+    assert os.environ.get("ECG_GRAPH_SCOPE") == before
+
+
+def test_real_isolated_graph_close_only_failure_propagates_out_of_runner(monkeypatch, tmp_path):
+    from benchmarks import model_arms
+
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    closed = []
+
+    class CloseOnlyFailingGraph:
+        def sync(self, articles):
+            return None
+
+        def run(self, work, write=False):
+            return None
+
+        def close(self):
+            closed.append(True)
+            raise RuntimeError("close-only failure")
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", CloseOnlyFailingGraph)
+    monkeypatch.setenv("NEO4J_URI", "bolt://synthetic.invalid")
+    monkeypatch.setenv("ECG_BENCH_GRAPH_WRITE", "1")
+    before = os.environ.get("ECG_GRAPH_SCOPE")
+
+    with pytest.raises(RuntimeError, match="close-only failure"):
+        fixture.runner.run_four_arm_v3(case_ids=["S01"], graph_backend="neo4j")
+
+    assert closed == [True]
+    assert os.environ.get("ECG_GRAPH_SCOPE") == before
+
+
+# --- #29 residual regressions: cleanup/close masking, primary errors, counts ---
+
+
+def _install_neo4j_cleanup_and_close_failing_graph(monkeypatch, *, close_fails=True):
+    from app.graph import GraphUnavailable
+    from benchmarks import model_arms
+
+    closed = []
+
+    class CleanupFailingGraph:
+        def sync(self, articles):
+            return None
+
+        def run(self, work, write=False):
+            raise GraphUnavailable("simulated cleanup failure")
+
+        def close(self):
+            closed.append(True)
+            if close_fails:
+                raise RuntimeError("simulated close failure")
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", CleanupFailingGraph)
+    monkeypatch.setenv("NEO4J_URI", "bolt://synthetic.invalid")
+    monkeypatch.setenv("ECG_BENCH_GRAPH_WRITE", "1")
+    return closed
+
+
+def _install_masking_graph_context(monkeypatch):
+    from contextlib import contextmanager
+
+    from app.graph import GraphUnavailable
+    from benchmarks import model_arms
+
+    @contextmanager
+    def masking_graph(articles, scope):
+        try:
+            yield object()
+        except BaseException:
+            raise GraphUnavailable("cleanup failure masked primary")
+
+    monkeypatch.setattr(model_arms, "isolated_graph", masking_graph)
+    monkeypatch.setenv("NEO4J_URI", "bolt://synthetic.invalid")
+    monkeypatch.setenv("ECG_BENCH_GRAPH_WRITE", "1")
+
+
+def _inject_constraint_failure(monkeypatch, fixture, failure, arm):
+    if failure == "calls":
+        monkeypatch.setattr(fixture.runner, "_api_calls", lambda trace: 1)
+        return f"paid retrieval API call observed for S01 {arm}: 1"
+    if failure == "over_budget":
+        def answer(question, recall):
+            return {
+                "status": "insufficient",
+                "claims": [],
+                "citations": [],
+                "trace": {
+                    "retrieved_by": {"fusion": ["x1", "x2", "x3", "x4", "x5"]},
+                    "evidence_filter": {},
+                },
+            }
+
+        monkeypatch.setattr(fixture.workflow, "answer", answer)
+        return f"{arm} S01 returned more than budget candidates"
+    from benchmarks import retrieval
+
+    def boom(*args, **kwargs):
+        raise ValueError("synthetic scoring failure")
+
+    monkeypatch.setattr(retrieval, "score", boom)
+    return f"scoring failed for S01 {arm}: ValueError: synthetic scoring failure"
+
+
+@pytest.mark.parametrize("arm", ["bm25", "graph", "sag2", "sag2_lookup"])
+@pytest.mark.parametrize("failure", ["calls", "over_budget", "score"])
+def test_neo4j_cleanup_and_close_failures_preserve_constraint_primary_error(
+    monkeypatch, tmp_path, arm, failure
+):
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    closed = _install_neo4j_cleanup_and_close_failing_graph(monkeypatch)
+    expected = _inject_constraint_failure(monkeypatch, fixture, failure, arm)
+    before = os.environ.get("ECG_GRAPH_SCOPE")
+
+    with pytest.raises(RuntimeError) as exc_info:
+        fixture.runner.run_four_arm_v3(
+            case_ids=["S01"], arms=[arm], graph_backend="neo4j"
+        )
+
+    assert str(exc_info.value) == expected
+    notes = getattr(exc_info.value, "__notes__", [])
+    if arm == "graph":
+        assert closed == [True]
+        assert any("simulated cleanup failure" in note for note in notes)
+        assert any("simulated close failure" in note for note in notes)
+    else:
+        assert closed == []
+        assert notes == []
+    assert os.environ.get("ECG_GRAPH_SCOPE") == before
+
+
+@pytest.mark.parametrize("backend", ["snapshot", "neo4j"])
+@pytest.mark.parametrize("arm", ["bm25", "graph", "sag2", "sag2_lookup"])
+@pytest.mark.parametrize("failure", ["calls", "over_budget", "score"])
+def test_constraint_failure_cli_nonzero_and_no_receipt_for_both_backends(
+    monkeypatch, tmp_path, backend, arm, failure
+):
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    if backend == "neo4j":
+        _install_neo4j_cleanup_and_close_failing_graph(monkeypatch)
+    expected = _inject_constraint_failure(monkeypatch, fixture, failure, arm)
+    output = tmp_path / f"receipt-{backend}-{arm}-{failure}.json"
+
+    with pytest.raises(RuntimeError) as exc_info:
+        fixture.runner.main(
+            [
+                "--source-db", str(fixture.source_db),
+                "--case-id", "S01",
+                "--arm", arm,
+                "--graph-backend", backend,
+                "--budget", "4",
+                "--output", str(output),
+            ]
+        )
+
+    assert str(exc_info.value) == expected
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("failure", ["calls", "over_budget", "score"])
+def test_runner_rethrows_primary_error_masked_by_context_exit(
+    monkeypatch, tmp_path, failure
+):
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    _install_masking_graph_context(monkeypatch)
+    expected = _inject_constraint_failure(monkeypatch, fixture, failure, "graph")
+    before = os.environ.get("ECG_GRAPH_SCOPE")
+
+    with pytest.raises(RuntimeError) as exc_info:
+        fixture.runner.run_four_arm_v3(
+            case_ids=["S01"], arms=["graph"], graph_backend="neo4j"
+        )
+
+    assert str(exc_info.value) == expected
+    notes = getattr(exc_info.value, "__notes__", [])
+    assert any(
+        "GraphUnavailable" in note and "cleanup failure masked primary" in note
+        for note in notes
+    )
+    assert os.environ.get("ECG_GRAPH_SCOPE") == before
+
+
+@pytest.mark.parametrize("failure", ["calls", "over_budget", "score"])
+def test_runner_cli_nonzero_when_context_exit_masks_primary_error(
+    monkeypatch, tmp_path, failure
+):
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    _install_masking_graph_context(monkeypatch)
+    expected = _inject_constraint_failure(monkeypatch, fixture, failure, "graph")
+    output = tmp_path / f"masked-receipt-{failure}.json"
+
+    with pytest.raises(RuntimeError) as exc_info:
+        fixture.runner.main(
+            [
+                "--source-db", str(fixture.source_db),
+                "--case-id", "S01",
+                "--arm", "graph",
+                "--graph-backend", "neo4j",
+                "--budget", "4",
+                "--output", str(output),
+            ]
+        )
+
+    assert str(exc_info.value) == expected
+    assert not output.exists()
+
+
+def test_runner_masking_context_with_explicit_graph_unavailable_keeps_original_reason(
+    monkeypatch, tmp_path
+):
+    from app.graph import GraphUnavailable
+
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    _install_masking_graph_context(monkeypatch)
+
+    def unavailable_answer(question, recall):
+        if recall.graph is not None:
+            raise GraphUnavailable("primary graph unavailable mid-run")
+        return {
+            "status": "insufficient",
+            "claims": [],
+            "citations": [],
+            "trace": {"retrieved_by": {"fusion": []}, "evidence_filter": {}},
+        }
+
+    monkeypatch.setattr(fixture.workflow, "answer", unavailable_answer)
+
+    report = fixture.runner.run_four_arm_v3(
+        case_ids=["S01"], graph_backend="neo4j"
+    )
+
+    assert report["status"] == "partial"
+    assert report["missing_arms"] == ["graph"]
+    assert report["environment"]["graph"]["status"] == "unverified"
+    assert "primary graph unavailable mid-run" in report["environment"]["graph"]["reason"]
+    assert "graph" not in report["records"]
+
+
+def test_snapshot_explicit_graph_unavailable_stays_unverified(monkeypatch, tmp_path):
+    from app.graph import GraphUnavailable
+
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+
+    def unavailable_answer(question, recall):
+        if recall.graph is not None:
+            raise GraphUnavailable("explicit snapshot graph unavailable")
+        return {
+            "status": "insufficient",
+            "claims": [],
+            "citations": [],
+            "trace": {"retrieved_by": {"fusion": []}, "evidence_filter": {}},
+        }
+
+    monkeypatch.setattr(fixture.workflow, "answer", unavailable_answer)
+
+    report = fixture.runner.run_four_arm_v3(
+        case_ids=["S01"], graph_backend="snapshot"
+    )
+
+    assert report["status"] == "partial"
+    assert report["missing_arms"] == ["graph"]
+    assert report["environment"]["graph"]["status"] == "unverified"
+    assert "explicit snapshot graph unavailable" in report["environment"]["graph"]["reason"]
+    assert "graph" not in report["records"]
+    assert report["runner"]["paid_api_calls"] == 0
+
+
+@pytest.mark.parametrize("backend", ["snapshot", "neo4j"])
+def test_gateway_attempts_nonzero_fails_run_and_writes_no_receipt(
+    monkeypatch, tmp_path, backend
+):
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    if backend == "neo4j":
+        _install_fake_neo4j(monkeypatch)
+    ticks = iter([0, 1])
+    monkeypatch.setattr(fixture.runner, "_gateway_attempts", lambda: next(ticks))
+    output = tmp_path / f"gateway-receipt-{backend}.json"
+
+    with pytest.raises(RuntimeError, match="model gateway received 1 attempt"):
+        fixture.runner.main(
+            [
+                "--source-db", str(fixture.source_db),
+                "--case-id", "S01",
+                "--graph-backend", backend,
+                "--budget", "4",
+                "--output", str(output),
+            ]
+        )
+
+    assert not output.exists()
+
+
+def test_isolated_graph_preserves_primary_when_cleanup_raises_base_exception(monkeypatch):
+    from benchmarks import model_arms
+
+    events = []
+
+    class FakeGraph:
+        def __init__(self):
+            self.scope = None
+
+        def sync(self, articles):
+            events.append("sync")
+
+        def run(self, work, write=False):
+            events.append("cleanup")
+            raise KeyboardInterrupt("cleanup interrupted")
+
+        def close(self):
+            events.append("close")
+            raise RuntimeError("close failure")
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", FakeGraph)
+    with pytest.raises(RuntimeError, match="primary evaluation failure") as exc_info:
+        with model_arms.isolated_graph({}, "scope-base-cleanup"):
+            raise RuntimeError("primary evaluation failure")
+
+    assert events == ["sync", "cleanup", "close"]
+    notes = exc_info.value.__notes__
+    assert any("cleanup interrupted" in note for note in notes)
+    assert any("close failure" in note for note in notes)

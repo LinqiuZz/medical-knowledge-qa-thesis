@@ -334,20 +334,49 @@ def run_four_arm_v3(
                     scope = "multihop-v3-" + uuid.uuid4().hex
                     old_scope = os.environ.get("ECG_GRAPH_SCOPE")
                     os.environ["ECG_GRAPH_SCOPE"] = scope
+                    run_error = None
                     try:
-                        with isolated_graph(articles, scope) as graph:
-                            records["graph"] = run_arm("graph", graph)
-                    except GraphUnavailable as exc:
-                        records.pop("graph", None)
-                        graph_info = {
-                            "status": "unverified",
-                            "reason": (
-                                f"graph unavailable: {type(exc).__name__}: "
-                                f"{str(exc)[:200]}"
-                            ),
-                        }
-                    else:
-                        graph_info = {"status": "ran", "scope": scope}
+                        try:
+                            with isolated_graph(articles, scope) as graph:
+                                try:
+                                    records["graph"] = run_arm("graph", graph)
+                                except BaseException as exc:
+                                    run_error = exc
+                                    raise
+                        except GraphUnavailable as exc:
+                            if run_error is not None and not isinstance(
+                                run_error, GraphUnavailable
+                            ):
+                                # Cleanup during context exit must not mask a
+                                # paid-call, budget or scoring failure as an
+                                # unavailable graph backend.
+                                run_error.add_note(
+                                    "graph context exit raised "
+                                    f"{type(exc).__name__}: {str(exc)[:200]}"
+                                )
+                                records.pop("graph", None)
+                                raise run_error from exc
+                            availability = exc
+                            if (
+                                isinstance(run_error, GraphUnavailable)
+                                and run_error is not exc
+                            ):
+                                run_error.add_note(
+                                    "graph context exit raised "
+                                    f"{type(exc).__name__}: {str(exc)[:200]}"
+                                )
+                                availability = run_error
+                            records.pop("graph", None)
+                            graph_info = {
+                                "status": "unverified",
+                                "reason": (
+                                    f"graph unavailable: "
+                                    f"{type(availability).__name__}: "
+                                    f"{str(availability)[:200]}"
+                                ),
+                            }
+                        else:
+                            graph_info = {"status": "ran", "scope": scope}
                     finally:
                         if old_scope is None:
                             os.environ.pop("ECG_GRAPH_SCOPE", None)
