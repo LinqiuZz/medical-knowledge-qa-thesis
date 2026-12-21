@@ -28,7 +28,7 @@ class FakeBroadcastChannel {
 }
 globalThis.BroadcastChannel = FakeBroadcastChannel
 
-const { restore, authorize, account, repeatQuestion, resumeTurn } = await import(
+const { api, restore, authorize, account, repeatQuestion, resumeTurn } = await import(
   '../../frontend/src/service.js'
 )
 
@@ -132,4 +132,47 @@ test('a cross-tab session broadcast reloads even while restore is pending', asyn
   assert.deepEqual(reloads, ['reload'])
   release(Response.json({ marker: 'session-D', account: { username: 'userD' } }))
   await restoring
+})
+
+test('a restore 401 started from a non-guest session keeps the session without redirecting', async () => {
+  authorize({ marker: 'session-R', account: { username: 'restored' } }, false)
+  repeatQuestion.value = '追问草稿'
+  resumeTurn.value = { id: 11 }
+  redirects.length = 0
+  globalThis.fetch = async (path, options) => {
+    assert.equal(path, '/api/auth/me')
+    assert.equal(options.headers['X-HeartQA'], 'restore')
+    return Response.json({ detail: '登录已失效，请重新登录' }, { status: 401 })
+  }
+  await restore()
+  assert.deepEqual(account.value, { username: 'restored' })
+  assert.equal(repeatQuestion.value, '追问草稿')
+  assert.deepEqual(resumeTurn.value, { id: 11 })
+  assert.deepEqual(redirects, [])
+})
+
+test('a 401 on PATCH /api/auth/me (with body) still clears the session and redirects', async () => {
+  authorize({ marker: 'session-P', account: { username: 'profile' } }, false)
+  repeatQuestion.value = '草稿'
+  redirects.length = 0
+  globalThis.fetch = async (path, options) => {
+    assert.equal(path, '/api/auth/me')
+    assert.equal(options.method, 'PATCH')
+    assert.equal(options.headers['X-HeartQA'], 'session-P')
+    return Response.json({ detail: '登录已失效，请重新登录' }, { status: 401 })
+  }
+  await assert.rejects(api('/api/auth/me', { nickname: '新昵称' }, 'PATCH'), { status: 401 })
+  assert.equal(account.value, null)
+  assert.equal(repeatQuestion.value, '')
+  assert.deepEqual(redirects, ['/#login'])
+})
+
+test('a 401 on an ordinary API still clears the sending session and redirects', async () => {
+  authorize({ marker: 'session-O', account: { username: 'ordinary' } }, false)
+  redirects.length = 0
+  globalThis.fetch = async () =>
+    Response.json({ detail: '登录已失效，请重新登录' }, { status: 401 })
+  await assert.rejects(api('/api/history'), { status: 401 })
+  assert.equal(account.value, null)
+  assert.deepEqual(redirects, ['/#login'])
 })

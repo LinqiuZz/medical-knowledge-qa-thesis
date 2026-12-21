@@ -1,0 +1,20 @@
+✔ 附件规则：扩展名、大小与上传限制 (1.6226ms)
+✔ 附件准备：限制、错误提示与单一列表更新 (0.9798ms)
+✔ 答案视图：普通与对照卡片、引用收集去重与字数分类 (0.6015ms)
+✔ 评测看板纯逻辑：格式化、标签与派生数据 (16.5406ms)
+✔ restore applies the current auth response and resets stale draft state (25.0288ms)
+✔ a stale restore response cannot overwrite a newer session or clear draft state (0.5976ms)
+✔ two concurrent restores only apply the latest request (0.8734ms)
+✔ a stale restore 401 cannot clear a newer session or redirect (1.1161ms)
+✔ a cross-tab session broadcast reloads even while restore is pending (0.5054ms)
+✔ a restore 401 started from a non-guest session keeps the session without redirecting (0.4081ms)
+✔ a 401 on PATCH /api/auth/me (with body) still clears the session and redirects (0.7847ms)
+✔ a 401 on an ordinary API still clears the sending session and redirects (0.343ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 185.8897

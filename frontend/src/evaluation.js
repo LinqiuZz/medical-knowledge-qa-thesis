@@ -492,8 +492,15 @@ export function activate() {
     if (disposed) return
     const dataset = $('dataset')
     if (!dataset) return
+    // Ignore popstate dispatched before hashchange when leaving the SPA #eval
+    // route; only static eval.html or the #eval route should reload the report.
+    const inEvalRoute =
+      location.pathname.endsWith('/eval.html') || location.hash.split('/')[0] === '#eval'
+    if (!inEvalRoute) return
     const value = new URLSearchParams(location.search).get('set')
-    dataset.value = presets.includes(value) ? value : 'bridge'
+    const next = presets.includes(value) ? value : 'bridge'
+    if (next === dataset.value) return
+    dataset.value = next
     builtin()
   }
   window.addEventListener('popstate', onPopState)

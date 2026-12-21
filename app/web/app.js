@@ -4620,7 +4620,7 @@ async function dl() {
 	} catch (n) {
 		if (e !== al || il !== t) return;
 		if (n.status !== 401) throw n;
-		ll(null);
+		t === "guest" && ll(null);
 	}
 }
 async function fl() {
@@ -4672,16 +4672,16 @@ var pl = (e) => document.querySelector(e), ml = (e) => String(e ?? "").replace(/
 function vl(e, t = il) {
 	e === 401 && t !== "guest" && t === il && (ul(null), location.replace("/#login"));
 }
-function yl(e, t, n = il, r) {
-	vl(e, n);
-	let i = Array.isArray(t) ? t[0] : null, a = i?.loc?.slice(1).filter((e) => e !== "article").map((e) => typeof e == "number" ? String(e + 1) : _l[e] || e).join(" · "), o = i?.type === "value_error" ? i.msg.replace("Value error, ", "") : a ? "请检查" + a + "的格式或必填内容" : i?.msg, s = Error((typeof t == "string" ? t : t?.message || o) || "请求失败，请检查服务及输入格式");
-	s.status = e, Array.isArray(t?.entities) && (s.entities = t.entities);
-	let c = Gc(r);
-	if (c != null && (s.retryAfterMs = c, e === 429)) {
-		let e = Math.max(1, Math.ceil(c / 1e3));
-		s.message = `${s.message}（约 ${e} 秒后重试）`;
+function yl(e, t, n = il, r, i = !0) {
+	i && vl(e, n);
+	let a = Array.isArray(t) ? t[0] : null, o = a?.loc?.slice(1).filter((e) => e !== "article").map((e) => typeof e == "number" ? String(e + 1) : _l[e] || e).join(" · "), s = a?.type === "value_error" ? a.msg.replace("Value error, ", "") : o ? "请检查" + o + "的格式或必填内容" : a?.msg, c = Error((typeof t == "string" ? t : t?.message || s) || "请求失败，请检查服务及输入格式");
+	c.status = e, Array.isArray(t?.entities) && (c.entities = t.entities);
+	let l = Gc(r);
+	if (l != null && (c.retryAfterMs = l, e === 429)) {
+		let e = Math.max(1, Math.ceil(l / 1e3));
+		c.message = `${c.message}（约 ${e} 秒后重试）`;
 	}
-	return s;
+	return c;
 }
 function bl(e) {
 	let t = Error("无法连接本地服务，请检查网络或稍后重试。");
@@ -4716,18 +4716,18 @@ async function Z(e, t, n, r = {}) {
 	let i = {
 		headers: {},
 		cache: "no-store"
-	}, a = il;
-	i.headers["X-HeartQA"] = e === "/api/auth/me" && !t ? "restore" : a, t === void 0 ? n && (i.method = n) : (i.method = n || "POST", typeof FormData < "u" && t instanceof FormData ? i.body = t : (i.headers["Content-Type"] = "application/json", i.body = JSON.stringify(t))), r?.signal && (i.signal = r.signal);
-	let o;
+	}, a = il, o = e === "/api/auth/me" && t === void 0;
+	i.headers["X-HeartQA"] = o ? "restore" : a, t === void 0 ? n && (i.method = n) : (i.method = n || "POST", typeof FormData < "u" && t instanceof FormData ? i.body = t : (i.headers["Content-Type"] = "application/json", i.body = JSON.stringify(t))), r?.signal && (i.signal = r.signal);
+	let s;
 	try {
-		o = await fetch(e, i);
+		s = await fetch(e, i);
 	} catch (e) {
 		throw Hc(e) ? e : bl(e);
 	}
-	if (o.status === 401 && (e !== "/api/auth/me" || t) && vl(401, a), r?.receive && o.ok) {
+	if (s.status === 401 && !o && vl(401, a), r?.receive && s.ok) {
 		let e = Symbol("stream-result"), t, n = !1;
 		try {
-			await qc(o.body, (i) => {
+			await qc(s.body, (i) => {
 				if (i.data.trim() === "[DONE]") throw n = !0, e;
 				let o;
 				try {
@@ -4749,11 +4749,11 @@ async function Z(e, t, n, r = {}) {
 		let i = Error("回答流在结束事件前中断，本次回答未完成，请重试。");
 		throw i.code = "stream_incomplete", i;
 	}
-	let { parsed: s, data: c, cause: l } = Sl(await xl(o, (e) => e.text()));
-	if (!o.ok) throw yl(o.status, s ? c?.detail : void 0, a, o.headers?.get?.("Retry-After"));
-	if (o.status === 204 || o.status === 205) return {};
-	if (!s) throw Cl(o.status, l);
-	return c;
+	let { parsed: c, data: l, cause: u } = Sl(await xl(s, (e) => e.text()));
+	if (!s.ok) throw yl(s.status, c ? l?.detail : void 0, a, s.headers?.get?.("Retry-After"), !o);
+	if (s.status === 204 || s.status === 205) return {};
+	if (!c) throw Cl(s.status, u);
+	return l;
 }
 async function wl(e, t) {
 	let n = il, r;
@@ -7380,9 +7380,9 @@ function hh() {
 	function S() {
 		if (a) return;
 		let t = e("dataset");
-		if (!t) return;
-		let n = new URLSearchParams(location.search).get("set");
-		t.value = b.includes(n) ? n : "bridge", y();
+		if (!t || !(location.pathname.endsWith("/eval.html") || location.hash.split("/")[0] === "#eval")) return;
+		let n = new URLSearchParams(location.search).get("set"), r = b.includes(n) ? n : "bridge";
+		r !== t.value && (t.value = r, y());
 	}
 	window.addEventListener("popstate", S);
 	let C = new URLSearchParams(location.search).get("set");

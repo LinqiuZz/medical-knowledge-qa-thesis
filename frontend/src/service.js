@@ -50,7 +50,10 @@ export async function restore() {
   } catch (e) {
     if (seq !== restoreSeq || marker !== started) return
     if (e.status !== 401) throw e
-    applySession(null)
+    // Only a restore started from the guest bootstrap treats 401 as "no account".
+    // A restore started from an active session leaves expiry handling to the
+    // regular per-request guard instead of clearing the session here.
+    if (started === 'guest') applySession(null)
   }
 }
 export async function signOut() {
@@ -110,8 +113,8 @@ function guardSession(status, sent = marker) {
   }
 }
 /** Normalize FastAPI validation details and 429 wait hints into one Error shape. */
-export function requestError(status, detail, sent = marker, retryAfter) {
-  guardSession(status, sent)
+export function requestError(status, detail, sent = marker, retryAfter, guard = true) {
+  if (guard) guardSession(status, sent)
   const issue = Array.isArray(detail) ? detail[0] : null
   const field = issue?.loc
     ?.slice(1)
@@ -177,7 +180,8 @@ function invalidResponse(status, cause) {
 export async function api(path, body, method, options = {}) {
   const opt = { headers: {}, cache: 'no-store' }
   const sent = marker
-  opt.headers['X-HeartQA'] = path === '/api/auth/me' && !body ? 'restore' : sent
+  const restoreRequest = path === '/api/auth/me' && body === undefined
+  opt.headers['X-HeartQA'] = restoreRequest ? 'restore' : sent
   if (body !== undefined) {
     opt.method = method || 'POST'
     if (typeof FormData !== 'undefined' && body instanceof FormData) {
@@ -198,7 +202,7 @@ export async function api(path, body, method, options = {}) {
     throw networkError(error)
   }
   // restore() owns the 401 outcome for /api/auth/me, including its stale-response guard.
-  if (r.status === 401 && !(path === '/api/auth/me' && !body)) guardSession(401, sent)
+  if (r.status === 401 && !restoreRequest) guardSession(401, sent)
   if (options?.receive && r.ok) {
     const stop = Symbol('stream-result')
     let result
@@ -248,7 +252,13 @@ export async function api(path, body, method, options = {}) {
   const text = await readBody(r, (response) => response.text())
   const { parsed, data, cause } = parseJson(text)
   if (!r.ok) {
-    throw requestError(r.status, parsed ? data?.detail : undefined, sent, r.headers?.get?.('Retry-After'))
+    throw requestError(
+      r.status,
+      parsed ? data?.detail : undefined,
+      sent,
+      r.headers?.get?.('Retry-After'),
+      !restoreRequest,
+    )
   }
   if (r.status === 204 || r.status === 205) return {}
   if (!parsed) throw invalidResponse(r.status, cause)

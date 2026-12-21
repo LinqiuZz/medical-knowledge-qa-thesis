@@ -107,3 +107,54 @@ pytest 25 项跳过构成与基线一致：Neo4j 21 项（`test_audit_qa.py` 20 
 - 未在目标 Python 3.12 环境运行（本机 Python 3.14.6，与基线报告一致）。
 - 未做真实物理多标签页人工交互验证；`BroadcastChannel` 重载同步由 Node 单测（mock `location.reload`）覆盖，浏览器用例未启动双标签页。
 - 未合并 cand25、未 push/merge/close/release、未访问 GitHub。
+
+---
+
+## 复验后观察项 O1/O2 小修复（基线 `b79c992`）
+
+依据：后端2 复验报告 `%TEMP%\opencode\cross-review-41-84-reverify-b79c992.md` 与后续清理任务 `%TEMP%\opencode\followup-o1-o2-to-backend1.md`。本次改动仅涉及 O1/O2 及其测试，未合并 cand25、未改后端。
+
+### 修复内容
+
+- **O2（`frontend/src/service.js`）**：
+  - `service.js:183-184`：`api()` 用 `restoreRequest = path === '/api/auth/me' && body === undefined` 统一识别无 body 的 restore 请求（`X-HeartQA: restore`）。
+  - `service.js:116-117,255-261`：`requestError()` 新增内部 `guard` 参数（默认 `true`，导出签名向后兼容）；`api()` 非 2xx 分支对 restore 请求传 `guard = !restoreRequest`，使 `requestError()` 侧同样豁免 `guardSession(401, sent)`，与入口 `service.js:205` 的豁免一致。`Profile.vue` 的 `PATCH /api/auth/me`（带 body）仍走原通用 401 守卫。
+  - `service.js:50-56`：`restore()` 的 401 结果改由自身 seq/marker 守卫决定，且仅在 `started === 'guest'` 的启动恢复中 `applySession(null)`；非 guest marker 下发起的 restore 收到 401 时保留当前会话、不 `location.replace`、不抛错；其它接口/流式事件/下载 401 守卫行为不变。
+- **O1（`frontend/src/evaluation.js`）**：
+  - `evaluation.js:491-505`：`onPopState()` 先确认仍在评测路由（静态 `/eval.html` 或 SPA `location.hash.split('/')[0] === '#eval'`），否则直接返回，忽略离开 `#eval` 时先派发的 `popstate`；仅在解析出的合法 `?set`（缺省 `bridge`）与当前 `#dataset` 值不同时才更新并调用 `builtin()`。`/#eval` 的真实 `?set` 前进/后退与静态 `/ui/eval.html?set=` 行为不变，`syncSet()` 的 `pushState` 未改。
+
+### 新增/修改测试
+
+- `tests/frontend/restore-guard.test.mjs:137-180`（+3 项，共 8 项）：
+  - 非 guest marker 下 `restore()` 收到 401：保留会话与草稿/续问、不 `location.replace`、不抛错，且请求头为 `X-HeartQA: restore`。
+  - `PATCH /api/auth/me`（带 body）401 仍清会话并跳转 `/#login`，请求头为发送时 marker。
+  - 普通接口 `api('/api/history')` 401 仍清会话并跳转。
+- `tests/browser/eval-spa-lifecycle.test.cjs:104-117,177-280`：新增 `/api/evaluation/*` 的 `requestfailed` 跟踪与断言；每次离开 `#eval` 时评测请求数不增加；整个生命周期仅初始加载 + 3 次后退共 4 次评测请求；无被中止的评测请求；保留原有 `added == removed`、延迟桥响应跨卸载、无 `pageerror`/`unhandledrejection` 断言，未改弱原断言。
+
+### 构建与验证（均在 lane-int-41-84 执行）
+
+- `cd frontend; npm ci`（37 packages，0 vulnerabilities）+ `npm run build` 连续两次：成功（vite 8.3.8，2277 modules）；两次构建产物完全一致：
+  - `app/web/app.js` SHA-256 = `DED707D2CA82A5B69C4A7C717C3962F05A6EAFFEDC9073B798209D7514345A85`（322,032 B）
+  - `app/web/style.css` SHA-256 = `3EB0F34CBAA3B63E5B5DA2FCE59BF6BA3C40590CF3EE7F904AC5284D79A2FB78`（65,630 B，字节未变）
+  - 日志：`fix-review-o1-o2-build.txt`
+- 复现验证（`%TEMP%\opencode\reverify-restore-extra.mjs` + `repro-restore-race.mjs`）：
+  - 场景 6（marker 非 guest 调用 `restore()` 收 401）：`{"account":{"username":"loggedIn"},"redirects":[],"threw":null}`（修复前为 `account:null`、`redirects:["/#login"]`）。
+  - 其余场景保持：并发旧响应不覆盖、旧 401 保留 userB/草稿/续问、当前 guest 401 清空不跳转、网络错误重抛、广播 reload 2 次、旧响应竞态 `markerAfter=userB`。日志：`fix-review-o1-o2-repro-restore.txt`
+
+| 命令 | 结果 | 日志 |
+| --- | --- | --- |
+| `node --test tests/browser/request-lifecycle.test.mjs` | **27 passed / 0 failed** | `fix-review-o1-o2-node-request-lifecycle.txt` |
+| `node --test tests/frontend/restore-guard.test.mjs tests/frontend/components.test.mjs` | **12 passed / 0 failed**（restore-guard 8 + components 4） | `fix-review-o1-o2-node-frontend.txt` |
+| `node --test tests/browser/request-lifecycle-browser.test.cjs` | **2 passed / 0 failed** | `fix-review-o1-o2-browser-request-lifecycle.txt` |
+| `node --test tests/browser/wiki-fallback.test.cjs` | **4 passed / 0 failed** | `fix-review-o1-o2-browser-wiki-fallback.txt` |
+| `node --test tests/browser/wiki-navigation.test.cjs` | **2 passed / 0 failed** | `fix-review-o1-o2-browser-wiki-navigation.txt` |
+| `node --test tests/browser/components.test.cjs` | **5 passed / 0 failed** | `fix-review-o1-o2-browser-components.txt` |
+| `node --test tests/browser/attachments.test.cjs` | **1 passed / 0 failed** | `fix-review-o1-o2-browser-attachments.txt` |
+| `node --test tests/browser/editor-and-evidence.test.cjs` | **19 passed / 3 skipped / 0 failed** | `fix-review-o1-o2-browser-editor-and-evidence.txt` |
+| 验收 pattern（5 项） | **5 passed / 0 failed** | `fix-review-o1-o2-browser-acceptance-pattern.txt` |
+| `node --test tests/browser/eval-spa-lifecycle.test.cjs`（含 O1 新断言） | **4 passed / 0 failed** | `fix-review-o1-o2-browser-eval-spa-lifecycle.txt` |
+| `python -m pytest -q -rs` | **995 passed / 25 skipped / 0 failed**（242.73 s） | `fix-review-o1-o2-pytest.txt` |
+
+pytest 25 项跳过与基线一致：Neo4j 21 项、本地私有运行产物缺失 3 项、未安装 `onnx` 1 项。
+
+未验证项与上节相同：真实 Neo4j/云模型、捆绑 Chromium（仍用本机 Chrome）、Python 3.12 环境、真实双标签页人工交互均未覆盖。

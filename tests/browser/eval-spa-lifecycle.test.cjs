@@ -101,7 +101,7 @@ async function track(page) {
       window.__rejections.push(String(event.reason?.message || event.reason)),
     )
   })
-  const log = { pageErrors: [], consoleErrors: [], evalRequests: [] }
+  const log = { pageErrors: [], consoleErrors: [], evalRequests: [], evalFailed: [] }
   page.on('pageerror', (error) => log.pageErrors.push(error.message))
   page.on('console', (message) => {
     if (message.type() === 'error') log.consoleErrors.push(message.text())
@@ -110,6 +110,11 @@ async function track(page) {
     const url = new URL(request.url())
     if (url.origin === host && url.pathname.startsWith('/api/evaluation/'))
       log.evalRequests.push(url.pathname)
+  })
+  page.on('requestfailed', (request) => {
+    const url = new URL(request.url())
+    if (url.origin === host && url.pathname.startsWith('/api/evaluation/'))
+      log.evalFailed.push(url.pathname)
   })
   return log
 }
@@ -172,10 +177,16 @@ async function runLifecycle(page, label) {
   await noOverflow(page)
   await screenshot(page, `${label}-eval-spa-mounted.png`)
 
+  const beforeLeave = log.evalRequests.length
   await page.evaluate(() => {
     location.hash = '#ask'
   })
   await waitAsk(page)
+  assert.equal(
+    log.evalRequests.length,
+    beforeLeave,
+    `${label}: leaving #eval does not issue an extra evaluation request`,
+  )
   assert.deepEqual(
     await popState(page),
     { added: 1, removed: 1 },
@@ -205,10 +216,16 @@ async function runLifecycle(page, label) {
   await noOverflow(page)
 
   for (let round = 1; round <= 2; round++) {
+    const beforeRoundLeave = log.evalRequests.length
     await page.evaluate(() => {
       location.hash = '#ask'
     })
     await waitAsk(page)
+    assert.equal(
+      log.evalRequests.length,
+      beforeRoundLeave,
+      `${label}: leaving #eval in round ${round} does not issue an extra evaluation request`,
+    )
     const unmounted = await popState(page)
     assert.equal(
       unmounted.added,
@@ -232,16 +249,33 @@ async function runLifecycle(page, label) {
     await noOverflow(page)
   }
 
+  const beforeFinalLeave = log.evalRequests.length
   await page.evaluate(() => {
     location.hash = '#ask'
   })
   await waitAsk(page)
+  assert.equal(
+    log.evalRequests.length,
+    beforeFinalLeave,
+    `${label}: final leave from #eval does not issue an extra evaluation request`,
+  )
+  assert.equal(
+    log.evalRequests.length,
+    4,
+    `${label}: only initial load and three back navigations request evaluation data`,
+  )
+  assert.deepEqual(
+    log.evalFailed,
+    [],
+    `${label}: no evaluation request is aborted during SPA lifecycle`,
+  )
   assert.deepEqual(await popState(page), { added: 4, removed: 4 })
   assert.deepEqual(log.pageErrors, [], `${label}: no page errors across SPA lifecycle`)
   assert.deepEqual(await rejections(page), [], `${label}: no unhandled rejections`)
   return {
     pop: await popState(page),
     evalRequests: log.evalRequests,
+    evalFailed: log.evalFailed,
     pageErrors: log.pageErrors,
     consoleErrors: log.consoleErrors,
   }

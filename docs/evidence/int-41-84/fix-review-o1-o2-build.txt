@@ -1,0 +1,43 @@
+== npm ci ==  
+
+added 37 packages, and audited 38 packages in 10s
+
+10 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+  
+== npm run build 1 ==  
+
+> build
+> vite build
+
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 2277 modules transformed.
+rendering chunks...
+computing gzip size...
+../app/web/style.css   65.63 kB │ gzip:  14.81 kB
+../app/web/app.js     322.03 kB │ gzip: 101.78 kB
+
+✓ built in 716ms
+build1 app.js SHA256=DED707D2CA82A5B69C4A7C717C3962F05A6EAFFEDC9073B798209D7514345A85 size=322032
+build1 style.css SHA256=3EB0F34CBAA3B63E5B5DA2FCE59BF6BA3C40590CF3EE7F904AC5284D79A2FB78 size=65630
+  
+== npm run build 2 ==  
+
+> build
+> vite build
+
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 2277 modules transformed.
+rendering chunks...
+computing gzip size...
+../app/web/style.css   65.63 kB │ gzip:  14.81 kB
+../app/web/app.js     322.03 kB │ gzip: 101.78 kB
+
+✓ built in 697ms
+build2 app.js SHA256=DED707D2CA82A5B69C4A7C717C3962F05A6EAFFEDC9073B798209D7514345A85 size=322032
+build2 style.css SHA256=3EB0F34CBAA3B63E5B5DA2FCE59BF6BA3C40590CF3EE7F904AC5284D79A2FB78 size=65630
+identical app.js: True; identical style.css: True
