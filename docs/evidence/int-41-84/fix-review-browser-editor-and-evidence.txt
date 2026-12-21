@@ -1,0 +1,30 @@
+﻿鉁?switching revisions prevents review of the previous version (3742.6813ms)
+鉁?a delayed reference response cannot overwrite the last selection (1961.2726ms)
+鉁?a closed reference dialog stays closed after the response (1087.2558ms)
+鉁?a teaching ECG label leads to its wiki and a cited answer (2377.9448ms)
+鉁?Wiki reloads its references after the graph reports a publication conflict (297.1471ms)
+鉁?administrators maintain a source, entities and their relation without writing JSON (2031.3531ms)
+鉁?narrow screen supports alias search, linked concepts and correct versioned citations (1915.976ms)
+鉁?an invalid upload preserves the labelled previous wave; the original sample can be reselected (553.0842ms)
+锕?live Neo4j comparison shows separate subanswers, citations and measured times (0.388ms) # SKIP
+锕?three-way comparison shows the full hybrid chain with verifiable sources (0.1432ms) # SKIP
+鉁?answer links carry only the verified path and reveal its current source on mobile (2376.8134ms)
+鉁?graph supports zoom, drag, node selection, recenter and source fallback (1170.3559ms)
+鉁?offline decision model explains its choice and opens the expanded library (3127.1134ms)
+鉁?passage benchmark compares matched reranking, imports locally and opens real evidence (4665.5909ms)
+锕?Textbook answer opens original paragraph and supports bilingual browsing (0.1896ms) # SKIP
+鉁?mobile navigation, theme and reduced motion survive a reload (888.9955ms)
+鉁?ECG sweep pauses for a measured reading and resumes on pointer exit (767.8678ms)
+鉁?the rescue film ends on the sign-in page and can be replayed or skipped (8365.2638ms)
+鉁?reduced motion skips the video, invalid credentials stay on the login page (634.1621ms)
+鉁?a missing film does not block sign-in or public access (331.6102ms)
+鉁?members manage their own profile, private questions and citations (3393.1716ms)
+鉁?followup uses owned citations, disambiguates and resumes a branch (1841.4518ms)
+鈩?tests 22
+鈩?suites 0
+鈩?pass 19
+鈩?fail 0
+鈩?cancelled 0
+鈩?skipped 3
+鈩?todo 0
+鈩?duration_ms 42040.9612

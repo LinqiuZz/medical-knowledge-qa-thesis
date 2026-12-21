@@ -1,7 +1,14 @@
 <script setup>
-import { onMounted } from 'vue'
+import { onMounted, onUnmounted } from 'vue'
 import { activate } from './evaluation.js'
-onMounted(activate)
+let dispose
+onMounted(() => {
+  dispose = activate()
+})
+onUnmounted(() => {
+  dispose?.()
+  dispose = undefined
+})
 </script>
 <template>
   <div class="stack evaluate">

@@ -1,0 +1,12 @@
+✔ SPA 生命周期：/#eval 深链切换、后退与两次往返无 popstate 泄漏（桌面 1440×900） (12317.164ms)
+✔ SPA 生命周期：/api/evaluation/bridge 延迟响应跨卸载无 DOM 写入错误（桌面 1440×900） (1540.0132ms)
+✔ SPA 生命周期：/#eval 深链切换、后退与两次往返无 popstate 泄漏（窄屏 390×844） (1752.7278ms)
+✔ SPA 生命周期：/api/evaluation/bridge 延迟响应跨卸载无 DOM 写入错误（窄屏 390×844） (1515.164ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17810.7273

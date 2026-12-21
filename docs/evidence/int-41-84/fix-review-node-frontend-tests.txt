@@ -1,0 +1,17 @@
+﻿鉁?闄勪欢瑙勫垯锛氭墿灞曞悕銆佸ぇ灏忎笌涓婁紶闄愬埗 (2.6069ms)
+鉁?闄勪欢鍑嗗锛氶檺鍒躲€侀敊璇彁绀轰笌鍗曚竴鍒楄〃鏇存柊 (1.8708ms)
+鉁?绛旀瑙嗗浘锛氭櫘閫氫笌瀵圭収鍗＄墖銆佸紩鐢ㄦ敹闆嗗幓閲嶄笌瀛楁暟鍒嗙被 (0.7513ms)
+鉁?璇勬祴鐪嬫澘绾€昏緫锛氭牸寮忓寲銆佹爣绛句笌娲剧敓鏁版嵁 (15.3196ms)
+鉁?restore applies the current auth response and resets stale draft state (22.6128ms)
+鉁?a stale restore response cannot overwrite a newer session or clear draft state (0.4116ms)
+鉁?two concurrent restores only apply the latest request (0.8037ms)
+鉁?a stale restore 401 cannot clear a newer session or redirect (1.043ms)
+鉁?a cross-tab session broadcast reloads even while restore is pending (0.484ms)
+鈩?tests 9
+鈩?suites 0
+鈩?pass 9
+鈩?fail 0
+鈩?cancelled 0
+鈩?skipped 0
+鈩?todo 0
+鈩?duration_ms 196.5687

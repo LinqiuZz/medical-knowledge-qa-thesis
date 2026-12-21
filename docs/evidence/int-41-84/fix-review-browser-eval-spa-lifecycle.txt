@@ -1,0 +1,42 @@
+﻿Exception in callback _ProactorBasePipeTransport._call_connection_lost()
+handle: <Handle _ProactorBasePipeTransport._call_connection_lost()>
+Traceback (most recent call last):
+  File "C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\events.py", line 94, in _run
+    self._context.run(self._callback, *self._args)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\proactor_events.py", line 165, in _call_connection_lost
+    self._sock.shutdown(socket.SHUT_RDWR)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [WinError 10054] 远锟斤拷锟斤拷锟斤拷强锟饺关憋拷锟斤拷一锟斤拷锟斤拷锟叫碉拷锟斤拷锟接★拷
+Exception in callback _ProactorBasePipeTransport._call_connection_lost()
+handle: <Handle _ProactorBasePipeTransport._call_connection_lost()>
+Traceback (most recent call last):
+  File "C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\events.py", line 94, in _run
+    self._context.run(self._callback, *self._args)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\proactor_events.py", line 165, in _call_connection_lost
+    self._sock.shutdown(socket.SHUT_RDWR)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [WinError 10054] 远锟斤拷锟斤拷锟斤拷强锟饺关憋拷锟斤拷一锟斤拷锟斤拷锟叫碉拷锟斤拷锟接★拷
+鉁?SPA 鐢熷懡鍛ㄦ湡锛?#eval 娣遍摼鍒囨崲銆佸悗閫€涓庝袱娆″線杩旀棤 popstate 娉勬紡锛堟闈?1440脳900锛?(9475.8086ms)
+鉁?SPA 鐢熷懡鍛ㄦ湡锛?api/evaluation/bridge 寤惰繜鍝嶅簲璺ㄥ嵏杞芥棤 DOM 鍐欏叆閿欒锛堟闈?1440脳900锛?(1447.3323ms)
+Exception in callback _ProactorBasePipeTransport._call_connection_lost()
+handle: <Handle _ProactorBasePipeTransport._call_connection_lost()>
+Traceback (most recent call last):
+  File "C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\events.py", line 94, in _run
+    self._context.run(self._callback, *self._args)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\AppData\Local\Python\pythoncore-3.14-64\Lib\asyncio\proactor_events.py", line 165, in _call_connection_lost
+    self._sock.shutdown(socket.SHUT_RDWR)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [WinError 10054] 远锟斤拷锟斤拷锟斤拷强锟饺关憋拷锟斤拷一锟斤拷锟斤拷锟叫碉拷锟斤拷锟接★拷
+鉁?SPA 鐢熷懡鍛ㄦ湡锛?#eval 娣遍摼鍒囨崲銆佸悗閫€涓庝袱娆″線杩旀棤 popstate 娉勬紡锛堢獎灞?390脳844锛?(1690.8139ms)
+鉁?SPA 鐢熷懡鍛ㄦ湡锛?api/evaluation/bridge 寤惰繜鍝嶅簲璺ㄥ嵏杞芥棤 DOM 鍐欏叆閿欒锛堢獎灞?390脳844锛?(1305.4935ms)
+鈩?tests 4
+鈩?suites 0
+鈩?pass 4
+鈩?fail 0
+鈩?cancelled 0
+鈩?skipped 0
+鈩?todo 0
+鈩?duration_ms 14455.3478

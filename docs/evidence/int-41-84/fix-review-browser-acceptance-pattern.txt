@@ -1,0 +1,13 @@
+﻿鉁?涓婁紶鏂囨湰鍜屽浘鐗囧悗鏄剧ず闄勪欢鍙傝€冿紝鎻愪氦鍚庢竻绌哄緟鍙戦€侀檮浠?(3931.5226ms)
+鉁?narrow screen supports alias search, linked concepts and correct versioned citations (5394.0064ms)
+鉁?reduced motion skips the video, invalid credentials stay on the login page (660.1246ms)
+鉁?a missing film does not block sign-in or public access (342.4173ms)
+鉁?followup uses owned citations, disambiguates and resumes a branch (2091.2868ms)
+鈩?tests 5
+鈩?suites 0
+鈩?pass 5
+鈩?fail 0
+鈩?cancelled 0
+鈩?skipped 0
+鈩?todo 0
+鈩?duration_ms 9025.9731

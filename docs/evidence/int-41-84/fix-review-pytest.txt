@@ -1,0 +1,28 @@
+﻿........................................................................ [  7%]
+.......................ssssssss.s.s..ss....ssss....ssss................. [ 14%]
+.......s................................................................ [ 21%]
+........................................................................ [ 28%]
+........................................................................ [ 35%]
+....................................s................................... [ 42%]
+........................................................................ [ 49%]
+...........................ss.........................................s. [ 56%]
+........................................................................ [ 63%]
+........................................................................ [ 70%]
+........................................................................ [ 77%]
+........................................................................ [ 84%]
+........................................................................ [ 91%]
+........................................................................ [ 98%]
+............                                                             [100%]
+=========================== short test summary info ===========================
+SKIPPED [8] tests\test_audit_qa.py:39: requires Neo4j
+SKIPPED [1] tests\test_audit_qa.py:69: requires Neo4j
+SKIPPED [1] tests\test_audit_qa.py:81: requires Neo4j
+SKIPPED [2] tests\test_audit_qa.py:91: requires Neo4j
+SKIPPED [4] tests\test_audit_qa.py:107: requires Neo4j
+SKIPPED [4] tests\test_audit_qa.py:122: requires Neo4j
+SKIPPED [1] tests\test_backend.py:197: requires Neo4j
+SKIPPED [1] tests\test_jev_calibration_e2.py:272: local E2.1-R2 runtime artefacts are not available
+SKIPPED [1] tests\test_multihop_ablation.py:663: frozen v3 development suite is not in the public checkout
+SKIPPED [1] tests\test_multihop_ablation.py:677: local v3 suite or runtime/knowledge.sqlite3 is not in the public checkout
+SKIPPED [1] tests\test_onnx.py:10: could not import 'onnx': No module named 'onnx'
+995 passed, 25 skipped in 203.59s (0:03:23)
