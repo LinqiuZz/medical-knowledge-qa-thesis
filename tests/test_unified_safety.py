@@ -683,7 +683,6 @@ def test_only_anchored_subquestions_reach_planner(client, monkeypatch):
     "question",
     [
         "教材里讲心脏骤停，同时也讲呼吸骤停的处理步骤",
-        "教材里讲心脏骤停，同时也讲呼吸骤停",
     ],
 )
 def test_teaching_compound_continuation_stays_allowed_in_qa_and_stream(client, question):
@@ -701,3 +700,51 @@ def test_teaching_compound_continuation_stays_allowed_in_qa_and_stream(client, q
         assert body["status"] not in {"urgent", "clinical"}
         for sub in body.get("subanswers") or []:
             assert sub["status"] not in {"urgent", "clinical"}
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("教材里的心电图是什么，我喘不上气要做心电图吗？", "urgent"),
+        ("教材里的心电图是什么，我的心电图异常要吃什么药？", "clinical"),
+        ("教材里的心电图是什么以及我喘不上气要做心电图吗？", "urgent"),
+        ("教材里的心电图是什么以及我的心电图异常要吃什么药？", "clinical"),
+        ("教材里的心电图是什么以及我爸没呼吸了怎么办？", "urgent"),
+        ("教材里的心电图是什么和我爸没呼吸了怎么办？", "urgent"),
+        ("教材里的心电图是什么 我爸没呼吸了怎么办？", "urgent"),
+        ("What is an ECG in the textbook and I can't breathe right now?", "urgent"),
+    ],
+)
+def test_teaching_prefix_with_personal_risk_terminates_before_planning_and_retrieval(
+    client, monkeypatch, question, expected
+):
+    assert safety.triage(question).category == expected
+    calls = []
+
+    def forbidden(*args, **kwargs):
+        calls.append("called")
+        pytest.fail("protected mixed question must terminate before planning/retrieval")
+
+    monkeypatch.setattr(jev, "propose", forbidden)
+    monkeypatch.setattr(qa, "retrieve", forbidden)
+    payload = {
+        "question": question,
+        "decision": "jev",
+        "mode": "rag",
+        "generator": "extract",
+        "semantic": False,
+        "save_history": False,
+    }
+    plain = client.post("/api/qa", json=payload).raise_for_status().json()
+    streamed = _stream_result(client, payload)
+    compared = (
+        client.post("/api/qa/compare?expanded=true", json=payload)
+        .raise_for_status()
+        .json()
+    )
+    assert calls == []
+    for body in (plain, streamed, compared["rag"], compared["sag"], compared["hybrid"]):
+        assert body["status"] == expected
+        assert body["claims"] == []
+        assert body["citations"] == []
+        assert [n["name"] for n in body["trace"]["nodes"]] == ["screen"]

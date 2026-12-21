@@ -193,28 +193,6 @@ def _unit_has_domain_or_ref(
     )
 
 
-def _subquestion_triage(
-    unit: str, parent_triage: safety.TriageResult
-) -> safety.TriageResult:
-    """Filter out-of-scope subquestions without contradicting an allowed parent context."""
-    unit_triage = safety.triage(unit)
-    if (
-        not parent_triage.terminal
-        and unit_triage.terminal
-        and unit_triage.category in {"urgent", "clinical"}
-    ):
-        return safety.TriageResult(
-            status=None,
-            category="allowed",
-            reason="parent_context_allowed",
-            message="",
-            protected=False,
-            terminal=False,
-            mixed_intents=unit_triage.mixed_intents,
-        )
-    return unit_triage
-
-
 def plan(s: State, runtime: Runtime[Services]):
     q = s["question"]
     triage_result = s.get("triage") or safety.ensure_triage(q)
@@ -234,7 +212,13 @@ def plan(s: State, runtime: Runtime[Services]):
             "response": qa._gap("clarify", "一次最多可核对八个子问，请分两次提问。")
         }
     local_plans = [entity_roles.scope(unit, catalogue) for unit in units]
-    unit_triages = [_subquestion_triage(unit, triage_result) for unit in units]
+    unit_triages = [safety.triage(unit) for unit in units]
+    for category in ("urgent", "clinical"):
+        for ut in unit_triages:
+            if ut.terminal and ut.category == category:
+                resp = qa._gap(ut.status, ut.message)
+                resp["trace"]["triage"] = ut.to_trace()
+                return {"triage": ut, "response": resp}
     # Out-of-scope questions with no catalogue anchor, reference, or domain cue
     # must never enter remote JEV planning or retrieval.
     oos = safety.TriageResult(
@@ -423,7 +407,7 @@ def _prepare_unit(q, units, catalogue, plans, planner, ambiguous_units, index, p
         }
     )
     current._plan = role_plan
-    unit_triage = _subquestion_triage(text, safety.ensure_triage(q))
+    unit_triage = safety.triage(text)
     if unit_triage.terminal:
         gap = qa._gap(unit_triage.status, unit_triage.message)
         gap["trace"]["triage"] = unit_triage.to_trace()
@@ -433,7 +417,6 @@ def _prepare_unit(q, units, catalogue, plans, planner, ambiguous_units, index, p
             "current": current,
             "result": gap,
         }
-    current._triage = (current.question, unit_triage)
     if role_plan.get("missing_context"):
         return {
             "explicit": [],
@@ -524,7 +507,6 @@ def _retry_result(current, original, compound, recall, reviewer, index):
     second = current.model_copy(
         update={"mode": other, "decision": "jev" if jev else "local"}
     )
-    safety.carry_triage(current, second)
     try:
         with _bind_subquestion(current, index):
             candidate = qa._answer_one(
