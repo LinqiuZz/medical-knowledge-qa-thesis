@@ -339,3 +339,43 @@ def test_jobs_import_uses_contract_gate_but_keeps_legacy_opt_in(client, admin):
     legacy_job = submit_import_job(client, admin, legacy)
     assert legacy_job["state"] == "succeeded"
     assert len(legacy_job["result"]["drafts"]) == 1
+
+
+def test_duplicate_source_import_rejects_without_partial_publication(client, admin):
+    first = article("c13api_duplicate", "dupapi", "v1")
+    second = article("c13api_duplicate", "dupapi", "v2")
+    for item in (first, second):
+        body = contract_body(item)
+        preview = client.post(
+            "/api/admin/source-contracts/preflight", headers=admin, json=body
+        )
+        assert preview.status_code == 200
+        digest = preview.json()["digest"]
+        registered = client.post(
+            "/api/admin/source-contracts", headers=admin, json=body
+        )
+        assert registered.status_code == 201
+        reviewed = client.post(
+            f"/api/admin/source-contracts/{item.source}/{digest}/review",
+            headers=admin,
+            json={"decision": "approved", "note": "核对原书位置"},
+        )
+        assert reviewed.status_code == 200
+
+    imported = client.post(
+        "/api/admin/source-contracts/import",
+        headers=admin,
+        json={"articles": [first.model_dump(mode="json"), second.model_dump(mode="json")]},
+    )
+    assert imported.status_code == 200
+    assert imported.json() == {
+        "created": [],
+        "skipped": {},
+        "rejected": {first.source: ["duplicate_source_in_batch"]},
+    }
+    with store.database() as db:
+        assert all(
+            a.source != first.source
+            for a in source_contract.published_articles(db).values()
+        )
+    assert client.get("/api/revisions", headers=admin).json() == []

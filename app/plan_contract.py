@@ -115,7 +115,9 @@ class PriorState(_Model):
     """What validation accepts as evidence about one earlier subquestion.
 
     A caller passes only ids and states; no question text, answer or gold is
-    required by this contract.
+    required by this contract.  An eligible prior's ``targets`` must repeat
+    that same subquestion's ``validated`` targets exactly; a mismatch is
+    blocked with ``antecedent_state_mismatch`` instead of being inherited.
     """
 
     index: int = Field(ge=0)
@@ -768,7 +770,11 @@ def validate(
     ``actual`` may supply targets the downstream resolver really used.  Any
     difference from ``validated`` requires a non-empty ``actual_reasons[i]``;
     absent or empty reasons raise ``PlanContractError`` (no silent overrides).
-    An omitted index defaults to the validated targets.
+    An omitted index defaults to the validated targets.  When an eligible prior
+    state is about to lend targets to an anaphor, its ``targets`` must equal the
+    earlier subquestion's computed ``validated`` list; otherwise the inheritance
+    is blocked with ``antecedent_state_mismatch`` (a caller cannot substitute
+    its own prior targets for the stage diff).
     """
     if not isinstance(plan, QuestionPlan):
         plan = QuestionPlan.model_validate(plan)
@@ -827,6 +833,8 @@ def validate(
                     reason = "antecedent_not_published"
                 elif candidates[0] in excluded:
                     reason = "antecedent_excluded"
+                elif list(state.targets) != list(diffs[sub.antecedent].validated):
+                    reason = "antecedent_state_mismatch"
             if reason is not None:
                 overrides.append(
                     Override(

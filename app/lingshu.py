@@ -233,7 +233,12 @@ def generate(q, result):
             OSError,
             embeddings.EmbeddingError,
         ) as exc:
-            if isinstance(exc, httpx.HTTPStatusError):
+            if (
+                isinstance(exc, model_budget.ModelCallStopped)
+                and exc.reason == "deadline_exceeded"
+            ):
+                reason = "deadline_exceeded"
+            elif isinstance(exc, httpx.HTTPStatusError):
                 reason = f"http_{exc.response.status_code}"
             elif isinstance(exc, gateway.StreamIncomplete):
                 reason = "incomplete"

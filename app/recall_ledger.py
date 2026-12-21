@@ -170,19 +170,32 @@ def build_recall_ledger(trace, *, requested=None, budget=None, settings=None):
         )
     fusion = trace.get("fusion")
     if isinstance(fusion, dict):
+        fusion_inputs = fusion.get("inputs") or {}
+        fusion_sources = ("lexical", "graph")
+        if fusion_inputs.get("vector"):
+            fusion_sources = ("lexical", "vector", "graph")
         fusion_detail = {
             "bm25": fusion.get("bm25"),
             "graph": fusion.get("graph"),
             "shared": fusion.get("shared"),
         }
-        for key in ("vector", "contributors", "contributor_ids", "inputs"):
+        for key in (
+            "vector",
+            "contributors",
+            "contributor_ids",
+            "inputs",
+            "raw_hits",
+            "round1_survived",
+            "round1_truncated",
+            "post_round1_dropped",
+        ):
             if key in fusion:
                 fusion_detail[key] = fusion[key]
         add(
             "fusion",
             "rrf",
             fusion.get("ids") or retrieved.get("fusion") or [],
-            sources=("lexical", "graph"),
+            sources=fusion_sources,
             detail=fusion_detail,
         )
 

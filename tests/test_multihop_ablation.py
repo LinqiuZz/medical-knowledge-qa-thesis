@@ -875,6 +875,261 @@ def test_trial_rerank_keeps_rrf_ids_separate_from_final_order():
     assert cards
 
 
+def test_production_fusion_attributes_vector_only_hits_to_vector(monkeypatch):
+    from app import vector_index, workflow
+    from app.models import Question
+    from app.recall import Recall
+    from benchmarks.retrieval import frozen, frozen_database
+
+    class StubGraph:
+        def retrieve(self, ids, articles, budget):
+            return []
+
+    with frozen_database() as (_articles, cards):
+        cases = frozen()
+        probe = workflow.answer(
+            Question(
+                question=cases[0]["question"],
+                decision="local",
+                mode="rag",
+                generator="extract",
+                semantic=False,
+                rerank=False,
+                save_history=False,
+                candidate_limit=4,
+            ),
+            Recall(None),
+        )
+        bm25 = probe["trace"]["retrieved_by"]["bm25"]
+        vector_id = next(pid for pid in cards if pid not in set(bm25))
+        meta = {"status": "ready", "indexed": len(cards), "total": len(cards)}
+        monkeypatch.setattr(
+            vector_index, "search", lambda text, evidence, budget: ([vector_id], meta)
+        )
+        result = workflow.answer(
+            Question(
+                question=cases[0]["question"],
+                decision="local",
+                mode="fusion",
+                generator="extract",
+                semantic=True,
+                rerank=False,
+                save_history=False,
+                candidate_limit=4,
+            ),
+            Recall(StubGraph()),
+        )
+    trace = result["trace"]
+    fusion = trace["fusion"]
+    assert trace["retrieved_by"]["vector"] == [vector_id]
+    assert vector_id not in trace["retrieved_by"]["bm25"]
+    assert vector_id in trace["final_candidates"]
+    assert fusion["inputs"]["vector"] == [vector_id]
+    assert vector_id not in fusion["inputs"]["lexical"]
+    assert fusion["contributors"][vector_id] == ["vector"]
+    assert fusion["contributor_ids"]["vector"] == [vector_id]
+    assert vector_id not in fusion["contributor_ids"]["lexical"]
+    ledger = trace["recall_ledger"]
+    entry = next(entry for entry in ledger["entries"] if entry["stage"] == "fusion")
+    assert entry["sources"] == ["lexical", "vector", "graph"]
+    assert entry["detail"]["contributor_ids"] == fusion["contributor_ids"]
+    assert entry["detail"]["inputs"] == fusion["inputs"]
+
+
+@pytest.mark.parametrize("mode", ["fusion", "hybrid"])
+def test_round1_truncated_vector_hit_is_not_credited_as_round2_vector_contributor(
+    monkeypatch, mode
+):
+    from app import vector_index, workflow
+    from app.models import Question
+    from app.recall import Recall
+    from benchmarks.retrieval import frozen, frozen_database
+
+    with frozen_database() as (_articles, cards):
+        cases = frozen()
+        probe = workflow.answer(
+            Question(
+                question=cases[0]["question"],
+                decision="local",
+                mode="rag",
+                generator="extract",
+                semantic=False,
+                rerank=False,
+                save_history=False,
+                candidate_limit=4,
+            ),
+            Recall(None),
+        )
+        bm25 = probe["trace"]["retrieved_by"]["bm25"]
+        v_hits = [pid for pid in cards if pid not in set(bm25)][:4]
+        assert len(v_hits) == 4
+        meta = {"status": "ready", "indexed": len(cards), "total": len(cards)}
+        monkeypatch.setattr(
+            vector_index, "search", lambda text, evidence, budget: (list(v_hits), meta)
+        )
+
+        # Case 1: v_hits[-1] is truncated out in round 1 and only re-introduced
+        # by graph in round 2 -> raw vector hits keep all 4, but round-2
+        # contributors for v_hits[-1] must be ["graph"] only.
+        class TruncatedGraph:
+            def retrieve(self, ids, articles, budget):
+                return [{"id": v_hits[-1], "paths": []}]
+
+        res_trunc = workflow.answer(
+            Question(
+                question=cases[0]["question"],
+                decision="local",
+                mode=mode,
+                generator="extract",
+                semantic=True,
+                rerank=False,
+                save_history=False,
+                candidate_limit=4,
+            ),
+            Recall(TruncatedGraph()),
+        )
+        trace_t = res_trunc["trace"]
+        fusion_t = trace_t["fusion"]
+        assert trace_t["retrieved_by"]["vector"] == v_hits
+        assert fusion_t["raw_hits"]["vector"] == v_hits
+        assert v_hits[-1] not in fusion_t["round1_survived"]["vector"]
+        assert v_hits[-1] in fusion_t["round1_truncated"]["vector"]
+        assert v_hits[-1] not in fusion_t["inputs"]["vector"]
+        assert v_hits[-1] in trace_t["final_candidates"]
+        assert len(trace_t["final_candidates"]) <= 4
+        assert fusion_t["contributors"][v_hits[-1]] == ["graph"]
+        ledger_t = trace_t["recall_ledger"]
+        fusion_entry_t = next(e for e in ledger_t["entries"] if e["stage"] == "fusion")
+        assert fusion_entry_t["detail"]["raw_hits"]["vector"] == v_hits
+        assert v_hits[-1] in fusion_entry_t["detail"]["round1_truncated"]["vector"]
+        assert fusion_entry_t["detail"]["contributors"][v_hits[-1]] == ["graph"]
+
+        # Case 2: v_hits[0] survives round 1 AND is returned by graph ->
+        # round-2 contributors include both ["vector", "graph"], and final
+        # candidate budget/order remain preserved.
+        class SurvivingGraph:
+            def retrieve(self, ids, articles, budget):
+                return [{"id": v_hits[0], "paths": []}]
+
+        res_surv = workflow.answer(
+            Question(
+                question=cases[0]["question"],
+                decision="local",
+                mode=mode,
+                generator="extract",
+                semantic=True,
+                rerank=False,
+                save_history=False,
+                candidate_limit=4,
+            ),
+            Recall(SurvivingGraph()),
+        )
+        trace_s = res_surv["trace"]
+        fusion_s = trace_s["fusion"]
+        assert v_hits[0] in fusion_s["round1_survived"]["vector"]
+        assert v_hits[0] in fusion_s["inputs"]["vector"]
+        assert fusion_s["contributors"][v_hits[0]] == ["vector", "graph"]
+        assert len(trace_s["final_candidates"]) <= 4
+
+
+def test_round1_survival_is_frozen_before_focus_definition_rewrites_lexical(
+    monkeypatch,
+):
+    from types import SimpleNamespace
+
+    from app import recall as recall_mod
+    from app.recall import Recall, collect
+
+    class DB:
+        def __enter__(self):
+            return None
+
+        def __exit__(self, *args):
+            return False
+
+    class EmptyGraph:
+        def retrieve(self, ids, articles, budget):
+            return []
+
+    monkeypatch.setattr(recall_mod.store, "database", lambda: DB())
+    monkeypatch.setattr(recall_mod.store, "active_ids", lambda db: {"p1"})
+    monkeypatch.setattr(
+        recall_mod.store,
+        "lexical",
+        lambda *args, **kwargs: ["pB1", "pB2", "pB3", "pB4"],
+    )
+    meta = {"status": "ready", "indexed": 8, "total": 8}
+    monkeypatch.setattr(
+        recall_mod.vector_index,
+        "search",
+        lambda *args, **kwargs: (["v1", "v2", "v3", "v4"], meta),
+    )
+    evidence = {
+        pid: {"id": pid, "entities": ["b"], "kind": "context", "summary": "s"}
+        for pid in ("pB1", "pB2", "pB3", "pB4", "v1", "v2", "v3", "v4")
+    }
+    evidence["pDef"] = {
+        "id": "pDef",
+        "entities": ["a"],
+        "kind": "definition",
+        "summary": "甲酶定义",
+    }
+    catalogue = {"a": {"aliases": ["甲酶"], "name": "甲酶"}}
+    question = SimpleNamespace(
+        question="甲酶是什么",
+        decision="local",
+        mode="fusion",
+        semantic=True,
+        rerank=False,
+        candidate_limit=4,
+        ids=["a"],
+        intent="definition",
+        path=None,
+        context_entity=None,
+        scorer=None,
+        endpoint_lookup=None,
+        relation_lookup=None,
+    )
+    trace = {}
+    collect(
+        question,
+        Recall(EmptyGraph()),
+        SimpleNamespace(ids=["a"], intent="definition", path=None, context=()),
+        {"p1": "r1"},
+        catalogue,
+        evidence,
+        trace,
+    )
+
+    fusion = trace["fusion"]
+    # v2 survives the round-1 top-k cut, then focus_definition pushes it out of
+    # the rewritten lexical pool.  It must count as round-1 survived and as
+    # post-round-1 dropped, never as round-1 truncated.
+    assert fusion["raw_hits"]["vector"] == ["v1", "v2", "v3", "v4"]
+    assert fusion["round1_survived"] == {
+        "pool": ["pB1", "v1", "pB2", "v2"],
+        "lexical": ["pB1", "pB2"],
+        "vector": ["v1", "v2"],
+    }
+    assert fusion["round1_truncated"] == {
+        "lexical": ["pB3", "pB4"],
+        "vector": ["v3", "v4"],
+    }
+    assert fusion["post_round1_dropped"] == {
+        "lexical": ["v2"],
+        "vector": ["v2"],
+    }
+    assert trace["focus_definition"] == ["pDef"]
+    assert fusion["inputs"]["vector"] == ["v1"]
+    assert fusion["inputs"]["lexical"] == ["pDef", "pB1", "pB2"]
+    assert "v2" not in fusion["contributors"]
+    ledger = trace["recall_ledger"]
+    entry = next(e for e in ledger["entries"] if e["stage"] == "fusion")
+    assert entry["detail"]["round1_survived"] == fusion["round1_survived"]
+    assert entry["detail"]["round1_truncated"] == fusion["round1_truncated"]
+    assert entry["detail"]["post_round1_dropped"] == fusion["post_round1_dropped"]
+
+
 def _snapshot_article(source, passages):
     from app.models import Article
 

@@ -267,6 +267,47 @@ def test_same_batch_reimport_is_idempotent_and_gate_failures_never_answerable(kb
         assert source_contract.index_availability(db)["fts"]["state"] == "ready"
 
 
+def test_duplicate_source_batch_rejects_all_versions_without_writing(kb):
+    first = article("c13_duplicate", "dup", "v1")
+    second = article("c13_duplicate", "dup", "v2")
+    other = article("c13_duplicate_other", "dupo", "v1")
+    with store.database(True) as db:
+        for item in (first, second, other):
+            source_contract.register(db, declaration(item))
+            source_contract.approve(
+                db, item.source, source_contract.article_digest(item), "审核员"
+            )
+        revisions = db.execute("SELECT count(*) FROM revision").fetchone()[0]
+        counts = effective_counts(db)
+        digest = source_contract.publication_digest(db)
+
+        plan = source_contract.preflight_batch(db, [first, second])
+        assert plan.accepted == ()
+        assert plan.skipped == {}
+        assert plan.rejected == {first.source: ("duplicate_source_in_batch",)}
+
+        result = source_contract.apply_batch(db, [first, second], "importer")
+        assert result["created"] == []
+        assert result["skipped"] == {}
+        assert result["rejected"] == {first.source: ("duplicate_source_in_batch",)}
+        assert db.execute("SELECT count(*) FROM revision").fetchone()[0] == revisions
+        assert effective_counts(db) == counts
+        assert source_contract.publication_digest(db) == digest
+        assert all(
+            card["source"] != first.source for card in store.snapshot(db)[2].values()
+        )
+        assert source_contract.gate_draft_import(db, [second, first]).accepted == ()
+
+        # A duplicate only removes that source; an unrelated valid source in the
+        # same batch still follows the normal accepted/created classification.
+        mixed = source_contract.apply_batch(db, [first, second, other], "importer")
+        assert mixed["rejected"] == {first.source: ("duplicate_source_in_batch",)}
+        assert len(mixed["created"]) == 1
+        published = source_contract.published_articles(db)
+        assert [a.source for a in published.values()].count(other.source) == 1
+        assert all(a.source != first.source for a in published.values())
+
+
 def test_citation_relation_trace_and_summary_excerpt_credit_once(kb):
     a = article("c13_trace", "tr")
     rid = publish_via_contract(a)

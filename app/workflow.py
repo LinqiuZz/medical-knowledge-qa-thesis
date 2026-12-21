@@ -737,15 +737,23 @@ class UnboundReference(ValueError):
 
 
 def answer(q, recall: Recall, observer=None, *, offline_plan=None):
-    with model_budget.answer_ledger(q) as ledger:
-        if ledger is not None:
-            guard = boundary(q.question)
-            if guard and guard[0] in {"urgent", "clinical"}:
+    guard = boundary(q.question)
+    is_safety = bool(guard and guard[0] in {"urgent", "clinical"})
+    try:
+        ledger_cm = model_budget.answer_ledger(q)
+        with ledger_cm as ledger:
+            if ledger is not None and is_safety:
                 ledger.block("safety_blocked")
                 ledger.record_refusal("safety_blocked")
-        result = _answer(q, recall, observer, offline_plan=offline_plan)
-        if ledger is not None:
-            result["trace"]["model_budget"] = ledger.snapshot()
+            result = _answer(q, recall, observer, offline_plan=offline_plan)
+            if ledger is not None:
+                result["trace"]["model_budget"] = ledger.snapshot()
+    except model_budget.BudgetConfigError:
+        if not is_safety:
+            raise
+        # Safety triage needs no model calls and must remain independently
+        # available even if budget env vars were mutated at runtime.
+        return _answer(q, recall, observer, offline_plan=offline_plan)
     if ledger is not None:
         ledger.attach(observer)
     return result
