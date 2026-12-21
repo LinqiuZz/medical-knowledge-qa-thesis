@@ -165,23 +165,31 @@ def locator(card):
     }
 
 
-def shelf(db):
+def shelf_state(db):
     meta = config("index")
-    available = db.execute(
-        # The digest authenticates the bundled reading edition. Visibility
-        # follows the active QA revision of that same source, including edits.
-        "SELECT e.book FROM textbook_edition e JOIN revision seed ON e.revision=seed.id "
-        "JOIN revision r ON r.source=seed.source AND r.state='published' "
-        "WHERE e.digest=?",
-        (meta["body_sha256"],),
+    available = list(
+        db.execute(
+            # The digest authenticates the bundled reading edition. Visibility
+            # follows the active QA revision of that same source, including edits.
+            "SELECT e.book,r.id FROM textbook_edition e JOIN revision seed ON e.revision=seed.id "
+            "JOIN revision r ON r.source=seed.source AND r.state='published' "
+            "WHERE e.digest=? ORDER BY e.book,r.id",
+            (meta["body_sha256"],),
+        )
     )
     keys = {row[0] for row in available}
     books = {k: v for k, v in meta["books"].items() if k in keys}
-    return {
+    shelf = {
         "books": books,
         "count": sum(b["count"] for b in books.values()),
         "chapters": sum(len(b["chapters"]) for b in books.values()),
     }
+    state = (meta["body_sha256"], tuple((row[0], row[1]) for row in available))
+    return shelf, state
+
+
+def shelf(db):
+    return shelf_state(db)[0]
 
 
 @lru_cache
