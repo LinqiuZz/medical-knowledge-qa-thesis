@@ -170,6 +170,8 @@ def test_source_contract_admin_routes_require_admin(client):
         ("post", review, {"decision": "approved", "note": ""}),
         ("post", "/api/revisions/nope/rollback", None),
         ("get", "/api/admin/knowledge/availability", None),
+        ("get", "/api/admin/provenance/citations/nope.1", None),
+        ("get", "/api/admin/provenance/relations/nope.1", None),
     ]
 
     def check(headers, expected):
@@ -302,6 +304,219 @@ def test_rollback_route_restores_old_publication_and_refreshes(client, admin, mo
     # A repeated rollback is a no-op and must not queue a second vector build.
     again = client.post(f"/api/revisions/{rid1}/rollback", headers=admin)
     assert again.status_code == 200 and calls == [1]
+
+
+def test_provenance_admin_routes_and_old_evidence_after_withdraw(client, admin):
+    item = article("c13prov", "prov")
+    rid = publish_through_http(client, admin, item)
+    pid = f"{rid}.1"
+
+    citation = client.get(f"/api/admin/provenance/citations/{pid}", headers=admin)
+    assert citation.status_code == 200
+    body = citation.json()
+    assert body["citation"] == pid
+    assert body["source"] == item.source
+    assert body["review_status"] == "approved"
+    assert body["locator"]["page"] == "p.11"
+    assert body["source_type"] == "textbook"
+    assert body["edition"] == "2024 第1版"
+
+    relation = client.get(
+        f"/api/admin/provenance/relations/{pid}?index=0", headers=admin
+    )
+    assert relation.status_code == 200
+    rel = relation.json()
+    assert rel["relation"]["predicate"] == "连接"
+    assert rel["support"] == pid
+    assert rel["support_revision"] == rel["revision"] == rid
+    assert rel["review_status"] == "approved"
+    assert rel["locator"] == body["locator"]
+
+    for path in (
+        f"/api/admin/provenance/citations/{rid}.99",
+        "/api/admin/provenance/citations/missing.1",
+        f"/api/admin/provenance/relations/{pid}?index=1",
+        "/api/admin/provenance/relations/missing.1",
+    ):
+        assert client.get(path, headers=admin).status_code == 404, path
+
+    conflict = client.get(f"/api/admin/provenance/citations/{rid}.01", headers=admin)
+    assert conflict.status_code == 409
+
+    withdrawn = client.post(f"/api/revisions/{rid}/withdraw", headers=admin)
+    assert withdrawn.status_code == 200
+    for path in (
+        f"/api/admin/provenance/citations/{pid}",
+        f"/api/admin/provenance/relations/{pid}?index=0",
+    ):
+        assert client.get(path, headers=admin).status_code == 409, path
+    assert client.get(f"/api/evidence/{pid}").status_code == 404
+    history = client.get(f"/api/sources/{item.source}/history", headers=admin).json()
+    assert history[0]["state"] == "withdrawn"
+
+
+def test_availability_http_reports_partial_fts_and_simulated_graph(
+    client, admin, monkeypatch
+):
+    item = article("c13avail", "avh")
+    rid = publish_through_http(client, admin, item)
+    pid = f"{rid}.1"
+    status = client.get("/api/admin/knowledge/availability", headers=admin).json()
+    assert status["sqlite"]["state"] == "ready"
+    assert status["fts"]["state"] == "ready"
+    assert status["vector"]["status"] == "disabled"
+    assert status["neo4j"] == {
+        "state": "unavailable",
+        "configured": False,
+        "reason": "not_configured",
+    }
+
+    with store.database(True) as db:
+        db.execute("DELETE FROM lex WHERE pid=?", (pid,))
+    partial = client.get("/api/admin/knowledge/availability", headers=admin).json()
+    assert partial["fts"]["state"] == "partial"
+    assert partial["fts"]["missing"] == [pid]
+
+    with store.database() as db:
+        active = set(source_contract.published_articles(db))
+    monkeypatch.setattr(
+        client.app.state.graph, "synced_revisions", active, raising=False
+    )
+    simulated = client.get("/api/admin/knowledge/availability", headers=admin).json()
+    assert simulated["neo4j"]["state"] == "ready"
+    assert simulated["neo4j"]["source"] == "synced_revisions"
+
+    monkeypatch.setattr(client.app.state.graph, "synced_revisions", set(), raising=False)
+    stale = client.get("/api/admin/knowledge/availability", headers=admin).json()
+    assert stale["neo4j"]["state"] == "stale"
+    assert rid in stale["neo4j"]["missing"]
+
+    assert client.post(f"/api/revisions/{rid}/withdraw", headers=admin).status_code == 200
+    after = client.get("/api/admin/knowledge/availability", headers=admin).json()
+    assert after["fts"]["state"] == "ready"
+    assert after["sqlite"]["passages"] == (
+        partial["sqlite"]["passages"] - len(item.passages)
+    )
+
+
+def test_rejected_gated_sources_never_answerable_via_qa(client, admin):
+    unreviewed = article("c13api_unrev", "unrev")
+    unreviewed_body = contract_body(unreviewed)
+    assert (
+        client.post(
+            "/api/admin/source-contracts", headers=admin, json=unreviewed_body
+        ).status_code
+        == 201
+    )
+
+    def refused_registration(source, tag, **overrides):
+        item = article(source, tag)
+        body = contract_body(item, **overrides)
+        preflight = client.post(
+            "/api/admin/source-contracts/preflight", headers=admin, json=body
+        )
+        assert preflight.status_code == 200
+        registered = client.post(
+            "/api/admin/source-contracts", headers=admin, json=body
+        )
+        assert registered.status_code == 409
+        imported = client.post(
+            "/api/admin/source-contracts/import",
+            headers=admin,
+            json={"articles": [item.model_dump(mode="json")]},
+        ).json()
+        assert imported["created"] == []
+        return item, imported
+
+    noright, noright_result = refused_registration(
+        "c13api_noright", "noright", publication_allowed=False
+    )
+    missing, missing_result = refused_registration(
+        "c13api_missing", "missing", locations=[]
+    )
+
+    conflict_v1 = article("c13api_conflict", "conf", "v1")
+    conflict_v1_body = contract_body(conflict_v1)
+    digest = client.post(
+        "/api/admin/source-contracts/preflight", headers=admin, json=conflict_v1_body
+    ).json()["digest"]
+    assert (
+        client.post(
+            "/api/admin/source-contracts", headers=admin, json=conflict_v1_body
+        ).status_code
+        == 201
+    )
+    assert (
+        client.post(
+            f"/api/admin/source-contracts/{conflict_v1.source}/{digest}/review",
+            headers=admin,
+            json={"decision": "approved", "note": "核对"},
+        ).status_code
+        == 200
+    )
+    assert len(
+        client.post(
+            "/api/admin/source-contracts/import",
+            headers=admin,
+            json={"articles": [conflict_v1.model_dump(mode="json")]},
+        ).json()["created"]
+    ) == 1
+    conflict_v2 = article("c13api_conflict", "conf", "v2")
+    conflict_v2_result = client.post(
+        "/api/admin/source-contracts/import",
+        headers=admin,
+        json={"articles": [conflict_v2.model_dump(mode="json")]},
+    ).json()
+    assert conflict_v2_result["created"] == []
+
+    assert noright_result["rejected"][noright.source] == ["unregistered_contract"]
+    assert missing_result["rejected"][missing.source] == ["unregistered_contract"]
+    assert conflict_v2_result["rejected"][conflict_v2.source] == ["version_conflict"]
+
+    pending_result = client.post(
+        "/api/admin/source-contracts/import",
+        headers=admin,
+        json={"articles": [unreviewed.model_dump(mode="json")]},
+    ).json()
+    assert pending_result["created"] == []
+    assert pending_result["rejected"][unreviewed.source] == ["unreviewed"]
+
+    published_sources = {
+        row["source"]
+        for row in client.get("/api/admin/sources", headers=admin).json()
+    }
+    assert not {
+        unreviewed.source,
+        noright.source,
+        missing.source,
+    } & published_sources
+    assert conflict_v1.source in published_sources
+
+    tokens = {
+        "uniqunrevv1": unreviewed,
+        "uniqnorightv1": noright,
+        "uniqmissingv1": missing,
+        "uniqconfv2": conflict_v2,
+    }
+    for token, item in tokens.items():
+        result = client.post(
+            "/api/qa",
+            json={
+                "question": token,
+                "decision": "local",
+                "mode": "rag",
+                "generator": "extract",
+                "semantic": False,
+                "rerank": False,
+                "save_history": False,
+            },
+        )
+        assert result.status_code == 200
+        body = result.json()
+        assert body["status"] == "insufficient", (token, body["status"])
+        assert body["citations"] == []
+    availability = client.get("/api/admin/knowledge/availability", headers=admin).json()
+    assert availability["fts"]["state"] == "ready"
 
 
 def test_jobs_import_uses_contract_gate_but_keeps_legacy_opt_in(client, admin):

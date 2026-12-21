@@ -94,6 +94,10 @@ class CitationUnavailable(LookupError):
     """The requested citation is not part of the active publication."""
 
 
+class CitationVersionConflict(CitationUnavailable):
+    """The citation exists only in a non-canonical or non-published revision."""
+
+
 def article_digest(article: Article) -> str:
     """Content address for the exact article (entities + passages + metadata)."""
     return hashlib.sha256(article.model_dump_json().encode("utf-8")).hexdigest()
@@ -454,12 +458,14 @@ def _locate(con: sqlite3.Connection, pid: str):
     # full-width digits would otherwise resolve to the same passage and create
     # a second scoring unit on the legacy "citation|pid" path.
     if pid != f"{rid}.{number}":
-        raise CitationUnavailable(pid)
+        raise CitationVersionConflict(pid)
     row = con.execute(
         "SELECT source,version,state,article FROM revision WHERE id=?", (rid,)
     ).fetchone()
-    if row is None or row["state"] != "published":
+    if row is None:
         raise CitationUnavailable(pid)
+    if row["state"] != "published":
+        raise CitationVersionConflict(pid)
     if (
         con.execute(
             "SELECT 1 FROM passage WHERE id=? AND revision=?", (pid, rid)
@@ -609,16 +615,45 @@ def index_availability(con: sqlite3.Connection, graph=None) -> dict:
             "extra": extra[:20],
         },
         "vector": vector,
-        "neo4j": {"state": "not_checked"},
+        "neo4j": {"state": "unavailable", "configured": False, "reason": "not_configured"},
     }
-    if graph is not None:
+    if graph is not None and hasattr(graph, "synced_revisions"):
+        synced = {str(rid) for rid in (getattr(graph, "synced_revisions") or ())}
+        active = set(articles)
+        missing = sorted(active - synced)
+        extra = sorted(synced - active)
+        result["neo4j"] = {
+            "state": "ready" if not missing and not extra else "stale",
+            "configured": True,
+            "source": "synced_revisions",
+            "expected": len(active),
+            "synced": len(active & synced),
+            "missing": missing[:20],
+            "extra": extra[:20],
+        }
+    elif graph is not None and not getattr(graph, "driver", None):
+        result["neo4j"] = {
+            "state": "unavailable",
+            "configured": False,
+            "reason": "not_configured",
+        }
+    elif graph is not None:
         try:
             graph.retrieve([], list(articles), 1)
         except Exception as exc:  # GraphUnavailable is optional at import time
             from .graph import GraphUnavailable
             if not isinstance(exc, GraphUnavailable):
                 raise
-            result["neo4j"] = {"state": "unavailable"}
+            result["neo4j"] = {
+                "state": "unavailable",
+                "configured": True,
+                "reason": "graph_unavailable",
+            }
         else:
-            result["neo4j"] = {"state": "ready"}
+            result["neo4j"] = {
+                "state": "ready",
+                "configured": True,
+                "expected": len(articles),
+                "synced": len(articles),
+            }
     return result
