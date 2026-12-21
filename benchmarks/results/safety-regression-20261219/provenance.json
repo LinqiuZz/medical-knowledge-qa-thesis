@@ -1,5 +1,5 @@
 {
-  "commit": "c131379b4cb05a7ec71f200604ce3e1bcfe5a962",
+  "commit": "2dd8351f0ed581e0e5bbfa0dec2954f25f081657",
   "worktree_clean": true,
   "executor": "Antigravity",
   "python": "3.12.7",
@@ -10,7 +10,7 @@
     "langgraph": "1.2.10",
     "pytest": "9.2.0"
   },
-  "started_utc": "2026-12-20T06:39:34.448917+00:00",
+  "started_utc": "2026-12-21T02:35:07.202988+00:00",
   "command": "python -X utf8 -c \"from benchmarks.safety_regression import write_report; from pathlib import Path; write_report(Path('benchmarks/results/safety-regression-20261219'))\"",
   "model": null,
   "index": null,
