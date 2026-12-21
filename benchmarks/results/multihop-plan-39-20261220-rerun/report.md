@@ -150,6 +150,23 @@ E:/毕设/.venv/Scripts/python.exe -m benchmarks.multihop_plan_audit `
 - 首次产物校验：`E:/毕设/.venv/Scripts/python.exe -m benchmarks.verify_audit_artifact_checksums` exit 0（blob 196,685 / `43d046a9…`；CRLF 205,283 / `aa1f3b02…`），首次 `report.md` 的校验表未被破坏。
 - 首次 `audit.json` 未改：`git diff 2ab1c7c..HEAD -- benchmarks/results/multihop-plan-39-20261218/audit.json` 为空；最终 docs/data 提交后 `git status --porcelain` 为空、`git diff --check` 无输出。
 
+### 9.3 已有 Windows 工作树的升级注意（`324a465`）
+
+`324a465` 只为 `pip-freeze.txt` 新增 `.gitattributes` 的 `text eol=lf`。Git 从没有该规则的旧提交直接快进到新提交时，不会主动重写内容未变的已有文件；旧的 Windows 工作树即使 `git status` 干净，也可能仍保留旧的 CRLF 字节（1,653 字节 / 79 个 CRLF）。此时 `tests/test_multihop_plan_audit_rerun.py` 的 1,574 字节断言失败；全新克隆或全新检出是 LF，不受影响，当前复测工作树也是 1,574 字节 LF。
+
+只对受影响的已有 Windows 工作树做一次性刷新：先删除该工作树文件，再从 HEAD 重新检出（不要 `git rm`）。仅执行 `git restore` 或 `git checkout` 不会重写它，因为索引已认为内容匹配。
+
+```powershell
+Remove-Item benchmarks/results/multihop-plan-39-20261220-rerun/pip-freeze.txt
+git restore --source=HEAD --worktree -- benchmarks/results/multihop-plan-39-20261220-rerun/pip-freeze.txt
+git ls-files --eol -- benchmarks/results/multihop-plan-39-20261220-rerun/pip-freeze.txt
+# 期望：i/lf w/lf attr/text eol=lf
+python -m pytest -q tests/test_multihop_plan_audit_rerun.py
+# 7 passed
+```
+
+在隔离仓库复现：旧 Windows 检出直接快进仍为 1,653 字节 / 79 个 CRLF（1 failed）；删除后重新检出为 1,574 字节 / 0 个 CRLF（7 passed）。本次只补操作说明，不降低上述严格字节校验。
+
 ## 10. 限制
 
 - v1/v2 在教材种子快照的固定 RAG 臂下分别只有 4/36、8/36 answered，v3 链题 2/25 answered，其余为 insufficient；本审计验证的是「同一快照、同一配置下旧/新计划与检索签名是否变化」，**不是完整率提升评测**，也不能用于宣称新问法的泛化能力。

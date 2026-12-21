@@ -539,8 +539,8 @@
     },
     "report.md": {
       "path": "benchmarks/results/multihop-plan-39-20261220-rerun/report.md",
-      "bytes": 23780,
-      "sha256": "29f2392adb67ab2192b081b413d48e51470bb0892f8d220bb5ec8c7b1608bd25",
+      "bytes": 25213,
+      "sha256": "c4a4e75f69cc73d9fef0a121bf76b90a2d90d424892816f354a7ab342d75ce6d",
       "line_endings": "lf",
       "convention": "committed LF blob (normalized from worktree bytes)",
       "worktree_line_endings": "lf"

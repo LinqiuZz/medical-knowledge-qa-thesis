@@ -194,6 +194,8 @@ Moark 的自动选路在一次请求中给出首选路径和备用方案。仅�
 
 链式问题的关系跨度与显式步数（如“向上查两级上位表型”“QT间期起点所在波群”）在 `app/chain.py` 统一解析，规划结果包含锚点、关系顺序、方向、跳数与失败原因；需要回退旧规划时设置环境变量 `ECG_CHAIN_PLAN=legacy`。详见 [#39 首次审计报告](benchmarks/results/multihop-plan-39-20261218/report.md)与 [Round 4 修复后正式复测（2026-12-20，受测 `9bf5f20`）](benchmarks/results/multihop-plan-39-20261220-rerun/report.md)。首次历史证据缺失、部分解决；新增复测完整记录，不替代首次。
 
+**Windows 已有工作树升级**：`324a465` 为 `pip-freeze.txt` 新增的 `text eol=lf` 不会自动刷新已有工作树。若 `git ls-files --eol -- benchmarks/results/multihop-plan-39-20261220-rerun/pip-freeze.txt` 仍显示 `w/crlf`（即使 `git status` 干净），先删除该工作树文件，再执行 `git restore --source=HEAD --worktree -- benchmarks/results/multihop-plan-39-20261220-rerun/pip-freeze.txt` 重新检出；详见复测报告 §9.3。
+
 Round 3 验证见 [verification-defdcf2.md](benchmarks/results/multihop-plan-39-20261218/verification-defdcf2.md)（受测提交 `defdcf2`）；历史记录：[ae13d0a 复审 head 复验](benchmarks/results/multihop-plan-39-20261218/verification-ae13d0ab.md)（修复前基线）、[bb30035 实现提交复验](benchmarks/results/multihop-plan-39-20261218/verification-bb30035.md)。
 
 ## 可选的逐子问证据复核

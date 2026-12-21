@@ -96,7 +96,15 @@ def test_provenance_records_execution_and_environment(provenance):
     assert py["sqlite_version"] == "3.45.3"
     deps = provenance["dependencies"]
     assert deps["lock_file"] == "pip-freeze.txt"
-    assert deps["lock_file_bytes"] == FREEZE.stat().st_size == 1574
+    assert deps["lock_file_bytes"] == 1574
+    freeze_bytes = FREEZE.stat().st_size
+    assert freeze_bytes == 1574, (
+        "pip-freeze.txt must be the committed 1574-byte LF blob. An existing Windows "
+        "worktree fast-forwarded before its eol=lf rule may still hold old CRLF bytes "
+        "even when git status is clean; delete only that worktree file, then run "
+        "git restore --source=HEAD --worktree -- benchmarks/results/"
+        "multihop-plan-39-20261220-rerun/pip-freeze.txt. See rerun report §9.3."
+    )
     assert deps["lock_file_sha256"] == _sha(_lf(FREEZE.read_bytes()))
     freeze_lines = [line for line in FREEZE.read_text(encoding="utf-8").splitlines() if line.strip()]
     assert deps["package_count"] == len(freeze_lines) == 79
