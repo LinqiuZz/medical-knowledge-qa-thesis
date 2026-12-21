@@ -507,6 +507,97 @@ def test_noncanonical_or_orphan_pids_are_not_traceable(kb):
             source_contract.trace_citation(db, pid)
 
 
+def test_availability_aligns_sqlite_fts_vector_and_simulated_graph(kb, monkeypatch):
+    a = article("c13_avail", "av", passages=2)
+    rid = publish_via_contract(a)
+    pid2 = f"{rid}.2"
+
+    with store.database() as db:
+        info = publication.index_availability(db)
+        assert info["sqlite"]["state"] == "ready"
+        assert info["fts"]["state"] == "ready"
+        assert info["vector"]["status"] == "disabled"
+        assert info["neo4j"] == {
+            "state": "unavailable",
+            "configured": False,
+            "reason": "not_configured",
+        }
+
+        class SimulatedGraph:
+            driver = True
+
+            def __init__(self, revisions):
+                self.synced_revisions = set(revisions)
+
+        expected_revs = list(source_contract.published_articles(db))
+        active = set(expected_revs)
+        ready = publication.index_availability(db, SimulatedGraph(active))
+        assert ready["neo4j"]["state"] == "ready"
+        assert ready["neo4j"]["source"] == "synced_revisions"
+        assert ready["neo4j"]["synced"] == len(active)
+        assert ready["neo4j"]["missing"] == []
+
+        stale = publication.index_availability(db, SimulatedGraph(active - {rid}))
+        assert stale["neo4j"]["state"] == "stale"
+        assert stale["neo4j"]["missing"] == [rid]
+
+        class Unconfigured:
+            driver = None
+
+        assert publication.index_availability(db, Unconfigured())["neo4j"] == {
+            "state": "unavailable",
+            "configured": False,
+            "reason": "not_configured",
+            "expected": len(expected_revs),
+            "synced": 0,
+            "missing": expected_revs[:20],
+        }
+
+    with store.database(True) as db:
+        db.execute("DELETE FROM lex WHERE pid=?", (pid2,))
+    with store.database() as db:
+        partial = publication.index_availability(db)
+        assert partial["fts"]["state"] == "partial"
+        assert partial["fts"]["missing"] == [pid2]
+
+    monkeypatch.setenv("WEMM_API_KEY", "test")
+    monkeypatch.setenv("WEMM_DIMENSIONS", "2")
+    monkeypatch.setattr(embeddings, "embed_texts", lambda texts: [[1.0, 0.0] for _ in texts])
+    vector_index.build()
+    unseen = {
+        "missing.1": {
+            "title": "新标题",
+            "section": "新节",
+            "summary": "新摘要",
+            "terms": ["新词"],
+            "excerpt": "新原文",
+        }
+    }
+    assert vector_index.availability(unseen)["status"] == "stale"
+    vector_index.path().write_bytes(b"not a sqlite database")
+    vector_index._matrix.cache_clear()
+    assert vector_index.availability(unseen)["status"] == "unavailable"
+    with store.database() as db:
+        info = publication.index_availability(db)
+        assert info["vector"]["status"] == "unavailable"
+
+
+def test_withdrawn_and_noncanonical_citations_raise_version_conflict(kb):
+    a = article("c13_conflict", "cf")
+    rid = publish_via_contract(a)
+    pid = f"{rid}.1"
+    with store.database() as db:
+        with pytest.raises(source_contract.CitationVersionConflict):
+            source_contract.trace_citation(db, f"{rid}.01")
+    assert publication.withdraw(rid, "operator") is True
+    with store.database() as db:
+        for bad in (f"{rid}.01", pid):
+            with pytest.raises(source_contract.CitationVersionConflict):
+                source_contract.trace_citation(db, bad)
+        with pytest.raises(source_contract.CitationVersionConflict):
+            source_contract.trace_relation(db, pid, 0)
+
+
 def test_fts_with_some_expected_passages_and_foreign_rows_is_partial(kb):
     a = article("c13_fts_mixed", "ftsm", passages=2)
     rid = publish_via_contract(a)

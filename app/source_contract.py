@@ -96,6 +96,10 @@ class CitationUnavailable(LookupError):
     """The requested citation is not part of the active publication."""
 
 
+class CitationVersionConflict(CitationUnavailable):
+    """The citation exists only in a non-canonical or non-published revision."""
+
+
 def article_digest(article: Article) -> str:
     """Content address for the exact article (entities + passages + metadata)."""
     return hashlib.sha256(article.model_dump_json().encode("utf-8")).hexdigest()
@@ -514,12 +518,14 @@ def _locate(con: sqlite3.Connection, pid: str):
     # full-width digits would otherwise resolve to the same passage and create
     # a second scoring unit on the legacy "citation|pid" path.
     if pid != f"{rid}.{number}":
-        raise CitationUnavailable(pid)
+        raise CitationVersionConflict(pid)
     row = con.execute(
         "SELECT source,version,state,article FROM revision WHERE id=?", (rid,)
     ).fetchone()
-    if row is None or row["state"] != "published":
+    if row is None:
         raise CitationUnavailable(pid)
+    if row["state"] != "published":
+        raise CitationVersionConflict(pid)
     if (
         con.execute(
             "SELECT 1 FROM passage WHERE id=? AND revision=?", (pid, rid)

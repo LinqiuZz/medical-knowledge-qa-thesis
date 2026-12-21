@@ -244,27 +244,33 @@ def index_availability(con, graph=None) -> dict:
             "extra": extra[:20],
         },
         "vector": vector,
-        "neo4j": {"state": "not_checked"},
+        "neo4j": {
+            "state": "unavailable",
+            "configured": False,
+            "reason": "not_configured",
+        },
     }
     if graph is not None:
         expected_revs = list(articles)
+        active_revs = set(expected_revs)
         capability = revision_sync_status(graph)
-        if capability == "not_configured":
-            result["neo4j"] = {
-                "state": "unavailable",
-                "reason": "not_configured",
-                "expected": len(expected_revs),
-                "synced": 0,
-                "missing": expected_revs[:20],
-            }
-        elif capability == "supported":
+        driverless = not getattr(graph, "driver", None)
+        if capability == "supported":
             try:
-                synced = set(graph.synced_revisions(expected_revs))
+                source = getattr(graph, "synced_revisions")
+                if callable(source):
+                    synced = {str(rid) for rid in source(expected_revs)}
+                else:
+                    # Simulated/in-memory adapters may expose the synced revision
+                    # ids as a plain iterable attribute instead of a callable.
+                    synced = {str(rid) for rid in (source or ())}
             except Exception as exc:
                 if not isinstance(exc, GraphUnavailable):
                     raise
                 result["neo4j"] = {
                     "state": "unavailable",
+                    "configured": True,
+                    "source": "synced_revisions",
                     "reason": "graph_unavailable",
                     "detail": str(exc),
                     "expected": len(expected_revs),
@@ -272,23 +278,39 @@ def index_availability(con, graph=None) -> dict:
                     "missing": expected_revs[:20],
                 }
             else:
-                matched = set(expected_revs) & synced
-                missing_revs = sorted(set(expected_revs) - synced)
-                if not missing_revs:
+                matched = active_revs & synced
+                missing_revs = sorted(active_revs - synced)
+                extra_revs = sorted(synced - active_revs)
+                if not missing_revs and not extra_revs:
                     result["neo4j"] = {
                         "state": "ready",
+                        "configured": True,
+                        "source": "synced_revisions",
                         "expected": len(expected_revs),
                         "synced": len(matched),
                         "missing": [],
+                        "extra": [],
                     }
                 else:
                     result["neo4j"] = {
                         "state": "stale",
+                        "configured": True,
+                        "source": "synced_revisions",
                         "reason": "missing_revisions",
                         "expected": len(expected_revs),
                         "synced": len(matched),
                         "missing": missing_revs[:20],
+                        "extra": extra_revs[:20],
                     }
+        elif capability == "not_configured" or driverless:
+            result["neo4j"] = {
+                "state": "unavailable",
+                "configured": False,
+                "reason": "not_configured",
+                "expected": len(expected_revs),
+                "synced": 0,
+                "missing": expected_revs[:20],
+            }
         else:
             try:
                 graph.retrieve([], expected_revs, 1)
@@ -297,6 +319,7 @@ def index_availability(con, graph=None) -> dict:
                     raise
                 result["neo4j"] = {
                     "state": "unavailable",
+                    "configured": True,
                     "reason": "graph_unavailable",
                     "expected": len(expected_revs),
                     "synced": 0,
@@ -305,6 +328,7 @@ def index_availability(con, graph=None) -> dict:
             else:
                 result["neo4j"] = {
                     "state": "ready",
+                    "configured": True,
                     "expected": len(expected_revs),
                     "synced": len(expected_revs),
                     "missing": [],

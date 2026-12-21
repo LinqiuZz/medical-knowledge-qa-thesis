@@ -158,6 +158,34 @@ def knowledge_availability(request: Request, actor: str = Depends(auth.admin)):
         return publication.index_availability(db, request.app.state.graph)
 
 
+@router.get("/api/admin/provenance/citations/{pid}", tags=["维护"])
+def provenance_citation(pid: str, actor: str = Depends(auth.admin)):
+    """Trace an active answer citation back to its original source location."""
+    with store.database() as db:
+        try:
+            return source_contract.trace_citation(db, pid)
+        except source_contract.CitationVersionConflict as exc:
+            raise HTTPException(409, "引用所属版本未发布、已下架或编号非规范") from exc
+        except source_contract.CitationUnavailable as exc:
+            raise HTTPException(404, "引用不存在或已下架") from exc
+
+
+@router.get("/api/admin/provenance/relations/{pid}", tags=["维护"])
+def provenance_relation(
+    pid: str,
+    actor: str = Depends(auth.admin),
+    index: int = Query(0, ge=0, le=1000),
+):
+    """Trace one relation to its same-version, directly supporting passage."""
+    with store.database() as db:
+        try:
+            return source_contract.trace_relation(db, pid, index)
+        except source_contract.CitationVersionConflict as exc:
+            raise HTTPException(409, "引用所属版本未发布、已下架或编号非规范") from exc
+        except source_contract.CitationUnavailable as exc:
+            raise HTTPException(404, "引用或关系不存在或已下架") from exc
+
+
 
 @router.post("/api/revisions", status_code=201, tags=["维护"])
 def draft(body: Draft, actor: str = Depends(auth.admin)):
