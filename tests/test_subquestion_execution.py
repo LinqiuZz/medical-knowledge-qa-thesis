@@ -781,7 +781,10 @@ def test_safety_short_circuit_three_switches_no_reads_or_model_calls(
         assert shadow["claims"] == [] and shadow["citations"] == []
         assert shadow["trace"]["subquestion_review"]["status"] == "skipped"
         assert shadow["trace"]["subquestion_review"]["reason"] == "safety_screen"
-        assert shadow["trace"]["model_budget"]["counts"]["attempts"] == 0
+        assert (
+            shadow["trace"].get("model_budget", {}).get("counts", {}).get("attempts", 0)
+            == 0
+        )
         assert reads == []
         assert elapsed < 10
         stream_elapsed_start = time.monotonic()
@@ -789,7 +792,13 @@ def test_safety_short_circuit_three_switches_no_reads_or_model_calls(
         stream_elapsed = time.monotonic() - stream_elapsed_start
         assert shadow_stream["status"] == "urgent"
         assert shadow_stream["trace"]["subquestion_review"]["status"] == "skipped"
-        assert shadow_stream["trace"]["model_budget"]["counts"]["attempts"] == 0
+        assert (
+            shadow_stream["trace"]
+            .get("model_budget", {})
+            .get("counts", {})
+            .get("attempts", 0)
+            == 0
+        )
         assert reads == []
         assert stream_elapsed < 10
     providers = gateway.transport.report()["providers"]
@@ -802,3 +811,229 @@ def test_stage_units_reuses_compound_dependency_detection(full_store):
     assert subquestion_execution.stage_units(
         ["P波是什么？", "它代表什么？", "Holter 是什么检查？"], catalogue
     ) == [[0], [1], [2]]
+
+
+def _compare_worker_factory(client, calls, lock):
+    def worker(payload, active_ledger):
+        index, text = payload
+        current = Question(question=text)
+        with subquestion_execution.unit_scope(
+            current, index, ledger=active_ledger
+        ) as bound:
+            binding = active_ledger._binding.get() or {}
+            payload_body = {
+                "model": "compare-model",
+                "messages": [{"role": "user", "content": "same payload"}],
+            }
+            result = gateway.post(
+                "qwen", URL, client=client, json=payload_body
+            )
+            with lock:
+                calls.append((bound is active_ledger, dict(binding), result))
+            return index
+
+    return worker
+
+
+def test_parallel_compare_mode_same_payload_keys_isolated(monkeypatch):
+    monkeypatch.setattr(gateway, "transport", gateway.Gateway(8))
+    calls = []
+    lock = threading.Lock()
+
+    def handler(request):
+        with lock:
+            calls.append(request)
+        return httpx.Response(200, json={"answer": "ok"})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    ledger = Ledger(question="compare-q", user="user-1")
+    seen = []
+    tasks = {0: (0, "q0"), 1: (1, "q1")}
+    worker = _compare_worker_factory(client, seen, lock)
+    try:
+        with ledger_scope(ledger), ledger.bind(compare_mode="rag"):
+            rag = subquestion_execution.run_parallel(
+                tasks, worker, ledger=ledger
+            )
+            assert ledger._binding.get() == {"compare_mode": "rag"}
+        with ledger_scope(ledger), ledger.bind(compare_mode="sag"):
+            sag = subquestion_execution.run_parallel(
+                tasks, worker, ledger=ledger
+            )
+            assert ledger._binding.get() == {"compare_mode": "sag"}
+        assert ledger._binding.get() is None
+        assert model_budget.current() is None
+    finally:
+        client.close()
+
+    assert rag == {0: 0, 1: 1}
+    assert sag == {0: 0, 1: 1}
+    assert len(calls) == 4
+    assert len(seen) == 4
+    assert all(bound for bound, _, _ in seen)
+    modes = [binding.get("compare_mode") for _, binding, _ in seen]
+    assert sorted(modes) == ["rag", "rag", "sag", "sag"]
+    assert all(binding.get("subquestion") for _, binding, _ in seen)
+    assert all(
+        binding["subquestion"]["index"] in {0, 1}
+        for _, binding, _ in seen
+    )
+    snapshot = ledger.snapshot()
+    assert snapshot["counts"] == {
+        "logical": 4,
+        "attempts": 4,
+        "success": 4,
+        "failure": 0,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snapshot["reserved_attempts"] == 0
+    assert reconcile(snapshot) == snapshot["counts"]
+
+
+def test_parallel_same_compare_mode_same_payload_deduplicates(monkeypatch):
+    monkeypatch.setattr(gateway, "transport", gateway.Gateway(8))
+    calls = []
+    lock = threading.Lock()
+
+    def handler(request):
+        with lock:
+            calls.append(request)
+        return httpx.Response(200, json={"answer": "ok"})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    ledger = Ledger(question="compare-q", user="user-1")
+    seen = []
+    worker = _compare_worker_factory(client, seen, lock)
+    tasks = {0: (0, "q0"), 1: (0, "q0")}
+    try:
+        with ledger_scope(ledger), ledger.bind(compare_mode="rag"):
+            result = subquestion_execution.run_parallel(
+                tasks, worker, ledger=ledger
+            )
+            assert ledger._binding.get() == {"compare_mode": "rag"}
+    finally:
+        client.close()
+
+    assert result == {0: 0, 1: 0}
+    assert len(calls) == 1
+    assert len(seen) == 2
+    assert all(binding.get("compare_mode") == "rag" for _, binding, _ in seen)
+    snapshot = ledger.snapshot()
+    assert snapshot["counts"] == {
+        "logical": 2,
+        "attempts": 1,
+        "success": 1,
+        "failure": 0,
+        "retry": 0,
+        "reused": 1,
+    }
+    assert snapshot["reserved_attempts"] == 0
+    assert reconcile(snapshot) == snapshot["counts"]
+
+
+def test_parallel_worker_exception_restores_parent_compare_mode_binding(monkeypatch):
+    monkeypatch.setattr(gateway, "transport", gateway.Gateway(4))
+    ledger = Ledger(question="compare-q", user="user-1")
+    child_bindings = []
+    lock = threading.Lock()
+
+    def worker(payload, active_ledger):
+        index, fail = payload
+        current = Question(question=f"q{index}")
+        with subquestion_execution.unit_scope(
+            current, index, ledger=active_ledger
+        ):
+            with lock:
+                child_bindings.append(dict(active_ledger._binding.get() or {}))
+            if fail:
+                raise RuntimeError("synthetic worker failure")
+            return index
+
+    tasks = {0: (0, False), 1: (1, True)}
+    try:
+        with ledger_scope(ledger), ledger.bind(compare_mode="sag"):
+            with pytest.raises(RuntimeError, match="synthetic worker failure"):
+                subquestion_execution.run_parallel(
+                    tasks, worker, ledger=ledger
+                )
+            # The worker's bind token must not leak into the parent context.
+            assert ledger._binding.get() == {"compare_mode": "sag"}
+            assert model_budget.current() is ledger
+        assert ledger._binding.get() is None
+        assert model_budget.current() is None
+    finally:
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            if not any(
+                thread.name.startswith("heartqa-subq")
+                for thread in threading.enumerate()
+            ):
+                break
+            time.sleep(0.01)
+        assert not any(
+            thread.name.startswith("heartqa-subq")
+            for thread in threading.enumerate()
+        )
+    assert child_bindings
+    assert all(
+        binding.get("compare_mode") == "sag"
+        and binding.get("subquestion", {}).get("index") in {0, 1}
+        for binding in child_bindings
+    )
+
+
+def test_parallel_compare_mode_request_ledger_reconciles(monkeypatch):
+    monkeypatch.setattr(gateway, "transport", gateway.Gateway(8))
+    calls = []
+    lock = threading.Lock()
+
+    def handler(request):
+        with lock:
+            calls.append(request)
+        return httpx.Response(200, json={"answer": "ok"})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    ledger = Ledger(max_attempts=4, question="compare-q", user="user-1")
+    seen = []
+    worker = _compare_worker_factory(client, seen, lock)
+    try:
+        with ledger_scope(ledger), ledger.bind(compare_mode="rag"):
+            rag = subquestion_execution.run_parallel(
+                {
+                    0: (0, "q0"),
+                    1: (1, "q1"),
+                    2: (1, "q1"),  # same-mode duplicate: cache reuse only
+                },
+                worker,
+                ledger=ledger,
+            )
+        with ledger_scope(ledger), ledger.bind(compare_mode="sag"):
+            sag = subquestion_execution.run_parallel(
+                {0: (0, "q0"), 1: (1, "q1")},
+                worker,
+                ledger=ledger,
+            )
+        assert ledger._binding.get() is None
+    finally:
+        client.close()
+
+    assert rag == {0: 0, 1: 1, 2: 1}
+    assert sag == {0: 0, 1: 1}
+    assert len(calls) == 4
+    snapshot = ledger.snapshot()
+    assert snapshot["counts"] == {
+        "logical": 5,
+        "attempts": 4,
+        "success": 4,
+        "failure": 0,
+        "retry": 0,
+        "reused": 1,
+    }
+    assert snapshot["remaining_attempts"] == 0
+    assert snapshot["reserved_attempts"] == 0
+    assert snapshot["halted_by"] is None
+    assert reconcile(snapshot) == snapshot["counts"]
+    providers = gateway.transport.report()["providers"]
+    assert providers["qwen"]["attempts"] == 4
+    assert not any(row.get("active", 0) for row in providers.values())
