@@ -3,7 +3,7 @@
 日期：2026-12-21  
 分支：`backend1/42-delivery`  
 基线：`ab22a1b4cb43377fb83f8b5ddd25a3599b6ba3d3`（本地 main 快照；上游 main `6bd2798f09393f0ab9379b277ae5c68731e1a9e6`）  
-本证据提交：`3fb17452db8410bff35e18b575ed8baa64de58af`（基线 `ab22a1b` 的直接子提交；其后仅回填本 SHA 的元数据提交，最终分支 HEAD 见交付回执）  
+工程验收证据提交：`3fb17452db8410bff35e18b575ed8baa64de58af`（基线 `ab22a1b` 的直接子提交）；其后为 SHA 回填提交 `9a3886728403a16a080d5b5c76c5d54ab1b06908` 与 #21 预验收回执追加提交（最终分支 HEAD 见交付回执）
 PR #62：**保持未复验**（无完整校验快照，按规则不下载，不重写 PR #62）  
 范围：只新增 `docs/evidence/issue-42/` 下的报告、回执、清单与可重跑脚本；未改 `app/*.py`、`frontend/`、`data/`、`benchmarks/results` 历史报告、论文 docx/pdf，未删除旧稿，未访问 GitHub/远端。
 
@@ -227,4 +227,34 @@ $backup = & .\.venv\Scripts\python.exe -m app.backup
 
 - 基线：`ab22a1b4cb43377fb83f8b5ddd25a3599b6ba3d3`
 - 工程验收证据提交：`3fb17452db8410bff35e18b575ed8baa64de58af`（新增本目录 4 个文件，不改业务代码/历史报告/旧稿）
-- 元数据回填提交：紧随其后的 HEAD 提交，仅把上述证据提交 SHA 回填进 `REPORT.md` 与 `receipt.json` 占位字段；最终分支 HEAD `git rev-parse HEAD` 由交付回执给出。
+- 元数据回填提交：`9a3886728403a16a080d5b5c76c5d54ab1b06908`，仅把上述证据提交 SHA 回填进 `REPORT.md` 与 `receipt.json` 占位字段
+- #21 回执追加提交：本次在 `REPORT.md` 与 `receipt.json` 追加 #21 双入口预验收回执，不改业务代码；最终分支 HEAD `git rev-parse HEAD` 由交付回执给出。
+
+## 9. #21 双入口配对预验收回执（后端2 本地离线候选，仅文档收录）
+
+本节仅收录后端2 handoff 提供的 **#21 双入口配对预验收** 只读回执供 #42 交付索引引用；未重跑其测试套件、未改动其工作树，也未修改任何业务代码。该回执是**本地离线候选预验收，不是完整验收**；#42 最终验收以 后端2 该固定版本回执为准，**本报告不自行宣称 #21 通过**。
+
+### 9.1 来源与固定候选
+
+- 来源：后端2 handoff（只读参考；本次未重跑其套件）；原 PR #48–#51/#59 源码缺失，未复验。
+- 固定候选：#25 集成 `cand25`；复验提交 `e648d13fb207df9f6fd5e60373eae3ed326c5862`（tree `566b1456eb355d20b49316e24f65852f9a26edef`，`lane-g` 重放 `21643505e6a14a8ca645e40f0a50d1c5c7c5e50c` 同 tree）。
+- 最终 HEAD：`4a47a267bd17af0eafd50157e12fcfec32786412`（tree `f9fef2408b84e2e292a4eb8f58a38676c7314630`；与 `e648d13` 代码 tree 相同，仅集成报告 doc 差异）。
+- 代码固定点：`eb3083716967af7608fd57146b3784f2034b3056`（tree `6742d79576e54ed6071dba28b3c0950b8ed97583`）。
+- 只读路径：`C:\Users\Administrator\orca\workspaces\b2-base\lane-h-25`（分支 `cand25`）；`lane-g-21`（分支 `cand25-e648d13-acceptance`，报告 `benchmarks/results/r21-final-e648d13/report.md`）；本次核对使用本地副本 `%TEMP%\opencode\acceptance_21_report.md` 与 `acceptance_25_report.md`。
+
+### 9.2 回执中的测试结果（未由本 worker 重跑）
+
+| 项目 | 回执结果 |
+|---|---|
+| 三条既有回归 + `test_screen_routes` + `test_admission_deadline` | **23 passed** |
+| scope-split | **4 passed** |
+| 三入口（普通 / 完整 SSE / expanded compare）× 5 题 × 开关两态矩阵 | **118 passed**；附件/回指/规划/影子/检索/生成/外调计数均为 0；正常 P 波题计数 1/1/3；验权拒绝 6 场景零后续调用 |
+| #27 测试 | **16 passed** |
+| 全量 | **1289 passed / 25 skipped / 0 failed** |
+
+### 9.3 未纳入 / 未验证（不计通过）
+
+- 原 PR #48–#51、#59、#31 源码缺失，未复验；#55 未纳入未验证。
+- #54/#72 的 200 题与独立术语未验证。
+- 前端、真实模型/provider、真实 Neo4j、真实 Langfuse、CI 与 GitHub 侧上游 SHA 核对均未执行。
+- 该回执为本地离线预验收，不能替代 #21 完整验收或 #42 最终验收。

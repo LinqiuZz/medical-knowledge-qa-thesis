@@ -338,6 +338,40 @@
       "issue_38_data_inventory": "本快照内未见独立 #38 数据清单文件；已用 data/、artifacts evaluation.json、delivery-manifest.json 与冻结摘要自行核对"
     }
   },
+  "issue_21_prereceipt": {
+    "status": "已收录后端2 本地离线候选预验收回执；非完整验收；只读参考，未由本 worker 重跑其套件；#42 最终验收以 后端2 该固定版本回执为准，本报告不自行宣称 #21 通过",
+    "source": "后端2 handoff；原 PR #48–#51/#59 源码缺失未复验",
+    "fixed_candidate": {
+      "integration": "#25 集成 cand25",
+      "reverify_commit": "e648d13fb207df9f6fd5e60373eae3ed326c5862",
+      "reverify_tree": "566b1456eb355d20b49316e24f65852f9a26edef",
+      "lane_g_replay_commit": "21643505e6a14a8ca645e40f0a50d1c5c7c5e50c",
+      "lane_g_replay_tree": "566b1456eb355d20b49316e24f65852f9a26edef",
+      "final_head": "4a47a267bd17af0eafd50157e12fcfec32786412",
+      "final_head_tree": "f9fef2408b84e2e292a4eb8f58a38676c7314630",
+      "final_head_note": "与 e648d13 代码 tree 相同，仅集成报告 doc 差异",
+      "code_fixed_point": "eb3083716967af7608fd57146b3784f2034b3056",
+      "code_fixed_point_tree": "6742d79576e54ed6071dba28b3c0950b8ed97583"
+    },
+    "read_only_paths": {
+      "lane_h_25": "C:\\Users\\Administrator\\orca\\workspaces\\b2-base\\lane-h-25（分支 cand25）",
+      "lane_g_21": "C:\\Users\\Administrator\\orca\\workspaces\\b2-base\\lane-g-21（分支 cand25-e648d13-acceptance，报告 benchmarks/results/r21-final-e648d13/report.md）",
+      "local_copies": ["acceptance_21_report.md", "acceptance_25_report.md"]
+    },
+    "results": {
+      "regressions_and_screen_deadline": "23 passed（三条既有回归 + test_screen_routes + test_admission_deadline）",
+      "scope_split": "4 passed",
+      "three_entry_matrix": "118 passed（普通/SSE/expanded compare × 5 题 × 开关两态；附件/回指/规划/影子/检索/生成/外调计数为 0；正常 P 波题 1/1/3；验权拒绝 6 场景零后续调用）",
+      "issue_27_tests": "16 passed",
+      "full": "1289 passed / 25 skipped / 0 failed"
+    },
+    "not_included_or_unverified": [
+      "原 PR #48–#51/#59/#31 源码缺失未复验",
+      "#55 未纳入未验证",
+      "#54/#72 的 200 题与独立术语未验证",
+      "前端、真实模型/Neo4j/Langfuse/CI、GitHub 侧上游 SHA 核对未执行"
+    ]
+  },
   "unverified": [
     "真实 Neo4j 集成测试与 SAG/对照链路（21 项 pytest + 2 项浏览器 + acceptance --sag + 手动 SAG 对照）",
     "PowerShell 7 下的启动、config.example.ps1 读取与 Neo4j 启动说明（本机无 pwsh）",
@@ -348,7 +382,7 @@
     "LoRA 基座权重与 LoRA 推理（基座未分发）",
     "PR 快照 #55/#56/#57/#60/#62（无完整校验快照，不下载、不重写、不计通过；PR #62 保持未复验）",
     "管理页与用户评测页（#35/#41）及 #40 的独立验收",
-    "#21 双入口验收（以后端2 固定版本回执为准，本报告不宣称通过）",
+    "#21 双入口验收（已收录后端2 本地离线候选预验收回执，见 issue_21_prereceipt；非完整验收，以后端2 固定版本回执为准，本报告不宣称通过）",
     "论文图表引用页码、Word/PDF 渲染一致性与全部历史报告/Benchmark 数字的独立复核（仅复算表6-5与若干摘要哈希）",
     "浏览器资源在完全物理断网机器上的实测（本次以清空密钥 + 不可达代理模拟断网）",
     "deploy/langfuse、training/train_*.py 与后端运行未执行的可选实验"
