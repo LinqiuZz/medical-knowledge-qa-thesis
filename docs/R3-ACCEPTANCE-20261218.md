@@ -284,6 +284,14 @@ Closes #21
 候选响应同时检查各分路的子问业务契约。常规可答场景核对未配置 Neo4j 时两个入口均返回
 HTTP 503。此离线验收的图谱边界是服务不可用路径，真实 Neo4j 回答需在图谱环境另验。
 JSON 回执的 `paired.compare` 记录每个场景、入口和阶段的 HTTP 状态及正式响应摘要。
-当前 a73f7ad 回执（以及上一轮 1702b48 回执）记录：`single-answer` 与 `comparison-qualification-skipped` 的默认/展开在三个阶段均为
+历史 a73f7ad 回执（以及上一轮 1702b48 回执）记录：`single-answer` 与 `comparison-qualification-skipped` 的默认/展开在三个阶段均为
 HTTP 503（未配置 Neo4j）；`safety-urgent` 与 `safety-clinical` 的默认/展开在三个阶段均为 HTTP 200。
 真实 Neo4j 下 compare 默认与 expanded 的正常回答 200 路径仍为环境阻塞，未验证；503 与 mock 不计作真实图谱验收。
+
+## 2026-12-22 主线集成复验
+
+[最新配对验收与复跑命令](../benchmarks/results/r3-acceptance-20261222-f402e1b/README.md)使用
+`81c8de4140ba60a8a4d08fbad5d51cff195d544d` 作为显式基线，受测代码为
+`f402e1b10acc52079a31e53c22e4761a16a215ef`。复跑本轮结果时请指定 `--baseline`，
+省略时脚本仍使用旧基线。公开离线检查 368/368 通过，加入受控历史回放后共 404/404 通过。
+真实 Neo4j 的常规回答路径仍需另验。
