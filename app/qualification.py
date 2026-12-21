@@ -64,11 +64,19 @@ a contradiction.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping, Sequence
 
-from .properties import _NEGATIVE, _normalize
+from .numeric import (
+    normalize_numeric_text as _normalize_numeric_text,
+    numeric_phrase_present as _numeric_phrase_present,
+    numeric_spans as _numeric_spans,
+    numeric_tokens as _numeric_tokens,
+    numeric_value as _numeric_value,
+)
+from .properties import _EQUIVALENTS, _FILLERS, _NEGATIVE
 from .terms import norm
 
 __all__ = [
@@ -159,10 +167,83 @@ def may_override_with_semantic_review(reason: str) -> bool:
     return reason in REVIEWABLE_REASONS
 
 
+_INTER_DIGIT_COMMA = re.compile(r"(?<=\d)\s*[,，]\s*(?=\d)")
+_INTER_NUMERIC_SPACE = re.compile(r"(?<=[\d.+\-])\s+(?=[\d.+\-])")
+_SPACE_BEFORE_SIGNED_NUMBER = re.compile(r"\s+(?=[+-]\d)")
+_NUMERIC_EDGE_CHAR = frozenset("0123456789.+-")
+
+
+def _protect_numeric_boundaries(raw: str) -> str:
+    """Keep non-thousands commas and spaces between numeric chars from merging."""
+    normalized = _normalize_numeric_text(raw)
+    spans = _numeric_spans(normalized)
+
+    def _replace_comma(match: re.Match[str]) -> str:
+        pos = match.start()
+        if any(start <= pos < end for start, end in spans):
+            return match.group(0)
+        return ";"
+
+    protected = _INTER_DIGIT_COMMA.sub(_replace_comma, normalized)
+    return _INTER_NUMERIC_SPACE.sub(";", protected)
+
+
+def _norm_preserving_other_numbers(text: str) -> str:
+    """Run ``norm()`` without letting NFKC expand superscripts/fractions into ASCII digits."""
+    if not any(unicodedata.category(ch) == "No" for ch in text):
+        return norm(text)
+    parts: list[str] = []
+    buf: list[str] = []
+    for ch in text:
+        if unicodedata.category(ch) == "No":
+            if buf:
+                parts.append(norm("".join(buf)))
+                buf.clear()
+            parts.append(ch)
+        else:
+            buf.append(ch)
+    if buf:
+        parts.append(norm("".join(buf)))
+    return "".join(parts)
+
+
+def _normalize_preserving_numeric_boundaries(text: str) -> str:
+    """Apply lexical normalization without gluing numbers separated by fillers."""
+    for before, after in _EQUIVALENTS:
+        text = text.replace(before, after)
+    spans = _numeric_spans(text)
+
+    def _replace_filler(match: re.Match[str]) -> str:
+        start, end = match.start(), match.end()
+        if match.group(0) == "," and any(s < start < e for s, e in spans):
+            return ""
+        prev_ch = text[start - 1] if start > 0 else ""
+        next_ch = text[end] if end < len(text) else ""
+        if prev_ch in _NUMERIC_EDGE_CHAR and next_ch in _NUMERIC_EDGE_CHAR:
+            return ";"
+        return ""
+
+    return _FILLERS.sub(_replace_filler, text)
+
+
 def _text(value: object) -> str:
     """Same lexical normalization as the existing property checks."""
+    protected = _protect_numeric_boundaries(str(value))
+    return _normalize_preserving_numeric_boundaries(
+        " ".join(
+            _norm_preserving_other_numbers(part)
+            for part in _SPACE_BEFORE_SIGNED_NUMBER.split(protected)
+        )
+    )
 
-    return _normalize(norm(str(value)))
+
+def _value_present(value: str, text: str) -> bool:
+    """Whether a constraint value occurs as a whole numeric token, unit phrase, or text."""
+
+    numeric = _numeric_value(value)
+    if numeric is None:
+        return _numeric_phrase_present(value, text)
+    return numeric in _numeric_tokens(text)
 
 
 @dataclass(frozen=True, slots=True)
@@ -305,7 +386,11 @@ class QualificationResult:
 _SENTENCE_STOP = re.compile(r"[。；;！!？?\n]+")
 _CLAUSE_STOP = re.compile(r"[，,；;：:]")
 _ENUMERATION_STOP = re.compile(r"、|以及|还有|和|及|与|或")
-_NEGATION_WINDOW = 8
+_NEGATION_SCOPE_STOP = re.compile(
+    r"但是|但|可是|然而|却|而且|并且|同时|另外|此外|反而|而是|(?<![合兼一])并(?!非)|而|且"
+    # Match the normalized capability cues, excluding negation of the cue itself.
+    r"|(?<![不未])(?<!并非)(?<!无法)(?<!无需)(?<!禁止)(?:即能|仍能|才能)"
+)
 
 
 def _trimmed(text: str, start: int, end: int) -> tuple[str, int, int] | None:
@@ -331,8 +416,25 @@ def _iter_sentences(text: str) -> Iterable[tuple[str, int, int]]:
 
 
 def _iter_clauses(sentence: str, base: int) -> Iterable[tuple[str, int, int]]:
+    # Preserve valid ASCII thousands separators inside numeric tokens (e.g.
+    # 1,000 or 1,234,567.5) and numeric ratios (e.g. 3:2) while still splitting
+    # on ordinary clause commas and colons.
+    normalized = _normalize_numeric_text(sentence)
+    protected = _numeric_spans(normalized)
     start = 0
     for match in _CLAUSE_STOP.finditer(sentence):
+        if match.group() == "," and any(
+            span_start < match.start() < span_end for span_start, span_end in protected
+        ):
+            continue
+        if (
+            match.group() in {":", "："}
+            and match.start() > 0
+            and match.end() < len(normalized)
+            and normalized[match.start() - 1].isdigit()
+            and normalized[match.end()].isdigit()
+        ):
+            continue
         piece = _trimmed(sentence, start, match.start())
         if piece is not None:
             yield piece[0], base + piece[1], base + piece[2]
@@ -405,9 +507,9 @@ def _passive_orientation(
             if index < 0:
                 break
             start = index + 1
-            if value in left[:index] and any(entry[0] > index for entry in before_hits):
+            if _value_present(value, left[:index]) and any(entry[0] > index for entry in before_hits):
                 forward = True
-            if value in left[index + 1 :] and any(entry[1] <= index for entry in before_hits):
+            if _value_present(value, left[index + 1 :]) and any(entry[1] <= index for entry in before_hits):
                 return "reverse"
     return "forward" if forward else None
 
@@ -542,14 +644,40 @@ def _relation_direction_reason(
     return None
 
 
-def _count_enumerated(after: str) -> int:
+def _enumerated_items(after: str) -> tuple[str, ...]:
     body = after.strip()
     body = body.removeprefix("是").removeprefix("为").removeprefix("有")
     body = body.strip(" ，,。；;：:")
     if not body:
-        return 0
-    pieces = [piece.strip() for piece in _ENUMERATION_STOP.split(body)]
-    return sum(1 for piece in pieces if piece)
+        return ()
+    return tuple(piece.strip() for piece in _ENUMERATION_STOP.split(body) if piece.strip())
+
+
+def _count_enumerated(after: str) -> int:
+    return len(_enumerated_items(after))
+
+
+def _clause_predicate_objects(
+    clause: str,
+    constraint: Constraint,
+    *,
+    aliases: Sequence[str],
+) -> set[str]:
+    """Return enumerated object strings bound after predicate for target in one clause."""
+
+    predicate = _text(constraint.predicate)
+    if not predicate:
+        return set()
+    hits = _mentions(clause, aliases)
+    if not hits:
+        return set()
+    objects: set[str] = set()
+    for position in _find_all(clause, predicate):
+        if not any(hit[1] <= position for hit in hits):
+            continue
+        after = clause[position + len(predicate) :]
+        objects.update(_enumerated_items(after))
+    return objects
 
 
 def _clause_reasons(
@@ -643,7 +771,7 @@ def _clause_reasons(
         after_hits = [hit for hit in hit_target_alias if hit[0] >= position + len(predicate)]
 
         if not before_hits:
-            if after_hits and value and value in left:
+            if after_hits and value and _value_present(value, left):
                 hard.add("direction_conflict")
             elif after_hits:
                 hard.add("subject_conflict")
@@ -677,20 +805,24 @@ def _clause_reasons(
             if not qualifier or qualifier not in clause:
                 local.add("qualifier_conflict")
 
-        # Only the predicate's local window decides polarity; an entity
-        # alias containing 不 (心律不齐, 不良反应) is not a logical negation.
-        window_start = max(0, position - _NEGATION_WINDOW)
+        # Polarity belongs to the predicate's own clause segment: stop after
+        # contrast/coordination words so a negated earlier predicate does not
+        # leak, but do not truncate a long direct negation with a fixed window.
+        # Entity aliases are already masked (心律不齐, 不良反应).
+        scope_start = 0
+        for boundary in _NEGATION_SCOPE_STOP.finditer(masked_clause, 0, position):
+            scope_start = boundary.end()
         negated = bool(
-            _NEGATIVE.search(masked_clause[window_start : position + len(predicate)])
+            _NEGATIVE.search(masked_clause[scope_start : position + len(predicate)])
         )
         if negated != bool(constraint.negated):
             local.add("negation_conflict")
 
         if value and passive != "forward":
-            if value not in after:
-                if value in left:
+            if not _value_present(value, after):
+                if _value_present(value, left):
                     local.add("direction_conflict")
-                elif value.isascii() and value.isdigit() and re.search(r"\d", after):
+                elif _numeric_value(value) is not None and _numeric_tokens(after):
                     local.add("value_conflict")
                 else:
                     # Missing is not a contradiction by itself: it remains the
@@ -699,7 +831,11 @@ def _clause_reasons(
         elif not value and not after.strip(" ，,。；;：:是我方它这那"):
             local.add("semantic_uncertain")
 
-        if constraint.quantity is not None and not local:
+        # A missing value is only semantic_uncertain, but an explicit count
+        # contradiction is still HARD.  Gating the count check on an empty
+        # `local` set let that soft failure hide the hard quantity conflict
+        # and kept the candidate reviewable.
+        if constraint.quantity is not None:
             if _count_enumerated(after) != constraint.quantity:
                 local.add("quantity_conflict")
 
@@ -742,7 +878,7 @@ def _crosses_boundary(
                 return False
             if predicate and predicate not in text:
                 return False
-            if value and value not in text:
+            if value and not _value_present(value, text):
                 return False
             return True
 
@@ -753,7 +889,7 @@ def _crosses_boundary(
         if (
             any(any(alias in text for alias in aliases) for text in sentence_texts)
             and (not predicate or any(predicate in text for text in sentence_texts))
-            and (not value or any(value in text for text in sentence_texts))
+            and (not value or any(_value_present(value, text) for text in sentence_texts))
         ):
             return True
     return False
@@ -881,7 +1017,7 @@ def _evaluate_candidate(
         return reject("semantic_uncertain", "candidate has no summary text")
 
     constraints = subquestion.constraints or (Constraint(),)
-    gathered: set[str] = set()
+    structured_hard: set[str] = set()
     for constraint in constraints:
         value_ids, ambiguous_value = _resolve_value_owner_ids(
             constraint.value, snapshot, owners
@@ -893,38 +1029,40 @@ def _evaluate_candidate(
             value_ids,
         )
         if direction_reason:
-            gathered.add(direction_reason)
+            structured_hard.add(direction_reason)
         elif ambiguous_value:
-            gathered.add("ambiguous_relation")
+            structured_hard.add("ambiguous_relation")
         if constraint.unique and constraint.predicate:
             objects = _snapshot_relation_objects(
                 snapshot, candidate, subquestion.target, _text(constraint.predicate)
             )
             if len(objects) > 1:
-                gathered.add("ambiguous_relation")
+                structured_hard.add("ambiguous_relation")
+
+    clause_reasons: set[str] = set()
+    supporting_span: EvidenceSpan | None = None
+    clause_records: list[tuple[str, list[set[str]]]] = []
+    supported_objects: dict[int, set[str]] = {}
 
     sentences = list(_iter_sentences(summary))
     for sentence_index, (sentence, sentence_start, sentence_end) in enumerate(sentences):
         for clause, _, _ in _iter_clauses(sentence, 0):
             normalized_clause = _text(clause)
-            outcomes = []
-            for constraint in constraints:
-                outcomes.append(
-                    _clause_reasons(
-                        normalized_clause,
-                        constraint,
-                        target=subquestion.target,
-                        aliases=aliases,
-                        ambiguous_aliases=ambiguous,
-                        owners=owners,
-                    )
+            outcomes = [
+                _clause_reasons(
+                    normalized_clause,
+                    constraint,
+                    target=subquestion.target,
+                    aliases=aliases,
+                    ambiguous_aliases=ambiguous,
+                    owners=owners,
                 )
+                for constraint in constraints
+            ]
+            clause_records.append((normalized_clause, outcomes))
             if all(not reasons for reasons in outcomes):
-                # Soft failures from other clauses never block a fully bound
-                # clause. Only a structured HARD contradiction survives here.
-                hard = {reason for reason in gathered if reason in HARD_REASONS}
-                if not hard:
-                    span = EvidenceSpan(
+                if supporting_span is None:
+                    supporting_span = EvidenceSpan(
                         candidate_id=candidate_id,
                         revision=revision,
                         sentence_index=sentence_index,
@@ -932,17 +1070,73 @@ def _evaluate_candidate(
                         end=sentence_end,
                         quote=summary[sentence_start:sentence_end],
                     )
-                    return _make_verdict(
-                        candidate_id,
-                        revision,
-                        SUPPORTED,
-                        span=span,
-                        detail="all constraints bound in one clause",
-                    )
-                return reject(_best_reason(hard), "structured relation check failed", seen=hard)
-            for reasons in outcomes:
-                gathered.update(reasons)
+                for idx, constraint in enumerate(constraints):
+                    if not _text(constraint.value):
+                        supported_objects.setdefault(idx, set()).update(
+                            _clause_predicate_objects(
+                                normalized_clause, constraint, aliases=aliases
+                            )
+                        )
+            else:
+                for reasons in outcomes:
+                    clause_reasons.update(reasons)
 
+    if supporting_span is not None:
+        # Structured relation hard limits are candidate-wide and always block
+        # eligibility regardless of clause ordering.
+        if structured_hard:
+            return reject(
+                _best_reason(structured_hard),
+                "structured relation check failed",
+                seen=structured_hard,
+            )
+
+        # Clause-local mismatches from unrelated clauses (e.g. "甲酶不抑制丙酶"
+        # when checking "甲酶抑制乙酶") do NOT override a clean supporting
+        # clause.  However, a direct contradiction on the SAME target and bound
+        # constraint in another clause MUST still hard-reject in either order.
+        direct_conflicts: set[str] = set()
+        for normalized_clause, outcomes in clause_records:
+            for idx, (constraint, reasons) in enumerate(zip(constraints, outcomes)):
+                if not reasons:
+                    continue
+                if "qualifier_conflict" in reasons or "subject_conflict" in reasons:
+                    continue
+                if "direction_conflict" in reasons and "semantic_uncertain" not in reasons:
+                    direct_conflicts.add("direction_conflict")
+                if "value_conflict" in reasons and "semantic_uncertain" not in reasons:
+                    direct_conflicts.add("value_conflict")
+                if (
+                    "quantity_conflict" in reasons
+                    and "semantic_uncertain" not in reasons
+                    and "negation_conflict" not in reasons
+                ):
+                    direct_conflicts.add("quantity_conflict")
+                if "negation_conflict" in reasons and "semantic_uncertain" not in reasons:
+                    if _text(constraint.value):
+                        direct_conflicts.add("negation_conflict")
+                    else:
+                        negated_objects = _clause_predicate_objects(
+                            normalized_clause, constraint, aliases=aliases
+                        )
+                        if negated_objects & supported_objects.get(idx, set()):
+                            direct_conflicts.add("negation_conflict")
+
+        if direct_conflicts:
+            return reject(
+                _best_reason(direct_conflicts),
+                "direct conflict for the same target across clauses",
+                seen=direct_conflicts,
+            )
+        return _make_verdict(
+            candidate_id,
+            revision,
+            SUPPORTED,
+            span=supporting_span,
+            detail="all constraints bound in one clause",
+        )
+
+    gathered = structured_hard | clause_reasons
     if not gathered:
         gathered.add("semantic_uncertain")
 

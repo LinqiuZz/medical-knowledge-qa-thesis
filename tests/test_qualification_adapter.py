@@ -337,6 +337,42 @@ def test_direct_property_with_ambiguous_value_surface_is_skipped(names):
     assert adapter.subquestion_from_query(query, "甲酶抑制哪种乙酶？") is None
 
 
+def test_bare_definition_plan_maps_to_target_only_subquestion():
+    query = plan(intent="definition", excluded=("noise",))
+    subquestion = adapter.subquestion_from_query(query, "P波是什么？")
+
+    assert subquestion is not None
+    assert subquestion.id == "query.definition"
+    assert subquestion.target == "x"
+    assert subquestion.excluded == ("noise",)
+    assert subquestion.aliases == ()
+    assert subquestion.constraints == ()
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        pytest.param({"ids": ["x", "y"]}, id="multiple_targets"),
+        pytest.param({"path": object()}, id="path"),
+        pytest.param({"aspect": "用法"}, id="aspect"),
+        pytest.param({"required": "抑制"}, id="required"),
+        pytest.param({"dimension": "definition"}, id="dimension"),
+        pytest.param({"context": ("c",)}, id="context"),
+        pytest.param({"intent": "context"}, id="open_context_plan"),
+        pytest.param({"intent": "related"}, id="related_plan"),
+    ],
+)
+def test_definition_plan_with_unrepresentable_semantics_is_skipped(changes):
+    query = plan(**{"intent": "definition", **changes})
+    assert adapter.subquestion_from_query(query, "P波是什么？") is None
+
+
+@pytest.mark.parametrize("question", ["P波不抑制乙酶吗？", "P波未出现吗？"])
+def test_negated_definition_question_is_skipped(question):
+    query = plan(intent="definition")
+    assert adapter.subquestion_from_query(query, question) is None
+
+
 def _memory_revisions():
     connection = sqlite3.connect(":memory:")
     connection.execute("CREATE TABLE revision(id TEXT, state TEXT, article TEXT)")
@@ -420,10 +456,10 @@ def test_published_snapshot_marks_withdrawn_and_unpublished_candidates_hard():
     assert reasons == ["supported", "withdrawn", "unpublished"]
 
 
-def _ask():
+def _ask(question="P波是什么？"):
     return workflow.answer(
         Question(
-            question="P波是什么？",
+            question=question,
             decision="local",
             semantic=False,
             rerank=False,
@@ -475,8 +511,8 @@ def test_shadow_adds_only_a_trace_and_preserves_candidates(core_store, monkeypat
     baseline = _ask()
     monkeypatch.setenv(adapter.MODE_ENV, adapter.SHADOW)
 
-    # Real core plans are intentionally not mapped by the conservative adapter.
-    # Force a supported subquestion to exercise the qualify trace itself.
+    # Force a supported subquestion to exercise the qualify trace itself;
+    # the bare definition mapping is covered separately below.
     subquestion = Subquestion(text="合成影子子问", target="PW", constraints=())
     monkeypatch.setattr(adapter, "subquestion_from_query", lambda query, question: subquestion)
 
@@ -499,10 +535,11 @@ def test_shadow_adds_only_a_trace_and_preserves_candidates(core_store, monkeypat
 
 
 def test_shadow_skips_an_unrepresentable_plan_without_changing_the_result(core_store, monkeypatch):
-    baseline = _ask()
+    # An aspect-filtered attribute plan has no lossless Constraint mapping.
+    baseline = _ask("P波的正常值是多少？")
     monkeypatch.setenv(adapter.MODE_ENV, adapter.SHADOW)
 
-    result = _ask()
+    result = _ask("P波的正常值是多少？")
 
     assert result["trace"]["qualification_shadow"] == {
         "status": "skipped",
@@ -511,6 +548,32 @@ def test_shadow_skips_an_unrepresentable_plan_without_changing_the_result(core_s
     shadow_trace = _without_timing(result["trace"])
     shadow_trace.pop("qualification_shadow")
     assert shadow_trace == _without_timing(baseline["trace"])
+
+
+def test_bare_definition_plan_runs_real_qualification_shadow(core_store, monkeypatch):
+    baseline = _ask()
+    monkeypatch.setenv(adapter.MODE_ENV, adapter.SHADOW)
+
+    result = _ask()
+    record = result["trace"]["qualification_shadow"]
+
+    assert record["status"] == "ok"
+    assert record["mode"] == "shadow"
+    assert record["mapping"] == "query.definition"
+    assert record["target"] == "PW"
+    assert record["candidate_count"] == len(record["verdicts"]) > 0
+    assert record["candidate_budget"] == 4
+    assert [verdict["candidate_id"] for verdict in record["verdicts"]] == [
+        candidate["id"] for candidate in baseline["trace"]["filter"]["candidates"]
+    ]
+    assert record["main_reason"] == "supported"
+    assert any(verdict["reason"] == "supported" for verdict in record["verdicts"])
+    shadow_trace = _without_timing(result["trace"])
+    shadow_trace.pop("qualification_shadow")
+    assert shadow_trace == _without_timing(baseline["trace"])
+    assert {key: result[key] for key in ("status", "answer", "claims", "citations")} == {
+        key: baseline[key] for key in ("status", "answer", "claims", "citations")
+    }
 
 
 def test_shadow_exception_falls_back_to_the_legacy_result(core_store, monkeypatch):

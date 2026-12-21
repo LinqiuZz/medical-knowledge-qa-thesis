@@ -7,6 +7,13 @@ store projection that retrieval already loaded, and it maps a local
 that the qualification contract cannot represent.  Unsupported plans are
 skipped rather than approximated.
 
+Mapped plans are the structured ``direct`` / ``property_match`` plans and
+bare single-target definition lookups (one target id and no aspect, required
+span, dimension, path, context or negation).  The definition mapping uses the
+target mention as its only constraint; attribute/context plans whose property
+or filter lives only inside retrieval remain skipped as
+``unsupported_query_plan`` rather than being guessed.
+
 Only ``HEARTQA_EVIDENCE_QUALIFY=shadow`` enables the diagnostic trace.  The
 module itself does not mutate workflow state, the candidate budget, the
 legacy ranked list or any retrieval result.
@@ -194,6 +201,26 @@ def _property_subquestion(query: Any, question: str) -> Subquestion | None:
     )
 
 
+def _definition_subquestion(query: Any, question: str) -> Subquestion | None:
+    """Map a bare single-target definition lookup without inventing a predicate.
+
+    The plan has no structured predicate or attribute to check.  Target
+    precedence and target-alias binding are still losslessly representable:
+    the qualification contract accepts an empty constraint tuple, which asks
+    only that the candidate be about the target and mention one of its names.
+    """
+
+    if query.intent != "definition":
+        return None
+    return Subquestion(
+        text=question,
+        target=query.ids[0],
+        constraints=(),
+        excluded=tuple(query.excluded),
+        id="query.definition",
+    )
+
+
 def subquestion_from_query(query: Any, question: str) -> Subquestion | None:
     """Map a local QueryPlan conservatively, returning None when not lossless."""
 
@@ -205,6 +232,8 @@ def subquestion_from_query(query: Any, question: str) -> Subquestion | None:
         return _direct_subquestion(query, question)
     if query.property_match is not None:
         return _property_subquestion(query, question)
+    if query.intent == "definition":
+        return _definition_subquestion(query, question)
     return None
 
 
