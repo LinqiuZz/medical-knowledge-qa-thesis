@@ -171,6 +171,10 @@ class Gateway:
             category = usage_governance.current_category("cloud")
             try:
                 lease = governor.admit(category)
+                # Admission may wait. An expired reservation must still be
+                # refundable when the outer finally releases the lease.
+                if before_send is not None:
+                    before_send()
                 lease.start_attempt()
             except usage_governance.QuotaExceeded as exc:
                 with self.lock:
@@ -283,9 +287,9 @@ def post(provider, url, *, client=None, timeout=None, **options):
                     response = (client or httpx).post(url, **options)
                     response.raise_for_status()
                     body = response.json()
-                    ledger.check_send()
                     if isinstance(body, dict) and isinstance(body.get("usage"), dict):
                         usage.update(body["usage"])
+                    ledger.check_send()
                     ledger.attempt_succeeded(admission, body, usage)
                     recorded = True
                     return body

@@ -47,6 +47,7 @@ whose aggregate counters or per-provider buckets disagree.
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import hashlib
 import json
@@ -77,6 +78,10 @@ class ModelCallStopped(httpx.HTTPError):
     def __init__(self, reason: str):
         super().__init__(reason)
         self.reason = reason
+
+
+class BudgetConfigError(ValueError):
+    """Invalid model-budget environment configuration (fail closed)."""
 
 
 @dataclass(frozen=True)
@@ -239,6 +244,8 @@ def classify_status(status: int, retry_after: float | None = None) -> Failure:
 
 def classify_exception(exc: BaseException) -> Failure:
     """Classify transport exceptions without reading their message text."""
+    if isinstance(exc, (GeneratorExit, asyncio.CancelledError)):
+        return Failure("cancelled", "degrade")
     if isinstance(exc, ModelCallStopped):
         return Failure(exc.reason, 'stop')
     if isinstance(exc, httpx.HTTPStatusError):
@@ -841,9 +848,9 @@ def _env_int(name: str) -> int | None:
     try:
         value = int(raw)
     except ValueError as exc:
-        raise ValueError(f"{name} must be an integer") from exc
+        raise BudgetConfigError(f"{name} must be an integer") from exc
     if value < 0:
-        raise ValueError(f"{name} must be non-negative")
+        raise BudgetConfigError(f"{name} must be non-negative")
     return value
 
 
@@ -870,7 +877,7 @@ def answer_ledger(q: Any) -> Iterator["Ledger | None"]:
     deadline_ms = _env_int("HEARTQA_MODEL_DEADLINE_MS")
     traffic = (os.getenv("HEARTQA_MODEL_TRAFFIC") or "").strip().lower() or "online"
     if traffic not in TRAFFIC:
-        raise ValueError("HEARTQA_MODEL_TRAFFIC must be online or offline")
+        raise BudgetConfigError("HEARTQA_MODEL_TRAFFIC must be online or offline")
     clock = time.monotonic
     deadline = clock() + deadline_ms / 1000 if deadline_ms and deadline_ms > 0 else None
     ledger = Ledger(
