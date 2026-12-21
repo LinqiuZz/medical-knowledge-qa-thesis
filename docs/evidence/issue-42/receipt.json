@@ -6,7 +6,8 @@
   "baseline_commit": "ab22a1b4cb43377fb83f8b5ddd25a3599b6ba3d3",
   "upstream_main": "6bd2798f09393f0ab9379b277ae5c68731e1a9e6",
   "pr_62_status": "未复验（无完整校验快照，按规则不下载、不重写）",
-  "evidence_commit": "待回填：本证据目录所在提交（基线 ab22a1b 的直接子提交）",
+  "evidence_commit": "3fb17452db8410bff35e18b575ed8baa64de58af",
+  "evidence_commit_note": "基线 ab22a1b 的直接子提交；其后仅追加回填本 SHA 的元数据提交，最终分支 HEAD 见交付回执",
   "date": "2026-12-21",
   "conclusion": "本地候选验证完成：离线全量测试、默认本地启动与七模块 API 主流程、浏览器验证（除 Neo4j 项）通过；真实 Neo4j、PowerShell 7、云端/可选后端与缺失 PR 快照未验证，不计为通过。",
   "environment": {

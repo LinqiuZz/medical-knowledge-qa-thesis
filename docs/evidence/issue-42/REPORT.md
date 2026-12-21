@@ -3,7 +3,7 @@
 日期：2026-12-21  
 分支：`backend1/42-delivery`  
 基线：`ab22a1b4cb43377fb83f8b5ddd25a3599b6ba3d3`（本地 main 快照；上游 main `6bd2798f09393f0ab9379b277ae5c68731e1a9e6`）  
-本证据提交：`ab22a1b` 的子提交（提交 SHA 见文末“提交记录”与 `receipt.json`）  
+本证据提交：`3fb17452db8410bff35e18b575ed8baa64de58af`（基线 `ab22a1b` 的直接子提交；其后仅回填本 SHA 的元数据提交，最终分支 HEAD 见交付回执）  
 PR #62：**保持未复验**（无完整校验快照，按规则不下载，不重写 PR #62）  
 范围：只新增 `docs/evidence/issue-42/` 下的报告、回执、清单与可重跑脚本；未改 `app/*.py`、`frontend/`、`data/`、`benchmarks/results` 历史报告、论文 docx/pdf，未删除旧稿，未访问 GitHub/远端。
 
@@ -223,4 +223,8 @@ $backup = & .\.venv\Scripts\python.exe -m app.backup
 - `docs/evidence/issue-42/delivery-manifest.json`：基线 `ab22a1b` 的 548 个受控文件分类与 SHA-256 清单。
 - `docs/evidence/issue-42/repro.py`：可重跑的离线审计与本地服务冒烟脚本（本次已在干净导出与默认临时服务实测通过）。
 
-提交记录：本报告与回执位于基线 `ab22a1b` 之上的证据提交；最终分支 HEAD 与回填 SHA 见 worker 完成回执（随后仅追加一次回填 `receipt.json`/`REPORT.md` 的元数据提交，不改业务文件）。
+提交记录：
+
+- 基线：`ab22a1b4cb43377fb83f8b5ddd25a3599b6ba3d3`
+- 工程验收证据提交：`3fb17452db8410bff35e18b575ed8baa64de58af`（新增本目录 4 个文件，不改业务代码/历史报告/旧稿）
+- 元数据回填提交：紧随其后的 HEAD 提交，仅把上述证据提交 SHA 回填进 `REPORT.md` 与 `receipt.json` 占位字段；最终分支 HEAD `git rev-parse HEAD` 由交付回执给出。
