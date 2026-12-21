@@ -160,19 +160,26 @@ def test_directed_proposal_all_reason_codes():
 
 
 def test_evidence_git_binding_fields():
+    from unittest.mock import patch
+    from benchmarks import evidence_pairs
     from benchmarks.evidence_pairs import BASE_COMMIT, REFERENCE_COMMIT, git_binding
 
     binding = git_binding()
     assert set(binding) == {
-        "candidate_commit", "candidate_tree", "dirty",
+        "candidate_commit", "candidate_tree", "dirty", "baseline",
         "base_commit", "base_tree", "reference_commit",
     }
+    assert binding["baseline"] == BASE_COMMIT
     assert binding["base_commit"] == BASE_COMMIT
     assert binding["reference_commit"] == REFERENCE_COMMIT
     assert binding["candidate_commit"] and len(binding["candidate_commit"]) == 40
     assert binding["candidate_tree"] and len(binding["candidate_tree"]) == 40
     assert binding["base_tree"] and len(binding["base_tree"]) == 40
     assert isinstance(binding["dirty"], bool)
+    with patch.object(evidence_pairs, "_git", return_value=None):
+        missing = git_binding()
+    assert missing["candidate_commit"] is None and missing["dirty"] is None
+    assert missing["base_commit"] is None and missing["baseline"] == BASE_COMMIT
 
 
 def test_fusion_vector_ledger_metadata_matches_vector_stage():

@@ -176,7 +176,7 @@ def test_pipeline_and_shadow_gates_are_exact(offline, monkeypatch):
     assert "evidence_pipeline" not in baseline["trace"]
     assert "qualification_shadow" not in baseline["trace"]
 
-    for value in ("off", "on", "SHADOW", " shadow ", "shadowy", ""):
+    for value in ("off", "on", "1", "SHADOW", " shadow ", "shadowy", "shdow", ""):
         monkeypatch.setenv("HEARTQA_EVIDENCE_PIPELINE", value)
         row, = results(client, "", CASES[0])
         assert calls["count"] == 0
@@ -201,6 +201,13 @@ def test_pipeline_and_shadow_gates_are_exact(offline, monkeypatch):
     assert "plan_contract" not in row["trace"] and "evidence_pipeline" not in row["trace"]
 
     monkeypatch.delenv("HEARTQA_EVIDENCE_QUALIFY", raising=False)
+    for value in ("off", "on", "1", "SHADOW"):
+        monkeypatch.setenv("HEARTQA_PLAN_CONTRACT", value)
+        row, = results(client, "", CASES[0])
+        assert calls["count"] == 1
+        assert "plan_contract" not in row["trace"]
+        assert "evidence_pipeline" not in row["trace"]
+        assert row["status"] == baseline["status"] and row["answer"] == baseline["answer"]
     monkeypatch.setenv("HEARTQA_PLAN_CONTRACT", "shadow")
     row, = results(client, "", CASES[0])
     assert calls["count"] == 2

@@ -42,6 +42,7 @@ def git_binding():
         "candidate_commit": commit,
         "candidate_tree": tree,
         "dirty": None if status is None else bool(status),
+        "baseline": BASE_COMMIT,
         "base_commit": _git("rev-parse", "--verify", f"{BASE_COMMIT}^{{commit}}"),
         "base_tree": _git("rev-parse", "--verify", f"{BASE_COMMIT}^{{tree}}"),
         "reference_commit": _git("rev-parse", "--verify", f"{REFERENCE_COMMIT}^{{commit}}"),

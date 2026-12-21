@@ -67,11 +67,13 @@ def direct(**changes):
     [
         (None, False),
         ("", False),
+        ("1", False),
         ("legacy", False),
         ("on", False),
         ("SHADOW", False),
         (" shadow ", False),
         ("shadowy", False),
+        ("shdow", False),
         ("shadow", True),
     ],
 )
@@ -89,12 +91,15 @@ def test_shadow_switch_is_exact_and_fail_closed(value, expected):
         ({adapter.MODE_ENV: "shadow", "HEARTQA_EVIDENCE_PIPELINE": "off"}, True),
         ({adapter.MODE_ENV: "off", "HEARTQA_EVIDENCE_PIPELINE": "shadow"}, True),
         ({"HEARTQA_EVIDENCE_PIPELINE": ""}, False),
+        ({"HEARTQA_EVIDENCE_PIPELINE": "1"}, False),
         ({"HEARTQA_EVIDENCE_PIPELINE": "off"}, False),
         ({"HEARTQA_EVIDENCE_PIPELINE": "on"}, False),
         ({"HEARTQA_EVIDENCE_PIPELINE": "SHADOW"}, False),
         ({"HEARTQA_EVIDENCE_PIPELINE": " shadow "}, False),
         ({"HEARTQA_EVIDENCE_PIPELINE": "shadowy"}, False),
+        ({"HEARTQA_EVIDENCE_PIPELINE": "shdow"}, False),
         ({adapter.MODE_ENV: "on", "HEARTQA_EVIDENCE_PIPELINE": "off"}, False),
+        ({adapter.MODE_ENV: "1", "HEARTQA_EVIDENCE_PIPELINE": "1"}, False),
     ],
 )
 def test_pipeline_switch_or_is_exact_and_fail_closed(environ, expected):
