@@ -122,7 +122,8 @@ def build_recall_ledger(trace, *, requested=None, budget=None, settings=None):
     # ``retrieved_by`` always carries an empty ``vector`` key after this
     # change, even when semantic retrieval was never requested.  A vector
     # stage is emitted only when ids or real metadata show that it ran.
-    if retrieved.get("vector") or info.get("status") is not None:
+    vector_stage = bool(retrieved.get("vector") or info.get("status") is not None)
+    if vector_stage:
         add(
             "vector",
             "vector",
@@ -183,7 +184,7 @@ def build_recall_ledger(trace, *, requested=None, budget=None, settings=None):
             "rrf",
             fusion.get("ids") or retrieved.get("fusion") or [],
             sources=("lexical", "vector", "graph")
-            if fusion.get("inputs", {}).get("vector")
+            if vector_stage or fusion.get("inputs", {}).get("vector")
             else ("lexical", "graph"),
             detail=fusion_detail,
         )

@@ -1,4 +1,4 @@
-﻿"""One-hop shadow proposals, restricted to the existing ordered candidate pool."""
+"""One-hop shadow proposals, restricted to the existing ordered candidate pool."""
 import re
 
 from . import chain
@@ -9,7 +9,8 @@ from .terms import norm
 # modifiers (sources, exclusions, units, times, multiple subjects) fail closed.
 _DESTINATIONS = {"全身": "体循环", "周身": "体循环", "体循环": "体循环", "肺循环": "肺循环"}
 _FLOW = re.compile(r"供血|泵血|送血|输血|(?:把|将)?血液?(?:泵|输送|送)(?:往|向|到|入|至)")
-_FUNCTION = re.compile(r"请问|负责|承担|主要|工作|心腔|腔室|哪个|哪一个|哪一|什么|叫|是|的|中|向|往|为|[?。]")
+_FUNCTION = re.compile(r"请问|负责|承担|主要|工作|心腔|腔室|哪个|哪一个|哪一|什么|叫|是|的|向|往|为|[?。]")
+_NEGATION = re.compile(r"否|不|无|非|没有|未|无法|排除|除外|还是|或者|以及|来源|根据")
 
 
 def propose(text, trace, catalogue, evidence, active, limit):
@@ -30,7 +31,7 @@ def propose(text, trace, catalogue, evidence, active, limit):
         pos + len(destination) == verb.start() and pos and text[pos - 1] in "向为往"
     ):
         return fallback("direction")
-    if re.search("否|不|无|非|排除|除外|还是|或者|以及|来源|根据", text):
+    if _NEGATION.search(text):
         return fallback("constraint")
     residual = _FUNCTION.sub("", _FLOW.sub("", text).replace(destination, ""))
     ids = trace.get("final_candidates") or []
@@ -45,7 +46,8 @@ def propose(text, trace, catalogue, evidence, active, limit):
             subject, predicate, target = (edge[k] for k in ("subject", "predicate", "object"))
             if subject not in catalogue or target not in catalogue:
                 continue
-            if residual and residual not in {norm(a) for a in catalogue[subject]["aliases"]}:
+            aliases = {norm(a) for a in catalogue[subject]["aliases"]}
+            if residual and residual not in aliases and residual.removesuffix("中") not in aliases:
                 continue
             if predicate.removeprefix("主要") != _DESTINATIONS[destination] + "泵":
                 continue
@@ -68,7 +70,7 @@ def propose(text, trace, catalogue, evidence, active, limit):
         return fallback("missing_endpoint")
     direct = [c["id"] for c in proof]
     if len(direct) > limit or not any(
-        c["kind"] == "definition" and c["entities"][0] == target
+        c["kind"] == "definition" and c.get("entities") and c["entities"][0] == target
         and catalogue[target]["name"] in c["summary"]
         and re.search("心腔|腔室", c["summary"])
         and _DESTINATIONS[destination] in c["summary"] for c in proof

@@ -1,4 +1,10 @@
-﻿"""Offline #85 paired diagnostic. Controlled arm supplies an annotated relation only."""
+"""Offline #85 paired diagnostic.
+
+The ``controlled`` arm injects one annotated relation for a single rewritten
+question through an internal monkeypatch (not a full hand-authored plan).
+``--holdout`` selects the development-time synthetic extra set in
+``paired_holdout.json`` (not an independent or preregistered holdout).
+"""
 import hashlib
 import json
 import os
@@ -24,15 +30,34 @@ def evaluate(db, holdout=False):
     cases = runpy.run_path("tests/test_paired_evidence.py")["CASES"]
     labels = [True, True, True, False, False]
     if holdout:
-        cases, labels = zip(*json.loads(Path(__file__).with_name("paired_holdout.json").read_text("utf-8-sig")))
+        cases, labels = zip(*json.loads(Path(__file__).with_name("paired_holdout.json").read_text("utf-8")))
     edge = {"subject": "HEART", "predicate": "主要体循环泵", "object": "LV"}
     support = {pid for pid, card in evidence.items() if edge in card["relations"]}
     endpoint = {pid for pid, card in evidence.items() if card["entities"][0] == "LV"
                 and card["kind"] == "definition"}
     assert support and endpoint
-    report = {"passages": len(evidence), "model": "not_run", "arms": {}}
-    for name, data in (("cases", cases), ("snapshot", sorted(evidence))):
-        report[name + "_sha256"] = hashlib.sha256(json.dumps(data).encode()).hexdigest()
+    report = {"passages": len(evidence), "model": "not_run",
+              "extra_development_set": bool(holdout), "arms": {}}
+    snapshot_payload = {
+        pid: {
+            key: evidence[pid].get(key)
+            for key in ("id", "revision", "kind", "entities", "relations",
+                        "summary", "source")
+        }
+        for pid in sorted(evidence)
+    }
+    for name, data in (("cases", list(cases)), ("snapshot", snapshot_payload)):
+        report[name + "_sha256"] = hashlib.sha256(
+            json.dumps(data, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+    gateway_calls = {"post": 0, "stream": 0}
+
+    def forbidden_gateway(kind):
+        def call(*args, **kwargs):
+            gateway_calls[kind] += 1
+            raise AssertionError("external call")
+        return call
+
     for limit in (4, 16):
         for arm in (("original", "shadow") if holdout else ("original", "shadow", "controlled")):
             rows = []
@@ -46,7 +71,12 @@ def evaluate(db, holdout=False):
                     plan = chain.Plan((chain.Step(edge["predicate"]),), None, ((2, 10),))
                     control = patch.object(planning, "_relation_plan", return_value=plan)
                 flag = "shadow" if arm == "shadow" else "off"
-                with patch.dict(os.environ, HEARTQA_EVIDENCE_PIPELINE=flag), control,                      patch.object(gateway, "post", side_effect=AssertionError("external call")) as post,                      patch.object(gateway, "stream", side_effect=AssertionError("external call")) as stream:
+                with (
+                    patch.dict(os.environ, HEARTQA_EVIDENCE_PIPELINE=flag),
+                    control,
+                    patch.object(gateway, "post", side_effect=forbidden_gateway("post")) as post,
+                    patch.object(gateway, "stream", side_effect=forbidden_gateway("stream")) as stream,
+                ):
                     start = perf_counter()
                     result = workflow.answer(q, Recall(None))
                     elapsed = (perf_counter() - start) * 1000
@@ -68,7 +98,12 @@ def evaluate(db, holdout=False):
                     or not proposed_ids & support or not proposed_ids & endpoint
                     or proposal.get("answer") != "左心室"
                 )
-                rows.append({"projected_strict": (positive and not bad_proof) if proposed else strict,
+                if positive:
+                    projected_strict = (not bad_proof) if proposed else strict
+                else:
+                    projected_strict = (not answered and not proposed
+                                        and not cited and not result["claims"])
+                rows.append({"projected_strict": projected_strict,
                              "projected_false_allow": not positive and (answered or proposed),
                              "projected_false_refusal": positive and not (answered or proposed),
                              "projected_wrong_citation": wrong or bad_proof,
@@ -84,7 +119,10 @@ def evaluate(db, holdout=False):
                    ("strict", "false_refusal", "false_allow", "wrong_citation", "projected_strict",
                     "projected_false_allow", "projected_false_refusal", "projected_wrong_citation")},
                 "p50_ms": statistics.median(times), "p95_ms": times[-1],
-                "external_calls": 0, "external_cost": 0, "rows": rows,
+                "external_calls": gateway_calls["post"] + gateway_calls["stream"],
+                "external_calls_source": "gateway_mock_counter",
+                "external_cost": None, "external_cost_measured": False,
+                "rows": rows,
             }
     return report
 

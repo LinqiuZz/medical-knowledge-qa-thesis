@@ -11,7 +11,7 @@ from . import (
     store,
     subquestion_result,
 )
-from .focus import FUNCTION_EVIDENCE, flow_destinations, supports_flow
+from .focus import FUNCTION_EVIDENCE, flow_destinations, has_flow_cue, supports_flow
 from .planning import Gap, parse
 from .recall import collect
 from .terms import norm
@@ -435,7 +435,8 @@ def retrieve(q, recall, trace, shadows=None):
         if len(ids) == 1 and re.search(r"[\u3400-\u9fff]", question):
             definitions.sort(key=lambda c: c["source"].startswith("hpo_"))
         destinations = flow_destinations(question)
-        if len(ids) == 1 and destinations:
+        direction_query = bool(destinations) or has_flow_cue(question)
+        if len(ids) == 1 and direction_query:
             aliases = catalogue[ids[0]]["aliases"]
             definitions = [
                 card for card in definitions

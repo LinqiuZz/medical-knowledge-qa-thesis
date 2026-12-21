@@ -1,7 +1,8 @@
 """Default-off shadow adapter for the issue #7 planning contract.
 
-``HEARTQA_PLAN_CONTRACT=shadow`` is the only activating value.  The adapter
-builds a plan on the original question and reports raw/validated/actual
+``HEARTQA_PLAN_CONTRACT=shadow`` (or the combined
+``HEARTQA_EVIDENCE_PIPELINE=shadow`` switch) is the only activating mode.  The
+adapter builds a plan on the original question and reports raw/validated/actual
 targets in the answer trace, but never supplies targets to the answer path.
 Alignment is checked text-by-text against the workflow units; a mismatch or
 any exception leaves the legacy path untouched and is recorded in the trace.

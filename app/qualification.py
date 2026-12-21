@@ -314,6 +314,10 @@ _SENTENCE_STOP = re.compile(r"[。；;！!？?\n]+")
 _CLAUSE_STOP = re.compile(r"[，,；;：:]")
 _ENUMERATION_STOP = re.compile(r"、|以及|还有|和|及|与|或")
 _NEGATION_SCOPE_STOP = re.compile(r"但是?|却|而且|并且|(?<!合)并(?!非)|且|同时|另外|此外|反而|而")
+# A negation followed by a modifier/condition marker (patient group, time,
+# condition) may modify only that modifier rather than the predicate.  Such
+# polarity stays reviewable uncertainty instead of a hard conflict.
+_NEGATION_AMBIGUOUS_CUE = re.compile(r"患者|病人|人群|受试者|病例|时(?!间)|情况下")
 
 
 def _value_present(value: str, text: str) -> bool:
@@ -344,14 +348,35 @@ def _iter_sentences(text: str) -> Iterable[tuple[str, int, int]]:
         yield piece
 
 
+_GROUPED_NUMBER = re.compile(r"(?<![\d.])\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\d)")
+_GROUPED_TAIL = " 。；;！!？?，,：:、.)]"
+
+
+def _protected_comma(sentence: str, match: re.Match[str]) -> bool:
+    """Whether a comma is numeric punctuation rather than a clause boundary."""
+    if match[0] != "," or not match.start() or not sentence[match.start() - 1].isdigit():
+        return False
+    before = sentence[: match.start()]
+    after = sentence[match.end() :]
+    # Decimal interval punctuation such as (1,2] or [0.5,1).
+    if re.search(r"[\[(][+-]?\d+(?:\.\d+)?$", before) and re.match(
+        r"[+-]?\d+(?:\.\d+)?[\])]", after
+    ):
+        return True
+    # Thousands separator only for a complete grouped number standing as a
+    # token (e.g. 1,000。); 5,300例... remains two clauses.
+    for number in _GROUPED_NUMBER.finditer(sentence):
+        if number.start() < match.start() < number.end():
+            tail = sentence[number.end() :]
+            return not tail or tail[0] in _GROUPED_TAIL
+    return False
+
+
 def _iter_clauses(sentence: str, base: int) -> Iterable[tuple[str, int, int]]:
     start = 0
     for match in _CLAUSE_STOP.finditer(sentence):
-        if match[0] == "," and match.start() and sentence[match.start()-1].isdigit():
-            if re.match(r"\d{3}(?!\d)", sentence[match.end():]) or re.search(
-                r"[\[(][+-]?[\d.]+$", sentence[:match.start()]
-            ):
-                continue
+        if _protected_comma(sentence, match):
+            continue
         piece = _trimmed(sentence, start, match.start())
         if piece is not None:
             yield piece[0], base + piece[1], base + piece[2]
@@ -670,11 +695,20 @@ def _clause_reasons(
             if not qualifier or qualifier not in clause:
                 local.add("qualifier_conflict")
 
-        # Only the predicate's local window decides polarity; an entity
-        # alias containing 不 (心律不齐, 不良反应) is not a logical negation.
+        # Only the predicate's local scope decides polarity; an entity alias
+        # containing 不 (心律不齐, 不良反应) is not a logical negation.  A
+        # negation separated from the predicate by an attributive 的 may only
+        # modify the modifier (不伴有贫血的患者抑制...), so it stays
+        # reviewable uncertainty instead of a hard contradiction.
         scope = _NEGATION_SCOPE_STOP.split(masked_clause[:position])[-1]
-        negated = bool(_NEGATIVE.search(scope + masked_clause[position : position + len(predicate)]))
-        if negated != bool(constraint.negated):
+        negation = _NEGATIVE.search(scope + masked_clause[position : position + len(predicate)])
+        between = scope[negation.end() :] if negation is not None and negation.start() < len(scope) else ""
+        ambiguous_scope = bool(
+            between and ("的" in between or _NEGATION_AMBIGUOUS_CUE.search(between))
+        )
+        if ambiguous_scope:
+            local.add("semantic_uncertain")
+        elif bool(negation) != bool(constraint.negated):
             local.add("negation_conflict")
 
         if value and passive != "forward":
@@ -682,6 +716,10 @@ def _clause_reasons(
                 if _value_present(value, left):
                     local.add("direction_conflict")
                 elif numeric_value(value):
+                    # Issue #47 fail-closed policy: a requested numeric value
+                    # that cannot be bound to the matching clause is a HARD
+                    # value_insufficient rejection, even when the clause has
+                    # no parseable number at all (e.g. value="4" vs 甲酶有亚基).
                     outcome = next(assess(value, after))[1]
                     local.add("value_conflict" if outcome == Comparison.CONFLICT else "value_insufficient")
                 else:

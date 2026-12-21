@@ -189,13 +189,21 @@ def plan(s: State, runtime: Runtime[Services]):
     contract_shadow = None
     if os.getenv("HEARTQA_PLAN_CONTRACT") == "shadow" or os.getenv("HEARTQA_EVIDENCE_PIPELINE") == "shadow":
         from . import plan_adapter
-
-        contract_shadow = plan_adapter.build_shadow(
-            q.question,
-            catalogue,
-            units,
-            [list(item.get("targets") or []) for item in plans],
-        )
+        try:
+            contract_shadow = plan_adapter.build_shadow(
+                q.question,
+                catalogue,
+                units,
+                [list(item.get("targets") or []) for item in plans],
+            )
+        except Exception as exc:  # the shadow must never break an answer
+            contract_shadow = {
+                "mode": "shadow",
+                "status": "error",
+                "stage": "plan",
+                "reason": type(exc).__name__,
+                "detail": str(exc)[:240],
+            }
     update = {
         "units": units,
         "plans": plans,
@@ -730,6 +738,7 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
         elapsed_ms=round((perf_counter() - start) * 1000, 2),
     )
     pipeline = os.getenv("HEARTQA_EVIDENCE_PIPELINE") == "shadow" and not guard
+    published_catalogue = evidence = active_ids = None
     if qa.subquestion_review_shadow_enabled() or pipeline:
         if guard and guard[0] in {"urgent", "clinical"}:
             # The screen node deliberately ends the graph before planning or
@@ -772,6 +781,8 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
             )
             if (result["status"] == "insufficient" and not result.get("subanswers")
                     and not q.attachments and not q.context_entity and not q.reply_to
+                    and published_catalogue is not None and evidence is not None
+                    and active_ids is not None
                     and report.get("units") and len(report["units"]) == 1
                     and report["units"][0]["reason"] in {
                         "no_qualified_evidence", "assembly_gap", "unsupported_query_plan",

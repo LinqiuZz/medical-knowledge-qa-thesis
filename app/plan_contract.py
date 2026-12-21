@@ -782,6 +782,7 @@ def validate(
         raise PlanContractError(f"actual targets for unknown subquestions: {sorted(unknown)}")
 
     diffs: list[StageDiff] = []
+    prior_diffs: dict[int, StageDiff] = {}
     for sub in plan.subquestions:
         overrides: list[Override] = []
         raw = list(sub.targets)
@@ -827,7 +828,9 @@ def validate(
                     reason = "antecedent_not_published"
                 elif candidates[0] in excluded:
                     reason = "antecedent_excluded"
-                elif state.targets != diffs[sub.antecedent].validated:
+                elif sub.antecedent not in prior_diffs or set(state.targets) != set(
+                    prior_diffs[sub.antecedent].validated
+                ):
                     reason = "antecedent_state_mismatch"
             if reason is not None:
                 overrides.append(
@@ -903,15 +906,15 @@ def validate(
                     reason=reason,
                 )
             )
-        diffs.append(
-            StageDiff(
-                index=sub.index,
-                raw=raw,
-                validated=list(current),
-                actual=real,
-                overrides=overrides,
-            )
+        diff = StageDiff(
+            index=sub.index,
+            raw=raw,
+            validated=list(current),
+            actual=real,
+            overrides=overrides,
         )
+        diffs.append(diff)
+        prior_diffs[sub.index] = diff
     return ValidationReport(diffs=diffs)
 
 

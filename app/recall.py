@@ -301,7 +301,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             "graph": len(graphrows),
             "shared": len(set(original_lexical) & {r["id"] for r in graphrows}),
         }
-        inputs = {"lexical": list(lexical)}
+        inputs = {"lexical": list(lexical), "vector": list(vector_hits)}
         if vector_hits:
             followup = trace.get("context_chain", {})
             non_vector = set(original_lexical)
@@ -309,8 +309,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             non_vector.update(followup.get("support", []))
             non_vector.update(trace.get("focus_definition", []))
             inputs["lexical"] = [pid for pid in lexical if pid in non_vector]
-            inputs["vector"] = vector_hits
-            trace["fusion"]["vector"] = len(vector_hits)
+        trace["fusion"]["vector"] = len(vector_hits)
         inputs["graph"] = [r["id"] for r in graphrows]
         trace["fusion"].update(fusion_provenance(inputs, candidates))
     policy = q.rerank

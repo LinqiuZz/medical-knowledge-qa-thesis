@@ -305,7 +305,7 @@ def follow(plan, anchor, cards):
         # Stable within kind. A primary definition does not need a further parent.
         cards = sorted(cards, key=lambda card: card["kind"] != "definition")
     for c in cards:
-        if c["entities"][0] != current or c["kind"] not in ("definition", "context"):
+        if not c.get("entities") or c["entities"][0] != current or c["kind"] not in ("definition", "context"):
             continue
         if plan.detail and not re.search(plan.detail, c["summary"]):
             continue

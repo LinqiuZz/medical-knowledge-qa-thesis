@@ -144,20 +144,37 @@ def requested_detail(text):
 
 # Keep the direction and destination together. A broad function cue, e.g.
 # receiving returning blood, cannot establish a specific outgoing flow.
+# Both the prepositional order (向<destination>供血), the disposal order
+# (把血泵到<destination>) and the subject-verb-object order
+# (泵血到/至/向<destination>, 送血到, 向<destination>输血) are accepted.
+_FLOW_VERB = r"(?:供血|泵血|送血|输血|输送血液)"
 _BLOOD_FLOW = re.compile(
-    r"(?:向|往|为|给|对)(?P<before>[\u3400-\u9fff]{1,12}?)(?:供血|泵血|送血|输送血液)"
+    rf"(?:向|往|为|给|对)(?P<before>[\u3400-\u9fff]{{1,12}}?){_FLOW_VERB}"
     r"|(?:把|将)?血液?(?:泵|输送|送)(?:向|往|入|至|到)(?P<after>[\u3400-\u9fff]+)"
+    rf"|{_FLOW_VERB}(?:向|往|到|至|入)(?P<after2>[\u3400-\u9fff]+)"
 )
 _FLOW_BOUNDARY = re.compile(r"吗|么|呢|的|还是|以及|或者|并且|而且|以便")
 _DESTINATION_NAMES = {"周身": "体循环", "全身": "体循环"}
+# A flow verb paired with directional syntax is a direction query even when
+# the local grammar above cannot resolve its destination.  Definition lookups
+# must fail closed instead of falling back to an unrelated definition.
+_FLOW_CUE = re.compile(r"供血|泵血|送血|输血|血液?(?:泵|输送|送)")
+_DIRECTION_CUE = re.compile(r"[向往到至入]|给|为|对|把|将")
 
 
 def flow_destinations(text):
     targets = []
     for match in _BLOOD_FLOW.finditer(norm(text)):
-        name = match["before"] or _FLOW_BOUNDARY.split(match["after"], 1)[0]
+        name = match["before"] or match["after"] or match["after2"]
+        name = _FLOW_BOUNDARY.split(name, 1)[0]
         targets.append(_DESTINATION_NAMES.get(name, name))
     return targets
+
+
+def has_flow_cue(text):
+    """Whether text contains flow-direction syntax (parsed or not)."""
+    text = norm(text)
+    return bool(_FLOW_CUE.search(text) and _DIRECTION_CUE.search(text))
 
 
 def supports_flow(summary, aliases, target):

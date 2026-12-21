@@ -7,7 +7,8 @@ store projection that retrieval already loaded, and it maps a local
 that the qualification contract cannot represent.  Unsupported plans are
 skipped rather than approximated.
 
-Only ``HEARTQA_EVIDENCE_QUALIFY=shadow`` enables the diagnostic trace.  The
+Only ``HEARTQA_EVIDENCE_QUALIFY=shadow`` (or the combined
+``HEARTQA_EVIDENCE_PIPELINE=shadow`` switch) enables the diagnostic trace.  The
 module itself does not mutate workflow state, the candidate budget, the
 legacy ranked list or any retrieval result.
 """

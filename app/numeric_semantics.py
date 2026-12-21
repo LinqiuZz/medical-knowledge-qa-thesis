@@ -1,8 +1,8 @@
-﻿"""Deterministic quantity comparisons. No network or floating point conversion."""
+"""Deterministic quantity comparisons. No network or floating point conversion."""
 import re
 import unicodedata
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from enum import Enum
 from fractions import Fraction
 
@@ -32,17 +32,22 @@ class QuantityMention:
     span: tuple[int, int]
 
 
+# Unit keys are case-sensitive: mM (millimolar) is not mm (millimetre) and M
+# (molar) is not m (metre).  Common upper/lower case spellings of unambiguous
+# units are listed explicitly, and any other spelling is fail-closed unknown.
 _UNITS = {}
 for dimension, scales in {
     "mass": {"kg": 1000, "g": 1, "mg": ".001", "μg": ".000001", "ug": ".000001", "ng": ".000000001"},
-    "volume": {"l": 1, "ml": ".001", "μl": ".000001"},
+    "volume": {"l": 1, "L": 1, "ml": ".001", "mL": ".001", "μl": ".000001", "uL": ".000001", "μL": ".000001"},
     "time": {"s": 1, "ms": ".001", "min": 60, "h": 3600},
     "length": {"m": 1, "cm": ".01", "mm": ".001"},
-    "voltage": {"v": 1, "mv": ".001", "μv": ".000001"},
+    "voltage": {"v": 1, "V": 1, "mv": ".001", "mV": ".001", "μv": ".000001", "μV": ".000001", "uv": ".000001", "uV": ".000001"},
     "amount": {"mol": 1, "mmol": ".001", "μmol": ".000001"},
-    "pressure": {"mmhg": "133.322387415", "pa": 1, "kpa": 1000},
-    "frequency": {"hz": 1, "bpm": Fraction(1, 60)},
-    "temperature": {"°c": 1, "°f": Fraction(5, 9), "k": 1},
+    # Conventional millimetre of mercury is defined by the standard atmosphere:
+    # 760 mmHg = 101325 Pa exactly, so 760 mmHg and 101325 Pa compare equal.
+    "pressure": {"mmHg": Fraction(101325, 760), "Pa": 1, "pa": 1, "kPa": 1000, "kpa": 1000},
+    "frequency": {"Hz": 1, "hz": 1, "bpm": Fraction(1, 60)},
+    "temperature": {"°C": 1, "°c": 1, "°F": Fraction(5, 9), "°f": Fraction(5, 9), "K": 1, "k": 1},
     "equivalent": {"eq": 1, "meq": ".001"},
     "percent": {"%": 1}, "multiplier": {"倍": 1}, "activity": {"iu": 1},
 }.items():
@@ -52,7 +57,7 @@ for dimension, scales in {
 _SUPER = "⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺"
 _TRANS = str.maketrans(_SUPER, "0123456789-+")
 _NUM = r"[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:\^[+-]?\d+)?"
-_UNIT = r"(?:°[cf]|[a-zμ]+(?:\^\d+)?|%|倍|岁|级)(?:[/·*][a-zμ]+(?:\^\d+)?)*"
+_UNIT = r"(?:°[cCfF]|[A-Za-zμ]+(?:\^\d+)?|%|倍|岁|级)(?:[/·*][A-Za-zμ]+(?:\^\d+)?)*"
 _TOKEN = re.compile(
     rf"(?<![\d.])(?:(?P<open>[\[(])\s*(?P<lo>{_NUM})\s*,\s*(?P<hi>{_NUM})\s*(?P<close>[\])])"
     rf"|(?P<op><=|>=|[<>≤≥≈=])?\s*(?P<value>{_NUM})(?:\s*(?:-|~|至|–|—)\s*(?P<end>{_NUM}))?)"
@@ -62,7 +67,7 @@ _TOKEN = re.compile(
 
 def normalize(text):
     text = re.sub(f"[{_SUPER}]+", lambda m: "^" + m[0].translate(_TRANS), str(text or ""))
-    return unicodedata.normalize("NFKC", text).casefold().replace("−", "-")
+    return unicodedata.normalize("NFKC", text).replace("−", "-")
 
 
 def _scale(unit):
@@ -100,9 +105,9 @@ def _quantity(m):
         if len(base) > 128 or len(power) > 3 or abs(int(power or 1)) > 32:
             raise ValueError
         value = Fraction(Decimal(base)) ** int(power or 1)
-        if unit == "°f":
+        if unit in ("°f", "°F"):
             value -= 32
-        if unit == "k":
+        if unit in ("k", "K"):
             value -= Fraction("273.15")
         return value * (scale or 1)
 
@@ -133,11 +138,28 @@ def parse(text):
         previous_subject, last = subject, m.end()
 
 
+def _close(left, right):
+    if left == right:
+        return True
+    scale = max(abs(left), abs(right))
+    return bool(scale) and abs(left - right) <= scale * Fraction(1, 10**9)
+
+
+def _same_value(left, right):
+    if left is None or right is None:
+        return left is None and right is None
+    return _close(left, right)
+
+
 def compare(left, right):
     if not left.known or not right.known or bool(left.unit) != bool(right.unit):
         return Comparison.INSUFFICIENT
-    if (left.dimension, left.low, left.high, left.closed, left.operator) != (
-        right.dimension, right.low, right.high, right.closed, right.operator
+    if (
+        left.dimension != right.dimension
+        or left.closed != right.closed
+        or left.operator != right.operator
+        or not _same_value(left.low, right.low)
+        or not _same_value(left.high, right.high)
     ):
         return Comparison.CONFLICT
     return Comparison.EQUIVALENT
@@ -159,8 +181,21 @@ def assess(claim, evidence):
             yield requested, outcomes.pop()
 
 
+def canonical_decimal(value):
+    """Canonical plain-decimal text for a Fraction (no reduced fraction strings)."""
+    if value == 0:
+        return "0"
+    with localcontext() as context:
+        context.prec = max(28, len(str(abs(value.numerator))) + len(str(value.denominator)) + 8)
+        decimal_value = Decimal(value.numerator) / Decimal(value.denominator)
+        normalised = decimal_value.normalize()
+    if normalised == 0:
+        return "0"
+    return format(normalised, "f")
+
+
 def missing_numbers(claim, evidence):
-    return sorted({str(m.quantity.low) for m, outcome in assess(claim, evidence)
+    return sorted({canonical_decimal(m.quantity.low) for m, outcome in assess(claim, evidence)
                    if outcome != Comparison.EQUIVALENT})
 
 
