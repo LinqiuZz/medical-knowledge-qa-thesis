@@ -63,6 +63,8 @@ def _env_float(name: str, default: float, *, minimum: float = 0.05) -> float:
         value = float(raw)
     except ValueError:
         return default
+    if not math.isfinite(value):
+        return default
     return max(minimum, value)
 
 
@@ -1522,76 +1524,78 @@ async def save(
     *,
     cancel: Event | None = None,
 ) -> dict:
-    await run_in_threadpool(cleanup)
-    _check_upload_rate(owner, client_key)
-    name = _safe_name(upload.filename)
-    ext = Path(name).suffix.lower()
-    if ext not in _ALLOWED:
-        raise _error(
-            415,
-            "暂不支持该文件类型。可上传 PNG、JPG、WEBP、GIF、PDF、DOCX、TXT、MD、CSV 或 JSON。",
-            retryable=False,
-        )
-    root = directory()
-    aid = uuid.uuid4().hex
-    await _check_storage_quota_async(root, owner, aid, 0, check_count=True)
-    folder = root / aid
-    cancel = cancel if cancel is not None else Event()
-    committed = False
     try:
-        folder.mkdir(parents=True, exist_ok=False)
-        target = folder / "source"
-        head = bytearray()
-        total = 0
-        read_chunk = min(65536, max(1024, int(MAX_BYTES) + 1))
-        with target.open("wb") as out:
-            while True:
-                if cancel.is_set():
-                    raise _UploadCancelled()
-                piece = await upload.read(read_chunk)
-                if not piece:
-                    break
-                total += len(piece)
-                if total > MAX_BYTES:
-                    raise _error(
-                        413,
-                        too_large_message(MAX_BYTES),
-                        retryable=False,
-                        code="file_too_large",
-                    )
-                await _check_storage_quota_async(
-                    root, owner, aid, total, check_count=False
-                )
-                if len(head) < 512:
-                    head.extend(piece[: 512 - len(head)])
-                out.write(piece)
-        if total == 0:
-            raise _error(422, "附件内容为空，请选择非空文件重新上传。", retryable=False)
-        fmt = _format(ext, bytes(head))
-        result = await run_in_threadpool(
-            _index, aid, name, fmt, total, folder, target, owner, semantic, cancel
-        )
-        if cancel.is_set():
-            raise _UploadCancelled()
-        committed = True
-        return result
-    except _UploadCancelled:
-        raise _error(
-            499, "附件上传已取消。", retryable=True, code="upload_cancelled"
-        ) from None
-    except BaseException:
-        cancel.set()
-        raise
-    finally:
+        await run_in_threadpool(cleanup)
+        _check_upload_rate(owner, client_key)
+        name = _safe_name(upload.filename)
+        ext = Path(name).suffix.lower()
+        if ext not in _ALLOWED:
+            raise _error(
+                415,
+                "暂不支持该文件类型。可上传 PNG、JPG、WEBP、GIF、PDF、DOCX、TXT、MD、CSV 或 JSON。",
+                retryable=False,
+            )
+        root = directory()
+        aid = uuid.uuid4().hex
+        await _check_storage_quota_async(root, owner, aid, 0, check_count=True)
+        folder = root / aid
+        cancel = cancel if cancel is not None else Event()
+        committed = False
         try:
+            folder.mkdir(parents=True, exist_ok=False)
+            target = folder / "source"
+            head = bytearray()
+            total = 0
+            read_chunk = min(65536, max(1024, int(MAX_BYTES) + 1))
+            with target.open("wb") as out:
+                while True:
+                    if cancel.is_set():
+                        raise _UploadCancelled()
+                    piece = await upload.read(read_chunk)
+                    if not piece:
+                        break
+                    total += len(piece)
+                    if total > MAX_BYTES:
+                        raise _error(
+                            413,
+                            too_large_message(MAX_BYTES),
+                            retryable=False,
+                            code="file_too_large",
+                        )
+                    await _check_storage_quota_async(
+                        root, owner, aid, total, check_count=False
+                    )
+                    if len(head) < 512:
+                        head.extend(piece[: 512 - len(head)])
+                    out.write(piece)
+            if total == 0:
+                raise _error(
+                    422, "附件内容为空，请选择非空文件重新上传。", retryable=False
+                )
+            fmt = _format(ext, bytes(head))
+            result = await run_in_threadpool(
+                _index, aid, name, fmt, total, folder, target, owner, semantic, cancel
+            )
+            if cancel.is_set():
+                raise _UploadCancelled()
+            committed = True
+            return result
+        except _UploadCancelled:
+            raise _error(
+                499, "附件上传已取消。", retryable=True, code="upload_cancelled"
+            ) from None
+        except BaseException:
+            cancel.set()
+            raise
+        finally:
             with _LOCK:
                 _INFLIGHT.pop(aid, None)
                 if not committed and _COMMITTED_DIR == root:
                     _COMMITTED.pop(aid, None)
             if not committed:
                 await run_in_threadpool(_remove_dir, folder)
-        finally:
-            await upload.close()
+    finally:
+        await upload.close()
 
 
 def _terms(text: str) -> Counter:
