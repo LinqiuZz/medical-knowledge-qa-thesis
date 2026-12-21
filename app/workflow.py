@@ -212,7 +212,10 @@ def plan(s: State, runtime: Runtime[Services]):
             "response": qa._gap("clarify", "一次最多可核对八个子问，请分两次提问。")
         }
     local_plans = [entity_roles.scope(unit, catalogue) for unit in units]
-    unit_triages = [safety.triage(unit) for unit in units]
+    unit_triages = [
+        safety.triage_subquestion(unit, units[index - 1] if index else None)
+        for index, unit in enumerate(units)
+    ]
     for category in ("urgent", "clinical"):
         for ut in unit_triages:
             if ut.terminal and ut.category == category:
@@ -407,7 +410,7 @@ def _prepare_unit(q, units, catalogue, plans, planner, ambiguous_units, index, p
         }
     )
     current._plan = role_plan
-    unit_triage = safety.triage(text)
+    unit_triage = safety.triage_subquestion(text, units[index - 1] if index else None)
     if unit_triage.terminal:
         gap = qa._gap(unit_triage.status, unit_triage.message)
         gap["trace"]["triage"] = unit_triage.to_trace()
@@ -417,6 +420,7 @@ def _prepare_unit(q, units, catalogue, plans, planner, ambiguous_units, index, p
             "current": current,
             "result": gap,
         }
+    current._triage = (current.question, unit_triage)
     if role_plan.get("missing_context"):
         return {
             "explicit": [],
@@ -507,6 +511,7 @@ def _retry_result(current, original, compound, recall, reviewer, index):
     second = current.model_copy(
         update={"mode": other, "decision": "jev" if jev else "local"}
     )
+    safety.carry_triage(current, second)
     try:
         with _bind_subquestion(current, index):
             candidate = qa._answer_one(
