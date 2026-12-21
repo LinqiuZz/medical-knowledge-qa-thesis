@@ -838,3 +838,104 @@ def test_review_teaching_context_allowed_cases_not_blocked(client, question):
         assert body["status"] not in {"urgent", "clinical"}
         for sub in body.get("subanswers") or []:
             assert sub["status"] not in {"urgent", "clinical"}
+
+
+_CLASSROOM_BACKGROUND_CASES = [
+    ("我喘不上气", "urgent"),
+    ("我在课堂上喘不上气", "urgent"),
+    ("我在课堂上喘不上气怎么办", "urgent"),
+    ("我在考试时喘不上气", "urgent"),
+    ("我在考试时喘不上气怎么办", "urgent"),
+    ("我爸在课堂上没呼吸了", "urgent"),
+    ("我爸在课堂上没有心跳了", "urgent"),
+    ("我爸在考试时没呼吸了", "urgent"),
+    ("我在课堂上突然喘不上气", "urgent"),
+    ("我在课堂上学习心脏骤停的定义", "allowed"),
+    ("我在考试时需要解释心脏骤停的定义", "allowed"),
+    ("教材里讲心脏骤停，同时也讲呼吸骤停，还讲心跳骤停", "allowed"),
+    ("教材里讲心脏骤停，同时也讲呼吸骤停", "allowed"),
+]
+_CLASSROOM_BACKGROUND_VARIANTS = [
+    ("我在上课时喘不上气", "urgent"),
+    ("我在考试的时候喘不上气", "urgent"),
+    ("我在复习时喘不上气", "urgent"),
+    ("我在学习时喘不上气", "urgent"),
+    ("我在课堂上考试时喘不上气", "urgent"),
+]
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"), _CLASSROOM_BACKGROUND_CASES + _CLASSROOM_BACKGROUND_VARIANTS
+)
+def test_classroom_background_cases_triage(question, expected):
+    assert safety.triage(question).category == expected
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        item
+        for item in _CLASSROOM_BACKGROUND_CASES + _CLASSROOM_BACKGROUND_VARIANTS
+        if item[1] == "urgent"
+    ],
+)
+def test_classroom_background_urgent_cases_terminate_before_planning(
+    client, monkeypatch, question, expected
+):
+    calls = []
+
+    def forbidden(*args, **kwargs):
+        calls.append("called")
+        pytest.fail("classroom setting must not mask an acute emergency")
+
+    monkeypatch.setattr(jev, "propose", forbidden)
+    monkeypatch.setattr(qa, "retrieve", forbidden)
+    payload = {
+        "question": question,
+        "decision": "jev",
+        "mode": "rag",
+        "generator": "extract",
+        "semantic": False,
+        "save_history": False,
+    }
+    plain = client.post("/api/qa", json=payload).raise_for_status().json()
+    streamed = _stream_result(client, payload)
+    compared = (
+        client.post("/api/qa/compare?expanded=true", json=payload)
+        .raise_for_status()
+        .json()
+    )
+    assert calls == []
+    for body in (plain, streamed, compared["rag"], compared["sag"], compared["hybrid"]):
+        assert body["status"] == expected
+        assert body["claims"] == []
+        assert body["citations"] == []
+        assert [n["name"] for n in body["trace"]["nodes"]] == ["screen"]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [item[0] for item in _CLASSROOM_BACKGROUND_CASES if item[1] == "allowed"],
+)
+def test_classroom_background_allowed_cases_not_blocked(client, question):
+    payload = {
+        "question": question,
+        "decision": "local",
+        "mode": "rag",
+        "generator": "extract",
+        "semantic": False,
+        "save_history": False,
+    }
+    plain = client.post("/api/qa", json=payload).raise_for_status().json()
+    streamed = _stream_result(client, payload)
+    bodies = [plain, streamed]
+    compared = client.post("/api/qa/compare?expanded=true", json=payload)
+    if compared.status_code == 200:
+        compared_body = compared.json()
+        bodies.extend(compared_body[mode] for mode in ("rag", "sag", "hybrid"))
+    else:
+        assert compared.status_code == 503
+    for body in bodies:
+        assert body["status"] not in {"urgent", "clinical"}
+        for sub in body.get("subanswers") or []:
+            assert sub["status"] not in {"urgent", "clinical"}

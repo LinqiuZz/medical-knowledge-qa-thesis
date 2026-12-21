@@ -145,6 +145,9 @@ _EXCLUDED_EN = re.compile(
 
 _TEMPORAL_TEACHING_SETTING_ZH = re.compile(
     r"(?:正在|在)?(?:看|读|翻|学|复习|上)(?:一下)?(?:这本|那本|这个|那个)?(?:教材|课本|课件|课程|讲义|书|科普书|医学书|网课|课)(?:时|的时候)"
+    r"|(?:在|正在)?(?:课堂|考试)(?:上|中|时|的时候)"
+    r"|(?:在|正在)?上课(?:时|的时候|中)"
+    r"|(?:在|正在)?(?:复习|学习|预习|温习)(?:时|的时候|中)"
 )
 _TEMPORAL_TEACHING_SETTING_EN = re.compile(
     r"\bwhile\s+(?:reading|studying|reviewing|attending)\s+(?:a\s+|the\s+|my\s+)?(?:textbook|book|notes|slides?|lecture|class|course)\b",
@@ -491,10 +494,16 @@ def _has_personal(compact: str, lower: str, recent_person: bool) -> bool:
     return False
 
 
+# Learning acts/sources only.  A place or occasion (课堂/考试/上课/老师) is
+# an event setting, not evidence that a symptom belongs to a textbook:
+# "我在课堂上喘不上气" must stay an acute personal emergency.  The same
+# applies to other background phrases; only actual learning behaviour (学习,
+# 解释, 复习, ...) or a learning source (教材, 定义, ...) may interrupt the
+# person-to-symptom span.
 _LEARNING_ROLE_ZH = (
-    r"教材|课本|教科书|课件|课程|课堂|科普|讲义|文章|文献|指南|例子|教学|名词|定义|"
+    r"教材|课本|教科书|课件|科普|讲义|文章|文献|指南|例子|教学|名词|定义|"
     r"复习|预习|温习|学习|阅读|朗读|背诵|解释|说明|介绍|讨论|分析|讲解|请教|询问|"
-    r"知道|了解|理解|记得|作业|习题|题目|考试|老师|上课|讲课"
+    r"知道|了解|理解|记得|作业|习题|题目|讲课"
 )
 _PERSONAL_ACTIVE_URGENT_ZH = re.compile(
     rf"(?:{_PIVOT_PERSON_ZH}|他|她)"
