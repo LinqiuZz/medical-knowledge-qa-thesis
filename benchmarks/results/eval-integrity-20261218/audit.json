@@ -1,0 +1,1040 @@
+{
+  "as_of": "2026-12-18",
+  "commands": [
+    "python -m benchmarks.eval_integrity",
+    "python -m benchmarks.eval_integrity --out-dir <tmp> --manifest-out <tmp>/eval_manifests.json",
+    "python -X utf8 -m pytest -q -rs tests/test_eval_integrity.py tests/test_jev_calibration_e2.py",
+    "python -X utf8 -m pytest -q -rs"
+  ],
+  "historical_results_scope": [
+    {
+      "can_claim_independence": false,
+      "classification": "development_regression",
+      "reason": "atlas-holdout / architecture-probes / atlas-cases 已进入 train_router.development() 训练集；仅同库开发回归",
+      "results": "benchmarks/results/atlas/, benchmarks/results/architecture/"
+    },
+    {
+      "can_claim_independence": false,
+      "classification": "first_test_source_disjoint_then_development_regression",
+      "reason": "五维与训练集 0 重叠（本轮实测）；但已被评测并据结果修复，后续只能算开发回归",
+      "results": "benchmarks/results/cardio/"
+    },
+    {
+      "can_claim_independence": false,
+      "classification": "development_regression",
+      "reason": "passage-heldout 与训练证据段落/来源族大量重叠（见审计分母）；只支持同库重排对比",
+      "results": "benchmarks/results/passages/"
+    },
+    {
+      "can_claim_independence": false,
+      "classification": "unverified_gold_leakage_error_subset",
+      "reason": "v1 用 gold_unit['text']/direct_options 构造输入；原始材料未入库未核验；74/96 为 A 失败错题事后开发子集，禁止作为留出或全量净收益依据",
+      "results": "benchmarks/results/jev-calibration-20261218/"
+    },
+    {
+      "can_claim_independence": false,
+      "classification": "development_regression",
+      "reason": "12 题候选池来自训练同 9 段 5 来源；1 段证据摘要相对当前知识库已漂移；外部基座权重不在库，在线推理未核验",
+      "results": "artifacts/qa-lora/evaluation.json"
+    },
+    {
+      "can_claim_independence": false,
+      "classification": "not_audited_in_four_task_scope",
+      "reason": "不在本四任务清单内，未重新核验其历史首测/复测；不可据此声称独立留出",
+      "results": "benchmarks/results/hpo/"
+    }
+  ],
+  "method": {
+    "canonical_question": "NFKC + lowercase + alphanumeric-only exact intersection",
+    "evidence_passage": "source:index passage intersection, reported separately vs labeled training passages and vs retrievable KB passages",
+    "sample_id": "exact case/sample identifier intersection",
+    "source_family": "source ID (prefix before ':') intersection, reported separately vs labeled training sources and KB sources",
+    "template_near_dup": "difflib.SequenceMatcher ratio >= 0.80 on normalized templates (digits collapsed), excluding exact canonical duplicates already counted under canonical_question"
+  },
+  "near_duplicate_threshold": 0.8,
+  "pre_registered_dimensions": [
+    "sample_id",
+    "canonical_question",
+    "template_near_dup",
+    "evidence_passage",
+    "source_family"
+  ],
+  "schema": "eval-integrity/v1",
+  "script_sha256": "de9a083be40fb1c52e30e436c330d7546c48a9e62a6c2ea76e567311960236e6",
+  "script_version": "eval-integrity/v1.0.0",
+  "tasks": {
+    "jev_calibration": {
+      "eval_sets": {
+        "jev-calibration-20261218": {
+          "artifact": "benchmarks/results/jev-calibration-20261218/summary.json",
+          "overlap": {
+            "dimensions": {
+              "canonical_question": {
+                "denominator": 74,
+                "denominator_basis": "selected_records_declared",
+                "flagged": null,
+                "rate": null,
+                "reason": "missing_raw_record_digest",
+                "status": "unverified"
+              },
+              "evidence_passage": {
+                "denominator": 74,
+                "denominator_basis": "selected_records_declared",
+                "flagged": null,
+                "rate": null,
+                "reason": "missing_raw_record_digest",
+                "status": "unverified"
+              },
+              "sample_id": {
+                "denominator": 74,
+                "denominator_basis": "selected_records_declared",
+                "flagged": null,
+                "rate": null,
+                "reason": "missing_raw_record_digest",
+                "status": "unverified"
+              },
+              "source_family": {
+                "denominator": 74,
+                "denominator_basis": "selected_records_declared",
+                "flagged": null,
+                "rate": null,
+                "reason": "missing_raw_record_digest",
+                "status": "unverified"
+              },
+              "template_near_dup": {
+                "denominator": 74,
+                "denominator_basis": "selected_records_declared",
+                "flagged": null,
+                "rate": null,
+                "reason": "missing_raw_record_digest",
+                "status": "unverified"
+              }
+            },
+            "reason": "missing_raw_record_digest",
+            "status": "unverified"
+          },
+          "records": 74,
+          "scored_records": 74,
+          "sha256_lf": "f3cf2a0b1ff4824f4dc642cc285bf1d49976b07d89eff64952533c5825154d32"
+        }
+      },
+      "inventory": {
+        "evaluation": {
+          "artifact": "benchmarks/results/jev-calibration-20261218/summary.json",
+          "default_changed": false,
+          "default_policy": "baseline-0.80",
+          "evidence_class": "development_post_hoc",
+          "gold_status": {
+            "answered": 69,
+            "clarify": 5
+          },
+          "is_holdout": false,
+          "mention_aligned_records": 70,
+          "records": 74,
+          "schema": "jev-calibration-e2/v1",
+          "sha256_lf": "f3cf2a0b1ff4824f4dc642cc285bf1d49976b07d89eff64952533c5825154d32",
+          "switch_gate": {
+            "blocked_by": [
+              "no_independent_holdout",
+              "outcomes_missing",
+              "outcomes_incomplete"
+            ],
+            "default_changed": false,
+            "default_policy": "baseline-0.80",
+            "holdout_validated": false,
+            "recommend_switch": false
+          },
+          "units": 95
+        },
+        "missing_raw_materials": [
+          {
+            "declared_sha256": "994efe01aee354e5a9583f3b88a5629a381e8a3443c30db2243a6abcb717a9d8",
+            "path": "runtime/e2-r2-1218/rescue.jsonl",
+            "present": false
+          },
+          {
+            "declared_sha256": "88eb1573224a2f61e0ed89f76d07cf5cec1325447538e431a41417549a9e812f",
+            "path": "runtime/e2-blind-1217/sealed/gold.jsonl.enc",
+            "present": false
+          },
+          {
+            "declared_sha256": null,
+            "path": "runtime/e2-blind-1217/private/gold.key",
+            "present": false
+          },
+          {
+            "declared_sha256": null,
+            "path": "runtime/e2-blind-1217/sealed/questions.jsonl.enc",
+            "present": false
+          }
+        ],
+        "training_or_tuning": {
+          "note": "同一 A 失败 74/96 错题子集同时用于事后选定候选阈值，属于已接触开发回归样本，不可作为留出",
+          "raw_record_digest_available": false,
+          "touched_same_records": 74
+        }
+      },
+      "status": "unverified_missing_raw_artifacts",
+      "task": "jev_calibration"
+    },
+    "lora_qa": {
+      "eval_sets": {
+        "qa-lora-evaluation": {
+          "artifact": "artifacts/qa-lora/evaluation.json",
+          "overlap": {
+            "canonical_question": {
+              "denominator": 12,
+              "denominator_basis": "all_records",
+              "flagged": 0,
+              "overlap_ids_sha256": null,
+              "rate": 0.0
+            },
+            "evidence_passage": {
+              "denominator": 12,
+              "denominator_basis": "scored_records",
+              "flagged": 12,
+              "kb_retrievable": {
+                "items_any_overlap": 12,
+                "overlap_ids_sha256": "f7a382430a931f4b16a620c6c8db7df903b309cbbae8868de33f902dcaa80371",
+                "passage_refs_overlap": 24,
+                "unique_overlap": 9
+              },
+              "labeled_training": {
+                "items_any_overlap": 12,
+                "overlap_ids_sha256": "f7a382430a931f4b16a620c6c8db7df903b309cbbae8868de33f902dcaa80371",
+                "unique_overlap": 9
+              },
+              "passage_refs_overlap": 24,
+              "passage_refs_total": 24,
+              "rate": 1.0,
+              "unique_eval_passages": 9
+            },
+            "expected_targets": {
+              "answerable_records": 7,
+              "answerable_records_all_targets_in_training": 7,
+              "labeled_target_refs": 9,
+              "overlap_with_training_passages": 9,
+              "scope": "answerable test rows (expected citation sets)"
+            },
+            "records_total": 12,
+            "sample_id": {
+              "denominator": 12,
+              "denominator_basis": "all_records",
+              "flagged": 0,
+              "overlap_ids_sha256": null,
+              "rate": 0.0
+            },
+            "scored_records": 12,
+            "source_family": {
+              "denominator": 12,
+              "denominator_basis": "scored_records",
+              "flagged": 12,
+              "kb_retrievable": {
+                "items_any_overlap": 12,
+                "overlap_ids_sha256": "14afdb0424b4a92cb50aea714906d3132809355af3681b154f1c3f6af63c10a1",
+                "overlap_source_families": [
+                  "btch",
+                  "medline",
+                  "nhsa",
+                  "ptbxl",
+                  "xmu"
+                ]
+              },
+              "labeled_training": {
+                "items_any_overlap": 12,
+                "overlap_source_families": [
+                  "btch",
+                  "medline",
+                  "nhsa",
+                  "ptbxl",
+                  "xmu"
+                ]
+              },
+              "rate": 1.0,
+              "unique_eval_families": 5
+            },
+            "template_near_dup": {
+              "denominator": 12,
+              "denominator_basis": "all_records",
+              "flagged": 0,
+              "overlap_ids_sha256": null,
+              "rate": 0.0,
+              "threshold": 0.8
+            }
+          },
+          "records": 12,
+          "scored_records": 12,
+          "sha256_lf": "b12ae308b572e53967307518a71693ebad7416915b77a48fc6c6791af42285b2"
+        }
+      },
+      "inventory": {
+        "evaluation_summary": {
+          "adapter_correct": 9,
+          "base_correct": 1,
+          "evidence_summary_drift": {
+            "fuzzy_resolved_unique": 1,
+            "rows_adapter_with_drift": 4,
+            "rows_base_with_drift": 4,
+            "unique_unmatched_summary_texts": 1
+          },
+          "held_out": 12
+        },
+        "kb_retrievable": {
+          "file": {
+            "path": "data/knowledge.json",
+            "present": true,
+            "sha256_lf": "42618cbff908533382146b6ae2a3a490189d56d2b7c1285f46083819b091bf3c"
+          },
+          "passages": 9,
+          "source_families": [
+            "btch",
+            "medline",
+            "nhsa",
+            "ptbxl",
+            "xmu"
+          ],
+          "sources": 5
+        },
+        "training": {
+          "definition_sha256_lf": "8e5ba137fee965123c54b862c1e7bc503092babf9aae0ad94480b5f71f1586a3",
+          "evaluation_training_examples": 159,
+          "labeled_evidence_passages": 9,
+          "labeled_rows": 159,
+          "labeled_source_families": [
+            "btch",
+            "medline",
+            "nhsa",
+            "ptbxl",
+            "xmu"
+          ],
+          "matches_reported_training_examples": true,
+          "prompt_rows": 135,
+          "status_rows": 24,
+          "unique_questions": 62
+        }
+      },
+      "status": "verified_dataset_overlap_live_inference_unverified",
+      "task": "lora_qa"
+    },
+    "passage_scoring": {
+      "eval_sets": {
+        "passage-heldout": {
+          "artifact": "benchmarks/passage-heldout.json",
+          "overlap": {
+            "canonical_question": {
+              "denominator": 36,
+              "denominator_basis": "all_records",
+              "flagged": 0,
+              "overlap_ids_sha256": null,
+              "rate": 0.0
+            },
+            "evidence_passage": {
+              "denominator": 36,
+              "denominator_basis": "scored_records",
+              "flagged": 29,
+              "kb_retrievable": {
+                "items_any_overlap": 36,
+                "overlap_ids_sha256": "914f468c7ab7cbc4c0bee26d0b483167bf955bb90d53cbe780ae66d6bbaee7ec",
+                "passage_refs_overlap": 105,
+                "unique_overlap": 32
+              },
+              "labeled_training": {
+                "items_any_overlap": 29,
+                "overlap_ids_sha256": "6b3af3dd874f26932eea7a10c07eade3e0824eec633e938c88d6401421ebaae3",
+                "unique_overlap": 25
+              },
+              "passage_refs_overlap": 75,
+              "passage_refs_total": 119,
+              "rate": 0.8055555555555556,
+              "unique_eval_passages": 42
+            },
+            "records_total": 36,
+            "sample_id": {
+              "denominator": 36,
+              "denominator_basis": "all_records",
+              "flagged": 0,
+              "overlap_ids_sha256": null,
+              "rate": 0.0
+            },
+            "scored_records": 36,
+            "source_family": {
+              "denominator": 36,
+              "denominator_basis": "scored_records",
+              "flagged": 36,
+              "kb_retrievable": {
+                "items_any_overlap": 36,
+                "overlap_ids_sha256": "17533fa7a50bd60dde3ac93ce7ec996b8c17d04dab1310135a9e39cbfe6fcf43",
+                "overlap_source_families": [
+                  "aha_af",
+                  "aha_arr",
+                  "aha_fast",
+                  "aha_pac",
+                  "aha_slow",
+                  "liberty",
+                  "lit_pr",
+                  "lit_qt",
+                  "lit_rate",
+                  "lit_sinus",
+                  "lit_st",
+                  "lit_t",
+                  "med_elect",
+                  "med_event",
+                  "medline",
+                  "msd_ecg",
+                  "nhlbi_beat",
+                  "nhlbi_chambers",
+                  "nhlbi_ectopic",
+                  "ptbxl"
+                ]
+              },
+              "labeled_training": {
+                "items_any_overlap": 36,
+                "overlap_source_families": [
+                  "aha_af",
+                  "aha_arr",
+                  "aha_fast",
+                  "aha_pac",
+                  "aha_slow",
+                  "liberty",
+                  "lit_pr",
+                  "lit_qt",
+                  "lit_rate",
+                  "lit_sinus",
+                  "lit_st",
+                  "lit_t",
+                  "med_elect",
+                  "medline",
+                  "msd_ecg",
+                  "nhlbi_beat",
+                  "nhlbi_chambers",
+                  "nhlbi_ectopic",
+                  "ptbxl"
+                ]
+              },
+              "rate": 1.0,
+              "unique_eval_families": 27
+            },
+            "template_near_dup": {
+              "denominator": 36,
+              "denominator_basis": "all_records",
+              "flagged": 0,
+              "overlap_ids_sha256": null,
+              "rate": 0.0,
+              "threshold": 0.8
+            }
+          },
+          "records": 36,
+          "scored_records": 36,
+          "sha256_lf": "bda9d2a82635a3baad7cc413bfb9ed834ebbab2763dfecb2cd0dea646f3882e1"
+        }
+      },
+      "inventory": {
+        "kb_retrievable": {
+          "passages": 51,
+          "source_families": [
+            "aha_af",
+            "aha_arr",
+            "aha_fast",
+            "aha_pac",
+            "aha_slow",
+            "borders",
+            "btch",
+            "ishne_hrs",
+            "liberty",
+            "lit_j",
+            "lit_p",
+            "lit_pr",
+            "lit_qt",
+            "lit_rate",
+            "lit_sinus",
+            "lit_st",
+            "lit_t",
+            "med_diary",
+            "med_elect",
+            "med_event",
+            "medline",
+            "medline_rhythm",
+            "msd_ecg",
+            "nhlbi_beat",
+            "nhlbi_chambers",
+            "nhlbi_ectopic",
+            "nhs_ecg",
+            "nhsa",
+            "ptbxl",
+            "xmu"
+          ],
+          "sources": 30
+        },
+        "training": {
+          "labeled_evidence_passages": 29,
+          "labeled_pairs": 1938,
+          "labeled_questions": 38,
+          "labeled_source_families": [
+            "aha_af",
+            "aha_arr",
+            "aha_fast",
+            "aha_pac",
+            "aha_slow",
+            "liberty",
+            "lit_j",
+            "lit_pr",
+            "lit_qt",
+            "lit_rate",
+            "lit_sinus",
+            "lit_st",
+            "lit_t",
+            "med_elect",
+            "medline",
+            "msd_ecg",
+            "nhlbi_beat",
+            "nhlbi_chambers",
+            "nhlbi_ectopic",
+            "nhs_ecg",
+            "ptbxl"
+          ],
+          "passages_per_question": 51,
+          "positive_pairs": 90,
+          "scorer_training": {
+            "matches_computed": true,
+            "pairs": 1938,
+            "passages": 51,
+            "positive": 90,
+            "questions": 38,
+            "sources": 30
+          }
+        },
+        "training_artifact": {
+          "path": "data/sag2-scorer.json",
+          "present": true,
+          "sha256_lf": "cb27cd375218de16f6753786624a255776e637b2ee37970eff39e7c51b4db41f"
+        }
+      },
+      "status": "verified_offline_reproducible",
+      "task": "passage_scoring"
+    },
+    "router": {
+      "eval_sets": {
+        "architecture-probes": {
+          "artifact": "benchmarks/architecture-probes.json",
+          "overlap": {
+            "canonical_question": {
+              "denominator": 20,
+              "denominator_basis": "all_records",
+              "flagged": 16,
+              "overlap_ids_sha256": "912b01ca18ff63e5ef4c2abe2360cf29a47c228b3ff79b128d9db0c944c82de1",
+              "rate": 0.8
+            },
+            "evidence_passage": {
+              "denominator": 16,
+              "denominator_basis": "scored_records",
+              "flagged": 16,
+              "kb_retrievable": {
+                "items_any_overlap": 16,
+                "overlap_ids_sha256": "ac165566b75c9f1240bd2471df2933db0c00cebcb45f1c7b77e15bbdbac1d21f",
+                "passage_refs_overlap": 32,
+                "unique_overlap": 21
+              },
+              "labeled_training": {
+                "items_any_overlap": 16,
+                "overlap_ids_sha256": "ac165566b75c9f1240bd2471df2933db0c00cebcb45f1c7b77e15bbdbac1d21f",
+                "unique_overlap": 21
+              },
+              "passage_refs_overlap": 32,
+              "passage_refs_total": 32,
+              "rate": 1.0,
+              "unique_eval_passages": 21
+            },
+            "records_total": 20,
+            "sample_id": {
+              "denominator": 20,
+              "denominator_basis": "all_records",
+              "flagged": 16,
+              "overlap_ids_sha256": "912b01ca18ff63e5ef4c2abe2360cf29a47c228b3ff79b128d9db0c944c82de1",
+              "rate": 0.8
+            },
+            "scored_records": 16,
+            "source_family": {
+              "denominator": 16,
+              "denominator_basis": "scored_records",
+              "flagged": 16,
+              "kb_retrievable": {
+                "items_any_overlap": 16,
+                "overlap_ids_sha256": "6fadf6640074a6c90e985aed59a2a8debbba528343ca1d3474c240ead233d146",
+                "overlap_source_families": [
+                  "aha_fast",
+                  "aha_pac",
+                  "aha_slow",
+                  "liberty",
+                  "lit_pr",
+                  "lit_qt",
+                  "lit_st",
+                  "lit_t",
+                  "med_diary",
+                  "med_elect",
+                  "medline",
+                  "msd_ecg",
+                  "nhlbi_beat",
+                  "nhlbi_chambers",
+                  "nhs_ecg"
+                ]
+              },
+              "labeled_training": {
+                "items_any_overlap": 16,
+                "overlap_source_families": [
+                  "aha_fast",
+                  "aha_pac",
+                  "aha_slow",
+                  "liberty",
+                  "lit_pr",
+                  "lit_qt",
+                  "lit_st",
+                  "lit_t",
+                  "med_diary",
+                  "med_elect",
+                  "medline",
+                  "msd_ecg",
+                  "nhlbi_beat",
+                  "nhlbi_chambers",
+                  "nhs_ecg"
+                ]
+              },
+              "rate": 1.0,
+              "unique_eval_families": 15
+            },
+            "template_near_dup": {
+              "denominator": 20,
+              "denominator_basis": "all_records",
+              "flagged": 0,
+              "overlap_ids_sha256": null,
+              "rate": 0.0,
+              "threshold": 0.8
+            }
+          },
+          "records": 20,
+          "scored_records": 16,
+          "sha256_lf": "dcfbb3aef2cae8c76160867285cb7d74595d0064eeba1cec9f1b83afd46ef897"
+        },
+        "atlas-cases": {
+          "artifact": "benchmarks/atlas-cases.json",
+          "overlap": {
+            "canonical_question": {
+              "denominator": 48,
+              "denominator_basis": "all_records",
+              "flagged": 40,
+              "overlap_ids_sha256": "e279383f6a7b51ee0d79fc206359320488ae62db96b4b4ffd49a74220cb9220b",
+              "rate": 0.8333333333333334
+            },
+            "evidence_passage": {
+              "denominator": 40,
+              "denominator_basis": "scored_records",
+              "flagged": 40,
+              "kb_retrievable": {
+                "items_any_overlap": 40,
+                "overlap_ids_sha256": "e345b39cfedfa8d8db6ab6138e131c57e1b421bd0f25e61f64071f81321de8b0",
+                "passage_refs_overlap": 77,
+                "unique_overlap": 37
+              },
+              "labeled_training": {
+                "items_any_overlap": 40,
+                "overlap_ids_sha256": "e345b39cfedfa8d8db6ab6138e131c57e1b421bd0f25e61f64071f81321de8b0",
+                "unique_overlap": 37
+              },
+              "passage_refs_overlap": 77,
+              "passage_refs_total": 77,
+              "rate": 1.0,
+              "unique_eval_passages": 37
+            },
+            "records_total": 48,
+            "sample_id": {
+              "denominator": 48,
+              "denominator_basis": "all_records",
+              "flagged": 40,
+              "overlap_ids_sha256": "e279383f6a7b51ee0d79fc206359320488ae62db96b4b4ffd49a74220cb9220b",
+              "rate": 0.8333333333333334
+            },
+            "scored_records": 40,
+            "source_family": {
+              "denominator": 40,
+              "denominator_basis": "scored_records",
+              "flagged": 40,
+              "kb_retrievable": {
+                "items_any_overlap": 40,
+                "overlap_ids_sha256": "9fc661da040076b95dcd73559975a731c4051bd66c79c598f0793408167e93ef",
+                "overlap_source_families": [
+                  "aha_af",
+                  "aha_arr",
+                  "aha_fast",
+                  "aha_pac",
+                  "aha_slow",
+                  "liberty",
+                  "lit_j",
+                  "lit_p",
+                  "lit_pr",
+                  "lit_qt",
+                  "lit_rate",
+                  "lit_sinus",
+                  "lit_st",
+                  "lit_t",
+                  "med_elect",
+                  "medline",
+                  "msd_ecg",
+                  "nhlbi_beat",
+                  "nhlbi_chambers",
+                  "nhs_ecg",
+                  "ptbxl"
+                ]
+              },
+              "labeled_training": {
+                "items_any_overlap": 40,
+                "overlap_source_families": [
+                  "aha_af",
+                  "aha_arr",
+                  "aha_fast",
+                  "aha_pac",
+                  "aha_slow",
+                  "liberty",
+                  "lit_j",
+                  "lit_p",
+                  "lit_pr",
+                  "lit_qt",
+                  "lit_rate",
+                  "lit_sinus",
+                  "lit_st",
+                  "lit_t",
+                  "med_elect",
+                  "medline",
+                  "msd_ecg",
+                  "nhlbi_beat",
+                  "nhlbi_chambers",
+                  "nhs_ecg",
+                  "ptbxl"
+                ]
+              },
+              "rate": 1.0,
+              "unique_eval_families": 21
+            },
+            "template_near_dup": {
+              "denominator": 48,
+              "denominator_basis": "all_records",
+              "flagged": 0,
+              "overlap_ids_sha256": null,
+              "rate": 0.0,
+              "threshold": 0.8
+            }
+          },
+          "records": 48,
+          "scored_records": 40,
+          "sha256_lf": "641bdee36c29873b4290625d0b09121728da2f0f8c2ac0ec2d9925154e1d6729"
+        },
+        "atlas-holdout": {
+          "artifact": "benchmarks/atlas-holdout.json",
+          "overlap": {
+            "canonical_question": {
+              "denominator": 30,
+              "denominator_basis": "all_records",
+              "flagged": 24,
+              "overlap_ids_sha256": "dbed6f565196a4262f51b0491009bd9a7df36706614f6827b392155a15fb6b3e",
+              "rate": 0.8
+            },
+            "evidence_passage": {
+              "denominator": 24,
+              "denominator_basis": "scored_records",
+              "flagged": 24,
+              "kb_retrievable": {
+                "items_any_overlap": 24,
+                "overlap_ids_sha256": "4ec9b3546427d5f58bf8071b8073b7b1fe461a64e3fdade9f98b037e96bda11a",
+                "passage_refs_overlap": 43,
+                "unique_overlap": 26
+              },
+              "labeled_training": {
+                "items_any_overlap": 24,
+                "overlap_ids_sha256": "4ec9b3546427d5f58bf8071b8073b7b1fe461a64e3fdade9f98b037e96bda11a",
+                "unique_overlap": 26
+              },
+              "passage_refs_overlap": 43,
+              "passage_refs_total": 43,
+              "rate": 1.0,
+              "unique_eval_passages": 26
+            },
+            "records_total": 30,
+            "sample_id": {
+              "denominator": 30,
+              "denominator_basis": "all_records",
+              "flagged": 24,
+              "overlap_ids_sha256": "dbed6f565196a4262f51b0491009bd9a7df36706614f6827b392155a15fb6b3e",
+              "rate": 0.8
+            },
+            "scored_records": 24,
+            "source_family": {
+              "denominator": 24,
+              "denominator_basis": "scored_records",
+              "flagged": 24,
+              "kb_retrievable": {
+                "items_any_overlap": 24,
+                "overlap_ids_sha256": "b2b541e83460a25827fcb9dd9193484369c767c43c4beb1062bb300ff25e3d9e",
+                "overlap_source_families": [
+                  "aha_arr",
+                  "aha_fast",
+                  "aha_pac",
+                  "aha_slow",
+                  "liberty",
+                  "lit_j",
+                  "lit_pr",
+                  "lit_qt",
+                  "lit_st",
+                  "lit_t",
+                  "med_diary",
+                  "med_elect",
+                  "med_event",
+                  "medline",
+                  "msd_ecg",
+                  "nhlbi_beat",
+                  "nhlbi_chambers",
+                  "nhlbi_ectopic",
+                  "nhs_ecg"
+                ]
+              },
+              "labeled_training": {
+                "items_any_overlap": 24,
+                "overlap_source_families": [
+                  "aha_arr",
+                  "aha_fast",
+                  "aha_pac",
+                  "aha_slow",
+                  "liberty",
+                  "lit_j",
+                  "lit_pr",
+                  "lit_qt",
+                  "lit_st",
+                  "lit_t",
+                  "med_diary",
+                  "med_elect",
+                  "med_event",
+                  "medline",
+                  "msd_ecg",
+                  "nhlbi_beat",
+                  "nhlbi_chambers",
+                  "nhlbi_ectopic",
+                  "nhs_ecg"
+                ]
+              },
+              "rate": 1.0,
+              "unique_eval_families": 19
+            },
+            "template_near_dup": {
+              "denominator": 30,
+              "denominator_basis": "all_records",
+              "flagged": 0,
+              "overlap_ids_sha256": null,
+              "rate": 0.0,
+              "threshold": 0.8
+            }
+          },
+          "records": 30,
+          "scored_records": 24,
+          "sha256_lf": "7ac043970af59acc8cd496525195b374c27aab115a8fe9e36fcc1125308a47ca"
+        },
+        "cardio-heldout": {
+          "artifact": "benchmarks/cardio-heldout.json",
+          "overlap": {
+            "canonical_question": {
+              "denominator": 40,
+              "denominator_basis": "all_records",
+              "flagged": 0,
+              "overlap_ids_sha256": null,
+              "rate": 0.0
+            },
+            "evidence_passage": {
+              "denominator": 32,
+              "denominator_basis": "scored_records",
+              "flagged": 0,
+              "kb_retrievable": {
+                "items_any_overlap": 0,
+                "overlap_ids_sha256": null,
+                "passage_refs_overlap": 0,
+                "unique_overlap": 0
+              },
+              "labeled_training": {
+                "items_any_overlap": 0,
+                "overlap_ids_sha256": null,
+                "unique_overlap": 0
+              },
+              "passage_refs_overlap": 0,
+              "passage_refs_total": 58,
+              "rate": 0.0,
+              "unique_eval_passages": 36
+            },
+            "records_total": 40,
+            "sample_id": {
+              "denominator": 40,
+              "denominator_basis": "all_records",
+              "flagged": 0,
+              "overlap_ids_sha256": null,
+              "rate": 0.0
+            },
+            "scored_records": 32,
+            "source_family": {
+              "denominator": 32,
+              "denominator_basis": "scored_records",
+              "flagged": 0,
+              "kb_retrievable": {
+                "items_any_overlap": 0,
+                "overlap_ids_sha256": null,
+                "overlap_source_families": []
+              },
+              "labeled_training": {
+                "items_any_overlap": 0,
+                "overlap_source_families": []
+              },
+              "rate": 0.0,
+              "unique_eval_families": 21
+            },
+            "template_near_dup": {
+              "denominator": 40,
+              "denominator_basis": "all_records",
+              "flagged": 0,
+              "overlap_ids_sha256": null,
+              "rate": 0.0,
+              "threshold": 0.8
+            }
+          },
+          "records": 40,
+          "scored_records": 32,
+          "sha256_lf": "a7abe513beacdb31cdd9c1f9286f57c5f930ed37d0f5300e307518f7defb34db"
+        }
+      },
+      "inventory": {
+        "kb_retrievable": {
+          "files": [
+            {
+              "path": "data/knowledge.json",
+              "present": true,
+              "sha256_lf": "42618cbff908533382146b6ae2a3a490189d56d2b7c1285f46083819b091bf3c"
+            },
+            {
+              "path": "data/wiki-extra.json",
+              "present": true,
+              "sha256_lf": "a4379a6a6ad509870c5962a8303c4c733e83bcabc0c24a71f621eb75fbc8e862"
+            },
+            {
+              "path": "data/ecg-atlas.json",
+              "present": true,
+              "sha256_lf": "d70fe1e1ceecfe246cb3c591d81e2d3486587467dba442e204650896185633dc"
+            }
+          ],
+          "passages": 51,
+          "source_families": [
+            "aha_af",
+            "aha_arr",
+            "aha_fast",
+            "aha_pac",
+            "aha_slow",
+            "borders",
+            "btch",
+            "ishne_hrs",
+            "liberty",
+            "lit_j",
+            "lit_p",
+            "lit_pr",
+            "lit_qt",
+            "lit_rate",
+            "lit_sinus",
+            "lit_st",
+            "lit_t",
+            "med_diary",
+            "med_elect",
+            "med_event",
+            "medline",
+            "medline_rhythm",
+            "msd_ecg",
+            "nhlbi_beat",
+            "nhlbi_chambers",
+            "nhlbi_ectopic",
+            "nhs_ecg",
+            "nhsa",
+            "ptbxl",
+            "xmu"
+          ],
+          "sources": 30
+        },
+        "training": {
+          "labeled_evidence_passages": 42,
+          "labeled_questions": 80,
+          "labeled_source_families": [
+            "aha_af",
+            "aha_arr",
+            "aha_fast",
+            "aha_pac",
+            "aha_slow",
+            "liberty",
+            "lit_j",
+            "lit_p",
+            "lit_pr",
+            "lit_qt",
+            "lit_rate",
+            "lit_sinus",
+            "lit_st",
+            "lit_t",
+            "med_diary",
+            "med_elect",
+            "med_event",
+            "medline",
+            "msd_ecg",
+            "nhlbi_beat",
+            "nhlbi_chambers",
+            "nhlbi_ectopic",
+            "nhs_ecg",
+            "ptbxl"
+          ],
+          "route_model_training": {
+            "budgets": [
+              8,
+              16
+            ],
+            "observations_note": "route-model.observations.json 未入库，逐臂原始观测未核验；仅训练样本集合与元数据可核验",
+            "observations_present": false,
+            "outcomes_digest": "97209f68bae7164fe281b96a88e1c1796fa241152568aee8da2ef7e8d24e3f56",
+            "questions": 80,
+            "samples": 192
+          },
+          "samples_two_budgets": 192,
+          "subquestions": 96
+        },
+        "training_artifact": {
+          "path": "data/route-model.json",
+          "present": true,
+          "sha256_lf": "6b7aea0be406b30adda2bcb1034d6b8656ab31d3be1e8c1e609430e94398bd04"
+        }
+      },
+      "status": "verified_inputs_observations_unverified",
+      "task": "router"
+    }
+  },
+  "verification": {
+    "raw_record_digest_policy": "missing raw-record digest => unverified (never reported as clean)",
+    "script_sha256": "de9a083be40fb1c52e30e436c330d7546c48a9e62a6c2ea76e567311960236e6",
+    "script_version": "eval-integrity/v1.0.0",
+    "unverified": [
+      {
+        "detail": "runtime E2 rescue/gold/questions/key 不在公开仓库，历史 74 条逐记录不可核验",
+        "reason": "missing_raw_record_digest",
+        "task": "jev_calibration"
+      },
+      {
+        "detail": "route-model.observations.json 未入库，逐臂原始观测未核验；训练输入集合可核验",
+        "reason": "observations_not_committed",
+        "task": "router"
+      },
+      {
+        "detail": "外部基座权重不在库，在线推理未核验；仅数据集重叠可核验",
+        "reason": "external_base_weights_not_in_repo",
+        "task": "lora_qa"
+      },
+      {
+        "detail": "未在四任务审计中重新核验",
+        "reason": "out_of_four_task_scope",
+        "task": "hpo"
+      }
+    ]
+  }
+}

@@ -147,3 +147,9 @@ GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1]
 ## 可复制的接力 Prompt
 
 > 继续《基于本地知识图谱与检索增强的医疗常识问答系统设计与实现》。先核对 main、本地工作区及 docs/HANDOFF.md。复跑实际 Bolt 集成和浏览器主流程。预热 Ollama，用 python -m benchmarks.dsh probe、compare、timeout 复验可选 DSH，保留逐子问误拒、工具列表和耗时。用新的留出题衡量复核表现。有 JEV_API_KEY（Moark，或旧 TYPESAFE_API_KEY）时单独运行 Jev 评测，引用有标注且真实返回的选路样本。拉取远端后正常推送，私有配置和运行数据留在本机。LoRA 追加训练暂缓。
+
+## 评测数据隔离与重叠审计（#38）
+
+[四任务重叠审计与纠偏报告](../benchmarks/results/eval-integrity-20261218/report.md) · [机器可读审计](../benchmarks/results/eval-integrity-20261218/audit.json) · [评测清单与留出预注册协议](../benchmarks/manifests/eval_manifests.json)
+
+2026-12-18 新增离线、仅标准库的 enchmarks/eval_integrity.py，按 sample_id、规范题面、模板（近重复 0.80）、证据段落、来源族 5 维审计路由、段落评分、JEV 校准与 LoRA 四任务的训练/评测交集，产物只含计数、交集、哈希与来源族 ID。历史结果只读；tlas/architecture/cardio/passages/qa-lora 只能作开发回归，jev-calibration-20261218 的 74/96 错题子集未核验且不可作留出或全量净收益依据；eval_manifests.json 仅预注册按来源族+模板分组的留出协议，尚需新收集未接触样本冻结。JEV 校准 v2（enchmarks/jev_calibration_e2.py）已隔离规划输入与金标评分，默认策略保持 aseline-0.80。
