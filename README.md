@@ -192,9 +192,9 @@ Moark 的自动选路在一次请求中给出首选路径和备用方案。仅�
 
 独立多跳题集由工程人员从当前教学库编制，未经独立医学审稿或外部盲测。36 题的两跳/三跳对照、固定设置、严格匹配口径和已知局限见[独立多跳报告](benchmarks/results/independent/report.md)。
 
-链式问题的关系跨度与显式步数（如“向上查两级上位表型”“QT间期起点所在波群”）在 `app/chain.py` 统一解析，规划结果包含锚点、关系顺序、方向、跳数与失败原因；需要回退旧规划时设置环境变量 `ECG_CHAIN_PLAN=legacy`。详见 [#39 审计报告](benchmarks/results/multihop-plan-39-20261218/report.md)。
+链式问题的关系跨度与显式步数（如“向上查两级上位表型”“QT间期起点所在波群”）在 `app/chain.py` 统一解析，规划结果包含锚点、关系顺序、方向、跳数与失败原因；需要回退旧规划时设置环境变量 `ECG_CHAIN_PLAN=legacy`。详见 [#39 首次审计报告](benchmarks/results/multihop-plan-39-20261218/report.md)与 [Round 4 修复后正式复测（2026-12-20，受测 `9bf5f20`）](benchmarks/results/multihop-plan-39-20261220-rerun/report.md)。首次历史证据缺失、部分解决；新增复测完整记录，不替代首次。
 
-当前 head 验证见 [verification-defdcf2.md](benchmarks/results/multihop-plan-39-20261218/verification-defdcf2.md)（受测提交 `defdcf2`）；历史记录：[ae13d0a 复审 head 复验](benchmarks/results/multihop-plan-39-20261218/verification-ae13d0ab.md)（修复前基线）、[bb30035 实现提交复验](benchmarks/results/multihop-plan-39-20261218/verification-bb30035.md)。
+Round 3 验证见 [verification-defdcf2.md](benchmarks/results/multihop-plan-39-20261218/verification-defdcf2.md)（受测提交 `defdcf2`）；历史记录：[ae13d0a 复审 head 复验](benchmarks/results/multihop-plan-39-20261218/verification-ae13d0ab.md)（修复前基线）、[bb30035 实现提交复验](benchmarks/results/multihop-plan-39-20261218/verification-bb30035.md)。
 
 ## 可选的逐子问证据复核
 

@@ -12,7 +12,7 @@
 
 [独立多跳四方案对照（2026-12-16）](results/independent/report.md) · [管理员评测看板](http://127.0.0.1:8791/#admin-eval)
 
-[#39 链式关系跨度与显式步数审计](results/multihop-plan-39-20261218/report.md) · 当前 head 验证 [verification-defdcf2.md](results/multihop-plan-39-20261218/verification-defdcf2.md)（历史：[ae13d0a 复审 head 基线](results/multihop-plan-39-20261218/verification-ae13d0ab.md)、[bb30035 实现提交](results/multihop-plan-39-20261218/verification-bb30035.md)）
+[#39 链式关系跨度与显式步数审计](results/multihop-plan-39-20261218/report.md)（首次） · [Round 4 修复后正式复测（2026-12-20，受测 `9bf5f20`）](results/multihop-plan-39-20261220-rerun/report.md)（新增复测完整记录，不替代首次） · Round 3 验证 [verification-defdcf2.md](results/multihop-plan-39-20261218/verification-defdcf2.md)（历史：[ae13d0a 复审 head 基线](results/multihop-plan-39-20261218/verification-ae13d0ab.md)、[bb30035 实现提交](results/multihop-plan-39-20261218/verification-bb30035.md)）
 
 [JEV 按需调用 Qwen 的三组对照（2026-12-16）](results/adaptive/report.md)。关闭、全量与按需的完整率为 22/24、23/24、23/24；唯一改善与关系补查缺陷混淆，修复后的本地复测在无 Qwen 时 24/24。
 
