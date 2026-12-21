@@ -639,12 +639,19 @@ def test_attachment_semantic_ranking_with_wemm(client, monkeypatch):
         ]
 
     monkeypatch.setattr(embeddings, "embed_texts", vectors)
-    first = client.post(
+    default_local = client.post(
         "/api/attachments",
+        files={"file": ("默认本地.txt", "本地默认记录。".encode(), "text/plain")},
+    ).json()
+    assert default_local["embedded"] is False
+    assert default_local["processing_mode"] == "local"
+
+    first = client.post(
+        "/api/attachments?consent_embedding=true",
         files={"file": ("乙.txt", "乙组记录。".encode(), "text/plain")},
     ).json()
     second = client.post(
-        "/api/attachments",
+        "/api/attachments?consent_embedding=true",
         files={"file": ("甲.txt", "甲组记录。".encode(), "text/plain")},
     ).json()
     assert first["embedded"] is True and second["embedded"] is True
@@ -654,6 +661,12 @@ def test_attachment_semantic_ranking_with_wemm(client, monkeypatch):
         "测试问题。",
         mode="rag",
         attachments=[first["id"], second["id"]],
+        attachment_consent={
+            "status": "granted",
+            "embedding": True,
+            "multimodal": False,
+            "attachment_ids": [first["id"], second["id"]],
+        },
     ).json()
     trace = result["trace"]["attachments"]
     assert trace["ranking"] == "wemm-embedding"
@@ -676,12 +689,21 @@ def test_image_attachment_embedding_marks_semantic_ranking(client, monkeypatch):
     )
     monkeypatch.setattr(embeddings, "embed_image", lambda raw: [0.0, 1.0])
     meta = client.post(
-        "/api/attachments",
+        "/api/attachments?consent_embedding=true",
         files={"file": ("心电截图.png", PNG, "image/png")},
     ).json()
     assert meta["embedded"] is True
     result = ask(
-        client, "测试问题。", mode="rag", attachments=[meta["id"]]
+        client,
+        "测试问题。",
+        mode="rag",
+        attachments=[meta["id"]],
+        attachment_consent={
+            "status": "granted",
+            "embedding": True,
+            "multimodal": False,
+            "attachment_ids": [meta["id"]],
+        },
     ).json()
     assert result["trace"]["attachments"]["ranking"] == "wemm-embedding"
     assert any(item["url"] == meta["url"] for item in result["references"])
@@ -695,7 +717,7 @@ def test_attachment_embedding_failure_falls_back_locally(client, monkeypatch):
         embeddings, "embed_texts", lambda texts: [[1.0, 0.0] for _ in texts]
     )
     meta = client.post(
-        "/api/attachments",
+        "/api/attachments?consent_embedding=true",
         files={"file": ("记录.txt", "ZLZQ 实验记录。".encode(), "text/plain")},
     ).json()
 
@@ -708,6 +730,12 @@ def test_attachment_embedding_failure_falls_back_locally(client, monkeypatch):
         "ZLZQ 实验记录是什么？",
         mode="rag",
         attachments=[meta["id"]],
+        attachment_consent={
+            "status": "granted",
+            "embedding": True,
+            "multimodal": False,
+            "attachment_ids": [meta["id"]],
+        },
     ).json()
     trace = result["trace"]["attachments"]
     assert trace["ranking"] == "local-text"

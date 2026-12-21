@@ -88,6 +88,13 @@ class Review(Model):
     note: Text
 
 
+class AttachmentConsent(Model):
+    status: Literal["local", "granted", "cancelled", "revoked"] = "local"
+    embedding: bool = False
+    multimodal: bool = False
+    attachment_ids: list[AttachmentId] | None = Field(default=None, max_length=5)
+
+
 class Question(Model):
     _plan: dict = PrivateAttr(default_factory=dict)
     # Set only after checking ownership and publications. Never accepted as API input.
@@ -118,6 +125,7 @@ class Question(Model):
     candidate_limit: int = Field(default=16, ge=1, le=48)
     limit: int = Field(default=4, ge=1, le=12)
     attachments: list[AttachmentId] = Field(default_factory=list, max_length=5)
+    attachment_consent: AttachmentConsent | None = None
 
 
 class Login(Model):

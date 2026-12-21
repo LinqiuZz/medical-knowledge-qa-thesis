@@ -158,3 +158,83 @@ test('上传文本和图片后显示附件参考，提交后清空待发送附�
   assert.deepEqual(errors, [])
   await page.close()
 })
+
+test('桌面与 390px 窄屏均可查看附件授权范围、取消授权并继续本地处理', async () => {
+  const screenshotDir = process.env.HEARTQA_SCREENSHOT_DIR || ''
+  for (const [label, viewport] of [
+    ['desktop', { width: 1280, height: 960 }],
+    ['mobile-390', { width: 390, height: 844 }],
+  ]) {
+    const page = await browser.newPage({ viewport })
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto(host + '/#ask')
+    await page.waitForSelector('#qa')
+    await ready(page)
+
+    const uploaded = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/attachments') &&
+        response.request().method() === 'POST',
+    )
+    await page.locator('#attachment-input').setInputFiles(textPath)
+    assert.equal((await uploaded).status(), 200)
+    await page.locator('.attachment-consent').waitFor()
+    assert.match(await page.locator('.consent-pill').innerText(), /本地附件处理/)
+
+    await page.click('#attachment-scope-toggle')
+    await page.locator('#attachment-consent-scope').waitFor()
+    const scopeText = await page.locator('#attachment-consent-scope').innerText()
+    assert.match(scopeText, /附件向量化/)
+    assert.match(scopeText, /附件多模态教学解读/)
+    assert.match(scopeText, /目标服务/)
+    assert.match(scopeText, /数据范围/)
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      true,
+    )
+    if (screenshotDir) {
+      if (label === 'mobile-390') {
+        await page.evaluate(() => {
+          const panel = document.querySelector('.attachment-consent')
+          if (panel) {
+            window.scrollTo(0, window.scrollY + panel.getBoundingClientRect().top - 90)
+          }
+        })
+      }
+      await page.screenshot({
+        path: join(screenshotDir, `fix35-consent-${label}.png`),
+        fullPage: false,
+      })
+    }
+
+    const revoked = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/revoke') && response.request().method() === 'POST',
+    )
+    await page.click('#attachment-cancel-consent')
+    assert.equal((await revoked).status(), 200)
+    assert.match(await page.locator('.consent-pill').innerText(), /已取消\/撤销/)
+
+    await page.click('#attachment-keep-local')
+    assert.match(await page.locator('.consent-pill').innerText(), /本地附件处理/)
+
+    await page.fill('#question', 'ZLZQ 实验记录是什么？')
+    const qa = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/qa') && response.request().method() === 'POST',
+    )
+    await page.click('#go')
+    const qaRes = await qa
+    assert.equal(qaRes.status(), 200)
+    const body = await qaRes.json()
+    assert.equal(body.trace.attachments.ranking, 'local-text')
+    assert.equal(body.trace.attachments.consent.status, 'local')
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      true,
+    )
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})

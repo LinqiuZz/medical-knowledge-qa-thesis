@@ -109,7 +109,7 @@ $env:NEO4J_PASSWORD = Read-Host -MaskInput 'Neo4j 密码'
 | Lingshu-32B | `POST /api/qa/stream` 使用 SSE，图片和文档节选的 `material_answer` 与知识库依据分开。模型从核验过的完整句子生成 `lead`，保留各子问和关系链原有的 `claims` 与 `citations` | 未匹配原句、服务报错或断流时清除未完成的片段，保留本地摘要。附件解读不写入历史。不是临床诊断功能 |
 | Langfuse | 可选安装 `requirements-langfuse.txt` 并配置 127.0.0.1 上的本地项目。记录根问答、LangGraph 各节点子 span、选路、耗时、状态、向量状态、引用数量 | 默认关闭。应用代码不向观测接口传递账号、原问题、附件或回答正文。配置状态不等于服务端已收到记录 |
 
-普通 JSON 和流式接口共用检索、鉴权与一次性历史保存逻辑。流事件按 `stage`、`delta`、可选 `reset`、`result` 或 `error` 处理。只将最终 result 当成完整结果，不展示 reasoning_content。显式指定 `decision=trained` 或 `local`、`generator=extract`、`semantic=false` 可复现本地选路。离线上传使用 `POST /api/attachments?semantic=false`。网页选择本地规则或本地模型后再上传。云端模式会发送子问、相关摘要、可见的附件节选或图片，上传时可触发 WeMM，禁用历史保存不关闭外部模型。仅使用公开或已脱敏教学资料。
+普通 JSON 和流式接口共用检索、鉴权与一次性历史保存逻辑。流事件按 `stage`、`delta`、可选 `reset`、`result` 或 `error` 处理。只将最终 result 当成完整结果，不展示 reasoning_content。显式指定 `decision=trained` 或 `local`、`generator=extract`、`semantic=false` 可复现本地选路。网页在提交前可展开「查看授权范围」，分别授权附件向量化或附件多模态教学解读；授权随 `POST /api/qa` 的 `attachment_consent`（`status`、`embedding`、`multimodal`、`attachment_ids`）逐次提交，未授权或状态不是 `granted` 时不外发附件。取消或 `POST /api/attachments/{id}/revoke` 后，本次请求不再新增附件外部调用并清除已缓存附件向量；`GET /health` 的 `attachment_processing` 列明用途、数据范围、目标服务与模型。普通检索仍按 `semantic` 设置发送问题文本或摘要，禁用历史保存不关闭外部模型。仅使用公开或已脱敏教学资料。
 
 ### 向量索引
 
@@ -128,7 +128,7 @@ $env:NEO4J_PASSWORD = Read-Host -MaskInput 'Neo4j 密码'
 
 上传接口为 `POST /api/attachments`（multipart 字段 `file`），返回附件 ID、原文件地址和文字索引信息。`POST /api/qa` 可通过 `attachments` 传入最多 5 个附件 ID。PDF、DOCX 和文本文件会在本地提取文字、切分；图片会随回答以原图参考展示。附件只作为本次提问的参考，不写入已发布知识库；可选 Lingshu 阅读图中文字与非诊断性画面信息，模型观察不作为临床判读。附件保存在 `runtime/attachments`，默认 24 小时后清理，可用 `ECG_ATTACHMENT_DIR` 指定其他目录。
 
-配置 `WEMM_API_KEY` 后，上传时会为文本块和图片生成 WeMM 多模态向量，提问时用向量相似度与本地词项排名融合排序；模型不可用或未配置时自动回退本地词项排序。启用后，上传的文本块、图片缩略图和提问会发送到该向量服务；关闭 WeMM 后附件排序使用本地词项。模型外发设置见下文。图片会先在本地缩略到长边 1600 像素再送入向量服务。`WEMM_BASE_URL`、`WEMM_EMBEDDING_MODEL` 和 `WEMM_DIMENSIONS` 可覆盖默认端点、模型与 2048 维输出；`trace.attachments.ranking` 会标明 `wemm-embedding` 或 `local-text`。
+上传附件默认只在本地提取文字和展示图片，不会触发 WeMM。提交 `attachment_consent.status=granted` 并在 `embedding` 与 `attachment_ids` 中明确包含某附件时，才会为文本块和图片按需生成 WeMM 多模态向量，用向量相似度与本地词项排名融合排序；接口上传时显式传 `consent_embedding=true` 也视为该用途的授权（`semantic=false` 除外）。服务不可用、未配置或请求失败时自动回退本地词项排序。取消或撤销授权后不再新增 WeMM 请求，已缓存附件向量会被清除。`WEMM_BASE_URL`、`WEMM_EMBEDDING_MODEL` 和 `WEMM_DIMENSIONS` 可覆盖默认端点、模型与 2048 维输出；`trace.attachments.ranking` 会标明 `wemm-embedding` 或 `local-text`。图片会先在本地缩略到长边 1600 像素再送入向量服务。
 
 ## 本地模型选路
 
