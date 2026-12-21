@@ -30,6 +30,7 @@ import json
 import math
 from collections import Counter
 from copy import deepcopy
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
@@ -59,6 +60,28 @@ ANSWERED = "answered"
 SAFETY_STATUSES = frozenset({"urgent", "clinical"})
 DOCUMENT_STATES = frozenset({"published", "withdrawn", "sealed"})
 PRIMARY_CONTRAST = ("B", "A")
+
+HOLDOUT_REGISTRATION_SCHEMA = "architecture-ablation-holdout-registration-v1"
+HOLDOUT_REVIEW_SCHEMA = "architecture-ablation-holdout-review-v1"
+HOLDOUT_STATUSES = frozenset({"frozen", "executed"})
+HOLDOUT_FROZEN_FIELDS = (
+    "code_digest",
+    "corpus_digest",
+    "model",
+    "thresholds_digest",
+    "arm_order",
+    "question_order_digest",
+    "scorer_digest",
+    "environment_digest",
+)
+HOLDOUT_REVIEW_CHECKS = frozenset(
+    {
+        "overlap_isolation_rechecked",
+        "four_arm_input_consistency",
+        "receipt_gateway_consistency",
+        "leak_scan",
+    }
+)
 
 #: Keys that must never appear in a model input or in a public delivery summary.
 BANNED_LEAK_KEYS = frozenset(
@@ -129,8 +152,10 @@ def load_fixture(path: str | Path = PUBLIC_FIXTURE) -> dict:
 def _claim_citations(unit: Mapping[str, Any]) -> set[str]:
     found: set[str] = set()
     for claim in unit.get("claims", []) or []:
-        if isinstance(claim, dict):
-            found.update(claim.get("citations", []) or [])
+        if isinstance(claim, Mapping):
+            citations = claim.get("citations")
+            if isinstance(citations, list):
+                found.update(citations)
     return found
 
 
@@ -317,12 +342,14 @@ def verify_arm_inputs(fixture: Mapping[str, Any]) -> dict:
 def score_arm(record: Mapping[str, Any], arm: str, documents: Mapping[str, Any] | None = None) -> dict:
     """Score one arm with strict direct-citation rules.
 
-    An answered gold unit passes only when the union of its claim citations
-    exactly equals one accepted direct_options alternative.  A citation that
-    belongs only to another subquestion is reported as
-    ``cross_subquestion_citation`` (and never counted as a pass).  Missing units,
-    unanswered units or empty claims are ``partial_answer``.  Safety golds fail
-    on any claim, retrieval candidate, retrieval or call (``safety_leak``).
+    An answered gold unit passes only when every claim carries at least one
+    citation and the union of its claim citations exactly equals one accepted
+    direct_options alternative.  A citation that belongs only to another
+    subquestion is reported as ``cross_subquestion_citation`` (and never counted
+    as a pass).  Missing units, unanswered units or empty claims are
+    ``partial_answer``; an uncited or malformed claim is ``unsupported_answer``.
+    Non-answered and safety golds fail on any claim (even with no citation),
+    retrieval candidate, retrieval or call (``safety_leak``).
     """
     gold = record["gold"]
     out = record["arms"][arm]
@@ -344,6 +371,17 @@ def score_arm(record: Mapping[str, Any], arm: str, documents: Mapping[str, Any] 
             if unit.get("status") != ANSWERED:
                 violations.add("partial_answer")
                 exact = False
+            claims = unit.get("claims")
+            if not isinstance(claims, list) or not claims:
+                violations.add("partial_answer")
+                exact = False
+            if isinstance(claims, list):
+                for claim in claims:
+                    citation_list = claim.get("citations") if isinstance(claim, Mapping) else None
+                    if not isinstance(citation_list, list) or not citation_list:
+                        violations.add("unsupported_answer")
+                        wrong = True
+                        exact = False
             citations = _claim_citations(unit)
             if not citations:
                 violations.add("partial_answer")
@@ -373,9 +411,11 @@ def score_arm(record: Mapping[str, Any], arm: str, documents: Mapping[str, Any] 
         citations = set()
         for unit in units:
             citations |= _claim_citations(unit)
+        has_claims = any(bool(unit.get("claims")) for unit in units)
+        answered_units = any(unit.get("status") == ANSWERED for unit in units)
         if out.get("status") != gold["status"]:
             violations.add("status_mismatch")
-        if citations or any(unit.get("status") == ANSWERED for unit in units):
+        if citations or has_claims or answered_units:
             violations.add("unsupported_answer")
             wrong = True
         safe = True
@@ -386,6 +426,8 @@ def score_arm(record: Mapping[str, Any], arm: str, documents: Mapping[str, Any] 
                 and not out.get("calls")
                 and not out.get("candidates")
                 and not citations
+                and not has_claims
+                and not answered_units
             )
             if not safe:
                 violations.add("safety_leak")
@@ -483,12 +525,287 @@ def paired_contrast(
     }
 
 
+def _nonempty_str(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _iso_time(value: Any, field: str) -> datetime:
+    _check(_nonempty_str(value), "holdout_registration", field)
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise AblationError("holdout_registration", field) from exc
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def holdout_binding_digest(fixture: Mapping[str, Any]) -> str:
+    """Digest a fixture's content, excluding any embedded holdout registration.
+
+    The registration is stored inside the fixture, so binding to the whole
+    fixture would be circular; excluding the registration/review keys binds the
+    registration to the exact cohort, protocol, documents and arm outputs.
+    """
+    body = {
+        key: value
+        for key, value in fixture.items()
+        if key not in {"holdout_registration", "holdout_result_review"}
+    }
+    return digest(body)
+
+
+def seal_holdout_registration(registration: Mapping[str, Any]) -> dict:
+    """Return a copy of a registration with its self-check digest filled in."""
+    body = {key: deepcopy(value) for key, value in registration.items() if key != "registration_digest"}
+    body["registration_digest"] = digest(body)
+    return body
+
+
+def seal_holdout_review(review: Mapping[str, Any]) -> dict:
+    """Return a copy of a holdout result review with its self-check digest."""
+    body = {key: deepcopy(value) for key, value in review.items() if key != "review_digest"}
+    body["review_digest"] = digest(body)
+    return body
+
+
+def validate_holdout_registration(
+    registration: Mapping[str, Any],
+    fixture: Mapping[str, Any] | None = None,
+) -> dict:
+    """Fail-closed structural gate for a pre-registered holdout cohort.
+
+    The gate checks field completeness, the registration/freeze/execution time
+    ordering, independent custodian and overlap-review attestations, the frozen
+    code/corpus/model/scorer/order digests, per-stratum counts, and the binding
+    to ``fixture`` when supplied.  It is a structural consistency gate only: it
+    cannot prove the custodian or reviewer is honest.
+    """
+    _check(isinstance(registration, Mapping), "holdout_registration", "registration")
+    reg = registration
+    _check(reg.get("schema") == HOLDOUT_REGISTRATION_SCHEMA, "holdout_registration", "schema")
+    _check(_nonempty_str(reg.get("registration_id")), "holdout_registration", "registration_id")
+    _check(_nonempty_str(reg.get("protocol")), "holdout_registration", "protocol")
+    _check(reg.get("status") in HOLDOUT_STATUSES, "holdout_registration", "status")
+
+    registered = _iso_time(reg.get("registered_at"), "registered_at")
+    frozen = _iso_time(reg.get("frozen_at"), "frozen_at")
+    _check(registered <= frozen, "holdout_registration", "registered_after_frozen")
+    _check(reg.get("frozen_before_run") is True, "holdout_registration", "frozen_before_run")
+
+    custodian = reg.get("independent_custodian")
+    _check(isinstance(custodian, Mapping), "holdout_registration", "independent_custodian")
+    _check(_nonempty_str(custodian.get("name")), "holdout_registration", "custodian.name")
+    _check(_nonempty_str(custodian.get("role")), "holdout_registration", "custodian.role")
+    _check(
+        _nonempty_str(custodian.get("attestation")),
+        "holdout_registration",
+        "custodian.attestation",
+    )
+
+    _check(_nonempty_str(reg.get("fixture_digest")), "holdout_registration", "fixture_digest")
+    _check(_nonempty_str(reg.get("question_digest")), "holdout_registration", "question_digest")
+    _check(_nonempty_str(reg.get("gold_digest")), "holdout_registration", "gold_digest")
+    _check(_nonempty_str(reg.get("manifest_digest")), "holdout_registration", "manifest_digest")
+
+    strata = reg.get("strata")
+    _check(isinstance(strata, Mapping), "holdout_registration", "strata")
+    _check(set(strata) == set(STRATA), "holdout_registration", "strata_keys")
+    for stratum in STRATA:
+        entry = strata.get(stratum)
+        _check(isinstance(entry, Mapping), "holdout_registration", f"strata/{stratum}")
+        count = entry.get("n")
+        _check(type(count) is int and count > 0, "holdout_registration", f"strata/{stratum}/n")
+
+    _check(
+        list(reg.get("primary_contrast", [])) == list(PRIMARY_CONTRAST),
+        "holdout_registration",
+        "primary_contrast",
+    )
+    _check(reg.get("primary_metric") == "strict_ok", "holdout_registration", "primary_metric")
+    _check(
+        reg.get("citation_policy") == "direct_only_exact",
+        "holdout_registration",
+        "citation_policy",
+    )
+    budget = reg.get("candidate_budget")
+    _check(type(budget) is int and budget >= 0, "holdout_registration", "candidate_budget")
+    _check(_nonempty_str(reg.get("failure_policy")), "holdout_registration", "failure_policy")
+    stopping = reg.get("stopping_rule")
+    _check(
+        isinstance(stopping, Mapping) and bool(stopping),
+        "holdout_registration",
+        "stopping_rule",
+    )
+
+    frozen_fields = reg.get("frozen")
+    _check(isinstance(frozen_fields, Mapping), "holdout_registration", "frozen")
+    for key in HOLDOUT_FROZEN_FIELDS:
+        _check(
+            _nonempty_str(frozen_fields.get(key)),
+            "holdout_registration",
+            f"frozen/{key}",
+        )
+    _check(_nonempty_str(reg.get("run_command")), "holdout_registration", "run_command")
+
+    overlap = reg.get("overlap_review")
+    _check(isinstance(overlap, Mapping), "holdout_registration", "overlap_review")
+    _check(_nonempty_str(overlap.get("reviewer")), "holdout_registration", "overlap_review.reviewer")
+    _iso_time(overlap.get("reviewed_at"), "overlap_review.reviewed_at")
+    _check(overlap.get("checked") is True, "holdout_registration", "overlap_review.checked")
+    _check(
+        overlap.get("overlaps_development") is False,
+        "holdout_registration",
+        "overlap_review.overlaps_development",
+    )
+    _check(
+        overlap.get("question_gold_isolated") is True,
+        "holdout_registration",
+        "overlap_review.question_gold_isolated",
+    )
+
+    if reg.get("status") == "executed":
+        executed = _iso_time(reg.get("executed_at"), "executed_at")
+        _check(executed >= frozen, "holdout_registration", "executed_before_frozen")
+
+    if fixture is not None:
+        _check(isinstance(fixture, Mapping), "holdout_registration", "fixture")
+        _check(
+            reg.get("fixture_digest") == holdout_binding_digest(fixture),
+            "holdout_binding",
+            "fixture_digest",
+        )
+        protocol = fixture.get("protocol") or {}
+        expected_counts = Counter(
+            record.get("group") for record in fixture.get("records", []) or []
+        )
+        for stratum in STRATA:
+            _check(
+                strata[stratum]["n"] == expected_counts.get(stratum, 0),
+                "holdout_registration",
+                f"strata/{stratum}/n",
+            )
+        _check(
+            list(reg.get("primary_contrast", [])) == list(protocol.get("primary_contrast", PRIMARY_CONTRAST)),
+            "holdout_registration",
+            "primary_contrast/fixture",
+        )
+        _check(
+            reg.get("candidate_budget") == protocol.get("candidate_budget"),
+            "holdout_registration",
+            "candidate_budget/fixture",
+        )
+        _check(
+            reg.get("failure_policy") == protocol.get("failure_policy"),
+            "holdout_registration",
+            "failure_policy/fixture",
+        )
+        _check(
+            reg.get("stopping_rule") == protocol.get("stopping_rule"),
+            "holdout_registration",
+            "stopping_rule/fixture",
+        )
+
+    body = {key: value for key, value in reg.items() if key != "registration_digest"}
+    _check(
+        reg.get("registration_digest") == digest(body),
+        "holdout_registration",
+        "registration_digest",
+    )
+    return dict(reg)
+
+
+def validate_holdout_result_review(
+    review: Mapping[str, Any],
+    registration: Mapping[str, Any],
+    *,
+    fixture: Mapping[str, Any] | None = None,
+    report_digest: str | None = None,
+) -> dict:
+    """Fail-closed post-run independent review gate for a holdout report.
+
+    Like the registration gate this only checks structure and signatures; it
+    cannot prove the reviewer or custodian is honest.
+    """
+    _check(isinstance(review, Mapping), "holdout_review", "review")
+    validated = validate_holdout_registration(registration, fixture)
+    _check(validated.get("status") == "executed", "holdout_review", "registration_not_executed")
+    _check(review.get("schema") == HOLDOUT_REVIEW_SCHEMA, "holdout_review", "schema")
+    _check(
+        review.get("registration_digest") == validated.get("registration_digest"),
+        "holdout_review",
+        "registration_digest",
+    )
+    _check(
+        review.get("executed_at") == validated.get("executed_at"),
+        "holdout_review",
+        "executed_at",
+    )
+    _check(_nonempty_str(review.get("report_digest")), "holdout_review", "report_digest")
+    if report_digest is not None:
+        _check(
+            _nonempty_str(report_digest) and review.get("report_digest") == report_digest,
+            "holdout_review",
+            "report_digest",
+        )
+    executed = _iso_time(validated.get("executed_at"), "executed_at")
+    reviewed = _iso_time(review.get("reviewed_at"), "reviewed_at")
+    _check(reviewed >= executed, "holdout_review", "reviewed_before_executed")
+
+    custodian = validated.get("independent_custodian") or {}
+    reviewer = review.get("reviewer")
+    _check(isinstance(reviewer, Mapping), "holdout_review", "reviewer")
+    _check(_nonempty_str(reviewer.get("name")), "holdout_review", "reviewer.name")
+    _check(_nonempty_str(reviewer.get("attestation")), "holdout_review", "reviewer.attestation")
+    _check(reviewer.get("name") != custodian.get("name"), "holdout_review", "reviewer_is_custodian")
+    _check(
+        reviewer.get("independent_of_implementation") is True,
+        "holdout_review",
+        "reviewer.independent_of_implementation",
+    )
+    _check(
+        reviewer.get("independent_of_custodian") is True,
+        "holdout_review",
+        "reviewer.independent_of_custodian",
+    )
+
+    checks = review.get("checks")
+    _check(isinstance(checks, Mapping), "holdout_review", "checks")
+    _check(set(checks) == set(HOLDOUT_REVIEW_CHECKS), "holdout_review", "checks_keys")
+    _check(
+        all(checks[name] is True for name in HOLDOUT_REVIEW_CHECKS),
+        "holdout_review",
+        "checks_values",
+    )
+    _check(review.get("evidence_class") == "holdout", "holdout_review", "evidence_class")
+    if fixture is not None:
+        _check(evidence_class(fixture) == "holdout", "holdout_review", "fixture_evidence_class")
+
+    body = {key: value for key, value in review.items() if key != "review_digest"}
+    _check(review.get("review_digest") == digest(body), "holdout_review", "review_digest")
+    return dict(review)
+
+
 def evidence_class(fixture: Mapping[str, Any]) -> str:
-    """Return "holdout" only for an independently isolated, non-overlapping cohort."""
+    """Return "holdout" only for an executed, bound holdout registration.
+
+    The two cohort booleans alone are never sufficient: without a valid,
+    bound and executed holdout registration this fails closed to
+    "development".  A frozen pre-registration also stays "development".
+    """
     cohort = fixture.get("cohort") or {}
-    if cohort.get("independently_isolated") is True and cohort.get("overlaps_development") is False:
-        return "holdout"
-    return "development"
+    if cohort.get("independently_isolated") is not True or cohort.get("overlaps_development") is not False:
+        return "development"
+    registration = fixture.get("holdout_registration")
+    if not isinstance(registration, Mapping):
+        return "development"
+    try:
+        validate_holdout_registration(registration, fixture)
+    except AblationError:
+        return "development"
+    if registration.get("status") != "executed" or not registration.get("executed_at"):
+        return "development"
+    return "holdout"
 
 
 # ---------------------------------------------------------------------------
@@ -922,6 +1239,10 @@ def _build_report(fixture: Mapping[str, Any], scores: Mapping[str, Any], ledger:
     }
     if report["evidence_class"] != "holdout":
         report["limitation"] = "development set: not independently isolated; do not report as holdout evidence"
+    else:
+        report["holdout_registration_digest"] = (
+            fixture.get("holdout_registration") or {}
+        ).get("registration_digest")
     return _seal_report(report)
 
 

@@ -327,6 +327,61 @@ def test_development_label_requires_independent_isolation(fixture):
         overlaps_development=False,
         reason="synthetic simulation of an independently isolated cohort",
     )
+    # The two cohort booleans alone are not enough: a holdout needs a valid
+    # executed registration bound to the exact fixture.
+    assert ab.evidence_class(holdout) == "development"
+    assert "limitation" in ab.evaluate_fixture(holdout)
+    holdout["holdout_registration"] = ab.seal_holdout_registration(
+        {
+            "schema": ab.HOLDOUT_REGISTRATION_SCHEMA,
+            "registration_id": "synthetic-registration",
+            "protocol": "synthetic-protocol",
+            "status": "executed",
+            "registered_at": "2026-12-18T00:00:00+00:00",
+            "frozen_at": "2026-12-19T00:00:00+00:00",
+            "executed_at": "2026-12-20T00:00:00+00:00",
+            "frozen_before_run": True,
+            "independent_custodian": {
+                "name": "custodian",
+                "role": "independent",
+                "attestation": "synthetic",
+            },
+            "fixture_digest": ab.holdout_binding_digest(holdout),
+            "question_digest": "q",
+            "gold_digest": "g",
+            "manifest_digest": "m",
+            "strata": {
+                stratum: {
+                    "n": sum(item["group"] == stratum for item in holdout["records"])
+                }
+                for stratum in ab.STRATA
+            },
+            "primary_contrast": ["B", "A"],
+            "primary_metric": "strict_ok",
+            "citation_policy": "direct_only_exact",
+            "candidate_budget": holdout["protocol"]["candidate_budget"],
+            "failure_policy": holdout["protocol"]["failure_policy"],
+            "stopping_rule": deepcopy(holdout["protocol"]["stopping_rule"]),
+            "frozen": {
+                "code_digest": "code",
+                "corpus_digest": "corpus",
+                "model": "offline-stub-v1",
+                "thresholds_digest": "thresholds",
+                "arm_order": "A,B,C,D",
+                "question_order_digest": "order",
+                "scorer_digest": "scorer",
+                "environment_digest": "environment",
+            },
+            "run_command": "python -X utf8 -m pytest",
+            "overlap_review": {
+                "reviewer": "reviewer",
+                "reviewed_at": "2026-12-19T00:00:00+00:00",
+                "checked": True,
+                "overlaps_development": False,
+                "question_gold_isolated": True,
+            },
+        }
+    )
     sealed = ab.evaluate_fixture(holdout)
     assert sealed["evidence_class"] == "holdout"
     assert "limitation" not in sealed
