@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, onMounted, onUnmounted, shallowRef } from 'vue'
+import { computed, ref, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import {
   Sparkles,
   ArrowUp,
@@ -60,8 +60,61 @@ const modes = {
   compare3: '三路对照',
   compare: '两路对照',
 }
-const MAX_FILES = 5
-const MAX_BYTES = 50 * 1024 * 1024
+const DEFAULT_LIMITS = {
+  max_bytes: 50 * 1024 * 1024,
+  max_files_per_question: 5,
+  max_text_read_bytes: 2 * 1024 * 1024,
+  max_pdf_pages: 200,
+  max_docx_xml_bytes: 16 * 1024 * 1024,
+  max_image_pixels: 25_000_000,
+  max_image_edge: 12_000,
+  parse_timeout_seconds: 15,
+  ttl_seconds: 24 * 60 * 60,
+  guest_ttl_seconds: 2 * 60 * 60,
+  max_user_bytes: 200 * 1024 * 1024,
+  max_guest_bytes: 100 * 1024 * 1024,
+  max_user_files: 40,
+  max_guest_files: 20,
+  upload_per_minute_user: 30,
+  upload_per_minute_guest: 15,
+}
+const attachmentLimits = shallowRef(DEFAULT_LIMITS)
+let limitsTicket = 0
+const maxFiles = computed(() => Number(attachmentLimits.value?.max_files_per_question) || 5)
+const maxBytes = computed(() => Number(attachmentLimits.value?.max_bytes) || 50 * 1024 * 1024)
+const matchingEffectiveLimits = computed(() => {
+  const cfg = attachmentLimits.value
+  const role = account.value ? 'user' : 'guest'
+  return cfg?.effective?.role === role ? cfg.effective : null
+})
+const effectiveTtlSeconds = computed(() => {
+  const cfg = attachmentLimits.value || DEFAULT_LIMITS
+  if (matchingEffectiveLimits.value?.ttl_seconds)
+    return Number(matchingEffectiveLimits.value.ttl_seconds)
+  return account.value ? Number(cfg.ttl_seconds) || 86400 : Number(cfg.guest_ttl_seconds) || 7200
+})
+const effectiveAccountFiles = computed(() => {
+  const cfg = attachmentLimits.value || DEFAULT_LIMITS
+  if (matchingEffectiveLimits.value?.max_account_files)
+    return Number(matchingEffectiveLimits.value.max_account_files)
+  return account.value ? Number(cfg.max_user_files) || 40 : Number(cfg.max_guest_files) || 20
+})
+const effectiveAccountBytes = computed(() => {
+  const cfg = attachmentLimits.value || DEFAULT_LIMITS
+  if (matchingEffectiveLimits.value?.max_account_bytes)
+    return Number(matchingEffectiveLimits.value.max_account_bytes)
+  return account.value
+    ? Number(cfg.max_user_bytes) || 200 * 1024 * 1024
+    : Number(cfg.max_guest_bytes) || 100 * 1024 * 1024
+})
+const effectiveUploadRate = computed(() => {
+  const cfg = attachmentLimits.value || DEFAULT_LIMITS
+  if (matchingEffectiveLimits.value?.upload_per_minute)
+    return Number(matchingEffectiveLimits.value.upload_per_minute)
+  return account.value
+    ? Number(cfg.upload_per_minute_user) || 30
+    : Number(cfg.upload_per_minute_guest) || 15
+})
 const ACCEPT =
   '.png,.jpg,.jpeg,.webp,.gif,.pdf,.docx,.txt,.md,.markdown,.csv,.json,image/png,image/jpeg,image/webp,image/gif'
 const EXTENSIONS = new Set([
@@ -232,8 +285,62 @@ function sizeLabel(size) {
   if (!Number.isFinite(size)) return ''
   if (size < 1024) return size + ' B'
   if (size < 1024 * 1024) return Math.max(1, Math.round(size / 1024)) + ' KB'
-  return (size / 1024 / 1024).toFixed(1) + ' MB'
+  const mb = size / 1024 / 1024
+  return (Number.isInteger(mb) ? String(mb) : mb.toFixed(1)) + ' MB'
 }
+function durationLabel(seconds) {
+  const total = Math.max(1, Math.round(Number(seconds) || 0))
+  if (total < 60) return `${total} 秒`
+  if (total < 3600) return `${Math.round(total / 60)} 分钟`
+  const hours = total / 3600
+  return `${Number.isInteger(hours) ? hours : hours.toFixed(1)} 小时`
+}
+function expiryLabel(expiresAt) {
+  const ts = Number(expiresAt)
+  if (!Number.isFinite(ts) || ts <= 0) return ''
+  if (ts * 1000 <= Date.now()) return '已过期'
+  const date = new Date(ts * 1000)
+  const pad = (n) => String(n).padStart(2, '0')
+  const now = new Date()
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  return sameDay
+    ? `${pad(date.getHours())}:${pad(date.getMinutes())} 到期`
+    : `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())} 到期`
+}
+function expiryFull(expiresAt) {
+  const ts = Number(expiresAt)
+  if (!Number.isFinite(ts) || ts <= 0) return ''
+  const formatted = new Date(ts * 1000).toLocaleString('zh-CN', { hour12: false })
+  return ts * 1000 <= Date.now() ? '已过期（原到期时间：' + formatted + '）' : '预计到期时间：' + formatted
+}
+function attachmentMetaLine(item) {
+  if (item.uploading) return '上传中…'
+  const parts = []
+  const size = sizeLabel(item.size)
+  if (size) parts.push(size)
+  const exp = expiryLabel(item.expires_at)
+  if (exp) parts.push(exp)
+  return parts.join(' · ')
+}
+async function loadAttachmentLimits() {
+  const ticket = ++limitsTicket
+  try {
+    const data = await api('/api/attachments/limits')
+    if (ticket !== limitsTicket) return
+    attachmentLimits.value = { ...DEFAULT_LIMITS, ...data }
+  } catch {
+    // Keep defaults if limits endpoint is temporarily unreachable.
+  }
+}
+watch(
+  () => account.value?.username || '',
+  () => {
+    loadAttachmentLimits()
+  },
+)
 function openPicker() {
   attachmentInput.value?.click()
 }
@@ -244,21 +351,21 @@ async function addFiles(files) {
   attachError.value = ''
   for (const file of list) {
     const label = file.name || '附件'
-    if (attachments.value.length >= MAX_FILES) {
-      attachError.value = `最多添加 ${MAX_FILES} 个附件。`
+    if (attachments.value.length >= maxFiles.value) {
+      attachError.value = `最多添加 ${maxFiles.value} 个附件，请移除已有附件后再试。`
       break
     }
-    if (file.size > MAX_BYTES) {
-      attachError.value = `单个附件不能超过 50 MB：${label}`
+    if (file.size > maxBytes.value) {
+      attachError.value = `单个附件不能超过 ${sizeLabel(maxBytes.value)}：${label}，请压缩或拆分后重新上传。`
       continue
     }
     if (file.size === 0) {
-      attachError.value = `附件内容为空：${label}`
+      attachError.value = `附件内容为空：${label}，请选择非空文件。`
       continue
     }
     const name = uploadName(file)
     if (!name) {
-      attachError.value = `暂不支持该文件类型：${label}`
+      attachError.value = `暂不支持该文件类型：${label}。可上传 PNG、JPG、WEBP、GIF、PDF、DOCX、TXT、MD、CSV 或 JSON。`
       continue
     }
     const temp = {
@@ -281,7 +388,12 @@ async function addFiles(files) {
       )
     } catch (e) {
       attachments.value = attachments.value.filter((item) => item.key !== temp.key)
-      attachError.value = `${label}：${e.message}`
+      const retryHint = e.retryable
+        ? e.retryAfter
+          ? `（可重试，建议约 ${e.retryAfter} 秒后重试）`
+          : '（可稍后重试）'
+        : ''
+      attachError.value = `${label}：${e.message}${retryHint}`
     }
   }
 }
@@ -323,6 +435,7 @@ async function submit(text, isSample = false, automatic = false) {
     kind: item.kind,
     url: item.url,
     size: item.size,
+    expires_at: item.expires_at,
   }))
   error.value = ''
   result.value = null
@@ -405,6 +518,7 @@ async function copy(answer) {
   }
 }
 onMounted(() => {
+  loadAttachmentLimits()
   api('/api/samples/ptbxl-00009')
     .then((s) => (wave.value = s.wave))
     .catch(() => {})
@@ -459,8 +573,11 @@ onMounted(() => {
               </span>
               <span class="attachment-copy">
                 <b :title="item.name">{{ item.name }}</b>
-                <small :title="item.warning || ''">{{
-                  item.uploading ? '上传中…' : item.warning || sizeLabel(item.size)
+                <small class="attachment-meta" :title="expiryFull(item.expires_at)">{{
+                  attachmentMetaLine(item)
+                }}</small>
+                <small v-if="!item.uploading && item.warning" class="attachment-warning" :title="item.warning">{{
+                  item.warning
                 }}</small>
               </span>
               <button
@@ -479,13 +596,13 @@ onMounted(() => {
             <button
               type="button"
               class="tool-select attach-btn"
-              :disabled="pending || uploading || attachments.length >= MAX_FILES"
-              title="上传图片或文件，单个不超过 50 MB"
-              aria-label="上传图片或文件，单个不超过 50 MB"
+              :disabled="pending || uploading || attachments.length >= maxFiles"
+              :title="`上传图片或文件，单个不超过 ${sizeLabel(maxBytes)}，单次最多 ${maxFiles} 个`"
+              :aria-label="`上传图片或文件，单个不超过 ${sizeLabel(maxBytes)}，单次最多 ${maxFiles} 个`"
               @click="openPicker"
             >
               <Paperclip :size="17" /><span
-                >附件{{ attachments.length ? ` ${attachments.length}/${MAX_FILES}` : '' }}</span
+                >附件{{ attachments.length ? ` ${attachments.length}/${maxFiles}` : '' }}</span
               >
             </button>
             <input
@@ -603,6 +720,22 @@ onMounted(() => {
             </button>
           </div>
         </form>
+        <details class="attachment-limits-bar">
+          <summary>
+            附件限制：单文件 ≤ {{ sizeLabel(maxBytes) }}，单问最多 {{ maxFiles }} 个，{{
+              account ? '登录用户' : '访客'
+            }}保留 {{ durationLabel(effectiveTtlSeconds) }}
+          </summary>
+          <p>
+            支持 PNG/JPG/WEBP/GIF 图片（单边 ≤ {{ attachmentLimits.max_image_edge }} px，总像素 ≤
+            {{ Math.round((attachmentLimits.max_image_pixels || 25000000) / 10000) }} 万）及
+            PDF（最多 {{ attachmentLimits.max_pdf_pages }} 页）、DOCX（正文展开 ≤
+            {{ sizeLabel(attachmentLimits.max_docx_xml_bytes) }}）、TXT/MD/CSV/JSON（读取前
+            {{ sizeLabel(attachmentLimits.max_text_read_bytes) }}）。当前配额：最多保留
+            {{ effectiveAccountFiles }} 个 / {{ sizeLabel(effectiveAccountBytes) }}，每分钟最多上传
+            {{ effectiveUploadRate }} 次；超期自动分批清理。
+          </p>
+        </details>
         <p v-if="cloud" class="provider-hint">
           云端模式会发送问题、候选段落和上传材料至 Moark，请勿提交真实病历或身份信息。选「本地规则」可离线使用。
         </p>
@@ -661,7 +794,7 @@ onMounted(() => {
               :href="item.url"
               target="_blank"
               rel="noreferrer"
-              :title="item.name"
+              :title="[item.name, expiryFull(item.expires_at)].filter(Boolean).join(' · ')"
             >
               <ImageIcon v-if="item.kind === 'image'" :size="13" /><FileText v-else :size="13" />{{
                 item.name
@@ -815,7 +948,7 @@ onMounted(() => {
               :key="item.id"
               class="attachment-image"
               :href="item.url"
-              :title="item.name"
+              :title="[item.name, expiryFull(item.expires_at)].filter(Boolean).join(' · ')"
               target="_blank"
               rel="noreferrer"
             >
@@ -826,7 +959,12 @@ onMounted(() => {
           <div class="attachment-texts" v-if="textReferences.length">
             <article class="attachment-text" v-for="item in textReferences" :key="item.id">
               <div class="spread">
-                <a :href="item.url" :title="item.name" target="_blank" rel="noreferrer">
+                <a
+                  :href="item.url"
+                  :title="[item.name, expiryFull(item.expires_at)].filter(Boolean).join(' · ')"
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   <FileText :size="15" />{{ item.name }}
                 </a>
                 <small class="muted">{{ item.match === 'preview' ? '正文预览' : item.section }}</small>
@@ -840,7 +978,7 @@ onMounted(() => {
               :key="item.id"
               class="attachment-file"
               :href="item.url"
-              :title="item.name"
+              :title="[item.name, expiryFull(item.expires_at)].filter(Boolean).join(' · ')"
               target="_blank"
               rel="noreferrer"
             >
@@ -919,6 +1057,36 @@ onMounted(() => {
   font-size: 12px;
   line-height: 1.65;
   margin: 8px 0 0;
+}
+.attachment-limits-bar {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.attachment-limits-bar summary {
+  cursor: pointer;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.attachment-limits-bar summary::-webkit-details-marker {
+  display: none;
+}
+.attachment-limits-bar summary::before {
+  content: '▸ ';
+  color: var(--primary);
+}
+.attachment-limits-bar[open] summary::before {
+  content: '▾ ';
+}
+.attachment-limits-bar p {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--shade);
+  color: var(--body);
+  overflow-wrap: anywhere;
 }
 .observation {
   border-left: 3px solid var(--primary);
@@ -1023,6 +1191,12 @@ onMounted(() => {
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.attachment-copy .attachment-meta {
+  flex: 0 0 auto;
+}
+.attachment-copy .attachment-warning {
+  color: var(--highlight);
 }
 .attachment-remove {
   padding: 5px;

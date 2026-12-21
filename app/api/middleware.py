@@ -17,7 +17,6 @@ PRIVATE = (
     "/api/revisions",
     "/api/sources",
 )
-TOO_LARGE = "上传请求过大，单个附件不能超过 50 MB。"
 
 
 class RequestPolicy:
@@ -72,14 +71,24 @@ class RequestPolicy:
         length = Headers(scope=scope).get("content-length")
         if length is not None:
             if not length.isascii() or not length.isdigit():
-                return await JSONResponse({"detail": "请求长度无效。"}, 400)(
-                    scope, receive, private_send
-                )
+                return await JSONResponse(
+                    {"detail": "请求长度无效，请重新提交上传。"},
+                    400,
+                    headers={
+                        "X-HeartQA-Retryable": "false",
+                        "X-HeartQA-Error-Code": "invalid_content_length",
+                    },
+                )(scope, receive, private_send)
             digits = length.lstrip("0") or "0"
             if len(digits) > len(str(limit)) or int(digits) > limit:
-                return await JSONResponse({"detail": TOO_LARGE}, 413)(
-                    scope, receive, private_send
-                )
+                return await JSONResponse(
+                    {"detail": attachments.too_large_message()},
+                    413,
+                    headers={
+                        "X-HeartQA-Retryable": "false",
+                        "X-HeartQA-Error-Code": "file_too_large",
+                    },
+                )(scope, receive, private_send)
 
         # The multipart parser only sees bytes inside the budget. Raising here
         # lets the parser close its spooled files, including during chunked uploads.
@@ -91,7 +100,14 @@ class RequestPolicy:
             if message["type"] == "http.request":
                 used += len(message.get("body", b""))
                 if used > limit:
-                    raise HTTPException(413, TOO_LARGE)
+                    raise HTTPException(
+                        413,
+                        attachments.too_large_message(),
+                        headers={
+                            "X-HeartQA-Retryable": "false",
+                            "X-HeartQA-Error-Code": "file_too_large",
+                        },
+                    )
             return message
 
         await self.app(scope, bounded_receive, private_send)

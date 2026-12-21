@@ -124,9 +124,18 @@ $env:NEO4J_PASSWORD = Read-Host -MaskInput 'Neo4j 密码'
 
 ## 问答附件
 
-“知识问答”的提问框支持拖入、粘贴或选择图片和文件，作为本次问题的检索参考。单文件上限 50 MB，一次最多 5 个附件。支持 PNG、JPG、JPEG、WEBP、GIF 图片，以及 PDF、DOCX、TXT、MD、CSV、JSON 文档。
+参见[附件治理测试记录与桌面、移动端对照](docs/ATTACHMENT-GOVERNANCE-VERIFICATION-20261219.md)。
 
-上传接口为 `POST /api/attachments`（multipart 字段 `file`），返回附件 ID、原文件地址和文字索引信息。`POST /api/qa` 可通过 `attachments` 传入最多 5 个附件 ID。PDF、DOCX 和文本文件会在本地提取文字、切分；图片会随回答以原图参考展示。附件只作为本次提问的参考，不写入已发布知识库；可选 Lingshu 阅读图中文字与非诊断性画面信息，模型观察不作为临床判读。附件保存在 `runtime/attachments`，默认 24 小时后清理，可用 `ECG_ATTACHMENT_DIR` 指定其他目录。
+“知识问答”的提问框支持拖入、粘贴或选择图片和文件，作为本次问题的检索参考。支持 PNG、JPG、JPEG、WEBP、GIF 图片，以及 PDF、DOCX、TXT、MD、CSV、JSON 文档；前端会从 `GET /api/attachments/limits` 读取当前限制并在已选附件上展示预计到期时间。
+
+上传接口为 `POST /api/attachments`（multipart 字段 `file`），返回附件 ID、原文件地址、文字索引信息及 `expires_at`。`POST /api/qa` 可通过 `attachments` 传入最多 5 个附件 ID；`DELETE /api/attachments/{id}` 支持同属主幂等删除。PDF、DOCX 和文本文件会在本地提取文字、切分；图片会随回答以原图参考展示。附件只作为本次提问的参考，不写入已发布知识库；可选 Lingshu 阅读图中文字与非诊断性画面信息，模型观察不作为临床判读。
+
+资源治理与保留策略（全部可通过 `HEARTQA_ATTACHMENT_*` 环境变量覆盖，完整示例见 `config.example.ps1`）：
+
+- **格式与解析上限**：单文件原始字节默认上限 `50 MB`（流式读取与 ASGI 边界双重校验）；文本读取窗口默认 `2 MB`；PDF 默认最多索引 `200` 页；DOCX 禁止 XML 实体/DTD 声明，默认正文展开上限 `16 MB`、元素上限 `200000`；图片默认单边 `≤ 12000 px` 且总像素 `≤ 2500 万`；解析默认超时 `15 s`、并发上限 `4`。PDF 文字提取在独立子进程中执行，超时或客户端断开会终止子进程并立即回收解析槽位、配额与临时文件；DOCX 与文本在分块读取及页/阶段边界检查超时或取消，图片在解码前后检查取消（单次校验受像素与边长上限约束）。
+- **配额与保留期**：访客池默认 `100 MB / 20 个 / 15 次/分 / 保留 2 小时`，登录用户按账号隔离默认 `200 MB / 40 个 / 30 次/分 / 保留 24 小时`，服务总量默认 `1 GB / 500 个 / 120 次/分`。配额按“预留 → 提交 → 释放”核算；失败、超时、损坏或中途取消时，清理路径删除临时目录、释放 `_INFLIGHT` 预留和解析槽位（PDF 在子进程被终止后回收，其他格式在分块/阶段边界回收），被拒附件不可进入问答、索引或模型流程。
+- **后台分批清理**：附件默认保存在 `runtime/attachments`（可用 `ECG_ATTACHMENT_DIR` 指定）。服务生命周期启动后台清理线程，按轮转游标分批清理过期目录与孤立半成品（默认每 `30 s` 每批最多扫描 `32` 个目录），清理过程不长时间占用共享配额锁，期间正常上传与问答不受阻塞；读取接口亦会实时拦截已过期附件。
+- **错误与重试约定**：账号或访客自身的文件数/字节超限（`quota_files_exceeded`、`quota_user_bytes_exceeded`）、单文件超限（`file_too_large`）、`415` 类型不支持/加密/损坏（含 `pdf_encrypted`）与 `422` 空文件均返回 `X-HeartQA-Retryable: false`，需删除旧附件或更换文件后重试；服务全局文件数/总字节池满（`quota_total_files_exceeded`、`quota_total_bytes_exceeded`）返回 `413` 且 `X-HeartQA-Retryable: true` 与 `Retry-After: 30`，待过期附件清理后重试。解析并发已满（`parse_busy`）、频率超限（`rate_limited`、`service_rate_limited`）与解析超时（`parse_timeout`）返回 `429/408` 且 `X-HeartQA-Retryable: true` 与 `Retry-After`；删除仍在上传处理的附件返回 `409` 与 `Retry-After: 2`，客户端断开的取消返回 `499`（`upload_cancelled`）。响应头 `X-HeartQA-Error-Code` 提供稳定错误码。
 
 配置 `WEMM_API_KEY` 后，上传时会为文本块和图片生成 WeMM 多模态向量，提问时用向量相似度与本地词项排名融合排序；模型不可用或未配置时自动回退本地词项排序。启用后，上传的文本块、图片缩略图和提问会发送到该向量服务；关闭 WeMM 后附件排序使用本地词项。模型外发设置见下文。图片会先在本地缩略到长边 1600 像素再送入向量服务。`WEMM_BASE_URL`、`WEMM_EMBEDDING_MODEL` 和 `WEMM_DIMENSIONS` 可覆盖默认端点、模型与 2048 维输出；`trace.attachments.ranking` 会标明 `wemm-embedding` 或 `local-text`。
 
