@@ -365,9 +365,12 @@ def _decode(response, usage):
 
 
 def check_sources(result):
+    citations = result.get("citations") or []
+    if not citations:
+        return
     with store.database() as db:
         live = store.active_ids(db)
-    if any(card["revision"] not in live for card in result["citations"]):
+    if any(card["revision"] not in live for card in citations):
         raise HTTPException(409, "生成期间来源已更新，请重新提问。")
 
 
