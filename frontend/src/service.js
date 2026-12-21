@@ -149,6 +149,10 @@ export async function api(path, body, method, stream) {
       typeof data.detail === 'string' ? data.detail : reason || '请求失败，请检查服务及输入格式',
     )
     error.status = r.status
+    error.retryable = r.headers.get('X-HeartQA-Retryable') === 'true'
+    const retryAfter = Number(r.headers.get('Retry-After'))
+    error.retryAfter = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null
+    error.code = r.headers.get('X-HeartQA-Error-Code') || ''
     throw error
   }
   return data

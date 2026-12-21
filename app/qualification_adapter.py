@@ -18,7 +18,7 @@ import json
 import os
 from typing import Any, Mapping
 
-from .properties import _NEGATIVE, _normalize
+from .properties import _NEGATIVE
 from .qualification import Constraint, PublishedSnapshot, Subquestion, qualify
 from .terms import norm
 
@@ -149,22 +149,6 @@ def _direct_subquestion(query: Any, question: str) -> Subquestion | None:
     )
 
 
-def _right_value(match: Any, question: str) -> str:
-    """Read the original object span preserved by ``property_filter``."""
-    span = getattr(match, "right_span", None)
-    if (
-        isinstance(span, tuple)
-        and len(span) == 2
-        and isinstance(span[0], int)
-        and isinstance(span[1], int)
-        and 0 <= span[0] < span[1] <= len(question)
-    ):
-        raw = question[span[0] : span[1]].strip()
-        if raw and _normalize(norm(raw)) == match.right:
-            return raw
-    return match.right
-
-
 def _property_subquestion(query: Any, question: str) -> Subquestion | None:
     match = query.property_match
     if match.subject != query.ids[0] or not match.left or not match.aliases:
@@ -180,7 +164,7 @@ def _property_subquestion(query: Any, question: str) -> Subquestion | None:
         return None
     constraint = Constraint(
         predicate=match.left,
-        value=_right_value(match, question),
+        value=match.right,
         quantity=match.count or None,
         modifier=match.modifier,
     )
