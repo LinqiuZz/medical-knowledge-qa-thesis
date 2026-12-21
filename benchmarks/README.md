@@ -100,4 +100,4 @@ python benchmarks/run.py --jev --output benchmarks/results/my-jev-run
 
 `benchmarks/aggregate_contract.py` 是独立于生产组装函数的纯结构校验。v1.0 校验聚合正文与子问正文的顺序/归属、顶层 claims 与子问展平 claims、citation 绑定和合法状态形态。`benchmarks.dsh.check` 已接入；结构失败成为前置硬门禁，因此评分口径较 `80c3faf` 收严（对结构合法响应的评分步骤不变）。[版本差异、合并依赖与 #51 离线配对验收接入点](../docs/AGGREGATE-RESPONSE-CONTRACT.md)。
 
-离线配对复测入口 [`benchmarks.aggregate_contract_retest`](aggregate_contract_retest.py) 用同一批真实离线响应成对运行旧（`80c3faf`）/新 `dsh.check` 并统一调用 `validate_aggregate`；[报告与逐样本结果](results/aggregate-contract-20261220/report.md)（12 条原始响应 + 31 条变异：旧 16/31 通过、11 次异常 → 新 0/31 通过、0 异常）。这是离线结构复测，不是真实模型/Neo4j 正式基准。复跑：`python -m benchmarks.aggregate_contract_retest --output benchmarks/results/aggregate-contract-20261220`。
+离线配对复测入口 [`benchmarks.aggregate_contract_retest`](aggregate_contract_retest.py) 用同一批真实离线响应成对运行旧（`80c3faf`）/新 `dsh.check` 并统一调用 `validate_aggregate`；[报告与逐样本结果](results/aggregate-contract-20261220/report.md)（12 条原始响应 + 31 条变异：旧 16/31 通过、11 次异常 → 新 0/31 通过、0 异常）。这是离线结构复测，不是真实模型/Neo4j 正式基准。复跑：`python -m benchmarks.aggregate_contract_retest`（默认写入独立时间戳目录，禁止静默覆盖已有归档）。

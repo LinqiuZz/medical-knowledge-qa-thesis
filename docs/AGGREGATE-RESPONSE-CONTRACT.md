@@ -171,7 +171,10 @@ PR #48 不能替代 #25 的 R3 验收器：它属于 PR #51
   旧/新均为 10/12 ok（S1/S2 在无图离线环境两边都失败，不计为回归）；31 条
   deep-copy 变异旧口径 16/31 ok、11 次抛异常，新口径 0/31 ok、0 异常，全部由
   `contract_failed_fields` 或 `scoring_failed_fields` 定位。
-- 复跑：`python -m benchmarks.aggregate_contract_retest --output benchmarks/results/aggregate-contract-20261220`。
+- 复跑：`python -m benchmarks.aggregate_contract_retest`（默认写入
+  `benchmarks/results/aggregate-contract-retest-<YYYYMMDD-HHMMSS>`，拒绝静默
+  覆盖含 `retest.json` / `environment.json` 的已有归档；如需指定执行人传
+  `--executor` 或设 `ECG_RETEST_EXECUTOR`）。
 - **限制**：这是离线结构/评分对照，**不是正式模型基准**，没有在真实 DSH SDK +
   Ollama + Neo4j 上重跑 11 题；旧 `benchmarks/results/dsh-review/` 与
   `benchmarks/results/acceptance/` 的原始回答正文未归档，无法用新契约回放旧

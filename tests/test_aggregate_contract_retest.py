@@ -83,3 +83,26 @@ def test_paired_acceptance_validates_same_real_responses_with_both_scorers(clien
     assert result["controls"][0]["response_contract_ok"] is True
     assert result["controls"][0]["baseline"]["ok"] is True
     assert result["controls"][0]["candidate"]["ok"] is True
+
+
+def test_default_output_dir_is_separate_from_frozen_archive():
+    default_dir = retest._default_output_dir().resolve()
+    assert default_dir != retest.RESULTS_DIR.resolve()
+    assert default_dir.parent == retest.RESULTS_DIR.parent
+
+
+def test_main_refuses_to_overwrite_existing_archive(tmp_path):
+    (tmp_path / "retest.json").write_text("{}\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="refusing to overwrite"):
+        retest.main(["--output", str(tmp_path)])
+    assert (tmp_path / "retest.json").read_text(encoding="utf-8") == "{}\n"
+
+
+def test_default_executor_is_not_hardcoded_and_honors_env(monkeypatch):
+    monkeypatch.delenv("ECG_RETEST_EXECUTOR", raising=False)
+    monkeypatch.delenv("GITHUB_ACTOR", raising=False)
+    assert "fix-48" not in retest._default_executor()
+    monkeypatch.setenv("ECG_RETEST_EXECUTOR", "qa-reviewer")
+    assert retest._default_executor() == "qa-reviewer"
+    prov = retest.collect_provenance("python -m benchmarks.aggregate_contract_retest", executor="cli-user")
+    assert prov["executor"] == "cli-user"

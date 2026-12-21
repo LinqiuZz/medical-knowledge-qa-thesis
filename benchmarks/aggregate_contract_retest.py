@@ -7,8 +7,12 @@ validates every paired response with ``benchmarks.aggregate_contract.validate``.
 
 Run from the repository root::
 
-    python -m benchmarks.aggregate_contract_retest \
-        --output benchmarks/results/aggregate-contract-20261220
+    python -m benchmarks.aggregate_contract_retest
+
+By default this writes to a fresh timestamped directory under
+``benchmarks/results/aggregate-contract-retest-<YYYYMMDD-HHMMSS>`` and refuses
+to overwrite an existing archive containing ``retest.json`` or
+``environment.json`` unless ``--allow-overwrite`` is explicitly supplied.
 
 The run uses FastAPI TestClient with the full seed in an isolated temporary
 SQLite database; Neo4j, model providers and network keys are unset.  It is an
@@ -413,7 +417,20 @@ def _git(args):
     )
 
 
-def collect_provenance(command):
+def _default_output_dir():
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    return ROOT / "benchmarks" / "results" / f"aggregate-contract-retest-{stamp}"
+
+
+def _default_executor():
+    return (
+        os.environ.get("ECG_RETEST_EXECUTOR")
+        or os.environ.get("GITHUB_ACTOR")
+        or "local"
+    )
+
+
+def collect_provenance(command, executor=None):
     head = _git(["rev-parse", "HEAD"])
     branch = _git(["branch", "--show-current"])
     status = _git(["status", "--porcelain"])
@@ -432,7 +449,7 @@ def collect_provenance(command):
         "python": platform.python_version(),
         "implementation": platform.python_implementation(),
         "platform": platform.platform(),
-        "executor": "local DeepSeek Harness coding agent fix-48",
+        "executor": executor or _default_executor(),
         "command": command,
         "seed": "not used; deterministic extractive paths; no random sampling",
         "environment": {
@@ -461,9 +478,21 @@ def candidate_cases_digest():
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--output", default=str(RESULTS_DIR))
+    parser.add_argument("--output", default=None)
+    parser.add_argument("--executor", default=None)
+    parser.add_argument("--allow-overwrite", action="store_true")
     args = parser.parse_args(argv)
-    output = Path(args.output).resolve()
+    output = (Path(args.output) if args.output else _default_output_dir()).resolve()
+    existing = [
+        name for name in ("retest.json", "environment.json") if (output / name).exists()
+    ]
+    if existing and not args.allow_overwrite:
+        raise SystemExit(
+            f"refusing to overwrite existing archive files in {output}: "
+            f"{', '.join(existing)}. Choose a new --output directory "
+            "(or pass --allow-overwrite explicitly)."
+        )
+    executor = args.executor or _default_executor()
     started = _now()
     with tempfile.TemporaryDirectory(prefix="aggregate-contract-retest-") as tmp:
         with isolated_offline_env(Path(tmp) / "qa.sqlite3"):
@@ -478,9 +507,10 @@ def main(argv=None):
                 shown_output = output.relative_to(ROOT).as_posix()
             except ValueError:
                 shown_output = output.as_posix()
-            result["provenance"] = collect_provenance(
-                "python -m benchmarks.aggregate_contract_retest --output " + shown_output
-            )
+            command = "python -m benchmarks.aggregate_contract_retest --output " + shown_output
+            if args.executor:
+                command += f" --executor {args.executor}"
+            result["provenance"] = collect_provenance(command, executor=executor)
             result["provenance"]["run_started_at"] = started
             result["provenance"]["run_finished_at"] = _now()
             result["provenance"]["timezone"] = "Asia/Shanghai (system local time)"
