@@ -91,7 +91,7 @@ LangGraph 节点在真实执行期间分别建立 `node.screen`、`node.plan`、
   3. **新版本图谱预备与索引核对**：启用 Neo4j 时，在切换读路径前执行 `_stage_graph()`，同步本次目标版本及历史缺失的活跃版本，并调用 `synced_revisions` 核对预期活跃版本集完整落库；同步或核对失败返回 `503` 且不切换 SQLite。图谱核对能力判断统一使用 `graph.revision_sync_status()` / `graph.can_verify_revisions()`，由发布协调、图谱补齐任务与可用性查询共用同一谓词。
   4. **切换读路径（SQLite + FTS5 单事务原子提交）**：在 `BEGIN IMMEDIATE` 事务中复核活跃发布集合、内容与契约审核状态（冲突返回 `409`），同事务原子更新 `revision.state`、`passage` 与 `lex` 全文索引并写审计日志；任一写入失败整批回滚，未提交的图谱 staged revision 因不在 SQLite `published` 集合内对所有读路径不可见。单篇发布与回滚共用 `_single_transition()` 编排同一「校验预检 → 备份 → 图谱预备 → 写事务复核 → 状态切换」骨架，仅验证/提交动作与冲突提示不同。
   5. **异步向量刷新隔离**：SQLite 提交完成后在锁外调用 `trigger_refresh()` 入队后台 `Jobs` 向量刷新；入队或构建失败均保留已提交的版本。入队抛错时协调器尝试写入 `vector_refresh_failed` 审计日志。入队后构建失败记录在任务状态中，可另查向量索引可用性。
-- **批次结果审计**：`publish_batch()` 把批次结果以未截断 JSON 写入 `batch_publish` 审计（`batch_id`、`created`、`skipped`、`rejected`、`publication_before`、`publication`）；无接受项时按是否有拒绝写 `batch_publish_rejected` 或 `batch_publish_skipped`，同样包含被拒/跳过来源与原因，请求结束后仍可按批次重建操作结果。
+- **批次结果审计**：`publish_batch()` 把批次结果以未截断 JSON 写入 `batch_publish` 审计（`batch_id`、`created`、`skipped`、`rejected`、`publication_before`、`publication`）；无接受项时按是否有拒绝写 `batch_publish_rejected` 或 `batch_publish_skipped`，同样包含被拒/跳过来源与原因，请求结束后仍可按批次重建操作结果。备份、图谱预备、复核冲突或 SQLite 提交失败时，以同一 `batch_id` 尽力写入 `batch_publish_failed`（来源列表、异常类型、HTTP 状态与提交前后发布摘要），且不掩盖原始异常。
 - **下架流程**：已下架的版本直接返回，其他非发布版本返回 409。对已发布版本，先记录活跃版本集合并备份，再在写事务内复核集合，变化时返回 409。通过后调用 `store.retire`。下架跳过图谱预备，读路径按 SQLite 活跃版本过滤旧图数据。下架成功后由维护接口在锁外触发向量刷新。
 - **跨存储一致性保证边界**：
   - **SQLite + FTS5（强一致原子切换）**：`revision.state` 与 `lex` 始终在同一 SQLite 事务内切换，进程内 `store.snapshot` 按 `(库路径, 非草稿版本状态)` 缓存并即时失效，读写并发期间不会出现半发布或跨版本混读。

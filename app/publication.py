@@ -33,17 +33,22 @@ def _stage_graph(graph, staged, *, expected_active=None):
     published revisions missing from Neo4j (e.g. after a startup outage) are
     backfilled in the same stage before switching SQLite visibility.
     """
-    if not staged or graph is None or not getattr(graph, "driver", None):
+    if not staged or graph is None:
         return
+    capability = can_verify_revisions(graph)
+    if not getattr(graph, "driver", None) and not capability:
+        return
+    if not callable(getattr(graph, "sync", None)):
+        raise GraphUnavailable("图谱未提供同步接口")
     to_sync = dict(staged)
     target_ids = list(expected_active) if expected_active else list(staged)
-    if can_verify_revisions(graph) and expected_active:
+    if capability and expected_active:
         already = set(graph.synced_revisions(target_ids))
         for rid, article in expected_active.items():
             if rid not in already:
                 to_sync[rid] = article
     graph.sync(to_sync)
-    if can_verify_revisions(graph):
+    if capability:
         synced = set(graph.synced_revisions(target_ids))
         missing = sorted(set(target_ids) - synced)
         if missing:
@@ -71,6 +76,26 @@ def _log_batch_outcome(db, actor, action, outcome):
         action,
         json.dumps(outcome, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
     )
+
+
+def _log_batch_failure(actor, *, batch_id, sources, publication_before, exc) -> None:
+    """Best-effort audit for a failed batch attempt without masking the error."""
+    try:
+        with store.database(True) as db:
+            status = getattr(
+                exc, "status_code", 503 if isinstance(exc, GraphUnavailable) else None
+            )
+            outcome = {
+                "batch_id": batch_id,
+                "sources": sorted(set(sources)),
+                "error": type(exc).__name__,
+                "status": status,
+                "publication_before": publication_before,
+                "publication": source_contract.publication_digest(db),
+            }
+            _log_batch_outcome(db, actor, "batch_publish_failed", outcome)
+    except Exception:  # noqa: BLE001 - audit must never mask the original failure
+        pass
 
 
 def trigger_refresh(jobs, actor="system") -> str:
@@ -187,37 +212,48 @@ def publish_batch(articles, actor, graph, *, jobs=None):
                 "publication": before_publication,
                 "vector_refresh": "skipped",
             }
-        backup.snapshot()
-        _stage_graph(graph, staged_articles, expected_active=expected_active)
         batch_id = uuid4().hex
-        with store.database(True) as db:
-            if _heads(db) != heads:
-                raise HTTPException(409, "发布内容或知识库已变化，请刷新后重试")
-            recheck = source_contract.preflight_batch(db, items)
-            if [a.source for a in recheck.accepted] != [
-                a.source for a in plan.accepted
-            ] or any(
-                source_contract.article_digest(a) != source_contract.article_digest(b)
-                for a, b in zip(recheck.accepted, plan.accepted)
-            ):
-                raise HTTPException(409, "来源契约审核状态已变化，请刷新后重试")
-            result = source_contract.apply_batch(
-                db, items, actor, _staged_rids=staged_rids, _plan=recheck
-            )
-            after_publication = source_contract.publication_digest(db)
-            _log_batch_outcome(
-                db,
+        try:
+            backup.snapshot()
+            _stage_graph(graph, staged_articles, expected_active=expected_active)
+            with store.database(True) as db:
+                if _heads(db) != heads:
+                    raise HTTPException(409, "发布内容或知识库已变化，请刷新后重试")
+                recheck = source_contract.preflight_batch(db, items)
+                if [a.source for a in recheck.accepted] != [
+                    a.source for a in plan.accepted
+                ] or any(
+                    source_contract.article_digest(a)
+                    != source_contract.article_digest(b)
+                    for a, b in zip(recheck.accepted, plan.accepted)
+                ):
+                    raise HTTPException(409, "来源契约审核状态已变化，请刷新后重试")
+                result = source_contract.apply_batch(
+                    db, items, actor, _staged_rids=staged_rids, _plan=recheck
+                )
+                after_publication = source_contract.publication_digest(db)
+                _log_batch_outcome(
+                    db,
+                    actor,
+                    "batch_publish",
+                    _batch_outcome(
+                        batch_id=batch_id,
+                        created=result["created"],
+                        skipped=result["skipped"],
+                        rejected=result["rejected"],
+                        publication_before=before_publication,
+                        publication=after_publication,
+                    ),
+                )
+        except Exception as exc:
+            _log_batch_failure(
                 actor,
-                "batch_publish",
-                _batch_outcome(
-                    batch_id=batch_id,
-                    created=result["created"],
-                    skipped=result["skipped"],
-                    rejected=result["rejected"],
-                    publication_before=before_publication,
-                    publication=after_publication,
-                ),
+                batch_id=batch_id,
+                sources=(article.source for article in items),
+                publication_before=before_publication,
+                exc=exc,
             )
+            raise
     vector_refresh = trigger_refresh(jobs, actor)
     return {
         "batch_id": batch_id,
