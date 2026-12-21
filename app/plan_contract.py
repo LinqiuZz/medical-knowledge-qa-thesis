@@ -827,6 +827,8 @@ def validate(
                     reason = "antecedent_not_published"
                 elif candidates[0] in excluded:
                     reason = "antecedent_excluded"
+                elif state.targets != diffs[sub.antecedent].validated:
+                    reason = "antecedent_state_mismatch"
             if reason is not None:
                 overrides.append(
                     Override(

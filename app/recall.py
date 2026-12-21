@@ -33,20 +33,7 @@ class Candidates:
     paths: dict
 
 
-def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=None):
-    ids, intent, plan = query.ids, query.intent, query.path
-    steps = len(plan.steps) if plan else 0
-    before_decision = perf_counter()
-    decision = route(q, ids, intent, steps=steps)
-    trace["decision_ms"] = round((perf_counter() - before_decision) * 1000, 2)
-    calls = trace["retrieval_api_calls"] = {
-        "jev_route": decision.get("calls", 0), "jev_rerank": 0, "qwen": 0,
-    }
-    mode = decision["mode"]
-    trace.update(
-        selected=mode, decision=decision, entities=ids, intent=intent, steps=steps
-    )
-    budget = q.candidate_limit
+def _search_terms(q, query, catalogue, ids, intent):
     search_text = q.question
     phrases = ()
     for ident in ids:
@@ -66,6 +53,24 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
         search_text += " " + " ".join(a for a in aliases if a not in phrases)
     for ident in query.context:
         search_text += " " + " ".join(catalogue[ident]["aliases"])
+    return search_text, phrases
+
+
+def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=None):
+    ids, intent, plan = query.ids, query.intent, query.path
+    steps = len(plan.steps) if plan else 0
+    before_decision = perf_counter()
+    decision = route(q, ids, intent, steps=steps)
+    trace["decision_ms"] = round((perf_counter() - before_decision) * 1000, 2)
+    calls = trace["retrieval_api_calls"] = {
+        "jev_route": decision.get("calls", 0), "jev_rerank": 0, "qwen": 0,
+    }
+    mode = decision["mode"]
+    trace.update(
+        selected=mode, decision=decision, entities=ids, intent=intent, steps=steps
+    )
+    budget = q.candidate_limit
+    search_text, phrases = _search_terms(q, query, catalogue, ids, intent)
     retrieval_start = perf_counter()
     reused = trace["reused"] = []
     revisions = frozenset(articles)
@@ -296,12 +301,18 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             "graph": len(graphrows),
             "shared": len(set(original_lexical) & {r["id"] for r in graphrows}),
         }
-        trace["fusion"].update(
-            fusion_provenance(
-                {"lexical": list(lexical), "graph": [r["id"] for r in graphrows]},
-                candidates,
-            )
-        )
+        inputs = {"lexical": list(lexical)}
+        if vector_hits:
+            followup = trace.get("context_chain", {})
+            non_vector = set(original_lexical)
+            non_vector.update(followup.get("target_hits", []))
+            non_vector.update(followup.get("support", []))
+            non_vector.update(trace.get("focus_definition", []))
+            inputs["lexical"] = [pid for pid in lexical if pid in non_vector]
+            inputs["vector"] = vector_hits
+            trace["fusion"]["vector"] = len(vector_hits)
+        inputs["graph"] = [r["id"] for r in graphrows]
+        trace["fusion"].update(fusion_provenance(inputs, candidates))
     policy = q.rerank
     if policy is None:
         policy = "jev" if semantic and q.decision == "jev" and rerank.enabled() else False

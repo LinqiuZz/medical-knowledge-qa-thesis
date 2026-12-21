@@ -34,7 +34,7 @@ def shadow_enabled(environ: Mapping[str, str] | None = None) -> bool:
     """
 
     env = os.environ if environ is None else environ
-    return env.get(MODE_ENV) == SHADOW
+    return env.get(MODE_ENV) == SHADOW or env.get("HEARTQA_EVIDENCE_PIPELINE") == SHADOW
 
 
 def _passage_count(article: Any) -> int:

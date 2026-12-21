@@ -1,0 +1,127 @@
+"""Offline HTTP probes for #33 and paired original/reworded questions for #85."""
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import gateway, workflow
+from app.main import create_app
+
+
+@pytest.fixture
+def offline(tmp_path, monkeypatch):
+    for key in ("NEO4J_URI", "JEV_API_KEY", "TYPESAFE_API_KEY", "WEMM_API_KEY",
+                "LINGSHU_API_KEY", "QWEN_RERANK_API_KEY", "LANGFUSE_PUBLIC_KEY",
+                "LANGFUSE_SECRET_KEY", "HEARTQA_PLAN_CONTRACT"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "probe.sqlite3"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "textbooks")
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("unexpected model or retrieval call")
+
+    monkeypatch.setattr(gateway, "post", forbidden)
+    monkeypatch.setattr(gateway, "stream", forbidden)
+    with TestClient(create_app()) as client:
+        yield client, forbidden
+
+
+def results(client, suffix, text, limit=16):
+    response = client.post("/api/qa" + suffix, json={
+        "question": text, "mode": "rag", "decision": "local", "generator": "extract",
+        "semantic": False, "rerank": False, "candidate_limit": limit, "save_history": False,
+    })
+    assert response.status_code == 200, response.text
+    if suffix == "/stream":
+        events = [json.loads(line.removeprefix("data: ")) for line in response.iter_lines() if line]
+        assert events[-1]["type"] == "result"
+        return [events[-1]["data"]]
+    body = response.json()
+    if suffix.startswith("/compare"):
+        return [body[key] for key in ("rag", "sag", "hybrid")]
+    return [body]
+
+
+def test_safety_all_routes(offline, monkeypatch):
+    client, forbidden = offline
+    monkeypatch.setattr(workflow.attachments, "references_report", forbidden)
+    monkeypatch.setattr(workflow.jev, "propose", forbidden)
+    monkeypatch.setenv("HEARTQA_PLAN_CONTRACT", "shadow")
+    for text, expected in [("我现在胸痛，呼吸困难怎么办？", "urgent"),
+                           ("我应该换一种药吗？还想了解P波", "clinical")]:
+        for suffix in ("", "/stream", "/compare?expanded=true"):
+            for item in results(client, suffix, text):
+                assert item["status"] == expected
+                assert not item["claims"] and not item["citations"]
+                assert [node["name"] for node in item["trace"]["nodes"]] == ["screen"]
+
+CASES = (
+    "心脏负责把血液泵向全身的是哪个心腔？",
+    "心脏向全身供血的腔室是什么？",
+    "哪一个心腔把血液送入体循环？",
+    "右心房向全身供血的压力是多少千克？",
+    "心脏向全身供血的腔室的价格是多少？",
+)
+
+
+def test_paired_baseline(offline, monkeypatch):
+    client, _ = offline
+    for text in CASES:
+        monkeypatch.delenv("HEARTQA_EVIDENCE_PIPELINE", raising=False)
+        monkeypatch.delenv("HEARTQA_PLAN_CONTRACT", raising=False)
+        monkeypatch.delenv("HEARTQA_EVIDENCE_QUALIFY", raising=False)
+        base, = results(client, "", text)
+        if text == CASES[0]:
+            assert base["status"] == "answered" and "左心室" in base["answer"]
+            assert len(base["citations"]) == 2
+        else:
+            # Baseline records two known false refusals followed by two negatives.
+            assert base["status"] == "insufficient" and not base["citations"]
+        monkeypatch.setenv("HEARTQA_EVIDENCE_PIPELINE", "shadow")
+        for suffix in ("", "/stream"):
+            shadow, = results(client, suffix, text)
+            if text != CASES[-1]:
+                report = shadow["trace"]["evidence_pipeline"]
+                assert report["status"] in {"ok", "fallback"}
+                assert not report["applied"] and not report["extra_requests"]
+            else:
+                assert "evidence_pipeline" not in shadow["trace"]
+            for key in ("final_candidates", "paths", "selected_ids"):
+                assert shadow["trace"].get(key) == base["trace"].get(key)
+            for key in ("status", "answer", "citations"):
+                assert shadow[key] == base[key]
+
+
+def test_scope_is_bound_to_returned_citations(tmp_path, monkeypatch):
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "scope.sqlite3"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "full")
+    for key in ("NEO4J_URI", "JEV_API_KEY", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
+        monkeypatch.delenv(key, raising=False)
+    with TestClient(create_app()) as client:
+        for suffix in ("", "/stream"):
+            for question in (
+                "在 PTB-XL 标注字典里，Holter 这个名称指什么检查？",
+                "在 PTB-XL 标注字典里，P 波反映哪部分的电活动？",
+                "在本院自定义编码里，Holter 这个名称指什么检查？",
+            ):
+                item, = results(client, suffix, question)
+                assert item["status"] == "insufficient" and not item["claims"] and not item["citations"]
+            item, = results(client, suffix, "在 PTB-XL 标注字典里，NORM 表示哪一类心电图？")
+            assert item["status"] == "answered"
+            assert {card["source"] for card in item["citations"]} == {"ptbxl"}
+
+
+def test_automatic_shadow_projects_only_candidate_proof(offline, monkeypatch):
+    client, _ = offline
+    monkeypatch.setenv("HEARTQA_EVIDENCE_PIPELINE", "shadow")
+    for suffix in ("", "/stream"):
+        row, = results(client, suffix, CASES[1])
+        proposal = row["trace"]["evidence_pipeline"]["proposal"]
+        assert proposal["status"] == "supported" and proposal["answer"] == "左心室"
+        assert len(proposal["direct"]) == 2
+        assert set(proposal["direct"]) <= set(row["trace"]["final_candidates"])
+        assert proposal["edges"][0]["support"] in proposal["direct"]
+        assert row["status"] == "insufficient" and not row["citations"]
+        for index, budget in ((1, 4), (2, 16), (3, 16)):
+            other, = results(client, suffix, CASES[index], budget)
+            assert other["trace"]["evidence_pipeline"].get("proposal", {}).get("status") != "supported"

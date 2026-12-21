@@ -64,6 +64,7 @@ a contradiction.
 from __future__ import annotations
 
 import re
+from .numeric_semantics import Comparison, assess, normalize, numeric_value
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping, Sequence
@@ -102,6 +103,7 @@ HARD_REASONS = frozenset(
         "negation_conflict",
         "quantity_conflict",
         "value_conflict",
+        "value_insufficient",
         "qualifier_conflict",
         "cross_sentence",
     }
@@ -120,6 +122,7 @@ REASON_DESCRIPTIONS: Mapping[str, str] = {
     "direction_conflict": "the relation direction is reversed",
     "negation_conflict": "the sentence polarity differs from the constraint",
     "quantity_conflict": "the explicit count differs from the requested quantity",
+    "value_insufficient": "numeric evidence cannot be bound safely",
     "value_conflict": "the explicit requested value is not supported",
     "qualifier_conflict": "modifier or qualifier is not bound in the same clause",
     "cross_sentence": "pieces match only across a sentence or clause boundary",
@@ -140,6 +143,7 @@ _REASON_RANK: Mapping[str, int] = {
     "negation_conflict": 100,
     "quantity_conflict": 95,
     "value_conflict": 90,
+    "value_insufficient": 88,
     "qualifier_conflict": 85,
     "cross_sentence": 80,
     "semantic_uncertain": 10,
@@ -162,7 +166,11 @@ def may_override_with_semantic_review(reason: str) -> bool:
 def _text(value: object) -> str:
     """Same lexical normalization as the existing property checks."""
 
-    return _normalize(norm(str(value)))
+    text = normalize(value)
+    text = re.sub(r"(?<=\d)\s+(?=\d)", "|", text)
+    # Keep interval punctuation and prevent filler removal from joining digits.
+    text = re.sub(r"(?<=\d)(?:通常|常见|一般|主要|的|了)+(?=\d)", "|", text)
+    return ",".join(_normalize(part) for part in norm(text).split(","))
 
 
 @dataclass(frozen=True, slots=True)
@@ -305,7 +313,13 @@ class QualificationResult:
 _SENTENCE_STOP = re.compile(r"[。；;！!？?\n]+")
 _CLAUSE_STOP = re.compile(r"[，,；;：:]")
 _ENUMERATION_STOP = re.compile(r"、|以及|还有|和|及|与|或")
-_NEGATION_WINDOW = 8
+_NEGATION_SCOPE_STOP = re.compile(r"但是?|却|而且|并且|(?<!合)并(?!非)|且|同时|另外|此外|反而|而")
+
+
+def _value_present(value: str, text: str) -> bool:
+    if not numeric_value(value):
+        return value in text
+    return next(assess(value, text))[1] == Comparison.EQUIVALENT
 
 
 def _trimmed(text: str, start: int, end: int) -> tuple[str, int, int] | None:
@@ -333,6 +347,11 @@ def _iter_sentences(text: str) -> Iterable[tuple[str, int, int]]:
 def _iter_clauses(sentence: str, base: int) -> Iterable[tuple[str, int, int]]:
     start = 0
     for match in _CLAUSE_STOP.finditer(sentence):
+        if match[0] == "," and match.start() and sentence[match.start()-1].isdigit():
+            if re.match(r"\d{3}(?!\d)", sentence[match.end():]) or re.search(
+                r"[\[(][+-]?[\d.]+$", sentence[:match.start()]
+            ):
+                continue
         piece = _trimmed(sentence, start, match.start())
         if piece is not None:
             yield piece[0], base + piece[1], base + piece[2]
@@ -405,9 +424,9 @@ def _passive_orientation(
             if index < 0:
                 break
             start = index + 1
-            if value in left[:index] and any(entry[0] > index for entry in before_hits):
+            if _value_present(value, left[:index]) and any(entry[0] > index for entry in before_hits):
                 forward = True
-            if value in left[index + 1 :] and any(entry[1] <= index for entry in before_hits):
+            if _value_present(value, left[index + 1 :]) and any(entry[1] <= index for entry in before_hits):
                 return "reverse"
     return "forward" if forward else None
 
@@ -617,7 +636,7 @@ def _clause_reasons(
         after_hits = [hit for hit in hit_target_alias if hit[0] >= position + len(predicate)]
 
         if not before_hits:
-            if after_hits and value and value in left:
+            if after_hits and value and _value_present(value, left):
                 hard.add("direction_conflict")
             elif after_hits:
                 hard.add("subject_conflict")
@@ -653,19 +672,18 @@ def _clause_reasons(
 
         # Only the predicate's local window decides polarity; an entity
         # alias containing 不 (心律不齐, 不良反应) is not a logical negation.
-        window_start = max(0, position - _NEGATION_WINDOW)
-        negated = bool(
-            _NEGATIVE.search(masked_clause[window_start : position + len(predicate)])
-        )
+        scope = _NEGATION_SCOPE_STOP.split(masked_clause[:position])[-1]
+        negated = bool(_NEGATIVE.search(scope + masked_clause[position : position + len(predicate)]))
         if negated != bool(constraint.negated):
             local.add("negation_conflict")
 
         if value and passive != "forward":
-            if value not in after:
-                if value in left:
+            if not _value_present(value, after):
+                if _value_present(value, left):
                     local.add("direction_conflict")
-                elif value.isascii() and value.isdigit() and re.search(r"\d", after):
-                    local.add("value_conflict")
+                elif numeric_value(value):
+                    outcome = next(assess(value, after))[1]
+                    local.add("value_conflict" if outcome == Comparison.CONFLICT else "value_insufficient")
                 else:
                     # Missing is not a contradiction by itself: it remains the
                     # reviewable bucket unless a structured edge contradicts it.
@@ -673,7 +691,7 @@ def _clause_reasons(
         elif not value and not after.strip(" ，,。；;：:是我方它这那"):
             local.add("semantic_uncertain")
 
-        if constraint.quantity is not None and not local:
+        if constraint.quantity is not None:
             if _count_enumerated(after) != constraint.quantity:
                 local.add("quantity_conflict")
 
@@ -716,7 +734,7 @@ def _crosses_boundary(
                 return False
             if predicate and predicate not in text:
                 return False
-            if value and value not in text:
+            if value and not _value_present(value, text):
                 return False
             return True
 
@@ -727,7 +745,7 @@ def _crosses_boundary(
         if (
             any(any(alias in text for alias in aliases) for text in sentence_texts)
             and (not predicate or any(predicate in text for text in sentence_texts))
-            and (not value or any(value in text for text in sentence_texts))
+            and (not value or any(_value_present(value, text) for text in sentence_texts))
         ):
             return True
     return False

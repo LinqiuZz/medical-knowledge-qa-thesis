@@ -2,7 +2,7 @@
 
 import re
 
-from .terms import active_text
+from .terms import active_text, norm
 
 FUNCTION_EVIDENCE = r"参与.{1,12}(?:防御|调节|形成)|帮助.{1,10}抵御"
 REFERENCE_RANGE = (
@@ -140,3 +140,38 @@ def requested_detail(text):
     ):
         return match[1]
     return None
+
+
+# Keep the direction and destination together. A broad function cue, e.g.
+# receiving returning blood, cannot establish a specific outgoing flow.
+_BLOOD_FLOW = re.compile(
+    r"(?:向|往|为|给|对)(?P<before>[\u3400-\u9fff]{1,12}?)(?:供血|泵血|送血|输送血液)"
+    r"|(?:把|将)?血液?(?:泵|输送|送)(?:向|往|入|至|到)(?P<after>[\u3400-\u9fff]+)"
+)
+_FLOW_BOUNDARY = re.compile(r"吗|么|呢|的|还是|以及|或者|并且|而且|以便")
+_DESTINATION_NAMES = {"周身": "体循环", "全身": "体循环"}
+
+
+def flow_destinations(text):
+    targets = []
+    for match in _BLOOD_FLOW.finditer(norm(text)):
+        name = match["before"] or _FLOW_BOUNDARY.split(match["after"], 1)[0]
+        targets.append(_DESTINATION_NAMES.get(name, name))
+    return targets
+
+
+def supports_flow(summary, aliases, target):
+    """Only a positive assertion in the named subject's own clause qualifies."""
+    for clause in re.split(r"[,。;!?]", norm(summary)):
+        for alias in aliases:
+            name = norm(alias)
+            if not name or not clause.startswith(name):
+                continue
+            tail = clause[len(name):]
+            if re.search(r"不|未|没有|并非|而是|不是|不能|可能", tail):
+                continue
+            flow = _BLOOD_FLOW.search(tail)
+            if flow and re.fullmatch(r"(?:是|可|能|会|主要|负责|承担|用来|用于)*", tail[:flow.start()]):
+                if flow_destinations(tail) == [target]:
+                    return True
+    return False

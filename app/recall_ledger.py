@@ -182,7 +182,9 @@ def build_recall_ledger(trace, *, requested=None, budget=None, settings=None):
             "fusion",
             "rrf",
             fusion.get("ids") or retrieved.get("fusion") or [],
-            sources=("lexical", "graph"),
+            sources=("lexical", "vector", "graph")
+            if fusion.get("inputs", {}).get("vector")
+            else ("lexical", "graph"),
             detail=fusion_detail,
         )
 

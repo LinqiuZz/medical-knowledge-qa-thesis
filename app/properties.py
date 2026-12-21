@@ -142,6 +142,10 @@ class PropertyMatch:
                 before, _, tail = min(mentions, key=lambda m: (len(m[0]), -len(m[1])))
                 # A literal modifier must bind the same mention. For an inverted
                 # index entry require an explicit grammatical subject as well.
+                # Compare source scope only on this subject's own sentence.
+                scope = re.fullmatch(r"在(.+?)(?:里|中),", self.modifier)
+                if scope and before in {f"在{scope[1]}里,", f"在{scope[1]}中,"}:
+                    before = self.modifier
                 if (self.modifier or answers) and before != self.modifier:
                     reason = "subject"
                     continue

@@ -2005,3 +2005,32 @@ def test_isolated_graph_preserves_primary_when_cleanup_raises_base_exception(mon
     notes = exc_info.value.__notes__
     assert any("cleanup interrupted" in note for note in notes)
     assert any("close failure" in note for note in notes)
+
+
+def test_production_vector_fusion_contributors(monkeypatch):
+    from app import workflow, vector_index
+    from app.models import Question
+    from app.recall import Recall
+    from benchmarks.retrieval import frozen, frozen_database
+
+    class Graph:
+        def retrieve(self, ids, articles, budget):
+            return []
+
+    with frozen_database() as (_, cards):
+        q = Question(question=frozen()[0]["question"], decision="local", mode="fusion",
+                     generator="extract", semantic=False, rerank=False,
+                     save_history=False, candidate_limit=4)
+        original = workflow.answer(q, Recall(Graph()))["trace"]["retrieved_by"]["bm25"]
+        only = next(pid for pid in cards if pid not in original)
+        hits = [only, original[0]]
+        monkeypatch.setattr(vector_index, "search", lambda *args: (hits, {}))
+        trace = workflow.answer(q.model_copy(update={"semantic": True}), Recall(Graph()))["trace"]
+    fusion = trace["fusion"]
+    assert fusion["contributors"][only] == ["vector"]
+    assert fusion["contributors"][original[0]] == ["lexical", "vector"]
+    assert trace["retrieved_by"]["vector"] == hits
+    assert only in trace["final_candidates"]
+    entry = next(e for e in trace["recall_ledger"]["entries"] if e["stage"] == "fusion")
+    assert entry["sources"] == ["lexical", "vector", "graph"]
+    assert entry["detail"]["inputs"] == fusion["inputs"]

@@ -92,8 +92,8 @@ CUES = [
     (r"沿后续通路传至的?结构", Step("经后续通路传至")),
     (r"原始间期|校正前的间期|校正的间期|原始的间期", Step("校正的原始间期")),
     (r"(?:它)?校正的是?哪(?:个|一)?间期", Step("校正的原始间期")),
-    (r"起点|开始处|起始处|起始位置|起始波群|起点所在波群|开始波群", Step("起点位于")),
-    (r"终点|结束处|末端|结束位置", Step("终点位于")),
+    (r"起点所在的?波群|起点|开始处|起始处|起始位置|起始波群|开始波群", Step("起点位于")),
+    (r"终点所在的?波群|终点|结束处|末端|结束位置", Step("终点位于")),
     (r"标志哪(?:个|一)?波群结束", Step("标志结束")),
     (r"所属的?波群|(?<!起点)(?<!终点)所在的?波群|归属的?波群", Step("所属波群")),
     (r"描述的?波群|标记的?波群|涉及的?波群", Step("描述低电压的波群")),
@@ -177,7 +177,14 @@ def plan(question, *, leading=False):
         r"(?:向上|往上|上溯|上推|上查|上数|上移|回溯)(?:查|追溯|找|推|数)?([两二三23])(?:级|层)",
         question,
     ):
-        matches.extend([(m.start(), m.end(), Step(UP))] * (3 if m[1] in "三3" else 2))
+        # The adjacent relation names the counted steps, not one more hop.
+        end = m.end()
+        for start, stop, step in matches:
+            if start == end and step == Step(UP):
+                matches.remove((start, stop, step))
+                end = stop
+                break
+        matches.extend([(m.start(), end, Step(UP))] * (3 if m[1] in "三3" else 2))
     matches.sort(key=lambda item: item[:2])
     if not matches or (matches[0][0] == 0 and not leading):
         return None

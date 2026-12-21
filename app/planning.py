@@ -78,10 +78,7 @@ def _unresolved_reference(question, ids, context, catalogue):
     return False
 
 
-def parse(q, catalogue, evidence, vocabulary):
-    roles = q._plan
-    if q.context_entity in entity_roles.excluded_entities(roles):
-        q = q.model_copy(update={"context_entity": None})
+def _relation_plan(q, roles):
     plan = None if roles.get("linked") else chain.plan(q.question)
     if (
         plan is None
@@ -96,6 +93,14 @@ def parse(q, catalogue, evidence, vocabulary):
     ):
         # A measurement boundary is a direct attribute, not a second definition.
         plan = None
+    return plan
+
+
+def parse(q, catalogue, evidence, vocabulary):
+    roles = q._plan
+    if q.context_entity in entity_roles.excluded_entities(roles):
+        q = q.model_copy(update={"context_entity": None})
+    plan = _relation_plan(q, roles)
     lookup = q.question
     setting = SETTING.match(lookup)
     if plan and setting and plan.spans:

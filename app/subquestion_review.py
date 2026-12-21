@@ -38,21 +38,16 @@ insufficient with reason ``review_abstain``.  Audit fields are under
 from __future__ import annotations
 
 import copy
-import re
 from collections.abc import Mapping
-from decimal import Decimal, localcontext
 from typing import Any
+
+from .numeric_semantics import missing_numbers as unsupported_numbers
 
 ACTIONS = frozenset({"keep", "select", "abstain"})
 HARD_LIMITS = ("unpublished", "subject_conflict", "excluded", "numeric_conflict")
 DEFAULT_MAX_OPTIONS = 4
 DEFAULT_CITATION_BUDGET = 4
 
-_NUMBER = re.compile(
-    r"(?<![\d.])"
-    r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
-    r"(?!\d)(?!\.\d)"
-)
 _MIS_CITATION_REASONS = frozenset(
     {
         "cross_subquestion_citation",
@@ -85,27 +80,16 @@ def _role(candidate: Mapping[str, Any]) -> str:
     return str(candidate.get("role") or "direct")
 
 
-def _canonical_number(token: str) -> str:
-    """Canonical plain-decimal text, so 5.0/5 and 1,000/1000 compare equal."""
-
-    value = Decimal(token.replace(",", ""))
-    with localcontext() as context:
-        # Decimal.normalize() rounds to the context precision; keep every
-        # significant digit of the token instead of silently truncating it.
-        context.prec = max(len(value.as_tuple().digits), 28)
-        normalised = value.normalize()
-    if normalised == 0:
-        return "0"
-    return format(normalised, "f")
-
-
-def _numbers(text: Any) -> set[str]:
-    """Return canonical decimal strings; borders never split a number."""
-
-    return {
-        _canonical_number(match.group(0))
-        for match in _NUMBER.finditer(str(text or ""))
-    }
+def _candidate_index(part):
+    index = {}
+    for candidate in part.get("candidates") or []:
+        if candidate.get("id") is None:
+            continue
+        key = str(candidate["id"])
+        if key in index:
+            raise ValueError(f"duplicate candidate id: {key}")
+        index[key] = candidate
+    return index
 
 
 def _normalise(subquestion: Mapping[str, Any]) -> dict[str, Any]:
@@ -117,6 +101,7 @@ def _normalise(subquestion: Mapping[str, Any]) -> dict[str, Any]:
     part.setdefault("required", True)
     part["depends_on"] = list(_ids(part.get("depends_on")))
     part.setdefault("candidates", [])
+    _candidate_index(part)
     part.setdefault("claims", [])
     part.setdefault("paths", [])
     part.setdefault("required_entities", [])
@@ -169,7 +154,7 @@ def hard_limit_reasons(
         found.add("unpublished")
     if active_ids is not None:
         revision = candidate.get("revision")
-        if revision is not None and str(revision) not in {str(v) for v in active_ids}:
+        if revision is None or str(revision) not in {str(v) for v in active_ids}:
             found.add("unpublished")
 
     entities = _entities(candidate.get("entities"))
@@ -193,7 +178,7 @@ def hard_limit_reasons(
     if candidate.get("numeric_conflict") is True:
         found.add("numeric_conflict")
     elif claim_text is not None:
-        if _numbers(claim_text) - _numbers(candidate.get("summary") or ""):
+        if unsupported_numbers(claim_text, candidate.get("summary") or ""):
             found.add("numeric_conflict")
 
     return tuple(name for name in HARD_LIMITS if name in found)
@@ -220,7 +205,7 @@ def reviewable_candidate_ids(
     """
 
     ordered: list[str] = []
-    for candidate in subquestion.get("candidates") or []:
+    for candidate in _candidate_index(subquestion).values():
         if not _wants_review(candidate):
             continue
         if _role(candidate) != "direct":
@@ -249,7 +234,7 @@ def build_request(
     if not candidate_ids:
         return None
     labels = {f"p{i}": cid for i, cid in enumerate(candidate_ids, 1)}
-    by_id = {str(c.get("id")): c for c in part.get("candidates") or []}
+    by_id = _candidate_index(part)
     return {
         "subquestion_id": part["id"],
         "kind": "closed_choice",
@@ -301,18 +286,27 @@ def _check_paths(
 ) -> list[dict[str, Any]]:
     """Check required support chains and record valid support evidence."""
 
+    def path_limits(candidate):
+        # Intermediate nodes need not be the final target.
+        return hard_limit_reasons(
+            candidate, active_ids=active_ids,
+            subquestion={"excluded_entities": part.get("excluded_entities", [])},
+        )
+
     edges = list(part.get("paths") or [])
     required_paths = _required_paths(part)
     if not required_paths:
+        valid_edges = []
         supports: set[str] = set()
         for edge in edges:
             support = edge.get("support")
             if support is None:
                 continue
             candidate = by_id.get(str(support))
-            if candidate is not None and _role(candidate) != "background":
+            if candidate is not None and _role(candidate) != "background" and not path_limits(candidate):
+                valid_edges.append(edge)
                 supports.add(str(support))
-        part["support_paths"] = edges
+        part["support_paths"] = valid_edges
         part["support_citations"] = sorted(supports)
         return []
 
@@ -348,7 +342,7 @@ def _check_paths(
                         part, None, support_id, "background_only", hop=[start, end]
                     )
                     continue
-                limits = hard_limit_reasons(candidate, active_ids=active_ids)
+                limits = path_limits(candidate)
                 if limits:
                     invalid = _issue(
                         part, None, support_id, limits[0], hop=[start, end],
@@ -395,10 +389,7 @@ def _verify_subquestion(
     leak into an aggregate.  A non-answered state keeps its existing issue.
     """
 
-    by_id: dict[str, Mapping[str, Any]] = {}
-    for candidate in part.get("candidates") or []:
-        if candidate.get("id") is not None:
-            by_id.setdefault(str(candidate["id"]), candidate)
+    by_id = _candidate_index(part)
 
     part["background"] = [
         cid for cid, candidate in by_id.items() if _role(candidate) == "background"
@@ -448,10 +439,8 @@ def _verify_subquestion(
             ):
                 issues.append(_issue(part, index, cid, name, hard_limit=True))
         if usable:
-            numbers: set[str] = set()
-            for _, candidate in usable:
-                numbers |= _numbers(candidate.get("summary") or "")
-            missing_numbers = sorted(_numbers(text) - numbers)
+            summaries = "。".join(candidate.get("summary") or "" for _, candidate in usable)
+            missing_numbers = unsupported_numbers(text, summaries)
             if missing_numbers:
                 issues.append(
                     _issue(part, index, None, "numeric_conflict", numbers=missing_numbers)
@@ -603,7 +592,7 @@ def review_subquestion(
     review["requested"] = raw
     selected = request["options"].get(raw, raw)
     pool = set(request["candidate_ids"])
-    by_id = {str(c.get("id")): c for c in part.get("candidates") or []}
+    by_id = _candidate_index(part)
     if selected not in pool:
         candidate = by_id.get(selected)
         limits = (

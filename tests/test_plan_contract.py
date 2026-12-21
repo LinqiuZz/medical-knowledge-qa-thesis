@@ -557,3 +557,11 @@ def test_different_with_two_targets_is_still_a_comparison(question):
     assert [m.role for m in sub.mentions] == ["comparison", "comparison"]
     assert sub.targets == ["AFIB", "SAN"]
     check_offsets(plan)
+
+
+def test_prior_cannot_override_validated_subject():
+    _, plan = _followup_plan()
+    prior = PriorState(index=0, status="answered", targets=["SAN"], direct_evidence=["ev"])
+    report = validate(plan, CATALOGUE, prior=[prior])
+    assert report.diffs[1].validated == []
+    assert report.diffs[1].overrides[0].reason == "antecedent_state_mismatch"

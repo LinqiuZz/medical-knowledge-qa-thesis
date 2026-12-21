@@ -1,0 +1,96 @@
+﻿"""Offline #85 paired diagnostic. Controlled arm supplies an annotated relation only."""
+import hashlib
+import json
+import os
+import runpy
+import statistics
+import sys
+from contextlib import nullcontext
+from pathlib import Path
+from time import perf_counter
+from unittest.mock import patch
+
+from app import chain, gateway, planning, store, workflow
+from app.models import Question
+from app.recall import Recall
+
+
+def evaluate(db, holdout=False):
+    os.environ.update(ECG_DB=str(db), ECG_SEED_PROFILE="textbooks")
+    if not db.exists():
+        store.init()
+    with store.database() as connection:
+        _, _, evidence, _ = store.snapshot(connection)
+    cases = runpy.run_path("tests/test_paired_evidence.py")["CASES"]
+    labels = [True, True, True, False, False]
+    if holdout:
+        cases, labels = zip(*json.loads(Path(__file__).with_name("paired_holdout.json").read_text("utf-8-sig")))
+    edge = {"subject": "HEART", "predicate": "主要体循环泵", "object": "LV"}
+    support = {pid for pid, card in evidence.items() if edge in card["relations"]}
+    endpoint = {pid for pid, card in evidence.items() if card["entities"][0] == "LV"
+                and card["kind"] == "definition"}
+    assert support and endpoint
+    report = {"passages": len(evidence), "model": "not_run", "arms": {}}
+    for name, data in (("cases", cases), ("snapshot", sorted(evidence))):
+        report[name + "_sha256"] = hashlib.sha256(json.dumps(data).encode()).hexdigest()
+    for limit in (4, 16):
+        for arm in (("original", "shadow") if holdout else ("original", "shadow", "controlled")):
+            rows = []
+            for index, text in enumerate(cases):
+                q = Question(question=text, mode="rag", decision="local", semantic=False,
+                             rerank=False, generator="extract", candidate_limit=limit,
+                             save_history=False)
+                # Only the annotated rewrite has a controlled relation span.
+                control = nullcontext()
+                if arm == "controlled" and index == 1:
+                    plan = chain.Plan((chain.Step(edge["predicate"]),), None, ((2, 10),))
+                    control = patch.object(planning, "_relation_plan", return_value=plan)
+                flag = "shadow" if arm == "shadow" else "off"
+                with patch.dict(os.environ, HEARTQA_EVIDENCE_PIPELINE=flag), control,                      patch.object(gateway, "post", side_effect=AssertionError("external call")) as post,                      patch.object(gateway, "stream", side_effect=AssertionError("external call")) as stream:
+                    start = perf_counter()
+                    result = workflow.answer(q, Recall(None))
+                    elapsed = (perf_counter() - start) * 1000
+                    assert not post.called and not stream.called
+                trace = result["trace"]
+                direct = {cid for claim in result["claims"] for cid in claim["citations"]}
+                cited = {c["id"] for c in result["citations"]}
+                answered = result["status"] == "answered"
+                positive = labels[index]
+                wrong = answered and (direct != cited or not direct <= evidence.keys()
+                                      or not direct & support or not direct & endpoint)
+                strict = (answered and "左心室" in result["answer"] and not wrong) if positive else (
+                    result["status"] == "insufficient" and not cited and not result["claims"])
+                proposal = (trace.get("evidence_pipeline") or {}).get("proposal", {})
+                proposed = proposal.get("status") == "supported"
+                proposed_ids = set(proposal.get("direct", []))
+                bad_proof = proposed and (
+                    not proposed_ids <= set(trace.get("final_candidates", []))
+                    or not proposed_ids & support or not proposed_ids & endpoint
+                    or proposal.get("answer") != "左心室"
+                )
+                rows.append({"projected_strict": (positive and not bad_proof) if proposed else strict,
+                             "projected_false_allow": not positive and (answered or proposed),
+                             "projected_false_refusal": positive and not (answered or proposed),
+                             "projected_wrong_citation": wrong or bad_proof,
+                             "proposal": proposal, "index": index, "status": result["status"], "direct": sorted(direct),
+                             "strict": strict, "false_refusal": positive and not answered,
+                             "false_allow": not positive and answered, "wrong_citation": wrong,
+                             "elapsed_ms": round(elapsed, 2), "gap": trace.get("gap"),
+                             "candidates": trace.get("final_candidates"), "paths": trace.get("paths"),
+                             "pipeline": trace.get("evidence_pipeline")})
+            times = sorted(r["elapsed_ms"] for r in rows)
+            report["arms"][f"{arm}-{limit}"] = {
+                **{key: sum(r[key] for r in rows) for key in
+                   ("strict", "false_refusal", "false_allow", "wrong_citation", "projected_strict",
+                    "projected_false_allow", "projected_false_refusal", "projected_wrong_citation")},
+                "p50_ms": statistics.median(times), "p95_ms": times[-1],
+                "external_calls": 0, "external_cost": 0, "rows": rows,
+            }
+    return report
+
+
+if __name__ == "__main__":
+    output = evaluate(Path(sys.argv[1]), "--holdout" in sys.argv)
+    Path(sys.argv[2]).write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding="utf8")
+    for key, value in output["arms"].items():
+        print(key, {k: v for k, v in value.items() if k != "rows"})

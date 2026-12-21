@@ -822,3 +822,37 @@ def test_disabled_aggregate_has_the_same_shape_including_mis_citation_count():
     reviewed_on = sr.review_subquestions([deepcopy(part)], citation_budget=4)
     assert reviewed_off["mis_citation_count"] == 0
     assert set(reviewed_off) == set(reviewed_on)
+
+
+def test_duplicate_ids_cannot_replace_review_evidence():
+    part = conflict_sub()
+    part["candidates"].append(candidate("c1", published=False))
+    for operation in (sr.build_request, sr.reviewable_candidate_ids, sr.review_subquestion):
+        with pytest.raises(ValueError, match="duplicate candidate id"):
+            operation(part)
+
+
+def test_path_support_requires_published_revision_and_respects_exclusions():
+    part = one_answer(excluded_entities=["X"])
+    part["candidates"][0]["revision"] = "live"
+    for key, attrs in [("missing", {}), ("old", {"revision": "old"}),
+                       ("excluded", {"revision": "live", "entities": ["X"]}),
+                       ("ok", {"revision": "live", "entities": ["B"]})]:
+        part["candidates"].append(candidate(key, role="support", **attrs))
+        part.setdefault("paths", []).append({"from": "B", "to": "A", "support": key})
+    result = sr.review_subquestion(part, active_ids={"live"})
+    assert result["support_citations"] == ["ok"]
+    assert [edge["support"] for edge in result["support_paths"]] == ["ok"]
+
+
+@pytest.mark.parametrize("claim,evidence,ok", [
+    ("-7", "7", False), ("−7", "－７", True), ("-7", "5-7", False),
+    ("7mg", "7g", False), ("7mg", "0.007g", True), ("7mV", "7", False),
+    ("7mg/mL", "7mg", False), ("7mg/mL", "7g/L", True),
+    ("<7", "≤7", False), ("≥7", ">=7", True), ("50倍", "50%", False),
+])
+def test_shared_quantity_keys(claim, evidence, ok):
+    from app.qualification import _value_present
+    assert _value_present(claim, evidence) == ok
+    issues = sr.hard_limit_reasons(candidate("p", summary=evidence), claim_text=claim)
+    assert ("numeric_conflict" not in issues) == ok

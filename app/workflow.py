@@ -187,7 +187,7 @@ def plan(s: State, runtime: Runtime[Services]):
             _, log = review(q, units, plans, catalogue, ambiguous_units)
         audit = {k: log[k] for k in ("version", "status", "reason", "calls", "elapsed_ms")}
     contract_shadow = None
-    if os.getenv("HEARTQA_PLAN_CONTRACT") == "shadow":
+    if os.getenv("HEARTQA_PLAN_CONTRACT") == "shadow" or os.getenv("HEARTQA_EVIDENCE_PIPELINE") == "shadow":
         from . import plan_adapter
 
         contract_shadow = plan_adapter.build_shadow(
@@ -729,7 +729,8 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
         nodes=state.get("nodes", []),
         elapsed_ms=round((perf_counter() - start) * 1000, 2),
     )
-    if qa.subquestion_review_shadow_enabled():
+    pipeline = os.getenv("HEARTQA_EVIDENCE_PIPELINE") == "shadow" and not guard
+    if qa.subquestion_review_shadow_enabled() or pipeline:
         if guard and guard[0] in {"urgent", "clinical"}:
             # The screen node deliberately ends the graph before planning or
             # retrieval.  The #11 shadow must not reopen the database after
@@ -746,7 +747,7 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
         else:
             try:
                 with store.database() as db:
-                    evidence = store.snapshot(db)[2]
+                    _, published_catalogue, evidence, _ = store.snapshot(db)
                     active_ids = store.active_ids(db)
                 result["trace"]["subquestion_review"] = qa.subquestion_review_shadow(
                     q,
@@ -763,4 +764,27 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
                     "reason": type(exc).__name__,
                     "detail": str(exc)[:240],
                 }
+    if pipeline:
+        from .evidence_pipeline import diagnose
+        try:
+            report = diagnose(
+                result, qualification_shadows=state.get("qualification_shadows") or {}
+            )
+            if (result["status"] == "insufficient" and not result.get("subanswers")
+                    and not q.attachments and not q.context_entity and not q.reply_to
+                    and report.get("units") and len(report["units"]) == 1
+                    and report["units"][0]["reason"] in {
+                        "no_qualified_evidence", "assembly_gap", "unsupported_query_plan",
+                        "ambiguous_target", "target_mismatch",
+                    }):
+                from .relation_shadow import propose
+                report["proposal"] = propose(
+                    q.question, result["trace"], published_catalogue, evidence, active_ids, q.limit
+                )
+            result["trace"]["evidence_pipeline"] = report
+        except Exception as exc:
+            result["trace"]["evidence_pipeline"] = {
+                "mode": "shadow", "status": "error", "applied": False,
+                "reason": type(exc).__name__, "extra_requests": 0,
+            }
     return result

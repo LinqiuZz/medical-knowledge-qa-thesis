@@ -502,3 +502,44 @@ def test_earlier_hard_failure_suppresses_later_predicate_success():
     assert not verdict.eligible
     assert verdict.reason == "qualifier_conflict"
     assert verdict.hard and not verdict.reviewable
+
+
+@pytest.mark.parametrize("number", ["14", "40", "4.5", "-4"])
+def test_numeric_token_conflict(number):
+    verdict, _ = reason_of(f"甲酶有{number}个亚基。", Constraint(predicate="有", value="4"))
+    assert verdict.reason == "value_conflict" and verdict.hard
+
+
+@pytest.mark.parametrize("number", ["04", "4.0"])
+def test_equivalent_numeric_tokens(number):
+    verdict, _ = reason_of(f"甲酶有{number}个亚基。", Constraint(predicate="有", value="4"))
+    assert verdict.reason == "supported"
+
+
+def test_quantity_conflict_beats_missing_value():
+    verdict, _ = reason_of("甲酶抑制丙酶。", Constraint(predicate="抑制", value="乙酶", quantity=2))
+    assert verdict.reason == "quantity_conflict" and not verdict.reviewable
+
+
+@pytest.mark.parametrize("text,negated", [
+    ("甲酶并不会在正常生理状态下抑制乙酶。", True),
+    ("甲酶不含铁但抑制乙酶。", False),
+])
+def test_polarity_across_modifiers_and_contrast(text, negated):
+    for expected in (True, False):
+        verdict, _ = reason_of(text, Constraint(predicate="抑制", value="乙酶", negated=expected))
+        assert verdict.reason == ("supported" if expected == negated else "negation_conflict")
+
+
+@pytest.mark.parametrize("claim,actual,reason", [
+    ("7mg", "0.007g", "supported"), ("7mg", "7g", "value_conflict"),
+    ("7", "7mV", "value_insufficient"), ("7xyz", "7xyz", "value_insufficient"),
+    ("1000", "1,000", "supported"), ("4", "4个亚基", "supported"),
+    ("[1,2]mg", "[1,2)mg", "value_conflict"), ("100", "10²", "supported"),
+    ("57", "5 7", "value_insufficient"),
+])
+def test_numeric_semantics_in_qualification(claim, actual, reason):
+    verdict, _ = reason_of(f"甲酶有{actual}。", Constraint(predicate="有", value=claim))
+    assert verdict.reason == reason
+    if reason != "supported":
+        assert verdict.hard and not verdict.reviewable

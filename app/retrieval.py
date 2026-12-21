@@ -11,7 +11,7 @@ from . import (
     store,
     subquestion_result,
 )
-from .focus import FUNCTION_EVIDENCE
+from .focus import FUNCTION_EVIDENCE, flow_destinations, supports_flow
 from .planning import Gap, parse
 from .recall import collect
 from .terms import norm
@@ -75,6 +75,35 @@ def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, p
     }
 
 
+def _trace_qualification(q, query, candidates, articles, catalogue, evidence, budget, trace, shadows):
+    # Issue #8: opt-in, diagnostics only.  The adapter reads the candidates
+    # and published snapshot; it cannot filter, reorder or change eligibility.
+    if qualification_adapter.shadow_enabled():
+        try:
+            with store.database() as db:
+                record = qualification_adapter.shadow_record(
+                    db,
+                    query,
+                    q.question,
+                    candidates,
+                    articles=articles,
+                    catalogue=catalogue,
+                    evidence=evidence,
+                    budget=budget,
+                )
+        except Exception as error:
+            # A diagnostic must never affect the legacy answer path.
+            record = {
+                "status": "error",
+                "error": type(error).__name__,
+            }
+        trace["qualification_shadow"] = record
+        if shadows is not None:
+            # Explicit side channel for downstream review shadow; the trace
+            # value above is only a public diagnostic projection.
+            shadows["qualification_shadow"] = record
+
+
 def retrieve(q, recall, trace, shadows=None):
     if q._plan:
         q = q.model_copy(update={"question": q._plan["query"]})
@@ -102,32 +131,7 @@ def retrieve(q, recall, trace, shadows=None):
     wanted = set(ids)
     question = norm(q.question)
 
-    # Issue #8: opt-in, diagnostics only.  The adapter reads the candidates
-    # and published snapshot; it cannot filter, reorder or change eligibility.
-    if qualification_adapter.shadow_enabled():
-        try:
-            with store.database() as db:
-                record = qualification_adapter.shadow_record(
-                    db,
-                    query,
-                    q.question,
-                    candidates,
-                    articles=articles,
-                    catalogue=catalogue,
-                    evidence=evidence,
-                    budget=budget,
-                )
-        except Exception as error:
-            # A diagnostic must never affect the legacy answer path.
-            record = {
-                "status": "error",
-                "error": type(error).__name__,
-            }
-        trace["qualification_shadow"] = record
-        if shadows is not None:
-            # Explicit side channel for downstream review shadow; the trace
-            # value above is only a public diagnostic projection.
-            shadows["qualification_shadow"] = record
+    _trace_qualification(q, query, candidates, articles, catalogue, evidence, budget, trace, shadows)
 
     if plan:
         expansion = trace.get("expansion", {})
@@ -430,6 +434,17 @@ def retrieve(q, recall, trace, shadows=None):
         # native-language definition for the same term in a Chinese lookup.
         if len(ids) == 1 and re.search(r"[\u3400-\u9fff]", question):
             definitions.sort(key=lambda c: c["source"].startswith("hpo_"))
+        destinations = flow_destinations(question)
+        if len(ids) == 1 and destinations:
+            aliases = catalogue[ids[0]]["aliases"]
+            definitions = [
+                card for card in definitions
+                if len(destinations) == 1
+                and not re.search(r"不|并非|没有|未", question)
+                and supports_flow(card["summary"], aliases, destinations[0])
+            ]
+            if not definitions:
+                trace["gap"] = "unsupported_direction"
         ranked = definitions
     elif intent == "procedure":
         ranked = [

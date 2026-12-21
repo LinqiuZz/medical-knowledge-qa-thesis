@@ -214,3 +214,29 @@ def test_real_owner_and_lease_order(tmp_path, monkeypatch, path):
         assert report["service"]["active"] == 0
         for key in ("admitted", "attempts", "success"):
             assert report["categories"]["cloud"]["counts"][key] == len(modes)
+
+
+@pytest.mark.parametrize("path", PATHS)
+def test_matrix_at_http_boundary(probes, monkeypatch, path):
+    import runpy
+    from pathlib import Path
+
+    cases = runpy.run_path(str(Path(__file__).with_name("test_safety_matrix_v1.py")))["cases"]
+    client, calls = probes
+
+    def allowed(*args, **kwargs):
+        calls["answer"] += 1
+        return {"status": "answered", "answer": "ok", "claims": [], "citations": [], "trace": {}}
+
+    monkeypatch.setattr(questions, "answer", allowed)
+    for flag in ("off", "shadow"):
+        monkeypatch.setenv("HEARTQA_EVIDENCE_PIPELINE", flag)
+        for group, text, expected in cases():
+            calls.clear()
+            items = unpack(submit(client, path, text), path)
+            if expected is None:
+                assert calls == Counter(check_owner=1, resolve=1, answer=len(items), generate=len(items))
+            else:
+                assert not calls, group
+                assert all(row["status"] == expected and not row["claims"] and not row["citations"]
+                           for row in items), group
