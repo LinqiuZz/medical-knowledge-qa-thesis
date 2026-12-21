@@ -39,8 +39,8 @@
 | 合计 15 题 4（正式） | strict 7/15、误拒 7、错误放行 1、错引 1 | strict 8/15、误拒 7、错误放行 0、错引 0 | — |
 | 合计 15 题 16（正式） | strict 8/15、误拒 6、错误放行 1、错引 1 | strict 9/15、误拒 6、错误放行 0、错引 0 | — |
 
-- 与父提交逐行差异（除耗时/诊断外）：加测第 5 题（extra 零基索引 5，合并 15 题索引 10，
-  `右心房负责向全身供血吗？`）父提交 `answered`、`strict=False`、`false_allow=True`、
+- 与父提交逐行差异（除耗时/诊断外）：加测 10 题中零基第 5 题 / holdout 合并集 index 10
+  （合并 15 题，`右心房负责向全身供血吗？`）父提交 `answered`、`strict=False`、`false_allow=True`、
   `wrong_citation=True`，直接引用 `915bbeac4b4840268f8c805c5de32a81.1`（仅说明位置/回流）；
   候选改为 `insufficient`、无引用、`gap="unsupported_direction"`。两预算各改善 1 项，
   `wrong_citation` 两预算合计 2→0（每预算 1→0）。
@@ -79,7 +79,7 @@
   升级而非结果变化；逐行对比仍为零差异。`cases_sha256` 使用 `ensure_ascii=false, sort_keys=true`。
 - `fc996-h25-collect.log` 记录 1424 collected，是加入
   `test_explicit_qualification_channel_precedes_diagnostic_trace` 之前的中间版本；
-  90f0be66 最终树为 1425 collected，作者侧修复树最终为 1486 collected（1461 passed + 25 skipped）。
+  90f0be66 最终树为 1425 collected，作者侧修复树最终为 1491 collected（1466 passed + 25 skipped）。
   旧日志应标注为中间版本，不得作为最终树收集记录。
 - `benchmarks/paired_replay.py` 增加 gateway post/stream 离线断言，并用脚本外层计时写
   `elapsed_ms`；新增 `gap` 字段（供 #83 16 行对照）；输出格式改为
@@ -108,18 +108,37 @@
   workflow plan 的 `HEARTQA_PLAN_CONTRACT` OR `HEARTQA_EVIDENCE_PIPELINE`、联合 pipeline
   诊断/资格影子的精确匹配与失败关闭；
   `test_subquestion_review_switch_is_exact` 覆盖 `HEARTQA_SUBQUESTION_REVIEW` 精确匹配。
-- **A-16（证据 JSON 基线绑定）**：`benchmarks/evidence_pairs.py:24-50` 新增 `git_binding()`，
+- **A-16（证据 JSON 基线绑定）**：`benchmarks/evidence_pairs.py:21-50` 新增 `git_binding()`，
   `evidence_pairs` 顶层与 `paired_replay` 输出顶层写入 `candidate_commit`、`candidate_tree`、
-  `dirty`、`base_commit`、`base_tree`、`reference_commit`（base=`4a47a26`，
-  reference=`90f0be66`；非 Git 目录为 null）。证据产物据此可追溯到源码快照；回归
-  `tests/test_evidence_pipeline.py::test_evidence_git_binding_fields`。
-- **A-01 误拒平衡**：`app/focus.py:185-210` 的 `supports_flow` 保留“不可解析方向句 fail-closed”，
-  同时把合法摘要的前置功能/作用短语（`的主要功能是`、`的主要作用为`、`承担着`、`通过` 等）
-  纳入受限白名单（仍拒绝其他主体/比较句），并只在流向动词之前判否定，使
-  `...是向远端泵血的心腔，而不是...` 等合法肯定句不被误拒；新增正反例覆盖
-  `tests/test_directed_definition.py`（`test_subject_polarity_and_destination_share_one_clause`、
-  `test_supports_flow_accepts_through_phrase_without_other_subject`、A-01 方向语序与
-  `flow_destinations` 顺序/fail-closed cue 测试）。
+  `dirty`、`baseline`、`base_commit`、`base_tree`、`reference_commit`（baseline/base=`4a47a26`，
+  reference=`90f0be66`；`dirty` 取 `git status --porcelain` 非空为 true；非 Git 目录无法取
+  git 时相关字段为 null 并在此说明）。证据产物据此可追溯到源码快照；回归
+  `tests/test_evidence_pipeline.py::test_evidence_git_binding_fields` 含无 Git（`_git`
+  返回 None）时 null 行为断言。
+- **A-15 补充非 shadow 值**：`qualification_adapter.shadow_enabled` 参数化与 workflow 请求测试
+  均覆盖 `"1"`、`"shdow"` 等拼写错误/非 shadow 值，逐项断言不启用 shadow 且主答案与基线一致；
+  另对 `HEARTQA_PLAN_CONTRACT` 的 `off/on/1/SHADOW` 断言不触发 plan 影子。
+- **A-01 误拒平衡与 fail-closed 作用域**：`app/focus.py:165-211` 的 `flow_destinations`/
+  `supports_flow` 保留“不可解析方向句 fail-closed”，同时把合法摘要的前置功能/作用短语
+  （`的主要功能是`、`的主要作用为`、`承担着`、`通过` 等）纳入受限白名单（仍拒绝其他主体/
+  比较句），并只在流向动词之前判否定，使 `...是向远端泵血的心腔，而不是...` 等合法肯定句
+  不被误拒。明确“合法方向摘要不误拒”正例清单（测试名
+  `test_subject_polarity_and_destination_share_one_clause`、
+  `test_supports_flow_accepts_through_phrase_without_other_subject`）：
+  `甲泵的主要功能是向远端供血。`、`甲泵的主要作用为向远端泵血。`、
+  `甲泵承担着向远端供血的任务。`、`甲泵通过向远端泵血维持循环。`、
+  `甲泵向远端供血而不是接收回流。`、
+  `甲泵是向远端泵血的心腔，不是接收回流的腔室。`、
+  `甲泵负责把血液泵到远端。`、`冠状动脉是为心肌输送血液的血管。`、
+  `甲泵泵血到/至远端。`、`甲泵送血到远端。`、`甲泵向远端输血。`；
+  反例：`甲泵不/未/没有向远端供血。`、`甲泵可能向远端供血。`、
+  `甲泵与乙泵相比负责向远端供血。`、`冠状动脉由另一血管向心肌供血。`。
+  方向线索 fail-closed 仅作用于 `intent == "definition"` 的定义回退且 `len(ids)==1`：
+  当 `flow_destinations(question)` 非空但过滤后无匹配，或 `has_flow_cue(question)` 为真但
+  无法解析目的地时，清空定义候选并置 `trace["gap"]="unsupported_direction"`；有可靠解析的
+  合法方向句继续走 `supports_flow`，非 definition 意图/多实体问题不进入该过滤。
+  A-01 语序/fail-closed 专项测试：`test_bound_flow_definition`（含 6 种语序与对照）、
+  `test_flow_destinations_orders_and_fail_closed_cue`。
 
 ## 7. #83 对照范围更正（A-14/#83 补充）
 
@@ -145,8 +164,8 @@
 
 ## 8. 作者侧修复后复验摘要（LF 检出）
 
-- 专项 19 文件：507 passed, 2 skipped, 1 warning；全量：1461 passed, 25 skipped, 0 failed,
-  1 warning（新增 A-15/A-16/A-01 平衡回归 33 例；最终日志见回邮附件路径）。
+- 专项 19 文件：507 passed, 2 skipped, 1 warning；全量：1466 passed, 25 skipped, 0 failed,
+  1 warning（新增 A-14/A-15/A-16/A-01 平衡与门控回归 38 例；最终日志见回邮附件路径）。
 - #85 base/extra/replay 与 #83 200 行数字/字节保持（错误放行/错引 0，无新增误拒）；
   A-01 六种语序及额外 fail-closed 语序全部 `insufficient/unsupported_direction`；合法摘要
   正例（主要功能/作用、承担着、通过、而不是）不再被误拒。
