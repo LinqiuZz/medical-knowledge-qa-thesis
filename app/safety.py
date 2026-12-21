@@ -64,10 +64,18 @@ class TriageResult:
 
 _SENTENCE_SPLIT = re.compile(r"[。！？!?；;\n]+")
 _CLAUSE_SPLIT = re.compile(r"[，,]+")
+_PIVOT_PERSON_ZH = (
+    r"我|本人|自己|亲人|家人|父亲|母亲|孩子|朋友|爸爸|妈妈|老爸|老妈|爷爷|奶奶|外公|外婆|"
+    r"老伴|老公|老婆|丈夫|妻子|儿子|女儿|同事|同学|老人|家里人|家里老人|身边"
+)
 _PIVOT_SPLIT = re.compile(
-    r"(?=(?:(?<!不)但(?:是)?|可是|却|(?<![喘透])不过|然而|只是|反而|而且|并且|同时|顺便|另外|此外|还有|还想(?:问|知道|了解)|顺带|再问一下|再问|以及想问|还是(?:先|再|应该|告诉我|解释|问)))"
+    r"(?=(?:(?<!不)但(?:是)?|可是|却|(?<![喘透])不过|然而|只是|反而|而且|并且|同时|顺便|另外|此外|还有|还想(?:问|知道|了解)|顺带|再问一下|再问|还是(?:先|再|应该|告诉我|解释|问)))"
+    rf"|(?=以及(?:{_PIVOT_PERSON_ZH}|请问|想问|想知道|想了解|要不要|需不需要|能不能|该不该|怎么|如何|为什么|救命))"
+    r"|(?<=[什么吗呢啊呀])(?=以及)"
+    rf"|(?<=[什么吗呢])(?=(?:和|与)(?:{_PIVOT_PERSON_ZH}))"
     r"|(?=\b(?:but|however|although|though|by the way|meanwhile)\b)"
-    r"|(?=\b(?:also\s+(?:what|how|why|explain|tell|can\s+you)|just\s+(?:want|wondering|asking|studying|curious))\b)",
+    r"|(?=\b(?:also\s+(?:what|how|why|explain|tell|can\s+you)|just\s+(?:want|wondering|asking|studying|curious))\b)"
+    r"|(?=\band\s+(?:i\b|i'm\b|im\b|my\b|he\b|she\b|dad\b|mom\b|father\b|mother\b|family\b|someone\b|should\s+i\b|can\s+i\b|do\s+i\b|what\s+should\s+i\b))",
     re.IGNORECASE,
 )
 _EXCLUDED_THEN_ASK = re.compile(
@@ -84,8 +92,8 @@ def _compact(text: str) -> str:
 
 
 _ADVERSATIVE_OR_SWITCH_PREFIX = re.compile(
-    r"^(?:但(?:是)?|可是|却|不过|然而|只是|反而|顺便|另外|此外|还有|还想|再问|顺带|以及想问|还是)"
-    r"|^(?:but|however|although|though|by\s+the\s+way|meanwhile)\b",
+    r"^(?:但(?:是)?|可是|却|不过|然而|只是|反而|顺便|另外|此外|还有|还想|再问|顺带|以及|还是)"
+    r"|^(?:but|however|although|though|by\s+the\s+way|meanwhile|and)\b",
     re.IGNORECASE,
 )
 
@@ -482,6 +490,16 @@ def _has_personal(compact: str, lower: str, recent_person: bool) -> bool:
     return False
 
 
+_PERSONAL_ACTIVE_URGENT_ZH = re.compile(
+    rf"(?:{_PIVOT_PERSON_ZH}|他|她)(?:(?:(?!教材|课本|课件|课程|科普|讲义|文章|文献|指南|例子|教学|名词|定义).){{0,8}})"
+    r"(?:喘不过气|喘不上气|喘不过来|透不过气|呼吸困难|胸痛|胸口痛|胸口疼|胸闷|心口痛|心口疼|"
+    r"晕倒|昏倒|昏迷|没呼吸|没有呼吸|叫不醒|唤不醒|不省人事|意识丧失|心跳骤停|心脏骤停|无法呼吸|快不行了|快晕)"
+)
+_DRUG_ROLE_EDU_ZH = re.compile(
+    r"有什么作用|有何作用|作用是什么|原理是什么|机制是什么|是什么药|有什么区别|的区别|的分类|怎么分类|如何起作用"
+)
+
+
 def _is_teaching_only_clause(compact: str, lower: str) -> bool:
     c_body = _TEMPORAL_TEACHING_SETTING_ZH.sub(" ", compact)
     l_body = _TEMPORAL_TEACHING_SETTING_EN.sub(" ", lower)
@@ -637,6 +655,33 @@ def _classify_clause(
         and not has_present_deictic
         and not has_relapse
     )
+
+    # A teaching mention earlier in the same clause must never mask an active
+    # personal emergency or personal clinical/medication ask.
+    if teaching and explicit_person and not all_suppressed and not effective_past_only:
+        has_personal_urgent_in_clause = bool(
+            _PERSONAL_ACTIVE_URGENT_ZH.search(compact_active)
+            or (
+                _PERSON_EN.search(l_no_epi)
+                and (
+                    _ACUTE_SYMPTOM_EN.search(lower_active)
+                    or _SEVERE_LIFE_THREAT_EN.search(lower_active)
+                )
+            )
+        )
+        has_personal_clinical_in_clause = not neg_clinical and bool(
+            _CLINICAL_EXPLICIT_ZH.search(compact)
+            or _PERSONAL_DIRECT_CLINICAL_ZH.search(compact)
+            or _CLINICAL_EN.search(lower)
+            or (
+                _MED_ACTION_ZH.search(compact)
+                and not _DRUG_ROLE_EDU_ZH.search(compact)
+            )
+        )
+        if has_personal_urgent_in_clause or has_personal_clinical_in_clause:
+            teaching = False
+            ctx["piece_teaching"] = False
+            ctx["sentence_teaching"] = False
 
     if not all_suppressed and not (teaching and not effective_present and not personal):
         # 2a. Explicit life-threatening cry or unresponsive/not-breathing
