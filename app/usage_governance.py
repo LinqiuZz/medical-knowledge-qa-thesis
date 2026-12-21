@@ -403,6 +403,11 @@ class Lease:
         with self._governor._lock:
             if self._released:
                 return
+            if not self._governor.config.enforcing:
+                # Rollback mode must leave the governance report untouched;
+                # admit() and start_attempt() also skip all counters here.
+                self._outcome = "success" if success else "failure"
+                return
             if not self._started:
                 self.start_attempt()
             self._outcome = "success" if success else "failure"
@@ -436,7 +441,7 @@ class Lease:
     def fail(self, exc: BaseException) -> None:
         """Record a failed/cancelled/disconnected attempt by stable class."""
         with self._governor._lock:
-            if self._released:
+            if self._released or not self._governor.config.enforcing:
                 return
             if not self._started:
                 # Never sent: release() refunds the window reservation.
@@ -532,6 +537,9 @@ class Lease:
         with self._governor._lock:
             if self._released:
                 return
+            if not self._governor.config.enforcing:
+                self._outcome = "cancelled"
+                return
             if not self._started:
                 self._outcome = "cancelled"
                 self._governor._inc_locked(
@@ -561,7 +569,7 @@ class Lease:
             self._active = False
             if self._governor.config.enforcing:
                 self._governor._release_locked(self)
-            self._governor._finish_receipt_locked(self)
+                self._governor._finish_receipt_locked(self)
 
     def __enter__(self) -> "Lease":
         return self
@@ -805,7 +813,9 @@ class Governor:
 
         if identity is not None:
             kind, token = identity
-            digest = self._digest(kind, token)
+            if kind not in IDENTITY_CLASSES:
+                raise ValueError(f"unknown identity kind: {kind}")
+            digest = self._digest(kind, str(token))
             window_key = kind + ":" + digest
         else:
             kind, digest, window_key = self.identity_key()
