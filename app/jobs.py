@@ -9,7 +9,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from pydantic import Field, model_validator
 
-from . import embeddings, source_contract, store, vector_index
+from . import embeddings, source_contract, store, usage_governance, vector_index
 from .graph import GraphUnavailable
 from .models import Draft, Model
 
@@ -108,6 +108,13 @@ class Jobs:
                 del self.records[old]
 
     def _execute(self, spec, actor):
+        with (
+            usage_governance.identity_scope("background", "jobs"),
+            usage_governance.category_scope("background_index"),
+        ):
+            return self._execute_inner(spec, actor)
+
+    def _execute_inner(self, spec, actor):
         if spec.kind == "graph":
             return synchronize(self.graph)
         if spec.kind == "vectors":
