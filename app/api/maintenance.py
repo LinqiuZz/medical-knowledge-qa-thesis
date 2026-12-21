@@ -118,11 +118,9 @@ def register_contract(body: ContractRequest, actor: str = Depends(auth.admin)):
 def import_contract(
     body: ContractImport, request: Request, actor: str = Depends(auth.admin)
 ):
-    with store.database(True) as db:
-        result = source_contract.apply_batch(db, body.articles, actor)
-    if result["created"]:
-        request.app.state.jobs.refresh()
-    return result
+    return publication.publish_batch(
+        body.articles, actor, request.app.state.graph, jobs=request.app.state.jobs
+    )
 
 
 @router.post(
@@ -140,6 +138,12 @@ def review_contract(
         updated = source_contract.review(
             db, source, digest, body.decision, actor, body.note
         )
+        store.log(
+            db,
+            actor,
+            "source_contract_review",
+            f"{source}:{digest}:{body.decision}",
+        )
     return {
         "source": source,
         "digest": digest,
@@ -151,7 +155,7 @@ def review_contract(
 @router.get("/api/admin/knowledge/availability", tags=["维护"])
 def knowledge_availability(request: Request, actor: str = Depends(auth.admin)):
     with store.database() as db:
-        return source_contract.index_availability(db, request.app.state.graph)
+        return publication.index_availability(db, request.app.state.graph)
 
 
 
@@ -255,29 +259,29 @@ def history(source: str, actor: str = Depends(auth.admin)):
 @router.post("/api/revisions/{rid}/publish", tags=["维护"])
 def publish(rid: str, request: Request, actor: str = Depends(auth.admin)):
     if publication.publish(rid, actor, request.app.state.graph):
-        request.app.state.jobs.refresh()
+        publication.trigger_refresh(request.app.state.jobs, actor)
     return {"revision": rid, "state": "published"}
 
 
 @router.post("/api/revisions/{rid}/withdraw", tags=["维护"])
 def withdraw(rid: str, request: Request, actor: str = Depends(auth.admin)):
     if publication.withdraw(rid, actor):
-        request.app.state.jobs.refresh()
+        publication.trigger_refresh(request.app.state.jobs, actor)
     return {"revision": rid, "state": "withdrawn"}
 
 
 @router.post("/api/revisions/{rid}/rollback", tags=["维护"])
 def rollback(rid: str, request: Request, actor: str = Depends(auth.admin)):
     if publication.rollback(rid, actor, request.app.state.graph):
-        request.app.state.jobs.refresh()
+        publication.trigger_refresh(request.app.state.jobs, actor)
     return {"revision": rid, "state": "published"}
 
 
 @router.post("/api/admin/graph/sync", tags=["维护"])
 def sync(request: Request, actor: str = Depends(auth.admin)):
     result = jobs.synchronize(request.app.state.graph)
-    request.app.state.jobs.refresh()
-    return result
+    vector_refresh = publication.trigger_refresh(request.app.state.jobs, actor)
+    return {**result, "vector_refresh": vector_refresh}
 
 
 @router.get("/api/admin/models/usage", tags=["维护"])
