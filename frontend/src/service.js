@@ -1,4 +1,6 @@
 import { shallowRef, ref as state, computed } from 'vue'
+import { withKey, withReconnect } from './idempotency.js'
+import { bodyReadError, classifyBody, invalidJsonError } from './response.js'
 export const health = shallowRef({}),
   catalog = shallowRef([]),
   message = state('')
@@ -64,7 +66,7 @@ export const labels = {
   superseded: '历史版本',
 }
 export const tag = (s, k = '') => `<span class="tag ${k}">${esc(labels[s] || s)}</span>`
-export async function api(path, body, method, stream) {
+export async function api(path, body, method, stream, key) {
   const opt = { headers: {}, cache: 'no-store' }
   const sent = marker
   opt.headers['X-HeartQA'] = path === '/api/auth/me' && !body ? 'restore' : sent
@@ -80,6 +82,12 @@ export async function api(path, body, method, stream) {
     opt.method = method
   }
   if (stream) opt.signal = stream.signal
+  withKey(opt.headers, key)
+  // 自动重连只对带键的提问生效，并且每次重试都复用同一个键。
+  return withReconnect(() => request(path, opt, sent, stream), { key })
+}
+
+async function request(path, opt, sent, stream) {
   const r = await fetch(path, opt)
   if (r.status === 401 && sent !== 'guest' && sent === marker) {
     authorize(null)
@@ -88,10 +96,16 @@ export async function api(path, body, method, stream) {
   if (stream && r.ok) {
     const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()
     let buffer = ''
+    let received = false
     try {
       for (;;) {
         const { value, done } = await reader.read()
-        if (done) throw Error('流式回答中断，请重新提问。')
+        if (done) {
+          const error = Error('流式回答中断，请重新提问。')
+          // 还没收到任何事件时可以安全重连；已经吐过内容则不重放。
+          error.reconnect = !received
+          throw error
+        }
         buffer += value
         let split
         while ((split = buffer.indexOf('\n\n')) >= 0) {
@@ -99,16 +113,31 @@ export async function api(path, body, method, stream) {
           buffer = buffer.slice(split + 2)
           if (!frame.startsWith('data: ')) continue
           const event = JSON.parse(frame.slice(6))
+          received = true
           if (event.type === 'result') return event.data
           if (event.type === 'error') throw Error(event.detail)
           stream.receive(event)
         }
       }
+    } catch (error) {
+      // 任何 SSE 事件已到达后，重放会重复展示内容，因此绝不自动重连。
+      if (received && error && typeof error === 'object') error.reconnect = false
+      throw error
     } finally {
       await reader.cancel().catch(() => {})
     }
   }
-  const data = await r.json().catch(() => ({}))
+  let text
+  try {
+    text = await r.text()
+  } catch (cause) {
+    // 用户主动停止仍按 AbortError 处理；其余读取响应体失败属于传输中断，交给 withReconnect 同键重试。
+    if (cause && cause.name === 'AbortError') throw cause
+    throw bodyReadError(r.status, cause)
+  }
+  const body = classifyBody(r.status, text)
+  if (body.kind === 'invalid-json') throw invalidJsonError(r.status)
+  const data = body.data
   if (!r.ok) {
     const issue = data.detail?.[0]
     const fields = {
@@ -149,6 +178,7 @@ export async function api(path, body, method, stream) {
       typeof data.detail === 'string' ? data.detail : reason || '请求失败，请检查服务及输入格式',
     )
     error.status = r.status
+    error.reconnect = false
     throw error
   }
   return data

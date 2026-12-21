@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException
 
 from .. import ecg, store
 
@@ -19,7 +19,7 @@ def predict(wave):
     result = ecg.infer(wave)
     if result["candidates"]:
         with store.database() as db:
-            entities = store.snapshot(db)[1]
+            entities = store.catalogue(store.published(db))
         for candidate in result["candidates"]:
             label = candidate["entity"]
             candidate["wiki_url"] = f"/api/wiki/{label}" if label in entities else None
@@ -41,7 +41,6 @@ def sample(sample_id: str):
 
 
 @router.post("/api/ecg/analyze", tags=["心电样例"])
-def analyze(wave: ecg.Wave, response: Response):
+def analyze(wave: ecg.Wave):
     """输入按导联排列的 12 × 1000 点、100 Hz、mV 波形。"""
-    response.headers["Cache-Control"] = "no-store"
     return predict(wave)
