@@ -15,30 +15,42 @@ export const notice = (s) => {
 }
 export const fail = (e) => notice(e.message || String(e))
 let timer,
-  marker = 'guest'
+  marker = 'guest',
+  restoreSeq = 0
 export const account = shallowRef(null)
 export const repeatQuestion = state('')
 export const resumeTurn = shallowRef(null)
 const sessionEvents = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('heartqa-login')
 sessionEvents?.addEventListener('message', () => {
-  if (account.value) location.reload()
+  // Another tab changed the session cookie. Reload even when this tab's initial
+  // restore has not settled yet (account is still null), so cross-tab login or
+  // logout is not missed.
+  location.reload()
 })
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) location.reload()
 })
-export function authorize(data, broadcast = true) {
-  if (broadcast) sessionEvents?.postMessage('changed')
+function applySession(data) {
   marker = data?.marker || 'guest'
   account.value = data?.account || null
   repeatQuestion.value = ''
   resumeTurn.value = null
 }
+export function authorize(data, broadcast = true) {
+  restoreSeq++
+  if (broadcast) sessionEvents?.postMessage('changed')
+  applySession(data)
+}
 export async function restore() {
+  const seq = ++restoreSeq,
+    started = marker
   try {
-    authorize(await api('/api/auth/me'), false)
+    const data = await api('/api/auth/me')
+    if (seq === restoreSeq && marker === started) applySession(data)
   } catch (e) {
+    if (seq !== restoreSeq || marker !== started) return
     if (e.status !== 401) throw e
-    authorize(null, false)
+    applySession(null)
   }
 }
 export async function signOut() {
@@ -185,7 +197,8 @@ export async function api(path, body, method, options = {}) {
     if (isAbortError(error)) throw error
     throw networkError(error)
   }
-  if (r.status === 401) guardSession(401, sent)
+  // restore() owns the 401 outcome for /api/auth/me, including its stale-response guard.
+  if (r.status === 401 && !(path === '/api/auth/me' && !body)) guardSession(401, sent)
   if (options?.receive && r.ok) {
     const stop = Symbol('stream-result')
     let result

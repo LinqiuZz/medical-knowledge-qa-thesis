@@ -283,7 +283,7 @@ export function createScope() {
     },
     channel,
     listen(target, name, handler, options) {
-      if (disposed | !target) return () => {}
+      if (disposed || !target) return () => {}
       target.addEventListener(name, handler, options)
       const off = () => target.removeEventListener(name, handler, options)
       listeners.add(off)

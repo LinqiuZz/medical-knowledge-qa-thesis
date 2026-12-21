@@ -1,0 +1,21 @@
+﻿npm run build exit=0
+
+> build
+> vite build
+
+vite v8.3.8 building client environment for production...
+transforming...
+鉁?2277 modules transformed.
+rendering chunks...
+computing gzip size...
+../app/web/style.css   65.63 kB 鈹?gzip:  14.81 kB
+../app/web/app.js     321.89 kB 鈹?gzip: 101.69 kB
+
+鉁?built in 703ms
+SHA256 before:
+C:\Users\Administrator\orca\workspaces\backend1-main\lane-int-41-84\app\web\app.js: 259A0F8AD4E81292F073209A07FAA623CCF8F5FEA741A80040AFF8601F3C7BDA
+C:\Users\Administrator\orca\workspaces\backend1-main\lane-int-41-84\app\web\style.css: 3EB0F34CBAA3B63E5B5DA2FCE59BF6BA3C40590CF3EE7F904AC5284D79A2FB78
+SHA256 after:
+C:\Users\Administrator\orca\workspaces\backend1-main\lane-int-41-84\app\web\app.js: 259A0F8AD4E81292F073209A07FAA623CCF8F5FEA741A80040AFF8601F3C7BDA
+C:\Users\Administrator\orca\workspaces\backend1-main\lane-int-41-84\app\web\style.css: 3EB0F34CBAA3B63E5B5DA2FCE59BF6BA3C40590CF3EE7F904AC5284D79A2FB78
+identical=True

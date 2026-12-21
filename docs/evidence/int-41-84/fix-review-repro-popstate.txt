@@ -1,0 +1,33 @@
+﻿{
+  "scenarioA": {
+    "popAfterMount": {
+      "added": 1,
+      "removed": 0
+    },
+    "popAfterUnmount": {
+      "added": 1,
+      "removed": 1
+    },
+    "afterBack": {
+      "hash": "#eval",
+      "pop": {
+        "added": 2,
+        "removed": 1
+      },
+      "pageErrors": []
+    },
+    "finalPop": {
+      "added": 4,
+      "removed": 3
+    },
+    "pageErrorsTotal": [],
+    "evalRequestsAfterSecondBack": 1
+  }
+}
+{
+  "scenarioB": {
+    "hash": "#ask",
+    "pageErrors": [],
+    "consoleErrors": []
+  }
+}

@@ -2,6 +2,9 @@ export function activate() {
   const $ = (id) => document.getElementById(id)
   const labels = { rules: '原规则', seeds: '仅模型评分', rule_rerank: '规则重排', trained: '模型重排' }
   let report, selected, cases
+  let disposed = false,
+    loadNo = 0,
+    requestController = null
   function el(name, text, cls) {
     const n = document.createElement(name)
     if (text !== undefined) n.textContent = text
@@ -267,6 +270,7 @@ export function activate() {
     )
   }
   function openReport(data, name) {
+    if (disposed || !$('overview') || !$('meta')) return
     const replay = data.schema === 'bridge-replay-v1',
       bridge = replay || data.schema === 'bridge-v1'
     const regression = data.schema === 'bridge-reg-v1',
@@ -371,6 +375,7 @@ export function activate() {
     render()
   }
   function clearView() {
+    if (disposed || !$('overview') || !$('inspect')) return
     report = undefined
     selected = null
     cases = undefined
@@ -384,6 +389,7 @@ export function activate() {
     $('source').textContent = ''
   }
   function fail(message) {
+    if (disposed || !$('meta')) return
     clearView()
     $('meta').textContent =
       message || '无法读取这份评测报告，请检查导出的报告格式和题目数量。'
@@ -393,40 +399,59 @@ export function activate() {
       selected = null
       render()
     }
-  $('import').onclick = () => $('file').click()
+  $('import').onclick = () => {
+    if (!disposed) $('file')?.click()
+  }
   $('file').onchange = async () => {
-    const f = $('file').files[0]
+    if (disposed) return
+    const input = $('file'),
+      f = input?.files[0]
     if (!f) return
     const idx = ++loadNo
     clearView()
-    $('meta').textContent = '读取本机报告…'
+    if ($('meta')) $('meta').textContent = '读取本机报告…'
     try {
       if (f.size > 8 * 1024 * 1024) throw Error()
       const data = JSON.parse(await f.text())
-      if (idx === loadNo) openReport(data, '本机文件 · ' + f.name)
+      if (!disposed && idx === loadNo) openReport(data, '本机文件 · ' + f.name)
     } catch {
-      if (idx === loadNo) fail()
+      if (!disposed && idx === loadNo) fail()
     }
-    $('file').value = ''
+    if (!disposed) {
+      const current = $('file')
+      if (current) current.value = ''
+    }
   }
-  let loadNo = 0
   async function builtin() {
+    if (disposed) return
+    const dataset = $('dataset')
+    if (!dataset) return
     const idx = ++loadNo,
-      key = $('dataset').value
+      key = dataset.value
     const url = '/api/evaluation/' + key
-    $('download').href = url
-    $('download').download = key + '.json'
+    const download = $('download')
+    if (download) {
+      download.href = url
+      download.download = key + '.json'
+    }
+    requestController?.abort()
+    const controller = new AbortController()
+    requestController = controller
     clearView()
-    $('meta').textContent = '读取本地评测记录…'
+    const meta = $('meta')
+    if (meta) meta.textContent = '读取本地评测记录…'
     let res
     try {
-      res = await fetch(url)
+      res = await fetch(url, { signal: controller.signal })
     } catch (e) {
-      if (idx === loadNo) fail('无法读取内置评测报告：' + (e?.message || '网络请求失败'))
+      if (requestController === controller) requestController = null
+      if (!disposed && idx === loadNo)
+        fail('无法读取内置评测报告：' + (e?.message || '网络请求失败'))
       return
     }
+    if (requestController === controller) requestController = null
     const data = await res.json().catch(() => ({}))
-    if (idx !== loadNo) return
+    if (disposed || idx !== loadNo) return
     if (!res.ok) {
       const detail =
         typeof data?.detail === 'string' && data.detail ? data.detail : 'HTTP ' + res.status
@@ -434,9 +459,9 @@ export function activate() {
       return
     }
     try {
-      openReport(data, '内置评测')
+      if (!disposed && idx === loadNo) openReport(data, '内置评测')
     } catch {
-      if (idx === loadNo) fail()
+      if (!disposed && idx === loadNo) fail()
     }
   }
   const presets = [
@@ -463,12 +488,24 @@ export function activate() {
     syncSet()
     builtin()
   }
-  window.addEventListener('popstate', () => {
+  function onPopState() {
+    if (disposed) return
+    const dataset = $('dataset')
+    if (!dataset) return
     const value = new URLSearchParams(location.search).get('set')
-    $('dataset').value = presets.includes(value) ? value : 'bridge'
+    dataset.value = presets.includes(value) ? value : 'bridge'
     builtin()
-  })
+  }
+  window.addEventListener('popstate', onPopState)
   const preset = new URLSearchParams(location.search).get('set')
   if (presets.includes(preset)) $('dataset').value = preset
   builtin()
+  return function dispose() {
+    if (disposed) return
+    disposed = true
+    loadNo++
+    requestController?.abort()
+    requestController = null
+    window.removeEventListener('popstate', onPopState)
+  }
 }
