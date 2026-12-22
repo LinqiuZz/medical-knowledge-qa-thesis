@@ -130,18 +130,88 @@ def test_bound_flow_definition(client, monkeypatch, suffix):
     ("甲泵似乎向远端供血。", False),
     ("甲泵向远端供血的说法只是推测。", False),
     ("甲泵向远端供血只是假设。", False),
+    # P1: indirect questions, question words and quoted questions are not evidence.
+    ("甲泵向远端供血的部位有哪些", False),
+    ("甲泵向远端供血的方式如何", False),
+    ("甲泵向远端供血是什么机制", False),
+    ("甲泵向远端供血是什么原因", False),
+    ("甲泵向远端供血与否", False),
+    ("甲泵向远端供血与否尚不明确。", False),
+    ("甲泵“向远端供血吗”", False),
+    ("甲泵“向远端供血吗”的说法。", False),
+    ("甲泵向远端供血吗”", False),
+    ("甲泵，向远端供血吗？", False),
+    # P1 positive controls: nominal phrases and plain assertions remain evidence.
+    ("甲泵向远端供血的原因主要是收缩。", True),
+    ("甲泵的主要功能是向远端供血。", True),
+    ("甲泵通过向远端泵血维持循环。", True),
+    # P2: missing trailing negation complements and comma-separated negation.
+    ("甲泵向远端供血并不存在。", False),
+    ("甲泵向远端供血不存在。", False),
+    ("甲泵向远端供血未必成立。", False),
+    ("甲泵向远端供血不一定成立。", False),
+    ("甲泵向远端供血的说法不实。", False),
+    ("甲泵向远端供血是假的。", False),
+    ("甲泵向远端供血是谎言。", False),
+    ("甲泵向远端供血，并非事实。", False),
+    ("甲泵向远端供血，但并不成立。", False),
+    ("甲泵向远端供血，该说法错误。", False),
+    # P3 boundary: 不能否定/不能否认/不可否认 contain 能否/可否 but are not
+    # questions, and they are reserved modal hedging rather than direct support.
+    ("甲泵向远端供血不能否定。", False),
+    ("甲泵向远端供血不能否认。", False),
+    ("甲泵向远端供血不可否认。", False),
+    # P4: 可能机制/可能原因 are nominal phrases, not modal hypotheses.
+    ("甲泵向远端供血的可能机制是收缩。", True),
+    ("甲泵向远端供血的可能原因是收缩。", True),
+    ("甲泵向远端供血的可能路径是主动脉。", True),
+    ("甲泵向远端供血的可能来源是心脏。", True),
+    ("甲泵可能向远端供血。", False),
+    ("甲泵可能会向远端供血。", False),
+    # P5: 并非向<other destination> is a destination contrast, not negation.
+    ("甲泵向远端供血并非向近端供血。", True),
+    # P6: 不是A，而是B asserts B and excludes A.
+    ("甲泵不是向近端供血，而是向远端供血。", True),
+    ("甲泵不是向近端供血而是向远端供血。", True),
+    ("甲泵不是接收回流，而是向远端供血。", True),
+    ("甲泵不是向远端供血，而是向近端供血。", False),
 ])
 def test_subject_polarity_and_destination_share_one_clause(statement, expected):
     from app.focus import supports_flow
     assert supports_flow(statement, ["甲泵"], "远端") is expected
 
 
-def test_contrast_refuses_only_the_excluded_destination():
+@pytest.mark.parametrize("statement", [
+    "甲泵向远端供血而不是向近端供血。",
+    "甲泵向远端供血，不是向近端供血。",
+    "甲泵向远端供血并非向近端供血。",
+    "甲泵不是向近端供血，而是向远端供血。",
+    "甲泵不是向近端供血而是向远端供血。",
+])
+def test_contrast_refuses_only_the_excluded_destination(statement):
     from app.focus import supports_flow
-    statement = "甲泵向远端供血而不是向近端供血。"
     assert supports_flow(statement, ["甲泵"], "远端")
     assert not supports_flow(statement, ["甲泵"], "近端")
+
+
+def test_reserved_modality_is_not_question_cue_or_affirmative_support():
+    from app.focus import _FLOW_QUESTION_CUE, _FLOW_RESERVED_TONE, supports_flow
+    for statement in (
+        "甲泵向远端供血不能否定。",
+        "甲泵向远端供血不能否认。",
+        "甲泵向远端供血不可否认。",
+    ):
+        assert supports_flow(statement, ["甲泵"], "远端") is False
+        assert not _FLOW_QUESTION_CUE.search(statement)
+        assert _FLOW_RESERVED_TONE.search(statement)
+
+
+def test_contrast_refuses_excluded_destination_in_reverse_order():
+    from app.focus import supports_flow
     assert not supports_flow("甲泵向近端供血而不是向远端供血。", ["甲泵"], "远端")
+    assert supports_flow("甲泵向近端供血而不是向远端供血。", ["甲泵"], "近端")
+    assert not supports_flow("甲泵不是向远端供血，而是向近端供血。", ["甲泵"], "远端")
+    assert supports_flow("甲泵不是向远端供血，而是向近端供血。", ["甲泵"], "近端")
 
 
 def test_supports_flow_accepts_through_phrase_without_other_subject():

@@ -45,6 +45,8 @@ def test_unambiguous_unit_alias_variants_are_equivalent(a, b):
     ("5 mM", "5 mmol/L"),
     ("5 Mg", "5 mg"),
     ("5 G", "5 g"),
+    ("5 ML", "5 mL"),
+    ("5 Kg", "5 kg"),
     ("5 xyz", "5 mg"),
 ])
 def test_case_ambiguous_or_unknown_units_never_compare_equal(a, b):
@@ -214,6 +216,42 @@ def test_qualification_value_conflict_and_unknown_are_distinct():
     molar = _qualify("甲酶浓度为 5 m。", "5 M")
     assert molar.reason == "value_insufficient"
     assert not molar.eligible
+
+
+def test_bare_number_versus_unit_is_conflict_across_modules():
+    # Known unit versus bare number is a definite conflict in qualification,
+    # numeric_findings and subquestion_review (same hard, non-reviewable class).
+    verdict = _qualify("甲酶浓度为 7。", "7 mV")
+    assert verdict.reason == "value_conflict"
+    assert verdict.hard and not verdict.reviewable
+    assert ns.finding_outcome("7 mV", "甲酶浓度为 7。") == Comparison.CONFLICT
+    conflicts, unresolved = ns.numeric_findings("7 mV", "甲酶浓度为 7。")
+    assert conflicts == ["0.007"] and unresolved == []
+    assert "numeric_conflict" in sr.hard_limit_reasons(
+        _candidate(summary="甲酶浓度为 7。"), claim_text="甲酶浓度为 7 mV。"
+    )
+    # Unknown spelling remains insufficient/unknown in every module.
+    unknown = _qualify("甲酶浓度为 5 xyz。", "5 xyz")
+    assert unknown.reason == "value_insufficient"
+    assert unknown.hard and not unknown.reviewable
+    assert ns.finding_outcome("5 xyz", "甲酶浓度为 5 xyz。") == Comparison.INSUFFICIENT
+    assert ns.numeric_findings("5 xyz", "甲酶浓度为 5 xyz。") == ([], ["5"])
+
+
+def test_ml_and_kg_case_spellings_stay_fail_closed():
+    # ML may mean megaliter in SI and Kg is non-standard; neither is folded.
+    for left, right in (
+        ("5 ML", "5 mL"), ("5 ML", "0.005 L"),
+        ("5 Kg", "5 kg"), ("5 Kg", "5000 g"),
+        ("5 Mg", "5 mg"), ("5 G", "5 g"),
+        ("5 mM", "5 mm"), ("5M", "5m"),
+    ):
+        assert compare(quantity(left), quantity(right)) == Comparison.INSUFFICIENT
+        assert next(assess(left, right))[1] == Comparison.INSUFFICIENT
+    for other in ("5 mL", "5 mm", "5 mM", "5 m", "5 M"):
+        assert compare(quantity("5 ML"), quantity(other)) == Comparison.INSUFFICIENT
+    assert ns.numeric_findings("5 ML", "5 mL") == ([], ["5"])
+    assert ns.numeric_findings("5 Kg", "5 kg") == ([], ["5"])
 
 
 def test_value_present_uses_case_preserving_numeric_parse():

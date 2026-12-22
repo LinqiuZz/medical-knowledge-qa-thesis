@@ -66,7 +66,13 @@ a contradiction.
 from __future__ import annotations
 
 import re
-from .numeric_semantics import Comparison, assess, normalize, numeric_value
+from .numeric_semantics import (
+    Comparison,
+    assess,
+    finding_outcome,
+    normalize,
+    numeric_value,
+)
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping, Sequence
@@ -781,7 +787,7 @@ def _clause_reasons(
                     # that cannot be bound to the matching clause is a HARD
                     # value_insufficient rejection, even when the clause has
                     # no parseable number at all (e.g. value="4" vs 甲酶有亚基).
-                    outcome = next(assess(numeric_claim, numeric_after))[1]
+                    outcome = finding_outcome(numeric_claim, numeric_after)
                     local.add("value_conflict" if outcome == Comparison.CONFLICT else "value_insufficient")
                 else:
                     # Missing is not a contradiction by itself: it remains the

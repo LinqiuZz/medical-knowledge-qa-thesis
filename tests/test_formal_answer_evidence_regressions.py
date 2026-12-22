@@ -27,7 +27,11 @@ def client(tmp_path, monkeypatch):
 
 
 def _replace_flow_pool(monkeypatch, *, positives=None, bad=()):
-    """Rewrite the collected flow candidate into controlled summaries."""
+    """Rewrite a collected candidate into controlled summaries.
+
+    The seed card is chosen by the resolved entity rather than by any seed
+    summary wording, so the regression pool is independent of corpus text.
+    """
 
     def wrapped(q, recall, query, articles, catalogue, evidence, trace, *, trial=None):
         pool = recall_collect(
@@ -35,10 +39,26 @@ def _replace_flow_pool(monkeypatch, *, positives=None, bad=()):
         )
         if not isinstance(pool, Candidates):
             return pool
+        wanted = set(getattr(query, "ids", ()) or ())
         source = next(
-            (card for card in pool.cards if "体循环泵血" in card.get("summary", "")),
+            (
+                card
+                for card in pool.cards
+                if wanted.intersection(card.get("entities", ()))
+            ),
             None,
         )
+        if source is None:
+            source = next(
+                (
+                    card
+                    for card in evidence.values()
+                    if wanted.intersection(card.get("entities", ()))
+                ),
+                None,
+            )
+        if source is None:
+            source = next(iter(pool.cards), None)
         if source is None:
             return pool
         cards = []
@@ -93,6 +113,25 @@ BAD_SUMMARIES = (
     "左心室向全身供血有误。",
     "左心室向全身供血并非如此。",
     "左心室向全身供血是不可能的。",
+    # P1: indirect questions and quoted questions.
+    "左心室向全身供血到哪些部位。",
+    "左心室向全身供血如何实现。",
+    "左心室向全身供血是什么机制。",
+    "左心室向全身供血是什么原因。",
+    "左心室向全身供血与否尚不明确。",
+    "左心室“向全身供血吗”",
+    # P2: missing trailing negation and comma-separated trailing negation.
+    "左心室向全身供血并不存在。",
+    "左心室向全身供血未必成立。",
+    "左心室向全身供血不一定成立。",
+    "左心室向全身供血的说法不实。",
+    "左心室向全身供血是假的。",
+    "左心室向全身供血是谎言。",
+    "左心室向全身供血，并非事实。",
+    "左心室向全身供血，但并不成立。",
+    # P3 boundary: reserved modality is not direct affirmative evidence.
+    "左心室向全身供血不能否定。",
+    "左心室向全身供血不能否认。",
 )
 
 
@@ -152,6 +191,27 @@ def test_mixed_pool_uses_only_valid_evidence(client, monkeypatch, suffix):
                 for card in row["citations"]
                 if card["id"] in claim["citations"]
             )
+
+
+@pytest.mark.parametrize("suffix", ["", "/stream"])
+@pytest.mark.parametrize("summary", [
+    "左心室向全身供血的可能机制是心肌收缩。",
+    "左心室向全身供血的可能原因是心肌收缩。",
+    "左心室向全身供血并非向肺循环供血。",
+    "左心室不是向肺循环供血，而是向全身供血。",
+])
+def test_positive_or_contrast_summary_stays_answered(
+    client, monkeypatch, suffix, summary
+):
+    _replace_flow_pool(monkeypatch, positives=[summary])
+    for flag in ("off", "shadow"):
+        monkeypatch.setenv("HEARTQA_EVIDENCE_PIPELINE", flag)
+        row = _ask(client, "左心室向全身供血吗？", suffix)
+        assert row["status"] == "answered", summary
+        assert summary in row["answer"]
+        assert all(card["summary"] == summary for card in row["citations"])
+        cited = {cid for claim in row["claims"] for cid in claim["citations"]}
+        assert cited == {card["id"] for card in row["citations"]} != set()
 
 
 @pytest.mark.parametrize("suffix", ["", "/stream"])

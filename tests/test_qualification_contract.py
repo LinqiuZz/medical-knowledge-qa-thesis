@@ -533,7 +533,7 @@ def test_polarity_across_modifiers_and_contrast(text, negated):
 
 @pytest.mark.parametrize("claim,actual,reason", [
     ("7mg", "0.007g", "supported"), ("7mg", "7g", "value_conflict"),
-    ("7", "7mV", "value_insufficient"), ("7xyz", "7xyz", "value_insufficient"),
+    ("7", "7mV", "value_conflict"), ("7xyz", "7xyz", "value_insufficient"),
     ("1000", "1,000", "supported"), ("4", "4个亚基", "supported"),
     ("[1,2]mg", "[1,2)mg", "value_conflict"), ("100", "10²", "supported"),
     ("57", "5 7", "value_insufficient"),

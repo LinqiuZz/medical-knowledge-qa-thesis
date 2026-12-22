@@ -35,6 +35,8 @@ class QuantityMention:
 # Unit keys are case-sensitive: mM (millimolar) is not mm (millimetre) and M
 # (molar) is not m (metre).  Common upper/lower case spellings of unambiguous
 # units are listed explicitly, and any other spelling is fail-closed unknown.
+# ML (which can denote megaliter in SI) and non-standard Kg are deliberately
+# not folded to mL / kg; they remain unknown/insufficient.
 _UNITS = {}
 for dimension, scales in {
     "mass": {
@@ -42,8 +44,8 @@ for dimension, scales in {
         "μg": ".000001", "ug": ".000001", "ng": ".000000001",
     },
     "volume": {
-        "l": 1, "L": 1, "ml": ".001", "mL": ".001", "μl": ".000001",
-        "uL": ".000001", "μL": ".000001",
+        "l": 1, "L": 1, "ml": ".001", "mL": ".001",
+        "μl": ".000001", "uL": ".000001", "μL": ".000001",
     },
     "time": {"s": 1, "ms": ".001", "min": 60, "h": 3600},
     "length": {"m": 1, "cm": ".01", "mm": ".001"},
@@ -223,6 +225,35 @@ def _finding_outcome(left, right):
         # incompatibility, not an unknown spelling.
         return Comparison.CONFLICT
     return outcome
+
+
+def finding_outcome(claim, evidence):
+    """Single-value counterpart of ``numeric_findings``.
+
+    Returns the same outcome classification ``numeric_findings`` would use
+    for the requested claim number, including the definite CONFLICT for a
+    known unit versus a bare number.
+    """
+
+    available = list(parse(evidence))
+    for requested in parse(claim):
+        matches = [
+            m for m in available
+            if (not requested.subject or m.subject == requested.subject)
+            and (not requested.attribute or m.attribute == requested.attribute)
+        ]
+        if not matches:
+            return Comparison.INSUFFICIENT
+        outcomes = {
+            _finding_outcome(requested.quantity, m.quantity) for m in matches
+        }
+        if (
+            len(outcomes) != 1
+            or (not requested.subject and len({m.subject for m in matches}) > 1)
+        ):
+            return Comparison.INSUFFICIENT
+        return outcomes.pop()
+    return Comparison.INSUFFICIENT
 
 
 def numeric_findings(claim, evidence):

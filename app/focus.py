@@ -189,66 +189,170 @@ _FLOW_LEAD = re.compile(
     r"通过|借助|经|由|有|具有|表现|（|）|\(|\)|“|”|\"|『|』)*"
 )
 _FLOW_SENTENCE = re.compile(r"[^。!?;]+[。!?;]*")
-_FLOW_QUESTION_CUE = re.compile(
-    r"是否|是不是|能不能|会不会|能否|可否|有没有|为什么|怎么|怎样"
+_FLOW_WRAPPERS = re.compile(r"[\"'“”‘’「」『』（）()【】\[\]《》]")
+_FLOW_QUOTED = re.compile(
+    r"[\"“”'‘’][^\"“”'‘’]*[\"“”'‘’]"
+    r"|[（(【\[「『][^（）()【】\[\]「」『』]*[）)】\]」』]"
 )
+_FLOW_QUESTION_CUE = re.compile(
+    r"是否|是不是|能不能|会不会|(?<!不)能否|(?<!不)可否|有没有|为什么|"
+    r"怎么|怎样|如何|什么|哪|与否"
+)
+# Explicit modality/hedged negation (不能否定/不能否认) is not a question cue
+# even though it contains 能否; it is also not direct affirmative evidence.
+_FLOW_RESERVED_TONE = re.compile(
+    r"不能否定|不能否认|不可否认|无法否认|无法否定|不能排除|无法排除"
+)
+# A hypothesis cue is modal when it qualifies the predicate (可能向/可能会).
+# Nominal phrases such as 可能机制/可能原因/可能路径/可能来源 are assertions
+# about a possibly named mechanism and remain eligible as evidence.
 _FLOW_HYPOTHESIS_CUE = re.compile(
-    r"可能|也许|大概|似乎|推测|怀疑|如果|假设|假如"
+    r"可能(?!的?(?:机制|原因|路径|来源|方式|部位|解释|因素|途径|渠道|"
+    r"作用|功能|形式|情况|性))"
+    r"|也许|大概|似乎|推测|怀疑|如果|假设|假如"
 )
 _FLOW_TRAILING_QUESTION = re.compile(r"[吗么呢]$")
 # Trailing predicates that negate the assertion made earlier in the same
 # clause (e.g. 并非事实 / 并不成立 / 说法错误). A contrast that excludes a
 # different destination (向远端供血而不是向近端供血) does not match these.
+# A bare 并非 is only a negation at the end of the clause/sentence or before
+# a punctuation mark; 并非向<other destination>供血 is a destination contrast.
 _FLOW_TRAILING_NEGATION = re.compile(
-    r"并非(?:如此|事实|真的|正确|属实|成立|实际情况)?"
+    r"并非(?:如此|事实|真的|正确|属实|成立|实际情况|这样)"
+    r"|并非(?=$|[。!;])"
     r"|非(?:事实|如此)"
     r"|并不是?(?:事实|真的|如此|成立|正确|属实|这样|实际情况)"
     r"|不是(?:事实|真的|如此|成立|正确|属实|这样|实际情况)"
+    r"|并不(?:存在|成立|属实|正确|准确|对)"
     r"|不成立|不属实|不正确|不可能|不准确|不对(?:的)?|有误|错误"
+    r"|不存在|未必(?:成立|属实|真实|如此|正确|存在)?"
+    r"|不一定(?:成立|属实|真实|如此|正确|存在)?"
+    r"|不实|(?:是)?假的|(?:是)?谎言"
     r"|未(?:证实|经证实|被证实)"
-    r"|(?:说法|结论|观点|断言|描述|认识|表述)(?:错误|有误|不对|不成立|不正确)"
+    r"|(?:说法|结论|观点|断言|描述|认识|表述|情况|内容)(?:是)?"
+    r"(?:错误|有误|不对|不成立|不正确|不实|假的|谎言)"
+)
+# A comma-separated trailing clause only negates the preceding assertion when
+# the whole clause is such a predicate; an independent 而不是向<destination>
+# clause is a destination contrast and leaves the asserted direction intact.
+_FLOW_FOLLOWING_NEGATION = re.compile(
+    r"(?:(?:但|可是|然而|不过|而|却|也|并|且|实际上|其实|只是)+)?"
+    r"(?:(?:这|此|该|上述|这一|这种|这个)?"
+    r"(?:说法|结论|观点|断言|描述|认识|表述|情况|内容|事实|一点)?)?"
+    r"(?:并非(?:如此|事实|真的|正确|属实|成立|实际情况|这样)"
+    r"|非(?:事实|如此)"
+    r"|并不是?(?:事实|真的|如此|成立|正确|属实|这样|实际情况)"
+    r"|不是(?:事实|真的|如此|成立|正确|属实|这样|实际情况)"
+    r"|并不(?:存在|成立|属实|正确|准确|对)"
+    r"|不成立|不属实|不正确|不可能|不准确|不对(?:的)?|有误|错误"
+    r"|不存在|未必(?:成立|属实|真实|如此|正确|存在)?"
+    r"|不一定(?:成立|属实|真实|如此|正确|存在)?"
+    r"|不实|(?:是)?假的|(?:是)?谎言"
+    r"|未(?:证实|经证实|被证实)"
+    r"|(?:说法|结论|观点|断言|描述|认识|表述|情况|内容)(?:是)?"
+    r"(?:错误|有误|不对|不成立|不正确|不实|假的|谎言))"
+    r"[。!;]*$"
 )
 
 
 def _terminal_question(text):
-    if "?" in text:
+    if "?" in text or "？" in text:
         return True
-    body = text.strip().rstrip("。!;.,、")
+    body = _FLOW_WRAPPERS.sub("", text).strip().rstrip("。!;.,、")
     return bool(body) and bool(_FLOW_TRAILING_QUESTION.search(body))
 
 
+def _quoted_question(text):
+    for match in _FLOW_QUOTED.finditer(text):
+        inner = match.group()[1:-1].strip().rstrip("。!;.,、?？")
+        if inner and (
+            _FLOW_TRAILING_QUESTION.search(inner)
+            or _FLOW_QUESTION_CUE.search(inner)
+            or _FLOW_HYPOTHESIS_CUE.search(inner)
+            or _FLOW_RESERVED_TONE.search(inner)
+        ):
+            return True
+    return False
+
+
 def _unasserted(text):
-    if _terminal_question(text):
+    if _terminal_question(text) or _quoted_question(text):
         return True
-    body = text.strip().rstrip("。!;.,、")
+    body = _FLOW_WRAPPERS.sub("", text).strip().rstrip("。!;.,、?？")
     if not body:
         return True
-    return bool(_FLOW_QUESTION_CUE.search(body) or _FLOW_HYPOTHESIS_CUE.search(body))
+    return bool(
+        _FLOW_QUESTION_CUE.search(body)
+        or _FLOW_HYPOTHESIS_CUE.search(body)
+        or _FLOW_RESERVED_TONE.search(body)
+    )
+
+
+def _following_negation(clause):
+    return bool(_FLOW_FOLLOWING_NEGATION.fullmatch(clause.strip()))
 
 
 def supports_flow(summary, aliases, target):
     """Only a positive assertion in the named subject's own clause qualifies."""
     for sentence in _FLOW_SENTENCE.findall(norm(summary)):
-        sentence_question = _terminal_question(sentence)
-        for clause in re.split(r"[,、。!?;]", sentence):
-            if not clause or sentence_question or _unasserted(clause):
+        if _terminal_question(sentence):
+            continue
+        clauses = [part for part in re.split(r"[,、。!?;]", sentence) if part]
+        previous_alias = None
+        previous_negated = False
+        for index, clause in enumerate(clauses):
+            if _unasserted(clause):
+                previous_alias, previous_negated = None, False
                 continue
+            matched_alias = None
             for alias in aliases:
                 name = norm(alias)
-                if not name or not clause.startswith(name):
+                if not name:
                     continue
-                tail = clause[len(name):]
+                inherited = False
+                if clause.startswith(name):
+                    tail = clause[len(name):]
+                elif (
+                    clause.startswith("而是")
+                    and previous_alias == name
+                    and previous_negated
+                ):
+                    tail = clause[len("而是"):]
+                    inherited = True
+                else:
+                    continue
+                matched_alias = name
+                # 不是A而是B: the affirmative continuation after 而是 is the
+                # asserted direction; the excluded direction before it stays
+                # negated because of its 不/未 prefix.
+                if "而是" in tail:
+                    head, _, continuation = tail.partition("而是")
+                    if _FLOW_NEGATION.search(head):
+                        tail = continuation
+                clause_negated = bool(_FLOW_NEGATION.search(tail))
                 for flow in _BLOOD_FLOW.finditer(tail):
                     prefix = tail[: flow.start()]
                     # Negation qualifies the predicate only when it precedes the
                     # flow verb in the same clause; a trailing contrast
                     # ( ...泵血而不是... ) does not cancel the asserted flow.
                     if _FLOW_NEGATION.search(prefix) or not _FLOW_LEAD.fullmatch(prefix):
+                        if _FLOW_NEGATION.search(prefix):
+                            clause_negated = True
                         continue
                     if _flow_destination(flow) != target:
                         continue
                     rest = tail[flow.end():]
                     if _FLOW_TRAILING_NEGATION.search(rest):
                         continue
+                    if any(
+                        _following_negation(following)
+                        for following in clauses[index + 1:]
+                    ):
+                        continue
                     return True
+                if not inherited:
+                    previous_alias = name
+                    previous_negated = clause_negated
+            if matched_alias is None:
+                previous_alias, previous_negated = None, False
     return False
