@@ -41,7 +41,7 @@ import copy
 from collections.abc import Mapping
 from typing import Any
 
-from .numeric_semantics import missing_numbers as unsupported_numbers
+from .numeric_semantics import numeric_findings
 
 ACTIONS = frozenset({"keep", "select", "abstain"})
 HARD_LIMITS = ("unpublished", "subject_conflict", "excluded", "numeric_conflict")
@@ -178,7 +178,8 @@ def hard_limit_reasons(
     if candidate.get("numeric_conflict") is True:
         found.add("numeric_conflict")
     elif claim_text is not None:
-        if unsupported_numbers(claim_text, candidate.get("summary") or ""):
+        conflicts, _ = numeric_findings(claim_text, candidate.get("summary") or "")
+        if conflicts:
             found.add("numeric_conflict")
 
     return tuple(name for name in HARD_LIMITS if name in found)
@@ -440,10 +441,14 @@ def _verify_subquestion(
                 issues.append(_issue(part, index, cid, name, hard_limit=True))
         if usable:
             summaries = "。".join(candidate.get("summary") or "" for _, candidate in usable)
-            missing_numbers = unsupported_numbers(text, summaries)
-            if missing_numbers:
+            conflicts, unresolved = numeric_findings(text, summaries)
+            if conflicts:
                 issues.append(
-                    _issue(part, index, None, "numeric_conflict", numbers=missing_numbers)
+                    _issue(part, index, None, "numeric_conflict", numbers=conflicts)
+                )
+            elif unresolved:
+                issues.append(
+                    _issue(part, index, None, "numeric_insufficient", numbers=unresolved)
                 )
 
     if issues:

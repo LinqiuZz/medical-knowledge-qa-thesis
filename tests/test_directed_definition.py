@@ -103,10 +103,45 @@ def test_bound_flow_definition(client, monkeypatch, suffix):
     ("甲泵未向远端供血。", False),
     ("甲泵没有向远端供血。", False),
     ("甲泵与乙泵相比负责向远端供血。", False),
+    # N1: trailing negation of the same clause's flow assertion is not support.
+    ("甲泵向远端供血并非事实。", False),
+    ("甲泵向远端供血并不成立。", False),
+    ("甲泵向远端供血的说法错误。", False),
+    ("甲泵向远端供血不是事实。", False),
+    ("甲泵向远端供血不成立。", False),
+    ("甲泵向远端供血不对。", False),
+    ("甲泵向远端供血有误。", False),
+    ("甲泵向远端供血并非如此。", False),
+    ("甲泵向远端供血是不可能的。", False),
+    # Genuine contrast remains positive for the asserted direction only.
+    ("甲泵向远端供血而不是向近端供血。", True),
+    ("甲泵向近端供血而不是向远端供血。", False),
+    ("甲泵向远端供血，不是向近端供血。", True),
+    # Question and hypothetical tone are not affirmative evidence.
+    ("甲泵向远端供血吗？", False),
+    ("甲泵向远端供血吗", False),
+    ("甲泵向远端供血呢？", False),
+    ("甲泵是否向远端供血。", False),
+    ("甲泵是不是向远端供血。", False),
+    ("甲泵能不能向远端供血。", False),
+    ("甲泵会不会向远端供血。", False),
+    ("甲泵也许会向远端供血。", False),
+    ("甲泵大概向远端供血。", False),
+    ("甲泵似乎向远端供血。", False),
+    ("甲泵向远端供血的说法只是推测。", False),
+    ("甲泵向远端供血只是假设。", False),
 ])
 def test_subject_polarity_and_destination_share_one_clause(statement, expected):
     from app.focus import supports_flow
     assert supports_flow(statement, ["甲泵"], "远端") is expected
+
+
+def test_contrast_refuses_only_the_excluded_destination():
+    from app.focus import supports_flow
+    statement = "甲泵向远端供血而不是向近端供血。"
+    assert supports_flow(statement, ["甲泵"], "远端")
+    assert not supports_flow(statement, ["甲泵"], "近端")
+    assert not supports_flow("甲泵向近端供血而不是向远端供血。", ["甲泵"], "远端")
 
 
 def test_supports_flow_accepts_through_phrase_without_other_subject():

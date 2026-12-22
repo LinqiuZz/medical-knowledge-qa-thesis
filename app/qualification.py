@@ -165,14 +165,23 @@ def may_override_with_semantic_review(reason: str) -> bool:
     return reason in REVIEWABLE_REASONS
 
 
-def _text(value: object) -> str:
-    """Same lexical normalization as the existing property checks."""
+def _text(value: object, *, casefold: bool = True) -> str:
+    """Same lexical normalization as the existing property checks.
+
+    Numeric comparisons need the original unit case, so ``casefold=False``
+    keeps it while applying the same whitespace/punctuation normalization.
+    """
 
     text = normalize(value)
     text = re.sub(r"(?<=\d)\s+(?=\d)", "|", text)
     # Keep interval punctuation and prevent filler removal from joining digits.
     text = re.sub(r"(?<=\d)(?:通常|常见|一般|主要|的|了)+(?=\d)", "|", text)
-    return ",".join(_normalize(part) for part in norm(text).split(","))
+    compact = norm(text) if casefold else re.sub(r"\s+", "", text)
+    return ",".join(_normalize(part) for part in compact.split(","))
+
+
+def _numeric_text(value: object) -> str:
+    return _text(value, casefold=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -322,10 +331,18 @@ _NEGATION_SCOPE_STOP = re.compile(r"但是?|却|而且|并且|(?<!合)并(?!非)
 _NEGATION_AMBIGUOUS_CUE = re.compile(r"患者|病人|人群|受试者|病例|时(?!间)|情况下")
 
 
-def _value_present(value: str, text: str) -> bool:
-    if not numeric_value(value):
+def _value_present(
+    value: str,
+    text: str,
+    *,
+    numeric_claim: str | None = None,
+    numeric_text: str | None = None,
+) -> bool:
+    claim = value if numeric_claim is None else numeric_claim
+    if not numeric_value(claim):
         return value in text
-    return next(assess(value, text))[1] == Comparison.EQUIVALENT
+    evidence = text if numeric_text is None else numeric_text
+    return next(assess(claim, evidence))[1] == Comparison.EQUIVALENT
 
 
 def _trimmed(text: str, start: int, end: int) -> tuple[str, int, int] | None:
@@ -433,7 +450,12 @@ def _mask_aliases(text: str, names: Iterable[str]) -> str:
 
 
 def _passive_orientation(
-    left: str, value: str, before_hits: Sequence[tuple[int, int, str]]
+    left: str,
+    value: str,
+    before_hits: Sequence[tuple[int, int, str]],
+    *,
+    numeric_claim: str | None = None,
+    numeric_left: str | None = None,
 ) -> str | None:
     """Classify a 被/由 construction placed before the predicate.
 
@@ -451,9 +473,21 @@ def _passive_orientation(
             if index < 0:
                 break
             start = index + 1
-            if _value_present(value, left[:index]) and any(entry[0] > index for entry in before_hits):
+            numeric_prefix = (
+                numeric_left[:index] if numeric_left is not None else None
+            )
+            numeric_suffix = (
+                numeric_left[index + 1 :] if numeric_left is not None else None
+            )
+            if _value_present(
+                value, left[:index],
+                numeric_claim=numeric_claim, numeric_text=numeric_prefix,
+            ) and any(entry[0] > index for entry in before_hits):
                 forward = True
-            if _value_present(value, left[index + 1 :]) and any(entry[1] <= index for entry in before_hits):
+            if _value_present(
+                value, left[index + 1 :],
+                numeric_claim=numeric_claim, numeric_text=numeric_suffix,
+            ) and any(entry[1] <= index for entry in before_hits):
                 return "reverse"
     return "forward" if forward else None
 
@@ -580,6 +614,7 @@ def _clause_reasons(
     aliases: Sequence[str],
     ambiguous_aliases: Sequence[str],
     owners: Mapping[str, frozenset[str]],
+    raw_clause: str | None = None,
 ) -> set[str]:
     """Return every failure reason this one clause gives for one constraint."""
 
@@ -587,6 +622,11 @@ def _clause_reasons(
     hard: set[str] = set()
     predicate = _text(constraint.predicate)
     value = _text(constraint.value)
+    numeric_claim = _numeric_text(constraint.value)
+    numeric_mode = numeric_value(numeric_claim)
+    numeric_clause = _numeric_text(raw_clause) if raw_clause is not None else clause
+    if len(numeric_clause) != len(clause):
+        numeric_clause = clause
     hit_target_alias = _mentions(clause, aliases)
     hit_ambiguous = _mentions(clause, ambiguous_aliases)
 
@@ -656,14 +696,24 @@ def _clause_reasons(
         reasons.add("semantic_uncertain")
         return reasons
 
+    numeric_claim_arg = numeric_claim if numeric_mode else None
     for position in positions:
         left = clause[:position]
         after = clause[position + len(predicate) :]
+        numeric_left = (
+            numeric_clause[:position] if numeric_mode else None
+        )
+        numeric_after = (
+            numeric_clause[position + len(predicate) :] if numeric_mode else None
+        )
         before_hits = [hit for hit in hit_target_alias if hit[1] <= position]
         after_hits = [hit for hit in hit_target_alias if hit[0] >= position + len(predicate)]
 
         if not before_hits:
-            if after_hits and value and _value_present(value, left):
+            if after_hits and value and _value_present(
+                value, left,
+                numeric_claim=numeric_claim_arg, numeric_text=numeric_left,
+            ):
                 hard.add("direction_conflict")
             elif after_hits:
                 hard.add("subject_conflict")
@@ -674,7 +724,10 @@ def _clause_reasons(
             continue
 
         subject_hit = max(before_hits, key=lambda hit: hit[0])
-        passive = _passive_orientation(left, value, before_hits)
+        passive = _passive_orientation(
+            left, value, before_hits,
+            numeric_claim=numeric_claim_arg, numeric_left=numeric_left,
+        )
         if passive == "reverse":
             # 甲酶被乙酶抑制: the value is the passive agent, so the
             # asserted direction is 乙酶 -> 甲酶.
@@ -714,15 +767,21 @@ def _clause_reasons(
             local.add("negation_conflict")
 
         if value and passive != "forward":
-            if not _value_present(value, after):
-                if _value_present(value, left):
+            if not _value_present(
+                value, after,
+                numeric_claim=numeric_claim_arg, numeric_text=numeric_after,
+            ):
+                if _value_present(
+                    value, left,
+                    numeric_claim=numeric_claim_arg, numeric_text=numeric_left,
+                ):
                     local.add("direction_conflict")
-                elif numeric_value(value):
+                elif numeric_mode:
                     # Issue #47 fail-closed policy: a requested numeric value
                     # that cannot be bound to the matching clause is a HARD
                     # value_insufficient rejection, even when the clause has
                     # no parseable number at all (e.g. value="4" vs 甲酶有亚基).
-                    outcome = next(assess(value, after))[1]
+                    outcome = next(assess(numeric_claim, numeric_after))[1]
                     local.add("value_conflict" if outcome == Comparison.CONFLICT else "value_insufficient")
                 else:
                     # Missing is not a contradiction by itself: it remains the
@@ -760,32 +819,66 @@ def _crosses_boundary(
     if not sentences:
         return False
     sentence_texts = [_text(sentence) for sentence, _, _ in sentences]
+    sentence_numeric = [_numeric_text(sentence) for sentence, _, _ in sentences]
     clauses = [
         _text(clause)
+        for sentence, base, _ in sentences
+        for clause, _, _ in _iter_clauses(sentence, base)
+    ]
+    clauses_numeric = [
+        _numeric_text(clause)
         for sentence, base, _ in sentences
         for clause, _, _ in _iter_clauses(sentence, base)
     ]
     for constraint in constraints:
         predicate = _text(constraint.predicate)
         value = _text(constraint.value)
+        numeric_claim = _numeric_text(constraint.value)
+        numeric_mode = numeric_value(numeric_claim)
+        numeric_claim_arg = numeric_claim if numeric_mode else None
 
-        def complete(text: str) -> bool:
+        def numeric_for(normalized: str, numeric: str) -> str:
+            if numeric_mode and len(numeric) == len(normalized):
+                return numeric
+            return normalized
+
+        def complete(text: str, numeric: str) -> bool:
             if not any(alias in text for alias in aliases):
                 return False
             if predicate and predicate not in text:
                 return False
-            if value and not _value_present(value, text):
+            if value and not _value_present(
+                value, text,
+                numeric_claim=numeric_claim_arg,
+                numeric_text=numeric_for(text, numeric),
+            ):
                 return False
             return True
 
-        if any(complete(text) for text in clauses):
+        if any(
+            complete(text, numeric)
+            for text, numeric in zip(clauses, clauses_numeric)
+        ):
             continue
-        if any(complete(text) for text in sentence_texts):
+        if any(
+            complete(text, numeric)
+            for text, numeric in zip(sentence_texts, sentence_numeric)
+        ):
             return True
         if (
             any(any(alias in text for alias in aliases) for text in sentence_texts)
             and (not predicate or any(predicate in text for text in sentence_texts))
-            and (not value or any(_value_present(value, text) for text in sentence_texts))
+            and (
+                not value
+                or any(
+                    _value_present(
+                        value, text,
+                        numeric_claim=numeric_claim_arg,
+                        numeric_text=numeric_for(text, numeric),
+                    )
+                    for text, numeric in zip(sentence_texts, sentence_numeric)
+                )
+            )
         ):
             return True
     return False
@@ -945,6 +1038,7 @@ def _evaluate_candidate(
                         aliases=aliases,
                         ambiguous_aliases=ambiguous,
                         owners=owners,
+                        raw_clause=clause,
                     )
                 )
             if all(not reasons for reasons in outcomes):

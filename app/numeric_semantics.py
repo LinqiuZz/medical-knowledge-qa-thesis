@@ -37,19 +37,31 @@ class QuantityMention:
 # units are listed explicitly, and any other spelling is fail-closed unknown.
 _UNITS = {}
 for dimension, scales in {
-    "mass": {"kg": 1000, "g": 1, "mg": ".001", "μg": ".000001", "ug": ".000001", "ng": ".000000001"},
-    "volume": {"l": 1, "L": 1, "ml": ".001", "mL": ".001", "μl": ".000001", "uL": ".000001", "μL": ".000001"},
+    "mass": {
+        "kg": 1000, "KG": 1000, "g": 1, "mg": ".001", "MG": ".001",
+        "μg": ".000001", "ug": ".000001", "ng": ".000000001",
+    },
+    "volume": {
+        "l": 1, "L": 1, "ml": ".001", "mL": ".001", "μl": ".000001",
+        "uL": ".000001", "μL": ".000001",
+    },
     "time": {"s": 1, "ms": ".001", "min": 60, "h": 3600},
     "length": {"m": 1, "cm": ".01", "mm": ".001"},
-    "voltage": {"v": 1, "V": 1, "mv": ".001", "mV": ".001", "μv": ".000001", "μV": ".000001", "uv": ".000001", "uV": ".000001"},
-    "amount": {"mol": 1, "mmol": ".001", "μmol": ".000001"},
+    "voltage": {
+        "v": 1, "V": 1, "mv": ".001", "mV": ".001", "μv": ".000001",
+        "μV": ".000001", "uv": ".000001", "uV": ".000001",
+    },
+    "amount": {"mol": 1, "mmol": ".001", "MMOL": ".001", "μmol": ".000001"},
     # Conventional millimetre of mercury is defined by the standard atmosphere:
     # 760 mmHg = 101325 Pa exactly, so 760 mmHg and 101325 Pa compare equal.
-    "pressure": {"mmHg": Fraction(101325, 760), "Pa": 1, "pa": 1, "kPa": 1000, "kpa": 1000},
-    "frequency": {"Hz": 1, "hz": 1, "bpm": Fraction(1, 60)},
+    "pressure": {
+        "mmHg": Fraction(101325, 760), "MMHG": Fraction(101325, 760),
+        "Pa": 1, "pa": 1, "kPa": 1000, "kpa": 1000,
+    },
+    "frequency": {"Hz": 1, "hz": 1, "bpm": Fraction(1, 60), "BPM": Fraction(1, 60)},
     "temperature": {"°C": 1, "°c": 1, "°F": Fraction(5, 9), "°f": Fraction(5, 9), "K": 1, "k": 1},
-    "equivalent": {"eq": 1, "meq": ".001"},
-    "percent": {"%": 1}, "multiplier": {"倍": 1}, "activity": {"iu": 1},
+    "equivalent": {"eq": 1, "Eq": 1, "meq": ".001", "mEq": ".001", "MEQ": ".001"},
+    "percent": {"%": 1}, "multiplier": {"倍": 1}, "activity": {"iu": 1, "IU": 1},
 }.items():
     for name, scale in scales.items():
         _UNITS[name] = dimension, Fraction(scale)
@@ -197,6 +209,53 @@ def canonical_decimal(value):
 def missing_numbers(claim, evidence):
     return sorted({canonical_decimal(m.quantity.low) for m, outcome in assess(claim, evidence)
                    if outcome != Comparison.EQUIVALENT})
+
+
+def _finding_outcome(left, right):
+    outcome = compare(left, right)
+    if (
+        outcome == Comparison.INSUFFICIENT
+        and left.known
+        and right.known
+        and bool(left.unit) != bool(right.unit)
+    ):
+        # A known parsed quantity versus a bare number is a definite
+        # incompatibility, not an unknown spelling.
+        return Comparison.CONFLICT
+    return outcome
+
+
+def numeric_findings(claim, evidence):
+    """Split claim numbers into definite conflicts and unknown/uncomparable."""
+
+    available = list(parse(evidence))
+    conflicts: set[str] = set()
+    unresolved: set[str] = set()
+    for requested in parse(claim):
+        matches = [
+            m for m in available
+            if (not requested.subject or m.subject == requested.subject)
+            and (not requested.attribute or m.attribute == requested.attribute)
+        ]
+        number = canonical_decimal(requested.quantity.low)
+        if not matches:
+            unresolved.add(number)
+            continue
+        outcomes = {
+            _finding_outcome(requested.quantity, m.quantity) for m in matches
+        }
+        if (
+            len(outcomes) != 1
+            or (not requested.subject and len({m.subject for m in matches}) > 1)
+        ):
+            unresolved.add(number)
+            continue
+        outcome = outcomes.pop()
+        if outcome == Comparison.CONFLICT:
+            conflicts.add(number)
+        elif outcome == Comparison.INSUFFICIENT:
+            unresolved.add(number)
+    return sorted(conflicts), sorted(unresolved)
 
 
 def numeric_value(text):

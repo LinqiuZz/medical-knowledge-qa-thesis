@@ -162,17 +162,18 @@ _FLOW_CUE = re.compile(r"供血|泵血|送血|输血|血液?(?:泵|输送|送)")
 _DIRECTION_CUE = re.compile(r"[向往到至入]|给|为|对|把|将")
 
 
+def _flow_destination(match):
+    name = match["before"] or match["after"] or match["after2"]
+    name = _FLOW_BOUNDARY.split(name, 1)[0]
+    # In 为向<destination>泵血 the matched 为 is the copula and 向 begins
+    # the destination phrase.
+    if match["before"] is not None and len(name) > 1 and name[0] in "向往到至入":
+        name = name[1:]
+    return _DESTINATION_NAMES.get(name, name)
+
+
 def flow_destinations(text):
-    targets = []
-    for match in _BLOOD_FLOW.finditer(norm(text)):
-        name = match["before"] or match["after"] or match["after2"]
-        name = _FLOW_BOUNDARY.split(name, 1)[0]
-        # In 为向<destination>泵血 the matched 为 is the copula and 向 begins
-        # the destination phrase.
-        if match["before"] is not None and len(name) > 1 and name[0] in "向往到至入":
-            name = name[1:]
-        targets.append(_DESTINATION_NAMES.get(name, name))
-    return targets
+    return [_flow_destination(match) for match in _BLOOD_FLOW.finditer(norm(text))]
 
 
 def has_flow_cue(text):
@@ -187,25 +188,67 @@ _FLOW_LEAD = re.compile(
     r"负责|承担|承担着|用来|用于|专门|一直|持续|直接|将|把|也|则|就|"
     r"通过|借助|经|由|有|具有|表现|（|）|\(|\)|“|”|\"|『|』)*"
 )
+_FLOW_SENTENCE = re.compile(r"[^。!?;]+[。!?;]*")
+_FLOW_QUESTION_CUE = re.compile(
+    r"是否|是不是|能不能|会不会|能否|可否|有没有|为什么|怎么|怎样"
+)
+_FLOW_HYPOTHESIS_CUE = re.compile(
+    r"可能|也许|大概|似乎|推测|怀疑|如果|假设|假如"
+)
+_FLOW_TRAILING_QUESTION = re.compile(r"[吗么呢]$")
+# Trailing predicates that negate the assertion made earlier in the same
+# clause (e.g. 并非事实 / 并不成立 / 说法错误). A contrast that excludes a
+# different destination (向远端供血而不是向近端供血) does not match these.
+_FLOW_TRAILING_NEGATION = re.compile(
+    r"并非(?:如此|事实|真的|正确|属实|成立|实际情况)?"
+    r"|非(?:事实|如此)"
+    r"|并不是?(?:事实|真的|如此|成立|正确|属实|这样|实际情况)"
+    r"|不是(?:事实|真的|如此|成立|正确|属实|这样|实际情况)"
+    r"|不成立|不属实|不正确|不可能|不准确|不对(?:的)?|有误|错误"
+    r"|未(?:证实|经证实|被证实)"
+    r"|(?:说法|结论|观点|断言|描述|认识|表述)(?:错误|有误|不对|不成立|不正确)"
+)
+
+
+def _terminal_question(text):
+    if "?" in text:
+        return True
+    body = text.strip().rstrip("。!;.,、")
+    return bool(body) and bool(_FLOW_TRAILING_QUESTION.search(body))
+
+
+def _unasserted(text):
+    if _terminal_question(text):
+        return True
+    body = text.strip().rstrip("。!;.,、")
+    if not body:
+        return True
+    return bool(_FLOW_QUESTION_CUE.search(body) or _FLOW_HYPOTHESIS_CUE.search(body))
 
 
 def supports_flow(summary, aliases, target):
     """Only a positive assertion in the named subject's own clause qualifies."""
-    for clause in re.split(r"[,、。;!?]", norm(summary)):
-        for alias in aliases:
-            name = norm(alias)
-            if not name or not clause.startswith(name):
+    for sentence in _FLOW_SENTENCE.findall(norm(summary)):
+        sentence_question = _terminal_question(sentence)
+        for clause in re.split(r"[,、。!?;]", sentence):
+            if not clause or sentence_question or _unasserted(clause):
                 continue
-            tail = clause[len(name):]
-            flow = _BLOOD_FLOW.search(tail)
-            if not flow:
-                continue
-            prefix = tail[: flow.start()]
-            # Negation qualifies the predicate only when it precedes the flow
-            # verb in the same clause; a trailing contrast ( ...泵血而不是... )
-            # does not cancel the asserted flow.
-            if _FLOW_NEGATION.search(prefix) or not _FLOW_LEAD.fullmatch(prefix):
-                continue
-            if flow_destinations(tail) == [target]:
-                return True
+            for alias in aliases:
+                name = norm(alias)
+                if not name or not clause.startswith(name):
+                    continue
+                tail = clause[len(name):]
+                for flow in _BLOOD_FLOW.finditer(tail):
+                    prefix = tail[: flow.start()]
+                    # Negation qualifies the predicate only when it precedes the
+                    # flow verb in the same clause; a trailing contrast
+                    # ( ...泵血而不是... ) does not cancel the asserted flow.
+                    if _FLOW_NEGATION.search(prefix) or not _FLOW_LEAD.fullmatch(prefix):
+                        continue
+                    if _flow_destination(flow) != target:
+                        continue
+                    rest = tail[flow.end():]
+                    if _FLOW_TRAILING_NEGATION.search(rest):
+                        continue
+                    return True
     return False
