@@ -1,0 +1,10 @@
+{
+  "markerAfter": "userB",
+  "account": {
+    "username": "userB"
+  },
+  "repeatQuestion": "杩介棶鑽夌",
+  "resumeTurn": {
+    "id": 7
+  }
+}

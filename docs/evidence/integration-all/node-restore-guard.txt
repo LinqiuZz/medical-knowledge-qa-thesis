@@ -1,0 +1,16 @@
+✔ restore applies the current auth response and resets stale draft state (26.5509ms)
+✔ a stale restore response cannot overwrite a newer session or clear draft state (0.8502ms)
+✔ two concurrent restores only apply the latest request (1.4706ms)
+✔ a stale restore 401 cannot clear a newer session or redirect (2.4592ms)
+✔ a cross-tab session broadcast reloads even while restore is pending (2.0209ms)
+✔ a restore 401 started from a non-guest session keeps the session without redirecting (0.991ms)
+✔ a 401 on PATCH /api/auth/me (with body) still clears the session and redirects (1.2409ms)
+✔ a 401 on an ordinary API still clears the sending session and redirects (0.5475ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 225.6435

@@ -1,8 +1,12 @@
 import { shallowRef, ref as state, computed } from 'vue'
+import { parseRetryAfter, readSse, isAbortError, isBodyReadError } from './request.js'
 import { withKey, withReconnect } from './idempotency.js'
-import { bodyReadError, classifyBody, invalidJsonError } from './response.js'
+import { classifyBody, invalidJsonError } from './response.js'
 export const health = shallowRef({}),
   catalog = shallowRef([]),
+  catalogLoading = state(false),
+  catalogLoaded = state(false),
+  catalogError = state(''),
   message = state('')
 export const terms = computed(() => new Map(catalog.value.map((x) => [x.id, x])))
 export const name = (id) => terms.value.get(id)?.name || id
@@ -13,30 +17,45 @@ export const notice = (s) => {
 }
 export const fail = (e) => notice(e.message || String(e))
 let timer,
-  marker = 'guest'
+  marker = 'guest',
+  restoreSeq = 0
 export const account = shallowRef(null)
 export const repeatQuestion = state('')
 export const resumeTurn = shallowRef(null)
 const sessionEvents = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('heartqa-login')
 sessionEvents?.addEventListener('message', () => {
-  if (account.value) location.reload()
+  // Another tab changed the session cookie. Reload even when this tab's initial
+  // restore has not settled yet (account is still null), so cross-tab login or
+  // logout is not missed.
+  location.reload()
 })
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) location.reload()
 })
-export function authorize(data, broadcast = true) {
-  if (broadcast) sessionEvents?.postMessage('changed')
+function applySession(data) {
   marker = data?.marker || 'guest'
   account.value = data?.account || null
   repeatQuestion.value = ''
   resumeTurn.value = null
 }
+export function authorize(data, broadcast = true) {
+  restoreSeq++
+  if (broadcast) sessionEvents?.postMessage('changed')
+  applySession(data)
+}
 export async function restore() {
+  const seq = ++restoreSeq,
+    started = marker
   try {
-    authorize(await api('/api/auth/me'), false)
+    const data = await api('/api/auth/me')
+    if (seq === restoreSeq && marker === started) applySession(data)
   } catch (e) {
+    if (seq !== restoreSeq || marker !== started) return
     if (e.status !== 401) throw e
-    authorize(null, false)
+    // Only a restore started from the guest bootstrap treats 401 as "no account".
+    // A restore started from an active session leaves expiry handling to the
+    // regular per-request guard instead of clearing the session here.
+    if (started === 'guest') applySession(null)
   }
 }
 export async function signOut() {
@@ -66,10 +85,92 @@ export const labels = {
   superseded: '历史版本',
 }
 export const tag = (s, k = '') => `<span class="tag ${k}">${esc(labels[s] || s)}</span>`
-export async function api(path, body, method, stream, key) {
+const fieldLabels = {
+  entities: '实体',
+  passages: '段落',
+  source: '来源编号',
+  title: '标题',
+  publisher: '发布机构',
+  url: '原文链接',
+  id: '编号',
+  name: '名称',
+  kind: '类别',
+  terms: '检索词',
+  aliases: '别名',
+  section: '章节或页码',
+  excerpt: '原文摘录',
+  summary: '中文摘要',
+  relations: '关系',
+  subject: '起点编号',
+  predicate: '关系名称',
+  object: '终点编号',
+  note: '审核意见',
+  file: '附件',
+  attachments: '附件',
+}
+function guardSession(status, sent = marker) {
+  if (status === 401 && sent !== 'guest' && sent === marker) {
+    authorize(null)
+    location.replace('/#login')
+  }
+}
+/** Normalize FastAPI validation details and 429 wait hints into one Error shape. */
+export function requestError(status, detail, sent = marker, retryAfter, guard = true) {
+  if (guard) guardSession(status, sent)
+  const issue = Array.isArray(detail) ? detail[0] : null
+  const field = issue?.loc
+    ?.slice(1)
+    .filter((x) => x !== 'article')
+    .map((x) => (typeof x === 'number' ? String(x + 1) : fieldLabels[x] || x))
+    .join(' · ')
+  const reason =
+    issue?.type === 'value_error'
+      ? issue.msg.replace('Value error, ', '')
+      : field
+        ? '请检查' + field + '的格式或必填内容'
+        : issue?.msg
+  const error = Error(
+    (typeof detail === 'string' ? detail : detail?.message || reason) ||
+      '请求失败，请检查服务及输入格式',
+  )
+  error.status = status
+  error.reconnect = false
+  if (Array.isArray(detail?.entities)) error.entities = detail.entities
+  const ms = parseRetryAfter(retryAfter)
+  if (ms != null) {
+    error.retryAfterMs = ms
+    if (status === 429) {
+      const seconds = Math.max(1, Math.ceil(ms / 1000))
+      error.message = `${error.message}（约 ${seconds} 秒后重试）`
+    }
+  }
+  return error
+}
+function networkError(cause, reconnect = true) {
+  const error = Error('无法连接本地服务，请检查网络或稍后重试。')
+  error.status = 0
+  error.network = true
+  error.cause = cause
+  error.reconnect = reconnect
+  return error
+}
+
+async function readBody(response, read) {
+  try {
+    return await read(response)
+  } catch (error) {
+    if (isAbortError(error)) throw error
+    throw networkError(error, response.ok === true)
+  }
+}
+
+export async function api(path, body, method, options = {}, key) {
+  const opts = options && typeof options === 'object' ? options : {}
+  const questionKey = key ?? opts.key
   const opt = { headers: {}, cache: 'no-store' }
   const sent = marker
-  opt.headers['X-HeartQA'] = path === '/api/auth/me' && !body ? 'restore' : sent
+  const restoreRequest = path === '/api/auth/me' && body === undefined
+  opt.headers['X-HeartQA'] = restoreRequest ? 'restore' : sent
   if (body !== undefined) {
     opt.method = method || 'POST'
     if (typeof FormData !== 'undefined' && body instanceof FormData) {
@@ -81,123 +182,116 @@ export async function api(path, body, method, stream, key) {
   } else if (method) {
     opt.method = method
   }
-  if (stream) opt.signal = stream.signal
-  withKey(opt.headers, key)
+  if (opts.signal) opt.signal = opts.signal
+  withKey(opt.headers, questionKey)
   // 自动重连只对带键的提问生效，并且每次重试都复用同一个键。
-  return withReconnect(() => request(path, opt, sent, stream), { key })
+  return withReconnect(() => request(path, opt, sent, opts, restoreRequest), { key: questionKey })
 }
 
-async function request(path, opt, sent, stream) {
-  const r = await fetch(path, opt)
-  if (r.status === 401 && sent !== 'guest' && sent === marker) {
-    authorize(null)
-    location.replace('/#login')
+async function request(path, opt, sent, opts, restoreRequest) {
+  let r
+  try {
+    r = await fetch(path, opt)
+  } catch (error) {
+    if (isAbortError(error)) throw error
+    throw networkError(error)
   }
-  if (stream && r.ok) {
-    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()
-    let buffer = ''
+  // restore() owns the 401 outcome for /api/auth/me, including its stale-response guard.
+  if (r.status === 401 && !restoreRequest) guardSession(401, sent)
+  if (opts.receive && r.ok) {
+    const stop = Symbol('stream-result')
+    let result
+    let terminal = false
     let received = false
     try {
-      for (;;) {
-        const { value, done } = await reader.read()
-        if (done) {
-          const error = Error('流式回答中断，请重新提问。')
-          // 还没收到任何事件时可以安全重连；已经吐过内容则不重放。
-          error.reconnect = !received
-          throw error
-        }
-        buffer += value
-        let split
-        while ((split = buffer.indexOf('\n\n')) >= 0) {
-          const frame = buffer.slice(0, split)
-          buffer = buffer.slice(split + 2)
-          if (!frame.startsWith('data: ')) continue
-          const event = JSON.parse(frame.slice(6))
+      await readSse(
+        r.body,
+        (message) => {
+          if (message.data.trim() === '[DONE]') {
+            terminal = true
+            throw stop
+          }
+          let event
+          try {
+            event = JSON.parse(message.data)
+          } catch {
+            throw Error('服务返回了无法识别的流式消息。')
+          }
+          if (!event || typeof event !== 'object') return
           received = true
-          if (event.type === 'result') return event.data
-          if (event.type === 'error') throw Error(event.detail)
-          stream.receive(event)
-        }
-      }
+          if (event.type === 'result') {
+            result = event.data
+            terminal = true
+            throw stop
+          }
+          if (event.type === 'error') {
+            throw requestError(event.status || 500, event.detail, sent, event.retry_after)
+          }
+          if (event.type === 'done') {
+            terminal = true
+            throw stop
+          }
+          opts.receive(event)
+        },
+        { signal: opts.signal },
+      )
     } catch (error) {
-      // 任何 SSE 事件已到达后，重放会重复展示内容，因此绝不自动重连。
-      if (received && error && typeof error === 'object') error.reconnect = false
-      throw error
-    } finally {
-      await reader.cancel().catch(() => {})
+      if (error !== stop) {
+        if (isBodyReadError(error)) {
+          // 尚未收到任何 SSE 事件时可以安全重连；已经吐过内容则不重放。
+          throw networkError(error.cause ?? error, !received)
+        }
+        throw error
+      }
     }
-  }
-  let text
-  try {
-    text = await r.text()
-  } catch (cause) {
-    // 用户主动停止仍按 AbortError 处理；其余读取响应体失败属于传输中断，交给 withReconnect 同键重试。
-    if (cause && cause.name === 'AbortError') throw cause
-    throw bodyReadError(r.status, cause)
-  }
-  const body = classifyBody(r.status, text)
-  if (body.kind === 'invalid-json') throw invalidJsonError(r.status)
-  const data = body.data
-  if (!r.ok) {
-    const issue = data.detail?.[0]
-    const fields = {
-      entities: '实体',
-      passages: '段落',
-      source: '来源编号',
-      title: '标题',
-      publisher: '发布机构',
-      url: '原文链接',
-      id: '编号',
-      name: '名称',
-      kind: '类别',
-      terms: '检索词',
-      aliases: '别名',
-      section: '章节或页码',
-      excerpt: '原文摘录',
-      summary: '中文摘要',
-      relations: '关系',
-      subject: '起点编号',
-      predicate: '关系名称',
-      object: '终点编号',
-      note: '审核意见',
-      file: '附件',
-      attachments: '附件',
-    }
-    const field = issue?.loc
-      ?.slice(1)
-      .filter((x) => x !== 'article')
-      .map((x) => (typeof x === 'number' ? String(x + 1) : fields[x] || x))
-      .join(' · ')
-    const reason =
-      issue?.type === 'value_error'
-        ? issue.msg.replace('Value error, ', '')
-        : field
-          ? '请检查' + field + '的格式或必填内容'
-          : issue?.msg
+    if (terminal && result !== undefined) return result
     const error = Error(
-      typeof data.detail === 'string' ? data.detail : reason || '请求失败，请检查服务及输入格式',
+      '流式回答中断，请重新提问。回答流在结束事件前中断，本次回答未完成，请重试。',
     )
-    error.status = r.status
-    error.reconnect = false
+    error.code = 'stream_incomplete'
+    error.reconnect = !received
     throw error
   }
-  return data
+  const text = await readBody(r, (response) => response.text())
+  if (r.status === 204 || r.status === 205) return {}
+  const responseBody = classifyBody(r.status, text)
+  if (!r.ok) {
+    throw requestError(
+      r.status,
+      responseBody.kind === 'http-error' ? responseBody.data?.detail : undefined,
+      sent,
+      r.headers?.get?.('Retry-After'),
+      !restoreRequest,
+    )
+  }
+  if (responseBody.kind === 'invalid-json') throw invalidJsonError(r.status)
+  return responseBody.data
 }
+
 export async function download(path, filename) {
   const sent = marker
-  const response = await fetch(path, {
-    headers: { 'X-HeartQA': sent },
-    cache: 'no-store',
-  })
-  if (response.status === 401 && sent !== 'guest' && sent === marker) {
-    authorize(null)
-    location.replace('/#login')
+  let response
+  try {
+    response = await fetch(path, {
+      headers: { 'X-HeartQA': sent },
+      cache: 'no-store',
+    })
+  } catch (error) {
+    if (isAbortError(error)) throw error
+    throw networkError(error)
   }
+  if (response.status === 401) guardSession(401, sent)
   if (!response.ok) {
-    const data = await response.json().catch(() => ({}))
-    throw Error(data.detail || '导出失败，请稍后重试')
+    const text = await readBody(response, (r) => r.text())
+    const body = classifyBody(response.status, text)
+    throw requestError(
+      response.status,
+      (body.kind === 'http-error' ? body.data?.detail : undefined) || '导出失败，请稍后重试',
+      sent,
+      response.headers?.get?.('Retry-After'),
+    )
   }
-  const url = URL.createObjectURL(await response.blob())
+  const url = URL.createObjectURL(await readBody(response, (r) => r.blob()))
   const link = document.createElement('a')
   link.href = url
   link.download = filename
@@ -210,11 +304,42 @@ export function sourceLabel(card) {
 }
 
 let ticket = 0
+let refreshController = null
 export async function refresh() {
   const current = ++ticket
-  const [snapshot, entries] = await Promise.all([api('/health'), api('/api/wiki')])
-  if (current === ticket) {
-    health.value = snapshot
-    catalog.value = entries
+  refreshController?.abort()
+  const controller = new AbortController()
+  refreshController = controller
+  try {
+    const snapshot = await api('/health', undefined, undefined, { signal: controller.signal })
+    if (current === ticket) health.value = snapshot
+  } catch (error) {
+    if (isAbortError(error) && current !== ticket) return
+    throw error
+  } finally {
+    if (refreshController === controller) refreshController = null
   }
 }
+let catalogTicket = 0
+export async function loadCatalog(force = false) {
+  if (catalogLoading.value) return
+  if (!force && (catalogLoaded.value || catalogError.value)) return
+  const current = ++catalogTicket
+  catalogLoading.value = true
+  catalogError.value = ''
+  try {
+    const entries = await api('/api/wiki')
+    if (current !== catalogTicket) return
+    catalog.value = Array.isArray(entries) ? entries : []
+    catalogLoaded.value = true
+  } catch (e) {
+    if (current !== catalogTicket) return
+    catalog.value = []
+    catalogLoaded.value = false
+    catalogError.value = e.message || String(e)
+  } finally {
+    if (current === catalogTicket) catalogLoading.value = false
+  }
+}
+export const ensureCatalog = () => loadCatalog()
+export const refreshCatalog = () => loadCatalog(true)

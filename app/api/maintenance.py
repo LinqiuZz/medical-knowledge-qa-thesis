@@ -126,11 +126,9 @@ def register_contract(body: ContractRequest, actor: str = Depends(auth.admin)):
 def import_contract(
     body: ContractImport, request: Request, actor: str = Depends(auth.admin)
 ):
-    with store.database(True) as db:
-        result = source_contract.apply_batch(db, body.articles, actor)
-    if result["created"]:
-        request.app.state.jobs.refresh()
-    return result
+    return publication.publish_batch(
+        body.articles, actor, request.app.state.graph, jobs=request.app.state.jobs
+    )
 
 
 @router.post(
@@ -148,6 +146,12 @@ def review_contract(
         updated = source_contract.review(
             db, source, digest, body.decision, actor, body.note
         )
+        store.log(
+            db,
+            actor,
+            "source_contract_review",
+            f"{source}:{digest}:{body.decision}",
+        )
     return {
         "source": source,
         "digest": digest,
@@ -159,7 +163,35 @@ def review_contract(
 @router.get("/api/admin/knowledge/availability", tags=["维护"])
 def knowledge_availability(request: Request, actor: str = Depends(auth.admin)):
     with store.database() as db:
-        return source_contract.index_availability(db, request.app.state.graph)
+        return publication.index_availability(db, request.app.state.graph)
+
+
+@router.get("/api/admin/provenance/citations/{pid}", tags=["维护"])
+def provenance_citation(pid: str, actor: str = Depends(auth.admin)):
+    """Trace an active answer citation back to its original source location."""
+    with store.database() as db:
+        try:
+            return source_contract.trace_citation(db, pid)
+        except source_contract.CitationVersionConflict as exc:
+            raise HTTPException(409, "引用所属版本未发布、已下架或编号非规范") from exc
+        except source_contract.CitationUnavailable as exc:
+            raise HTTPException(404, "引用不存在或已下架") from exc
+
+
+@router.get("/api/admin/provenance/relations/{pid}", tags=["维护"])
+def provenance_relation(
+    pid: str,
+    actor: str = Depends(auth.admin),
+    index: int = Query(0, ge=0, le=1000),
+):
+    """Trace one relation to its same-version, directly supporting passage."""
+    with store.database() as db:
+        try:
+            return source_contract.trace_relation(db, pid, index)
+        except source_contract.CitationVersionConflict as exc:
+            raise HTTPException(409, "引用所属版本未发布、已下架或编号非规范") from exc
+        except source_contract.CitationUnavailable as exc:
+            raise HTTPException(404, "引用或关系不存在或已下架") from exc
 
 
 
@@ -263,29 +295,29 @@ def history(source: str, actor: str = Depends(auth.admin)):
 @router.post("/api/revisions/{rid}/publish", tags=["维护"])
 def publish(rid: str, request: Request, actor: str = Depends(auth.admin)):
     if publication.publish(rid, actor, request.app.state.graph):
-        request.app.state.jobs.refresh()
+        publication.trigger_refresh(request.app.state.jobs, actor)
     return {"revision": rid, "state": "published"}
 
 
 @router.post("/api/revisions/{rid}/withdraw", tags=["维护"])
 def withdraw(rid: str, request: Request, actor: str = Depends(auth.admin)):
     if publication.withdraw(rid, actor):
-        request.app.state.jobs.refresh()
+        publication.trigger_refresh(request.app.state.jobs, actor)
     return {"revision": rid, "state": "withdrawn"}
 
 
 @router.post("/api/revisions/{rid}/rollback", tags=["维护"])
 def rollback(rid: str, request: Request, actor: str = Depends(auth.admin)):
     if publication.rollback(rid, actor, request.app.state.graph):
-        request.app.state.jobs.refresh()
+        publication.trigger_refresh(request.app.state.jobs, actor)
     return {"revision": rid, "state": "published"}
 
 
 @router.post("/api/admin/graph/sync", tags=["维护"])
 def sync(request: Request, actor: str = Depends(auth.admin)):
     result = jobs.synchronize(request.app.state.graph)
-    request.app.state.jobs.refresh()
-    return result
+    vector_refresh = publication.trigger_refresh(request.app.state.jobs, actor)
+    return {**result, "vector_refresh": vector_refresh}
 
 
 @router.get("/api/admin/models/usage", tags=["维护"])

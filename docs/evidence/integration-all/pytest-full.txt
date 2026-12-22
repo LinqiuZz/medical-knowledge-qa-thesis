@@ -1,0 +1,29 @@
+........................................................................ [  6%]
+.......................ssssssss.s.s..ss....ssss....ssss................. [ 13%]
+.......s................................................................ [ 20%]
+........................................................................ [ 27%]
+........................................................................ [ 34%]
+......................................................s................. [ 41%]
+........................................................................ [ 48%]
+......................................ss................................ [ 55%]
+s....................................................................... [ 62%]
+...............................................................s........ [ 69%]
+........................................................................ [ 76%]
+........................................................................ [ 83%]
+........................................................................ [ 90%]
+........................................................................ [ 96%]
+................................                                         [100%]
+=========================== short test summary info ===========================
+SKIPPED [8] tests\test_audit_qa.py:39: requires Neo4j
+SKIPPED [1] tests\test_audit_qa.py:69: requires Neo4j
+SKIPPED [1] tests\test_audit_qa.py:81: requires Neo4j
+SKIPPED [2] tests\test_audit_qa.py:91: requires Neo4j
+SKIPPED [4] tests\test_audit_qa.py:107: requires Neo4j
+SKIPPED [4] tests\test_audit_qa.py:122: requires Neo4j
+SKIPPED [1] tests\test_backend.py:197: requires Neo4j
+SKIPPED [1] tests\test_jev_calibration_e2.py:272: local E2.1-R2 runtime artefacts are not available
+SKIPPED [1] tests\test_multihop_ablation.py:663: frozen v3 development suite is not in the public checkout
+SKIPPED [1] tests\test_multihop_ablation.py:677: local v3 suite or runtime/knowledge.sqlite3 is not in the public checkout
+SKIPPED [1] tests\test_onnx.py:10: could not import 'onnx': No module named 'onnx'
+SKIPPED [1] tests\test_publication_consistency.py:1736: requires ECG_TEST_BOLT Neo4j
+1014 passed, 26 skipped in 296.26s (0:04:56)

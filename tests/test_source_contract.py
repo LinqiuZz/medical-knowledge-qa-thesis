@@ -89,7 +89,7 @@ def publish_via_contract(a, **overrides):
     with store.database(True) as db:
         source_contract.register(db, declaration(a, **overrides))
         source_contract.approve(db, a.source, digest, "审核员", "核对原书位置")
-        outcome = source_contract.apply_batch(db, [a], "importer")
+        outcome = publication.apply_batch(db, [a], "importer")
     assert outcome["rejected"] == {}
     assert len(outcome["created"]) == 1
     return outcome["created"][0]
@@ -168,7 +168,7 @@ def test_same_batch_reimport_is_idempotent_and_gate_failures_never_answerable(kb
 
     with store.database(True) as db:
         source_contract.register(db, declaration(good))
-        pending = source_contract.apply_batch(db, [good], "importer")
+        pending = publication.apply_batch(db, [good], "importer")
         assert pending["created"] == []
         assert pending["rejected"] == {good.source: ("unreviewed",)}
         assert good.source not in {
@@ -179,7 +179,7 @@ def test_same_batch_reimport_is_idempotent_and_gate_failures_never_answerable(kb
         )
 
         source_contract.approve(db, good.source, digest, "审核员", "核对原书位置")
-        first = source_contract.apply_batch(db, [good], "importer")
+        first = publication.apply_batch(db, [good], "importer")
         assert first["rejected"] == {}
         assert len(first["created"]) == 1
 
@@ -193,7 +193,7 @@ def test_same_batch_reimport_is_idempotent_and_gate_failures_never_answerable(kb
         } >= {good.source}
 
     with store.database(True) as db:
-        second = source_contract.apply_batch(db, [good], "importer")
+        second = publication.apply_batch(db, [good], "importer")
         assert second["created"] == []
         assert second["rejected"] == {}
         assert second["skipped"] == {good.source: "already_published"}
@@ -210,7 +210,7 @@ def test_same_batch_reimport_is_idempotent_and_gate_failures_never_answerable(kb
         source_contract.approve(
             db, norights.source, source_contract.article_digest(norights), "审核员"
         )
-        out = source_contract.apply_batch(db, [norights], "importer")
+        out = publication.apply_batch(db, [norights], "importer")
         assert out["created"] == []
         assert out["rejected"] == {norights.source: ("no_publication_right",)}
         assert all(
@@ -224,7 +224,7 @@ def test_same_batch_reimport_is_idempotent_and_gate_failures_never_answerable(kb
         source_contract.approve(
             db, missing.source, source_contract.article_digest(missing), "审核员"
         )
-        out = source_contract.apply_batch(db, [missing], "importer")
+        out = publication.apply_batch(db, [missing], "importer")
         assert out["created"] == []
         assert out["rejected"] == {missing.source: ("missing_provenance",)}
         assert all(
@@ -247,7 +247,7 @@ def test_same_batch_reimport_is_idempotent_and_gate_failures_never_answerable(kb
     assert rejected.value.status_code == 409
     with store.database(True) as db:
         assert store.info(db, rid2)["state"] == "draft"
-        out = source_contract.apply_batch(db, [newer], "importer")
+        out = publication.apply_batch(db, [newer], "importer")
         assert out["created"] == []
         assert out["rejected"] == {good.source: ("version_conflict",)}
 
@@ -264,7 +264,7 @@ def test_same_batch_reimport_is_idempotent_and_gate_failures_never_answerable(kb
         }
         assert c13 == {f"{rid1}.1": good.source}
         assert store.lexical(db, "uniqokv11", 10) == [f"{rid1}.1"]
-        assert source_contract.index_availability(db)["fts"]["state"] == "ready"
+        assert publication.index_availability(db)["fts"]["state"] == "ready"
 
 
 def test_citation_relation_trace_and_summary_excerpt_credit_once(kb):
@@ -394,7 +394,7 @@ def test_withdraw_rollback_remove_old_evidence_and_frozen_digest_is_stable(kb):
             source_contract.trace_citation(db, pid2)
         assert store.lexical(db, "uniqrollv11", 10) == [pid1]
         assert store.lexical(db, "uniqrollv21", 10) == []
-        status = source_contract.index_availability(db)
+        status = publication.index_availability(db)
         assert status["sqlite"]["state"] == "ready"
         assert status["fts"]["state"] == "ready"
         assert status["vector"]["status"] == "disabled"
@@ -409,7 +409,7 @@ def test_withdraw_rollback_remove_old_evidence_and_frozen_digest_is_stable(kb):
         with pytest.raises(LookupError):
             source_contract.trace_relation(db, pid1, 0)
         assert store.lexical(db, "uniqrollv11", 10) == []
-        assert source_contract.index_availability(db)["fts"]["state"] == "ready"
+        assert publication.index_availability(db)["fts"]["state"] == "ready"
 
     with retrieval.frozen_database() as (frozen_articles, _cards):
         assert source_contract.library_digest(frozen_articles) == frozen_before
@@ -451,7 +451,7 @@ def test_interrupted_vector_build_reports_partial_then_recovers(kb, monkeypatch)
     assert interrupted["indexed"] == first["indexed"] + 1
     assert interrupted["total"] == first["total"] + 2
     with store.database() as db:
-        info = source_contract.index_availability(db)
+        info = publication.index_availability(db)
         assert info["vector"]["status"] == "partial"
         assert info["fts"]["state"] == "ready"
 
@@ -467,13 +467,13 @@ def test_incomplete_fts_projection_is_explicitly_partial(kb):
     with store.database(True) as db:
         db.execute("DELETE FROM lex WHERE pid=?", (pid,))
     with store.database() as db:
-        info = source_contract.index_availability(db)
+        info = publication.index_availability(db)
         assert info["fts"]["state"] == "partial"
         assert pid in info["fts"]["missing"]
         assert info["fts"]["actual"] == info["fts"]["expected"] - 1
     assert publication.withdraw(rid, "operator") is True
     with store.database() as db:
-        assert source_contract.index_availability(db)["fts"]["state"] == "ready"
+        assert publication.index_availability(db)["fts"]["state"] == "ready"
 
 
 def test_noncanonical_or_orphan_pids_are_not_traceable(kb):
@@ -507,12 +507,103 @@ def test_noncanonical_or_orphan_pids_are_not_traceable(kb):
             source_contract.trace_citation(db, pid)
 
 
+def test_availability_aligns_sqlite_fts_vector_and_simulated_graph(kb, monkeypatch):
+    a = article("c13_avail", "av", passages=2)
+    rid = publish_via_contract(a)
+    pid2 = f"{rid}.2"
+
+    with store.database() as db:
+        info = publication.index_availability(db)
+        assert info["sqlite"]["state"] == "ready"
+        assert info["fts"]["state"] == "ready"
+        assert info["vector"]["status"] == "disabled"
+        assert info["neo4j"] == {
+            "state": "unavailable",
+            "configured": False,
+            "reason": "not_configured",
+        }
+
+        class SimulatedGraph:
+            driver = True
+
+            def __init__(self, revisions):
+                self.synced_revisions = set(revisions)
+
+        expected_revs = list(source_contract.published_articles(db))
+        active = set(expected_revs)
+        ready = publication.index_availability(db, SimulatedGraph(active))
+        assert ready["neo4j"]["state"] == "ready"
+        assert ready["neo4j"]["source"] == "synced_revisions"
+        assert ready["neo4j"]["synced"] == len(active)
+        assert ready["neo4j"]["missing"] == []
+
+        stale = publication.index_availability(db, SimulatedGraph(active - {rid}))
+        assert stale["neo4j"]["state"] == "stale"
+        assert stale["neo4j"]["missing"] == [rid]
+
+        class Unconfigured:
+            driver = None
+
+        assert publication.index_availability(db, Unconfigured())["neo4j"] == {
+            "state": "unavailable",
+            "configured": False,
+            "reason": "not_configured",
+            "expected": len(expected_revs),
+            "synced": 0,
+            "missing": expected_revs[:20],
+        }
+
+    with store.database(True) as db:
+        db.execute("DELETE FROM lex WHERE pid=?", (pid2,))
+    with store.database() as db:
+        partial = publication.index_availability(db)
+        assert partial["fts"]["state"] == "partial"
+        assert partial["fts"]["missing"] == [pid2]
+
+    monkeypatch.setenv("WEMM_API_KEY", "test")
+    monkeypatch.setenv("WEMM_DIMENSIONS", "2")
+    monkeypatch.setattr(embeddings, "embed_texts", lambda texts: [[1.0, 0.0] for _ in texts])
+    vector_index.build()
+    unseen = {
+        "missing.1": {
+            "title": "新标题",
+            "section": "新节",
+            "summary": "新摘要",
+            "terms": ["新词"],
+            "excerpt": "新原文",
+        }
+    }
+    assert vector_index.availability(unseen)["status"] == "stale"
+    vector_index.path().write_bytes(b"not a sqlite database")
+    vector_index._matrix.cache_clear()
+    assert vector_index.availability(unseen)["status"] == "unavailable"
+    with store.database() as db:
+        info = publication.index_availability(db)
+        assert info["vector"]["status"] == "unavailable"
+
+
+def test_withdrawn_and_noncanonical_citations_raise_version_conflict(kb):
+    a = article("c13_conflict", "cf")
+    rid = publish_via_contract(a)
+    pid = f"{rid}.1"
+    with store.database() as db:
+        with pytest.raises(source_contract.CitationVersionConflict):
+            source_contract.trace_citation(db, f"{rid}.01")
+    assert publication.withdraw(rid, "operator") is True
+    with store.database() as db:
+        for bad in (f"{rid}.01", pid):
+            with pytest.raises(source_contract.CitationVersionConflict):
+                source_contract.trace_citation(db, bad)
+        with pytest.raises(source_contract.CitationVersionConflict):
+            source_contract.trace_relation(db, pid, 0)
+
+
 def test_fts_with_some_expected_passages_and_foreign_rows_is_partial(kb):
     a = article("c13_fts_mixed", "ftsm", passages=2)
     rid = publish_via_contract(a)
     missing_pid = f"{rid}.2"
     with store.database() as db:
-        before = source_contract.index_availability(db)["fts"]
+        before = publication.index_availability(db)["fts"]
         assert before["state"] == "ready"
     with store.database(True) as db:
         db.execute("DELETE FROM lex WHERE pid=?", (missing_pid,))
@@ -520,7 +611,7 @@ def test_fts_with_some_expected_passages_and_foreign_rows_is_partial(kb):
             "INSERT INTO lex(pid,content) VALUES(?,?)", ("stale.1", "stale")
         )
     with store.database() as db:
-        info = source_contract.index_availability(db)["fts"]
+        info = publication.index_availability(db)["fts"]
         assert info["state"] == "partial"
         assert info["missing"] == [missing_pid]
         assert info["extra"] == ["stale.1"]
@@ -532,7 +623,7 @@ def test_fts_with_some_expected_passages_and_foreign_rows_is_partial(kb):
         db.execute("DELETE FROM lex")
         db.execute("INSERT INTO lex(pid,content) VALUES('stale.1','stale')")
     with store.database() as db:
-        info = source_contract.index_availability(db)["fts"]
+        info = publication.index_availability(db)["fts"]
         assert info["state"] == "not_indexed"
         assert len(info["missing"]) == before["expected"]
         assert info["extra"] == ["stale.1"]

@@ -1,0 +1,10 @@
+✔ 历史导航：#79 教材、评测与百科重试在 /api/wiki 503 下保持 URL 与内容一致（桌面 1440×900） (11076.3805ms)
+✔ 历史导航：#79 教材与评测 reload/back/forward 及百科恢复在窄屏 390×844 正常 (2560.0183ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14122.6545

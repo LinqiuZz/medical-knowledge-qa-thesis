@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
+from collections import Counter
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Iterable, Mapping, Sequence
@@ -92,6 +94,10 @@ class BatchPlan:
 
 class CitationUnavailable(LookupError):
     """The requested citation is not part of the active publication."""
+
+
+class CitationVersionConflict(CitationUnavailable):
+    """The citation exists only in a non-canonical or non-published revision."""
 
 
 def article_digest(article: Article) -> str:
@@ -347,25 +353,65 @@ def _active(con: sqlite3.Connection, source: str):
     ).fetchone()
 
 
+def _hpo_protected(con: sqlite3.Connection, article: Article) -> bool:
+    if not re.fullmatch(r"hpo_\d{7}", article.source):
+        return False
+    original = con.execute(
+        "SELECT article FROM revision WHERE source=? AND version=1",
+        (article.source,),
+    ).fetchone()
+    return not original or Article.model_validate_json(original[0]) != article
+
+
+def _entity_conflict(
+    article: Article,
+    baseline_by_source: Mapping[str, Mapping[str, tuple[str, str]]],
+    accepted_entities: Mapping[str, tuple[str, str]],
+    accepted_sources: set[str],
+) -> bool:
+    for entity in article.entities:
+        expected = (entity.name, entity.kind)
+        if entity.id in accepted_entities and accepted_entities[entity.id] != expected:
+            return True
+        for src, entities in baseline_by_source.items():
+            if src == article.source or src in accepted_sources:
+                continue
+            existing = entities.get(entity.id)
+            if existing is not None and existing != expected:
+                return True
+    return False
+
+
 def preflight_batch(
     con: sqlite3.Connection, articles: Iterable[Article]
 ) -> BatchPlan:
     """Classify a proposed import batch without writing anything.
 
     An already-published identical digest is a no-op (``skipped``), not a new
-    import.  Contract violations and a changed digest without a new approved
-    contract are rejected and therefore never enter the published snapshot.
+    import.  Duplicate sources within one batch are rejected as a whole so the
+    same source is never both published and reported rejected.  Contract
+    violations, entity-catalogue conflicts and a changed digest without a new
+    approved contract are rejected and therefore never enter the published
+    snapshot.
     """
-    accepted: list[Article] = []
+    items = list(articles)
+    counts = Counter(article.source for article in items)
+    baseline_by_source: dict[str, dict[str, tuple[str, str]]] = {}
+    for row in con.execute("SELECT source,article FROM revision WHERE state='published'"):
+        parsed = Article.model_validate_json(row["article"])
+        baseline_by_source[row["source"]] = {
+            e.id: (e.name, e.kind) for e in parsed.entities
+        }
+
+    # First pass: contract, duplicate-source, HPO and skip classification.
+    candidates: list[Article] = []
     skipped: dict[str, str] = {}
     rejected: dict[str, tuple[str, ...]] = {}
-    seen: set[str] = set()
-    for article in articles:
+    for article in items:
         source = article.source
-        if source in seen:
+        if counts[source] > 1:
             rejected[source] = ("duplicate_source_in_batch",)
             continue
-        seen.add(source)
         digest = article_digest(article)
         declaration = contract(con, source, digest)
         if declaration is None:
@@ -386,33 +432,51 @@ def preflight_batch(
         ):
             skipped[source] = "already_published"
             continue
-        accepted.append(article)
-    return BatchPlan(tuple(accepted), skipped, rejected)
+        if _hpo_protected(con, article):
+            rejected[source] = ("hpo_protected",)
+            continue
+        candidates.append(article)
 
+    # Filter candidates that already conflict with the immutable published baseline
+    # of other sources first, so an invalid candidate never taints a valid one.
+    baseline_clean: list[Article] = []
+    for article in candidates:
+        if _entity_conflict(article, baseline_by_source, {}, set()):
+            rejected[article.source] = ("entity_conflict",)
+            continue
+        baseline_clean.append(article)
 
-def apply_batch(
-    con: sqlite3.Connection, articles: Iterable[Article], actor: str
-) -> dict:
-    """Import the accepted batch through the real store draft/publish path.
-
-    A repeated call finds the same digest already published and creates no
-    revision, passage, relation, or FTS row.  Caller owns the transaction.
-    """
-    from . import store
-
-    plan = preflight_batch(con, articles)
-    created: list[str] = []
-    for article in plan.accepted:
-        active = _active(con, article.source)
-        base = active["id"] if active is not None else None
-        rid = store.create(con, article, base, actor)
-        store.publish(con, rid, actor)
-        created.append(rid)
-    return {
-        "created": created,
-        "skipped": dict(plan.skipped),
-        "rejected": dict(plan.rejected),
+    # Order-independent batch entity-conflict check among baseline-clean candidates:
+    # if two candidates within the same batch define the same entity ID with
+    # conflicting (name, kind), reject every conflicting source in the group rather
+    # than letting input order win.
+    batch_entity_defs: dict[str, set[tuple[str, str]]] = {}
+    for article in baseline_clean:
+        for entity in article.entities:
+            batch_entity_defs.setdefault(entity.id, set()).add(
+                (entity.name, entity.kind)
+            )
+    conflicting_batch_eids = {
+        eid for eid, defs in batch_entity_defs.items() if len(defs) > 1
     }
+
+    accepted: list[Article] = []
+    accepted_sources: set[str] = set()
+    accepted_entities: dict[str, tuple[str, str]] = {}
+    for article in baseline_clean:
+        if any(e.id in conflicting_batch_eids for e in article.entities):
+            rejected[article.source] = ("entity_conflict",)
+            continue
+        if _entity_conflict(
+            article, baseline_by_source, accepted_entities, accepted_sources
+        ):
+            rejected[article.source] = ("entity_conflict",)
+            continue
+        accepted.append(article)
+        accepted_sources.add(article.source)
+        for entity in article.entities:
+            accepted_entities[entity.id] = (entity.name, entity.kind)
+    return BatchPlan(tuple(accepted), skipped, rejected)
 
 
 def gate_draft_import(
@@ -454,12 +518,14 @@ def _locate(con: sqlite3.Connection, pid: str):
     # full-width digits would otherwise resolve to the same passage and create
     # a second scoring unit on the legacy "citation|pid" path.
     if pid != f"{rid}.{number}":
-        raise CitationUnavailable(pid)
+        raise CitationVersionConflict(pid)
     row = con.execute(
         "SELECT source,version,state,article FROM revision WHERE id=?", (rid,)
     ).fetchone()
-    if row is None or row["state"] != "published":
+    if row is None:
         raise CitationUnavailable(pid)
+    if row["state"] != "published":
+        raise CitationVersionConflict(pid)
     if (
         con.execute(
             "SELECT 1 FROM passage WHERE id=? AND revision=?", (pid, rid)
@@ -570,55 +636,3 @@ def published_articles(con: sqlite3.Connection) -> dict[str, Article]:
 
 def publication_digest(con: sqlite3.Connection) -> str:
     return library_digest(published_articles(con))
-
-
-def index_availability(con: sqlite3.Connection, graph=None) -> dict:
-    """Report explicit availability of each projection against the active snapshot."""
-    from . import store, vector_index
-
-    articles = published_articles(con)
-    expected: set[str] = set()
-    for rid, article in articles.items():
-        expected.update(f"{rid}.{i}" for i in range(1, len(article.passages) + 1))
-    actual = {row[0] for row in con.execute("SELECT pid FROM lex")}
-    missing = sorted(expected - actual)
-    extra = sorted(actual - expected)
-    if not expected and not actual:
-        fts_state = "empty"
-    elif not missing and not extra:
-        fts_state = "ready"
-    elif expected & actual:
-        # At least one active passage is indexed: degraded, not unindexed.
-        fts_state = "partial"
-    else:
-        fts_state = "not_indexed"
-
-    vector = vector_index.availability(store.snapshot(con)[2])
-    result = {
-        "publication": publication_digest(con),
-        "sqlite": {
-            "state": "ready",
-            "revisions": len(articles),
-            "passages": len(expected),
-        },
-        "fts": {
-            "state": fts_state,
-            "expected": len(expected),
-            "actual": len(actual),
-            "missing": missing[:20],
-            "extra": extra[:20],
-        },
-        "vector": vector,
-        "neo4j": {"state": "not_checked"},
-    }
-    if graph is not None:
-        try:
-            graph.retrieve([], list(articles), 1)
-        except Exception as exc:  # GraphUnavailable is optional at import time
-            from .graph import GraphUnavailable
-            if not isinstance(exc, GraphUnavailable):
-                raise
-            result["neo4j"] = {"state": "unavailable"}
-        else:
-            result["neo4j"] = {"state": "ready"}
-    return result

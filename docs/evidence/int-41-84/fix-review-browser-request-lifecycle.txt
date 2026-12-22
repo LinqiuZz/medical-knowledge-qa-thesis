@@ -1,0 +1,10 @@
+鉁?a fragmented SSE stream without a terminal event never renders as a successful answer (3870.6496ms)
+鉁?a 429 stream response shows the Retry-After wait and a retry renders a real answer (879.1466ms)
+鈩?tests 2
+鈩?suites 0
+鈩?pass 2
+鈩?fail 0
+鈩?cancelled 0
+鈩?skipped 0
+鈩?todo 0
+鈩?duration_ms 5263.8999

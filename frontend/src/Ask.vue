@@ -1,25 +1,6 @@
 <script setup>
 import { computed, ref, onMounted, onUnmounted, shallowRef } from 'vue'
-import {
-  Sparkles,
-  ArrowUp,
-  SlidersHorizontal,
-  ChevronDown,
-  CheckCheck,
-  Copy,
-  BookOpen,
-  ArrowUpRight,
-  Lightbulb,
-  RotateCw,
-  BrainCircuit,
-  Plus,
-  Activity,
-  Paperclip,
-  X,
-  FileText,
-  Image as ImageIcon,
-  LoaderCircle,
-} from '@lucide/vue'
+import { X, Lightbulb, RotateCw, ArrowUpRight } from '@lucide/vue'
 import {
   account,
   repeatQuestion,
@@ -29,15 +10,26 @@ import {
   terms,
   catalog,
   api,
-  labels,
-  sourceLabel,
   notice,
 } from './service.js'
-import { factKey } from './map.js'
-import { beginQuestion, settleQuestion } from './idempotency.js'
-import { comparePanel, routeNote, expansion, providerLabel } from './trace.js'
 import Wave from './Wave.vue'
 import Heart from './Heart.vue'
+import {
+  ACCEPT,
+  MAX_FILES,
+  attachmentPayload,
+  attachmentRequestPath,
+  dropAttachment,
+  prepareAttachment,
+  replaceAttachment,
+} from './attachments.js'
+import { answerCards, collectReferences } from './qaView.js'
+import { beginQuestion, settleQuestion } from './idempotency.js'
+import AskAttachments from './components/AskAttachments.vue'
+import AskAttachmentPicker from './components/AskAttachmentPicker.vue'
+import AskSubmitControls from './components/AskSubmitControls.vue'
+import AnswerPanel from './components/AnswerPanel.vue'
+
 const props = defineProps({ route: Object })
 const prompts = [
   'Holter 和常规心电图有什么区别？',
@@ -61,44 +53,13 @@ const modes = {
   compare3: '三路对照',
   compare: '两路对照',
 }
-const MAX_FILES = 5
-const MAX_BYTES = 50 * 1024 * 1024
-const ACCEPT =
-  '.png,.jpg,.jpeg,.webp,.gif,.pdf,.docx,.txt,.md,.markdown,.csv,.json,image/png,image/jpeg,image/webp,image/gif'
-const EXTENSIONS = new Set([
-  'png',
-  'jpg',
-  'jpeg',
-  'webp',
-  'gif',
-  'pdf',
-  'docx',
-  'txt',
-  'md',
-  'markdown',
-  'csv',
-  'json',
-])
-const MIME_EXTENSIONS = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'application/pdf': 'pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
-  'text/plain': 'txt',
-  'text/markdown': 'md',
-  'text/csv': 'csv',
-  'application/json': 'json',
-}
 const previous = shallowRef(null)
 const hasChoice = computed(() => result.value?.conversation?.needs_choice)
-function changeContext(event) {
-  const key = event.target.value
+function changeContext(key) {
   if (previous.value && key && !previous.value.topics.some((t) => t.id === key)) {
     clearTurn()
-    ctx.value = key
   }
+  ctx.value = key
 }
 function chooseTopic(id) {
   ctx.value = id
@@ -142,10 +103,17 @@ const pending = ref(false),
   batch = ref(0)
 const cloud = computed(() => mode.value === 'auto' || mode.value === 'hybrid')
 const streamed = ref({ material: '', answer: '' }),
-  stage = ref('')
-let controller = null
-onUnmounted(() => controller?.abort())
-function receive(event) {
+  stage = ref(''),
+  canStop = ref(false)
+let controller = null,
+  ticket = 0,
+  alive = true
+onUnmounted(() => {
+  alive = false
+  controller?.abort()
+})
+function receive(event, current) {
+  if (!alive || current !== ticket) return
   if (event.type === 'stage')
     stage.value = {
       retrieval: '正在选路并检索已发布资料',
@@ -157,180 +125,40 @@ function receive(event) {
 }
 const attachments = ref([]),
   submittedAttachments = ref([]),
-  attachmentInput = ref(),
   attachError = ref('')
 const uploading = computed(() => attachments.value.some((item) => item.uploading))
 const exampleIds = computed(() => (batch.value ? [5, 6, 7, 8] : [1, 3, 5, 4]))
-function safeTrace(trace) {
-  const safe = trace && typeof trace === 'object' ? trace : {}
-  return {
-    ...safe,
-    entities: Array.isArray(safe.entities) ? safe.entities : [],
-    paths: Array.isArray(safe.paths) ? safe.paths : [],
-    attempts: Array.isArray(safe.attempts) ? safe.attempts : [],
-  }
-}
-function safeClaims(claims) {
-  return (Array.isArray(claims) ? claims : [])
-    .filter((claim) => claim && typeof claim === 'object')
-    .map((claim) => ({
-      ...claim,
-      citations: Array.isArray(claim.citations) ? claim.citations : [],
-    }))
-}
-function safeCitations(citations) {
-  return Array.isArray(citations) ? citations.filter((item) => item && typeof item === 'object') : []
-}
-// 异常响应形状（如缺少 trace）不应让问答区整体消失：展示前补齐卡片渲染需要的数组与对象。
-function safeAnswer(answer) {
-  const safe = answer && typeof answer === 'object' ? answer : {}
-  const parts = (Array.isArray(safe.subanswers) && safe.subanswers.length ? safe.subanswers : [safe])
-    .filter((part) => part && typeof part === 'object')
-    .map((part) => ({
-      ...part,
-      claims: safeClaims(part.claims),
-      citations: safeCitations(part.citations),
-      trace: safeTrace(part.trace),
-    }))
-  return {
-    ...safe,
-    claims: safeClaims(safe.claims),
-    citations: safeCitations(safe.citations),
-    trace: safeTrace(safe.trace),
-    parts,
-  }
-}
-const cards = computed(() => {
-  const r = result.value
-  if (!r || r.conversation?.needs_choice) return []
-  return (
-    compared.value
-      ? [
-          [r.rag, 'RAG 文档检索'],
-          [r.sag, 'SAG 图谱检索'],
-          [r.hybrid, 'RAG + 图谱 + SAG2'],
-        ]
-      : [[r, '回答与依据']]
-  )
-    .filter(([a]) => a && typeof a === 'object')
-    .map(([a, title]) => {
-      const safe = safeAnswer(a)
-      return {
-        a: safe,
-        title,
-        parts: safe.parts,
-        keywords: [...new Set(safe.parts.flatMap((p) => p.trace.entities || []))].slice(0, 3),
-      }
-    })
-})
-const references = computed(() => {
-  const r = result.value
-  if (!r || r.conversation?.needs_choice) return []
-  const answers = compared.value ? [r.rag, r.sag, r.hybrid] : [r]
-  const seen = new Set()
-  const rows = []
-  for (const answer of answers.filter(Boolean)) {
-    for (const reference of answer.references || []) {
-      const key =
-        reference.id ||
-        [
-          reference.attachment_id,
-          reference.kind,
-          reference.section,
-          (reference.text || '').slice(0, 32),
-        ].join('|')
-      if (seen.has(key)) continue
-      seen.add(key)
-      rows.push(reference)
-    }
-  }
-  return rows
-})
-const imageReferences = computed(() => references.value.filter((item) => item.kind === 'image'))
-const textReferences = computed(() => references.value.filter((item) => item.kind === 'text'))
-const fileReferences = computed(() => references.value.filter((item) => item.kind === 'file'))
-function citations(part, answer) {
-  return [...new Set(part.claims.flatMap((c) => c.citations))]
-    .filter((id) => typeof id === 'string')
-    .map((id) => {
-      const index = answer.citations.findIndex((c) => c.id === id)
-      return { ...(index >= 0 ? answer.citations[index] : { id }), n: index + 1 }
-    })
-}
-function link(t) {
-  return '#network/' + t.entities[0] + '/' + t.paths.map(factKey).join(',')
-}
-function suffix(name) {
-  const dot = name.lastIndexOf('.')
-  return dot >= 0 ? name.slice(dot + 1).toLowerCase() : ''
-}
-function uploadName(file) {
-  const name = file.name || '附件'
-  if (EXTENSIONS.has(suffix(name))) return name
-  const fallback = MIME_EXTENSIONS[file.type]
-  return fallback ? `${name}.${fallback}` : null
-}
-function sizeLabel(size) {
-  if (!Number.isFinite(size)) return ''
-  if (size < 1024) return size + ' B'
-  if (size < 1024 * 1024) return Math.max(1, Math.round(size / 1024)) + ' KB'
-  return (size / 1024 / 1024).toFixed(1) + ' MB'
-}
-function openPicker() {
-  attachmentInput.value?.click()
-}
+const cards = computed(() => answerCards(result.value, compared.value))
+const references = computed(() => collectReferences(result.value, compared.value))
+
 async function addFiles(files) {
   if (pending.value || uploading.value) return notice('请等待当前操作完成后再添加附件')
   const list = [...(files || [])]
   if (!list.length) return
   attachError.value = ''
   for (const file of list) {
-    const label = file.name || '附件'
-    if (attachments.value.length >= MAX_FILES) {
-      attachError.value = `最多添加 ${MAX_FILES} 个附件。`
-      break
-    }
-    if (file.size > MAX_BYTES) {
-      attachError.value = `单个附件不能超过 50 MB：${label}`
+    const prepared = prepareAttachment(file, attachments.value.length)
+    if (!prepared.ok) {
+      attachError.value = prepared.error
+      if (prepared.full) break
       continue
     }
-    if (file.size === 0) {
-      attachError.value = `附件内容为空：${label}`
-      continue
-    }
-    const name = uploadName(file)
-    if (!name) {
-      attachError.value = `暂不支持该文件类型：${label}`
-      continue
-    }
-    const temp = {
-      key: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      name,
-      size: file.size,
-      kind:
-        file.type?.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(suffix(name))
-          ? 'image'
-          : 'document',
-      uploading: true,
-    }
+    const temp = prepared.temp
     attachments.value = [...attachments.value, temp]
     try {
       const form = new FormData()
-      form.append('file', file, name)
-      const meta = await api('/api/attachments' + (cloud.value ? '' : '?semantic=false'), form)
-      attachments.value = attachments.value.map((item) =>
-        item.key === temp.key ? { ...meta, key: temp.key, uploading: false } : item,
-      )
+      form.append('file', file, temp.name)
+      const meta = await api(attachmentRequestPath(cloud.value), form)
+      attachments.value = replaceAttachment(attachments.value, temp.key, {
+        ...meta,
+        key: temp.key,
+        uploading: false,
+      })
     } catch (e) {
-      attachments.value = attachments.value.filter((item) => item.key !== temp.key)
-      attachError.value = `${label}：${e.message}`
+      attachments.value = dropAttachment(attachments.value, temp.key)
+      attachError.value = `${file.name || '附件'}：${e.message}`
     }
   }
-}
-async function choose(event) {
-  const files = [...(event.target.files || [])]
-  event.target.value = ''
-  await addFiles(files)
 }
 function drop(event) {
   const files = [...(event.dataTransfer?.files || [])]
@@ -347,7 +175,7 @@ function paste(event) {
 async function removeAttachment(item) {
   if (pending.value || item.uploading) return
   attachError.value = ''
-  attachments.value = attachments.value.filter((current) => current.key !== item.key)
+  attachments.value = dropAttachment(attachments.value, item.key)
   if (!item.id) return
   try {
     await api('/api/attachments/' + item.id, undefined, 'DELETE')
@@ -355,17 +183,15 @@ async function removeAttachment(item) {
     // Expired uploads are removed by the server's 24-hour cleanup.
   }
 }
+function stopGeneration() {
+  controller?.abort()
+}
 async function submit(text, isSample = false, automatic = false) {
   if (pending.value) return
   if (uploading.value) return notice('附件仍在上传，请稍候')
   if (!text.trim()) return notice('请先输入问题')
-  const used = attachments.value.map((item) => ({
-    id: item.id,
-    name: item.name,
-    kind: item.kind,
-    url: item.url,
-    size: item.size,
-  }))
+  const used = attachmentPayload(attachments.value)
+  const current = ++ticket
   error.value = ''
   result.value = null
   pending.value = true
@@ -378,9 +204,10 @@ async function submit(text, isSample = false, automatic = false) {
   streamed.value = { material: '', answer: '' }
   stage.value = '正在检索已发布资料'
   controller = streaming ? new AbortController() : null
+  canStop.value = streaming
   const questionKey = beginQuestion()
   try {
-    result.value = await api(
+    const data = await api(
       '/api/qa' +
         (use === 'compare3'
           ? '/compare?expanded=true'
@@ -409,9 +236,13 @@ async function submit(text, isSample = false, automatic = false) {
             : settings.value.generator,
       },
       undefined,
-      streaming ? { signal: controller.signal, receive } : null,
+      streaming
+        ? { signal: controller.signal, receive: (event) => receive(event, current) }
+        : null,
       questionKey,
     )
+    if (!alive || current !== ticket) return
+    result.value = data
     const conversation = result.value.conversation
     if (conversation?.needs_choice) {
       previous.value = { ...previous.value, topics: conversation.topics }
@@ -424,11 +255,15 @@ async function submit(text, isSample = false, automatic = false) {
     attachments.value = []
     attachError.value = ''
   } catch (e) {
+    if (!alive || current !== ticket) return
     error.value = e.name === 'AbortError' ? '已停止生成，输入内容已保留。' : e.message
   } finally {
     settleQuestion()
-    controller = null
-    pending.value = false
+    if (alive && current === ticket) {
+      controller = null
+      canStop.value = false
+      pending.value = false
+    }
   }
 }
 function select(i) {
@@ -494,158 +329,36 @@ onMounted(() => {
               ctx ? '输入关于' + name(ctx) + '的问题…' : '输入你的问题，例如「心电图上的 P 波代表什么？」'
             "
           ></textarea>
-          <div class="attachments" v-if="attachments.length" aria-label="已选附件">
-            <div class="attachment" v-for="item in attachments" :key="item.key">
-              <img v-if="item.kind === 'image' && item.url" :src="item.url" :alt="item.name" loading="lazy" />
-              <span v-else class="attachment-icon">
-                <LoaderCircle v-if="item.uploading" :size="18" class="spin" />
-                <ImageIcon v-else-if="item.kind === 'image'" :size="19" />
-                <FileText v-else :size="19" />
-              </span>
-              <span class="attachment-copy">
-                <b :title="item.name">{{ item.name }}</b>
-                <small :title="item.warning || ''">{{
-                  item.uploading ? '上传中…' : item.warning || sizeLabel(item.size)
-                }}</small>
-              </span>
-              <button
-                type="button"
-                class="plain attachment-remove"
-                :aria-label="'移除 ' + item.name"
-                :disabled="pending || item.uploading"
-                @click="removeAttachment(item)"
-              >
-                <X :size="15" />
-              </button>
-            </div>
-          </div>
-          <p class="attachment-error" v-if="attachError" role="alert">{{ attachError }}</p>
+          <AskAttachments
+            :attachments="attachments"
+            :pending="pending"
+            :error="attachError"
+            @remove="removeAttachment"
+          />
           <div class="toolbar">
-            <button
-              type="button"
-              class="tool-select attach-btn"
-              :disabled="pending || uploading || attachments.length >= MAX_FILES"
-              title="上传图片或文件，单个不超过 50 MB"
-              aria-label="上传图片或文件，单个不超过 50 MB"
-              @click="openPicker"
-            >
-              <Paperclip :size="17" /><span
-                >附件{{ attachments.length ? ` ${attachments.length}/${MAX_FILES}` : '' }}</span
-              >
-            </button>
-            <input
-              ref="attachmentInput"
-              id="attachment-input"
-              type="file"
-              multiple
-              hidden
+            <AskAttachmentPicker
+              :attachments="attachments"
+              :pending="pending"
+              :uploading="uploading"
+              :max-files="MAX_FILES"
               :accept="ACCEPT"
-              @change="choose"
+              @files="addFiles"
             />
-            <label class="tool-select"
-              ><BrainCircuit :size="17" /><span>{{ modes[mode] }}</span
-              ><ChevronDown :size="14" /><select
-                id="mode"
-                :disabled="pending"
-                v-model="mode"
-                aria-label="检索方式"
-              >
-                <option v-for="(v, k) in modes" :value="k" :key="k">{{ v }}</option>
-              </select></label
-            >
-            <label class="tool-select context"
-              ><Plus v-if="!ctx" :size="16" /><BookOpen v-else :size="16" /><span>{{
-                ctx ? name(ctx) : '关联术语'
-              }}</span
-              ><select
-                id="context"
-                :disabled="pending"
-                @change="changeContext"
-                aria-label="上下文术语"
-                v-model="ctx"
-              >
-                <option value="">无指定术语</option>
-                <option v-for="c in catalog" :value="c.id" :key="c.id">{{ c.name }}</option>
-              </select></label
-            >
-            <details id="options">
-              <summary title="问答设置" aria-label="问答设置"><SlidersHorizontal :size="17" /></summary>
-              <div class="settings">
-                <label
-                  >回答生成<select
-                    id="generator"
-                    :value="!cloud && settings.generator === 'lingshu' ? 'extract' : settings.generator"
-                    @change="settings.generator = $event.target.value"
-                  >
-                    <option value="lingshu" :disabled="!cloud">Lingshu-32B · 流式</option>
-                    <option value="extract">资料摘要</option>
-                    <option value="ollama">Ollama</option>
-                    <option value="lora">LoRA</option>
-                  </select></label
-                >
-                <label
-                  >SAG2 本地评分<select id="scorer" v-model="settings.scorer">
-                    <option value="rules">原规则</option>
-                    <option value="seeds">模型评分</option>
-                    <option value="rule_rerank">规则评分与重排</option>
-                    <option value="trained">模型评分与重排</option>
-                  </select></label
-                >
-                <label
-                  >候选上限<input
-                    id="budget"
-                    type="number"
-                    required
-                    min="1"
-                    max="48"
-                    v-model.number="settings.candidate_limit"
-                /></label>
-                <label
-                  >引用上限<input
-                    id="limit"
-                    type="number"
-                    required
-                    min="1"
-                    max="12"
-                    v-model.number="settings.limit"
-                /></label>
-                <label
-                  >复核方式<select id="reviewer" v-model="settings.reviewer">
-                    <option value="none">规则校验</option>
-                    <option value="dsh">规则 + DSH（实验）</option>
-                  </select></label
-                >
-                <label v-if="health.models?.reranker?.enabled && cloud">
-                  Qwen 重排
-                  <select id="rerank" v-model="settings.rerank">
-                    <option value="jev" :disabled="!health.models?.reranker?.adaptive">JEV 按需决定</option>
-                    <option :value="true">全量重排</option>
-                    <option :value="false">关闭重排</option>
-                  </select>
-                </label>
-                <div>
-                  <label
-                    ><input
-                      type="checkbox"
-                      id="relation"
-                      v-model="settings.relation_lookup"
-                    />补查中间关系</label
-                  ><label
-                    ><input
-                      type="checkbox"
-                      id="endpoint"
-                      v-model="settings.endpoint_lookup"
-                    />补查终点定义</label
-                  >
-                </div>
-                <small
-                  >按需模式会把当前子问和候选排名信息发给 JEV。启用 Qwen 时还会发送候选段落文本。SAG2 在本地扩展关系。</small
-                >
-              </div>
-            </details>
-            <button id="go" class="primary" :disabled="pending || uploading">
-              {{ pending ? '检索中' : '提问' }} <ArrowUp :size="18" />
-            </button>
+            <AskSubmitControls
+              :modes="modes"
+              :mode="mode"
+              :ctx="ctx"
+              :ctx-label="ctx ? name(ctx) : '关联术语'"
+              :catalog="catalog"
+              :pending="pending"
+              :uploading="uploading"
+              :settings="settings"
+              :cloud="cloud"
+              :health="health"
+              @update:mode="mode = $event"
+              @context="changeContext"
+              @update:settings="settings = $event"
+            />
           </div>
         </form>
         <p v-if="cloud" class="provider-hint">
@@ -685,222 +398,25 @@ onMounted(() => {
     </section>
     <div class="ask-grid">
       <section class="stack" id="answer" aria-live="polite">
-        <div class="asked" v-if="submitted">
-          <div class="question-title">
-            <span class="topic" v-if="sample">示例</span>
-            <h2>{{ submitted }}</h2>
-            <a
-              class="tag"
-              v-if="result?.conversation?.parent_id && !hasChoice"
-              :href="'#history/' + result.conversation.parent_id"
-              >承接上一问 ·
-              {{
-                result.conversation.context_entity ? name(result.conversation.context_entity) : '多项追问'
-              }}</a
-            >
-          </div>
-          <div class="asked-attachments" v-if="submittedAttachments.length">
-            <a
-              v-for="item in submittedAttachments"
-              :key="item.id"
-              :href="item.url"
-              target="_blank"
-              rel="noreferrer"
-              :title="item.name"
-            >
-              <ImageIcon v-if="item.kind === 'image'" :size="13" /><FileText v-else :size="13" />{{
-                item.name
-              }}
-            </a>
-          </div>
-        </div>
-        <div class="panel" v-if="pending" aria-live="polite">
-          <div class="spread">
-            <div class="row"><Activity :size="20" />{{ stage }}<span class="dots">…</span></div>
-            <button type="button" v-if="controller" @click="controller.abort()">停止生成</button>
-          </div>
-          <p v-if="streamed.material" class="answer">{{ streamed.material }}</p>
-          <p v-if="streamed.answer" class="answer">{{ streamed.answer }}</p>
-        </div>
-        <div class="panel" v-else-if="error">
-          <h3>查询未完成</h3>
-          <p>{{ error }}</p>
-          <p v-if="!previous" class="muted">
-            图谱、组合检索和同题对照需要 Neo4j。可以切换到智能检索或本地词项扩展。
-          </p>
-          <button @click="submit(submitted)">重新查询</button>
-        </div>
-        <div v-if="hasChoice" class="panel">
-          <h3>需要补充</h3>
-          <p>请从上方选择要追问的术语。问题内容已保留，选择后可以修改再提交。</p>
-        </div>
-        <div v-if="result && compared && !hasChoice" v-html="comparePanel(result)"></div>
-        <article class="panel answer-card" v-for="{ a, title, parts, keywords } in cards" :key="title">
-          <div class="spread">
-            <div class="row">
-              <span class="tile"><Sparkles :size="18" /></span>
-              <h2>{{ a.material_answer && !a.claims.length ? '附件问答' : title }}</h2>
-              <span v-if="!a.material_answer || a.claims.length" class="verdict" :class="a.status"
-                ><CheckCheck v-if="a.status === 'answered'" :size="15" />{{
-                  labels[a.status] || a.status
-                }}</span
-              >
-            </div>
-            <button
-              class="plain"
-              aria-label="复制回答"
-              title="复制回答"
-              @click="
-                copy(
-                  [a.material_answer, a.claims.length || !a.material_answer ? a.answer : '']
-                    .filter(Boolean)
-                    .join('\n'),
-                )
-              "
-            >
-              <Copy :size="17" />
-            </button>
-          </div>
-          <section v-if="a.lead && a.lead.text !== a.answer" class="observation">
-            <h3>Lingshu · 要点摘录</h3>
-            <p class="answer">{{ a.lead.text }}</p>
-            <button class="ref" v-for="id in a.lead.citations" :data-ref="id" :key="id">
-              依据 {{ a.citations.findIndex((c) => c.id === id) + 1 }}
-            </button>
-          </section>
-          <section v-if="a.material_answer" class="observation">
-            <h3>附件解读 · Lingshu-32B</h3>
-            <p class="answer">{{ a.material_answer }}</p>
-            <small>仅供核对上传材料，未列入医学证据和历史回答。</small>
-          </section>
-          <p class="muted" v-if="a.trace.lingshu?.material === 'fallback'">
-            附件解读未完成，可查看下方原始附件。
-          </p>
-          <p class="muted" v-if="a.trace.lingshu?.fallback || a.trace.lingshu?.answer === 'fallback'">
-            云端生成未完成或未通过出处核验，已使用本地资料摘要。
-          </p>
-          <div class="part" v-for="(p, i) in parts" :key="i">
-            <h3 v-if="parts.length > 1">{{ i + 1 }}. {{ p.question }}</h3>
-            <small v-if="p.trace.decision?.mode" class="route-summary">{{ providerLabel(p.trace) }}</small>
-            <p v-if="!a.material_answer || p.claims.length || parts.length > 1" class="answer">
-              {{ p.answer }}
-            </p>
-            <p v-else class="muted">知识库未检索到直接依据。</p>
-            <div class="row sources" v-if="p.claims.length">
-              <a
-                class="proof-link"
-                v-if="p.trace.paths?.length && p.trace.entities.length"
-                :href="link(p.trace)"
-                >查看证据路径 →</a
-              >
-              <button v-for="c in citations(p, a)" class="ref" :key="c.id" :data-ref="c.id">
-                <b>{{ c.n }}</b
-                >{{ sourceLabel(c) }} · 第 {{ c.id.split('.').pop() }} 段 <ArrowUpRight :size="14" />
-              </button>
-            </div>
-          </div>
-          <div
-            class="read-links row"
-            v-if="a.status === 'answered' && keywords.length && health.textbooks?.books"
-          >
-            <BookOpen :size="16" /> 教材延伸阅读
-            <a
-              v-if="a.trace.vectors?.status === 'ready' && keywords.length"
-              :href="'/ui/books.html?semantic=true&q=' + encodeURIComponent(name(keywords[0]))"
-              >语义查原文 ↗</a
-            >
-            <a v-for="k in keywords" :key="k" :href="'/ui/books.html?q=' + encodeURIComponent(name(k))"
-              >{{ name(k) }} ↗</a
-            >
-          </div>
-          <details class="line trace">
-            <summary>
-              <span class="trace-title">检索过程</span>
-              <span>{{ a.trace.selected?.toUpperCase() || '分流' }}　·　{{ a.trace.elapsed_ms }} ms</span
-              ><ChevronDown :size="16" />
-            </summary>
-            <div v-for="(p, i) in parts" :key="i" class="trace-inner">
-              <b
-                >{{ i + 1 }}　{{ p.trace.selected?.toUpperCase() || '未检索' }}　{{ p.trace.generator }}　{{
-                  p.trace.entities.map(name).join('、')
-                }}</b
-              >
-              <div v-html="routeNote(p.trace)"></div>
-              <p class="muted" v-if="p.trace.candidates">
-                召回 {{ p.trace.candidates.retrieved }} 段，候选 {{ p.trace.candidates.eligible }} 段。
-              </p>
-              <p class="muted">
-                {{ p.trace.fallback ? '图服务不可用，已回退。' : ''
-                }}{{
-                  p.trace.review
-                    ? '复核 ' + p.trace.review.decision + '，' + p.trace.review.elapsed_ms + ' ms。'
-                    : ''
-                }}{{ p.trace.attempts?.map((x) => x.mode + ' ' + x.status).join(' → ') }}
-              </p>
-              <div v-html="expansion(p.trace)"></div>
-              <div class="edge" v-for="(e, n) of p.trace.paths" :key="n">
-                <a :href="'#wiki/' + e.from">{{ name(e.from) }}</a> → {{ e.predicate }} →
-                <a :href="'#wiki/' + e.to">{{ name(e.to) }}</a
-                ><button class="ref" :data-ref="e.support">关系依据 ↗</button>
-              </div>
-            </div>
-          </details>
-        </article>
-        <section class="panel attachment-panel" v-if="result && references.length" aria-label="附件参考">
-          <div class="spread">
-            <h3><Paperclip :size="19" />附件参考</h3>
-            <small class="muted">{{ references.length }} 条</small>
-          </div>
-          <p class="muted">
-            以下是从上传附件中检索到的参考内容，点击可核对原文件；附件仅作本次检索参考，不替代已发布资料。
-          </p>
-          <div class="attachment-gallery" v-if="imageReferences.length">
-            <a
-              v-for="item in imageReferences"
-              :key="item.id"
-              class="attachment-image"
-              :href="item.url"
-              :title="item.name"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <img :src="item.url" :alt="item.name" loading="lazy" />
-              <span>{{ item.name }}</span>
-            </a>
-          </div>
-          <div class="attachment-texts" v-if="textReferences.length">
-            <article class="attachment-text" v-for="item in textReferences" :key="item.id">
-              <div class="spread">
-                <a :href="item.url" :title="item.name" target="_blank" rel="noreferrer">
-                  <FileText :size="15" />{{ item.name }}
-                </a>
-                <small class="muted">{{ item.match === 'preview' ? '正文预览' : item.section }}</small>
-              </div>
-              <p>{{ item.text }}</p>
-            </article>
-          </div>
-          <div class="attachment-files" v-if="fileReferences.length">
-            <a
-              v-for="item in fileReferences"
-              :key="item.id"
-              class="attachment-file"
-              :href="item.url"
-              :title="item.name"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <FileText :size="15" />{{ item.name }}
-            </a>
-          </div>
-        </section>
-        <section
-          class="panel attachment-panel"
-          v-else-if="result && submittedAttachments.length"
-          aria-label="附件参考"
-        >
-          <h3><Paperclip :size="19" />附件参考</h3>
-          <p class="muted">本次没有检索到可展示的附件内容，请确认文件是否包含可读文字或图片。</p>
-        </section>
+        <AnswerPanel
+          :result="result"
+          :compared="compared"
+          :pending="pending"
+          :can-stop="canStop"
+          :stage="stage"
+          :streamed="streamed"
+          :error="error"
+          :submitted="submitted"
+          :sample="sample"
+          :submitted-attachments="submittedAttachments"
+          :has-choice="hasChoice"
+          :previous="previous"
+          :cards="cards"
+          :references="references"
+          @retry="submit(submitted)"
+          @stop="stopGeneration"
+          @copy="copy"
+        />
         <section class="panel quick">
           <h3>术语速查</h3>
           <div class="row">
@@ -964,256 +480,5 @@ onMounted(() => {
   font-size: 12px;
   line-height: 1.65;
   margin: 8px 0 0;
-}
-.observation {
-  border-left: 3px solid var(--primary);
-  background: var(--shade);
-  padding: 14px;
-  margin: 16px 0;
-  border-radius: 10px;
-}
-.route-summary {
-  display: block;
-  color: var(--highlight);
-  margin: 10px 0 0;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.asked {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  min-width: 0;
-}
-.asked-attachments {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.asked-attachments a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  padding: 3px 8px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--paper);
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.5;
-  text-overflow: ellipsis;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.asked-attachments a:hover {
-  border-color: var(--primary);
-  background: var(--soft);
-  color: var(--primary);
-}
-.attachments {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-}
-.attachment {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  max-width: min(100%, 270px);
-  padding: 6px 7px 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--shade);
-}
-.attachment > img {
-  flex: 0 0 42px;
-  width: 42px;
-  height: 42px;
-  border-radius: 8px;
-  background: var(--soft);
-  object-fit: cover;
-}
-.attachment-icon {
-  display: grid;
-  flex: 0 0 42px;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 8px;
-  background: var(--soft);
-  color: var(--primary);
-}
-.attachment-copy {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.35;
-}
-.attachment-copy b {
-  max-width: 168px;
-  overflow: hidden;
-  font-size: 12px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.attachment-copy small {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.attachment-remove {
-  padding: 5px;
-  color: var(--muted);
-}
-.attachment-error {
-  margin: 7px 0 0;
-  color: #c0392b;
-  font-size: 12px;
-}
-.attach-btn:disabled {
-  opacity: 0.55;
-}
-.spin {
-  animation: attachment-spin 0.9s linear infinite;
-}
-@keyframes attachment-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.attachment-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.attachment-panel h3 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.attachment-panel > p {
-  margin: 0;
-}
-.attachment-gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  gap: 10px;
-}
-.attachment-image {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--shade);
-  text-decoration: none;
-}
-.attachment-image:hover {
-  border-color: var(--primary);
-}
-.attachment-image img {
-  width: 100%;
-  height: 104px;
-  background: var(--soft);
-  object-fit: cover;
-}
-.attachment-image span {
-  padding: 0 8px 7px;
-  overflow: hidden;
-  color: var(--body);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.attachment-texts {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.attachment-text {
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-.attachment-text:first-child {
-  padding-top: 0;
-  border-top: 0;
-}
-.attachment-text .spread {
-  align-items: baseline;
-  gap: 8px;
-}
-.attachment-text a {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--body);
-  font-size: 12px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.attachment-text small {
-  flex: 0 0 auto;
-  white-space: nowrap;
-  font-size: 11px;
-}
-.attachment-text p {
-  max-height: 8.8em;
-  margin: 7px 0 0;
-  padding-right: 4px;
-  overflow: auto;
-  color: var(--body);
-  font-size: 13px;
-  line-height: 1.75;
-  white-space: pre-wrap;
-}
-.attachment-files {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.attachment-file {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 100%;
-  padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--shade);
-  color: var(--body);
-  font-size: 12px;
-  text-decoration: none;
-}
-.attachment-file:hover {
-  border-color: var(--primary);
-  color: var(--primary);
-}
-@media (max-width: 640px) {
-  .attachment {
-    max-width: 100%;
-  }
-  .attachment-gallery {
-    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-  }
-}
-@media (max-width: 407px) {
-  .attach-btn span {
-    display: none;
-  }
-}
-:global(:root[data-theme='night']) .attachment-error {
-  color: #ff9b93;
 }
 </style>

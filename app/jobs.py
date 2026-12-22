@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from pydantic import Field, model_validator
 
 from . import embeddings, source_contract, store, usage_governance, vector_index
-from .graph import GraphUnavailable
+from .graph import GraphUnavailable, can_verify_revisions
 from .models import Draft, Model
 
 
@@ -31,6 +31,12 @@ def synchronize(graph):
     with store.database() as db:
         articles = store.published(db)
     graph.sync(articles)
+    if can_verify_revisions(graph):
+        target_ids = list(articles)
+        synced = set(graph.synced_revisions(target_ids))
+        missing = sorted(set(target_ids) - synced)
+        if missing:
+            raise GraphUnavailable("图谱同步后缺少目标资料版本：" + ",".join(missing))
     return {"synchronized_revisions": len(articles)}
 
 
@@ -73,7 +79,11 @@ class Jobs:
             jid = uuid4().hex
             row = {"id": jid, "kind": spec.kind, "state": "queued", "created": now()}
             self.records[jid] = row
-            self.pool.submit(self._run, jid, spec, actor)
+            try:
+                self.pool.submit(self._run, jid, spec, actor)
+            except BaseException:
+                self.records.pop(jid, None)
+                raise
             return row.copy()
 
     def list(self):

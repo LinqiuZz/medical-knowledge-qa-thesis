@@ -13,6 +13,7 @@ import httpx
 from fastapi import HTTPException
 
 from . import model_budget, usage_governance
+from .request_context import budget
 
 
 @dataclass(frozen=True)
@@ -102,7 +103,6 @@ class RequestBudget:
     kind: str | None = None
 
 
-budget = ContextVar("heartqa_request_budget", default=None)
 
 
 def mark_authenticated(name: str | None = None, role: str | None = None):

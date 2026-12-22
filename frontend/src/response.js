@@ -1,7 +1,7 @@
 // 响应体读取后的分类。传输层中断由 service.js 在读取阶段单独识别：
 // 2xx 响应体读到一半断开仍属于可重连的传输失败；2xx 但载荷不是合法 JSON
 // 则明确报错且绝不自动重连；非 2xx 始终按 HTTP 错误展示 detail。
-export const INVALID_JSON_MESSAGE = '服务返回的数据格式异常，请稍后重试。'
+export const INVALID_JSON_MESSAGE = '服务返回的数据格式异常，请稍后重试。响应数据无法识别。'
 export const INTERRUPTED_MESSAGE = '响应传输中断，请检查网络后重试。'
 export const ACCEPTED_MESSAGE = '该请求已受理，请勿重复提交。'
 export const HTTP_FALLBACK_MESSAGE = '请求失败，请检查服务及输入格式'
@@ -24,10 +24,12 @@ export function classifyBody(status, text) {
   return { kind: 'http-error', data }
 }
 
-export function invalidJsonError(status) {
+export function invalidJsonError(status, cause) {
   const error = new Error(INVALID_JSON_MESSAGE)
   error.status = status
+  error.code = 'invalid_response'
   error.reconnect = false
+  if (cause !== undefined) error.cause = cause
   return error
 }
 

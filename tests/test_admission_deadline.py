@@ -1,4 +1,4 @@
-﻿"""Deadline can expire while cross-request governance waits for a lease."""
+"""Deadline can expire while cross-request governance waits for a lease."""
 import httpx
 import pytest
 

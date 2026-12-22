@@ -1,0 +1,35 @@
+✔ SSE parser accepts LF, CRLF and CR with arbitrary chunk boundaries (4.4436ms)
+✔ SSE parser handles comments, optional space and multi-line data (0.1918ms)
+✔ SSE parser does not dispatch a trailing event without a blank line (0.0913ms)
+✔ SSE parser ignores a leading BOM and does not leak retry or event fields across frames (0.1974ms)
+✔ an SSE error event without a status falls back to a retryable 500 (20.5016ms)
+✔ api keeps POST JSON behavior when a compare call passes a null options argument (1.1346ms)
+✔ api consumes a fragmented SSE stream and returns only the terminal result (3.2701ms)
+✔ an SSE stream that ends without a terminal event is not a success (0.9054ms)
+✔ a done event without a result is not a success and error events carry retry data (0.9557ms)
+✔ 429 HTTP responses keep the wait hint and validation errors keep their fields (0.8879ms)
+✔ a late 401 cannot clear a newer session or redirect the page (0.5793ms)
+✔ SSE 401 keeps a newer session and clears the session that sent it (0.7745ms)
+✔ download 401 keeps a newer session and clears the session that sent it (0.4542ms)
+✔ a 401 response whose body read breaks still applies the stale-session guard (0.7114ms)
+✔ API and download translate fetch rejection into a retryable network error (0.1533ms)
+✔ an SSE connection that breaks after events becomes a retryable network error (0.648ms)
+✔ a JSON body read failure is a retryable network error instead of an empty object (0.2175ms)
+✔ a download body read failure becomes a retryable network error (0.2043ms)
+✔ a malformed success response is not swallowed as an empty object or a network error (0.312ms)
+✔ a non-JSON HTTP error keeps its status instead of becoming a network error (0.3747ms)
+✔ aborting a request or a body reader rejects with AbortError (6.408ms)
+✔ aborting while a JSON response body is being read rejects with AbortError (6.6773ms)
+✔ retry waits respect Retry-After and only transient failures retry (0.7058ms)
+✔ a request scope cancels older tickets, timers, listeners and disposal (14.6501ms)
+✔ a request scope channel can cancel in-flight work and start a fresh ticket (0.2595ms)
+✔ refresh only loads /health, aborts the previous load and ignores a stale response (0.7336ms)
+✔ withRetries stops while sleeping when cancelled (14.9287ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 203.1149

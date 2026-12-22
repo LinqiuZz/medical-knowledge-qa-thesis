@@ -1,0 +1,10 @@
+鉁?鍘嗗彶瀵艰埅锛?79 鏁欐潗銆佽瘎娴嬩笌鐧剧閲嶈瘯鍦?/api/wiki 503 涓嬩繚鎸?URL 涓庡唴瀹逛竴鑷达紙妗岄潰 1440脳900锛?(13294.8658ms)
+鉁?鍘嗗彶瀵艰埅锛?79 鏁欐潗涓庤瘎娴?reload/back/forward 鍙婄櫨绉戞仮澶嶅湪绐勫睆 390脳844 姝ｅ父 (2717.564ms)
+鈩?tests 2
+鈩?suites 0
+鈩?pass 2
+鈩?fail 0
+鈩?cancelled 0
+鈩?skipped 0
+鈩?todo 0
+鈩?duration_ms 16524.9102

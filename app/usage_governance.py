@@ -38,6 +38,8 @@ from typing import Any
 import httpx
 from fastapi import HTTPException
 
+from . import request_context
+
 CATEGORIES = ("background_index", "dsh", "local_generation", "cloud", "shadow")
 CATEGORY_LABELS = {
     "background_index": "后台索引",
@@ -1179,11 +1181,7 @@ def identity_from_budget(budget: Any) -> tuple[str | None, str] | None:
 
 
 def _take_legacy_guest_window():
-    try:
-        from . import gateway
-    except Exception:  # pragma: no cover - import cycle fallback
-        return 0, None
-    scope = gateway.budget.get()
+    scope = request_context.budget.get()
     if scope is None or getattr(scope, "authenticated", False):
         return 0, None
     guests = getattr(scope, "guests", None)
@@ -1193,11 +1191,7 @@ def _take_legacy_guest_window():
 
 
 def _request_id() -> str | None:
-    try:
-        from . import gateway
-    except Exception:  # pragma: no cover
-        return None
-    scope = gateway.budget.get()
+    scope = request_context.budget.get()
     if scope is None:
         return None
     return getattr(scope, "request_id", None)
@@ -1228,15 +1222,9 @@ def _resolve_identity(override: tuple[str, str] | None = None) -> tuple[str, str
         if kind not in IDENTITY_CLASSES:
             raise ValueError(f"unknown identity kind: {kind}")
         return kind, token
-    try:
-        from . import gateway
-    except Exception:  # pragma: no cover
-        return "system", "unattached"
-    identity = identity_from_budget(gateway.budget.get())
+    identity = identity_from_budget(request_context.budget.get())
     if identity is None:
-        from .retrieval import experiment
-
-        if experiment.get() is not None:
+        if request_context.experiment.get() is not None:
             return "experiment", "retrieval"
         return "system", "unattached"
     return identity

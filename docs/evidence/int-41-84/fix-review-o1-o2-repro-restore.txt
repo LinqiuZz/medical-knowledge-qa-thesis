@@ -1,0 +1,17 @@
+concurrent old-first: {"afterOld":null,"afterNew":{"username":"second"}}
+stale 401: {"account":{"username":"userB"},"draft":"草稿","resume":{"id":7},"redirects":[]}
+stale network error: {"threw":null,"account":{"username":"userC"}}
+current 401 (guest): {"account":null,"draft":"","redirects":[]}
+current network error: {"status":0,"network":true}
+401 while marker non-guest: {"account":{"username":"loggedIn"},"redirects":[],"threw":null}
+broadcast reloads while pending: 2
+{
+  "markerAfter": "userB",
+  "account": {
+    "username": "userB"
+  },
+  "repeatQuestion": "追问草稿",
+  "resumeTurn": {
+    "id": 7
+  }
+}
