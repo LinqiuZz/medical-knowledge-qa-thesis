@@ -155,6 +155,23 @@ function networkError(cause, reconnect = true) {
   return error
 }
 
+// 已收到 SSE 帧后，回调或解析异常不再是可重放的运输错误；
+// 即使异常名是 TypeError 或自带 reconnect=true，也保留原错误并禁止同键重试。
+function nonReconnectable(error) {
+  if (!error || typeof error !== 'object' || isAbortError(error)) return error
+  if (error.reconnect === false) return error
+  try {
+    error.reconnect = false
+    return error
+  } catch {
+    const wrapped = Error(error.message || String(error))
+    wrapped.name = error.name || 'Error'
+    wrapped.cause = error
+    wrapped.reconnect = false
+    return wrapped
+  }
+}
+
 async function readBody(response, read) {
   try {
     return await read(response)
@@ -202,11 +219,14 @@ async function request(path, opt, sent, opts, restoreRequest) {
     const stop = Symbol('stream-result')
     let result
     let terminal = false
+    // 是否已经收到任一 SSE 帧（含 [DONE]、非对象 JSON 与只有结束事件的流）。
+    // 与结果是否有效分开记录：帧一旦到达，同一幂等键就不得自动重放。
     let received = false
     try {
       await readSse(
         r.body,
         (message) => {
+          received = true
           if (message.data.trim() === '[DONE]') {
             terminal = true
             throw stop
@@ -218,7 +238,6 @@ async function request(path, opt, sent, opts, restoreRequest) {
             throw Error('服务返回了无法识别的流式消息。')
           }
           if (!event || typeof event !== 'object') return
-          received = true
           if (event.type === 'result') {
             result = event.data
             terminal = true
@@ -231,7 +250,11 @@ async function request(path, opt, sent, opts, restoreRequest) {
             terminal = true
             throw stop
           }
-          opts.receive(event)
+          try {
+            opts.receive(event)
+          } catch (error) {
+            throw nonReconnectable(error)
+          }
         },
         { signal: opts.signal },
       )
@@ -241,6 +264,7 @@ async function request(path, opt, sent, opts, restoreRequest) {
           // 尚未收到任何 SSE 事件时可以安全重连；已经吐过内容则不重放。
           throw networkError(error.cause ?? error, !received)
         }
+        if (received) throw nonReconnectable(error)
         throw error
       }
     }
