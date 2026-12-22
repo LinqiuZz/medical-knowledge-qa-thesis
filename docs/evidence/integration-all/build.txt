@@ -1,0 +1,13 @@
+
+> build
+> vite build
+
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 2277 modules transformed.
+rendering chunks...
+computing gzip size...
+../app/web/style.css   65.63 kB │ gzip:  14.81 kB
+../app/web/app.js     322.03 kB │ gzip: 101.78 kB
+
+✓ built in 918ms

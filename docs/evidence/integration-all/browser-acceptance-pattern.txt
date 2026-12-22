@@ -1,0 +1,13 @@
+✔ 上传文本和图片后显示附件参考，提交后清空待发送附件 (6502.2704ms)
+✔ narrow screen supports alias search, linked concepts and correct versioned citations (7022.3364ms)
+✔ reduced motion skips the video, invalid credentials stay on the login page (843.2236ms)
+✔ a missing film does not block sign-in or public access (521.556ms)
+✔ followup uses owned citations, disambiguates and resumes a branch (2877.7933ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13190.2016
