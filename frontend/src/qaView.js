@@ -1,52 +1,75 @@
+const isObject = (value) => !!value && typeof value === 'object'
+const isCitationId = (value) => typeof value === 'string'
+
 // 异常响应形状（如缺少 trace）不应让问答区整体消失：展示前补齐卡片渲染需要的数组与对象。
 export function safeTrace(trace) {
-  const safe = trace && typeof trace === 'object' ? trace : {}
+  const safe = isObject(trace) ? trace : {}
   return {
     ...safe,
     entities: Array.isArray(safe.entities) ? safe.entities : [],
-    paths: Array.isArray(safe.paths) ? safe.paths : [],
-    attempts: Array.isArray(safe.attempts) ? safe.attempts : [],
+    paths: Array.isArray(safe.paths) ? safe.paths.filter(isObject) : [],
+    attempts: Array.isArray(safe.attempts) ? safe.attempts.filter(isObject) : [],
   }
 }
 
 export function safeClaims(claims) {
   return (Array.isArray(claims) ? claims : [])
-    .filter((claim) => claim && typeof claim === 'object')
+    .filter((claim) => isObject(claim))
     .map((claim) => ({
       ...claim,
-      citations: Array.isArray(claim.citations) ? claim.citations : [],
+      citations: Array.isArray(claim.citations) ? claim.citations.filter(isCitationId) : [],
     }))
 }
 
 export function safeCitations(citations) {
-  return Array.isArray(citations) ? citations.filter((item) => item && typeof item === 'object') : []
+  return Array.isArray(citations) ? citations.filter(isObject) : []
+}
+
+function claimIsSafe(claim) {
+  return (
+    isObject(claim) && Array.isArray(claim.citations) && claim.citations.every(isCitationId)
+  )
+}
+
+function traceIsSafe(trace) {
+  return (
+    isObject(trace) &&
+    Array.isArray(trace.entities) &&
+    Array.isArray(trace.paths) &&
+    trace.paths.every(isObject) &&
+    (trace.attempts === undefined ||
+      (Array.isArray(trace.attempts) && trace.attempts.every(isObject)))
+  )
 }
 
 function partIsSafe(part) {
   return (
-    part &&
-    typeof part === 'object' &&
+    isObject(part) &&
     Array.isArray(part.claims) &&
-    part.trace &&
-    typeof part.trace === 'object' &&
-    Array.isArray(part.trace.entities) &&
-    Array.isArray(part.trace.paths)
+    part.claims.every(claimIsSafe) &&
+    (part.citations === undefined ||
+      (Array.isArray(part.citations) && part.citations.every(isObject))) &&
+    traceIsSafe(part.trace)
   )
 }
 
 export function safeAnswer(answer) {
-  const safe = answer && typeof answer === 'object' ? answer : {}
+  const safe = isObject(answer) ? answer : {}
   const raw = Array.isArray(safe.subanswers) && safe.subanswers.length ? safe.subanswers : [safe]
   const parts = raw.every(partIsSafe)
     ? raw
     : raw
-        .filter((part) => part && typeof part === 'object')
-        .map((part) => ({
-          ...part,
-          claims: safeClaims(part.claims),
-          citations: safeCitations(part.citations),
-          trace: safeTrace(part.trace),
-        }))
+        .filter(isObject)
+        .map((part) =>
+          partIsSafe(part)
+            ? part
+            : {
+                ...part,
+                claims: safeClaims(part.claims),
+                citations: safeCitations(part.citations),
+                trace: safeTrace(part.trace),
+              },
+        )
   return {
     ...safe,
     claims: safeClaims(safe.claims),

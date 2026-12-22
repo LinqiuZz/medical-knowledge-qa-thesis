@@ -495,3 +495,88 @@ test('a 200 answer with a missing trace or a bare object does not remove the ask
     await page.close()
   }
 })
+
+test('a 200 answer with malformed subanswer attempts, null claim and illegal citations still renders', async () => {
+  const { page, seen, errors, consoleErrors } = await openAsk()
+  try {
+    await useExtractive(page)
+    const question = '畸形子答案字段不得中断详情渲染'
+    const malformed = {
+      status: 'answered',
+      answer: '汇总回答',
+      claims: [{ text: '汇总声明', citations: ['src.1'] }],
+      citations: [
+        {
+          id: 'src.1',
+          source: 'zh_PW',
+          title: 'P 波',
+          publisher: '测试',
+          revision: 'r1',
+          text: 'P 波反映心房除极。',
+        },
+      ],
+      trace: {
+        selected: 'rag',
+        generator: 'extract',
+        entities: [],
+        paths: [],
+        attempts: [{ mode: 'rag', status: 'answered' }],
+        elapsed_ms: 8,
+      },
+      subanswers: [
+        {
+          question: '畸形子问？',
+          answer: '仍应展示的子答案',
+          status: 'answered',
+          claims: [null, { text: '有效声明', citations: 'bad' }],
+          citations: 'bad',
+          trace: {
+            selected: 'rag',
+            generator: 'extract',
+            entities: [],
+            paths: [],
+            attempts: 'oops',
+            elapsed_ms: 5,
+          },
+        },
+      ],
+    }
+    await page.route('**/api/qa', async (route) => {
+      const request = route.request()
+      if (request.method() !== 'POST' || questionOf(request) !== question) return route.continue()
+      return route.fulfill({
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(malformed),
+      })
+    })
+    await page.fill('#question', question)
+    await page.click('#go')
+    await page
+      .locator('.answer-card .part .answer')
+      .filter({ hasText: '仍应展示的子答案' })
+      .waitFor({ timeout: 12000 })
+    await ready(page)
+    assert.equal(await page.locator('.answer-card').count(), 1)
+    assert.equal(await page.locator('.answer-card .trace-inner').count(), 1)
+    assert.equal(
+      (await page.locator('.answer-card .trace-inner').innerText()).includes('oops'),
+      false,
+    )
+    assert.deepEqual(errors, [])
+    assert.deepEqual(noRenderCrash(consoleErrors), [])
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.locator('.answer-card').waitFor()
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+    assert.equal(await page.locator('.answer-card .trace-inner').count(), 1)
+    assert.deepEqual(errors, [])
+    assert.deepEqual(noRenderCrash(consoleErrors), [])
+    const asked = seen.filter((item) => item.question === question)
+    assert.equal(asked.length, 1)
+    assert.match(asked[0].key || '', KEY_PATTERN)
+  } finally {
+    await page.unroute('**/api/qa')
+    await page.close()
+  }
+})
