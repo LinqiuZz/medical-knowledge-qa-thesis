@@ -5,7 +5,7 @@ from time import perf_counter
 
 import httpx
 
-from . import store, textbooks
+from . import store, subquestion_result, textbooks
 from .decision import boundary
 from .focus import requested_detail
 from .planning import Gap
@@ -125,27 +125,45 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
         "entities": [],
         "paths": [],
     }
+    contract = subquestion_result.blank()
+    shadow_inputs: dict = {}
 
     def done(status, text, claims=None, citations=None):
         trace["elapsed_ms"] = round((perf_counter() - start) * 1000, 2)
+        contract["status"] = status
+        contract["selected"] = trace.get("selected")
+        contract["gap"] = trace.get("gap")
+        contract["citation_ids"] = sorted(
+            {
+                str(pid)
+                for claim in claims or ()
+                for pid in claim.get("citations") or ()
+            }
+        )
+        contract["source_revisions"] = subquestion_result.revision_map(citations)
+        contract["candidate_ids"] = subquestion_result.candidate_ids(trace)
+        contract.update(subquestion_result.route_fields(trace))
         return {
             "status": status,
             "answer": text,
             "claims": claims or [],
             "citations": citations or [],
             "trace": trace,
+            "contract": contract,
+            "_shadow_inputs": shadow_inputs,
         }
 
     guard = boundary(q.question)
     if guard:
         return done(*guard)
-    result = retrieve(q, recall, trace)
+    result = retrieve(q, recall, trace, shadow=shadow_inputs, contract=contract)
     if isinstance(result, Gap):
         return done(result.status, result.reason)
     ids, intent = result.ids, result.intent
+    contract["entities"] = [str(item) for item in ids]
+    contract["intent"] = intent
     catalogue, evidence, paths = result.catalogue, result.evidence, result.paths
-    if result.endpoint:
-        trace["chain_endpoint"] = result.endpoint
+    contract["chain_endpoint"] = result.endpoint
     mode = trace["selected"]
     wanted = set(ids)
     question = norm(q.question)
@@ -262,11 +280,13 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
     ):
         trace.pop("expansion", None)
         return done("insufficient", "生成期间来源已更新，请重新查询。")
-    trace["paths"] = list(
+    support_rows = list(
         {
             (p["from"], p["predicate"], p["to"], p["support"]): p for p in support_paths
         }.values()
     )
+    trace["paths"] = support_rows
+    contract["support_paths"] = [dict(edge) for edge in support_rows]
     if mode in {"sag", "fusion", "hybrid"}:
         trace["evidence_links"] = [
             {"entity": i, "passage": c["id"]}
@@ -303,223 +323,17 @@ def _gap(status, message):
             "paths": [],
             "retrieval_ms": None,
         },
+        "contract": subquestion_result.blank(status),
     }
 
 
 def call_totals(items):
     return {
-        key: sum(item["trace"].get("retrieval_api_calls", {}).get(key, 0) for item in items if item)
+        key: sum(
+            (((item.get("trace") or {}).get("retrieval_api_calls") or {}).get(key, 0))
+            for item in items if item
+        )
         for key in ("jev_route", "jev_rerank", "qwen")
-    }
-
-
-SUBQUESTION_REVIEW_ENV = "HEARTQA_SUBQUESTION_REVIEW"
-
-
-def subquestion_review_shadow_enabled():
-    """Only the exact ``shadow`` value opts into the #11 trace-only view."""
-
-    return os.getenv(SUBQUESTION_REVIEW_ENV) == "shadow"
-
-
-def _subquestion_shadow_record(part, index, question, evidence, cards):
-    """Project one assembled subanswer into the issue #11 plain record."""
-    trace = part.get("trace") or {}
-    filter_rows = (trace.get("filter") or {}).get("candidates") or ()
-    candidate_order = []
-    seen = set()
-
-    def remember(candidate_id):
-        if candidate_id is None:
-            return
-        candidate_id = str(candidate_id)
-        if candidate_id not in seen:
-            seen.add(candidate_id)
-            candidate_order.append(candidate_id)
-
-    for row in filter_rows:
-        if isinstance(row, dict):
-            remember(row.get("id"))
-    for candidate_id in trace.get("selected_ids") or ():
-        remember(candidate_id)
-    for edge in trace.get("paths") or ():
-        if isinstance(edge, dict):
-            remember(edge.get("support"))
-
-    claims = []
-    direct = set()
-    for claim in part.get("claims") or ():
-        if not isinstance(claim, dict):
-            continue
-        cited = [str(candidate_id) for candidate_id in (claim.get("citations") or ())]
-        direct.update(cited)
-        item = {"text": claim.get("text") or "", "citations": cited}
-        if "subquestion_id" in claim:
-            item["subquestion_id"] = claim["subquestion_id"]
-        claims.append(item)
-
-    paths = []
-    support = set()
-    for edge in trace.get("paths") or ():
-        if not isinstance(edge, dict):
-            continue
-        if edge.get("from") is None or edge.get("to") is None:
-            continue
-        row = {"from": str(edge["from"]), "to": str(edge["to"])}
-        if edge.get("support") is not None:
-            row["support"] = str(edge["support"])
-            support.add(row["support"])
-        paths.append(row)
-
-    # #8 currently only publishes reviewable ids in its own shadow trace.
-    # Read them when present; never run qualification from here.
-    reviewable = set()
-    qualification = trace.get("qualification_shadow")
-    if isinstance(qualification, dict) and qualification.get("status") == "ok":
-        reviewable = {
-            str(candidate_id) for candidate_id in qualification.get("reviewable_ids") or ()
-        }
-        for verdict in qualification.get("verdicts") or ():
-            if isinstance(verdict, dict) and verdict.get("reviewable"):
-                reviewable.add(str(verdict.get("candidate_id")))
-
-    candidates = []
-    for candidate_id in candidate_order:
-        info = evidence.get(candidate_id) if isinstance(evidence, dict) else None
-        card = cards.get(candidate_id) if isinstance(cards, dict) else None
-        info = info if isinstance(info, dict) else {}
-        card = card if isinstance(card, dict) else {}
-        source_row = next(
-            (
-                row
-                for row in filter_rows
-                if isinstance(row, dict) and str(row.get("id")) == candidate_id
-            ),
-            {},
-        )
-        entities = info.get("entities") or source_row.get("entities") or ()
-        candidates.append(
-            {
-                "id": candidate_id,
-                "revision": info.get("revision") or card.get("revision"),
-                "summary": info.get("summary") or card.get("summary") or "",
-                "entities": [str(entity) for entity in entities],
-                "role": (
-                    "direct"
-                    if candidate_id in direct
-                    else "support"
-                    if candidate_id in support
-                    else "background"
-                ),
-                "reviewable": candidate_id in reviewable,
-            }
-        )
-
-    target_entities = [
-        str(entity)
-        for entity in (trace.get("target_entities") or trace.get("entities") or ())
-    ]
-    excluded_entities = [
-        str(mention.get("entity_id"))
-        for mention in (trace.get("roles") or ())
-        if isinstance(mention, dict)
-        and mention.get("role") == "excluded"
-        and mention.get("entity_id") is not None
-    ]
-    required_entities = (
-        target_entities
-        if trace.get("intent") == "comparison" and len(target_entities) > 1
-        else []
-    )
-    # The legacy chain trace exposes the proof edges, not the plan's node
-    # sequence.  Each proven edge is therefore its own required path.
-    required_paths = (
-        [[edge["from"], edge["to"]] for edge in paths if "support" in edge]
-        if trace.get("chain") and paths
-        else []
-    )
-
-    depends = trace.get("depends_on")
-    if depends is None:
-        depends_on = []
-    elif isinstance(depends, (list, tuple, set)):
-        depends_on = [str(item) for item in depends]
-    else:
-        depends_on = [str(depends)]
-
-    reason = part.get("reason")
-    if reason is None and part.get("status") != "answered":
-        reason = trace.get("gap") or trace.get("reason")
-        if not reason:
-            reason = str(part.get("answer") or "").strip()[:200] or None
-
-    return {
-        "id": str(part.get("id") or index),
-        "question": part.get("question") or (question if index == 1 else ""),
-        "required": part.get("required", True),
-        "status": part.get("status") or ("answered" if claims else "insufficient"),
-        "reason": reason,
-        "target_entities": target_entities,
-        "excluded_entities": excluded_entities,
-        "required_entities": required_entities,
-        "required_paths": required_paths,
-        "candidates": candidates,
-        "claims": claims,
-        "paths": paths,
-        "depends_on": depends_on,
-        "reference_failed": bool(trace.get("reference_failed")),
-    }
-
-
-def subquestion_review_shadow(q, result, *, evidence, active_ids):
-    """Build the opt-in, trace-only #11 subquestion review view.
-
-    No model call is made: every subquestion is reviewed with decision=None,
-    so a reviewable conflict is recorded as ``not_called`` rather than
-    applied.  The view reuses the assembled claims, citation cards, support
-    paths and the request's existing citation budget.  Callers only attach
-    the returned dict to ``trace``; the answer itself is never touched.
-    """
-
-    from . import subquestion_review as review
-
-    rows = result.get("subanswers")
-    if not isinstance(rows, list) or not rows:
-        rows = [result]
-    cards = {
-        str(card.get("id")): card
-        for card in result.get("citations") or ()
-        if isinstance(card, dict) and card.get("id") is not None
-    }
-    records = [
-        _subquestion_shadow_record(part, index, q.question, evidence, cards)
-        for index, part in enumerate(rows, 1)
-    ]
-    aggregated = review.review_subquestions(
-        records,
-        None,
-        enabled=True,
-        active_ids=active_ids,
-        citation_budget=q.limit,
-    )
-    reviewable_requests = sum(
-        1
-        for part in aggregated.get("subanswers") or ()
-        if (part.get("review") or {}).get("status") == "not_called"
-    )
-    return {
-        "mode": "shadow",
-        "status": "ok",
-        "applied": False,
-        "citation_budget": q.limit,
-        "coverage": aggregated["coverage"],
-        "extra_requests": aggregated["extra_requests"],
-        "reviewable_requests": reviewable_requests,
-        "terminal_signature": review.terminal_signature(aggregated),
-        "projected_status": aggregated["status"],
-        "actual_status": result.get("status"),
-        "subanswers": aggregated["subanswers"],
-        "review": aggregated,
     }
 
 
@@ -531,34 +345,44 @@ def assemble(q, parts, start):
     cards = {}
     paths = []
     for item in parts:
-        direct = {pid for claim in item["claims"] for pid in claim["citations"]}
-        local_cards = {c["id"]: c for c in item.pop("citations")}
-        if item["status"] == "answered":
+        contract = subquestion_result.ensure(item)
+        claims = item.get("claims") or []
+        direct = {pid for claim in claims for pid in claim.get("citations") or ()}
+        local_cards = {c["id"]: c for c in (item.pop("citations", None) or ())}
+        if item.get("status") == "answered":
             issue = None
+            sources = contract.get("context_sources") or ()
+            revisions = contract.get("source_revisions") or {}
             if (
                 not direct
                 or not direct <= local_cards.keys()
-                or any(
-                    pid not in cards for pid in item["trace"].get("context_sources", [])
-                )
-                or any(c["revision"] not in published for c in local_cards.values())
+                or any(pid not in cards for pid in sources)
+                or any(revision not in published for revision in revisions.values())
+                or any(c.get("revision") not in published for c in local_cards.values())
             ):
                 issue = "来源已更新或缺少可核对的直接出处，请重新查询。"
             elif len(allowed | direct) > q.limit:
                 issue = "本次回答的直接引用数量已达上限，请单独查询这个子问。"
             if issue:
                 item.update(status="insufficient", answer=issue, claims=[])
-                item["trace"]["paths"] = []
-                item["trace"].pop("evidence_links", None)
-                item["trace"].pop("context_sources", None)
-                item["trace"].pop("expansion", None)
+                contract["status"] = "insufficient"
+                contract["citation_ids"] = []
+                contract["context_sources"] = []
+                contract["support_paths"] = []
+                contract["source_revisions"] = {}
+                trace = item.get("trace")
+                if isinstance(trace, dict):
+                    trace["paths"] = []
+                    trace.pop("evidence_links", None)
+                    trace.pop("context_sources", None)
+                    trace.pop("expansion", None)
                 direct.clear()
             else:
                 allowed.update(direct)
                 cards.update(local_cards)
-                paths.extend(item["trace"]["paths"])
+                paths.extend(contract.get("support_paths") or ())
         item["citation_ids"] = sorted(direct)
-    completed = sum(p["status"] == "answered" for p in parts)
+    completed = sum(p.get("status") == "answered" for p in parts)
     status = (
         "answered"
         if completed == len(parts)
@@ -566,7 +390,7 @@ def assemble(q, parts, start):
         if completed
         else (
             "clarify"
-            if any(p["status"] == "clarify" for p in parts)
+            if any(p.get("status") == "clarify" for p in parts)
             else "insufficient"
         )
     )
@@ -575,26 +399,37 @@ def assemble(q, parts, start):
         values = {v for v in values if v not in ("none", None)}
         return (values.pop() if len(values) == 1 else "mixed") if values else empty
 
-    traces = [p["trace"] for p in parts]
-    measured = [t["retrieval_ms"] for t in traces if t["retrieval_ms"] is not None]
+    traces = [
+        p.get("trace") if isinstance(p.get("trace"), dict) else {} for p in parts
+    ]
+    measured = [t["retrieval_ms"] for t in traces if t.get("retrieval_ms") is not None]
     return {
         "status": status,
         "answer": "\n".join(
             f"{n}. {p['question']}：{p['answer']}" for n, p in enumerate(parts, 1)
         ),
-        "claims": [c for p in parts for c in p["claims"]],
+        "claims": [c for p in parts for c in (p.get("claims") or ())],
         "citations": list(cards.values()),
         "subanswers": parts,
         "trace": {
             "requested": q.mode,
-            "selected": common((t["selected"] for t in traces), None),
+            "selected": common((t.get("selected") for t in traces), None),
             "retrieval_api_calls": call_totals(parts),
             "decision": {
-                "provider": common((t["decision"]["provider"] for t in traces), "none"),
+                "provider": common(
+                    ((t.get("decision") or {}).get("provider") for t in traces),
+                    "none",
+                ),
                 "reason": "per_subquestion",
             },
-            "generator": common((t["generator"] for t in traces), "none"),
-            "entities": list(dict.fromkeys(i for t in traces for i in t["entities"])),
+            "generator": common((t.get("generator") for t in traces), "none"),
+            "entities": list(
+                dict.fromkeys(
+                    entity
+                    for part in parts
+                    for entity in subquestion_result.view(part).get("entities") or ()
+                )
+            ),
             "paths": list(
                 {
                     (p["from"], p["predicate"], p["to"], p["support"]): p for p in paths

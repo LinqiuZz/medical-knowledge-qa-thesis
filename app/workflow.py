@@ -2,12 +2,9 @@
 
 import os
 import re
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import nullcontext
-from contextvars import copy_context
 from dataclasses import dataclass
 from time import perf_counter
-from typing import TypedDict
+from typing import NamedTuple, TypedDict
 
 from fastapi import HTTPException
 from langgraph.graph import END, START, StateGraph
@@ -23,23 +20,18 @@ from . import (
     observability,
     qa,
     references,
+    review_assembly,
     semantic,
     store,
 )
-from .compound import RELATION, context_for, needs_previous, split_question
+from .compound import RELATION, context_for, split_question
 from .decision import boundary
-from .graph import GraphUnavailable
 from .models import Question
 from .recall import Recall
 from .retrieval import experiment
 from .review import EvidenceReview, for_request
-
-
-PARALLEL_ENV = "ECG_PARALLEL_SUBQUESTIONS"
-
-
-def parallel_enabled():
-    return os.getenv(PARALLEL_ENV, "").strip() == "1"
+from . import subquestion_execution
+from .subquestion_execution import PARALLEL_ENV, parallel_enabled, stage_units
 
 
 @dataclass
@@ -68,6 +60,7 @@ class State(TypedDict, total=False):
     result: dict
     response: dict
     nodes: list[dict]
+    qualification_shadows: list
 
 
 NODE_LABELS = {
@@ -178,14 +171,20 @@ def plan(s: State, runtime: Runtime[Services]):
         audit = {k: log[k] for k in ("version", "status", "reason", "calls", "elapsed_ms")}
     contract_shadow = None
     if os.getenv("HEARTQA_PLAN_CONTRACT") == "shadow":
+        # Import and run only for the explicitly enabled server-side shadow.
         from . import plan_adapter
 
-        contract_shadow = plan_adapter.build_shadow(
-            q.question,
-            catalogue,
-            units,
-            [list(item.get("targets") or []) for item in plans],
-        )
+        try:
+            contract_shadow = plan_adapter.build_shadow(
+                q.question,
+                catalogue,
+                units,
+                [list(item.get("targets") or []) for item in plans],
+            )
+        except Exception as exc:  # noqa: BLE001 - never break the legacy answer
+            contract_shadow = plan_adapter.failure_record(
+                "build", exc, question=q.question
+            )
     update = {
         "units": units,
         "plans": plans,
@@ -201,7 +200,23 @@ def plan(s: State, runtime: Runtime[Services]):
     return update
 
 
-def _prepare_unit(q, units, catalogue, plans, planner, ambiguous_units, index, previous, parts):
+def prepare(s: State, runtime: Runtime[Services]):
+    return _prepare_unit(
+        s["question"],
+        s["units"],
+        s["catalogue"],
+        s["plans"],
+        s["planner"],
+        s["ambiguous_units"],
+        len(s["parts"]),
+        s["previous"],
+        s["parts"],
+    )
+
+
+def _prepare_unit(
+    q, units, catalogue, plans, planner, ambiguous_units, index, previous, parts
+):
     text = units[index]
     explicit, context, ambiguous = context_for(
         text, previous, q.context_entity, catalogue
@@ -219,6 +234,10 @@ def _prepare_unit(q, units, catalogue, plans, planner, ambiguous_units, index, p
         if context and q.reply_to:
             ambiguous = False
     role_plan = {**plans[index], "planner": planner}
+    # Stable subquestion id: the same 1-based id later used by claim
+    # subquestion_id and the #18 plan report.  Shadow qualification binds to
+    # this already existing plan id instead of inventing a trace-only key.
+    role_plan["subquestion_id"] = index + 1
     excluded = entity_roles.excluded_entities(role_plan)
     explicit = [entity for entity in explicit if entity not in excluded]
     if not index and len(units) == 1 and not q.reply_to:
@@ -335,191 +354,201 @@ def _prepare_unit(q, units, catalogue, plans, planner, ambiguous_units, index, p
 
 
 
-def prepare(s: State, runtime: Runtime[Services]):
-    return _prepare_unit(
-        s["question"],
-        s["units"],
-        s["catalogue"],
-        s["plans"],
-        s["planner"],
-        s["ambiguous_units"],
-        len(s["parts"]),
-        s["previous"],
-        s["parts"],
-    )
 
 def retrieve(s: State, runtime: Runtime[Services]):
-    with _bind_subquestion(s["current"], len(s.get("parts", []))):
-        return {
-            "result": qa._answer_one(
-                s["current"],
-                runtime.context.recall,
-                reviewer=runtime.context.reviewer,
-                compound=len(s["units"]) > 1,
-            )
-        }
-
-
-def _bind_subquestion(current, index):
-    """Scope one subquestion so equal payloads across subquestions never reuse."""
-    ledger = model_budget.current()
-    if ledger is None:
-        return nullcontext()
-    return ledger.bind(
-        subquestion={"index": index, "text": current.question}
-    )
-
-
-def _needs_retry(question, result):
-    trace = result["trace"]
-    choice = trace["decision"]
-    jev = choice.get("provider") == "jev"
-    if choice.get("backup") == "sag" and not trace.get("entities"):
-        return False
-    return (
-        question.mode == "auto"
-        and result["status"] == "insufficient"
-        and (
-            choice.get("backup") in {"rag", "sag", "hybrid"}
-            if jev
-            else trace["selected"] in {"rag", "sag"}
+    return {
+        "result": subquestion_execution.answer_attempt(
+            s["current"],
+            len(s.get("parts", [])),
+            recall=runtime.context.recall,
+            reviewer=runtime.context.reviewer,
+            compound=len(s["units"]) > 1,
         )
-        and trace.get("review", {}).get("decision") in {None, "reject", "accept"}
-        and trace.get("gap") != "unsupported_aspect"
-        and not trace.get("fallback")
+    }
+
+
+_needs_retry = subquestion_execution.needs_retry
+
+
+def _retry_result(current, original, compound, recall, reviewer, index):
+    return subquestion_execution.retry_result(
+        current,
+        original,
+        index,
+        recall=recall,
+        reviewer=reviewer,
+        compound=compound,
     )
 
 
 def next_retrieval(s: State):
-    return "retry" if _needs_retry(s["question"], s["result"]) else "collect"
-
-
-def _retry_result(current, original, compound, recall, reviewer, index):
-    first = original["trace"]["selected"]
-    decision = original["trace"]["decision"]
-    jev = decision["provider"] == "jev"
-    other = decision["backup"] if jev else ("sag" if first == "rag" else "rag")
-    update = {"mode": other, "decision": "jev" if jev else "local"}
-    if jev and current.semantic is None:
-        update["semantic"] = current.mode in {"auto", "hybrid"} and current.decision == "jev"
-    second = current.model_copy(update=update)
-    try:
-        with _bind_subquestion(current, index):
-            candidate = qa._answer_one(
-                second,
-                recall,
-                reviewer=reviewer,
-                compound=compound,
-            )
-    except HTTPException as exc:
-        if other not in {"sag", "hybrid"} or not isinstance(
-            exc.__cause__, GraphUnavailable
-        ):
-            raise
-        candidate = None
-    chosen = candidate if candidate and candidate["status"] == "answered" else original
-
-    def attempt(mode, item):
-        step = {"mode": mode, "status": item["status"] if item else "unavailable"}
-        if item and "review" in item["trace"]:
-            step["review"] = item["trace"]["review"]
-        if item:
-            for field in ("rerank_decision", "rerank", "retrieval_api_calls"):
-                if field in item["trace"]:
-                    step[field] = item["trace"][field]
-        return step
-
-    durations = [
-        x["trace"]["retrieval_ms"]
-        for x in (original, candidate)
-        if x and x["trace"]["retrieval_ms"] is not None
-    ]
-    chosen["trace"].update(
-        requested="auto",
-        decision=original["trace"]["decision"],
-        decision_ms=original["trace"].get("decision_ms"),
-        attempts=[attempt(first, original), attempt(other, candidate)],
-        retrieval_api_calls=qa.call_totals([original, candidate]),
-        retrieval_ms=round(sum(durations), 3) if durations else None,
+    return (
+        "retry"
+        if subquestion_execution.needs_retry(s["question"], s["result"])
+        else "collect"
     )
-    return chosen
 
 
 def retry(s: State, runtime: Runtime[Services]):
     return {
-        "result": _retry_result(
+        "result": subquestion_execution.retry_result(
             s["current"],
             s["result"],
-            len(s["units"]) > 1,
-            runtime.context.recall,
-            runtime.context.reviewer,
             len(s.get("parts", [])),
+            recall=runtime.context.recall,
+            reviewer=runtime.context.reviewer,
+            compound=len(s["units"]) > 1,
         )
-    }
-
-
-def _attach_plan_trace(item, role_plan, planner):
-    item["trace"].update(
-        roles=role_plan["mentions"],
-        planner=planner,
-        target_entities=role_plan["targets"] or item["trace"]["entities"],
-        candidate_entities=role_plan["candidates"],
-    )
-    if role_plan.get("depends_on"):
-        item["trace"].update(
-            depends_on=role_plan["depends_on"], reference=role_plan["reference"]
-        )
-    if qa.subquestion_review_shadow_enabled():
-        # Record only what the legacy planner already resolved.  The #11
-        # shadow view reads these fields; the answer path never does.
-        if role_plan.get("missing_context"):
-            item["trace"]["reference_failed"] = True
-        if role_plan.get("antecedent") is not None and not role_plan.get("depends_on"):
-            item["trace"]["depends_on"] = int(role_plan["antecedent"]) + 1
-
-
-def _merge_part(parts, units, current, explicit, result, context_sources=None):
-    sub_id = len(parts) + 1
-    if context_sources:
-        result["trace"]["context_sources"] = context_sources
-    for claim in result["claims"]:
-        claim["subquestion_id"] = sub_id
-    if result["trace"].get("chain_endpoint"):
-        previous = [result["trace"]["chain_endpoint"]]
-    elif (
-        current.context_entity
-        and explicit
-        and result["trace"].get("intent") == "comparison"
-    ):
-        previous = [*explicit, current.context_entity]
-    else:
-        previous = explicit or (
-            [current.context_entity]
-            if current.context_entity
-            else result["trace"]["entities"]
-        )
-    return list(dict.fromkeys(previous)), {
-        "id": sub_id,
-        "question": units[sub_id - 1],
-        **result,
     }
 
 
 def collect(s: State, runtime: Runtime[Services]):
-    item = s["result"]
-    role_plan = s["current"]._plan
-    _attach_plan_trace(item, role_plan, s["planner"])
-    if len(s["units"]) == 1:
-        return {"response": item}
-    previous, part = _merge_part(
-        s["parts"],
-        s["units"],
-        s["current"],
-        s["explicit"],
-        item,
-        s.get("context_sources"),
+    settled = subquestion_execution.settle_result(
+        s["result"],
+        parts=s["parts"],
+        units=s["units"],
+        current=s["current"],
+        explicit=s["explicit"],
+        planner=s["planner"],
+        context_sources=s.get("context_sources"),
+        merge=len(s["units"]) > 1,
     )
-    return {"previous": previous, "parts": [*s["parts"], part]}
+    if settled.part is None:
+        return {
+            "response": s["result"],
+            "qualification_shadows": [settled.shadow_inputs],
+        }
+    return {
+        "previous": settled.previous,
+        "parts": [*s["parts"], settled.part],
+        "qualification_shadows": [
+            *s.get("qualification_shadows", []),
+            settled.shadow_inputs,
+        ],
+    }
+
+
+class PreparedUnit(NamedTuple):
+    """One prepared subquestion of an independent stage."""
+
+    index: int
+    item: dict
+    current: Question
+    initial: int | None
+
+
+class ParallelJob(NamedTuple):
+    """One unit dispatched to the shared parallel runner."""
+
+    position: int
+    index: int
+    current: Question
+
+
+def batch(s: State, runtime: Runtime[Services]):
+    """Run independent subquestions concurrently in order-preserving stages."""
+    q = s["question"]
+    units = s["units"]
+    stages = stage_units(units, s["catalogue"], s["plans"])
+    recall = runtime.context.recall
+    reviewer = runtime.context.reviewer
+    ledger = model_budget.current()
+    timeout = subquestion_execution.stage_timeout()
+    parts, previous = [], []
+    shadows = []
+    for stage in stages:
+        used = subquestion_execution.used_citations(parts)
+        available, initial_limit = subquestion_execution.initial_stage_limit(
+            q.limit, used, len(units), stage
+        )
+        prepared = []
+        for index in stage:
+            item = _prepare_unit(
+                q,
+                units,
+                s["catalogue"],
+                s["plans"],
+                s["planner"],
+                s["ambiguous_units"],
+                index,
+                previous,
+                parts,
+            )
+            current = item["current"]
+            initial = None
+            if not item["result"]:
+                initial = min(current.limit, initial_limit)
+                current = current.model_copy(update={"limit": initial})
+            prepared.append(PreparedUnit(index, item, current, initial))
+        results = [
+            entry.item["result"] if entry.initial is None else None
+            for entry in prepared
+        ]
+        jobs = [
+            ParallelJob(position, entry.index, entry.current)
+            for position, entry in enumerate(prepared)
+            if entry.initial is not None
+        ]
+        if jobs:
+            try:
+                values = subquestion_execution.run_parallel(
+                    jobs,
+                    lambda job: subquestion_execution.run_unit(
+                        job.current,
+                        job.index,
+                        recall=recall,
+                        reviewer=reviewer,
+                        compound=True,
+                        ledger=ledger,
+                    ),
+                    timeout=timeout,
+                )
+            except subquestion_execution.StageTimeout as exc:
+                # run_parallel has already cancelled and drained the stage.
+                raise HTTPException(504, "子问并行阶段超时，请重试。") from exc
+            for job, value in zip(jobs, values):
+                results[job.position] = value
+        remaining = available
+        seen = set(used)
+        for position, entry in enumerate(prepared):
+            item = entry.item
+            result = results[position]
+            if entry.initial is not None:
+                allowed = subquestion_execution.settled_limit(
+                    item["current"].limit, remaining, len(stage), position
+                )
+                if entry.initial != allowed:
+                    current = item["current"].model_copy(update={"limit": allowed})
+                    result = subquestion_execution.run_unit(
+                        current,
+                        stage[position],
+                        recall=recall,
+                        reviewer=reviewer,
+                        compound=True,
+                        ledger=ledger,
+                    )
+                    results[position] = result
+            new_ids = subquestion_execution.direct_ids(result) - seen
+            seen.update(new_ids)
+            remaining -= len(new_ids)
+        for position, entry in enumerate(prepared):
+            settled = subquestion_execution.settle_result(
+                results[position],
+                parts=parts,
+                units=units,
+                current=entry.item["current"],
+                explicit=entry.item["explicit"],
+                planner=s["planner"],
+                context_sources=entry.item.get("context_sources"),
+            )
+            shadows.append(settled.shadow_inputs)
+            previous = settled.previous
+            parts.append(settled.part)
+    response = qa.assemble(q, parts, s["start"])
+    response["trace"]["parallel_stages"] = [
+        [index + 1 for index in stage] for stage in stages
+    ]
+    return {"response": response, "qualification_shadows": shadows}
 
 
 def after_part(s: State):
@@ -528,167 +557,21 @@ def after_part(s: State):
     return "assemble" if len(s["parts"]) == len(s["units"]) else "prepare"
 
 
-REFERENCE_SURFACE = re.compile(
-    r"(?:这个|该|此|这种|这些|上述|那个)(?:波群|波形)"
-    r"|(?:这一|这个|该|这种|此)(?:心律|节律)"
-    r"|(?:这个|该|这项|这种|此)(?:检查|记录|监测)"
-    r"|(?:这种|这个|该)(?:现象|干扰)"
-)
-
-
-def _depends_on_earlier(text, plan, catalogue):
-    """Mirror the dependency triggers used by prepare and entity_roles.follow."""
-    if plan.get("named_term"):
-        return False
-    targets = plan.get("targets") or []
-    if (
-        plan.get("antecedent") is not None
-        or plan.get("depends_on")
-        or plan.get("reference")
-        or plan.get("missing_context")
-    ):
-        return True
-    if entity_roles.REF.search(text) or REFERENCE_SURFACE.search(text):
-        return True
-    if plan.get("intent") == "comparison" and len(targets) < 2:
-        return True
-    if not targets and text.startswith("并") and entity_roles.QUESTION_WORD.search(text):
-        return True
-    if not targets and re.search(
-        r"佩戴|检查时|检查当天|做这|该记录|分别(?:反映|代表)", text
-    ):
-        return True
-    if not targets and not entity_roles.DEICTIC.match(text):
-        path = chain.plan(text, leading=True)
-        if path and path.spans and path.spans[0][0] == 0:
-            return True
-    return needs_previous(text, catalogue)
-
-
-def stage_units(units, catalogue, plans=None):
-    """Group consecutive independent units; dependent units always run alone."""
-    stages, current = [], []
-    for index, text in enumerate(units):
-        plan = plans[index] if plans is not None else {}
-        if _depends_on_earlier(text, plan, catalogue):
-            if current:
-                stages.append(current)
-                current = []
-            stages.append([index])
-        else:
-            current.append(index)
-    if current:
-        stages.append(current)
-    return stages
-
-
-def _run_unit(current, recall, reviewer, index):
-    with _bind_subquestion(current, index):
-        result = qa._answer_one(current, recall, reviewer=reviewer, compound=True)
-    if _needs_retry(current, result):
-        result = _retry_result(current, result, True, recall, reviewer, index)
-    return result
-
-
-def batch(s: State, runtime: Runtime[Services]):
-    """Run independent subquestions concurrently in order-preserving stages."""
-    q = s["question"]
-    units = s["units"]
-    catalogue = s["catalogue"]
-    plans = s["plans"]
-    stages = stage_units(units, catalogue, plans)
-    recall = runtime.context.recall
-    reviewer = runtime.context.reviewer
-    parts, previous = [], []
-    for stage in stages:
-        used = {pid for p in parts for claim in p["claims"] for pid in claim["citations"]}
-        reserved = len(units) - (stage[-1] + 1)
-        available = max(q.limit - len(used) - reserved, 1)
-        # Probe with the serial first-unit allowance, then settle each later
-        # unit's limit from the budget actually left by its predecessors.
-        initial_limit = max(1, available - (len(stage) - 1))
-        slots, jobs, initial_limits = [], {}, {}
-        for position, index in enumerate(stage):
-            item = _prepare_unit(
-                q,
-                units,
-                catalogue,
-                plans,
-                s["planner"],
-                s["ambiguous_units"],
-                index,
-                previous,
-                parts,
-            )
-            if item["result"]:
-                slots.append((item, item["result"]))
-            else:
-                current = item["current"].model_copy(
-                    update={"limit": min(item["current"].limit, initial_limit)}
-                )
-                slot = len(slots)
-                jobs[slot] = (item, current)
-                initial_limits[slot] = current.limit
-                slots.append(None)
-        if len(jobs) == 1:
-            slot, (item, current) = next(iter(jobs.items()))
-            slots[slot] = (item, _run_unit(current, recall, reviewer, stage[slot]))
-        elif jobs:
-            with ThreadPoolExecutor(max_workers=min(len(jobs), 4)) as pool:
-                # Workers start with an empty context.  Copy the parent context
-                # per job so the request ledger, its per-subquestion binding,
-                # the retrieval experiment and the request budget all reach the
-                # parallel calls without sharing one mutable Context object.
-                futures = {
-                    slot: pool.submit(
-                        copy_context().run,
-                        _run_unit,
-                        current,
-                        recall,
-                        reviewer,
-                        stage[slot],
-                    )
-                    for slot, (item, current) in jobs.items()
-                }
-                for slot, future in futures.items():
-                    slots[slot] = (jobs[slot][0], future.result())
-        remaining = available
-        seen = set(used)
-        for position, (item, result) in enumerate(slots):
-            if position in initial_limits:
-                allowed = min(
-                    item["current"].limit,
-                    max(1, remaining - (len(stage) - position - 1)),
-                )
-                if initial_limits[position] != allowed:
-                    current = item["current"].model_copy(update={"limit": allowed})
-                    result = _run_unit(current, recall, reviewer, stage[position])
-                    slots[position] = (item, result)
-            # Only finalized claims count. Probe results replaced above and
-            # cards already used by earlier subquestions take no new slot.
-            new_ids = {
-                pid for claim in result["claims"] for pid in claim["citations"]
-            } - seen
-            seen.update(new_ids)
-            remaining -= len(new_ids)
-        for item, result in slots:
-            _attach_plan_trace(result, item["current"]._plan, s["planner"])
-            previous, part = _merge_part(
-                parts,
-                units,
-                item["current"],
-                item["explicit"],
-                result,
-                item.get("context_sources"),
-            )
-            parts.append(part)
-    response = qa.assemble(q, parts, s["start"])
-    response["trace"]["parallel_stages"] = [[i + 1 for i in stage] for stage in stages]
-    return {"response": response}
-
-
 def finish(s: State, runtime: Runtime[Services]):
     return {"response": qa.assemble(s["question"], s["parts"], s["start"])}
+
+
+def _after_plan(s: State):
+    if "response" in s:
+        return END
+    ledger = model_budget.current()
+    # Speculative attempts race with ordered settlement and can consume the
+    # budget before a later subquestion gets its serial-equivalent allowance.
+    if ledger is not None and (ledger.max_attempts is not None or ledger.deadline is not None):
+        return "prepare"
+    if parallel_enabled() and len(s["units"]) > 1 and s["question"].reviewer == "none":
+        return "batch"
+    return "prepare"
 
 
 def build():
@@ -710,13 +593,7 @@ def build():
     )
     graph.add_conditional_edges(
         "plan",
-        lambda s: END
-        if "response" in s
-        else "batch"
-        if parallel_enabled()
-        and len(s["units"]) > 1
-        and s["question"].reviewer == "none"
-        else "prepare",
+        _after_plan,
         [END, "prepare", "batch"],
     )
     graph.add_conditional_edges(
@@ -775,6 +652,7 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
             config={"recursion_limit": 48},
         )
     result = state["response"]
+    qualification_shadows = state.get("qualification_shadows") or []
     planner = state.get("planner", {})
     if planner.get("batched") and planner["reason"] not in {
         "jev_key_missing",
@@ -796,20 +674,57 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
         result["trace"]["semantic_planning"] = audit
         result["trace"].setdefault("retrieval_api_calls", {})["jev_planning"] = audit["calls"]
     if state.get("contract_shadow") is not None:
+        # The draft in state still has text; trace_shadow returns a sanitized
+        # public record (IDs/hashes/counts/diffs only).  Errors stay in trace.
         from . import plan_adapter
 
         try:
-            result["trace"]["plan_contract"] = plan_adapter.trace_shadow(
+            contract = plan_adapter.trace_shadow(
                 state["contract_shadow"], result, state.get("catalogue") or {}
             )
-        except Exception as exc:  # the shadow must never break an answer
-            result["trace"]["plan_contract"] = {
-                "mode": "shadow",
-                "status": "error",
-                "stage": "trace",
-                "reason": type(exc).__name__,
-                "detail": str(exc)[:240],
-            }
+        except Exception as exc:  # noqa: BLE001 - old answer must still return
+            contract = plan_adapter.failure_record(
+                "trace", exc, question=q.question
+            )
+        result["trace"]["plan_contract"] = contract
+    if os.getenv("HEARTQA_EVIDENCE_QUALIFY") == "shadow":
+        from . import qualification_adapter
+
+        try:
+            shadow_summary = qualification_adapter.aggregate(result)
+            if shadow_summary is not None:
+                result["trace"]["qualification_shadow_summary"] = shadow_summary
+        except Exception as exc:  # noqa: BLE001 - old answer must still return
+            result["trace"]["qualification_shadow_summary"] = (
+                qualification_adapter.failure_record(
+                    "aggregate", exc, question=q.question
+                )
+            )
+    # Issue #20: default-off chain over the #18 plan record and the #19
+    # qualification records already present in this result.  It reads the
+    # published snapshot once more and writes only its own sanitized trace
+    # key; the formal answer, citations, claims, state and node list above
+    # are never touched.
+    if review_assembly.shadow_enabled():
+        if guard and guard[0] in {"urgent", "clinical"}:
+            # #23 safety termination: the screen node ended the graph before
+            # planning or retrieval.  Never reopen the knowledge base for a
+            # shadow projection of these terminal requests.
+            result["trace"]["subquestion_review"] = review_assembly.safety_record(
+                q.question if isinstance(q.question, str) else None, guard[0]
+            )
+        else:
+            try:
+                result["trace"]["subquestion_review"] = review_assembly.run_shadow(
+                    q,
+                    result,
+                    plan_contract=result["trace"].get("plan_contract"),
+                    qualification_shadows=qualification_shadows,
+                )
+            except Exception as exc:  # noqa: BLE001 - the shadow must not break an answer
+                result["trace"]["subquestion_review"] = review_assembly.failure_record(
+                    "trace", exc, question=q.question
+                )
     if references is not None:
         result["references"] = references
         result["trace"]["attachments"] = {
@@ -824,34 +739,5 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
         nodes=state.get("nodes", []),
         elapsed_ms=round((perf_counter() - start) * 1000, 2),
     )
-    if qa.subquestion_review_shadow_enabled():
-        if guard and guard[0] in {"urgent", "clinical"}:
-            # The screen node deliberately ends the graph before planning or
-            # retrieval.  The #11 shadow must not reopen the database after
-            # that short circuit just to project a placeholder review.
-            result["trace"]["subquestion_review"] = {
-                "mode": "shadow",
-                "status": "skipped",
-                "stage": "safety",
-                "reason": "safety_screen",
-                "safety": guard[0],
-                "applied": False,
-                "extra_requests": 0,
-            }
-        else:
-            try:
-                with store.database() as db:
-                    evidence = store.snapshot(db)[2]
-                    active_ids = store.active_ids(db)
-                result["trace"]["subquestion_review"] = qa.subquestion_review_shadow(
-                    q, result, evidence=evidence, active_ids=active_ids
-                )
-            except Exception as exc:  # the shadow must never break an answer
-                result["trace"]["subquestion_review"] = {
-                    "mode": "shadow",
-                    "status": "error",
-                    "stage": "trace",
-                    "reason": type(exc).__name__,
-                    "detail": str(exc)[:240],
-                }
+
     return result

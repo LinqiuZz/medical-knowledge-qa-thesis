@@ -39,8 +39,11 @@ def test_retry_preserves_auto_semantic_and_rejects_empty_graph(monkeypatch):
     q = Question(question="测试", mode="auto", decision="jev")
     original = qa._gap("insufficient", "测试")
     original["trace"].update(selected="hybrid", decision={"provider":"jev","backup":"sag"})
+    original["contract"].update(selected="hybrid", route_provider="jev", route_backup="sag", entities=[])
     assert not workflow._needs_retry(q, original)
     original["trace"]["decision"]["backup"] = "rag"
+    original["contract"]["route_backup"] = "rag"
+    assert workflow._needs_retry(q, original)
     sent = []
     monkeypatch.setattr(qa, "_answer_one", lambda q, *a, **kw: sent.append(q) or qa._gap("insufficient", "测试"))
     workflow._retry_result(q, original, False, None, None, 0)
