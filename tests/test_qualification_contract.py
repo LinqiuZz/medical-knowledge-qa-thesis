@@ -600,3 +600,37 @@ def test_earlier_hard_failure_suppresses_later_predicate_success():
     assert not verdict.eligible
     assert verdict.reason == "qualifier_conflict"
     assert verdict.hard and not verdict.reviewable
+
+
+def test_real_hard_verdict_is_never_semantic_reviewable():
+    hard, _ = reason_of(
+        "乙酶抑制甲酶。", Constraint(predicate="抑制", value="乙酶")
+    )
+    assert hard.reason == "direction_conflict" and hard.hard
+    assert not hard.reviewable and hard.span is None
+    assert not may_override_with_semantic_review(hard.reason)
+
+    soft, result = reason_of(
+        "甲酶属于转移酶。", Constraint(predicate="抑制", value="乙酶")
+    )
+    assert soft.reason == "semantic_uncertain" and soft.reviewable
+    assert may_override_with_semantic_review(soft.reason)
+    assert result.reviewable_ids == ("p1",)
+
+
+def test_same_published_candidate_differs_by_subquestion_constraint():
+    # One passage, one snapshot: eligibility belongs to the subquestion, not
+    # to the candidate alone.  #19 relies on this to qualify each subquestion
+    # over the same ordered candidate pool independently.
+    candidates = [candidate("甲酶抑制乙酶。")]
+    snap = snapshot()
+    yes = qualify(
+        question(Constraint(predicate="抑制", value="乙酶")), snap, candidates
+    )
+    no = qualify(
+        question(Constraint(predicate="抑制", quantity=2)), snap, candidates
+    )
+    assert yes.verdicts[0].eligible
+    assert not no.verdicts[0].eligible
+    assert no.verdicts[0].reason == "quantity_conflict"
+    assert no.verdicts[0].hard and not no.verdicts[0].reviewable

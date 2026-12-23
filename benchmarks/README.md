@@ -12,6 +12,8 @@
 
 [独立多跳四方案对照（2026-12-16）](results/independent/report.md) · [管理员评测看板](http://127.0.0.1:8791/#admin-eval)
 
+[#39 链式关系跨度与显式步数审计](results/multihop-plan-39-20261218/report.md)（首次） · [Round 4 修复后正式复测（2026-12-20，受测 `9bf5f20`）](results/multihop-plan-39-20261220-rerun/report.md)（新增复测完整记录，不替代首次） · Round 3 验证 [verification-defdcf2.md](results/multihop-plan-39-20261218/verification-defdcf2.md)（历史：[ae13d0a 复审 head 基线](results/multihop-plan-39-20261218/verification-ae13d0ab.md)、[bb30035 实现提交](results/multihop-plan-39-20261218/verification-bb30035.md)）
+
 [JEV 按需调用 Qwen 的三组对照（2026-12-16）](results/adaptive/report.md)。关闭、全量与按需的完整率为 22/24、23/24、23/24；唯一改善与关系补查缺陷混淆，修复后的本地复测在无 Qwen 时 24/24。
 
 [78 道心电科普题、五组召回与候选限制实验](results/atlas/report.md) · [资料关系索引](../docs/ECG_SOURCES.md)。保留首次结果和修复后回归。下方早期实验数据沿用各自的原始语料。
@@ -23,6 +25,8 @@
 使用新的完整 30 来源教学库，在根目录运行 python -m benchmarks.acceptance。图服务就绪时加 --sag。单独运行 python -m benchmarks.scale 测试临时合成语料。[14 题逐题结果、浏览器与性能记录](results/acceptance/report.md)。下文历史实验以各自的语料和版本为准。
 
 ## 逐子问证据复核
+
+[#25 R3 当前受测提交 a73f7ad 公开离线回执](results/r3-acceptance-20261220-a73f7ad/README.md)（368/368） · [机器可读回执](results/r3-acceptance-20261220-a73f7ad/summary.json) · [含私有历史回执（单列，404/404）](results/r3-acceptance-20261220-a73f7ad-private-history/README.md) · [上一轮 1702b48 公开离线回执（368/368，保留）](results/r3-acceptance-20261219-1702b48/README.md) · [上一轮 1702b48 私有历史（404/404，保留）](results/r3-acceptance-20261219-1702b48-private-history/README.md) · [旧 398f4a5 回执（322/322，保留）](results/r3-acceptance-20261219-398f4a5/README.md) · [公开冻结夹具](fixtures/r3-acceptance-20261218.json)。真实 Neo4j compare 正常回答路径仍环境阻塞；回执中的 answered 503 与预算 mock 不计作真实图谱验收。
 
 使用[冻结的 11 题](dsh_cases.json)和[评分记录](results/dsh-review/report.md)。先按仓库 README 配好本机 Ollama、可选 SDK 和真实 Neo4j。准备独立 ECG_DB 和 ECG_GRAPH_SCOPE，当前脚本校验完整 30 来源，历史记录使用当时的九来源。以下命令在仓库根目录、同一 Python 环境中运行。
 
@@ -99,3 +103,9 @@ python benchmarks/run.py --jev --output benchmarks/results/my-jev-run
 脚本在执行前后核对当前段落与版本。手动 SAG 故障会中止评测。结果分别保存最终用到的路径、提供方、模型返回的选择（新版服务）、可用的模型名和置信度、回退原因、直接证据、路径和计时。Jev 接通后，应再同时报告收到有效模型选择的覆盖率、在有效选择中的路由正确率和最终直接证据覆盖；低置信回退不能当作模型成功选中本地路径。
 
 每题在 outcomes.jsonl 的 `routing_units` 按原顺序保存每个单问或子问的路由决定、实际检索路径、回退和重试。summary.json 的 `unit_routing` 按首次运行统计。模型返回覆盖率的分子是实际收到有效选择的次数（包括低置信回退），分母是需要选路的次数；前置分流单列。采用次数指提供方为 Jev 的决策。冻结题只有整题偏好，所以模型匹配率只在有单一路径标注、未拆分且有有效返回的题目上计算。复合题的子问可逐次查阅，不计入这项匹配率。无可评分样本时报告保留空分母。
+
+## 聚合响应结构契约（#26）
+
+`benchmarks/aggregate_contract.py` 是独立于生产组装函数的纯结构校验。v1.0 校验聚合正文与子问正文的顺序/归属、顶层 claims 与子问展平 claims、citation 绑定和合法状态形态。`benchmarks.dsh.check` 已接入；结构失败成为前置硬门禁，因此评分口径较 `80c3faf` 收严（对结构合法响应的评分步骤不变）。[版本差异、合并依赖与 #51 离线配对验收接入点](../docs/AGGREGATE-RESPONSE-CONTRACT.md)。
+
+离线配对复测入口 [`benchmarks.aggregate_contract_retest`](aggregate_contract_retest.py) 用同一批真实离线响应成对运行旧（`80c3faf`）/新 `dsh.check` 并统一调用 `validate_aggregate`；[报告与逐样本结果](results/aggregate-contract-20261220/report.md)（12 条原始响应 + 31 条变异：旧 16/31 通过、11 次异常 → 新 0/31 通过、0 异常）。这是离线结构复测，不是真实模型/Neo4j 正式基准。复跑：`python -m benchmarks.aggregate_contract_retest`（默认写入独立时间戳目录，禁止静默覆盖已有归档）。

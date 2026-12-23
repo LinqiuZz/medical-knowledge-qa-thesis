@@ -4,6 +4,7 @@ import itertools
 import re
 import unicodedata
 
+from . import subquestion_result
 from .compound import COMPARE, DISTRIBUTE, QUESTION_WORD, REFERENCE, mentions
 from .decision import detect_intent
 from .focus import focus
@@ -276,7 +277,7 @@ def follow(plan, parts, catalogue, evidence):
     if not sources or not all(p in evidence for p in sources):
         plan["missing_context"] = True
         return
-    previous = prior["trace"]["entities"]
+    previous = subquestion_result.view(prior).get("entities") or []
     cards = [evidence[p] for p in sources]
     edges = [e for c in cards for e in c["relations"]]
     parents = {
@@ -333,8 +334,9 @@ def follow(plan, parts, catalogue, evidence):
         # Use an earlier explicit focus only if it is one of the compared entities.
         candidates = set()
         for old in reversed(parts[:-1]):
-            if old["status"] == "answered" and len(old["trace"]["entities"]) == 1:
-                candidates = set(old["trace"]["entities"]) & set(previous)
+            old_entities = subquestion_result.view(old).get("entities") or []
+            if old["status"] == "answered" and len(old_entities) == 1:
+                candidates = set(old_entities) & set(previous)
                 if candidates:
                     sources = sorted(
                         {pid for c in old["claims"] for pid in c["citations"]}
