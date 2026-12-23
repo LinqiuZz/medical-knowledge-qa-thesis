@@ -147,6 +147,26 @@ class KnowledgeGraph:
         if synced != len(revisions):
             raise GraphUnavailable("图谱尚未同步当前资料版本")
 
+    def synced_revisions(self, revisions):
+        """Return the subset of revision IDs already materialized in Neo4j."""
+        revs = list(dict.fromkeys(str(rid) for rid in revisions))
+        if not revs:
+            # Even with an empty active publication set, verify Neo4j connectivity
+            # so outages are never misreported as ready.
+            self.run(lambda tx: tx.run("RETURN 1").consume())
+            return set()
+        return self.run(
+            lambda tx: {
+                row["id"]
+                for row in tx.run(
+                    """MATCH (r:ECGRevision {scope:$ns}) WHERE r.id IN $revs
+                       RETURN r.id AS id""",
+                    ns=self.scope,
+                    revs=revs,
+                )
+            }
+        )
+
     def neighborhood(self, anchors, revisions, limit):
         """One frontier of incident facts, never inferred co-occurrences."""
 
@@ -184,6 +204,7 @@ class KnowledgeGraph:
                     WHERE f.rev IN $revs AND other<>start
                     MATCH (other)<-[:MENTIONS]-(p:ECGPassage) WHERE p.rev IN $revs
                     MATCH (f)-[:SUPPORTED_BY]->(support:ECGPassage)
+                    WHERE support.rev = f.rev
                     MATCH (s:ECGConcept)-[:SUBJECT_OF]->(f)-[:OBJECT]->(t:ECGConcept)
                     RETURN p, 1 AS hops, {from:s.id, predicate:f.predicate, to:t.id,
                         support:support.id} AS via
@@ -198,3 +219,30 @@ class KnowledgeGraph:
             ).data()
 
         return self.run(read)
+
+
+def revision_sync_status(graph) -> str:
+    """Classify whether ``graph`` can verify materialized revision IDs.
+
+    ``supported`` means ``synced_revisions`` can be queried, either through a
+    custom adapter method or a configured :class:`KnowledgeGraph` driver;
+    ``not_configured`` is the default implementation without a driver, and
+    ``unsupported`` is an adapter that does not expose the capability."""
+    if not hasattr(graph, "synced_revisions"):
+        return "unsupported"
+    is_default = (
+        getattr(type(graph), "synced_revisions", None)
+        is KnowledgeGraph.synced_revisions
+        and "synced_revisions" not in getattr(graph, "__dict__", {})
+    )
+    if not is_default:
+        return "supported"
+    driver = getattr(graph, "driver", None)
+    if driver is None:
+        return "not_configured"
+    return "supported" if hasattr(driver, "session") else "unsupported"
+
+
+def can_verify_revisions(graph) -> bool:
+    """Single capability predicate for publication, jobs and availability."""
+    return revision_sync_status(graph) == "supported"
