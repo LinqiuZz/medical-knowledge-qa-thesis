@@ -619,9 +619,13 @@ def test_snapshot_failure_blocks_withdrawal(client, admin, monkeypatch):
     assert client.get("/api/evidence/" + card["id"]).is_success
 
 
-def test_reader_cases(client):
+def test_reader_cases(client, monkeypatch):
+    from benchmarks import eval_auth
     from benchmarks.acceptance import evaluate
 
+    monkeypatch.setenv(eval_auth.USER_ENV, "eval-admin")
+    monkeypatch.setenv(eval_auth.PASSWORD_ENV, "eval-admin-password")
+    eval_auth.provision_disposable_admin()
     result = evaluate(client)["rag"]
     assert all(row["ok"] for row in result["cases"])
     assert result["summary"]["unsupported"] == 0

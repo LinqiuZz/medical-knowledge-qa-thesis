@@ -188,9 +188,11 @@ Moark 的自动选路在一次请求中给出首选路径和备用方案。仅�
 
 每次问答在 Langfuse 中建立根 observation `heartqa.qa`，并在真实 LangGraph 节点执行期间建立子 observation：`node.screen`、`node.plan`、`node.prepare`、`node.retrieve`、`node.retry`、`node.collect` 和 `node.assemble`。单问通常是 `screen → plan → prepare → retrieve → collect`，复合题在汇总时才有 `assemble`。子 span 通过 Langfuse SDK 的 trace context 挂在同一根下，不是回放或事后补记的耗时。
 
-节点耗时、状态和名称作为技术指标写入根 metadata；根与子 span 都不写入问题、回答、附件、提示词或引用正文。Langfuse 未配置、网络失败或节点 span 写入失败时，问答仍返回原结果，节点耗时保留在响应 trace 中。可用 `deploy/langfuse/check.py` 核对根与子 observation 的父子关系、耗时和内容边界。评测请求带 `X-HeartQA-Benchmark` 时，根 metadata 标记为合成来源，管理员看板会把它们排除在在线问答统计之外。
+节点耗时、状态和名称作为技术指标写入根 metadata；根与子 span 都不写入问题、回答、附件、提示词或引用正文。Langfuse 未配置、网络失败或节点 span 写入失败时，问答仍返回原结果，节点耗时保留在响应 trace 中。可用 `deploy/langfuse/check.py` 核对根与子 observation 的父子关系、耗时和内容边界。评测请求带 `X-HeartQA-Benchmark` 时，仅已登录管理员且格式合法的标记会把根 metadata 记为合成来源，管理员看板会把它们排除在在线问答统计之外；访客或普通用户携带同一标头会被忽略并按 online 记录，不能伪造 benchmark 流量。
 
 管理员登录后从“数据与分析 → 评测看板”或 `/#admin-eval` 进入看板。页面汇总在线问答、LangGraph 节点、最近问答、独立多跳四方案结果、Langfuse 离线评分和评测历史，并支持 JSON/CSV 导出。看板只读取 Langfuse 的技术元数据、评分汇总和本地冻结报告，不读取在线用户的问题、回答、附件、提示词或引用正文。独立评测展示冻结题面。在线指标仅统计明确标记为 online 的记录，评测、未标记及其他来源单独计数。接口为 `GET /api/admin/evaluation/dashboard`、`/report` 和 `/export.csv`，均要求管理员会话。
+
+内置评测脚本已改为显式管理员身份：运行前设置 `HEARTQA_EVAL_ADMIN_USER` 与 `HEARTQA_EVAL_ADMIN_PASSWORD`，脚本通过 `/api/auth/login` 登录管理员后发送评测标记；针对已有服务或独立评测库时先用 `manage.py` 在同一库创建该管理员，`followup` 与 `scale` 的临时库会自动创建一次性管理员。缺少、错误或非管理员凭据时脚本在发送评测请求前退出，不会把评测请求降级成 online 流量。管理员带合法标记时可保存并继续自己的私有评测历史（供 `followup` 检查），不带标记时仍不能追问。14 个直接发送脚本与 6 个间接调用入口的清单、PowerShell 示例与逐脚本前提见[评测流量与管理员凭据](benchmarks/README.md#评测流量与管理员凭据)。
 
 独立多跳题集由工程人员从当前教学库编制，未经独立医学审稿或外部盲测。36 题的两跳/三跳对照、固定设置、严格匹配口径和已知局限见[独立多跳报告](benchmarks/results/independent/report.md)。
 
@@ -240,12 +242,12 @@ Round 3 验证见 [verification-defdcf2.md](benchmarks/results/multihop-plan-39-
 
 - “它反映什么？”有多个候选时，响应为 `clarify`，同时给出 `conversation.needs_choice` 和 `topics`。选好后将对应的 `context_entity` 与原问题、`reply_to` 一起重提。待澄清的这一步不写入历史。
 - “后者反映什么？前者反映什么？”按上一问文字里的两个明确术语确定顺序。LangGraph 逐问检索，每个子问分别展示引用。直接换话题时，未主动指定术语的新问题独立保存。遇到诊疗及紧急问题沿用原有分流。
-- 后端仅允许普通用户读取本人的上一问，访客、管理员和其他用户分别收到 401、403、404。加载历史及保存追问时检查段落版本。已下架的引用标记为 `unavailable`。引用已失效或选择不在候选内时返回 409。未保存的本次回答不能成为新的历史节点。
+- 后端仅允许普通用户读取本人的上一问，访客、管理员和其他用户分别收到 401、403、404。唯一例外是管理员携带合法 `X-HeartQA-Benchmark` 的评测请求：可保存并继续自己账号下的私有评测历史（供 `followup` 脚本）；不带标记时管理员仍收到 403，普通用户/访客伪造标记也不会获得该能力。加载历史及保存追问时检查段落版本。已下架的引用标记为 `unavailable`。引用已失效或选择不在候选内时返回 409。未保存的本次回答不能成为新的历史节点。
 - 删除上一问会断开链接，保留已单独保存的追问。旧记录按原问题和仍有效的引用尝试恢复候选。不会把历史全文拼入新问题。问答文本、答案、引用编号与所选术语留在本机，附件需要重新选择。
 
 关联方式参考 [Open WebUI 的会话数据模型](https://github.com/open-webui/open-webui/blob/main/backend/open_webui/models/chats.py)，引用展示参考 [RAGFlow 的原文引用设计](https://github.com/infiniflow/ragflow/blob/main/README.md)。本项目沿用 SQLite 和 LangGraph。中文完整术语的“是什么”查询会把多词英文别名作为短语参与 BM25，避免英文单词分散匹配。
 
-运行 `python -m benchmarks.followup` 和 `python -m benchmarks.followup --extra` 可分别重放两组固定题。脚本使用临时教材库、文档 RAG 和默认 16 段候选，同时记录独立提问和带上一问的 API 耗时。通过需要回答状态为 answered、目标实体匹配、至少一个声明引用的已发布段落标有目标实体。此检查无法证明医学结论正确。题目用于开发回归，不能当成独立盲测。
+运行 `python -m benchmarks.followup` 和 `python -m benchmarks.followup --extra` 可分别重放两组固定题。脚本使用临时教材库、文档 RAG 和默认 16 段候选，同时记录独立提问和带上一问的 API 耗时。通过需要回答状态为 answered、目标实体匹配、至少一个声明引用的已发布段落标有目标实体。此检查无法证明医学结论正确。题目用于开发回归，不能当成独立盲测。 脚本以管理员身份发送评测标记，不再注册普通用户：先按[评测流量与管理员凭据](benchmarks/README.md#评测流量与管理员凭据)设置 `HEARTQA_EVAL_ADMIN_USER` 与 `HEARTQA_EVAL_ADMIN_PASSWORD`，临时库会按该凭据创建一次性管理员；未配置时脚本以非零状态退出。
 
 ## 知识库、审核与发布
 

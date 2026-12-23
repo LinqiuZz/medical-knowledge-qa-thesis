@@ -16,6 +16,25 @@
 
 [JEV 按需调用 Qwen 的三组对照（2026-12-16）](results/adaptive/report.md)。关闭、全量与按需的完整率为 22/24、23/24、23/24；唯一改善与关系补查缺陷混淆，修复后的本地复测在无 Qwen 时 24/24。
 
+## 评测流量与管理员凭据
+
+自 PR #74 起，`X-HeartQA-Benchmark` 只对管理员生效：只有已登录管理员且标记格式合法（`[A-Za-z0-9_.-]{1,64}`）的请求会把 Langfuse 根 metadata 记为 `source=benchmark` 并排除在在线统计之外；访客或普通用户即使带标头也记为 `source=online`，无法伪造 benchmark 流量。因此内置评测脚本不再匿名发送标记，而是先通过 `/api/auth/login` 登录管理员。凭据只从环境变量读取，不写入仓库、命令行参数、题集、报告或标准输出：
+
+~~~powershell
+$env:HEARTQA_EVAL_ADMIN_USER = "eval-admin"
+$env:HEARTQA_EVAL_ADMIN_PASSWORD = Read-Host "评测管理员密码（至少 12 字符）"
+.\.venv\Scripts\python.exe -m benchmarks.followup
+Remove-Item Env:HEARTQA_EVAL_ADMIN_PASSWORD
+~~~
+
+- 针对正在运行的服务或独立评测库（`architecture`、`atlas`、`cardio`、`compound`、`dsh` 的 `compare`/`timeout`、`independent_eval`、`passage_eval`、`run`、`textbook_eval`、`train_router`，以及经 `passage_eval.trial` 间接发送的 `hpo_eval`、`mixed_eval`、`bridge_eval`、`textbook_paths`、`confirm_hpo` 和经 `dsh.check` 的 `acceptance`）：先用目标库创建管理员（`.\.venv\Scripts\python.exe manage.py eval-admin`；独立评测库需让 `ECG_DB` 指向同一文件，服务进程也使用该库），或使用已有管理员账号。
+- 使用独立 SQLite 的 `adaptive_eval`、`distractor_eval`：用同一 `ECG_DB` 运行 `manage.py` 创建管理员后再运行脚本与评测服务。
+- `followup`、`scale` 每次使用临时库：脚本按环境变量中的账号密码在临时库创建一次性管理员后再登录，不需要也不会触碰正式库。
+- 缺少 `HEARTQA_EVAL_ADMIN_USER` / `HEARTQA_EVAL_ADMIN_PASSWORD`、密码错误或账号不是 `admin` 时，脚本以非零状态退出，不会降级为匿名 online 流量。
+- 管理员仅携带合法 `X-HeartQA-Benchmark` 时可保存并继续自己的私有评测历史（供 `followup` 的 `reply_to` 检查）；不带标头时仍不能追问（403），普通用户/访客伪造标头也不获得该能力。
+- 14 个直接发送标记的脚本：`adaptive_eval`、`architecture`、`atlas`、`cardio`、`compound`、`distractor_eval`、`dsh`、`followup`、`independent_eval`、`passage_eval`、`run`、`scale`、`textbook_eval`、`train_router`。
+- 6 个间接调用入口：`acceptance`（经 `dsh.check`），`hpo_eval`、`mixed_eval`、`bridge_eval`、`textbook_paths`、`confirm_hpo`（经 `passage_eval.trial`）；命令行入口同样先签名管理员，缺少凭据时在发送问答请求前退出。
+
 [78 道心电科普题、五组召回与候选限制实验](results/atlas/report.md) · [资料关系索引](../docs/ECG_SOURCES.md)。保留首次结果和修复后回归。下方早期实验数据沿用各自的原始语料。
 
 ## 工作台验收
@@ -33,6 +52,8 @@
 1. 执行 python -m benchmarks.dsh probe，通过预热、空工具检查及正反例后再继续。
 2. 启动 API。在第二个终端执行 python -m benchmarks.dsh compare > runtime/dsh-compare.json。默认端口 8791，可用 --port 覆盖。检查退出码。程序在各组间核对语料、版本、逐项引用和生成器，分开报告固定 RAG、固定 SAG 各自的默认组及 DSH 组。输出包含每题的直接出处、耗时、SDK 状态和分数。复核失败、工具状态不明、未覆盖或复核组未达到预期时返回非零退出码。
 3. 另启隔离测试服务，将服务进程的 ECG_DSH_TIMEOUT 设为 0.05，端口设为 8792。执行 python -m benchmarks.dsh timeout --port 8792。应返回 insufficient、timeout 且无直接引文。不要将超时实验混入正常组。
+
+第 2、3 步会发送评测标记，需先按[评测流量与管理员凭据](#评测流量与管理员凭据)设置管理员凭据；第 1 步 probe 不访问问答接口，不需要管理员。
 
 ## LangGraph 版本验收
 
@@ -84,7 +105,7 @@ python -m benchmarks.compound --before http://127.0.0.1:18794 --after http://127
 
 ## 复现
 
-在仓库根目录启动已连接 Neo4j 的后端，用未修改的内置语料运行：
+在仓库根目录启动已连接 Neo4j 的后端，用未修改的内置语料运行：以下评测命令均需先按[评测流量与管理员凭据](#评测流量与管理员凭据)设置管理员凭据；未设置时脚本以非零状态退出。
 
 ~~~sh
 python benchmarks/run.py --output benchmarks/results/my-run

@@ -26,15 +26,15 @@ def _choose_topic(q, choices):
     return result
 
 
-def _prepare(q, actor):
+def _prepare(q, actor, *, benchmark=False):
     for aid in q.attachments:
         attachments.check_owner(aid, actor.name if actor else None)
-    return dialogue.resolve(actor, q)
+    return dialogue.resolve(actor, q, benchmark=benchmark)
 
 
-def _trace_metadata(request):
+def _trace_metadata(request, actor):
     benchmark = request.headers.get("x-heartqa-benchmark", "").strip()
-    if not benchmark:
+    if not benchmark or actor is None or actor.role != "admin":
         return {"source": "online"}
     if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", benchmark):
         raise HTTPException(400, "评测标识格式不正确")
@@ -76,6 +76,7 @@ def _events(q, graph, actor, choices, trace_metadata=None):
     if choices:
         yield {"type": "result", "data": _choose_topic(q, choices)}
         return
+    benchmark = (trace_metadata or {}).get("source") == "benchmark"
     with observability.trace(trace_metadata) as span:
         yield {"type": "stage", "stage": "retrieval"}
         name = getattr(actor, "name", None)
@@ -96,7 +97,9 @@ def _events(q, graph, actor, choices, trace_metadata=None):
             if ledger is not None:
                 result.setdefault("trace", {})["model_budget"] = ledger.snapshot()
                 ledger.attach(span)
-        if turn := personal.save(actor, q, {q.mode: result}, q.mode):
+        if turn := personal.save(
+            actor, q, {q.mode: result}, q.mode, benchmark=benchmark
+        ):
             result["conversation"] = turn
         observability.finish(span, result)
         yield {"type": "result", "data": result}
@@ -105,8 +108,10 @@ def _events(q, graph, actor, choices, trace_metadata=None):
 @router.post("/api/qa", tags=["问答"])
 def qa(q: Question, request: Request, actor: auth.OptionalActor):
     """默认 auto + jev。设置 decision=local、semantic=false、generator=extract 使用本地问答。"""
-    q, choices = _prepare(q, actor)
-    trace_metadata = _trace_metadata(request)
+    trace_metadata = _trace_metadata(request, actor)
+    q, choices = _prepare(
+        q, actor, benchmark=trace_metadata["source"] == "benchmark"
+    )
     for event in _events(q, request.app.state.graph, actor, choices, trace_metadata):
         if event["type"] == "result":
             return event["data"]
@@ -116,8 +121,10 @@ def qa(q: Question, request: Request, actor: auth.OptionalActor):
 @router.post("/api/qa/stream", tags=["问答"])
 def stream(q: Question, request: Request, actor: auth.OptionalActor):
     """POST SSE. Only the terminal result is authoritative and saved."""
-    q, choices = _prepare(q, actor)
-    trace_metadata = _trace_metadata(request)
+    trace_metadata = _trace_metadata(request, actor)
+    q, choices = _prepare(
+        q, actor, benchmark=trace_metadata["source"] == "benchmark"
+    )
 
     def encode(event):
         return "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
@@ -161,7 +168,9 @@ def compare(
     q: Question, request: Request, actor: auth.OptionalActor, expanded: bool = False
 ):
     """固定同一语料与生成器，默认两路，expanded=true 时附加组合检索。图谱不可用时返回 503。"""
-    q, choices = _prepare(q, actor)
+    trace_metadata = _trace_metadata(request, actor)
+    benchmark = trace_metadata["source"] == "benchmark"
+    q, choices = _prepare(q, actor, benchmark=benchmark)
     if choices:
         gap = _choose_topic(q, choices)
         return {
@@ -175,7 +184,6 @@ def compare(
     with store.database() as db:
         before = store.active_ids(db)
     recall = Recall(request.app.state.graph)
-    trace_metadata = _trace_metadata(request)
     result = {}
     with model_budget.answer_ledger(q) as ledger:
         identity = (
@@ -200,6 +208,12 @@ def compare(
         after = store.active_ids(db)
     if after != before:
         raise HTTPException(409, "对照期间资料发生更新，请重试")
-    if turn := personal.save(actor, q, result, "compare3" if expanded else "compare"):
+    if turn := personal.save(
+        actor,
+        q,
+        result,
+        "compare3" if expanded else "compare",
+        benchmark=benchmark,
+    ):
         result["conversation"] = turn
     return {"revisions": sorted(before), **result}

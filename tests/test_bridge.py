@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from app import store
 from app.compound import split_question
 from app.main import app
+from benchmarks import eval_auth
 from benchmarks.mixed_eval import dataset
 from benchmarks.passage_eval import trial
 
@@ -20,7 +21,10 @@ def client(tmp_path_factory):
         env.setenv("ECG_GRAPH_SCOPE", "test-bridge-" + uuid4().hex)
         env.setenv("ECG_SEED_PROFILE", "zhmix")
         env.setenv("NEO4J_URI", os.getenv("ECG_TEST_BOLT", ""))
+        env.setenv("HEARTQA_EVAL_ADMIN_USER", "eval-admin")
+        env.setenv("HEARTQA_EVAL_ADMIN_PASSWORD", "eval-admin-password")
         with TestClient(app) as session:
+            eval_auth.provision_disposable_admin()
             yield session
 
 

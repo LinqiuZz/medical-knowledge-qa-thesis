@@ -158,9 +158,13 @@ class _BodyResponse:
 class BodyClient:
     """Serve one fixed /api/qa body; delegate /api/evidence to the real client."""
 
-    def __init__(self, client, body):
+    def __init__(self, client, body=None):
         self._client = client
         self._body = body
+
+    def with_body(self, body):
+        self._body = body
+        return self
 
     def post(self, url, **kwargs):
         if url == "/api/qa":
@@ -171,9 +175,14 @@ class BodyClient:
         return self._client.get(url, **kwargs)
 
 
-def _run_scorer(check, client, case, body, reviewer):
+def _run_scorer(check, client, case, body, reviewer, *, replay=None):
+    target = (
+        replay.with_body(copy.deepcopy(body))
+        if replay is not None
+        else BodyClient(client, copy.deepcopy(body))
+    )
     try:
-        row = check(BodyClient(client, copy.deepcopy(body)), case, "rag", reviewer)
+        row = check(target, case, "rag", reviewer)
     except Exception as exc:  # noqa: BLE001 - old scoring exceptions are recorded
         return {"ok": False, "raised": f"{type(exc).__name__} ({exc})"}
     return {
@@ -290,7 +299,7 @@ def _summarize(items):
 
 def run_paired_acceptance(client, cases=None, legacy_path=LEGACY_SOURCE):
     """Run the paired offline contract retest against a TestClient-like client."""
-    from benchmarks import dsh as candidate_dsh
+    from benchmarks import dsh as candidate_dsh, eval_auth
     from benchmarks.aggregate_contract import CONTRACT, CONTRACT_VERSION
     from benchmarks.aggregate_contract import validate as validate_aggregate
 
@@ -299,20 +308,21 @@ def run_paired_acceptance(client, cases=None, legacy_path=LEGACY_SOURCE):
     for case in case_list:
         response = client.post(
             "/api/qa",
-            headers={"X-HeartQA-Benchmark": "dsh"},
+            headers=eval_auth.marker(client, "dsh"),
             json={"question": case["question"], "mode": "rag"},
         )
         response.raise_for_status()
         responses[case["id"]] = response.json()
 
     legacy = load_legacy_scorer(legacy_path)
+    replay = BodyClient(client)
     samples = build_samples([c for c in case_list if c["id"] != HOLDOUT_CASE["id"]], responses)
     items = []
     for sample in samples:
         body = sample["body"]
         contract = validate_aggregate(body)
-        baseline = _run_scorer(legacy.check, client, sample["case"], body, sample["reviewer"])
-        candidate = _run_scorer(candidate_dsh.check, client, sample["case"], body, sample["reviewer"])
+        baseline = _run_scorer(legacy.check, client, sample["case"], body, sample["reviewer"], replay=replay)
+        candidate = _run_scorer(candidate_dsh.check, client, sample["case"], body, sample["reviewer"], replay=replay)
         items.append(
             {
                 "group": sample["group"],
@@ -364,8 +374,8 @@ def run_paired_acceptance(client, cases=None, legacy_path=LEGACY_SOURCE):
         "name": "S4_reviewer_dsh_injected_accept_control",
         "reviewer": "dsh",
         "response_contract_ok": control_contract["ok"],
-        "baseline": _run_scorer(legacy.check, client, s4, s4_dsh, "dsh"),
-        "candidate": _run_scorer(candidate_dsh.check, client, s4, s4_dsh, "dsh"),
+        "baseline": _run_scorer(legacy.check, client, s4, s4_dsh, "dsh", replay=replay),
+        "candidate": _run_scorer(candidate_dsh.check, client, s4, s4_dsh, "dsh", replay=replay),
     }
 
     failures = []
@@ -498,8 +508,10 @@ def main(argv=None):
         with isolated_offline_env(Path(tmp) / "qa.sqlite3"):
             from fastapi.testclient import TestClient
             from app.main import app
+            from benchmarks import eval_auth
 
             with TestClient(app) as client:
+                eval_auth.ensure_disposable_admin(client)
                 result = run_paired_acceptance(client)
             from benchmarks.dsh import DIGEST
 

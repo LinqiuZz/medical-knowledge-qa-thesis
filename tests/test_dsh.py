@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from app import dsh, review, store
 from app.main import app
+from benchmarks import eval_auth
 from benchmarks.aggregate_contract import CONTRACT_VERSION
 from benchmarks.aggregate_contract import validate as validate_aggregate
 from benchmarks.dsh import cases, check
@@ -22,7 +23,10 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("ECG_DB", str(tmp_path / "qa.sqlite3"))
     monkeypatch.setenv("ECG_DSH_TIMEOUT", "10")
     monkeypatch.delenv("NEO4J_URI", raising=False)
+    monkeypatch.setenv("HEARTQA_EVAL_ADMIN_USER", "eval-admin")
+    monkeypatch.setenv("HEARTQA_EVAL_ADMIN_PASSWORD", "eval-admin-password")
     with TestClient(app) as c:
+        eval_auth.ensure_disposable_admin(c)
         yield c
 
 

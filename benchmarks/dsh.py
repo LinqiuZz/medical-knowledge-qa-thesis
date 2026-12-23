@@ -12,6 +12,7 @@ import httpx
 
 from app import dsh, review
 
+from . import eval_auth
 from .aggregate_contract import validate as validate_aggregate
 from .run import ROOT, load, snapshot
 
@@ -214,7 +215,7 @@ def check(client, case, mode, reviewer):
         payload["reviewer"] = reviewer
     body = client.post(
         "/api/qa",
-        headers={"X-HeartQA-Benchmark": "dsh"},
+        headers=eval_auth.marker(client, "dsh"),
         json=payload,
     ).raise_for_status().json()
     elapsed = round((perf_counter() - start) * 1000, 2)
@@ -383,6 +384,7 @@ def main():
     with httpx.Client(
         base_url=f"http://127.0.0.1:{args.port}", timeout=1300, trust_env=False
     ) as client:
+        eval_auth.require_admin(client)
         if args.command == "timeout":
             row = check(client, cases()[0], "rag", "dsh")
             print(json.dumps(row))

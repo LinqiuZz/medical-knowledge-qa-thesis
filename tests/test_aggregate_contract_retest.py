@@ -7,7 +7,7 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
-from benchmarks import aggregate_contract_retest as retest
+from benchmarks import aggregate_contract_retest as retest, eval_auth
 
 
 @pytest.fixture
@@ -16,9 +16,12 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("ECG_DB", str(tmp_path / "qa.sqlite3"))
     monkeypatch.setenv("ECG_DSH_TIMEOUT", "10")
     monkeypatch.delenv("NEO4J_URI", raising=False)
+    monkeypatch.setenv("HEARTQA_EVAL_ADMIN_USER", "eval-admin")
+    monkeypatch.setenv("HEARTQA_EVAL_ADMIN_PASSWORD", "eval-admin-password")
     from app.main import app
 
     with TestClient(app) as c:
+        eval_auth.ensure_disposable_admin(c)
         yield c
 
 
