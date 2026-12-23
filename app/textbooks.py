@@ -168,8 +168,11 @@ def locator(card):
 def shelf(db):
     meta = config("index")
     available = db.execute(
-        "SELECT e.book FROM textbook_edition e JOIN revision r ON e.revision=r.id "
-        "WHERE r.state='published' AND e.digest=?",
+        # The digest authenticates the bundled reading edition. Visibility
+        # follows the active QA revision of that same source, including edits.
+        "SELECT e.book FROM textbook_edition e JOIN revision seed ON e.revision=seed.id "
+        "JOIN revision r ON r.source=seed.source AND r.state='published' "
+        "WHERE e.digest=?",
         (meta["body_sha256"],),
     )
     keys = {row[0] for row in available}

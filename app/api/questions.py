@@ -57,9 +57,10 @@ def _trace_metadata(request):
 def _with_ledger(events, ledger, *, binding=None):
     """Advance a streaming generator inside the ledger's context, one step at a time.
 
-    A context-manager scope cannot span a generator yield under Starlette (the
-    context variable token is bound to the context where it was created). Each
-    next() runs inside a fresh same-context scope instead.
+    Starlette runs a sync SSE body in a threadpool and copies the context for
+    every next() call, so a ContextVar set around a yield would not survive to
+    the following step.  Enter the same ledger scope inside each step instead,
+    then restore it before yielding the event outward (no suspended leak).
     """
     if ledger is None:
         yield from events
@@ -78,7 +79,8 @@ def _with_ledger(events, ledger, *, binding=None):
                     return
             yield event
     finally:
-        if close := getattr(iterator, "close", None):
+        close = getattr(iterator, "close", None)
+        if close is not None:
             with model_budget.ledger_scope(ledger):
                 close()
 
@@ -89,21 +91,20 @@ def _events(q, graph, actor, choices, trace_metadata=None):
         return
     with observability.trace(trace_metadata) as span:
         yield {"type": "stage", "stage": "retrieval"}
+        name = getattr(actor, "name", None)
         with model_budget.answer_ledger(q) as ledger:
-            identity = (
-                ledger.bind(user=actor.name if actor else None)
-                if ledger is not None
-                else nullcontext()
-            )
-            with identity:
+            if ledger is None:
                 result = answer(q, Recall(graph), observer=span)
+            else:
+                with ledger.bind(user=name):
+                    result = answer(q, Recall(graph), observer=span)
+        stream = _with_ledger(
+            lingshu.generate(q, result), ledger, binding={"user": name}
+        )
         try:
-            yield from _with_ledger(
-                lingshu.generate(q, result),
-                ledger,
-                binding={"user": actor.name if actor else None},
-            )
+            yield from stream
         finally:
+            stream.close()
             if ledger is not None:
                 result.setdefault("trace", {})["model_budget"] = ledger.snapshot()
                 ledger.attach(span)
@@ -161,7 +162,6 @@ def stream(q: Question, request: Request, actor: auth.OptionalActor):
             yield encode(
                 {"type": "error", "status": 500, "detail": "问答处理失败，请重试。"}
             )
-
         finally:
             with anyio.CancelScope(shield=True):
                 await anyio.to_thread.run_sync(ctx.run, events.close)
@@ -196,7 +196,7 @@ def compare(
     result = {}
     with model_budget.answer_ledger(q) as ledger:
         identity = (
-            ledger.bind(user=actor.name if actor else None)
+            ledger.bind(user=getattr(actor, "name", None))
             if ledger is not None
             else nullcontext()
         )
