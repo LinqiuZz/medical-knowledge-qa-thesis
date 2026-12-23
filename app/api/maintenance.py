@@ -1,3 +1,4 @@
+import json
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -50,6 +51,28 @@ def _contract_declaration(article: Article, data: ContractDeclaration):
         locations=[item.model_dump() for item in data.locations],
         review_status="pending",
     )
+
+
+def _contract_summary(row):
+    return {
+        "source": row["source"],
+        "digest": row["digest"],
+        "review_status": row["review_status"],
+        "reviewer": row["reviewer"],
+        "updated": row["updated"],
+        "declaration": json.loads(row["document"]),
+    }
+
+
+def _review_log(db, source: str, digest: str):
+    return [
+        dict(item)
+        for item in db.execute(
+            "SELECT id, source, digest, decision, reviewer, note, at "
+            "FROM source_review_log WHERE source=? AND digest=? ORDER BY id DESC",
+            (source, digest),
+        )
+    ]
 
 
 @router.post("/api/admin/source-contracts/preflight", tags=["维护"])
@@ -112,6 +135,31 @@ def register_contract(body: ContractRequest, actor: str = Depends(auth.admin)):
         "review_status": declaration.review_status,
         "reviewer": declaration.reviewer,
     }
+
+
+@router.get("/api/admin/source-contracts", tags=["维护"])
+def source_contract_list(actor: str = Depends(auth.admin)):
+    with store.database() as db:
+        rows = db.execute(
+            "SELECT source,digest,document,review_status,reviewer,updated "
+            "FROM source_contract ORDER BY source, updated DESC, digest"
+        ).fetchall()
+        return [_contract_summary(row) for row in rows]
+
+
+@router.get("/api/admin/source-contracts/{source}/{digest}", tags=["维护"])
+def source_contract_detail(source: str, digest: str, actor: str = Depends(auth.admin)):
+    with store.database() as db:
+        row = db.execute(
+            "SELECT source,digest,document,review_status,reviewer,updated "
+            "FROM source_contract WHERE source=? AND digest=?",
+            (source, digest),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(404, "来源契约不存在")
+        value = _contract_summary(row)
+        value["review_log"] = _review_log(db, source, digest)
+    return value
 
 
 @router.post("/api/admin/source-contracts/import", tags=["维护"])
@@ -240,7 +288,9 @@ def revision(rid: str, actor: str = Depends(auth.admin)):
         row = dict(store.info(db, rid))
         record = db.execute("SELECT * FROM review WHERE revision=?", (rid,)).fetchone()
         row["review"] = dict(record) if record else None
-    row["article"] = Article.model_validate_json(row["article"]).model_dump(mode="json")
+    article = Article.model_validate_json(row["article"])
+    row["digest"] = source_contract.article_digest(article)
+    row["article"] = article.model_dump(mode="json")
     return row
 
 
