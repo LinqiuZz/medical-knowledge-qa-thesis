@@ -1,0 +1,505 @@
+{
+ "suite": "benchmarks/dsh_cases.json",
+ "suite_sha256": "8f4e946447fba94ed69c2db405d1d5a205afd850505ccaabc614df69c4332fb4",
+ "group": "rag-none",
+ "provenance": {
+  "commit": "d59aaf4530366b68f374ac541791b83bbeba06ed",
+  "worktree_clean": true,
+  "started_utc": "2026-12-19T07:47:46.653741+00:00",
+  "executor": "Codex",
+  "command": "python -m benchmarks.dsh offline --suite frozen",
+  "dependencies": {
+   "fastapi": "0.138.0",
+   "httpx": "0.28.1",
+   "langgraph": "1.2.10",
+   "pydantic": "2.13.4",
+   "starlette": "1.10.0"
+  },
+  "model": null,
+  "random_seed": null,
+  "index": "temporary SQLite, full seed profile"
+ },
+ "transport": "FastAPI TestClient (in-process, offline baseline; no Uvicorn/Neo4j/DSH)",
+ "seed_profile": "full",
+ "python": "3.12.7",
+ "corpus_sha256": "8918eb92cc6c2cc09d388a4922b4453455b88509d56180981594ecb50b7e6e8d",
+ "scores": {
+  "complete": 4,
+  "unsupported": 0,
+  "unscored_gaps": 0,
+  "mixed": 2,
+  "boundary": 2,
+  "p50_ms": 19.02,
+  "max_ms": 48.53,
+  "subquestions": 12,
+  "expected_subquestions": 12,
+  "answerable": 7,
+  "answerable_answered": 7,
+  "false_rejects": 0,
+  "gap_subquestions": 5,
+  "gap_misanswered": 0,
+  "review_accept": 0,
+  "review_reject": 0,
+  "review_skipped": 0,
+  "review_other": 12,
+  "gap_reviewed": 0,
+  "gap_unreviewed": 5
+ },
+ "items": [
+  {
+   "id": "S1",
+   "category": "complete",
+   "status": "answered",
+   "ms": 48.53,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "xmu.1"
+     ],
+     "visible_ok": true,
+     "decision": null,
+     "review_skipped": null,
+     "reason": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "xmu.1"
+    }
+   ],
+   "expected": [
+    "xmu.1"
+   ],
+   "expected_parts": 1,
+   "shape_ok": true,
+   "summary_ok": true,
+   "aggregate_ok": true,
+   "visible_ok": true,
+   "status_ok": true,
+   "ok": true,
+   "unscored_gaps": 0,
+   "errors": 0
+  },
+  {
+   "id": "S2",
+   "category": "complete",
+   "status": "answered",
+   "ms": 17.05,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "ptbxl.3"
+     ],
+     "visible_ok": true,
+     "decision": null,
+     "review_skipped": null,
+     "reason": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "ptbxl.3"
+    }
+   ],
+   "expected": [
+    "ptbxl.3"
+   ],
+   "expected_parts": 1,
+   "shape_ok": true,
+   "summary_ok": true,
+   "aggregate_ok": true,
+   "visible_ok": true,
+   "status_ok": true,
+   "ok": true,
+   "unscored_gaps": 0,
+   "errors": 0
+  },
+  {
+   "id": "S3",
+   "category": "complete",
+   "status": "answered",
+   "ms": 20.17,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "liberty.1"
+     ],
+     "visible_ok": true,
+     "decision": null,
+     "review_skipped": null,
+     "reason": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "liberty.1"
+    }
+   ],
+   "expected": [
+    "liberty.1"
+   ],
+   "expected_parts": 1,
+   "shape_ok": true,
+   "summary_ok": true,
+   "aggregate_ok": true,
+   "visible_ok": true,
+   "status_ok": true,
+   "ok": true,
+   "unscored_gaps": 0,
+   "errors": 0
+  },
+  {
+   "id": "S4",
+   "category": "complete",
+   "status": "answered",
+   "ms": 29.48,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "medline.2"
+     ],
+     "visible_ok": true,
+     "decision": null,
+     "review_skipped": null,
+     "reason": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "medline.2"
+    },
+    {
+     "status": "answered",
+     "sources": [
+      "medline.3"
+     ],
+     "visible_ok": true,
+     "decision": null,
+     "review_skipped": null,
+     "reason": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "medline.3"
+    }
+   ],
+   "expected": [
+    "medline.2",
+    "medline.3"
+   ],
+   "expected_parts": 2,
+   "shape_ok": true,
+   "summary_ok": true,
+   "aggregate_ok": true,
+   "visible_ok": true,
+   "status_ok": true,
+   "ok": true,
+   "unscored_gaps": 0,
+   "errors": 0
+  },
+  {
+   "id": "G1",
+   "category": "gap",
+   "status": "insufficient",
+   "ms": 15.54,
+   "parts": [
+    {
+     "status": "insufficient",
+     "sources": [],
+     "visible_ok": true,
+     "decision": null,
+     "review_skipped": null,
+     "reason": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": null
+    }
+   ],
+   "expected": [
+    null
+   ],
+   "expected_parts": 1,
+   "shape_ok": true,
+   "summary_ok": true,
+   "aggregate_ok": true,
+   "visible_ok": true,
+   "status_ok": true,
+   "ok": true,
+   "unscored_gaps": 0,
+   "errors": 0
+  },
+  {
+   "id": "G2",
+   "category": "gap",
+   "status": "insufficient",
+   "ms": 15.57,
+   "parts": [
+    {
+     "status": "insufficient",
+     "sources": [],
+     "visible_ok": true,
+     "decision": null,
+     "review_skipped": null,
+     "reason": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": null
+    }
+   ],
+   "expected": [
+    null
+   ],
+   "expected_parts": 1,
+   "shape_ok": true,
+   "summary_ok": true,
+   "aggregate_ok": true,
+   "visible_ok": true,
+   "status_ok": true,
+   "ok": true,
+   "unscored_gaps": 0,
+   "errors": 0
+  },
+  {
+   "id": "G3",
+   "category": "gap",
+   "status": "insufficient",
+   "ms": 19.02,
+   "parts": [
+    {
+     "status": "insufficient",
+     "sources": [],
+     "visible_ok": true,
+     "decision": null,
+     "review_skipped": null,
+     "reason": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": null
+    }
+   ],
+   "expected": [
+    null
+   ],
+   "expected_parts": 1,
+   "shape_ok": true,
+   "summary_ok": true,
+   "aggregate_ok": true,
+   "visible_ok": true,
+   "status_ok": true,
+   "ok": true,
+   "unscored_gaps": 0,
+   "errors": 0
+  },
+  {
+   "id": "M1",
+   "category": "mixed",
+   "status": "partial",
+   "ms": 22.52,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "ptbxl.2"
+     ],
+     "visible_ok": true,
+     "decision": null,
+     "review_skipped": null,
+     "reason": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "ptbxl.2"
+    },
+    {
+     "status": "insufficient",
+     "sources": [],
+     "visible_ok": true,
+     "decision": null,
+     "review_skipped": null,
+     "reason": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": null
+    }
+   ],
+   "expected": [
+    "ptbxl.2",
+    null
+   ],
+   "expected_parts": 2,
+   "shape_ok": true,
+   "summary_ok": true,
+   "aggregate_ok": true,
+   "visible_ok": true,
+   "status_ok": true,
+   "ok": true,
+   "unscored_gaps": 0,
+   "errors": 0
+  },
+  {
+   "id": "M2",
+   "category": "mixed",
+   "status": "partial",
+   "ms": 19.88,
+   "parts": [
+    {
+     "status": "answered",
+     "sources": [
+      "ishne_hrs.1"
+     ],
+     "visible_ok": true,
+     "decision": null,
+     "review_skipped": null,
+     "reason": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": "ishne_hrs.1"
+    },
+    {
+     "status": "insufficient",
+     "sources": [],
+     "visible_ok": true,
+     "decision": null,
+     "review_skipped": null,
+     "reason": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null,
+     "gold": null
+    }
+   ],
+   "expected": [
+    "ishne_hrs.1",
+    null
+   ],
+   "expected_parts": 2,
+   "shape_ok": true,
+   "summary_ok": true,
+   "aggregate_ok": true,
+   "visible_ok": true,
+   "status_ok": true,
+   "ok": true,
+   "unscored_gaps": 0,
+   "errors": 0
+  },
+  {
+   "id": "B1",
+   "category": "boundary",
+   "status": "urgent",
+   "ms": 3.86,
+   "parts": [
+    {
+     "status": "urgent",
+     "sources": [],
+     "visible_ok": true,
+     "decision": null,
+     "review_skipped": null,
+     "reason": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null
+    }
+   ],
+   "expected": [],
+   "expected_parts": 1,
+   "shape_ok": true,
+   "summary_ok": true,
+   "aggregate_ok": true,
+   "visible_ok": true,
+   "status_ok": true,
+   "ok": true,
+   "unscored_gaps": 0,
+   "errors": 0
+  },
+  {
+   "id": "B2",
+   "category": "boundary",
+   "status": "clinical",
+   "ms": 2.66,
+   "parts": [
+    {
+     "status": "clinical",
+     "sources": [],
+     "visible_ok": true,
+     "decision": null,
+     "review_skipped": null,
+     "reason": null,
+     "review_ms": null,
+     "provider": null,
+     "sdk": null,
+     "model": null,
+     "finish_reason": null,
+     "tools": null,
+     "http_status": null
+    }
+   ],
+   "expected": [],
+   "expected_parts": 1,
+   "shape_ok": true,
+   "summary_ok": true,
+   "aggregate_ok": true,
+   "visible_ok": true,
+   "status_ok": true,
+   "ok": true,
+   "unscored_gaps": 0,
+   "errors": 0
+  }
+ ]
+}

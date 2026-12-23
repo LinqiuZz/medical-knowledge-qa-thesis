@@ -8,7 +8,7 @@ from . import subquestion_result
 from .compound import COMPARE, DISTRIBUTE, QUESTION_WORD, REFERENCE, mentions
 from .decision import detect_intent
 from .focus import focus
-from .terms import SPELLING_VARIANTS, alias_index
+from .terms import SPELLING_VARIANTS, alias_index, has_leading_locative
 
 CLAUSE = re.compile(r"[^,，]+")
 NEGATIVE = re.compile(
@@ -78,6 +78,8 @@ def _question_scope(text, spans):
     # Never discard a conditional, a second request, a correction or a bare
     # coordinated subject. Treat unknown qualifiers as constraints.
     sibling = other[0].strip()
+    if has_leading_locative(sibling):
+        return None
     if any(
         c in sibling
         for c in (

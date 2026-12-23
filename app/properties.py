@@ -5,11 +5,13 @@ import unicodedata
 from dataclasses import dataclass, field
 
 from .compound import REFERENCE
-from .terms import norm
+from .terms import norm, strip_question_intro
 
 # Interrogative syntax is independent of the subject and of the corpus.
 _SLOT = re.compile(
-    r"什么时候|什么样的|什么|哪些|哪儿|哪里|何处|怎样|(?P<quantity>几[个种项条类])|哪一侧|哪(?:[一几][个种项条类]|(?P<count>[两二三四234])?[种项个条类]?)"
+    r"什么时候|什么样的|什么|哪些|哪儿|哪里|何处|怎样"
+    r"|(?P<quantity>几[个种项条类次]|多少次)"
+    r"|哪一侧|哪(?:[一几][个种项条类]|(?P<count>[两二三四234])?[种项个条类]?)"
 )
 _COORD = re.compile(r"、|(?<!参)与|或|和|及|左右|乘")
 _NEGATIVE = re.compile(r"不(?!同|适|足)|无法|并非|无需|未|禁止")
@@ -63,6 +65,12 @@ def _normalize(text):
     for before, after in _EQUIVALENTS:
         text = text.replace(before, after)
     return _FILLERS.sub("", text)
+
+
+def _modifier_key(text):
+    """Compare a leading scope such as '在X中' and '在X里' equally."""
+    value = _normalize(text)
+    return value[:-1] if value.endswith(("中", "里", "内", "上")) else value
 
 
 def _norm_with_spans(text):
@@ -229,7 +237,11 @@ class PropertyMatch:
                 before, _, tail = min(mentions, key=lambda m: (len(m[0]), -len(m[1])))
                 # A literal modifier must bind the same mention. For an inverted
                 # index entry require an explicit grammatical subject as well.
-                if (self.modifier or answers) and before != self.modifier:
+                modifier_matches = before == self.modifier or (
+                    bool(self.modifier)
+                    and _modifier_key(before) == _modifier_key(self.modifier)
+                )
+                if (self.modifier or answers) and not modifier_matches:
                     reason = "subject"
                     continue
                 if self.qualifier:
@@ -432,9 +444,9 @@ def direct_property(question, subject, catalogue, evidence):
 def property_filter(question, wanted, catalogue, *, context=()):
     """Build one subject + two literal constraints around the unknown value."""
     compact, spans = _norm_with_spans(question)
-    leading = re.match(r"^(?:请问|想知道)", compact)
-    text_start = leading.end() if leading else 0
-    text = compact[text_start:].rstrip("?!。呢")
+    stripped = strip_question_intro(compact)
+    text_start = len(compact) - len(stripped) if compact.endswith(stripped) else 0
+    text = stripped.rstrip("?!。呢")
     text_end = text_start + len(text)
     aliases = {
         ident: tuple(norm(a) for a in catalogue[ident]["aliases"] if a)
@@ -542,7 +554,7 @@ def property_filter(question, wanted, catalogue, *, context=()):
             setting_id,
             catalogue,
             modifier,
-            (slot["quantity"] or "")[1:],
+            (slot["quantity"] or "")[-1:],
             qualifier,
             right_span=right_span,
         )
