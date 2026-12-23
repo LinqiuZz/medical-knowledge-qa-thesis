@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/actions/workflows/ci.yml/badge.svg)](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/actions/workflows/ci.yml)
 
-**检索优化交接**　[37 条证据损失诊断](benchmarks/results/retrieval100/diagnosis/report.md) · [100 题逐题对照](benchmarks/results/retrieval100/diagnosis/paired.csv) · [证据筛选明细](benchmarks/results/retrieval100/diagnosis/evidence-loss.csv) · [复现与后续任务](docs/HANDOFF.md)
+**检索优化交接**　[37 条证据损失诊断](benchmarks/results/retrieval100/diagnosis/report.md) · [100 题逐题对照](benchmarks/results/retrieval100/diagnosis/paired.csv) · [证据筛选明细](benchmarks/results/retrieval100/diagnosis/evidence-loss.csv) · [复现与后续任务](docs/HANDOFF.md) · [R2 基线与独立服务安装](docs/R2-BASELINE.md) · [QuestionPlan 影子对照](docs/PLAN-CONTRACT-SHADOW.md) · [证据资格影子对照](docs/QUALIFICATION-SHADOW.md) · [子问复核影子对照](docs/REVIEW-ASSEMBLY-SHADOW.md)
 
 [本地 Langfuse 部署、登录与入库核验](deploy/langfuse/README.md) · [问答追踪](http://127.0.0.1:3000/project/heartqa/traces) · [评测评分](http://127.0.0.1:3000/project/heartqa/scores) · [LangGraph 节点耗时](README.md#langfuse-节点追踪与评测看板)
 
@@ -43,6 +43,8 @@
 [运行与答辩手册](START_HERE.md) · [Word 说明书](docs/thesis.docx) · [PDF 说明书](docs/thesis.pdf) · [整机验收](benchmarks/results/acceptance/report.md)
 
 **架构升级（PR #23 已合并；[Draft PR #24](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/24)）**　[交付记录](docs/ARCHITECTURE-UPGRADE-PROGRESS-20261218.md) · [测试记录](docs/ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md) · [混合排除修正后 v3 复测](benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/report.md) · [审查复核复测](benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/review-retest-20261218.md) · [Round 4 #12 Trial 账本修正后 v3 复测](benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md) · [Round 5 #12 fusion 贡献 ids 后 v3 复测](benchmarks/results/v3-architecture-20261218-fusion-provenance/report.md) · [Round 6 #12 本地快照图谱四臂（时延已失效）](benchmarks/results/v3-architecture-20261218-snapshot-graph/report.md) · [Round 8 #29/#30 复核修复与更正后四臂时延](benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md) · [Round 9 #14 公开合成四臂验收报告](benchmarks/results/architecture-ablation-public-20261218/report.md)
+
+**R3 验收回执**　[#25 当前受测提交 a73f7ad 公开离线回执（368/368）](benchmarks/results/r3-acceptance-20261220-a73f7ad/README.md) · [含私有历史回执（404/404，单列）](benchmarks/results/r3-acceptance-20261220-a73f7ad-private-history/README.md) · [上一轮 1702b48 公开离线回执（368/368，历史保留）](benchmarks/results/r3-acceptance-20261219-1702b48/README.md) · [R3 验收文档](docs/R3-ACCEPTANCE-20261218.md)
 
 [贡献指南](CONTRIBUTING.md) · [仓库管理规范](docs/REPOSITORY_MANAGEMENT.md) · [技术交接](docs/HANDOFF.md)
 
@@ -94,7 +96,7 @@ $env:NEO4J_PASSWORD = Read-Host -MaskInput 'Neo4j 密码'
 
 1. 调用 GET /api/samples 选择一个样例。GET /api/samples/ptbxl-00009 返回公开的测试折波形、dataset_annotations 和 inference。需要验证导入接口时，仅将已去标识的公开教学样例中同一格式的 wave 对象提交到 POST /api/ecg/analyze。输入单位为 mV，采样率 100 Hz，12 个导联各 1000 点。
 2. 打开 inference.candidates 中的 wiki_url 查看标签定义和来源。score、threshold 和 model_version 来自实际模型。没有标签达到验证集阈值时返回 insufficient。GET /api/ecg/model 提供当前模型卡、导联顺序和内置模型的测试成绩。
-3. 在 POST /api/qa 提交以下示例。context_entity 填上一步选中的实体 ID。复合回答按顺序返回 subanswers，每个子问附有状态、直接引用和 trace。GET /api/evidence/{id} 可以打开当前发布的原文段落、链接和版本。
+3. 在 POST /api/qa 提交以下示例。context_entity 填上一步选中的实体 ID。复合回答按顺序返回 subanswers，每个子问含原有状态、回答、引用与诊断 trace，并附 `contract.version=1` 的正式元数据。单问在结果顶层返回同一契约，流式接口在最终结果事件中返回对应结构。通过 GET /api/evidence/{id} 查看当前发布的原文段落、链接和版本。字段与历史兼容行为见[子问结果契约](docs/ARCHITECTURE.md#子问结果契约)。
 
 ~~~json
 {"question":"这个标签的中文含义是什么？心电图记录的是什么信号？","context_entity":"SR","mode":"auto","generator":"extract"}
@@ -165,7 +167,7 @@ flowchart LR
 
 手动 rag 固定使用 FTS5/BM25，手动 sag 固定使用 Neo4j 实体、关系和支撑段落。手动 SAG 遇到图服务不可用返回 HTTP 503。自动模式会在单个子问上选择路径或重试，trace.attempts 记录实际尝试。纯单问保留原响应形状。整题只有部分可答时返回 partial，正文保留已有结论并指出缺口。以上路径在 POST /api/qa/compare 中也可以按相同语料、生成器和引用预算直接对照。项目中的 SAG 指有界图谱检索。
 
-设置 `ECG_PARALLEL_SUBQUESTIONS=1`（只接受值 `1`）后，彼此独立且不含指代的连续子问会按阶段并发；依赖前序答案或含“它、前者/后者、前一种/后一种、所属的检查”等指代的子问仍单独按序执行。共享引用预算先按串行首问限额并发探测，再按前序实际用量调整、必要时重跑，最终仍由汇总阶段复核；`reviewer=dsh` 时保持串行。当前本地实验未显示并行加速（2026-12-18 合并 main 后 3 轮复跑 38/38 一致、22 道分阶段，P50 串行 19.55 ms、并行 23.10 ms；2026-12-16 旧表的 21 道、13.46/16.00 ms 仅作历史），详见[子问并行实验](benchmarks/results/parallel/report.md)。
+设置 `ECG_PARALLEL_SUBQUESTIONS=1`（只接受值 `1`）后，彼此独立且不含指代的连续子问会按阶段并发；依赖前序答案或含“它、前者/后者、前一种/后一种、所属的检查”等指代的子问仍单独按序执行。共享引用预算先按串行首问限额并发探测，再按前序实际用量调整、必要时重跑，最终仍由汇总阶段复核；`reviewer=dsh` 时保持串行。启用模型账本且设置请求尝试上限或截止时间时，子问也按原顺序串行执行，避免探测与重跑抢占后续子问的用量。当前本地实验未显示并行加速（2026-12-18 合并 main 后 3 轮复跑 38/38 一致、22 道分阶段，P50 串行 19.55 ms、并行 23.10 ms；2026-12-16 旧表的 21 道、13.46/16.00 ms 仅作历史），详见[子问并行实验](benchmarks/results/parallel/report.md)。可选 `HEARTQA_SUBQUESTION_STAGE_TIMEOUT`（秒，正数；未设置或 `0` 关闭）为每个并行阶段设置实际耗时超时：超时后不再发起新调用、等待在途调用收尾，普通接口返回 504，SSE 返回 status 为 504 的 error 事件；被取消且尚未发送的调用在模型账本中记为 `stage_cancelled`。
 
 | 参数 | 可用值与行为 |
 |---|---|
@@ -193,6 +195,12 @@ Moark 的自动选路在一次请求中给出首选路径和备用方案。仅�
 管理员登录后从“数据与分析 → 评测看板”或 `/#admin-eval` 进入看板。页面汇总在线问答、LangGraph 节点、最近问答、独立多跳四方案结果、Langfuse 离线评分和评测历史，并支持 JSON/CSV 导出。看板只读取 Langfuse 的技术元数据、评分汇总和本地冻结报告，不读取在线用户的问题、回答、附件、提示词或引用正文。独立评测展示冻结题面。在线指标仅统计明确标记为 online 的记录，评测、未标记及其他来源单独计数。接口为 `GET /api/admin/evaluation/dashboard`、`/report` 和 `/export.csv`，均要求管理员会话。
 
 独立多跳题集由工程人员从当前教学库编制，未经独立医学审稿或外部盲测。36 题的两跳/三跳对照、固定设置、严格匹配口径和已知局限见[独立多跳报告](benchmarks/results/independent/report.md)。
+
+链式问题的关系跨度与显式步数（如“向上查两级上位表型”“QT间期起点所在波群”）在 `app/chain.py` 统一解析，规划结果包含锚点、关系顺序、方向、跳数与失败原因；需要回退旧规划时设置环境变量 `ECG_CHAIN_PLAN=legacy`。详见 [#39 首次审计报告](benchmarks/results/multihop-plan-39-20261218/report.md)与 [Round 4 修复后正式复测（2026-12-20，受测 `9bf5f20`）](benchmarks/results/multihop-plan-39-20261220-rerun/report.md)。首次历史证据缺失、部分解决；新增复测完整记录，不替代首次。
+
+**Windows 已有工作树升级**：`324a465` 为 `pip-freeze.txt` 新增的 `text eol=lf` 不会自动刷新已有工作树。若 `git ls-files --eol -- benchmarks/results/multihop-plan-39-20261220-rerun/pip-freeze.txt` 仍显示 `w/crlf`（即使 `git status` 干净），先删除该工作树文件，再执行 `git restore --source=HEAD --worktree -- benchmarks/results/multihop-plan-39-20261220-rerun/pip-freeze.txt` 重新检出；详见复测报告 §9.3。
+
+Round 3 验证见 [verification-defdcf2.md](benchmarks/results/multihop-plan-39-20261218/verification-defdcf2.md)（受测提交 `defdcf2`）；历史记录：[ae13d0a 复审 head 复验](benchmarks/results/multihop-plan-39-20261218/verification-ae13d0ab.md)（修复前基线）、[bb30035 实现提交复验](benchmarks/results/multihop-plan-39-20261218/verification-bb30035.md)。
 
 ## 可选的逐子问证据复核
 
