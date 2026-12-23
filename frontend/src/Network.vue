@@ -2,6 +2,7 @@
 import { computed, shallowRef, ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { catalog, terms, name, api } from './service.js'
 import { drawMap, factKey } from './map.js'
+import { attachSpringTilt } from './motion.js'
 const { route } = defineProps({ route: Object })
 const center = route.id || (terms.value.has('QT') ? 'QT' : catalog.value[0]?.id)
 const proof = new Set(route.path ? route.path.split(',') : [])
@@ -13,6 +14,7 @@ const depth = ref(2),
   pane = ref()
 const local = computed(() => graph.value?.source === 'sqlite')
 let token = 0
+let stopTilt = null
 function navigate(e) {
   location.hash = 'network/' + e.target.value
 }
@@ -42,7 +44,11 @@ async function load(level) {
     if (turn !== token) return
     graph.value = data
     await nextTick()
-    if (turn === token && svg.value) drawMap(svg.value, data, proof, inspect)
+    if (turn === token && svg.value) {
+      drawMap(svg.value, data, proof, inspect)
+      stopTilt?.()
+      stopTilt = pane.value ? attachSpringTilt(pane.value, 2.2) : null
+    }
   } catch (e) {
     if (token === turn) issue.value = e.message
   }
@@ -50,7 +56,10 @@ async function load(level) {
 onMounted(() => {
   if (center) load(proof.size > 2 ? 3 : 2)
 })
-onUnmounted(() => token++)
+onUnmounted(() => {
+  token++
+  stopTilt?.()
+})
 </script>
 <template>
   <div class="network-view">
