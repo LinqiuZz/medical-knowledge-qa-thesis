@@ -52,17 +52,27 @@ def sample_answer():
     card = AnswerClient.card
     trace = {"selected": "rag", "generator": "extract"}
     supported = {
+        "id": 1,
         "question": "术语是什么？",
         "status": "answered",
         "answer": card["summary"],
-        "claims": [{"text": card["summary"], "citations": [card["id"]]}],
+        "claims": [
+            {
+                "text": card["summary"],
+                "citations": [card["id"]],
+                "subquestion_id": 1,
+            }
+        ],
+        "citation_ids": [card["id"]],
         "trace": trace,
     }
     gap = {
+        "id": 2,
         "question": "规格是多少？",
         "status": "insufficient",
         "answer": "现有资料不足。",
         "claims": [],
+        "citation_ids": [],
         "trace": trace,
     }
     return {

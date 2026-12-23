@@ -198,6 +198,8 @@ def test_backup_selected_by_jev_and_first_use_retained(service, monkeypatch):
     assert len(calls) == 3
     bench.check(updated, Counter(jev_route=1, jev_rerank=2, qwen=1), "jev")
     first["trace"]["decision"]["backup"] = "stop"
+    assert workflow.next_retrieval(state) == "retry"
+    first["contract"]["route_backup"] = "stop"
     assert workflow.next_retrieval(state) == "collect"
 
 
