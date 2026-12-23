@@ -10,7 +10,8 @@ import AdminSourceApproval from './AdminSourceApproval.vue'
 const busy = ref(false),
   note = ref(''),
   filter = ref(''),
-  dirty = ref(false)
+  dirty = ref(false),
+  rebased = ref('')
 const dashboard = shallowRef(null),
   selection = shallowRef(null),
   loading = ref(false),
@@ -107,11 +108,18 @@ async function reloadAfterBackground() {
       get('/api/revisions/' + selected.id),
       get('/api/sources/' + selected.article.source + '/history'),
     ])
-    const base = history.find((row) => row.state === 'published')?.id || null
+    const published = history.find((row) => row.state === 'published')
+    const base = published?.id || null
     const live = base ? (await get('/api/revisions/' + base)).article : null
     if (!turn.current() || selection.value !== selected) return
-    // Keep the editor ticket and its original draft base during background changes.
-    selection.value = { ...selected, current, history, live, base: dirty.value ? selected.base : base }
+    if (dirty.value && base !== selected.base) {
+      // Keep the unsaved form and its editor ticket, but move the save target to
+      // the new live base. Keeping a retired base would make every save a 409.
+      rebased.value = published
+        ? `当前发布版本已更新为 v${published.version}。未保存的编辑已保留；提交新草稿将基于 v${published.version} 保存，不会自动覆盖现行内容。`
+        : '当前来源已没有发布版本。未保存的编辑已保留；仍可提交新草稿。'
+    }
+    selection.value = { ...selected, current, history, live, base }
   } catch (e) {
     if (turn.current()) handle(e)
   } finally {
@@ -129,6 +137,7 @@ async function edit(id) {
   selection.value = null
   note.value = ''
   dirty.value = false
+  rebased.value = ''
   try {
     const revision = id
       ? await api('/api/revisions/' + id, undefined, undefined, { signal: turn.signal })
@@ -333,6 +342,7 @@ async function action(act, data) {
                 @dirty="dirty = true"
                 @save="action('save', $event)"
               />
+              <p v-if="rebased" id="draft-rebased" class="line warn" role="status">{{ rebased }}</p>
               <p v-if="dirty" class="muted">编辑内容尚未保存。请先提交新草稿，或重新选择已保存版本。</p>
               <p v-else-if="draft" class="muted">审核与发布仅针对已保存的 v{{ current.version }}。</p>
               <template v-if="draft && !current.review">

@@ -14,6 +14,7 @@ from app import store
 from app.main import app
 from app.models import Article
 
+from . import eval_auth
 from .run import timing
 
 
@@ -57,6 +58,7 @@ def main():
         os.environ.pop("NEO4J_URI", None)
         with TestClient(app) as c:
             seed()
+            eval_auth.ensure_disposable_admin(c)
 
             def query(n):
                 code = f"LOAD{(n * 37) % 300:04}"
@@ -64,7 +66,7 @@ def main():
                 result = (
                     c.post(
                         "/api/qa",
-                        headers={"X-HeartQA-Benchmark": "scale"},
+                        headers=eval_auth.marker(c, "scale"),
                         json={"question": code + " 是什么？", "mode": "rag"}
                     )
                     .raise_for_status()

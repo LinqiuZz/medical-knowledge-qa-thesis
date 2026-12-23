@@ -53,7 +53,7 @@ def topics(db, turn):
     return [{"id": k, "name": v} for k, v in choices.items()]
 
 
-def resolve(actor, question):
+def resolve(actor, question, *, benchmark=False):
     """A guard result or a new self-contained question must not inherit an old topic."""
     if not question.reply_to:
         return question, None
@@ -63,7 +63,10 @@ def resolve(actor, question):
         ), None
     if not actor:
         raise HTTPException(401, "请登录后继续追问")
-    if actor.role != "user":
+    # An admin signed in for a benchmark-marked request may keep a private
+    # evaluation dialogue (used by benchmarks/followup.py). Without the marker
+    # admins remain excluded from user history, exactly as before.
+    if actor.role != "user" and not (benchmark and actor.role == "admin"):
         raise HTTPException(403, "仅普通用户可以继续自己的问答")
     text = question.question.strip()
     chosen = question.context_entity

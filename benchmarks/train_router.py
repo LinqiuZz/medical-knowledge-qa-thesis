@@ -11,6 +11,7 @@ import numpy as np
 from app import router
 from app.models import Question
 
+from . import eval_auth
 from .architecture import probes
 from .atlas import HERE, cases, evaluate, graph_check
 from .run import fingerprint, load, snapshot
@@ -42,7 +43,7 @@ def observations(client):
                 body = (
                     client.post(
                         "/api/qa",
-                        headers={"X-HeartQA-Benchmark": "train-router"},
+                        headers=eval_auth.marker(client, "train-router"),
                         json={"mode": arm, "question": text, "candidate_limit": budget},
                     )
                     .raise_for_status()
@@ -129,6 +130,7 @@ if __name__ == "__main__":
     with httpx.Client(
         base_url=f"http://127.0.0.1:{args.port}", trust_env=False, timeout=30
     ) as client:
+        eval_auth.require_admin(client)
         rows = observations(client)
     model = fit(rows)
     args.out.parent.mkdir(exist_ok=True, parents=True)

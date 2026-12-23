@@ -1,5 +1,7 @@
 /** Pure labels and batch summaries for the admin source-approval screens. */
 
+import { withRetries } from './request.js'
+
 export const REASON_LABELS = {
   source_mismatch: '来源编号与声明不一致',
   source_type: '来源类型不在允许范围',
@@ -83,6 +85,39 @@ export function batchSummary(result = {}) {
     skipped,
     skippedCount: skipped.length,
     total: ids.length + rejected.length + skipped.length,
+  }
+}
+
+/**
+ * Resolve created revision ids to the labels BatchOutcome renders. Transient
+ * lookups get one retry; anything still missing is reported in `failed` so the
+ * panel can offer an explicit retry instead of silently showing only an id.
+ */
+export async function collectRevisionMeta(ids, load, { signal, attempts = 2, base = 150 } = {}) {
+  const entries = await Promise.all(
+    ids.map(async (id) => {
+      try {
+        const revision = await withRetries(() => load(id, signal), { attempts, signal, base })
+        return [id, { source: revision.source, version: revision.version, title: revision.article?.title }]
+      } catch {
+        return [id, null]
+      }
+    }),
+  )
+  return {
+    meta: Object.fromEntries(entries.filter(([, value]) => value)),
+    failed: entries.filter(([, value]) => !value).map(([id]) => id),
+  }
+}
+
+/** Read the picked JSON file as text and always reset the input for re-picking. */
+export async function readPickedFile(event) {
+  const file = event.target.files?.[0]
+  if (!file) return null
+  try {
+    return await file.text()
+  } finally {
+    event.target.value = ''
   }
 }
 

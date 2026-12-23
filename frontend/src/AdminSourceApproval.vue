@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { api, labels, notice } from './service.js'
 import { createScope, isAbortError, withRetries } from './request.js'
-import { reasonLabel } from './admin-state.js'
+import { reasonLabel, collectRevisionMeta, readPickedFile } from './admin-state.js'
 import BatchOutcome from './BatchOutcome.vue'
 
 const props = defineProps({
@@ -37,6 +37,8 @@ const batchBusy = ref(false)
 const batchError = ref('')
 const batchResult = ref(null)
 const batchCreated = ref({})
+const batchMetaFailed = ref([])
+const batchMetaBusy = ref(false)
 let preflightSnapshot = ''
 
 const matched = computed(() => contracts.value.find((item) => item.digest === props.digest))
@@ -86,6 +88,8 @@ function syncForm() {
 watch(
   [() => props.digest, () => matched.value?.digest],
   () => {
+    // Selection changes invalidate pending preflight/register/review responses.
+    actionChannel.cancel()
     focusDigest.value = ''
     syncForm()
   },
@@ -214,10 +218,13 @@ async function runPreflight() {
 
 async function registerContract() {
   if (busy.value || !props.article?.source) return
+  const article = props.article
+  const digest = props.digest
   busy.value = true
   actionError.value = ''
   try {
     const result = await call('register', '/api/admin/source-contracts', contractBody())
+    if (props.article !== article || props.digest !== digest) return
     focusDigest.value = result.digest
     notice('来源契约已登记，等待审核')
     await loadContracts()
@@ -233,14 +240,17 @@ async function registerContract() {
 async function reviewContract(decision) {
   const contract = activeContract.value
   if (busy.value || !contract) return
+  const source = contract.source
+  const digest = contract.digest
   busy.value = true
   actionError.value = ''
   try {
     await call(
       'review',
-      '/api/admin/source-contracts/' + encodeURIComponent(contract.source) + '/' + encodeURIComponent(contract.digest) + '/review',
+      '/api/admin/source-contracts/' + encodeURIComponent(source) + '/' + encodeURIComponent(digest) + '/review',
       { decision, note: reviewNote.value },
     )
+    if (activeContract.value?.source !== source || activeContract.value?.digest !== digest) return
     notice(decision === 'approved' ? '来源契约已审核通过' : '来源契约已退回')
     await loadContracts()
   } catch (error) {
@@ -253,15 +263,40 @@ async function reviewContract(decision) {
 }
 
 async function readBatchFile(event) {
-  const file = event.target.files?.[0]
-  if (!file) return
   try {
-    batchText.value = await file.text()
+    const text = await readPickedFile(event)
+    if (text == null) return
+    batchText.value = text
     batchError.value = ''
   } catch {
     batchError.value = '无法读取这个 JSON 文件。'
+  }
+}
+
+async function loadCreatedMeta(ids, signal) {
+  if (!ids.length) {
+    batchMetaFailed.value = []
+    return
+  }
+  const { meta, failed } = await collectRevisionMeta(
+    ids,
+    (id, abortSignal) => api('/api/revisions/' + encodeURIComponent(id), undefined, undefined, { signal: abortSignal }),
+    { signal },
+  )
+  if (signal?.aborted) return
+  batchCreated.value = { ...batchCreated.value, ...meta }
+  batchMetaFailed.value = failed
+}
+
+async function retryCreatedMeta() {
+  if (batchMetaBusy.value || !batchMetaFailed.value.length) return
+  batchMetaBusy.value = true
+  const turn = batchChannel.start()
+  try {
+    await loadCreatedMeta([...batchMetaFailed.value], turn.signal)
   } finally {
-    event.target.value = ''
+    batchMetaBusy.value = false
+    turn.end()
   }
 }
 
@@ -287,6 +322,7 @@ async function importBatch() {
   batchError.value = ''
   batchResult.value = null
   batchCreated.value = {}
+  batchMetaFailed.value = []
   const turn = batchChannel.start()
   try {
     const result = await api(
@@ -298,18 +334,8 @@ async function importBatch() {
     if (!turn.current()) return
     batchResult.value = result
     if (Array.isArray(result.created) && result.created.length) {
-      const details = await Promise.all(
-        result.created.map(async (id) => {
-          try {
-            const revision = await api('/api/revisions/' + encodeURIComponent(id), undefined, undefined, { signal: turn.signal })
-            return [id, { source: revision.source, version: revision.version, title: revision.article?.title }]
-          } catch {
-            return [id, null]
-          }
-        }),
-      )
+      await loadCreatedMeta(result.created, turn.signal)
       if (!turn.current()) return
-      batchCreated.value = Object.fromEntries(details.filter(([, value]) => value))
     }
     notice('来源契约批次导入已完成')
     emit('changed')
@@ -537,6 +563,12 @@ onMounted(() => loadContracts(true))
         <p v-if="batchError" role="alert" class="warn">{{ batchError }}</p>
         <div v-if="batchResult" id="contract-batch-result" aria-live="polite">
           <BatchOutcome :result="batchResult" :created-meta="batchCreated" />
+          <p v-if="batchMetaFailed.length" id="batch-meta-failed" class="warn">
+            有 {{ batchMetaFailed.length }} 条已创建修订的来源信息未读取成功。
+            <button type="button" data-action="retry-batch-meta" :disabled="batchMetaBusy" @click="retryCreatedMeta">
+              {{ batchMetaBusy ? '正在重试…' : '重试读取来源信息' }}
+            </button>
+          </p>
         </div>
       </section>
     </template>

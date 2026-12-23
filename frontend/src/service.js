@@ -1,5 +1,5 @@
 import { shallowRef, ref as state, computed } from 'vue'
-import { parseRetryAfter, readSse, isAbortError } from './request.js'
+import { parseRetryAfter, readSse, isAbortError, isBodyReadError } from './request.js'
 export const health = shallowRef({}),
   catalog = shallowRef([]),
   message = state('')
@@ -129,6 +129,33 @@ function networkError(cause) {
   error.cause = cause
   return error
 }
+
+async function readBody(response, read) {
+  try {
+    return await read(response)
+  } catch (error) {
+    if (isAbortError(error)) throw error
+    throw networkError(error)
+  }
+}
+
+function parseJson(text) {
+  if (text === '') return { parsed: false }
+  try {
+    return { parsed: true, data: JSON.parse(text) }
+  } catch (cause) {
+    return { parsed: false, cause }
+  }
+}
+
+function invalidResponse(status, cause) {
+  const error = Error('服务返回了无法识别的数据，请稍后重试。')
+  error.status = status
+  error.code = 'invalid_response'
+  error.cause = cause
+  return error
+}
+
 export async function api(path, body, method, options = {}) {
   const opt = { headers: {}, cache: 'no-store' }
   const sent = marker
@@ -193,15 +220,23 @@ export async function api(path, body, method, options = {}) {
         { signal: options.signal },
       )
     } catch (error) {
-      if (error !== stop) throw error
+      if (error !== stop) {
+        if (isBodyReadError(error)) throw networkError(error.cause ?? error)
+        throw error
+      }
     }
     if (terminal && result !== undefined) return result
     const error = Error('回答流在结束事件前中断，本次回答未完成，请重试。')
     error.code = 'stream_incomplete'
     throw error
   }
-  const data = await r.json().catch(() => ({}))
-  if (!r.ok) throw requestError(r.status, data?.detail, sent, r.headers?.get?.('Retry-After'))
+  const text = await readBody(r, (response) => response.text())
+  const { parsed, data, cause } = parseJson(text)
+  if (!r.ok) {
+    throw requestError(r.status, parsed ? data?.detail : undefined, sent, r.headers?.get?.('Retry-After'))
+  }
+  if (r.status === 204 || r.status === 205) return {}
+  if (!parsed) throw invalidResponse(r.status, cause)
   return data
 }
 export async function download(path, filename) {
@@ -217,15 +252,16 @@ export async function download(path, filename) {
     throw networkError(error)
   }
   if (!response.ok) {
-    const data = await response.json().catch(() => ({}))
+    const text = await readBody(response, (r) => r.text())
+    const { parsed, data } = parseJson(text)
     throw requestError(
       response.status,
-      data?.detail || '导出失败，请稍后重试',
+      (parsed ? data?.detail : undefined) || '导出失败，请稍后重试',
       sent,
       response.headers?.get?.('Retry-After'),
     )
   }
-  const url = URL.createObjectURL(await response.blob())
+  const url = URL.createObjectURL(await readBody(response, (r) => r.blob()))
   const link = document.createElement('a')
   link.href = url
   link.download = filename

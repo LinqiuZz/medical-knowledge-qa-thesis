@@ -9,6 +9,7 @@ from time import perf_counter
 
 import httpx
 
+from . import eval_auth
 from .run import fingerprint, get, load, snapshot, timing
 
 HERE = Path(__file__).resolve().parent
@@ -111,7 +112,7 @@ def one(client, case, arm, ids, budget):
     start = perf_counter()
     response = client.post(
         "/api/qa",
-        headers={"X-HeartQA-Benchmark": "atlas"},
+        headers=eval_auth.marker(client, "atlas"),
         json=request,
     ).raise_for_status()
     elapsed = round(1000 * (perf_counter() - start), 3)
@@ -301,4 +302,5 @@ if __name__ == "__main__":
     with httpx.Client(
         base_url=f"http://127.0.0.1:{args.port}", trust_env=False, timeout=30
     ) as client:
+        eval_auth.require_admin(client)
         run(client, args.out, args.rounds, args.budget, args.holdout)
