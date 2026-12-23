@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS account(
 CREATE TABLE IF NOT EXISTS email_code(
  email TEXT NOT NULL, purpose TEXT NOT NULL CHECK(purpose IN ('register','reset')),
  code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, sent_at INTEGER NOT NULL,
- used INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(email, purpose));
+ used INTEGER NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(email, purpose));
 CREATE TABLE IF NOT EXISTS qa_history(
  id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL REFERENCES account(name),
  question TEXT NOT NULL, mode TEXT NOT NULL, created_at INTEGER NOT NULL, responses TEXT NOT NULL);
@@ -299,6 +299,13 @@ def init():
             db.execute("ALTER TABLE account ADD COLUMN created_at INTEGER")
         if "email" not in columns:
             db.execute("ALTER TABLE account ADD COLUMN email TEXT NOT NULL DEFAULT ''")
+        email_code_columns = {
+            row["name"] for row in db.execute("PRAGMA table_info(email_code)")
+        }
+        if "attempts" not in email_code_columns:
+            db.execute(
+                "ALTER TABLE email_code ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0"
+            )
         db.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS account_email_unique ON account(lower(email)) WHERE email <> ''"
         )

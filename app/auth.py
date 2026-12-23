@@ -27,6 +27,13 @@ COOKIE = "heartqa_session"
 TTL = 8 * 3600
 EMAIL_CODE_TTL = 600
 EMAIL_CODE_COOLDOWN = 60
+EMAIL_CODE_MAX_ATTEMPTS = 5
+EMAIL_LOCAL_PREVIEW_ENV = "HEARTQA_EMAIL_LOCAL_PREVIEW"
+
+
+def _local_email_preview_enabled() -> bool:
+    """Explicit opt-in for returning verification codes in local dev/testing only."""
+    return (os.getenv(EMAIL_LOCAL_PREVIEW_ENV) or "").strip() == "1"
 
 
 def email_code_hash(email: str, purpose: str, code: str) -> str:
@@ -35,11 +42,18 @@ def email_code_hash(email: str, purpose: str, code: str) -> str:
 
 
 def send_email_code(email: str, purpose: str, code: str) -> str:
-    """Send verification code via SMTP if configured; otherwise return local preview mode."""
+    """Send verification code via SMTP, or local preview only when explicitly opted in."""
     host = (os.getenv("SMTP_HOST") or "").strip()
     if not host:
-        return "local"
-    port = int(os.getenv("SMTP_PORT") or "465")
+        if _local_email_preview_enabled():
+            return "local"
+        raise HTTPException(
+            503, "当前环境未配置邮件服务（SMTP_HOST），暂不支持邮箱验证码"
+        )
+    try:
+        port = int((os.getenv("SMTP_PORT") or "465").strip())
+    except ValueError as exc:
+        raise HTTPException(502, "邮件服务配置无效，请联系管理员检查 SMTP 设置") from exc
     user = (os.getenv("SMTP_USER") or "").strip()
     password = os.getenv("SMTP_PASSWORD") or ""
     sender = (os.getenv("SMTP_FROM") or user or f"noreply@{host}").strip()
@@ -60,22 +74,22 @@ def send_email_code(email: str, purpose: str, code: str) -> str:
         else:
             with smtplib.SMTP(host, port, timeout=10) as smtp:
                 smtp.ehlo()
-                try:
-                    smtp.starttls()
-                except smtplib.SMTPException:
-                    pass
+                smtp.starttls()
+                smtp.ehlo()
                 if user:
                     smtp.login(user, password)
                 smtp.send_message(msg)
+    except HTTPException:
+        raise
     except Exception as exc:
-        raise HTTPException(502, f"邮件发送失败，请检查 SMTP 配置：{exc}") from exc
+        raise HTTPException(502, "邮件发送失败，请稍后重试或联系管理员检查 SMTP 配置") from exc
     return "smtp"
 
 
 def consume_email_code(db, email: str, purpose: str, code: str) -> None:
     norm = email.strip().lower()
     row = db.execute(
-        "SELECT code_hash, expires_at, used FROM email_code WHERE email=? AND purpose=?",
+        "SELECT code_hash, expires_at, used, attempts FROM email_code WHERE email=? AND purpose=?",
         (norm, purpose),
     ).fetchone()
     now = int(time.time())
@@ -84,11 +98,22 @@ def consume_email_code(db, email: str, purpose: str, code: str) -> None:
         not row
         or row["used"]
         or row["expires_at"] < now
-        or not hmac.compare_digest(row["code_hash"], expected)
+        or row["attempts"] >= EMAIL_CODE_MAX_ATTEMPTS
     ):
         raise HTTPException(400, "邮箱验证码无效或已过期，请重新获取")
+    if not hmac.compare_digest(row["code_hash"], expected):
+        next_attempts = row["attempts"] + 1
+        exhausted = 1 if next_attempts >= EMAIL_CODE_MAX_ATTEMPTS else 0
+        db.execute(
+            "UPDATE email_code SET attempts=?, used=? WHERE email=? AND purpose=?",
+            (next_attempts, exhausted, norm, purpose),
+        )
+        # Persist failed attempt counts before raising so brute-force guesses cannot roll back.
+        db.commit()
+        raise HTTPException(400, "邮箱验证码无效或已过期，请重新获取")
     db.execute(
-        "UPDATE email_code SET used=1 WHERE email=? AND purpose=?", (norm, purpose)
+        "UPDATE email_code SET used=1, attempts=attempts+1 WHERE email=? AND purpose=?",
+        (norm, purpose),
     )
 
 
@@ -244,6 +269,12 @@ def issue(db, name, request, response, web):
 
 @router.post("/email-code")
 def request_email_code(body: EmailCodeRequest):
+    host = (os.getenv("SMTP_HOST") or "").strip()
+    local_preview = _local_email_preview_enabled()
+    if not host and not local_preview:
+        raise HTTPException(
+            503, "当前环境未配置邮件服务（SMTP_HOST），暂不支持邮箱验证码"
+        )
     norm = body.email.strip().lower()
     now = int(time.time())
     with store.database(True) as db:
@@ -260,7 +291,7 @@ def request_email_code(body: EmailCodeRequest):
             wait = EMAIL_CODE_COOLDOWN - (now - existing["sent_at"])
             raise HTTPException(429, f"发送过于频繁，请 {wait} 秒后再试")
         code = f"{secrets.randbelow(1000000):06d}"
-        delivery = "local"
+        delivery = "smtp" if host else "local"
         account_exists = True
         if body.purpose == "reset":
             account_exists = bool(
@@ -271,13 +302,14 @@ def request_email_code(body: EmailCodeRequest):
         if account_exists:
             delivery = send_email_code(norm, body.purpose, code)
             db.execute(
-                """INSERT INTO email_code(email,purpose,code_hash,expires_at,sent_at,used)
-                VALUES(?,?,?,?,?,0)
+                """INSERT INTO email_code(email,purpose,code_hash,expires_at,sent_at,used,attempts)
+                VALUES(?,?,?,?,?,0,0)
                 ON CONFLICT(email,purpose) DO UPDATE SET
                   code_hash=excluded.code_hash,
                   expires_at=excluded.expires_at,
                   sent_at=excluded.sent_at,
-                  used=0""",
+                  used=0,
+                  attempts=0""",
                 (
                     norm,
                     body.purpose,
@@ -289,9 +321,9 @@ def request_email_code(body: EmailCodeRequest):
         else:
             # Record cooldown without revealing account existence on password reset
             db.execute(
-                """INSERT INTO email_code(email,purpose,code_hash,expires_at,sent_at,used)
-                VALUES(?,?,?,?,?,1)
-                ON CONFLICT(email,purpose) DO UPDATE SET sent_at=excluded.sent_at,used=1""",
+                """INSERT INTO email_code(email,purpose,code_hash,expires_at,sent_at,used,attempts)
+                VALUES(?,?,?,?,?,1,0)
+                ON CONFLICT(email,purpose) DO UPDATE SET sent_at=excluded.sent_at,used=1,attempts=0""",
                 (norm, body.purpose, "", now, now),
             )
     result = {
@@ -305,7 +337,7 @@ def request_email_code(body: EmailCodeRequest):
             else f"验证码已发送至 {norm}"
         ),
     }
-    if delivery == "local" and account_exists:
+    if delivery == "local" and local_preview and account_exists:
         result["preview_code"] = code
     return result
 

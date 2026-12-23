@@ -378,7 +378,21 @@ def test_english_alias_phrase_preserves_order_and_escapes_fts():
         assert len(store.lexical(db, "mitral valve", 16)) == 3
 
 
-def test_email_verification_register_login_and_reset(client):
+def test_email_code_disabled_by_default_without_smtp(client, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.delenv("HEARTQA_EMAIL_LOCAL_PREVIEW", raising=False)
+    for purpose in ("register", "reset"):
+        res = client.post(
+            "/api/auth/email-code",
+            json={"email": "victim@heartqa.edu.cn", "purpose": purpose},
+        )
+        assert res.status_code == 503
+        assert "preview_code" not in res.json()
+
+
+def test_email_verification_register_login_and_reset(client, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.setenv("HEARTQA_EMAIL_LOCAL_PREVIEW", "1")
     email = "learner@heartqa.edu.cn"
     password = uuid.uuid4().hex
     # Email supplied without code must be rejected
@@ -389,7 +403,7 @@ def test_email_verification_register_login_and_reset(client):
         ).status_code
         == 400
     )
-    # Request code in local mode
+    # Request code in explicit local preview mode
     sent = client.post(
         "/api/auth/email-code", json={"email": email, "purpose": "register"}
     )
@@ -472,3 +486,58 @@ def test_email_verification_register_login_and_reset(client):
     )
     assert ghost.status_code == 200
     assert "preview_code" not in ghost.json()
+
+
+def test_email_code_invalidated_after_max_failed_attempts(client, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.setenv("HEARTQA_EMAIL_LOCAL_PREVIEW", "1")
+    email = "bruteforce@heartqa.edu.cn"
+    password = uuid.uuid4().hex
+    sent = client.post(
+        "/api/auth/email-code", json={"email": email, "purpose": "register"}
+    )
+    assert sent.status_code == 200
+    valid_code = sent.json()["preview_code"]
+    wrong_code = "000000" if valid_code != "000000" else "999999"
+    for _ in range(5):
+        res = client.post(
+            "/api/auth/register",
+            json={
+                "username": "暴力测试",
+                "password": password,
+                "email": email,
+                "email_code": wrong_code,
+            },
+        )
+        assert res.status_code == 400
+    # After 5 wrong attempts the valid code itself must be permanently invalidated.
+    exhausted = client.post(
+        "/api/auth/register",
+        json={
+            "username": "暴力测试",
+            "password": password,
+            "email": email,
+            "email_code": valid_code,
+        },
+    )
+    assert exhausted.status_code == 400
+
+
+def test_smtp_error_does_not_leak_internal_exception_details(client, monkeypatch):
+    import smtplib
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.internal.local")
+    monkeypatch.setenv("SMTP_PORT", "465")
+    monkeypatch.delenv("HEARTQA_EMAIL_LOCAL_PREVIEW", raising=False)
+
+    def boom(*args, **kwargs):
+        raise smtplib.SMTPAuthenticationError(535, b"SECRET_PASSWORD_LEAK")
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", boom)
+    res = client.post(
+        "/api/auth/email-code",
+        json={"email": "smtp-test@heartqa.edu.cn", "purpose": "register"},
+    )
+    assert res.status_code == 502
+    assert "SECRET_PASSWORD_LEAK" not in res.text
+    assert "smtp.internal.local" not in res.text
