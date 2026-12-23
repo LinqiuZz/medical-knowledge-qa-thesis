@@ -453,8 +453,15 @@ def parse(q, catalogue, evidence, vocabulary):
                     match = None
     if match and intent == "definition" and len(ids) > 1 and match.subject in ids:
         # The property frame names the syntactic subject; other entity mentions
-        # inside its predicate (e.g. "NORM 表示哪一类心电图") are not co-targets.
-        ids = [match.subject]
+        # inside its predicate (e.g. "NORM 表示哪一类心电图") are not co-targets,
+        # whereas coordinated subjects before the slot (e.g. "P波和QRS波群") are.
+        if not any(
+            norm(alias) and norm(alias) in match.left
+            for other in ids
+            if other != match.subject and other in catalogue
+            for alias in catalogue[other].get("aliases", ())
+        ):
+            ids = [match.subject]
     scope = None if plan else _explicit_scope(q.question, ids, catalogue)
     return QueryPlan(
         ids,
