@@ -1,5 +1,6 @@
 import base64
 import os
+import threading
 import uuid
 
 import httpx
@@ -132,6 +133,7 @@ def test_auto_retry_only_for_retrieved_gap(client, monkeypatch):
         item["trace"].update(
             selected=mode, decision={"provider": "local", "mode": "rag"}
         )
+        item["contract"].update(selected=mode, route_provider="local")
         return item
 
     monkeypatch.setattr(qa, "_answer_one", fake)
@@ -245,25 +247,84 @@ def test_missing_label_context_is_not_filled_from_another_part(client):
 
 def test_withdrawal_between_subanswers(client, admin, monkeypatch):
     from app import qa
+    from app.workflow import parallel_enabled
 
     retrieve = qa._answer_one
-    first_revision = []
+    lock = threading.Lock()
+    calls = []
+    withdrawals = []
+    both_retrieved = threading.Barrier(2, timeout=5) if parallel_enabled() else None
 
     def retrieve_then_withdraw(*args, **kwargs):
         item = retrieve(*args, **kwargs)
-        if not first_revision:
-            first_revision.append(item["citations"][0]["revision"])
+        current = args[0]
+        with lock:
+            calls.append(
+                {
+                    "question": current.question,
+                    "citations": [
+                        (citation["id"], citation["revision"])
+                        for citation in item.get("citations", [])
+                    ],
+                    "answer": item.get("answer"),
+                }
+            )
+        # Serial runs withdraw between subquestions. In parallel a withdrawal
+        # can land while the other worker is still in its retrieval; that other
+        # answer may then legitimately fail its own stale-source check. Let both
+        # completed answers reach assembly first, then revoke one citation and
+        # assert that its holder (not a fixed slot) is the one invalidated.
+        if both_retrieved is not None:
+            both_retrieved.wait()
+        with lock:
+            if withdrawals or not item.get("citations"):
+                return item
+            citation = item["citations"][0]
+            withdrawals.append(
+                {
+                    "question": current.question,
+                    "citation": citation["id"],
+                    "revision": citation["revision"],
+                }
+            )
             response = client.post(
-                "/api/revisions/" + first_revision[0] + "/withdraw", headers=admin
+                "/api/revisions/" + citation["revision"] + "/withdraw",
+                headers=admin,
             )
             assert response.status_code == 200
         return item
 
     monkeypatch.setattr(qa, "_answer_one", retrieve_then_withdraw)
     body = ask(client, "Holter 什么意思？SR 什么意思？", mode="rag").json()
+    assert len(withdrawals) == 1
+    revoked = withdrawals[0]
+    holders = {
+        call["question"]
+        for call in calls
+        if revoked["revision"] in {revision for _, revision in call["citations"]}
+    }
+    assert holders == {revoked["question"]}
     assert body["status"] == "partial"
-    assert not body["subanswers"][0]["citation_ids"]
-    assert all(c["revision"] != first_revision[0] for c in body["citations"])
+    assert len(body["subanswers"]) == 2
+    parts = {part["question"]: part for part in body["subanswers"]}
+    holder = parts[revoked["question"]]
+    original_answer = next(
+        call["answer"] for call in calls if call["question"] == revoked["question"]
+    )
+    assert "来源已更新" not in original_answer
+    assert holder["status"] == "insufficient"
+    assert holder["answer"] != original_answer
+    assert "来源已更新" in holder["answer"]
+    assert not holder["citation_ids"] and not holder["claims"]
+    assert revoked["citation"] not in holder["citation_ids"]
+    assert all(
+        revoked["citation"] not in claim["citations"] for claim in body["claims"]
+    )
+    other_question = next(question for question in parts if question != revoked["question"])
+    other = parts[other_question]
+    assert other["status"] == "answered" and other["citation_ids"]
+    assert all(c["revision"] != revoked["revision"] for c in body["citations"])
+    assert revoked["citation"] not in {c["id"] for c in body["citations"]}
 
 
 def test_wiki_and_sample(client):
@@ -558,9 +619,13 @@ def test_snapshot_failure_blocks_withdrawal(client, admin, monkeypatch):
     assert client.get("/api/evidence/" + card["id"]).is_success
 
 
-def test_reader_cases(client):
+def test_reader_cases(client, monkeypatch):
+    from benchmarks import eval_auth
     from benchmarks.acceptance import evaluate
 
+    monkeypatch.setenv(eval_auth.USER_ENV, "eval-admin")
+    monkeypatch.setenv(eval_auth.PASSWORD_ENV, "eval-admin-password")
+    eval_auth.provision_disposable_admin()
     result = evaluate(client)["rag"]
     assert all(row["ok"] for row in result["cases"])
     assert result["summary"]["unsupported"] == 0
@@ -746,3 +811,21 @@ def test_attachment_delete(client):
     ).json()
     assert client.delete(f"/api/attachments/{meta['id']}").is_success
     assert client.get(f"/api/attachments/{meta['id']}").status_code == 404
+
+
+def test_waveform_uses_published_snapshot_and_disables_cache(client, monkeypatch):
+    from app import ecg
+
+    with store.database() as db:
+        store.snapshot(db)
+    monkeypatch.setattr(store, "published", lambda db: pytest.fail("unnecessary full reload"))
+    monkeypatch.setattr(ecg, "infer", lambda wave: {
+        "candidates": [{"entity": "PW"}, {"entity": "absent"}]
+    })
+    wave = ecg.sample().model_dump()
+    wave["values"][0][0] = 0
+    response = client.post("/api/ecg/analyze", json=wave).raise_for_status()
+    assert response.headers["cache-control"] == "no-store"
+    assert [item["wiki_url"] for item in response.json()["candidates"]] == [
+        "/api/wiki/PW", None
+    ]

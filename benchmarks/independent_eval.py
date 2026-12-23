@@ -18,6 +18,7 @@ from time import perf_counter
 
 import httpx
 
+from . import eval_auth
 from .run import timing
 from .score_batches import batch_tags, new_run, verified_scores
 
@@ -155,7 +156,7 @@ def _request(client, case, arm, benchmark=BENCHMARK):
         client.post(
             "/api/qa",
             json=payload,
-            headers={"X-HeartQA-Benchmark": benchmark},
+            headers=eval_auth.marker(client, benchmark),
         )
         .raise_for_status()
         .json()
@@ -707,6 +708,7 @@ def main():
     with httpx.Client(
         base_url=f"http://127.0.0.1:{args.port}", trust_env=False, timeout=120
     ) as client:
+        eval_auth.require_admin(client)
         report = evaluate(
             client, rounds=args.rounds, version=args.dataset, qwen_only=args.qwen_only
         )

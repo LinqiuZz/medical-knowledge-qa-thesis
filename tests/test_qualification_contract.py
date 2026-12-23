@@ -250,6 +250,104 @@ def test_numeric_value_conflict_is_hard_not_semantic_uncertainty():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize(
+    ("registered_id", "input_value"),
+    [
+        ("ABC", "ABC"),
+        ("ABC", "abc"),
+        ("abc", "ABC"),
+        ("abc", "ＡＢＣ"),
+        ("abc", "abc"),
+    ],
+)
+def test_object_id_case_and_width_matching_keeps_structured_conflict(
+    registered_id, input_value
+):
+    verdict, _ = reason_of(
+        f"甲酶抑制{input_value}。",
+        Constraint(predicate="抑制", value=input_value),
+        snap=snapshot(aliases={**ALIASES, registered_id: ("别名",)}),
+        relations=[{"subject": "a", "predicate": "抑制", "object": "b"}],
+    )
+    assert verdict.reason == "value_conflict"
+    assert verdict.hard and not verdict.reviewable
+
+
+def test_ambiguous_case_colliding_object_ids_are_never_guessed():
+    snap = snapshot(aliases={**ALIASES, "ABC": ("丙酶",), "abc": ("丁酶",)})
+    # Exact raw ID resolves unambiguously to ABC.
+    exact_conflict, _ = reason_of(
+        "甲酶抑制ABC。",
+        Constraint(predicate="抑制", value="ABC"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "abc"}],
+    )
+    assert exact_conflict.reason == "value_conflict"
+
+    exact_match, _ = reason_of(
+        "甲酶抑制ABC。",
+        Constraint(predicate="抑制", value="ABC"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "ABC"}],
+    )
+    assert exact_match.eligible
+
+    # Fullwidth/mixed-case input cannot pick between ABC and abc.
+    ambiguous_matching_one, _ = reason_of(
+        "甲酶抑制ＡＢＣ。",
+        Constraint(predicate="抑制", value="ＡＢＣ"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "ABC"}],
+    )
+    assert not ambiguous_matching_one.eligible
+    assert ambiguous_matching_one.reason == "ambiguous_relation"
+
+    ambiguous_conflict, _ = reason_of(
+        "甲酶抑制ＡＢＣ。",
+        Constraint(predicate="抑制", value="ＡＢＣ"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "b"}],
+    )
+    assert not ambiguous_conflict.eligible
+    assert ambiguous_conflict.reason == "value_conflict"
+
+
+def test_exact_id_match_is_isolated_from_other_entities_normalized_aliases():
+    snap = snapshot(
+        aliases={**ALIASES, "ABC": ("丙酶",), "abc": ("丁酶", "abc")}
+    )
+    conflict, _ = reason_of(
+        "甲酶抑制ABC。",
+        Constraint(predicate="抑制", value="ABC"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "abc"}],
+    )
+    assert not conflict.eligible
+    assert conflict.reason == "value_conflict"
+    assert conflict.hard and not conflict.reviewable
+
+    exact, _ = reason_of(
+        "甲酶抑制ABC。",
+        Constraint(predicate="抑制", value="ABC"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "ABC"}],
+    )
+    assert exact.eligible
+
+    # A folded ID colliding with another entity's alias is ambiguous, not guessed.
+    folded_alias_snap = snapshot(
+        aliases={**ALIASES, "ABC": ("丙酶",), "d": ("丁酶", "abc")}
+    )
+    ambiguous, _ = reason_of(
+        "甲酶抑制abc。",
+        Constraint(predicate="抑制", value="abc"),
+        snap=folded_alias_snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "ABC"}],
+    )
+    assert not ambiguous.eligible
+    assert ambiguous.reason == "ambiguous_relation"
+
+
 def test_shared_target_name_is_ambiguous_and_never_guessed():
     snap = PublishedSnapshot(
         revisions={"p1": REVISION},
@@ -502,3 +600,37 @@ def test_earlier_hard_failure_suppresses_later_predicate_success():
     assert not verdict.eligible
     assert verdict.reason == "qualifier_conflict"
     assert verdict.hard and not verdict.reviewable
+
+
+def test_real_hard_verdict_is_never_semantic_reviewable():
+    hard, _ = reason_of(
+        "乙酶抑制甲酶。", Constraint(predicate="抑制", value="乙酶")
+    )
+    assert hard.reason == "direction_conflict" and hard.hard
+    assert not hard.reviewable and hard.span is None
+    assert not may_override_with_semantic_review(hard.reason)
+
+    soft, result = reason_of(
+        "甲酶属于转移酶。", Constraint(predicate="抑制", value="乙酶")
+    )
+    assert soft.reason == "semantic_uncertain" and soft.reviewable
+    assert may_override_with_semantic_review(soft.reason)
+    assert result.reviewable_ids == ("p1",)
+
+
+def test_same_published_candidate_differs_by_subquestion_constraint():
+    # One passage, one snapshot: eligibility belongs to the subquestion, not
+    # to the candidate alone.  #19 relies on this to qualify each subquestion
+    # over the same ordered candidate pool independently.
+    candidates = [candidate("甲酶抑制乙酶。")]
+    snap = snapshot()
+    yes = qualify(
+        question(Constraint(predicate="抑制", value="乙酶")), snap, candidates
+    )
+    no = qualify(
+        question(Constraint(predicate="抑制", quantity=2)), snap, candidates
+    )
+    assert yes.verdicts[0].eligible
+    assert not no.verdicts[0].eligible
+    assert no.verdicts[0].reason == "quantity_conflict"
+    assert no.verdicts[0].hard and not no.verdicts[0].reviewable
