@@ -1,4 +1,8 @@
+# Existing Windows worktrees fast-forwarded from before this rule may retain old
+# CRLF bytes even when git status is clean; delete and re-checkout only this file.
+# See benchmarks/results/multihop-plan-39-20261220-rerun/report.md section 9.3.
 data/*.hea -text
 data/*.dat binary
 *.onnx binary
 *.safetensors binary
+benchmarks/results/multihop-plan-39-20261220-rerun/pip-freeze.txt text eol=lf

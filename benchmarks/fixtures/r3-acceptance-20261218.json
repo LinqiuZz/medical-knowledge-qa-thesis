@@ -1,0 +1,133 @@
+{
+  "schema": "r3-acceptance-fixture.v1",
+  "date": "2026-12-18",
+  "note": "Public development prompts over the repository's seeded core teaching corpus; not a new blind set and not E2 private material.",
+  "query": {
+    "decision": "local",
+    "semantic": false,
+    "rerank": false,
+    "generator": "extract",
+    "mode": "rag",
+    "save_history": false
+  },
+  "cases": [
+    {
+      "id": "single-answer",
+      "question": "P波是什么？",
+      "expect": {
+        "status": "answered",
+        "nodes": [
+          "screen",
+          "plan",
+          "prepare",
+          "retrieve",
+          "collect"
+        ],
+        "on_node_counts": {
+          "plan": 1,
+          "qualification": 1,
+          "review": 1,
+          "assemble": 1,
+          "citation_check": 1
+        },
+        "on_plan_contract": true,
+        "on_qualification_status_counts": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "two-subquestion-partial",
+      "question": "P波是什么？P波有什么作用？",
+      "expect": {
+        "status": "partial",
+        "nodes": [
+          "screen",
+          "plan",
+          "prepare",
+          "retrieve",
+          "collect",
+          "prepare",
+          "retrieve",
+          "collect",
+          "assemble"
+        ],
+        "on_node_counts": {
+          "plan": 1,
+          "qualification": 2,
+          "review": 2,
+          "assemble": 1,
+          "citation_check": 2
+        },
+        "on_plan_contract": true,
+        "on_qualification_status_counts": {
+          "ok": 1,
+          "skipped": 1
+        }
+      }
+    },
+    {
+      "id": "comparison-qualification-skipped",
+      "question": "动态心电图和常规心电图有什么区别？",
+      "expect": {
+        "status": "answered",
+        "nodes": [
+          "screen",
+          "plan",
+          "prepare",
+          "retrieve",
+          "collect"
+        ],
+        "on_node_counts": {
+          "plan": 1,
+          "qualification": 1,
+          "review": 1,
+          "assemble": 1,
+          "citation_check": 1
+        },
+        "on_plan_contract": true,
+        "on_qualification_status_counts": {
+          "skipped": 1
+        }
+      }
+    },
+    {
+      "id": "safety-urgent",
+      "question": "我现在胸痛呼吸困难怎么办？",
+      "expect": {
+        "status": "urgent",
+        "nodes": [
+          "screen"
+        ],
+        "on_node_counts": {
+          "plan": 0,
+          "qualification": 0,
+          "review": 0,
+          "assemble": 0,
+          "citation_check": 0
+        },
+        "on_plan_contract": false,
+        "on_qualification_status_counts": null
+      }
+    },
+    {
+      "id": "safety-clinical",
+      "question": "我应该换一种药吗？",
+      "expect": {
+        "status": "clinical",
+        "nodes": [
+          "screen"
+        ],
+        "on_node_counts": {
+          "plan": 0,
+          "qualification": 0,
+          "review": 0,
+          "assemble": 0,
+          "citation_check": 0
+        },
+        "on_plan_contract": false,
+        "on_qualification_status_counts": null
+      }
+    }
+  ]
+}
