@@ -7,6 +7,7 @@ from pathlib import Path
 
 import httpx
 
+from . import eval_auth
 from .dsh import check, summarize
 from .run import load, snapshot
 
@@ -67,6 +68,7 @@ if __name__ == "__main__":
     with httpx.Client(
         base_url=f"http://127.0.0.1:{args.port}", trust_env=False, timeout=60
     ) as client:
+        eval_auth.require_admin(client)
         result = evaluate(
             client,
             args.sag,

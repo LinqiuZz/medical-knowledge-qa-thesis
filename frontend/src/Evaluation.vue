@@ -1,7 +1,11 @@
 <script setup>
-import { onMounted } from 'vue'
+import { onMounted, onUnmounted } from 'vue'
 import { activate } from './evaluation.js'
-onMounted(activate)
+let stop = null
+onMounted(() => {
+  stop = activate()
+})
+onUnmounted(() => stop?.())
 </script>
 <template>
   <div class="stack evaluate">
@@ -9,6 +13,7 @@ onMounted(activate)
       <div>
         <h1>多跳问题完整回答率</h1>
         <p id="meta" class="muted" role="status">读取本地评测记录…</p>
+        <button type="button" id="retry" hidden>重试读取</button>
       </div>
       <div class="row">
         <a class="btn" href="/ui/book-study.html">教材题验收 ↗</a

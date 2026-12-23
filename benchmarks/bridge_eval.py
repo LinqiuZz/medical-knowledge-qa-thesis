@@ -8,6 +8,7 @@ import httpx
 
 from app.terms import norm
 
+from . import eval_auth
 from .hpo_eval import ARMS, run_paired
 from .mixed_eval import dataset as mixed
 from .mixed_eval import metrics, validate
@@ -92,6 +93,7 @@ if __name__ == "__main__":
     options.add_argument("--replay", action="store_true")
     args = p.parse_args()
     with httpx.Client(base_url=args.base, timeout=60, trust_env=False) as client:
+        eval_auth.require_admin(client)
         result = run(
             client,
             relations=not args.terminal_only,

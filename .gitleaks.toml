@@ -1,0 +1,18 @@
+# Keep default gitleaks rules. The #26 offline paired retest archive stores
+# historical scorer exceptions for a synthetic case id (`KeyError: '…'`).
+# gitleaks generic-api-key flags that diagnostic text as a key; allow only
+# that one archive path and only the KeyError/synthetic-id match.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "#26 retest archive: historical scorer KeyError diagnostic, not a secret"
+condition = "AND"
+regexTarget = "match"
+paths = ['''^benchmarks/results/aggregate-contract-20261220/retest\.json$''']
+regexes = [
+    '''KeyError|b182729658274f5da1845aeda9f93503\.2''',
+]
