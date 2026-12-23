@@ -69,14 +69,30 @@ def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, p
     }
 
 
-def retrieve(q, recall, trace):
+def retrieve(q, recall, trace, *, shadow=None, contract=None):
     if q._plan:
         q = q.model_copy(update={"question": q._plan["query"]})
+    shadow_on = qualification_adapter.shadow_enabled()
+    retired: frozenset[str] = frozenset()
+    retired_error = None
     with store.database() as db:
         articles, catalogue, evidence, vocabulary = store.snapshot(db)
+        if shadow_on:
+            try:
+                retired = qualification_adapter.retired_candidate_ids(db)
+            except Exception as exc:  # noqa: BLE001 - shadow must not break answer
+                retired_error = qualification_adapter.failure_record(
+                    "retired",
+                    exc,
+                    subquestion_id=q._plan.get("subquestion_id"),
+                    question=q.question,
+                )
     query = parse(q, catalogue, evidence, vocabulary)
     if isinstance(query, Gap):
         return query
+    if contract is not None:
+        contract["entities"] = [str(item) for item in query.ids]
+        contract["intent"] = query.intent
     trial = experiment.get()
     pool = collect(q, recall, query, articles, catalogue, evidence, trace, trial=trial)
     if trial and hasattr(trial, "channels"):
@@ -96,27 +112,35 @@ def retrieve(q, recall, trace):
     wanted = set(ids)
     question = norm(q.question)
 
-    # Issue #8: opt-in, diagnostics only.  The adapter reads the candidates
-    # and published snapshot; it cannot filter, reorder or change eligibility.
-    if qualification_adapter.shadow_enabled():
-        try:
-            with store.database() as db:
-                trace["qualification_shadow"] = qualification_adapter.shadow_record(
-                    db,
+    # Issue #19: default-off, read-only qualification of the same ordered
+    # candidate snapshot, before the legacy filter starts.  The candidate
+    # list, its order and every legacy decision below stay untouched.
+    if shadow_on:
+        if retired_error is not None:
+            record = retired_error
+        else:
+            try:
+                record = qualification_adapter.shadow_record(
                     query,
                     q.question,
                     candidates,
                     articles=articles,
                     catalogue=catalogue,
                     evidence=evidence,
+                    withdrawn=retired,
+                    subquestion_id=q._plan.get("subquestion_id"),
                     budget=budget,
                 )
-        except Exception as error:
-            # A diagnostic must never affect the legacy answer path.
-            trace["qualification_shadow"] = {
-                "status": "error",
-                "error": type(error).__name__,
-            }
+            except Exception as exc:  # noqa: BLE001 - must not change the answer
+                record = qualification_adapter.failure_record(
+                    "retrieve",
+                    exc,
+                    subquestion_id=q._plan.get("subquestion_id"),
+                    question=q.question,
+                )
+        trace["qualification_shadow"] = record
+        if isinstance(shadow, dict):
+            shadow["qualification"] = record
 
     if plan:
         expansion = trace.get("expansion", {})
@@ -159,6 +183,7 @@ def retrieve(q, recall, trace):
             excluded=set(),
             paths=paths,
         )
+        qualification_adapter.note_legacy(trace)
         if not trial:
             trace["evidence_filter"] = {
                 row["id"]: (
@@ -473,6 +498,7 @@ def retrieve(q, recall, trace):
         excluded=excluded,
         paths=paths,
     )
+    qualification_adapter.note_legacy(trace)
     trace["candidates"] = {
         "budget": budget,
         "retrieved": len(candidates),

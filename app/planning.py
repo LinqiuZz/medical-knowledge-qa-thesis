@@ -82,13 +82,31 @@ def parse(q, catalogue, evidence, vocabulary):
     roles = q._plan
     if q.context_entity in entity_roles.excluded_entities(roles):
         q = q.model_copy(update={"context_entity": None})
-    plan = None if roles.get("linked") else chain.plan(q.question)
+    inspected = None
+    if not roles.get("linked"):
+        inspected = chain.inspect_plan(q.question, catalogue=vocabulary)
+        if inspected.reason in chain.CLARIFY_REASONS:
+            return Gap("clarify", chain.CLARIFY_MESSAGES[inspected.reason])
+    plan = (
+        inspected
+        if inspected and inspected.reason is None and inspected.steps
+        else None
+    )
     if (
         plan is None
         and q.context_entity
         and not (roles.get("linked") or roles.get("reference"))
     ):
-        plan = chain.plan(q.question, leading=True)
+        inspected = chain.inspect_plan(
+            q.question, leading=True, catalogue=vocabulary
+        )
+        if inspected.reason in chain.CLARIFY_REASONS:
+            return Gap("clarify", chain.CLARIFY_MESSAGES[inspected.reason])
+        plan = (
+            inspected
+            if inspected and inspected.reason is None and inspected.steps
+            else None
+        )
     if (
         plan
         and len(plan.steps) == 1

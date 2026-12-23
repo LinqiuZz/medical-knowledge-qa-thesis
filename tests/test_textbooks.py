@@ -164,3 +164,24 @@ def test_textbook_report_matches_public_snapshots():
     page = render()
     assert page.count("<details ") == 15
     assert PAGE.read_text(encoding="utf8") == page
+
+
+def test_revised_edition_visibility_follows_published_source(client):
+    from app.models import Article
+
+    book = "openrnha"
+    with store.database(True) as db:
+        before = textbooks.search(db, book=book)["total"]
+        assert before > 0
+        old = store.active(db, "book_" + book)
+        row = db.execute("SELECT article FROM revision WHERE id=?", (old,)).fetchone()
+        article = Article.model_validate_json(row[0])
+        article.title = "修订版" + article.title
+        revised = store.create(db, article, old, "editor")
+        store.publish(db, revised, "reviewer")
+        assert textbooks.search(db, book=book)["total"] == before
+    store.init()
+    with store.database(True) as db:
+        assert book in textbooks.shelf(db)["books"]
+        store.retire(db, revised, "reviewer")
+        assert textbooks.search(db, book=book)["total"] == 0

@@ -91,7 +91,7 @@ def active(con, source):
     return row["id"] if row else None
 
 
-def create(con, article, base, actor, *, _import_seed=False):
+def create(con, article, base, actor, *, _import_seed=False, _rid=None):
     if not _import_seed and re.fullmatch(r"hpo_\d{7}", article.source):
         original = con.execute(
             "SELECT article FROM revision WHERE source=? AND version=1",
@@ -101,11 +101,25 @@ def create(con, article, base, actor, *, _import_seed=False):
             raise HTTPException(409, "请保留 HPO 原始记录，补充说明请另建来源")
     if active(con, article.source) != base:
         raise HTTPException(409, "当前发布版本已变化，请刷新")
+    if base is not None and source_contract.has_contracts(con, article.source):
+        current_row = con.execute(
+            "SELECT article FROM revision WHERE id=?", (base,)
+        ).fetchone()
+        if (
+            current_row is not None
+            and source_contract.article_digest(
+                Article.model_validate_json(current_row["article"])
+            )
+            == source_contract.article_digest(article)
+        ):
+            raise HTTPException(409, "当前已发布版本与该草稿内容一致，无需重复提交")
     version = con.execute(
         "SELECT coalesce(max(version),0)+1 FROM revision WHERE source=?",
         (article.source,),
     ).fetchone()[0]
-    rid = uuid.uuid4().hex
+    if _rid is not None and (not isinstance(_rid, str) or not _rid.strip()):
+        raise ValueError("staged revision id must be a non-empty string")
+    rid = _rid if _rid is not None else uuid.uuid4().hex
     con.execute(
         "INSERT INTO revision(id,source,version,base,article,state) VALUES(?,?,?,?,?,'draft')",
         (rid, article.source, version, base, article.model_dump_json()),
@@ -140,7 +154,21 @@ def validate_publication(con, rid, other=None):
     article = Article.model_validate_json(row["article"])
     # Opt-in source governance: only sources with a registered declaration are
     # gated, so legacy teaching seeds keep their historical publication flow.
-    source_contract.enforce_publication(con, rid, article)
+    contract = source_contract.enforce_publication(con, rid, article)
+    if contract is not None:
+        current_row = con.execute(
+            "SELECT id,article FROM revision WHERE source=? AND state='published'",
+            (article.source,),
+        ).fetchone()
+        if (
+            current_row is not None
+            and current_row["id"] != rid
+            and source_contract.article_digest(
+                Article.model_validate_json(current_row["article"])
+            )
+            == source_contract.article_digest(article)
+        ):
+            raise HTTPException(409, "当前已发布版本与该草稿内容一致，无需重复发布")
     if other is None:
         other = catalogue(
             {k: a for k, a in published(con).items() if a.source != row["source"]}
