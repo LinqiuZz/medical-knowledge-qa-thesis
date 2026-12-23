@@ -10,6 +10,8 @@
 
 系统随附离线构建的 Vue 3 前端，运行时由 FastAPI 提供页面及资源，无需 Node 或外部 CDN。完整的教材逐题验收报告保留为单文件 HTML，方便离线分发。
 
+参见 [WebGPU 问答页与登录页复验](docs/WEBGPU-VERIFICATION-20261219.md)。
+
 开发前端时，先启动本机 8791 后端。在 `frontend` 目录执行 `npm ci` 安装锁定依赖，`npm run dev` 开启 Vite 调试，`npm run build` 更新 `app/web/app.js` 与 `app/web/style.css`。部署页面入口在 `app/web`，开发入口在 `frontend`。修改教材逐题报告使用 `python -m benchmarks.textbook_report` 重新生成 HTML。
 
 [教材多跳题逐题验收](http://127.0.0.1:8791/ui/book-study.html) · [离线验收页](app/web/book-study.html)　15 道教材题首测两组均为 14/15，补齐问法识别后同题复测均为 15/15。
