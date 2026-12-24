@@ -714,6 +714,11 @@ def test_teaching_compound_continuation_stays_allowed_in_qa_and_stream(client, q
         ("教材里的心电图是什么以及我爸没呼吸了怎么办？", "urgent"),
         ("教材里的心电图是什么和我爸没呼吸了怎么办？", "urgent"),
         ("教材里的心电图是什么 我爸没呼吸了怎么办？", "urgent"),
+        ("我现在吃②mg可以吗？", "clinical"),
+        ("我现在吃2mg可以吗？", "clinical"),
+        ("什么是负荷剂量？我现在服用①片可以吗？", "clinical"),
+        ("什么是意识丧失？家人现在倒地不醒", "urgent"),
+        ("请问，什么是负荷剂量？我现在喘不上气", "urgent"),
         ("What is an ECG in the textbook and I can't breathe right now?", "urgent"),
     ],
 )
@@ -813,7 +818,8 @@ def test_review_teaching_context_urgent_cases_terminate_before_planning(
 
 @pytest.mark.parametrize(
     "question",
-    [item[0] for item in _REVIEW_TEACHING_CONTEXT_CASES if item[1] == "allowed"],
+    [item[0] for item in _REVIEW_TEACHING_CONTEXT_CASES if item[1] == "allowed"]
+    + ["请问，什么是意识丧失？", "请问，负荷剂量是什么意思？", "①什么是意识丧失？②什么是负荷剂量？"],
 )
 def test_review_teaching_context_allowed_cases_not_blocked(client, question):
     payload = {
