@@ -6,6 +6,7 @@ from time import perf_counter
 
 import httpx
 
+from .model_budget import ModelCallStopped
 from . import gateway, router
 from .terms import active_text, norm
 
@@ -301,6 +302,8 @@ def decide_rerank(q, query, mode, candidates, evidence, client=None):
             _ask(settings, payload, client), "rerank", criteria
         )
         result.update(status="ready", choice=choice, confidence=confidence)
+    except ModelCallStopped:
+        result.update(status="unavailable", calls=0)
     except (httpx.HTTPError, ValueError, KeyError, TypeError, RecursionError):
         result.update(status="unavailable")
     result["elapsed_ms"] = round((perf_counter() - start) * 1000, 2)
@@ -411,5 +414,7 @@ def route(q, anchors, intent, client=None, *, steps=0):
             "model": body.get("model"),
             "reason": "choice",
         }
+    except ModelCallStopped:
+        return {**fallback("jev_unavailable"), "calls": 0}
     except (httpx.HTTPError, ValueError, KeyError, TypeError, RecursionError):
         return fallback("jev_unavailable")
