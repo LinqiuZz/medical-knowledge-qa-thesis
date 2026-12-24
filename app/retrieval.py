@@ -293,7 +293,8 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
             required = None
     functional = bool(re.search(r"作用|功能|负责|干什么的|做什么的", question))
     if (
-        not check_property
+        not query.direct
+        and not check_property
         and len(ids) == 1
         and re.search(r"在哪里|位于|在哪个|什么位置|位置是", question)
         and not re.search("起点|终点", question)
@@ -307,7 +308,8 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
             and re.search("位于|交界|上方|下方", c["summary"])
         ]
     if (
-        not check_property
+        not query.direct
+        and not check_property
         and len(ids) == 1
         and re.search(
             r"干什么的|做什么的|有什么作用|作用是什么|什么功能|负责什么|有何作用|起源于哪|来自哪|哪一面|哪个平面|哪些导联|向上还是向下|哪里开始|到哪里结束|怎么校正",
