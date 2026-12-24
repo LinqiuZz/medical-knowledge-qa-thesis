@@ -15,3 +15,11 @@ from app.safety import triage
 ])
 def test_standalone_definitions_and_current_intent(question, expected):
     assert triage(question).status == expected
+
+
+def test_definition_requires_exactly_one_question_form():
+    assert triage("意识丧失是什么是什么意思").reason != "term_definition"
+
+
+def test_dose_unit_in_educational_text_is_not_personal_advice():
+    assert triage("教材中的②mg是什么意思？").status is None

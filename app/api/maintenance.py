@@ -1,3 +1,4 @@
+import json
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -50,6 +51,28 @@ def _contract_declaration(article: Article, data: ContractDeclaration):
         locations=[item.model_dump() for item in data.locations],
         review_status="pending",
     )
+
+
+def _contract_summary(row):
+    return {
+        "source": row["source"],
+        "digest": row["digest"],
+        "review_status": row["review_status"],
+        "reviewer": row["reviewer"],
+        "updated": row["updated"],
+        "declaration": json.loads(row["document"]),
+    }
+
+
+def _review_log(db, source: str, digest: str):
+    return [
+        dict(item)
+        for item in db.execute(
+            "SELECT id, source, digest, decision, reviewer, note, at "
+            "FROM source_review_log WHERE source=? AND digest=? ORDER BY id DESC",
+            (source, digest),
+        )
+    ]
 
 
 @router.post("/api/admin/source-contracts/preflight", tags=["维护"])
@@ -114,15 +137,38 @@ def register_contract(body: ContractRequest, actor: str = Depends(auth.admin)):
     }
 
 
+@router.get("/api/admin/source-contracts", tags=["维护"])
+def source_contract_list(actor: str = Depends(auth.admin)):
+    with store.database() as db:
+        rows = db.execute(
+            "SELECT source,digest,document,review_status,reviewer,updated "
+            "FROM source_contract ORDER BY source, updated DESC, digest"
+        ).fetchall()
+        return [_contract_summary(row) for row in rows]
+
+
+@router.get("/api/admin/source-contracts/{source}/{digest}", tags=["维护"])
+def source_contract_detail(source: str, digest: str, actor: str = Depends(auth.admin)):
+    with store.database() as db:
+        row = db.execute(
+            "SELECT source,digest,document,review_status,reviewer,updated "
+            "FROM source_contract WHERE source=? AND digest=?",
+            (source, digest),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(404, "来源契约不存在")
+        value = _contract_summary(row)
+        value["review_log"] = _review_log(db, source, digest)
+    return value
+
+
 @router.post("/api/admin/source-contracts/import", tags=["维护"])
 def import_contract(
     body: ContractImport, request: Request, actor: str = Depends(auth.admin)
 ):
-    with store.database(True) as db:
-        result = source_contract.apply_batch(db, body.articles, actor)
-    if result["created"]:
-        request.app.state.jobs.refresh()
-    return result
+    return publication.publish_batch(
+        body.articles, actor, request.app.state.graph, jobs=request.app.state.jobs
+    )
 
 
 @router.post(
@@ -139,6 +185,12 @@ def review_contract(
             raise HTTPException(404, "来源契约不存在")
         updated = source_contract.review(
             db, source, digest, body.decision, actor, body.note
+        )
+        store.log(
+            db,
+            actor,
+            "source_contract_review",
+            f"{source}:{digest}:{body.decision}",
         )
     return {
         "source": source,
@@ -236,7 +288,9 @@ def revision(rid: str, actor: str = Depends(auth.admin)):
         row = dict(store.info(db, rid))
         record = db.execute("SELECT * FROM review WHERE revision=?", (rid,)).fetchone()
         row["review"] = dict(record) if record else None
-    row["article"] = Article.model_validate_json(row["article"]).model_dump(mode="json")
+    article = Article.model_validate_json(row["article"])
+    row["digest"] = source_contract.article_digest(article)
+    row["article"] = article.model_dump(mode="json")
     return row
 
 
@@ -255,29 +309,29 @@ def history(source: str, actor: str = Depends(auth.admin)):
 @router.post("/api/revisions/{rid}/publish", tags=["维护"])
 def publish(rid: str, request: Request, actor: str = Depends(auth.admin)):
     if publication.publish(rid, actor, request.app.state.graph):
-        request.app.state.jobs.refresh()
+        publication.trigger_refresh(request.app.state.jobs, actor)
     return {"revision": rid, "state": "published"}
 
 
 @router.post("/api/revisions/{rid}/withdraw", tags=["维护"])
 def withdraw(rid: str, request: Request, actor: str = Depends(auth.admin)):
     if publication.withdraw(rid, actor):
-        request.app.state.jobs.refresh()
+        publication.trigger_refresh(request.app.state.jobs, actor)
     return {"revision": rid, "state": "withdrawn"}
 
 
 @router.post("/api/revisions/{rid}/rollback", tags=["维护"])
 def rollback(rid: str, request: Request, actor: str = Depends(auth.admin)):
     if publication.rollback(rid, actor, request.app.state.graph):
-        request.app.state.jobs.refresh()
+        publication.trigger_refresh(request.app.state.jobs, actor)
     return {"revision": rid, "state": "published"}
 
 
 @router.post("/api/admin/graph/sync", tags=["维护"])
 def sync(request: Request, actor: str = Depends(auth.admin)):
     result = jobs.synchronize(request.app.state.graph)
-    request.app.state.jobs.refresh()
-    return result
+    vector_refresh = publication.trigger_refresh(request.app.state.jobs, actor)
+    return {**result, "vector_refresh": vector_refresh}
 
 
 @router.get("/api/admin/models/usage", tags=["维护"])

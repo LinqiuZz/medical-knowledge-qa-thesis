@@ -2,6 +2,10 @@
 
 仓库已公开，克隆与只读浏览无需授权凭据；贡献与仓库治理见 [参与贡献](../CONTRIBUTING.md) 与 [仓库管理规范](REPOSITORY_MANAGEMENT.md)。
 
+## 2026-12-18　#38 实验可信度审计与数据隔离
+
+[审计与纠偏报告](../benchmarks/results/eval-integrity-20261218/report.md) 与 [评测清单](../benchmarks/manifests/eval_manifests.json) 已落盘；旧结果只读保留。路由/段落/JEV/LoRA 四任务按样本 ID、规范题面、模板、证据段落、来源族 5 维审计训练与评测交集；`atlas-cases`、`atlas-holdout`、`architecture-probes`、`cardio-heldout`、`passage-heldout`、`bridge-hard`、`mixed-zh`、`textbook-hard`、`hpo-hard`、`independent-*` 与 LoRA 12 题均登记为 `development_regression`，不得再称独立留出。JEV `jev-calibration-20261218` 的 v1 规划输入曾读取 `gold_unit`（已移除）；74 题为 A 失败错题子集，严禁外推全量净收益，默认策略保持 `baseline-0.80`。`jev_calibration_e2.py` 升级为 v2：规划输入只取非金标运行字段，缺失项显式 `not_replayable`，执行与评分隔离；合成数据验证未读取金标路径可独立跑完。历史原始材料缺失的项已标为未核验，待按来源/模板分组重新冻结新的留出集。
+
 ## 2026-12-18　架构升级工单与派发
 
 2026-12-18 经 GitHub API 回读：9 张架构升级工单原均为 open，沿用 PR #5 的 Summary → Results → Tests 三节，共 29 条验收复选框；正文含脱敏摘要、依赖边界与验收条件。R2 基线已通过 #6 的 PR #22 合入 `main`，其余票的后续状态见[架构升级交付记录](ARCHITECTURE-UPGRADE-PROGRESS-20261218.md)。下表“依赖”取自各票的“依赖与边界”，波次是按依赖归并的派发建议（同波可并行），不是 issue 原文。
@@ -29,6 +33,10 @@
 更新：PR #23 已由维护者 squash-merge 为 `e74361d`；Round 6 后续是从 main 出发的 [Draft PR #24](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/24)。Round 7 #9（`50d4619`）在 [test_model_budget.py](../tests/test_model_budget.py) 新增 4 条流式异常账本回归（30→34）：402 stop/显式 resume、429 Retry-After 冷却、ConnectTimeout 重试安全、ReadTimeout 按 no_receipt 停止。无临时输入全量默认与 `HEARTQA_MODEL_LEDGER=1` 均 **915 passed, 25 skipped**（100.78s / 98.31s）；14 个架构升级测试文件收集 **388** 条。仍未覆盖全部 provider/index/逐 token deadline，#9 保持 open。
 更新：Round 8 的 #29/#30 独立复核阻塞项修复在 `8a0a2f2`。`multihop_runner.py` 只把明确的 `app.graph.GraphUnavailable` 当作 unverified，非零 API 调用、候选超限、评分异常按臂一致传播且 CLI 非零退出、不写成功回执（#29）；`elapsed_ms` 只从秒换算一次，`benchmarks.retrieval.score(..., elapsed_ms)` 按 ms 舍入（#30）。仅旧 Round 6 snapshot-graph 报告的时延列失效（100 个逐题 ms + 16 个 P50/P95/clean 汇总，不能乘 1000），非时延逐题字段不变（116 个差异全为时延；strip ms 后规范 SHA 一致）。新增 22 条公开合成回归，`test_multihop_ablation.py` 68 条，14 个架构测试文件 **410** 条；无临时输入全量 **937 passed, 25 skipped**（98.46s），带 4 份临时输入默认/ledger 均 **939 passed, 23 skipped**（102.01s / 102.28s），已删临时输入。见 [Round 8 更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md)、[对账](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/reconciliation.json) 与 [故障注入 before/after](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/fault-injection-after-review.json)。#12/#14/#29/#30 仍保持 open，待维护者验收。
 更新：Round 9（code `511fd04`）补了 #14 的可复算公开合成验收报告：[report.md](../benchmarks/results/architecture-ablation-public-20261218/report.md)。公开合成 12 题 development：四臂 strict_ok 7/10/9/12；B−A 新增4/退步1、精确 McNemar p=0.375；网关 attempts=23/completed=23、actual_cost=null；本机描述性 P50/P95 见报告。刷新了此前过时的 #6–#13 delivery summary 并为夹具加新鲜度断言；29 条 #14 测试通过，无临时输入全量 **937 passed, 25 skipped**（94.89s）。仍不是独立留出/无真实调用，#14 保持 open。
+
+## 2026-12-18　#39 链式关系跨度与显式步数
+
+`app/chain.py` 改为统一候选解析：候选带起止坐标、关系、方向与显式次数，同一语义片段只解释一次，保留独立连续关系，冲突与超范围显式层数返回 `clarify`；`app/planning.py` 接入澄清原因。旧实现保留在 `ECG_CHAIN_PLAN=legacy`（或 `old`/`v1`、`legacy=True`）。`QT间期起点所在波群是什么` 的跨度由 `(4,6)` 修正为完整 `(4,10)`、锚点为 `QT间期`；`心房颤动向上查两级上位表型是什么` 与去掉后缀的问法均为 2 跳。新增并扩展 `tests/test_chain_plan_parsing.py`（Round 3 后 28 个测试函数、146 个参数化用例），未改冻结题集；[审计脚本](../benchmarks/multihop_plan_audit.py) 在同一逻辑快照（`4a060d2b…`）上复跑公开 v1/v2（各 36 题）与本机 v3 链题（25 题，原题面不落盘）：规划语义变化 0、预期步骤 97/97 命中，跨度变化 v1 16 题 / v2 18 题（均为显式步数重复 span 合并），检索签名变化 0；详见[报告](../benchmarks/results/multihop-plan-39-20261218/report.md)。Round 3 修复（`31b9266`、`defdcf2`）见[修复后验证](../benchmarks/results/multihop-plan-39-20261218/verification-defdcf2.md)与[审查 head 基线](../benchmarks/results/multihop-plan-39-20261218/verification-ae13d0ab.md)。Round 4（2026-12-20）修复校验脚本（`9bf5f20`）后在干净 `9bf5f20` 上独立重跑审计：首次历史证据缺失、部分解决；新增复测完整记录，不替代首次（首次未知项保持未知），见[复测报告](../benchmarks/results/multihop-plan-39-20261220-rerun/report.md)。
 
 ## 2026-12-16　检索优化起点
 

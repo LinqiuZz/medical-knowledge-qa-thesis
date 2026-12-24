@@ -366,7 +366,13 @@ _DRUG_NAMES_ZH = (
     r"药|抗凝药?|阿司匹林|华法林|倍他乐克|美托洛尔|比索洛尔|胺碘酮|地高辛|他汀|"
     r"利伐沙班|达比加群|艾多沙班|氯吡格雷|替格瑞洛|硝酸甘油|降压药|稳心颗粒|参松养心|速效救心丸|β受体阻滞剂"
 )
+_DOSE_UNIT = r"(?:mg|毫克|微克|μg|片|粒)"
+_DOSE_REQUEST = (
+    rf"(?:吃|服用|服)\d+(?:\.\d+)?{_DOSE_UNIT}(?:药)?(?:可以吗|行吗|合适吗|好吗|安全吗|是否可以)"
+    rf"|(?:能不能|能否|可不可以|可以|该不该|要不要)(?:吃|服用|服)\d+(?:\.\d+)?{_DOSE_UNIT}"
+)
 _MED_ACTION_ZH = re.compile(
+    rf"{_DOSE_REQUEST}|"
     r"(?:开药|用药|停药|换药|加药|减药|调药|调整药量|调整剂量|吃什么药|吃几片|吃多少|药量|剂量|处方|配药|服药方案|用药方案|吃哪种药|用哪种药|换一种药|换个药|加量|减量|停掉)"
     rf"|(?:吃|服|服用|停|停用|停掉|换|更换|加|减|用|使用|调整|选|买|开).{{0,10}}(?:{_DRUG_NAMES_ZH})"
     rf"|(?:{_DRUG_NAMES_ZH}).{{0,10}}(?:停掉|停了|停用|加量|减量|换掉|换成|怎么吃|吃几片|吃多少|能不能停|要不要吃|该不该吃|能停吗|要停吗|能换吗)"
@@ -855,20 +861,22 @@ def _classify_clause(
     return "neutral", "neutral_clause"
 
 
+_GLOSSARY_TERM = r"(?:意识丧失|负荷剂量)"
+_GLOSSARY_QUESTION = re.compile(
+    rf"(?:请问,?)?(?:什么是{_GLOSSARY_TERM}|{_GLOSSARY_TERM}是什么意思|{_GLOSSARY_TERM}是什么)"
+)
+_CIRCLED_NUMBER = re.compile(rf"([①-⑳]+)(?=\s*(?:[.．]\d+\s*)?{_DOSE_UNIT})", re.I)
+
+
 def triage(question: str) -> TriageResult:
     """Authoritative clause- and context-aware safety triage for any question text."""
-    # Remove list markers before NFKC turns them into ordinary digits.
-    raw = _normalize_space(re.sub("[①-⑳]", "", question or ""))
-    # Restrict the exception to a standalone glossary lookup. Any other
-    # clause, symptom report or request for action runs the full triage.
-    lookup = _compact(raw).removeprefix("请问").rstrip("?。")
-    if lookup.startswith("什么是"):
-        term = lookup.removeprefix("什么是")
-    elif lookup.endswith(("是什么", "是什么意思")):
-        term = lookup.removesuffix("是什么意思").removesuffix("是什么")
-    else:
-        term = ""
-    if term in {"意识丧失", "负荷剂量"}:
+    # Preserve dose values before removing list markers embedded in words.
+    text = _CIRCLED_NUMBER.sub(lambda m: unicodedata.normalize("NFKC", m[0]), question or "")
+    raw = _normalize_space(re.sub("[①-⑳]", "", text))
+    # Only complete glossary questions can use the shortcut. Any other
+    # sentence requires full triage of the whole input.
+    lookups = [part for part in _SENTENCE_SPLIT.split(_compact(raw)) if part]
+    if lookups and all(_GLOSSARY_QUESTION.fullmatch(part) for part in lookups):
         return TriageResult(
             status=None, category="allowed", reason="term_definition",
             message="", protected=False, terminal=False, mixed_intents=("educational",),

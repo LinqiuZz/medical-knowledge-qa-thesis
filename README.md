@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/actions/workflows/ci.yml/badge.svg)](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/actions/workflows/ci.yml)
 
-**检索优化交接**　[37 条证据损失诊断](benchmarks/results/retrieval100/diagnosis/report.md) · [100 题逐题对照](benchmarks/results/retrieval100/diagnosis/paired.csv) · [证据筛选明细](benchmarks/results/retrieval100/diagnosis/evidence-loss.csv) · [复现与后续任务](docs/HANDOFF.md)
+**检索优化交接**　[37 条证据损失诊断](benchmarks/results/retrieval100/diagnosis/report.md) · [100 题逐题对照](benchmarks/results/retrieval100/diagnosis/paired.csv) · [证据筛选明细](benchmarks/results/retrieval100/diagnosis/evidence-loss.csv) · [复现与后续任务](docs/HANDOFF.md) · [R2 基线与独立服务安装](docs/R2-BASELINE.md) · [QuestionPlan 影子对照](docs/PLAN-CONTRACT-SHADOW.md) · [证据资格影子对照](docs/QUALIFICATION-SHADOW.md) · [子问复核影子对照](docs/REVIEW-ASSEMBLY-SHADOW.md)
 
 [本地 Langfuse 部署、登录与入库核验](deploy/langfuse/README.md) · [问答追踪](http://127.0.0.1:3000/project/heartqa/traces) · [评测评分](http://127.0.0.1:3000/project/heartqa/scores) · [LangGraph 节点耗时](README.md#langfuse-节点追踪与评测看板)
 
@@ -41,6 +41,8 @@
 [运行与答辩手册](START_HERE.md) · [Word 说明书](docs/thesis.docx) · [PDF 说明书](docs/thesis.pdf) · [整机验收](benchmarks/results/acceptance/report.md)
 
 **架构升级（PR #23 已合并；[Draft PR #24](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/24)）**　[交付记录](docs/ARCHITECTURE-UPGRADE-PROGRESS-20261218.md) · [测试记录](docs/ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md) · [混合排除修正后 v3 复测](benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/report.md) · [审查复核复测](benchmarks/results/v3-architecture-20261218-shadow-mixed-fix/review-retest-20261218.md) · [Round 4 #12 Trial 账本修正后 v3 复测](benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md) · [Round 5 #12 fusion 贡献 ids 后 v3 复测](benchmarks/results/v3-architecture-20261218-fusion-provenance/report.md) · [Round 6 #12 本地快照图谱四臂（时延已失效）](benchmarks/results/v3-architecture-20261218-snapshot-graph/report.md) · [Round 8 #29/#30 复核修复与更正后四臂时延](benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md) · [Round 9 #14 公开合成四臂验收报告](benchmarks/results/architecture-ablation-public-20261218/report.md)
+
+**R3 验收回执**　[#25 当前受测提交 a73f7ad 公开离线回执（368/368）](benchmarks/results/r3-acceptance-20261220-a73f7ad/README.md) · [含私有历史回执（404/404，单列）](benchmarks/results/r3-acceptance-20261220-a73f7ad-private-history/README.md) · [上一轮 1702b48 公开离线回执（368/368，历史保留）](benchmarks/results/r3-acceptance-20261219-1702b48/README.md) · [R3 验收文档](docs/R3-ACCEPTANCE-20261218.md)
 
 [贡献指南](CONTRIBUTING.md) · [仓库管理规范](docs/REPOSITORY_MANAGEMENT.md) · [技术交接](docs/HANDOFF.md)
 
@@ -92,7 +94,7 @@ $env:NEO4J_PASSWORD = Read-Host -MaskInput 'Neo4j 密码'
 
 1. 调用 GET /api/samples 选择一个样例。GET /api/samples/ptbxl-00009 返回公开的测试折波形、dataset_annotations 和 inference。需要验证导入接口时，仅将已去标识的公开教学样例中同一格式的 wave 对象提交到 POST /api/ecg/analyze。输入单位为 mV，采样率 100 Hz，12 个导联各 1000 点。
 2. 打开 inference.candidates 中的 wiki_url 查看标签定义和来源。score、threshold 和 model_version 来自实际模型。没有标签达到验证集阈值时返回 insufficient。GET /api/ecg/model 提供当前模型卡、导联顺序和内置模型的测试成绩。
-3. 在 POST /api/qa 提交以下示例。context_entity 填上一步选中的实体 ID。复合回答按顺序返回 subanswers，每个子问附有状态、直接引用和 trace。GET /api/evidence/{id} 可以打开当前发布的原文段落、链接和版本。
+3. 在 POST /api/qa 提交以下示例。context_entity 填上一步选中的实体 ID。复合回答按顺序返回 subanswers，每个子问含原有状态、回答、引用与诊断 trace，并附 `contract.version=1` 的正式元数据。单问在结果顶层返回同一契约，流式接口在最终结果事件中返回对应结构。通过 GET /api/evidence/{id} 查看当前发布的原文段落、链接和版本。字段与历史兼容行为见[子问结果契约](docs/ARCHITECTURE.md#子问结果契约)。
 
 ~~~json
 {"question":"这个标签的中文含义是什么？心电图记录的是什么信号？","context_entity":"SR","mode":"auto","generator":"extract"}
@@ -165,7 +167,7 @@ flowchart LR
 
 紧急求助、个人诊疗和收费/超出范围问题在 `screen` 使用同一入口分流，详见[统一安全分流与 200 题安全回归](docs/SAFETY-TRIAGE.md)。受保护题只保留 `screen` 节点：`trace.triage` 记录状态、类别与原因，不读取附件、不检索、不进入远程规划或模型生成；普通、流式与 `compare` 的终态一致，输出阶段还会独立校验状态与引用字段。200 题合成集相对修改前基线的聚合对照见[安全回归报告](benchmarks/results/safety-regression-20261218/report.md)；该回归仅用于教学系统工程验收，不外推为临床验证。
 
-设置 `ECG_PARALLEL_SUBQUESTIONS=1`（只接受值 `1`）后，彼此独立且不含指代的连续子问会按阶段并发；依赖前序答案或含“它、前者/后者、前一种/后一种、所属的检查”等指代的子问仍单独按序执行。共享引用预算先按串行首问限额并发探测，再按前序实际用量调整、必要时重跑，最终仍由汇总阶段复核；`reviewer=dsh` 时保持串行。当前本地实验未显示并行加速（2026-12-18 合并 main 后 3 轮复跑 38/38 一致、22 道分阶段，P50 串行 19.55 ms、并行 23.10 ms；2026-12-16 旧表的 21 道、13.46/16.00 ms 仅作历史），详见[子问并行实验](benchmarks/results/parallel/report.md)。
+设置 `ECG_PARALLEL_SUBQUESTIONS=1`（只接受值 `1`）后，彼此独立且不含指代的连续子问会按阶段并发；依赖前序答案或含“它、前者/后者、前一种/后一种、所属的检查”等指代的子问仍单独按序执行。共享引用预算先按串行首问限额并发探测，再按前序实际用量调整、必要时重跑，最终仍由汇总阶段复核；`reviewer=dsh` 时保持串行。启用模型账本且设置请求尝试上限或截止时间时，子问也按原顺序串行执行，避免探测与重跑抢占后续子问的用量。当前本地实验未显示并行加速（2026-12-18 合并 main 后 3 轮复跑 38/38 一致、22 道分阶段，P50 串行 19.55 ms、并行 23.10 ms；2026-12-16 旧表的 21 道、13.46/16.00 ms 仅作历史），详见[子问并行实验](benchmarks/results/parallel/report.md)。可选 `HEARTQA_SUBQUESTION_STAGE_TIMEOUT`（秒，正数；未设置或 `0` 关闭）为每个并行阶段设置实际耗时超时：超时后不再发起新调用、等待在途调用收尾，普通接口返回 504，SSE 返回 status 为 504 的 error 事件；被取消且尚未发送的调用在模型账本中记为 `stage_cancelled`。
 
 | 参数 | 可用值与行为 |
 |---|---|
@@ -188,11 +190,19 @@ Moark 的自动选路在一次请求中给出首选路径和备用方案。仅�
 
 每次问答在 Langfuse 中建立根 observation `heartqa.qa`，并在真实 LangGraph 节点执行期间建立子 observation：`node.screen`、`node.plan`、`node.prepare`、`node.retrieve`、`node.retry`、`node.collect` 和 `node.assemble`。单问通常是 `screen → plan → prepare → retrieve → collect`，复合题在汇总时才有 `assemble`。子 span 通过 Langfuse SDK 的 trace context 挂在同一根下，不是回放或事后补记的耗时。
 
-节点耗时、状态和名称作为技术指标写入根 metadata；根与子 span 都不写入问题、回答、附件、提示词或引用正文。Langfuse 未配置、网络失败或节点 span 写入失败时，问答仍返回原结果，节点耗时保留在响应 trace 中。可用 `deploy/langfuse/check.py` 核对根与子 observation 的父子关系、耗时和内容边界。评测请求带 `X-HeartQA-Benchmark` 时，根 metadata 标记为合成来源，管理员看板会把它们排除在在线问答统计之外。
+节点耗时、状态和名称作为技术指标写入根 metadata；根与子 span 都不写入问题、回答、附件、提示词或引用正文。Langfuse 未配置、网络失败或节点 span 写入失败时，问答仍返回原结果，节点耗时保留在响应 trace 中。可用 `deploy/langfuse/check.py` 核对根与子 observation 的父子关系、耗时和内容边界。评测请求带 `X-HeartQA-Benchmark` 时，仅已登录管理员且格式合法的标记会把根 metadata 记为合成来源，管理员看板会把它们排除在在线问答统计之外；访客或普通用户携带同一标头会被忽略并按 online 记录，不能伪造 benchmark 流量。
 
 管理员登录后从“数据与分析 → 评测看板”或 `/#admin-eval` 进入看板。页面汇总在线问答、LangGraph 节点、最近问答、独立多跳四方案结果、Langfuse 离线评分和评测历史，并支持 JSON/CSV 导出。看板只读取 Langfuse 的技术元数据、评分汇总和本地冻结报告，不读取在线用户的问题、回答、附件、提示词或引用正文。独立评测展示冻结题面。在线指标仅统计明确标记为 online 的记录，评测、未标记及其他来源单独计数。接口为 `GET /api/admin/evaluation/dashboard`、`/report` 和 `/export.csv`，均要求管理员会话。
 
+内置评测脚本已改为显式管理员身份：运行前设置 `HEARTQA_EVAL_ADMIN_USER` 与 `HEARTQA_EVAL_ADMIN_PASSWORD`，脚本通过 `/api/auth/login` 登录管理员后发送评测标记；针对已有服务或独立评测库时先用 `manage.py` 在同一库创建该管理员，`followup` 与 `scale` 的临时库会自动创建一次性管理员。缺少、错误或非管理员凭据时脚本在发送评测请求前退出，不会把评测请求降级成 online 流量。管理员带合法标记时可保存并继续自己的私有评测历史（供 `followup` 检查），不带标记时仍不能追问。14 个直接发送脚本与 6 个间接调用入口的清单、PowerShell 示例与逐脚本前提见[评测流量与管理员凭据](benchmarks/README.md#评测流量与管理员凭据)。
+
 独立多跳题集由工程人员从当前教学库编制，未经独立医学审稿或外部盲测。36 题的两跳/三跳对照、固定设置、严格匹配口径和已知局限见[独立多跳报告](benchmarks/results/independent/report.md)。
+
+链式问题的关系跨度与显式步数（如“向上查两级上位表型”“QT间期起点所在波群”）在 `app/chain.py` 统一解析，规划结果包含锚点、关系顺序、方向、跳数与失败原因；需要回退旧规划时设置环境变量 `ECG_CHAIN_PLAN=legacy`。详见 [#39 首次审计报告](benchmarks/results/multihop-plan-39-20261218/report.md)与 [Round 4 修复后正式复测（2026-12-20，受测 `9bf5f20`）](benchmarks/results/multihop-plan-39-20261220-rerun/report.md)。首次历史证据缺失、部分解决；新增复测完整记录，不替代首次。
+
+**Windows 已有工作树升级**：`324a465` 为 `pip-freeze.txt` 新增的 `text eol=lf` 不会自动刷新已有工作树。若 `git ls-files --eol -- benchmarks/results/multihop-plan-39-20261220-rerun/pip-freeze.txt` 仍显示 `w/crlf`（即使 `git status` 干净），先删除该工作树文件，再执行 `git restore --source=HEAD --worktree -- benchmarks/results/multihop-plan-39-20261220-rerun/pip-freeze.txt` 重新检出；详见复测报告 §9.3。
+
+Round 3 验证见 [verification-defdcf2.md](benchmarks/results/multihop-plan-39-20261218/verification-defdcf2.md)（受测提交 `defdcf2`）；历史记录：[ae13d0a 复审 head 复验](benchmarks/results/multihop-plan-39-20261218/verification-ae13d0ab.md)（修复前基线）、[bb30035 实现提交复验](benchmarks/results/multihop-plan-39-20261218/verification-bb30035.md)。
 
 ## 可选的逐子问证据复核
 
@@ -234,12 +244,12 @@ Moark 的自动选路在一次请求中给出首选路径和备用方案。仅�
 
 - “它反映什么？”有多个候选时，响应为 `clarify`，同时给出 `conversation.needs_choice` 和 `topics`。选好后将对应的 `context_entity` 与原问题、`reply_to` 一起重提。待澄清的这一步不写入历史。
 - “后者反映什么？前者反映什么？”按上一问文字里的两个明确术语确定顺序。LangGraph 逐问检索，每个子问分别展示引用。直接换话题时，未主动指定术语的新问题独立保存。遇到诊疗及紧急问题沿用原有分流。
-- 后端仅允许普通用户读取本人的上一问，访客、管理员和其他用户分别收到 401、403、404。加载历史及保存追问时检查段落版本。已下架的引用标记为 `unavailable`。引用已失效或选择不在候选内时返回 409。未保存的本次回答不能成为新的历史节点。
+- 后端仅允许普通用户读取本人的上一问，访客、管理员和其他用户分别收到 401、403、404。唯一例外是管理员携带合法 `X-HeartQA-Benchmark` 的评测请求：可保存并继续自己账号下的私有评测历史（供 `followup` 脚本）；不带标记时管理员仍收到 403，普通用户/访客伪造标记也不会获得该能力。加载历史及保存追问时检查段落版本。已下架的引用标记为 `unavailable`。引用已失效或选择不在候选内时返回 409。未保存的本次回答不能成为新的历史节点。
 - 删除上一问会断开链接，保留已单独保存的追问。旧记录按原问题和仍有效的引用尝试恢复候选。不会把历史全文拼入新问题。问答文本、答案、引用编号与所选术语留在本机，附件需要重新选择。
 
 关联方式参考 [Open WebUI 的会话数据模型](https://github.com/open-webui/open-webui/blob/main/backend/open_webui/models/chats.py)，引用展示参考 [RAGFlow 的原文引用设计](https://github.com/infiniflow/ragflow/blob/main/README.md)。本项目沿用 SQLite 和 LangGraph。中文完整术语的“是什么”查询会把多词英文别名作为短语参与 BM25，避免英文单词分散匹配。
 
-运行 `python -m benchmarks.followup` 和 `python -m benchmarks.followup --extra` 可分别重放两组固定题。脚本使用临时教材库、文档 RAG 和默认 16 段候选，同时记录独立提问和带上一问的 API 耗时。通过需要回答状态为 answered、目标实体匹配、至少一个声明引用的已发布段落标有目标实体。此检查无法证明医学结论正确。题目用于开发回归，不能当成独立盲测。
+运行 `python -m benchmarks.followup` 和 `python -m benchmarks.followup --extra` 可分别重放两组固定题。脚本使用临时教材库、文档 RAG 和默认 16 段候选，同时记录独立提问和带上一问的 API 耗时。通过需要回答状态为 answered、目标实体匹配、至少一个声明引用的已发布段落标有目标实体。此检查无法证明医学结论正确。题目用于开发回归，不能当成独立盲测。 脚本以管理员身份发送评测标记，不再注册普通用户：先按[评测流量与管理员凭据](benchmarks/README.md#评测流量与管理员凭据)设置 `HEARTQA_EVAL_ADMIN_USER` 与 `HEARTQA_EVAL_ADMIN_PASSWORD`，临时库会按该凭据创建一次性管理员；未配置时脚本以非零状态退出。
 
 ## 知识库、审核与发布
 
