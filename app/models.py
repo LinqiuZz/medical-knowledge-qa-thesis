@@ -92,6 +92,8 @@ class Question(Model):
     _plan: dict = PrivateAttr(default_factory=dict)
     # Set only after checking ownership and publications. Never accepted as API input.
     _prior_pair: tuple[str, str] | None = PrivateAttr(default=None)
+    # Cached request-scoped safety triage tuple (question_text, TriageResult).
+    _triage: object | None = PrivateAttr(default=None)
     save_history: bool = True
     reply_to: int | None = Field(default=None, gt=0, le=2**63 - 1, strict=True)
     question: Annotated[

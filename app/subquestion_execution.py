@@ -13,7 +13,7 @@ from typing import Any, NamedTuple
 
 from fastapi import HTTPException
 
-from . import chain, entity_roles, model_budget, qa, review_assembly, subquestion_result
+from . import chain, entity_roles, model_budget, qa, review_assembly, safety, subquestion_result
 from .compound import QUESTION_WORD, context_for, needs_previous
 from .gateway import StageCancel, check_stage, stage_cancel
 from .graph import GraphUnavailable
@@ -94,6 +94,10 @@ def answer_attempt(
 
 def needs_retry(question, result):
     """Main's auto-mode backup decision, shared by both schedules."""
+    if result["status"] in {"urgent", "clinical"} or result.get("trace", {}).get(
+        "triage", {}
+    ).get("terminal"):
+        return False
     view = subquestion_result.view(result)
     jev = view.get("route_provider") == "jev"
     return (
@@ -131,6 +135,7 @@ def retry_result(
     second = current.model_copy(
         update={"mode": other, "decision": "jev" if jev else "local"}
     )
+    safety.carry_triage(current, second)
     try:
         candidate = answer_attempt(
             second,

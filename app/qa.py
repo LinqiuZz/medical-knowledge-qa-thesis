@@ -5,8 +5,7 @@ from time import perf_counter
 
 import httpx
 
-from . import store, subquestion_result, textbooks
-from .decision import boundary
+from . import safety, store, subquestion_result, textbooks
 from .focus import requested_detail
 from .planning import Gap
 from .recall import Recall
@@ -153,9 +152,10 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
             "_shadow_inputs": shadow_inputs,
         }
 
-    guard = boundary(q.question)
-    if guard:
-        return done(*guard)
+    triage_result = safety.ensure_triage(q)
+    if triage_result.terminal:
+        trace["triage"] = triage_result.to_trace()
+        return done(triage_result.status, triage_result.message)
     result = retrieve(q, recall, trace, shadow=shadow_inputs, contract=contract)
     if isinstance(result, Gap):
         return done(result.status, result.reason)
