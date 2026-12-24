@@ -33,11 +33,16 @@ import {
   sourceLabel,
   notice,
 } from './service.js'
+import { createScope, isAbortError, withRetries } from './request.js'
 import { factKey } from './map.js'
 import { comparePanel, routeNote, expansion, providerLabel } from './trace.js'
 import Wave from './Wave.vue'
 import Heart from './Heart.vue'
 const props = defineProps({ route: Object })
+const scope = createScope()
+const submitChannel = scope.channel()
+const sampleChannel = scope.channel()
+let lastAutomatic = false
 const prompts = [
   'Holter 和常规心电图有什么区别？',
   'P 波反映什么？QRS 波群又反映什么？',
@@ -142,8 +147,6 @@ const pending = ref(false),
 const cloud = computed(() => mode.value === 'auto' || mode.value === 'hybrid')
 const streamed = ref({ material: '', answer: '' }),
   stage = ref('')
-let controller = null
-onUnmounted(() => controller?.abort())
 function receive(event) {
   if (event.type === 'stage')
     stage.value = {
@@ -153,6 +156,16 @@ function receive(event) {
     }[event.stage]
   if (event.type === 'delta') streamed.value[event.section] += event.text
   if (event.type === 'reset') streamed.value[event.section] = ''
+}
+function cancelActive() {
+  if (!pending.value) return
+  submitChannel.cancel()
+  pending.value = false
+  stage.value = ''
+  error.value = '已停止生成，输入内容已保留。'
+}
+function retryLast() {
+  return submit(submitted.value, sample.value, lastAutomatic)
 }
 const attachments = ref([]),
   submittedAttachments = ref([]),
@@ -330,14 +343,18 @@ async function submit(text, isSample = false, automatic = false) {
   submitted.value = text.trim()
   submittedAttachments.value = used
   sample.value = isSample
+  lastAutomatic = automatic
   const use = mode.value
   compared.value = use.startsWith('compare')
   const streaming = !automatic && !compared.value && cloud.value && settings.value.generator === 'lingshu'
   streamed.value = { material: '', answer: '' }
   stage.value = '正在检索已发布资料'
-  controller = streaming ? new AbortController() : null
+  const turn = submitChannel.start()
+  const guardedReceive = (event) => {
+    if (turn.current()) receive(event)
+  }
   try {
-    result.value = await api(
+    const data = await api(
       '/api/qa' +
         (use === 'compare3'
           ? '/compare?expanded=true'
@@ -366,9 +383,11 @@ async function submit(text, isSample = false, automatic = false) {
             : settings.value.generator,
       },
       undefined,
-      streaming ? { signal: controller.signal, receive } : null,
+      streaming ? { signal: turn.signal, receive: guardedReceive } : { signal: turn.signal },
     )
-    const conversation = result.value.conversation
+    if (!turn.current()) return
+    result.value = data
+    const conversation = data.conversation
     if (conversation?.needs_choice) {
       previous.value = { ...previous.value, topics: conversation.topics }
       if (!q.value.trim()) q.value = submitted.value
@@ -380,10 +399,11 @@ async function submit(text, isSample = false, automatic = false) {
     attachments.value = []
     attachError.value = ''
   } catch (e) {
+    if (!turn.current()) return
     error.value = e.name === 'AbortError' ? '已停止生成，输入内容已保留。' : e.message
   } finally {
-    controller = null
-    pending.value = false
+    if (turn.current()) pending.value = false
+    turn.end()
   }
 }
 function select(i) {
@@ -404,10 +424,23 @@ async function copy(answer) {
     notice('无法使用剪贴板，请选中文字复制')
   }
 }
+async function loadSampleWave() {
+  const turn = sampleChannel.start()
+  try {
+    const sample = await withRetries(
+      () => api('/api/samples/ptbxl-00009', undefined, undefined, { signal: turn.signal }),
+      { attempts: 2, signal: turn.signal, base: 250, max: 800 },
+    )
+    if (turn.current()) wave.value = sample.wave
+  } catch {
+    // The waveform is an optional demonstration; the Q&A page remains usable.
+  } finally {
+    turn.end()
+  }
+}
+onUnmounted(() => scope.dispose())
 onMounted(() => {
-  api('/api/samples/ptbxl-00009')
-    .then((s) => (wave.value = s.wave))
-    .catch(() => {})
+  loadSampleWave()
   if (resumeTurn.value || repeatQuestion.value) {
     const draft = resumeTurn.value
     previous.value = draft?.parent || null
@@ -672,7 +705,7 @@ onMounted(() => {
         <div class="panel" v-if="pending" aria-live="polite">
           <div class="spread">
             <div class="row"><Activity :size="20" />{{ stage }}<span class="dots">…</span></div>
-            <button type="button" v-if="controller" @click="controller.abort()">停止生成</button>
+            <button type="button" @click="cancelActive">停止生成</button>
           </div>
           <p v-if="streamed.material" class="answer">{{ streamed.material }}</p>
           <p v-if="streamed.answer" class="answer">{{ streamed.answer }}</p>
@@ -683,7 +716,7 @@ onMounted(() => {
           <p v-if="!previous" class="muted">
             图谱、组合检索和同题对照需要 Neo4j。可以切换到智能检索或本地词项扩展。
           </p>
-          <button @click="submit(submitted)">重新查询</button>
+          <button @click="retryLast">重新查询</button>
         </div>
         <div v-if="hasChoice" class="panel">
           <h3>需要补充</h3>

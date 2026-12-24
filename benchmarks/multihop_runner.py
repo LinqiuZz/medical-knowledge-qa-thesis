@@ -338,6 +338,10 @@ def run_four_arm_v3(
                         with isolated_graph(articles, scope) as graph:
                             records["graph"] = run_arm("graph", graph)
                     except GraphUnavailable as exc:
+                        # isolated_graph is the single source of truth for
+                        # preserving a primary run error: it re-raises that
+                        # error with cleanup/close diagnostics attached.
+                        # Only availability failures reach this boundary.
                         records.pop("graph", None)
                         graph_info = {
                             "status": "unverified",

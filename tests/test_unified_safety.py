@@ -19,6 +19,7 @@ from app import (
     model_budget,
     qa,
     recall as recall_mod,
+    review_assembly,
     safety,
     store,
     workflow,
@@ -251,8 +252,8 @@ def test_shadow_on_and_off_produce_identical_terminal_safety_across_endpoints(
         monkeypatch.setenv(name, "shadow")
     monkeypatch.setattr(store, "database", tracked_db)
     monkeypatch.setattr(
-        qa,
-        "subquestion_review_shadow",
+        review_assembly,
+        "run_shadow",
         lambda *a, **kw: pytest.fail("shadow must not run on safety terminal"),
     )
 

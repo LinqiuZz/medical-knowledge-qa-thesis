@@ -98,7 +98,7 @@ async function hold(page, path) {
   await page.route(host + path, async route => {
     seen();
     await blocked;
-    await route.continue();
+    await route.continue().catch(() => {});
   }, { times: 1 });
   return { requested, release };
 }
@@ -110,6 +110,16 @@ async function settle(page, path, release) {
   await page.evaluate(() => new Promise(resolveFrame => {
     requestAnimationFrame(() => requestAnimationFrame(resolveFrame));
   }));
+}
+
+function abortedRequest(page, path) {
+  return page.waitForEvent('requestfailed', {
+    predicate: request => {
+      const url = new URL(request.url());
+      return url.origin === host && decodeURIComponent(url.pathname) === path;
+    },
+    timeout: 10000,
+  });
 }
 
 async function createDraft(source) {
@@ -175,7 +185,7 @@ async function evidenceLinks(page) {
   return [first, second];
 }
 
-test('a delayed reference response cannot overwrite the last selection', { timeout: 30000 }, async () => {
+test('a delayed reference response is aborted on close and cannot overwrite the last selection', { timeout: 30000 }, async () => {
   const page = await browser.newPage();
   let delayed;
   try {
@@ -184,14 +194,18 @@ test('a delayed reference response cannot overwrite the last selection', { timeo
     const secondPath = '/api/evidence/' + await second.getAttribute('data-ref');
     assert.notEqual(firstPath, secondPath);
     const { excerpt, summary } = await request(secondPath);
+    const aborted = abortedRequest(page, firstPath);
     delayed = await hold(page, firstPath);
     await first.click();
     await delayed.requested;
     await page.getByRole('button', { name: '关闭' }).click();
+    await page.locator('#details').waitFor({ state: 'hidden' });
+    assert.match((await aborted).failure().errorText, /ERR_ABORTED/i);
     await second.click();
     const quote = page.locator('#inside blockquote').filter({ hasText: excerpt });
     await quote.waitFor();
-    await settle(page, firstPath, delayed.release);
+    delayed.release();
+    await page.waitForTimeout(400);
     assert.equal(await page.locator('#inside blockquote').textContent(), excerpt);
     assert((await page.locator('#inside').textContent()).includes(summary));
   } finally {
@@ -200,19 +214,23 @@ test('a delayed reference response cannot overwrite the last selection', { timeo
   }
 });
 
-test('a closed reference dialog stays closed after the response', { timeout: 30000 }, async () => {
+test('a closed reference dialog stays closed after its request is aborted', { timeout: 30000 }, async () => {
   const page = await browser.newPage();
   let delayed;
   try {
     const [first] = await evidenceLinks(page);
     const path = '/api/evidence/' + await first.getAttribute('data-ref');
+    const aborted = abortedRequest(page, path);
     delayed = await hold(page, path);
     await first.click();
     await delayed.requested;
     await page.keyboard.press('Escape');
     await page.locator('#details').waitFor({ state: 'hidden' });
-    await settle(page, path, delayed.release);
+    assert.match((await aborted).failure().errorText, /ERR_ABORTED/i);
+    delayed.release();
+    await page.waitForTimeout(400);
     assert.equal(await page.locator('#details').isVisible(), false);
+    assert.equal(await page.locator('#inside').innerText(), '正在回读当前发布版本…');
   } finally {
     delayed?.release();
     await page.close();
@@ -611,10 +629,22 @@ test('passage benchmark compares matched reranking, imports locally and opens re
     assert.equal(await page.locator('#questions button').count(),1);
     await page.setViewportSize({width:375,height:812});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    await page.setInputFiles('#file',{name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{}')});
+    const evaluationRequests=[];
+    page.on('request',request=>{
+      const url=new URL(request.url());
+      if(url.origin===host&&url.pathname.startsWith('/api/evaluation/')) evaluationRequests.push(url.pathname);
+    });
+    await page.setInputFiles('#file',{name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{bad')});
     await page.locator('#meta').filter({hasText:'无法读取'}).waitFor();
+    assert.equal(await page.locator('#retry').isHidden(),true,'a malformed local file must not expose the builtin retry');
+    assert.deepEqual(evaluationRequests,[],'a malformed local file must not request the builtin report');
+    await page.setInputFiles('#file',{name:'oversized.json',mimeType:'application/json',buffer:Buffer.alloc(8*1024*1024+1,0x20)});
+    await page.locator('#meta').filter({hasText:'文件超过 8 MB'}).waitFor();
+    assert.equal(await page.locator('#retry').isHidden(),true,'an oversized local file must not expose the builtin retry');
+    assert.deepEqual(evaluationRequests,[],'an oversized local file must not request the builtin report');
     await page.setInputFiles('#file',join(checkout,'benchmarks/results/passages/run.json'));
     await page.locator('#meta').filter({hasText:'本机文件'}).waitFor();
+    assert.equal(await page.locator('#retry').isHidden(),true);
     await page.goto(host+'/#ask');
     await page.locator('#answer .ref').first().waitFor();
     await page.fill('#question','房颤所属的心律问题可能影响的指标是什么？');
