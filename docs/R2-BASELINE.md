@@ -148,7 +148,7 @@ git show 9336f25:benchmarks/multihop_ablation.py   # 取阅候选快照中的单
 在已检出本提交的完整仓库根目录执行（需要 `tests/` 与 `benchmarks/`）：
 
 ```powershell
-py -3.12 -m venv .venv
+python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 $env:ECG_SEED_PROFILE = 'core'
 .\.venv\Scripts\python.exe -m pytest -q tests/test_r2_baseline.py tests/test_local_safety.py tests/test_multihop_ablation.py
@@ -171,7 +171,7 @@ git archive --format=zip $ref app data requirements.txt start.ps1 run.bat config
 Expand-Archive -LiteralPath $zip -DestinationPath $svc
 Set-Location $svc
 if (Test-Path .\benchmarks) { throw 'benchmarks 不应存在于服务安装中' }
-py -3.12 -m venv .venv
+python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 Remove-Item Env:JEV_API_KEY,Env:TYPESAFE_API_KEY,Env:WEMM_API_KEY,Env:LINGSHU_API_KEY,Env:QWEN_RERANK_API_KEY,Env:LANGFUSE_PUBLIC_KEY,Env:LANGFUSE_SECRET_KEY -ErrorAction SilentlyContinue
 New-Item -ItemType Directory runtime -Force | Out-Null

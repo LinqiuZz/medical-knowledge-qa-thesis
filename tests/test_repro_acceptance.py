@@ -139,6 +139,39 @@ def test_hygiene_allows_placeholders_and_runtime_examples(tmp_path):
     assert report["scanned_text_files"] == 2
 
 
+def test_hygiene_allows_explicit_test_sentinels_in_test_modules(tmp_path):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_dummy_auth.py").write_text(
+        'PASSWORD = "eval-admin-password"\n'
+        'def test_fake_token():\n'
+        '    client = FakeClient(token="must-not-leak")\n',
+        encoding="utf-8",
+    )
+    report = ra.check_delivery_hygiene(tmp_path)
+    assert report["passed"] is True, report["forbidden_reasons"]
+
+
+def test_hygiene_still_flags_real_credentials_in_test_modules(tmp_path):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_leak.py").write_text(
+        "PASS" "WORD = " + "Prod-Only-" "9f7a6b5c4d3e2f1a\n",
+        encoding="utf-8",
+    )
+    report = ra.check_delivery_hygiene(tmp_path)
+    assert report["passed"] is False
+    assert report["forbidden_reasons"]["tests/test_leak.py"] == ["credential_assignment"]
+
+
+def test_hygiene_test_sentinel_exemption_is_scoped_to_test_modules(tmp_path):
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "settings.py").write_text(
+        'TOKEN = "must-not-leak"\n', encoding="utf-8"
+    )
+    report = ra.check_delivery_hygiene(tmp_path)
+    assert report["passed"] is False
+    assert report["forbidden_reasons"]["app/settings.py"] == ["credential_assignment"]
+
+
 def test_powershell_compatibility_repo_is_ps5_clean():
     report = ra.check_powershell_compatibility(ROOT)
     assert report["passed"] is True

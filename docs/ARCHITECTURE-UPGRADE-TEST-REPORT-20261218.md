@@ -82,7 +82,7 @@ PR #24 owner 复核发现两个合并阻塞项，并新开 [#29](https://github.
 |---|---|---:|---|
 | #6 | [test_r2_baseline.py](../tests/test_r2_baseline.py) | 9 | 无密钥普通/流式问答、四类安全题零检索/零外调、历史叙述不误拦 |
 | #7 | [test_plan_contract.py](../tests/test_plan_contract.py)、[test_plan_contract_adapter.py](../tests/test_plan_contract_adapter.py) | 46 + 20 | 跨度、前后置背景、排除、回指；shadow 对齐/默认等价/异常回退；属性排除与整实体排除对照 |
-| #8 | [test_qualification_contract.py](../tests/test_qualification_contract.py)、[test_qualification_adapter.py](../tests/test_qualification_adapter.py) | 27 + 38 | 谓词/数量/否定/多父级/下架；保守映射、shadow 不改变结果 |
+| #8 | [test_qualification_contract.py](../tests/test_qualification_contract.py)、`test_qualification_adapter.py`（历史文件，已随 #51 主线集成移除；当前覆盖见 [test_qualification_shadow.py](../tests/test_qualification_shadow.py)） | 27 + 38 | 谓词/数量/否定/多父级/下架；保守映射、shadow 不改变结果 |
 | #9 | [test_model_budget.py](../tests/test_model_budget.py) | 34 | 六分账、去重、停止策略；API 流式 ledger、共享预算、no_receipt、缺钥 refusal；Round 7 流式 402 stop/resume、429 Retry-After 冷却、ConnectTimeout 重试与 ReadTimeout no_receipt |
 | #10 | [test_jev_calibration.py](../tests/test_jev_calibration.py)、[test_jev_calibration_e2.py](../tests/test_jev_calibration_e2.py) | 47 + 9 | 三类阈值、三阶段分母、门禁、禁网回放；74 条开发集 converter |
 | #11 | [test_subquestion_review.py](../tests/test_subquestion_review.py)、[test_subquestion_review_integration.py](../tests/test_subquestion_review_integration.py) | 59 + 11 | 逐子问隔离与聚合；shadow trace、默认等价、异常回退；安全终止在 JSON/SSE 两入口零库/零模型读取 |

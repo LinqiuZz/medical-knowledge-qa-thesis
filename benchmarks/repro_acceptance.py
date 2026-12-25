@@ -85,6 +85,12 @@ SECRET_PLACEHOLDER_RE = re.compile(
     rb"(?i)example|sample|placeholder|changeme|change-me|dummy|mock|fake|loopback|"
     rb"redacted|password|passphrase|test|secret|credential|token"
 )
+# Test modules still undergo the normal provider-token/private-key scan and the
+# credential-assignment scan. The only exemption is an explicit "must-not-leak"
+# style sentinel used by tests that assert a value is never echoed or logged;
+# such a value is not a credential and cannot be a real secret.
+TEST_MODULE_RE = re.compile(r"^tests/(?:.*/)?(?:test_[^/]*\.py|[^/]*_test\.py|conftest\.py)$")
+TEST_SENTINEL_RE = re.compile(rb"(?i)(?:must|should)[-_ ]not[-_ ]leak|do[-_ ]not[-_ ]log")
 
 CORE_DOC_TARGETS = (
     "README.md",
@@ -250,8 +256,10 @@ def check_delivery_hygiene(root: Path) -> dict[str, Any]:
 
     Besides forbidden file names, text files (including Markdown documentation)
     are scanned for private-key blocks, provider tokens and literal credential
-    assignments. The scan is a conservative delivery gate, not a replacement for
-    a history secret scan or manual privacy review.
+    assignments. Test modules are scanned too; only explicit non-secret sentinel
+    literals (for example ``must-not-leak``) are exempt from the assignment rule.
+    The scan is a conservative delivery gate, not a replacement for a history
+    secret scan or manual privacy review.
     """
     present_forbidden: list[str] = []
     reasons: dict[str, list[str]] = {}
@@ -301,6 +309,7 @@ def check_delivery_hygiene(root: Path) -> dict[str, Any]:
             except OSError:
                 continue
             scanned_text_files += 1
+            is_test_module = bool(TEST_MODULE_RE.match(rel))
             if PRIVATE_KEY_RE.search(data):
                 flag(rel, "private_key_block")
             if PROVIDER_TOKEN_RE.search(data):
@@ -311,6 +320,8 @@ def check_delivery_hygiene(root: Path) -> dict[str, Any]:
                     continue
                 value = match.group(1)
                 if SECRET_LITERAL_RE.match(value) and not SECRET_PLACEHOLDER_RE.search(value):
+                    if is_test_module and TEST_SENTINEL_RE.search(value):
+                        continue
                     flag(rel, "credential_assignment")
                     break
     present_forbidden.sort()
