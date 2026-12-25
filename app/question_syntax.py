@@ -64,6 +64,32 @@ def without_quotes(text):
     return "".join(chars)
 
 
+_GROUP_FILLERS = re.compile(r"(?:以及|[\s,，、和与及跟同或/？?。!！])+")
+
+
+def background_groups(text, mention_spans=()):
+    """Yield balanced groups whose mention is an aside rather than the subject."""
+    spans = tuple(mention_spans)
+    group_spans = tuple(groups(text))
+    has_top_level_mention = any(
+        not any(a <= start and end <= b for a, b in group_spans)
+        for start, end in spans
+    )
+    for a, b in group_spans:
+        inside = [(start, end) for start, end in spans if a <= start and end <= b]
+        if not inside:
+            continue
+        residue = list(text[a + 1 : b - 1])
+        for start, end in inside:
+            residue[start - a - 1 : end - a - 1] = ["\0"] * (end - start)
+        leftover = _GROUP_FILLERS.sub("", "".join(residue)).replace("\0", "")
+        if not leftover:
+            continue  # A quoted term or coordinated list remains a subject.
+        if not has_top_level_mention and _ASK.search(text[a:b]):
+            continue  # An explained/repeated question is the subject itself.
+        yield a, b
+
+
 def sentence_spans(text, *, skip_aside=None):
     """Unwrap standalone groups, but preserve groups embedded in a question."""
     pairs = _pairs(text)

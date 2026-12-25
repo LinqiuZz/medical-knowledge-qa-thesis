@@ -8,7 +8,13 @@ from . import subquestion_result
 from .compound import DISTRIBUTE, QUESTION_WORD, REFERENCE, mentions
 from .decision import detect_intent
 from .focus import focus
-from .question_syntax import clauses as clause_spans, groups, is_comparison, surface
+from .question_syntax import (
+    background_groups,
+    clauses as clause_spans,
+    groups,
+    is_comparison,
+    surface,
+)
 from .terms import SPELLING_VARIANTS, alias_index, has_leading_locative
 
 NEGATIVE = re.compile(
@@ -161,11 +167,12 @@ def scope(text, catalogue):
         and not (a == wrapper_left and b == wrapper_right)
         and NEGATIVE.match(text[a + 1:b - 1].lstrip())
     ]
-    background_groups = [
+    background_spans = [
         (a, b)
-        for a, b in group_spans
+        for a, b in background_groups(
+            text, [(start, end) for start, end, _ in spans]
+        )
         if (a, b) not in exclusion_groups
-        and not (a == wrapper_left and b == wrapper_right)
     ]
     excluded.extend(exclusion_groups)
     for start, end in clause_spans(text):
@@ -229,7 +236,7 @@ def scope(text, catalogue):
     for role in roles:
         if role["role"] in {"target", "comparison"} and any(
             a <= role["start"] and role["end"] <= b
-            for a, b in background_groups
+            for a, b in background_spans
         ):
             role["role"] = "context"
     targets = list(

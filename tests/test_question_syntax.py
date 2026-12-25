@@ -112,3 +112,36 @@ def test_parenthetical_explicit_exclusion_still_applies():
         ("P波", "target"),
         ("T波", "excluded"),
     ]
+
+@pytest.mark.parametrize(
+    ("text", "targets"),
+    [
+        ("“P波”是什么？", ["P波"]),
+        ("什么是“P波”？", ["P波"]),
+        ("（P波）是什么？", ["P波"]),
+        ("请解释“房颤是什么？”", ["房颤"]),
+    ],
+)
+def test_quoted_subjects_remain_targets(text, targets):
+    result = scope(text, CAT_TW)
+    assert result["targets"] == targets
+    part = build(text, CAT_TW).subquestions[0]
+    assert part.targets == targets
+
+
+@pytest.mark.parametrize(
+    ("text", "targets"),
+    [
+        ("“心电图”和“动态心电图”有何区别？", ["心电图", "动态心电图"]),
+        ("“P波和T波”有什么区别？", ["P波", "T波"]),
+        ("“P波”和T波有什么区别？", ["P波", "T波"]),
+    ],
+)
+def test_quoted_comparison_arms_remain_targets(text, targets):
+    result = scope(text, CAT_TW)
+    assert result["intent"] == "comparison"
+    assert result["targets"] == targets
+    assert all(m["role"] == "comparison" for m in result["mentions"])
+    part = build(text, CAT_TW).subquestions[0]
+    assert part.targets == targets
+    assert all(m.role == "comparison" for m in part.mentions)

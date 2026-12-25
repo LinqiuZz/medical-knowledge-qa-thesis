@@ -24,8 +24,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from .question_syntax import (
+    background_groups,
     clauses,
-    groups,
     is_comparison,
     sentence_spans,
     without_quotes,
@@ -396,9 +396,14 @@ def _build_subquestion(
             )
         )
 
-    # Balanced-group background examples keep their offsets but cannot
+    # Background examples in balanced groups keep their offsets but cannot
     # become targets; an explicit exclusion role already assigned wins.
-    balanced = [(start + a, start + b) for a, b in groups(text)]
+    balanced = [
+        (start + a, start + b)
+        for a, b in background_groups(
+            text, [(a, b) for a, b, *_ in raw_mentions]
+        )
+    ]
     for mention in mentions:
         if mention.role in {"target", "comparison"} and any(
             a <= mention.start and mention.end <= b for a, b in balanced
