@@ -1,7 +1,9 @@
 <script setup>
-import { ref, computed, onMounted, shallowRef } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick, shallowRef } from 'vue'
 import { Download, Upload, Play, Pause, Activity, ScanHeart } from '@lucide/vue'
 import { api, name } from './service.js'
+import { triggerWaterRipple } from './webgpu/engine.js'
+import { attachSpringTilt } from './motion.js'
 import Wave from './Wave.vue'
 const props = defineProps({ route: Object }),
   id = props.route.id || 'ptbxl-00009'
@@ -15,7 +17,15 @@ const lead = ref('0,1,2'),
   busy = ref(false),
   status = ref(''),
   issue = ref(''),
-  playing = ref(false)
+  playing = ref(false),
+  sidePanels = ref(null)
+let tiltCleanups = []
+function bindTilts() {
+  tiltCleanups.forEach((fn) => fn())
+  tiltCleanups = sidePanels.value
+    ? [...sidePanels.value.querySelectorAll('.panel')].map((el) => attachSpringTilt(el, 2.4))
+    : []
+}
 const indices = computed(() =>
   lead.value === 'all' ? current.value.wave.leads.map((_, i) => i) : lead.value.split(',').map(Number),
 )
@@ -28,6 +38,8 @@ async function load() {
       api('/api/samples/' + encodeURIComponent(id)),
     ])
     current.value = original.value
+    await nextTick()
+    bindTilts()
   } catch (e) {
     issue.value = e.message
   }
@@ -40,6 +52,7 @@ function change() {
   current.value = original.value
   status.value = ''
   lead.value = '0,1,2'
+  triggerWaterRipple(window.innerWidth * 0.45, window.innerHeight * 0.42, 0.8)
 }
 function save() {
   const a = document.createElement('a')
@@ -71,6 +84,7 @@ async function upload(e) {
   }
 }
 onMounted(load)
+onUnmounted(() => tiltCleanups.forEach((fn) => fn()))
 </script>
 <template>
   <div>
@@ -121,7 +135,7 @@ onMounted(load)
           >
         </div>
       </section>
-      <aside class="stack">
+      <aside class="stack" ref="sidePanels">
         <section class="panel">
           <h2><ScanHeart :size="20" />模型候选标签</h2>
           <div id="prediction">

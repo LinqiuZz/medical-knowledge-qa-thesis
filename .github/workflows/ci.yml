@@ -33,7 +33,11 @@ jobs:
         with:
           node-version: "22"
       - name: Check WebGPU controller and shader
-        run: node --test tests/browser/liquid-glass.test.mjs
+        run: >-
+          node --test
+          tests/browser/liquid-glass.test.mjs
+          tests/browser/liquid-glass-engine.test.mjs
+          tests/browser/liquid-performance.test.mjs
       - name: Run tests
         run: python -m pytest -q
 

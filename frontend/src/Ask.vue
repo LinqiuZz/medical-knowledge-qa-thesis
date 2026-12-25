@@ -36,6 +36,7 @@ import {
 import { createScope, isAbortError, withRetries } from './request.js'
 import { factKey } from './map.js'
 import { comparePanel, routeNote, expansion, providerLabel } from './trace.js'
+import { triggerWaterRipple } from './webgpu/engine.js'
 import Wave from './Wave.vue'
 import Heart from './Heart.vue'
 import LiquidGlass from './LiquidGlass.vue'
@@ -331,6 +332,7 @@ async function submit(text, isSample = false, automatic = false) {
   if (pending.value) return
   if (uploading.value) return notice('附件仍在上传，请稍候')
   if (!text.trim()) return notice('请先输入问题')
+  if (!automatic) triggerWaterRipple(window.innerWidth * 0.5, window.innerHeight * 0.36, 0.72)
   const used = attachments.value.map((item) => ({
     id: item.id,
     name: item.name,

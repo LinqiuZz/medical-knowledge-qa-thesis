@@ -231,7 +231,9 @@ Round 3 验证见 [verification-defdcf2.md](benchmarks/results/multihop-plan-39-
 
 | 入口 | 权限与数据 |
 |---|---|
-| POST /api/auth/register、POST /api/auth/login | 新用户注册、统一登录。网页使用 HttpOnly 会话 Cookie 及会话标识，脚本默认使用 Bearer 令牌。会话有效期 8 小时 |
+| POST /api/auth/register、POST /api/auth/login | 新用户注册、统一登录；登录可使用用户名或已绑定邮箱。传入 `email` 注册时须同时提交邮箱验证码。网页使用 HttpOnly 会话 Cookie 及会话标识，脚本默认使用 Bearer 令牌。会话有效期 8 小时 |
+| POST /api/auth/email-code | 为 `register` 或 `reset` 发送 6 位邮箱验证码，同一邮箱/用途 60 秒冷却、10 分钟有效、最多校验 5 次。配置 `SMTP_HOST`（可选 `SMTP_PORT`、`SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM`）后经 SMTP 发信；未配置 SMTP 时 fail-closed，只有显式设置 `HEARTQA_EMAIL_LOCAL_PREVIEW=1` 才返回本地教学预览码 |
+| POST /api/auth/reset-password | 校验邮箱验证码后重置密码并撤销该账号全部旧会话；不存在的邮箱不会泄露是否存在或返回预览码 |
 | GET、PATCH /api/auth/me | 恢复登录状态、修改自己的昵称。客户端不能指定角色 |
 | POST /api/auth/password、POST /api/auth/logout | 核验原密码后改密并撤销所有会话，或仅退出当前会话 |
 | POST /api/qa、POST /api/qa/compare | 普通用户默认保存问答，传入 `save_history=false` 可关闭本次记录。对照结果合并为一条，历史不存附件、引用的附件片段或检索追踪数据 |

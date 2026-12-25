@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   LockKeyhole,
+  Mail,
   Moon,
   ShieldCheck,
   SkipForward,
@@ -27,15 +28,109 @@ const film = ref(),
   timelineBar = ref(),
   stage = ref(0),
   failed = ref(false)
-const registering = ref(false),
-  confirmPassword = ref('')
-function toggleRegister() {
-  registering.value = !registering.value
+const mode = ref('login') // 'login' | 'register' | 'reset'
+const modeIndex = computed(() => (mode.value === 'login' ? 0 : mode.value === 'register' ? 1 : 2))
+const email = ref(''),
+  emailCode = ref(''),
+  otpInput = ref(null),
+  otpFocused = ref(false),
+  codeSending = ref(false),
+  codeState = ref('idle'), // 'idle' | 'sent' | 'failed'
+  codeTitle = ref('通过邮箱获取 6 位验证码'),
+  codeSub = ref('10 分钟内有效，支持整段粘贴自动填充'),
+  cooldownLeft = ref(0),
+  successOpen = ref(false),
+  successTitle = ref('登录成功')
+const cooldownMap = new Map()
+let cooldownTimer = 0
+
+function syncCooldown() {
+  const key = email.value.trim().toLowerCase() + ':' + (mode.value === 'reset' ? 'reset' : 'register')
+  const exp = cooldownMap.get(key) || 0
+  const left = Math.max(0, Math.ceil((exp - Date.now()) / 1000))
+  cooldownLeft.value = left
+  return left > 0
+}
+
+function switchMode(next) {
+  if (busy.value) return
+  mode.value = next
   error.value = ''
   password.value = ''
   confirmPassword.value = ''
+  emailCode.value = ''
   visible.value = false
+  if (!syncCooldown()) {
+    codeState.value = 'idle'
+    codeTitle.value = '通过邮箱获取 6 位验证码'
+    codeSub.value = '10 分钟内有效，支持整段粘贴自动填充'
+  }
 }
+
+function onEmailChange() {
+  error.value = ''
+  if (!syncCooldown()) {
+    codeState.value = 'idle'
+    codeTitle.value = '邮箱已更改，请重新获取验证码'
+    codeSub.value = '冷却时间按邮箱独立计算，新邮箱可立即发送'
+  }
+}
+
+function onOtpInput(e) {
+  const clean = (e.target.value || '').replace(/\D/g, '').slice(0, 6)
+  emailCode.value = clean
+  if (e.target.value !== clean) e.target.value = clean
+  error.value = ''
+}
+
+function onOtpPaste(e) {
+  e.preventDefault()
+  const text = (e.clipboardData || window.clipboardData)?.getData('text') || ''
+  emailCode.value = text.replace(/\D/g, '').slice(0, 6)
+  error.value = ''
+}
+
+async function sendCode() {
+  if (codeSending.value || cooldownLeft.value > 0) return
+  const addr = email.value.trim()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) {
+    codeState.value = 'failed'
+    codeTitle.value = '邮箱格式有误'
+    codeSub.value = '请输入有效的电子邮箱地址（如 name@example.com）'
+    return
+  }
+  codeSending.value = true
+  codeState.value = 'idle'
+  codeTitle.value = '正在发送验证码…'
+  codeSub.value = '请稍候片刻'
+  error.value = ''
+  const purpose = mode.value === 'reset' ? 'reset' : 'register'
+  try {
+    const res = await api('/api/auth/email-code', { email: addr, purpose })
+    const cd = Number(res.cooldown_seconds) || 60
+    cooldownMap.set(addr.toLowerCase() + ':' + purpose, Date.now() + cd * 1000)
+    codeState.value = 'sent'
+    codeTitle.value = res.message || `验证码已发送至 ${addr}`
+    codeSub.value = res.preview_code
+      ? `本地教学模式 · 测试验证码：${res.preview_code}（10 分钟内有效，可直接输入或粘贴）`
+      : '10 分钟内有效，没收到请查看垃圾邮件'
+    syncCooldown()
+    clearInterval(cooldownTimer)
+    cooldownTimer = setInterval(() => {
+      if (!syncCooldown()) clearInterval(cooldownTimer)
+    }, 500)
+    await nextTick()
+    otpInput.value?.focus()
+  } catch (e) {
+    codeState.value = 'failed'
+    codeTitle.value = '验证码发送失败'
+    codeSub.value = e.message || '请稍后重试'
+  } finally {
+    codeSending.value = false
+  }
+}
+
+const confirmPassword = ref('')
 const user = ref(''),
   password = ref(''),
   visible = ref(false),
@@ -142,37 +237,78 @@ onUnmounted(() => {
   disposed = true
   clearTimeout(watchdog)
   stopTimeline()
+  clearInterval(cooldownTimer)
   window.removeEventListener('keydown', escape)
   preference.removeEventListener('change', motion)
 })
 async function login() {
   if (busy.value || showing.value) return
   error.value = ''
-  if (!user.value.trim()) {
+  visible.value = false
+  if (mode.value !== 'reset' && !user.value.trim()) {
     error.value = '请输入用户名'
     return
   }
-  visible.value = false
-  if (registering.value && password.value !== confirmPassword.value) {
-    error.value = '两次输入的密码不一致'
-    return
+  if (mode.value !== 'login') {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
+      error.value = '请输入有效的绑定邮箱'
+      return
+    }
+    if (emailCode.value.length !== 6) {
+      error.value = '请输入完整的 6 位邮箱验证码'
+      return
+    }
+    if (password.value !== confirmPassword.value) {
+      error.value = '两次输入的密码不一致'
+      return
+    }
   }
   const initialHash = location.hash
   busy.value = true
   try {
-    const data = await api('/api/auth/' + (registering.value ? 'register' : 'login') + '?web=true', {
-      username: user.value.trim(),
-      password: password.value,
-    })
+    if (mode.value === 'reset') {
+      await api('/api/auth/reset-password', {
+        email: email.value.trim(),
+        email_code: emailCode.value,
+        new_password: password.value,
+      })
+      if (disposed) return
+      successTitle.value = '密码已重置，请使用新密码登录'
+      successOpen.value = true
+      setTimeout(() => {
+        if (disposed) return
+        successOpen.value = false
+        switchMode('login')
+      }, props.quiet || preference.matches ? 400 : 1200)
+      return
+    }
+    const payload =
+      mode.value === 'register'
+        ? {
+            username: user.value.trim(),
+            password: password.value,
+            email: email.value.trim(),
+            email_code: emailCode.value,
+          }
+        : {
+            username: user.value.trim(),
+            password: password.value,
+          }
+    const data = await api('/api/auth/' + (mode.value === 'register' ? 'register' : 'login') + '?web=true', payload)
     if (disposed || location.hash !== initialHash) return
     if (!data.account || !data.marker) throw Error('登录未完成，请重试。')
     password.value = ''
     authorize(data)
-    location.replace(data.account.role === 'admin' ? '#admin' : '#ask')
+    successTitle.value = mode.value === 'register' ? '邮箱验证通过，注册成功' : '登录成功'
+    successOpen.value = true
+    const targetHash = data.account.role === 'admin' ? '#admin' : '#ask'
+    setTimeout(() => {
+      if (!disposed) location.replace(targetHash)
+    }, props.quiet || preference.matches ? 350 : 950)
   } catch (e) {
     error.value =
       e.status === 401
-        ? '用户名或密码有误，请重新输入。'
+        ? '用户名/邮箱或密码有误，请重新输入。'
         : e.status
           ? e.message
           : '无法连接本地服务，请稍后重试。'
@@ -231,29 +367,99 @@ async function login() {
       </button>
       <div class="login-body">
         <div class="entry-badge"><ShieldCheck :size="17" />心知学习空间</div>
-        <h1>{{ registering ? '创建学习账号' : '欢迎回来' }}</h1>
+        <div class="auth-seg" role="tablist" aria-label="认证方式">
+          <div class="auth-seg-thumb" :style="{ transform: 'translateX(' + modeIndex * 100 + '%)' }"></div>
+          <button type="button" role="tab" :aria-selected="mode === 'login'" :class="{ on: mode === 'login' }" @click="switchMode('login')">登录</button>
+          <button type="button" role="tab" :aria-selected="mode === 'register'" :class="{ on: mode === 'register' }" @click="switchMode('register')">邮箱注册</button>
+          <button type="button" role="tab" :aria-selected="mode === 'reset'" :class="{ on: mode === 'reset' }" @click="switchMode('reset')">找回密码</button>
+        </div>
+        <h1>{{ mode === 'register' ? '创建学习账号' : mode === 'reset' ? '通过邮箱重置密码' : '欢迎回来' }}</h1>
         <p>
           {{
-            registering
-              ? '注册后可在个人中心管理自己的问答记录。'
-              : '登录后继续学习，或使用管理员账号维护资料。'
+            mode === 'register'
+              ? '绑定邮箱并通过 6 位验证码校验后，可在个人中心管理问答记录。'
+              : mode === 'reset'
+                ? '输入注册时绑定的邮箱并完成 6 位验证码校验后设置新密码。'
+                : '使用用户名或已绑定邮箱登录，或使用管理员账号维护资料。'
           }}
         </p>
         <form id="login" @submit.prevent="login">
-          <label for="user">用户名</label>
-          <div class="login-field">
-            <UserRound :size="19" /><input
-              id="user"
-              v-model="user"
-              required
-              :maxlength="registering ? 32 : 160"
-              :minlength="registering ? 2 : 1"
-              autocomplete="username"
-              :placeholder="registering ? '2–32 位中文、字母、数字、_ 或 -' : '请输入用户名'"
-              @input="error = ''"
-            />
-          </div>
-          <label for="pwd">密码</label>
+          <template v-if="mode !== 'reset'">
+            <label for="user">{{ mode === 'login' ? '用户名或邮箱' : '用户名' }}</label>
+            <div class="login-field">
+              <UserRound :size="19" /><input
+                id="user"
+                v-model="user"
+                required
+                :maxlength="mode === 'register' ? 32 : 160"
+                :minlength="mode === 'register' ? 2 : 1"
+                autocomplete="username"
+                :placeholder="mode === 'register' ? '2–32 位中文、字母、数字、_ 或 -' : '请输入用户名或绑定邮箱'"
+                @input="error = ''"
+              />
+            </div>
+          </template>
+          <template v-if="mode !== 'login'">
+            <label for="email">绑定邮箱</label>
+            <div class="login-field">
+              <Mail :size="19" /><input
+                id="email"
+                v-model="email"
+                type="email"
+                required
+                maxlength="160"
+                autocomplete="email"
+                placeholder="name@example.com"
+                @input="onEmailChange"
+              />
+            </div>
+            <label for="email-otp">邮箱验证码</label>
+            <div class="code-card" :class="codeState" role="status" aria-live="polite">
+              <div class="code-card-info">
+                <strong>{{ codeTitle }}</strong>
+                <span>{{ codeSub }}</span>
+              </div>
+              <button
+                type="button"
+                class="code-send-btn"
+                :disabled="codeSending || cooldownLeft > 0"
+                @click="sendCode"
+              >
+                {{ codeSending ? '发送中…' : cooldownLeft > 0 ? cooldownLeft + 's 后重发' : '发送验证码' }}
+              </button>
+              <div class="code-bar"><i :style="{ width: (cooldownLeft / 60) * 100 + '%' }"></i></div>
+            </div>
+            <div class="otp-grid">
+              <input
+                ref="otpInput"
+                id="email-otp"
+                class="otp-hidden"
+                :value="emailCode"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="12"
+                aria-label="6 位邮箱验证码"
+                @input="onOtpInput"
+                @paste="onOtpPaste"
+                @focus="otpFocused = true"
+                @blur="otpFocused = false"
+              />
+              <div
+                v-for="idx in 6"
+                :key="idx"
+                class="otp-box"
+                :class="{
+                  filled: Boolean(emailCode[idx - 1]),
+                  active:
+                    otpFocused &&
+                    (idx - 1 === emailCode.length || (emailCode.length === 6 && idx === 6)),
+                }"
+              >
+                {{ emailCode[idx - 1] || '' }}
+              </div>
+            </div>
+          </template>
+          <label for="pwd">{{ mode === 'reset' ? '新密码' : '密码' }}</label>
           <div class="login-field">
             <LockKeyhole :size="19" /><input
               id="pwd"
@@ -261,9 +467,9 @@ async function login() {
               required
               maxlength="256"
               :type="visible ? 'text' : 'password'"
-              :autocomplete="registering ? 'new-password' : 'current-password'"
-              :minlength="registering ? 12 : 1"
-              :placeholder="registering ? '至少 12 个字符' : '请输入密码'"
+              :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
+              :minlength="mode === 'login' ? 1 : 12"
+              :placeholder="mode === 'login' ? '请输入密码' : '至少 12 个字符'"
               @input="error = ''"
             />
             <button
@@ -275,7 +481,7 @@ async function login() {
               <component :is="visible ? EyeOff : Eye" :size="19" />
             </button>
           </div>
-          <template v-if="registering">
+          <template v-if="mode !== 'login'">
             <label for="confirm-pwd">确认密码</label>
             <div class="login-field">
               <LockKeyhole :size="19" /><input
@@ -292,14 +498,27 @@ async function login() {
           </template>
           <div class="issue" role="alert" v-if="error">{{ error }}</div>
           <button class="enter" type="submit" :disabled="busy">
-            {{ busy ? '请稍候…' : registering ? '注册并登录' : '登录' }} <ArrowRight :size="19" />
+            {{
+              busy
+                ? '请稍候…'
+                : mode === 'register'
+                  ? '验证邮箱并注册'
+                  : mode === 'reset'
+                    ? '重置密码'
+                    : '登录'
+            }}
+            <ArrowRight :size="19" />
           </button>
         </form>
-        <button type="button" class="plain register-switch" :disabled="busy" @click="toggleRegister">
-          {{ registering ? '已有账号？返回登录' : '还没有账号？注册普通用户' }}
-        </button>
         <div class="divider">仅浏览学习内容</div>
         <a class="guest" href="#ask">以访客身份进入问答 <ArrowRight :size="17" /></a>
+        <div v-if="successOpen" class="auth-success" role="status">
+          <svg class="ok-mark" width="58" height="58" viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="32" r="26" stroke="#16a34a" stroke-width="3.5" />
+            <path d="M21 33 L29 41 L44 25" stroke="#16a34a" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <strong>{{ successTitle }}</strong>
+        </div>
       </div>
       <small class="login-foot">仅供医学科普与教学使用</small>
     </main>
@@ -307,11 +526,156 @@ async function login() {
 </template>
 
 <style scoped>
-.login-body .register-switch {
-  margin: 12px auto 0;
+.login-body {
+  position: relative;
+}
+.auth-seg {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 4px;
+  margin: 14px 0 18px;
+  border-radius: 14px;
+  background: var(--shade);
+  border: 1px solid var(--line);
+}
+.auth-seg-thumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 3);
+  height: calc(100% - 8px);
+  border-radius: 10px;
+  background: var(--paper-solid, var(--paper));
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.auth-seg button {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  background: transparent;
+  height: 34px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.auth-seg button.on {
+  color: var(--ink);
+}
+.code-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 13px;
+  padding: 11px 12px 13px;
+  margin-bottom: 10px;
+  background: var(--soft);
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent);
   display: flex;
-  font-size: 14px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.code-card.sent {
+  background: var(--mint);
+  border-color: color-mix(in srgb, var(--green) 35%, transparent);
+}
+.code-card.failed {
+  background: rgba(220, 38, 38, 0.08);
+  border-color: rgba(220, 38, 38, 0.3);
+}
+.code-card-info {
+  min-width: 0;
+}
+.code-card-info strong {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink);
+  word-break: break-all;
+}
+.code-card-info span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.code-send-btn {
+  flex: none;
+  padding: 6px 11px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
   color: var(--primary);
+  background: var(--paper-solid, var(--paper));
+}
+.code-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+.code-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--primary), var(--teal));
+  transition: width 0.25s linear;
+}
+.otp-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 7px;
+  margin-bottom: 12px;
+}
+.otp-hidden {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  cursor: text;
+}
+.otp-box {
+  height: 46px;
+  border-radius: 11px;
+  border: 1.5px solid var(--line);
+  background: var(--paper-solid, var(--paper));
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+.otp-box.filled {
+  border-color: var(--primary);
+}
+.otp-box.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+.auth-success {
+  position: absolute;
+  inset: -12px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--paper-solid, var(--paper)) 95%, transparent);
+  backdrop-filter: blur(22px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  z-index: 8;
+}
+.auth-success strong {
+  font-size: 18px;
+  color: var(--ink);
 }
 .login-body .divider {
   margin-top: 12px;

@@ -9,6 +9,7 @@ node (Join-Path $browserDeps 'node_modules/playwright/cli.js') install chromium
 $env:NODE_PATH = Join-Path $browserDeps 'node_modules'
 $env:HEARTQA_PYTHON = (Resolve-Path '.venv/Scripts/python.exe').Path
 node --test tests/browser/liquid-glass.test.mjs
+node --test tests/browser/liquid-glass-engine.test.mjs tests/browser/liquid-performance.test.mjs
 node --test tests/browser/editor-and-evidence.test.cjs
 node --test tests/browser/attachments.test.cjs
 node --test tests/browser/request-lifecycle.test.mjs
@@ -20,6 +21,8 @@ node --test tests/browser/user-pages.test.cjs
 ```
 
 `liquid-glass.test.mjs` 只需要 Node.js（CI 使用 Node 22，不安装 Playwright），由 `.github/workflows/ci.yml` 的 “Check WebGPU controller and shader” 步骤运行。它用进程内 mock WebGPU 设备覆盖 WGSL/控制器辅助函数、着色器编译错误与警告、设备丢失清理、`setPaused`、`document.hidden`/`visibilitychange`、IntersectionObserver 离屏停启、`pushErrorScope`/`popErrorScope` 管线校验错误回退、render/ResizeObserver 中 `configureSurface()` 抛错回退，以及 submit 失败清理。**这些 mock 测试不是真实 GPU 适配器验收**；无 GPU 时的浏览器真实回退由 `editor-and-evidence.test.cjs` 的用例覆盖。
+
+`liquid-glass-engine.test.mjs` 与 `liquid-performance.test.mjs` 分别覆盖工作台全景着色器的模式映射/回退，以及 60 Hz 调度、减少动画、页面隐藏、微倾角弹簧和 WebGPU 编译失败清理；三项纯 Node 测试都在 CI 的同一 Node 步骤执行，不需要 Playwright。
 
 一次运行三组（需要上面的 Playwright 环境）：`node --test tests/browser/liquid-glass.test.mjs tests/browser/editor-and-evidence.test.cjs tests/browser/attachments.test.cjs`。2026-12-20 在修复提交 `2d22c59` 上实测：单跑 `liquid-glass.test.mjs` 18 通过；三组合计 42 项、39 通过、3 跳过、0 失败。命令、跳过原因与限制见 [WebGPU 页面复验](../../docs/WEBGPU-VERIFICATION-20261219.md)。
 

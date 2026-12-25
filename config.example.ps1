@@ -9,6 +9,15 @@ $env:ECG_GRAPH_SCOPE = 'heartqa-local'
 # $env:WEMM_BASE_URL = 'https://api.moark.com/v1'
 # $env:WEMM_EMBEDDING_MODEL = 'WeMM-Embedding-9B'
 # $env:WEMM_DIMENSIONS = '2048'
+# Optional: SMTP delivery for registration and password-reset email codes.
+# When SMTP_HOST is unset the API fails closed; set HEARTQA_EMAIL_LOCAL_PREVIEW=1
+# only for local teaching/demo environments where the preview code is acceptable.
+# $env:SMTP_HOST = 'smtp.example.com'
+# $env:SMTP_PORT = '465'
+# $env:SMTP_USER = 'noreply@example.com'
+# $env:SMTP_PASSWORD = Read-Host -MaskInput 'SMTP password'
+# $env:SMTP_FROM = 'noreply@example.com'
+# $env:HEARTQA_EMAIL_LOCAL_PREVIEW = '1'
 # Optional: JEV route selection for decision=jev. A text JEV model is needed
 # for text questions; qwen-audio-3.1-jev requires an audios payload.
 # JEV_API_KEY takes precedence over the legacy TYPESAFE_API_KEY.
