@@ -447,8 +447,8 @@ function retryCatalog() {
   loadCatalog({ force: true }).catch(() => {})
 }
 onUnmounted(() => scope.dispose())
-onMounted(() => {
-  loadCatalog().catch(() => {})
+onMounted(async () => {
+  const catalogRequest = loadCatalog().catch(() => {})
   loadSampleWave()
   if (resumeTurn.value || repeatQuestion.value) {
     const draft = resumeTurn.value
@@ -461,6 +461,11 @@ onMounted(() => {
     document.getElementById('question')?.focus()
     return
   }
+  // A /#ask/<term> deep link needs the lazily loaded catalogue to preselect
+  // its context. A failed catalogue still leaves the question usable.
+  await catalogRequest
+  if (scope.disposed) return
+  if (!ctx.value && terms.value.has(props.route.id)) ctx.value = props.route.id
   submit(
     !ctx.value
       ? prompts[0]

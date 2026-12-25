@@ -238,3 +238,14 @@ test('a health failure blocks the page with a retry and does not render stale co
     await page.close()
   }
 })
+
+test('an Ask term deep link waits for the catalog to preselect its context', { timeout: 90000 }, async () => {
+  const page = await browser.newPage()
+  try {
+    await page.goto(host + '/#ask/SR')
+    await page.waitForFunction(() => document.querySelector('#context')?.value === 'SR', null, { timeout: 30000 })
+    assert.equal(await page.inputValue('#context'), 'SR')
+  } finally {
+    await page.close()
+  }
+})

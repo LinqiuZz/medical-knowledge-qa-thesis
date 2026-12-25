@@ -6863,15 +6863,16 @@ var Qu = ["viewBox"], $u = ["d", "stroke"], ed = ["x", "y"], td = ["transform"],
 		function De() {
 			Pl({ force: !0 }).catch(() => {});
 		}
-		return Tr(() => n.dispose()), xr(() => {
-			if (Pl().catch(() => {}), Ee(), ul.value || ll.value) {
+		return Tr(() => n.dispose()), xr(async () => {
+			let e = Pl().catch(() => {});
+			if (Ee(), ul.value || ll.value) {
 				let e = ul.value;
 				u.value = e?.parent || null, v.value = e?.topic || "", g.value = ll.value, ll.value = "", ul.value = null, T.value = !1, document.getElementById("question")?.focus();
-			} else Se(v.value ? [
+			} else await e, n.disposed || (!v.value && rl.value.has(t.route.id) && (v.value = t.route.id), Se(v.value ? [
 				"SR",
 				"NORM",
 				"LVOLT"
-			].includes(v.value) ? "这个标签的中文含义是什么？心电图记录的是什么信号？" : il(v.value) + "是什么意思？" : o[0], !v.value, !0);
+			].includes(v.value) ? "这个标签的中文含义是什么？心电图记录的是什么信号？" : il(v.value) + "是什么意思？" : o[0], !v.value, !0));
 		}), (e, t) => (H(), U("div", wd, [
 			W("section", Td, [
 				G(Kl, { variant: "hero" }),
@@ -7312,7 +7313,7 @@ var Qu = ["viewBox"], $u = ["d", "stroke"], ed = ["x", "y"], td = ["transform"],
 			])])])
 		]));
 	}
-}, [["__scopeId", "data-v-9b34b154"]]), Dp = { class: "heading" }, Op = { key: 0 }, kp = {
+}, [["__scopeId", "data-v-fd639f1f"]]), Dp = { class: "heading" }, Op = { key: 0 }, kp = {
 	key: 1,
 	class: "muted"
 }, Ap = { class: "grid reverse" }, jp = { class: "panel directory" }, Mp = { class: "search-field" }, Np = {
