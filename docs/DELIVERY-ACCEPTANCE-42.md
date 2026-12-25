@@ -8,6 +8,7 @@
 | 配套文档 | [论文图表与实验证据对齐](THESIS-EVIDENCE-ALIGNMENT-42.md) · [干净 Windows 实测回执与最终集成复验清单](CLEAN-ENV-VERIFICATION-42.md) · [脱敏实测结果](../benchmarks/results/delivery-acceptance-42/README.md) |
 | 自动化复现工具 | [benchmarks/repro_acceptance.py](../benchmarks/repro_acceptance.py) · [tests/test_repro_acceptance.py](../tests/test_repro_acceptance.py) |
 | Round 3 修复复验 | 受测代码提交 `93332f0adb4f410a2f3609be74b58293d3d19e79`；**本机现有 Windows 11 环境（复用既有 `.venv`，非全新 Windows）**；`verify-live` **11/11**、`audit` 通过。见 [Round 3 回执](../benchmarks/results/delivery-acceptance-42/round3-head-93332f0.md) 与 [原始 verify-live JSON](../benchmarks/results/delivery-acceptance-42/round3-head-93332f0-verify-live.json) |
+| Round 4 主线适配 | 受测修复提交 `4923d7c`（合入当前 main `11d9d79` 后）；**本机现有 Windows 11 环境**；仅静态 `audit` exit 0 与定向 pytest（`test_repro_acceptance.py` **37 passed**、`test_eval_admin.py` **10 passed**），**未重跑** `verify-live`/全量；见 [Round 4 回执](../benchmarks/results/delivery-acceptance-42/round4-head-4923d7c.md) |
 
 > **医学与合规声明**：本系统为公开资料教学与毕业设计项目，未经过独立临床医学审稿或临床验证，不构成诊疗、用药或急救建议。验收全过程禁用真实生产账号、私有医疗数据、真实患者波形与付费云模型。
 
@@ -217,3 +218,17 @@ Round 2 复审指出的交付卫生、干净导出、PowerShell 5.1 兼容与 §
 证据文件：[Round 3 回执说明](../benchmarks/results/delivery-acceptance-42/round3-head-93332f0.md) · [verify-live 回执](../benchmarks/results/delivery-acceptance-42/round3-head-93332f0-verify-live.json) · [audit 回执](../benchmarks/results/delivery-acceptance-42/round3-head-93332f0-audit.json) · [证据索引](../benchmarks/results/delivery-acceptance-42/README.md)。
 
 > **不是全新 Windows 验收**：Round 3 复用工作区既有 `.venv`，未重新安装系统/依赖，也没有重跑 958 项历史全量测试。`clean-main-80c3faf.json` 的 2026-12-19 全新环境记录保持不变；本节的 `existing-workstation` 结果不替代真正的全新机器复验，也不宣称最终毕业验收完成。
+
+---
+
+## 7. Round 4 当前主线适配（受测 `4923d7c`，仅静态 audit 与定向测试）
+
+2026-12-25 在独立 worktree 将 PR #62 head `f195c096` 合入当前 `origin/main` `11d9d79`（merge commit `b098de1`）。合并树原来的 `audit` 因当前 main 新增内容在三类失败 exit 1：`ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md` 仍链接已被 #51 集成移除的 `tests/test_qualification_adapter.py`；`config.example.ps1` 的 SMTP 密码示例仍用 PS7-only 的 `Read-Host -MaskInput`，`docs/R2-BASELINE.md` 新增的第 4/5 节仍写 `py -3.12`；卫生扫描把 `tests/test_eval_admin.py` 的测试哨兵 `must-not-leak` 误报为 `credential_assignment`。修复提交 `4923d7c` 后：
+
+| 项目 | 结果 |
+|---|---|
+| `audit` | **exit 0**：浏览器零远程 CDN；39 篇文档 612 条相对链接 0 断链；PS 5.1 兼容 finding=[]；交付卫生通过（633 个文本文件）；提交指标同分母复算一致 |
+| `tests/test_repro_acceptance.py` | **37 passed**（13.12s；本机现有环境） |
+| `tests/test_eval_admin.py` | **10 passed**（3.49s；未改 main 测试断言） |
+
+本轮只记录静态 `audit` 与上述定向 pytest，**未重跑** `verify-live`、全量 pytest、Playwright 或全新环境安装，因此不是最终毕业验收，也不把旧 `80c3faf` / Round 3 回执当成本轮实测。证据与边界见 [Round 4 回执](../benchmarks/results/delivery-acceptance-42/round4-head-4923d7c.md) 与 [audit JSON](../benchmarks/results/delivery-acceptance-42/round4-head-4923d7c-audit.json)；历史回执保持原样。

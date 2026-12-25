@@ -2,6 +2,8 @@
 
 > **Round 3 修复说明（在 `80c3faf` 历史实测之后）**：本页记录的是 2026-12-19 对 `origin/main` `80c3faf` 的历史干净 Windows 实测，**不改写、不覆盖**；其中 `958 passed`、`11/11` 等数字仅属于该基线。其后本分支 Round 3 已修复复审指出的 PowerShell 5.1 兼容、交付卫生、干净导出覆盖与 §9.2 溯源问题，并在**本机现有环境**另跑了一份新回执（**非全新 Windows**，见 [Round 3 回执](../benchmarks/results/delivery-acceptance-42/round3-head-93332f0.md) 与[结果索引](../benchmarks/results/delivery-acceptance-42/README.md)）。本页“实测不兼容（PS 5.1）”等行保留为历史发现；旧 `clean-main-80c3faf.json` 回执不覆盖。
 
+> **Round 4 主线适配说明（2026-12-25）**：本页仍是 `80c3faf` 的 2026-12-19 历史实测，不改写数字。将 Draft PR #62 合入当前 `origin/main`（`11d9d79`）并修复三类 audit 失败后，只在本机现有 Windows 11 环境重跑了静态 `audit`（exit 0）与定向 pytest（`test_repro_acceptance.py` 37 passed、`test_eval_admin.py` 10 passed）；**未重跑 `verify-live` / 全量 / 浏览器**，不是全新 Windows 验收，也不宣称最终毕业验收完成。见 [Round 4 回执](../benchmarks/results/delivery-acceptance-42/round4-head-4923d7c.md)。
+
 | 项目 | 内容 |
 |---|---|
 | 实测主线基线 | `origin/main` = `80c3faf802d1dba7988464b2a1b796968ef6d901`（2026-12-18） |
