@@ -74,7 +74,7 @@ after(async () => {
   } finally {
     server?.kill();
     await exit;
-    rmSync(testDirectory, { recursive: true, force: true });
+    rmSync(testDirectory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
 
@@ -253,6 +253,45 @@ test('a teaching ECG label leads to its wiki and a cited answer', { timeout: 300
       assert(await part.locator('.answer').textContent());
       assert(await part.locator('.ref').count() > 0);
     }
+  } finally {
+    await page.close();
+  }
+});
+
+test('WebGPU fallback leaves no pointer, theme or motion listeners on the question hero', async () => {
+  const page = await browser.newPage();
+  try {
+    await page.addInitScript(() => {
+      const watched = { attempts: 0, pointers: 0, themes: 0, motion: 0 };
+      window.glassListeners = watched;
+      Object.defineProperty(navigator, 'gpu', {
+        configurable: true,
+        value: { requestAdapter: async () => { watched.attempts += 1; return null; } },
+      });
+      const addListener = EventTarget.prototype.addEventListener;
+      EventTarget.prototype.addEventListener = function (type, ...args) {
+        if (this instanceof HTMLElement && this.querySelector(':scope > canvas.liquid-glass-layer')
+          && (type === 'pointermove' || type === 'pointerleave')) watched.pointers += 1;
+        if (this instanceof MediaQueryList && this.media.includes('prefers-reduced-motion')
+          && type === 'change') watched.motion += 1;
+        return addListener.call(this, type, ...args);
+      };
+      const originalObserve = MutationObserver.prototype.observe;
+      MutationObserver.prototype.observe = function (target, options) {
+        if (target === document.documentElement && options.attributeFilter?.includes('data-theme')) {
+          watched.themes += 1;
+        }
+        return originalObserve.call(this, target, options);
+      };
+    });
+    await page.goto(host + '/#ask');
+    await page.waitForFunction(() => window.glassListeners.attempts > 0);
+    assert.deepEqual(await page.evaluate(() => window.glassListeners), {
+      attempts: 1, pointers: 0, themes: 0, motion: 0,
+    });
+    assert.equal(await page.locator('.liquid-glass-layer.ready').count(), 0);
+    await page.locator('#question').fill('QT间期是什么？');
+    assert.equal(await page.locator('#question').inputValue(), 'QT间期是什么？');
   } finally {
     await page.close();
   }

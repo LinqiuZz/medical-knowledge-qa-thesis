@@ -15,6 +15,7 @@ import {
 } from '@lucide/vue'
 import { api, authorize } from './service.js'
 import Mark from './Mark.vue'
+import LiquidGlass from './LiquidGlass.vue'
 
 const props = defineProps({ quiet: Boolean, dark: Boolean })
 defineEmits(['theme'])
@@ -202,7 +203,10 @@ async function login() {
         @ended="finish()"
         @error="finish(true)"
       ></video>
-      <img v-else class="scene-poster" :src="'/ui/rescue.webp'" alt="" decoding="async" />
+      <template v-else>
+        <img class="scene-poster" :src="'/ui/rescue.webp'" alt="" decoding="async" />
+        <LiquidGlass variant="login" :active="!quiet" />
+      </template>
       <div class="rescue-logo"><Mark />心知 <span>HeartQA</span></div>
       <div class="skip" v-if="showing">
         <a href="#ask" @click="finish()">访客进入</a>

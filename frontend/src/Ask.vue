@@ -38,6 +38,7 @@ import { factKey } from './map.js'
 import { comparePanel, routeNote, expansion, providerLabel } from './trace.js'
 import Wave from './Wave.vue'
 import Heart from './Heart.vue'
+import LiquidGlass from './LiquidGlass.vue'
 const props = defineProps({ route: Object })
 const scope = createScope()
 const submitChannel = scope.channel()
@@ -466,6 +467,7 @@ onMounted(() => {
 <template>
   <div class="ask-page">
     <section class="hero">
+      <LiquidGlass variant="hero" />
       <Heart />
       <div class="hero-content">
         <h1>心电知识问答</h1>

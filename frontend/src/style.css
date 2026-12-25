@@ -454,6 +454,7 @@ small {
 .hero-content {
   width: 68%;
   position: relative;
+  z-index: 2;
 }
 .hero h1 {
   font-size: clamp(28px, 2.5vw, 38px);
