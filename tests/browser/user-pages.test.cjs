@@ -19,8 +19,10 @@ const env = {
   NEO4J_URI: '',
   ECG_GRAPH_SCOPE: 'heartqa-user-browser-' + randomBytes(16).toString('hex'),
   HEARTQA_BROWSER_PASSWORD: password,
+  HEARTQA_EMAIL_LOCAL_PREVIEW: '1',
 };
 delete env.NEO4J_PASSWORD;
+delete env.SMTP_HOST;
 delete env.TYPESAFE_API_KEY;
 delete env.LINGSHU_API_KEY;
 delete env.JEV_API_KEY;
@@ -96,9 +98,22 @@ async function readyAsk(page) {
 
 async function enterNewUser(page) {
   const username = 'u' + randomBytes(4).toString('hex');
+  const email = username + '@example.com';
   await page.goto(host + '/#login');
-  await page.locator('.register-switch').click();
+  await page.getByRole('tab', { name: '邮箱注册' }).click();
   await page.fill('#user', username);
+  await page.fill('#email', email);
+  const pending = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/auth/email-code') &&
+      response.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: '发送验证码' }).click();
+  const response = await pending;
+  assert.equal(response.status(), 200);
+  const { preview_code: code } = await response.json();
+  assert.match(code, /^\d{6}$/);
+  await page.locator('#email-otp').fill(code);
   await page.fill('#pwd', password);
   if (await page.locator('#confirm-pwd').count()) await page.fill('#confirm-pwd', password);
   await page.click('#login button[type=submit]');
