@@ -7,6 +7,8 @@ from time import perf_counter
 import httpx
 
 from . import gateway, router, safety
+from .model_budget import ModelCallStopped
+from .question_syntax import is_comparison
 from .terms import active_text, norm
 
 DEFAULT_JEV_URL = "https://api.moark.com/v1/systemone"
@@ -33,12 +35,9 @@ PERSONAL_REPORT = re.compile(
 )
 
 
-def detect_intent(question):
+def detect_intent(question, targets=()):
     question = active_text(question)
-    if re.search(
-        "区别|不同|异同|比较|差别|对比|哪个.{0,12}更(?:长|久|大|小|多|少)|哪一个.{0,12}更",
-        question,
-    ):
+    if is_comparison(question, targets):
         return "comparison"
     if re.search(
         "有哪些波形|哪些波形|哪[两二2]种波形|波形有哪些|相关.{0,5}(术语|概念|波形)|包含哪些|分别反映|分别代表",
@@ -280,6 +279,8 @@ def decide_rerank(q, query, mode, candidates, evidence, client=None):
             _ask(settings, payload, client), "rerank", criteria
         )
         result.update(status="ready", choice=choice, confidence=confidence)
+    except ModelCallStopped:
+        result.update(status="unavailable", calls=0)
     except (httpx.HTTPError, ValueError, KeyError, TypeError, RecursionError):
         result.update(status="unavailable")
     result["elapsed_ms"] = round((perf_counter() - start) * 1000, 2)
@@ -390,5 +391,7 @@ def route(q, anchors, intent, client=None, *, steps=0):
             "model": body.get("model"),
             "reason": "choice",
         }
+    except ModelCallStopped:
+        return {**fallback("jev_unavailable"), "calls": 0}
     except (httpx.HTTPError, ValueError, KeyError, TypeError, RecursionError):
         return fallback("jev_unavailable")

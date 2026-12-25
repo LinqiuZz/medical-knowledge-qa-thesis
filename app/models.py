@@ -122,6 +122,24 @@ class Question(Model):
     attachments: list[AttachmentId] = Field(default_factory=list, max_length=5)
 
 
+EmailAddr = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$",
+        max_length=160,
+    ),
+]
+EmailOtp = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^\d{6}$")
+]
+
+
+class EmailCodeRequest(Model):
+    email: EmailAddr
+    purpose: Literal["register", "reset"] = "register"
+
+
 class Login(Model):
     username: Short
     password: Annotated[str, StringConstraints(min_length=1, max_length=256)] = Field(
@@ -136,6 +154,16 @@ class Register(Login):
     ]
     password: Annotated[str, StringConstraints(min_length=12, max_length=256)] = Field(
         repr=False
+    )
+    email: EmailAddr | None = None
+    email_code: EmailOtp | None = Field(default=None, repr=False)
+
+
+class ResetPassword(Model):
+    email: EmailAddr
+    email_code: EmailOtp = Field(repr=False)
+    new_password: Annotated[str, StringConstraints(min_length=12, max_length=256)] = (
+        Field(repr=False)
     )
 
 

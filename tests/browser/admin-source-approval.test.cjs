@@ -19,8 +19,10 @@ const env = {
   NEO4J_URI: process.env.ECG_TEST_BOLT || '',
   ECG_GRAPH_SCOPE: 'heartqa-admin-' + randomBytes(16).toString('hex'),
   HEARTQA_BROWSER_PASSWORD: password,
+  HEARTQA_EMAIL_LOCAL_PREVIEW: '1',
 };
 if (!env.NEO4J_URI) delete env.NEO4J_PASSWORD;
+delete env.SMTP_HOST;
 delete env.TYPESAFE_API_KEY;
 delete env.LINGSHU_API_KEY;
 delete env.JEV_API_KEY;
@@ -710,9 +712,22 @@ test('ordinary users have no admin navigation and are redirected away from #admi
   page.setDefaultTimeout(12000);
   try {
     await page.goto(host + '/#login');
-    await page.click('.register-switch');
+    await page.getByRole('tab', { name: '邮箱注册' }).click();
     await page.locator('#confirm-pwd').waitFor();
     await page.fill('#user', username);
+    const email = username + '@example.com';
+    await page.fill('#email', email);
+    const pending = page.waitForResponse(
+      response =>
+        response.url().endsWith('/api/auth/email-code') &&
+        response.request().method() === 'POST'
+    );
+    await page.getByRole('button', { name: '发送验证码' }).click();
+    const response = await pending;
+    assert.equal(response.status(), 200);
+    const { preview_code: code } = await response.json();
+    assert.match(code, /^\d{6}$/);
+    await page.locator('#email-otp').fill(code);
     await page.fill('#pwd', password);
     await page.fill('#confirm-pwd', password);
     await page.click('#login button[type=submit]');

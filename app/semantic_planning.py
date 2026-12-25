@@ -1,4 +1,4 @@
-"""E2.1 closed-choice planning. Only an offline caller may consume the proposal."""
+"""E2.1 closed-choice planning. Guarded online use requires explicit opt-in."""
 
 import asyncio
 from copy import deepcopy
@@ -7,7 +7,7 @@ from time import perf_counter
 import httpx
 from fastapi import HTTPException
 
-from . import decision, entity_roles, store, terms
+from . import chain, decision, entity_roles, store, terms
 
 MODEL = "AutoTrust-JEV-27B-v1.1"
 ROLES = {
@@ -195,7 +195,47 @@ def validate(proposal, units, plans, vocabulary, ambiguous):
     return updated
 
 
+def eligible(q, units, plans, planner, ambiguous):
+    """One closed-choice review for complex auto questions, never a second planner."""
+    if q.mode != "auto" or planner.get("provider") != "local" or ambiguous:
+        return False
+    if any(
+        p["candidates"] or p["named_term"] or chain.plan(t)
+        for t, p in zip(units, plans, strict=True)
+    ):
+        return False
+    return any(
+        len(p["mentions"]) > 1 or (i > 0 and bool(entity_roles.REF.search(units[i])))
+        for i, p in enumerate(plans)
+    )
+
+
+def guarded_plans(original, proposed, audit):
+    """Adopt the entire validated batch or leave local planning untouched."""
+    audit["applied"] = False
+    if audit["status"] not in {"accepted", "clarify"}:
+        return original
+    for local, item in zip(original, proposed, strict=True):
+        if item["ambiguous"]:
+            continue
+        compared = any(m["role"] == "comparison" for m in item["mentions"])
+        # A role classifier must not silently drop one arm of a comparison.
+        if local["intent"] == "comparison" and len(local["targets"]) == 2 and (
+            not compared or item["targets"] != local["targets"]
+        ):
+            audit.update(status="fallback", reason="protected_pair")
+            return original
+        if compared:
+            item["intent"] = "comparison"
+    for item in proposed:
+        item["_guarded"] = True
+    audit["applied"] = True
+    return proposed
+
+
 def review(q, units, plans, catalogue, ambiguous, *, client=None):
+    from .model_budget import ModelCallStopped
+
     started = perf_counter()
     log = {"version": "E2.1", "status": "skipped", "reason": "out_of_scope", "calls": 0}
     try:
@@ -237,7 +277,7 @@ def review(q, units, plans, catalogue, ambiguous, *, client=None):
             reason="ok",
         )
         return updated, log
-    except (HTTPException, httpx.PoolTimeout):
+    except (HTTPException, httpx.PoolTimeout, ModelCallStopped):
         log.update(reason="budget", calls=0)
     except (TimeoutError, httpx.TimeoutException):
         log.update(reason="timeout")

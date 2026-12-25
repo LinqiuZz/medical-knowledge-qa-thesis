@@ -1,20 +1,120 @@
 import hashlib
 import hmac
+import os
 import secrets
+import smtplib
 import time
 from dataclasses import dataclass
+from email.message import EmailMessage
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from . import gateway, store
-from .models import ChangePassword, Login, Profile, Register
+from .models import (
+    ChangePassword,
+    EmailCodeRequest,
+    Login,
+    Profile,
+    Register,
+    ResetPassword,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["账号"])
 bearer = HTTPBearer(auto_error=False)
 COOKIE = "heartqa_session"
 TTL = 8 * 3600
+EMAIL_CODE_TTL = 600
+EMAIL_CODE_COOLDOWN = 60
+EMAIL_CODE_MAX_ATTEMPTS = 5
+EMAIL_LOCAL_PREVIEW_ENV = "HEARTQA_EMAIL_LOCAL_PREVIEW"
+
+
+def _local_email_preview_enabled() -> bool:
+    """Explicit opt-in for returning verification codes in local dev/testing only."""
+    return (os.getenv(EMAIL_LOCAL_PREVIEW_ENV) or "").strip() == "1"
+
+
+def email_code_hash(email: str, purpose: str, code: str) -> str:
+    payload = f"{email.strip().lower()}:{purpose}:{code.strip()}".encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def send_email_code(email: str, purpose: str, code: str) -> str:
+    """Send verification code via SMTP, or local preview only when explicitly opted in."""
+    host = (os.getenv("SMTP_HOST") or "").strip()
+    if not host:
+        if _local_email_preview_enabled():
+            return "local"
+        raise HTTPException(
+            503, "当前环境未配置邮件服务（SMTP_HOST），暂不支持邮箱验证码"
+        )
+    try:
+        port = int((os.getenv("SMTP_PORT") or "465").strip())
+    except ValueError as exc:
+        raise HTTPException(502, "邮件服务配置无效，请联系管理员检查 SMTP 设置") from exc
+    user = (os.getenv("SMTP_USER") or "").strip()
+    password = os.getenv("SMTP_PASSWORD") or ""
+    sender = (os.getenv("SMTP_FROM") or user or f"noreply@{host}").strip()
+    action = "注册心知账号" if purpose == "register" else "重置心知账号密码"
+    msg = EmailMessage()
+    msg["Subject"] = f"【心知 HeartQA】{action}验证码：{code}"
+    msg["From"] = sender
+    msg["To"] = email
+    msg.set_content(
+        f"您好，您正在{action}。\n\n6 位邮箱验证码为：{code}\n验证码 10 分钟内有效，请勿向他人泄露。如非本人操作请忽略本邮件。"
+    )
+    try:
+        if port == 465:
+            with smtplib.SMTP_SSL(host, port, timeout=10) as smtp:
+                if user:
+                    smtp.login(user, password)
+                smtp.send_message(msg)
+        else:
+            with smtplib.SMTP(host, port, timeout=10) as smtp:
+                smtp.ehlo()
+                smtp.starttls()
+                smtp.ehlo()
+                if user:
+                    smtp.login(user, password)
+                smtp.send_message(msg)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(502, "邮件发送失败，请稍后重试或联系管理员检查 SMTP 配置") from exc
+    return "smtp"
+
+
+def consume_email_code(db, email: str, purpose: str, code: str) -> None:
+    norm = email.strip().lower()
+    row = db.execute(
+        "SELECT code_hash, expires_at, used, attempts FROM email_code WHERE email=? AND purpose=?",
+        (norm, purpose),
+    ).fetchone()
+    now = int(time.time())
+    expected = email_code_hash(norm, purpose, code)
+    if (
+        not row
+        or row["used"]
+        or row["expires_at"] < now
+        or row["attempts"] >= EMAIL_CODE_MAX_ATTEMPTS
+    ):
+        raise HTTPException(400, "邮箱验证码无效或已过期，请重新获取")
+    if not hmac.compare_digest(row["code_hash"], expected):
+        next_attempts = row["attempts"] + 1
+        exhausted = 1 if next_attempts >= EMAIL_CODE_MAX_ATTEMPTS else 0
+        db.execute(
+            "UPDATE email_code SET attempts=?, used=? WHERE email=? AND purpose=?",
+            (next_attempts, exhausted, norm, purpose),
+        )
+        # Persist failed attempt counts before raising so brute-force guesses cannot roll back.
+        db.commit()
+        raise HTTPException(400, "邮箱验证码无效或已过期，请重新获取")
+    db.execute(
+        "UPDATE email_code SET used=1, attempts=attempts+1 WHERE email=? AND purpose=?",
+        (norm, purpose),
+    )
 
 
 def digest(password, salt):
@@ -137,7 +237,7 @@ def member(actor: Actor):
 
 def profile(db, name):
     row = db.execute(
-        "SELECT name AS username,role,coalesce(nullif(nickname,''),name) AS nickname,created_at FROM account WHERE name=?",
+        "SELECT name AS username,role,coalesce(nullif(nickname,''),name) AS nickname,email,created_at FROM account WHERE name=?",
         (name,),
     ).fetchone()
     return dict(row)
@@ -167,28 +267,133 @@ def issue(db, name, request, response, web):
     return data
 
 
+@router.post("/email-code")
+def request_email_code(body: EmailCodeRequest):
+    host = (os.getenv("SMTP_HOST") or "").strip()
+    local_preview = _local_email_preview_enabled()
+    if not host and not local_preview:
+        raise HTTPException(
+            503, "当前环境未配置邮件服务（SMTP_HOST），暂不支持邮箱验证码"
+        )
+    norm = body.email.strip().lower()
+    now = int(time.time())
+    with store.database(True) as db:
+        if body.purpose == "register":
+            if db.execute(
+                "SELECT 1 FROM account WHERE lower(email)=?", (norm,)
+            ).fetchone():
+                raise HTTPException(409, "该邮箱已注册，请直接登录或找回密码")
+        existing = db.execute(
+            "SELECT sent_at FROM email_code WHERE email=? AND purpose=?",
+            (norm, body.purpose),
+        ).fetchone()
+        if existing and now - existing["sent_at"] < EMAIL_CODE_COOLDOWN:
+            wait = EMAIL_CODE_COOLDOWN - (now - existing["sent_at"])
+            raise HTTPException(429, f"发送过于频繁，请 {wait} 秒后再试")
+        code = f"{secrets.randbelow(1000000):06d}"
+        delivery = "smtp" if host else "local"
+        account_exists = True
+        if body.purpose == "reset":
+            account_exists = bool(
+                db.execute(
+                    "SELECT 1 FROM account WHERE lower(email)=?", (norm,)
+                ).fetchone()
+            )
+        if account_exists:
+            delivery = send_email_code(norm, body.purpose, code)
+            db.execute(
+                """INSERT INTO email_code(email,purpose,code_hash,expires_at,sent_at,used,attempts)
+                VALUES(?,?,?,?,?,0,0)
+                ON CONFLICT(email,purpose) DO UPDATE SET
+                  code_hash=excluded.code_hash,
+                  expires_at=excluded.expires_at,
+                  sent_at=excluded.sent_at,
+                  used=0,
+                  attempts=0""",
+                (
+                    norm,
+                    body.purpose,
+                    email_code_hash(norm, body.purpose, code),
+                    now + EMAIL_CODE_TTL,
+                    now,
+                ),
+            )
+        else:
+            # Record cooldown without revealing account existence on password reset
+            db.execute(
+                """INSERT INTO email_code(email,purpose,code_hash,expires_at,sent_at,used,attempts)
+                VALUES(?,?,?,?,?,1,0)
+                ON CONFLICT(email,purpose) DO UPDATE SET sent_at=excluded.sent_at,used=1,attempts=0""",
+                (norm, body.purpose, "", now, now),
+            )
+    result = {
+        "sent": True,
+        "delivery": delivery,
+        "cooldown_seconds": EMAIL_CODE_COOLDOWN,
+        "expires_in": EMAIL_CODE_TTL,
+        "message": (
+            f"若 {norm} 已注册，验证码已发送"
+            if body.purpose == "reset"
+            else f"验证码已发送至 {norm}"
+        ),
+    }
+    if delivery == "local" and local_preview and account_exists:
+        result["preview_code"] = code
+    return result
+
+
 @router.post("/register", status_code=201)
 def register(body: Register, request: Request, response: Response, web: bool = False):
     salt = secrets.token_bytes(16)
     hashed = digest(body.password, salt)
+    email = body.email.strip().lower() if body.email else ""
+    if email and not body.email_code:
+        raise HTTPException(400, "使用邮箱注册时请填写 6 位邮箱验证码")
     with store.database(True) as db:
         if db.execute(
             "SELECT 1 FROM account WHERE name=? COLLATE NOCASE", (body.username,)
         ).fetchone():
             raise HTTPException(409, "该用户名已被使用")
+        if email:
+            if db.execute(
+                "SELECT 1 FROM account WHERE lower(email)=?", (email,)
+            ).fetchone():
+                raise HTTPException(409, "该邮箱已被注册")
+            consume_email_code(db, email, "register", body.email_code)
         db.execute(
-            "INSERT INTO account(name,salt,digest,role,created_at) VALUES (?,?,?,'user',unixepoch())",
-            (body.username, salt, hashed),
+            "INSERT INTO account(name,salt,digest,role,email,created_at) VALUES (?,?,?,'user',?,unixepoch())",
+            (body.username, salt, hashed, email),
         )
         return issue(db, body.username, request, response, web)
+
+
+@router.post("/reset-password")
+def reset_password(body: ResetPassword):
+    norm = body.email.strip().lower()
+    salt = secrets.token_bytes(16)
+    hashed = digest(body.new_password, salt)
+    with store.database(True) as db:
+        consume_email_code(db, norm, "reset", body.email_code)
+        row = db.execute(
+            "SELECT name FROM account WHERE lower(email)=?", (norm,)
+        ).fetchone()
+        if not row:
+            raise HTTPException(400, "邮箱验证码无效或已过期，请重新获取")
+        db.execute(
+            "UPDATE account SET salt=?,digest=? WHERE name=?",
+            (salt, hashed, row["name"]),
+        )
+        db.execute("DELETE FROM session WHERE name=?", (row["name"],))
+        store.log(db, row["name"], "reset_password", row["name"])
+    return {"ok": True}
 
 
 @router.post("/login")
 def login(body: Login, request: Request, response: Response, web: bool = False):
     with store.database() as db:
         matches = db.execute(
-            "SELECT name,salt,digest FROM account WHERE name=? COLLATE NOCASE",
-            (body.username,),
+            "SELECT name,salt,digest FROM account WHERE name=? COLLATE NOCASE OR (email<>'' AND lower(email)=lower(?))",
+            (body.username, body.username),
         ).fetchall()
     # A pre-existing case collision must never select a different identity.
     row = (

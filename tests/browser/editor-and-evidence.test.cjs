@@ -19,8 +19,11 @@ const env = {
   NEO4J_URI: process.env.ECG_TEST_BOLT || '',
   ECG_GRAPH_SCOPE: 'heartqa-browser-' + randomBytes(16).toString('hex'),
   HEARTQA_BROWSER_PASSWORD: password,
+  HEARTQA_EMAIL_LOCAL_PREVIEW: '1',
 };
 if (!env.NEO4J_URI) delete env.NEO4J_PASSWORD;
+// Keep account tests in the local preview flow even on SMTP-enabled hosts.
+delete env.SMTP_HOST;
 delete env.TYPESAFE_API_KEY;
 delete env.LINGSHU_API_KEY
 delete env.JEV_API_KEY;
@@ -74,7 +77,7 @@ after(async () => {
   } finally {
     server?.kill();
     await exit;
-    rmSync(testDirectory, { recursive: true, force: true });
+    rmSync(testDirectory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
 
@@ -253,6 +256,48 @@ test('a teaching ECG label leads to its wiki and a cited answer', { timeout: 300
       assert(await part.locator('.answer').textContent());
       assert(await part.locator('.ref').count() > 0);
     }
+  } finally {
+    await page.close();
+  }
+});
+
+test('WebGPU fallback leaves no pointer, theme or motion listeners on the question hero', async () => {
+  const page = await browser.newPage();
+  try {
+    await page.addInitScript(() => {
+      const watched = { attempts: 0, pointers: 0, themes: 0, motion: 0 };
+      window.glassListeners = watched;
+      Object.defineProperty(navigator, 'gpu', {
+        configurable: true,
+        value: { requestAdapter: async () => { watched.attempts += 1; return null; } },
+      });
+      const addListener = EventTarget.prototype.addEventListener;
+      EventTarget.prototype.addEventListener = function (type, ...args) {
+        if (this instanceof HTMLElement && this.querySelector(':scope > canvas.liquid-glass-layer')
+          && (type === 'pointermove' || type === 'pointerleave')) watched.pointers += 1;
+        if (this instanceof MediaQueryList && this.media.includes('prefers-reduced-motion')
+          && type === 'change') watched.motion += 1;
+        return addListener.call(this, type, ...args);
+      };
+      const originalObserve = MutationObserver.prototype.observe;
+      MutationObserver.prototype.observe = function (target, options) {
+        if (target === document.documentElement && options.attributeFilter?.includes('data-theme')) {
+          watched.themes += 1;
+        }
+        return originalObserve.call(this, target, options);
+      };
+    });
+    await page.goto(host + '/#ask');
+    await page.waitForFunction(() => window.glassListeners.attempts > 0);
+    const watched = await page.evaluate(() => window.glassListeners);
+    assert.equal(watched.attempts, 1);
+    assert.equal(watched.pointers, 0);
+    assert.equal(watched.themes, 0);
+    // PR #77's independent WebGL2 ambient canvas may own one motion listener.
+    assert.ok(watched.motion <= 1);
+    assert.equal(await page.locator('.liquid-glass-layer.ready').count(), 0);
+    await page.locator('#question').fill('QT间期是什么？');
+    assert.equal(await page.locator('#question').inputValue(), 'QT间期是什么？');
   } finally {
     await page.close();
   }
@@ -775,7 +820,7 @@ test('reduced motion skips the video, invalid credentials stay on the login page
     assert.equal(await page.locator('#pwd').getAttribute('type'), 'text');
     await page.getByRole('button', {name: '隐藏密码'}).click();
     await page.locator('#pwd').press('Enter');
-    await page.getByRole('alert').filter({hasText: '用户名或密码有误'}).waitFor();
+    await page.getByRole('alert').filter({hasText: '用户名/邮箱或密码有误'}).waitFor();
     assert.equal(requested, false);
     assert.equal(await page.locator('#find-source').count(), 0);
     await page.fill('#pwd', password);
@@ -797,6 +842,18 @@ test('a missing film does not block sign-in or public access', async () => {
     await page.locator('#question').waitFor();
   } finally { await page.close(); }
 });
+
+async function openRegistration(page) {
+  await page.getByRole('tab', {name: '邮箱注册'}).click();
+  await page.fill('#email', randomBytes(8).toString('hex') + '@example.com');
+  const pending = page.waitForResponse(r => r.url().endsWith('/api/auth/email-code') && r.request().method() === 'POST');
+  await page.getByRole('button', {name: '发送验证码'}).click();
+  const response = await pending;
+  assert.equal(response.status(), 200);
+  const {preview_code} = await response.json();
+  assert.match(preview_code, /^\d{6}$/);
+  await page.locator('#email-otp').fill(preview_code);
+}
 
 test('members manage their own profile, private questions and citations', {timeout:44000}, async()=>{
  const context=await browser.newContext({viewport:{width:1440,height:940},reducedMotion:'reduce'});
@@ -825,7 +882,7 @@ test('members manage their own profile, private questions and citations', {timeo
  };
  try{
   await page.goto(host+'/');
-  await page.click('.register-switch');
+  await openRegistration(page);
   await screenshot('register');
   await enter('小满同学');
   assert.equal(await page.locator('a[href="#admin"]').count(),0);
@@ -874,7 +931,7 @@ test('members manage their own profile, private questions and citations', {timeo
   await page.setViewportSize({width:1440,height:900});
   await nav('个人中心');
   await page.getByRole('button',{name:'退出登录'}).click();
-  await page.click('.register-switch');
+  await openRegistration(page);
   await enter('小雨同学');
   await nav('历史问答');
   await page.getByText('还没有问答记录').waitFor();
@@ -920,7 +977,7 @@ test('followup uses owned citations, disambiguates and resumes a branch', {timeo
   };
   try {
     await page.goto(host+'/');
-    await page.click('.register-switch');
+    await openRegistration(page);
     await page.fill('#user','续问同学');
     await page.fill('#pwd',password);
     await page.fill('#confirm-pwd',password);

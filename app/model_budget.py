@@ -268,7 +268,7 @@ def classify_exception(exc: BaseException) -> Failure:
         return Failure("network_error", "degrade")
     if isinstance(exc, httpx.PoolTimeout):
         return Failure("gateway_busy", "degrade")
-    if isinstance(exc, httpx.TimeoutException):
+    if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
         # A read/write timeout may follow a sent request: never auto retry.
         return Failure("no_receipt", "stop")
     if isinstance(exc, httpx.RemoteProtocolError):
@@ -466,6 +466,7 @@ class Ledger:
     def bind(self, **overrides: Any) -> Iterator["Ledger"]:
         """Temporarily override key fields, e.g. one subquestion/candidate set."""
         allowed = {
+            "comparison_arm",
             "model",
             "template",
             "params",
@@ -514,6 +515,9 @@ class Ledger:
         model = self._binding_value("model", body.get("model", provider))
         candidates = self._binding_value("candidates", _infer_candidates(payload))
         params = self._binding_value("params", payload)
+        arm = self._binding_value("comparison_arm", None)
+        if arm is not None:
+            params = {"comparison_arm": arm, "payload": params}
         if stream:
             # A streamed completion and a POST body are not interchangeable.
             params = {"payload": params, "stream": True}

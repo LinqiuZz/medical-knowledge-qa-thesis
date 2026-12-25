@@ -1,5 +1,8 @@
 import copy
 import json
+from contextvars import copy_context
+
+import anyio
 import re
 import sys
 from contextlib import contextmanager, nullcontext
@@ -24,6 +27,16 @@ from ..recall import Recall
 from ..workflow import answer
 
 router = APIRouter()
+
+
+class _EventStream(StreamingResponse):
+    async def stream_response(self, send):
+        try:
+            await super().stream_response(send)
+        finally:
+            # A disconnect can occur during ASGI send, outside the iterator.
+            with anyio.CancelScope(shield=True):
+                await self.body_iterator.aclose()
 
 
 def _choose_topic(q, choices):
@@ -131,8 +144,7 @@ def _events(q, graph, actor, choices, trace_metadata=None):
             binding={"user": name},
         )
         try:
-            for event in stream:
-                yield event
+            yield from stream
         finally:
             stream.close()
             if ledger is not None:
@@ -171,12 +183,16 @@ def stream(q: Question, request: Request, actor: auth.OptionalActor):
     def encode(event):
         return "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
 
-    def send():
-        events = _events(
-            q, request.app.state.graph, actor, choices, trace_metadata
-        )
+    async def send():
+        # All next/close calls enter the same Context, even on different workers.
+        ctx = copy_context()
+        events = _events(q, request.app.state.graph, actor, choices, trace_metadata)
+        end = object()
         try:
-            for event in events:
+            while True:
+                event = await anyio.to_thread.run_sync(ctx.run, next, events, end)
+                if event is end:
+                    return
                 yield encode(event)
         except HTTPException as exc:
             yield encode(
@@ -191,14 +207,15 @@ def stream(q: Question, request: Request, actor: auth.OptionalActor):
                     ),
                 }
             )
-        except (OSError, RuntimeError, ValueError):
+        except Exception:  # headers already sent; never expose provider/DB details
             yield encode(
                 {"type": "error", "status": 500, "detail": "问答处理失败，请重试。"}
             )
         finally:
-            events.close()
+            with anyio.CancelScope(shield=True):
+                await anyio.to_thread.run_sync(ctx.run, events.close)
 
-    return StreamingResponse(
+    return _EventStream(
         send(),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
@@ -265,13 +282,18 @@ def compare(
                 item_q = safety.carry_triage(
                     q, q.model_copy(update={"mode": mode, "decision": "local"})
                 )
-                with observability.trace(trace_metadata) as span:
+                arm = (
+                    ledger.bind(comparison_arm=mode)
+                    if ledger is not None
+                    else nullcontext()
+                )
+                with arm, observability.trace(trace_metadata) as span:
                     item = answer(item_q, recall, observer=span)
                     if (
                         q.generator == "lingshu"
                         and not item.get("trace", {}).get("triage", {}).get("terminal")
                     ):
-                        for _ in lingshu.generate(q, item):
+                        for _ in lingshu.generate(item_q, item):
                             pass
                     if ledger is not None:
                         item.setdefault("trace", {})["model_budget"] = ledger.snapshot()

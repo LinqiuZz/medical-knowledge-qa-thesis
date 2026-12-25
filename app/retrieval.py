@@ -27,6 +27,72 @@ class Retrieval:
     endpoint: str | None = None
 
 
+_SCOPE_NEGATION = re.compile(r"(?:不属于|并非|不是|未收录于|不在|不包括|非)$")
+_SCOPE_PREPOSITION = re.compile(r"^(?:按照|根据|依据|按|据|在)")
+
+
+def _parse_scope(scope):
+    """Return (needle, is_explicit_scope) from a leading scope or modifier."""
+    raw = norm(scope).strip(" ,，。;；")
+    if not raw:
+        return "", False
+    stripped = _SCOPE_PREPOSITION.sub("", raw, count=1)
+    explicit = stripped != raw or raw.endswith(("中", "里", "内", "上"))
+    needle = stripped
+    if needle and needle[-1] in "中里内上":
+        needle = needle[:-1]
+    if needle.startswith("《") and needle.endswith("》"):
+        needle = needle[1:-1]
+    return needle, explicit
+
+
+def _mentions_positively(text, needle):
+    start = 0
+    while True:
+        pos = text.find(needle, start)
+        if pos < 0:
+            return False
+        before = text[max(0, pos - 6) : pos]
+        if not _SCOPE_NEGATION.search(before):
+            return True
+        start = pos + len(needle)
+
+
+def _card_matches_scope(card, scope, articles):
+    """Bind an explicit scope/modifier to this single published citable card.
+
+    Eligibility depends only on this card and its own active published revision
+    metadata; adding, editing or removing any unrelated card (inside or outside
+    the candidate pool) cannot change whether this card qualifies.
+    """
+    needle, explicit = _parse_scope(scope)
+    if not needle:
+        return True
+    revision = card.get("revision")
+    article = articles.get(revision)
+    if (
+        article is None
+        or article.source != card.get("source")
+        or not str(card.get("id", "")).startswith(f"{revision}.")
+    ):
+        return False
+    summary = norm(card.get("summary", ""))
+    if _mentions_positively(summary, needle):
+        return True
+    if not explicit:
+        return False
+    metadata = (
+        norm(article.source),
+        norm(article.title),
+        norm(article.publisher),
+    )
+    return any(
+        needle == value or (len(needle) >= 2 and needle in value)
+        for value in metadata
+        if value
+    )
+
+
 def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, paths):
     """Explain why each bounded candidate did or did not survive filtering."""
     eligible_ids = {c["id"] for c in eligible}
@@ -71,7 +137,10 @@ def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, p
 
 def retrieve(q, recall, trace, *, shadow=None, contract=None):
     if q._plan:
-        q = q.model_copy(update={"question": q._plan["query"]})
+        update = {"question": q._plan["query"]}
+        if q.context_entity in entity_roles.excluded_entities(q._plan):
+            update["context_entity"] = None
+        q = q.model_copy(update=update)
     shadow_on = qualification_adapter.shadow_enabled()
     retired: frozenset[str] = frozenset()
     retired_error = None
@@ -278,22 +347,25 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
     # Verify the whole predicate first. A matching sentence can be more
     # specific than a broad definition cue inside a named argument.
     check_property = query.property_match
+    scope_modifier = None
     if check_property:
         verdicts = {c["id"]: check_property.check(c) for c in ranked}
         trace["property_checks"] = verdicts
         if (
             intent == "definition"
             and "supported" not in verdicts.values()
-            and not (check_property.modifier or check_property.qualifier)
+            and not check_property.qualifier
             and (not check_property.quantity or required)
         ):
+            scope_modifier = check_property.modifier or None
             check_property = None
         else:
             intent = trace["intent"] = "context"
             required = None
     functional = bool(re.search(r"作用|功能|负责|干什么的|做什么的", question))
     if (
-        not check_property
+        not query.direct
+        and not check_property
         and len(ids) == 1
         and re.search(r"在哪里|位于|在哪个|什么位置|位置是", question)
         and not re.search("起点|终点", question)
@@ -307,7 +379,8 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
             and re.search("位于|交界|上方|下方", c["summary"])
         ]
     if (
-        not check_property
+        not query.direct
+        and not check_property
         and len(ids) == 1
         and re.search(
             r"干什么的|做什么的|有什么作用|作用是什么|什么功能|负责什么|有何作用|起源于哪|来自哪|哪一面|哪个平面|哪些导联|向上还是向下|哪里开始|到哪里结束|怎么校正",
@@ -330,6 +403,14 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
         ):
             trace["gap"] = "unsupported_aspect"
     attribute_ids = {c["id"] for c in ranked}
+    active_scope = scope_modifier or (
+        query.scope if not (check_property and check_property.modifier) else None
+    )
+    if active_scope:
+        ranked = [
+            c for c in ranked if _card_matches_scope(c, active_scope, articles)
+        ]
+    scope_ids = {c["id"] for c in ranked}
     if query.direct:
         # Use only the retrieved card containing both the directed edge and
         # its explicit value. Never expand to an unrequested endpoint.
@@ -475,6 +556,8 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
             if c["id"] not in relevant_ids
             else "ATTRIBUTE_MISMATCH"
             if c["id"] not in attribute_ids
+            else "SCOPE_MISMATCH"
+            if active_scope and c["id"] not in scope_ids
             else "PROPERTY_MISMATCH"
             if check_property
             else "NON_ALIAS_TERM"

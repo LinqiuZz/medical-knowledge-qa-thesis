@@ -1361,7 +1361,7 @@ def test_compare_shares_one_ledger_across_modes(tmp_path, monkeypatch):
     def fake_answer(q, recall, observer=None):
         calls.append(q.mode)
         gateway.post(
-            "qwen", URL, client=client, json=payload(documents=(q.mode,))
+            "qwen", URL, client=client, json=payload(documents=("same inputs",))
         )
         return {
             "status": "answered",
@@ -1560,6 +1560,23 @@ def test_api_events_records_ledger_snapshot_when_generation_raises(monkeypatch):
     assert model_budget.current() is None
     snap = holder["result"]["trace"]["model_budget"]
     assert snap["counts"] == dict.fromkeys(model_budget.ACCOUNTS, 0)
+
+
+def test_async_total_deadline_has_no_receipt():
+    failure = model_budget.classify_exception(TimeoutError())
+    assert (failure.reason, failure.action) == ("no_receipt", "stop")
+
+
+def test_refused_semantic_request_has_zero_sends(monkeypatch):
+    from app import semantic
+
+    def refuse(q, result, client, log):
+        log["calls"] = 1
+        raise model_budget.ModelCallStopped("budget")
+
+    monkeypatch.setattr(semantic, "_judge", refuse)
+    assert semantic.review(None, {})["calls"] == 0
+
 
 def test_shared_budget_blocks_stream_after_post_and_post_after_stream(monkeypatch):
     post_calls = []

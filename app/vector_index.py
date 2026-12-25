@@ -14,18 +14,104 @@ from . import embeddings, gateway, store, textbooks
 
 _gen_lock = Lock()
 _build_gen = 0
+_coverage_lock = Lock()
+_coverage_cache = {}
+_COVERAGE_CACHE_MAX = 32
+_UNREADABLE = object()
 
 
 def _bump_gen():
     global _build_gen
     with _gen_lock:
         _build_gen += 1
-        return _build_gen
+        gen = _build_gen
+    clear_coverage_cache()
+    return gen
 
 
 def _current_gen():
     with _gen_lock:
         return _build_gen
+
+
+def clear_coverage_cache():
+    with _coverage_lock:
+        _coverage_cache.clear()
+
+
+def _path_identity(filename):
+    try:
+        st = filename.stat()
+    except OSError:
+        return None
+    return (st.st_dev, st.st_ino)
+
+
+def publication_version(db):
+    """Stable token for the currently published QA evidence set."""
+    db_path = store.path()
+    return (
+        str(db_path.resolve()),
+        _path_identity(db_path),
+        tuple(sorted(store.active_ids(db))),
+    )
+
+
+def _wal_fingerprint(filename):
+    wal = filename.with_name(filename.name + "-wal")
+    try:
+        st = wal.stat()
+    except OSError:
+        return None
+    try:
+        with wal.open("rb") as fh:
+            head = fh.read(32)
+            tail_offset = max(0, st.st_size - 4096)
+            fh.seek(tail_offset)
+            tail = fh.read(4096)
+    except OSError:
+        return _UNREADABLE
+    return (
+        st.st_dev,
+        st.st_ino,
+        st.st_size,
+        st.st_mtime_ns,
+        hashlib.sha256(head + tail).digest(),
+    )
+
+
+def _index_fingerprint(filename):
+    """Fast, stat+header+tail fingerprint without opening a SQLite connection.
+
+    Captures delete, in-place overwrite (even with identical size/mtime/counter),
+    incremental batch writes, and WAL changes while remaining ~0.05ms.
+    """
+    if not filename.exists():
+        return None
+    try:
+        st = filename.stat()
+        with filename.open("rb") as fh:
+            head = fh.read(100)
+            if len(head) < 100 or not head.startswith(b"SQLite format 3\x00"):
+                return _UNREADABLE
+            tail_offset = max(0, st.st_size - 4096)
+            fh.seek(tail_offset)
+            tail = fh.read(4096)
+    except OSError:
+        return _UNREADABLE
+    wal = _wal_fingerprint(filename)
+    if wal is _UNREADABLE:
+        return _UNREADABLE
+    return (
+        st.st_dev,
+        st.st_ino,
+        st.st_size,
+        st.st_mtime_ns,
+        head[24:32],
+        head[40:44],
+        hashlib.sha256(tail).digest(),
+        wal,
+    )
 
 
 def path(reading=False):
@@ -71,9 +157,13 @@ def key(body):
 
 def connect(reading=False):
     con = sqlite3.connect(path(reading), timeout=5)
-    con.execute(
-        "CREATE TABLE IF NOT EXISTS vectors(hash BLOB PRIMARY KEY, value BLOB NOT NULL)"
-    )
+    try:
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS vectors(hash BLOB PRIMARY KEY, value BLOB NOT NULL)"
+        )
+    except Exception:
+        con.close()
+        raise
     return con
 
 
@@ -82,38 +172,85 @@ def active():
         return store.snapshot(db)[2]
 
 
-def coverage(cards, reading=False):
-    count = 0
-    if path(reading).exists():
-        try:
-            with closing(connect(reading)) as con:
-                available = {
-                    r[0]
-                    for r in con.execute(
-                        "SELECT hash FROM vectors WHERE length(value)=?",
-                        (embeddings.dimensions() * 4,),
-                    )
-                }
-        except (sqlite3.Error, OSError):
-            return {
-                "enabled": embeddings.enabled(),
-                "model": embeddings.model(),
-                "dimensions": embeddings.dimensions(),
-                "total": len(cards),
-                "indexed": 0,
-                "status": "unavailable",
-            }
-        count = sum(key(text(c)) in available for c in cards.values())
+def _compute_coverage_stats(cards, reading=False, *, version=None):
+    filename = path(reading)
+    encoder_key = (
+        embeddings.base_url(),
+        embeddings.model(),
+        embeddings.dimensions(),
+    )
+    fp = _index_fingerprint(filename)
+    if fp is None:
+        return 0, len(cards), 0, True
+
+    gen_before = _current_gen()
+    cache_key = None
+    if version is not None and fp is not _UNREADABLE:
+        cache_key = (
+            bool(reading),
+            str(filename.resolve()),
+            version,
+            len(cards),
+            fp,
+            encoder_key,
+            gen_before,
+        )
+        with _coverage_lock:
+            cached = _coverage_cache.get(cache_key)
+        if cached is not None:
+            return cached[0], cached[1], cached[2], True
+
+    dim_bytes = encoder_key[2] * 4
+    try:
+        with closing(connect(reading)) as con:
+            available = set()
+            stored_count = 0
+            for digest, val_len in con.execute(
+                "SELECT hash, length(value) FROM vectors"
+            ):
+                stored_count += 1
+                if val_len == dim_bytes:
+                    available.add(digest)
+    except (sqlite3.Error, OSError):
+        return 0, len(cards), 0, False
+
+    count = sum(key(text(c)) in available for c in cards.values())
+    total = len(cards)
+    if (
+        cache_key is not None
+        and _current_gen() == gen_before
+        and _index_fingerprint(filename) == fp
+    ):
+        with _coverage_lock:
+            if len(_coverage_cache) >= _COVERAGE_CACHE_MAX:
+                _coverage_cache.clear()
+            _coverage_cache[cache_key] = (count, total, stored_count)
+    return count, total, stored_count, True
+
+
+def coverage(cards, reading=False, *, version=None):
+    count, total, _stored, ok = _compute_coverage_stats(
+        cards, reading=reading, version=version
+    )
+    if not ok:
+        return {
+            "enabled": embeddings.enabled(),
+            "model": embeddings.model(),
+            "dimensions": embeddings.dimensions(),
+            "total": total,
+            "indexed": 0,
+            "status": "unavailable",
+        }
     return {
         "enabled": embeddings.enabled(),
         "model": embeddings.model(),
         "dimensions": embeddings.dimensions(),
         "indexed": count,
-        "total": len(cards),
+        "total": total,
     }
 
 
-def availability(cards=None):
+def availability(cards=None, *, version=None):
     """Explicit vector-index availability for the current publication cards.
 
     Status is one of ready, partial, stale, not_indexed, disabled, empty or
@@ -121,21 +258,33 @@ def availability(cards=None):
     current card set; callers must surface ``partial``/``stale`` rather than
     treating the old vectors as matches for the new publication."""
     if cards is None:
-        cards = active()
-    info = coverage(cards)
-    if info.get("status") == "unavailable":
+        with store.database() as db:
+            cards = store.snapshot(db)[2]
+            version = publication_version(db)
+    count, total, stored_count, ok = _compute_coverage_stats(
+        cards, reading=False, version=version
+    )
+    enabled = embeddings.enabled()
+    base = {
+        "enabled": enabled,
+        "model": embeddings.model(),
+        "dimensions": embeddings.dimensions(),
+        "indexed": count if ok else 0,
+        "total": total,
+    }
+    if not ok:
         state = "unavailable"
-    elif not embeddings.enabled():
+    elif not enabled:
         state = "disabled"
     elif not cards:
         state = "empty"
-    elif info["indexed"] == info["total"]:
+    elif count == total:
         state = "ready"
-    elif info["indexed"]:
+    elif count:
         state = "partial"
     else:
-        state = "stale" if _stored_vector_count() else "not_indexed"
-    return {**info, "status": state}
+        state = "stale" if stored_count else "not_indexed"
+    return {**base, "status": state}
 
 
 def _stored_vector_count(reading=False):
@@ -221,6 +370,7 @@ def build(progress=None, reading=False, workers=1):
                             con.executemany(
                                 "INSERT OR REPLACE INTO vectors VALUES(?,?)", rows
                             )
+                        _bump_gen()
                         if progress:
                             progress(start + idx * size + len(rows), len(missing))
             # Only currently published content is searchable, even during an update.

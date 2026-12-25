@@ -5,19 +5,19 @@ import re
 import unicodedata
 
 from . import subquestion_result
-from .compound import COMPARE, DISTRIBUTE, QUESTION_WORD, REFERENCE, mentions
+from .compound import DISTRIBUTE, QUESTION_WORD, REFERENCE, mentions
 from .decision import detect_intent
 from .focus import focus
-from .terms import SPELLING_VARIANTS, alias_index
+from .question_syntax import clauses as clause_spans, groups, is_comparison, surface
+from .terms import SPELLING_VARIANTS, alias_index, has_leading_locative
 
-CLAUSE = re.compile(r"[^,，]+")
 NEGATIVE = re.compile(
     r"排除|(?:先|暂时)?不(?:是问|要|用|需要|想|考虑|谈|问|讲|说|讨论|解释|看)|别(?:说|讲|问|提)|无需|撇开|没问"
 )
 LIMIT = re.compile(
     r"(?:仅|只|单)(?:想|需要|要)?(?:请|问|看|说|解释|介绍|了解|讲|比较|谈|翻译)"
 )
-POINTER = re.compile(r"前者|后者|前一个|后一个")
+POINTER = re.compile(r"前者|后者|前一个|后一个|前一项|后一项|前一种|后一种")
 DEICTIC = re.compile(
     r"那个|这个(?:缩写|波群)|该波群|起点所在波群|起始波群|这一心律|该心律|这种现象|这种检查|对应的(?:动态)?检查|所属的检查|动态检查"
 )
@@ -57,27 +57,29 @@ def _question_scope(text, spans):
     """Keep a unique standalone ask, preserving the coordinates of every mention."""
     if (
         not spans
-        or COMPARE.search(text)
+        or is_comparison(text, [ident for _, _, ident in spans])
         or DISTRIBUTE.search(text)
         or POINTER.search(text)
     ):
         return None
-    clauses = list(CLAUSE.finditer(text))
+    clauses = list(clause_spans(text))
     if len(clauses) != 2:
         return None
-    asks = [part for part in clauses if QUESTION_WORD.search(part[0])]
+    asks = [(a, b) for a, b in clauses if QUESTION_WORD.search(text[a:b])]
     if len(asks) != 1:
         return None
     ask = asks[0]
-    other = clauses[1] if ask is clauses[0] else clauses[0]
-    local = [(a, b) for a, b, _ in spans if ask.start() <= a and b <= ask.end()]
-    if len(local) != 1 or text[ask.start() : local[0][0]].strip():
+    other = clauses[1] if ask == clauses[0] else clauses[0]
+    local = [(a, b) for a, b, _ in spans if ask[0] <= a and b <= ask[1]]
+    if len(local) != 1 or text[ask[0] : local[0][0]].strip():
         return None
-    if not QUESTION_WORD.search(text[local[0][1] : ask.end()]):
+    if not QUESTION_WORD.search(text[local[0][1] : ask[1]]):
         return None
     # Never discard a conditional, a second request, a correction or a bare
     # coordinated subject. Treat unknown qualifiers as constraints.
-    sibling = other[0].strip()
+    sibling = text[other[0]:other[1]].strip()
+    if has_leading_locative(sibling):
+        return None
     if any(
         c in sibling
         for c in (
@@ -101,7 +103,7 @@ def _question_scope(text, spans):
         )
     ):
         return None
-    has_topic = any(other.start() <= a and b <= other.end() for a, b, _ in spans)
+    has_topic = any(other[0] <= a and b <= other[1] for a, b, _ in spans)
     negated = NEGATIVE.search(sibling) or sibling.startswith(
         ("除去", "除了", "撇开", "抛开", "略过", "先放下")
     )
@@ -135,7 +137,7 @@ def _question_scope(text, spans):
         return None
     if not has_topic and not discourse:
         return None
-    return ask.span(), other.span() if negated else None
+    return ask, other if negated else None
 
 
 def scope(text, catalogue):
@@ -143,17 +145,21 @@ def scope(text, catalogue):
     cut = 0
     excluded = []
     stop = len(text)
-    for clause in CLAUSE.finditer(text):
-        value = clause[0]
+    outer = surface(text)
+    for a, b in groups(text):
+        if NEGATIVE.match(text[a + 1:b - 1].lstrip()):
+            excluded.append((a, b))
+    for start, end in clause_spans(text):
+        value = outer[start:end]
         if NEGATIVE.search(value):
-            excluded.append(clause.span())
-            if any(a >= cut and b <= clause.start() for a, b, _ in spans):
-                stop = clause.start()
+            excluded.append((start, end))
+            if any(a >= cut and b <= start for a, b, _ in spans):
+                stop = start
             else:
-                cut = clause.end()
+                cut = end
         elif re.search(r"都懂|我懂|已(?:经)?明白|我了解了|都提到时|同时出现", value):
-            cut = clause.end()
-    limit = list(LIMIT.finditer(text))
+            cut = end
+    limit = list(LIMIT.finditer(outer))
     if limit and cut <= limit[-1].start() < stop:
         cut = limit[-1].start()
     if len(spans) > 1 and not cut and not excluded:
@@ -180,7 +186,11 @@ def scope(text, catalogue):
         excluded.append(correction.span(2))
         query = correction[1] + correction[3]
     roles = []
-    intent = detect_intent(query)
+    active_ids = [
+        ident for a, b, ident in spans
+        if cut <= a and b <= stop and not any(x <= a < y for x, y in excluded)
+    ]
+    intent = detect_intent(query, active_ids)
     dimension, required = focus(query)
     if intent not in {"related", "comparison"} and dimension:
         intent = dimension

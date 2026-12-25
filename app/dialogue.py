@@ -6,7 +6,7 @@ import re
 from fastapi import HTTPException
 
 from . import safety, store
-from .compound import REFERENCE, split_question
+from .compound import REFERENCE, ordinal_positions, split_question
 from .terms import mentions
 
 IMPLICIT = re.compile(
@@ -93,7 +93,8 @@ def resolve(actor, question, *, benchmark=False):
         raise HTTPException(
             409, "上一问没有可用的对应出处，请取消追问并重新输入完整问题。"
         )
-    if not chosen and ("前者" in first or "后者" in first):
+    positions = ordinal_positions(first)
+    if not chosen and positions:
         # Comparison arms may rank differently. Only the original text determines order.
         order = list(
             dict.fromkeys(i for _, _, i in mentions(parent["question"], catalogue))
@@ -101,14 +102,14 @@ def resolve(actor, question, *, benchmark=False):
         if (
             len(order) == 2
             and set(order) == set(ids)
-            and ("前者" in first) != ("后者" in first)
+            and len(positions) == 1
         ):
-            if len(units) > 1 and "前者" in text and "后者" in text:
+            if len(units) > 1 and len(ordinal_positions(text)) == 2:
                 # Preserve the original pair for both clauses, even if asked in reverse.
                 linked = safety.carry_triage(question, question.model_copy())
                 linked._prior_pair = (order[0], order[1])
                 return linked, None
-            chosen = order[0 if "前者" in first else 1]
+            chosen = order[next(iter(positions))]
     elif not chosen and len(ids) == 1:
         parts = [part for result in parent["responses"] for part in result["parts"]]
         incomplete = any(
