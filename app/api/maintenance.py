@@ -203,7 +203,7 @@ def review_contract(
 @router.get("/api/admin/knowledge/availability", tags=["维护"])
 def knowledge_availability(request: Request, actor: str = Depends(auth.admin)):
     with store.database() as db:
-        return source_contract.index_availability(db, request.app.state.graph)
+        return publication.index_availability(db, request.app.state.graph)
 
 
 

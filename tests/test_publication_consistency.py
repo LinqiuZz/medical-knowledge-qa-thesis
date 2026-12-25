@@ -318,7 +318,7 @@ def test_duplicate_source_and_order_independent_entity_conflict_rejected_as_grou
         with pytest.raises(ValueError):
             store.create(db, ord_a, None, "editor", _rid="  ")
         with pytest.raises(ValueError):
-            source_contract.apply_batch(db, [ord_a], "editor", _staged_rids={})
+            publication.apply_batch(db, [ord_a], "editor", _staged_rids={})
 
 
 def test_stage_graph_backfills_missing_active_revisions_and_supports_adapters(kb):
@@ -329,7 +329,7 @@ def test_stage_graph_backfills_missing_active_revisions_and_supports_adapters(kb
     out = publication.publish_batch([item], "editor", stale_graph)
     assert len(out["created"]) == 1
     with store.database() as db:
-        avail = source_contract.index_availability(db, stale_graph)
+        avail = publication.index_availability(db, stale_graph)
         assert avail["neo4j"]["state"] == "ready"
         assert avail["neo4j"]["expected"] == avail["neo4j"]["synced"]
         assert avail["neo4j"]["missing"] == []
@@ -348,7 +348,7 @@ def test_stage_graph_backfills_missing_active_revisions_and_supports_adapters(kb
     ns_out = publication.publish_batch([item2], "editor", ns_graph)
     assert len(ns_out["created"]) == 1
     with store.database() as db:
-        ns_avail = source_contract.index_availability(db, ns_graph)
+        ns_avail = publication.index_availability(db, ns_graph)
         assert ns_avail["neo4j"]["state"] == "ready"
 
     ns_nodrv = SimpleNamespace(
@@ -356,7 +356,7 @@ def test_stage_graph_backfills_missing_active_revisions_and_supports_adapters(kb
         synced_revisions=lambda revs: set(revs),
     )
     with store.database() as db:
-        assert source_contract.index_availability(db, ns_nodrv)["neo4j"]["state"] == "ready"
+        assert publication.index_availability(db, ns_nodrv)["neo4j"]["state"] == "ready"
 
 
 def test_knowledge_graph_synced_revisions_empty_set_detects_outage(kb):
@@ -373,7 +373,7 @@ def test_knowledge_graph_synced_revisions_empty_set_detects_outage(kb):
             store.retire(db, rid, "editor")
 
     with store.database() as db:
-        avail = source_contract.index_availability(db, kg)
+        avail = publication.index_availability(db, kg)
         assert avail["sqlite"]["revisions"] == 0
         assert avail["fts"]["state"] == "empty"
         assert avail["neo4j"]["state"] == "unavailable"
@@ -389,7 +389,7 @@ def test_no_neo4j_local_mode_works_end_to_end(kb):
     assert len(out["created"]) == 1
     rid = out["created"][0]
     with store.database() as db:
-        avail = source_contract.index_availability(db, kg)
+        avail = publication.index_availability(db, kg)
         assert avail["sqlite"]["state"] == "ready"
         assert avail["fts"]["state"] == "ready"
         assert avail["neo4j"]["state"] == "unavailable"
@@ -516,7 +516,7 @@ def test_failure_injection_backup_graph_sqlite_and_synthetic_vector_recovery(
     vector_index.build()
     with store.database() as db:
         before_digest = source_contract.publication_digest(db)
-        avail0 = source_contract.index_availability(db, graph)
+        avail0 = publication.index_availability(db, graph)
         assert avail0["vector"]["status"] == "ready"
         assert avail0["neo4j"]["state"] == "ready"
 
@@ -549,16 +549,16 @@ def test_failure_injection_backup_graph_sqlite_and_synthetic_vector_recovery(
     graph.drop_after_sync = False
 
     # 4) SQLite commit failure -> atomic rollback to v1.
-    real_apply = source_contract.apply_batch
+    real_apply = publication.apply_batch
 
     def failing_apply(con, articles, actor, *, _staged_rids=None, _plan=None):
         real_apply(con, articles, actor, _staged_rids=_staged_rids, _plan=_plan)
         raise sqlite3.OperationalError("simulated sqlite write failure")
 
-    monkeypatch.setattr(source_contract, "apply_batch", failing_apply)
+    monkeypatch.setattr(publication, "apply_batch", failing_apply)
     with pytest.raises(sqlite3.OperationalError):
         publication.publish_batch([v2], "editor", graph)
-    monkeypatch.setattr(source_contract, "apply_batch", real_apply)
+    monkeypatch.setattr(publication, "apply_batch", real_apply)
     with store.database() as db:
         assert store.active(db, "fail_src") == rid1
         assert source_contract.publication_digest(db) == before_digest
@@ -575,7 +575,7 @@ def test_failure_injection_backup_graph_sqlite_and_synthetic_vector_recovery(
     assert recovered["vector_refresh"] == "failed"
     with store.database() as db:
         assert store.active(db, "fail_src") == rid2
-        avail_degraded = source_contract.index_availability(db, graph)
+        avail_degraded = publication.index_availability(db, graph)
         assert avail_degraded["sqlite"]["state"] == "ready"
         assert avail_degraded["fts"]["state"] == "ready"
         assert avail_degraded["neo4j"]["state"] == "ready"
@@ -597,7 +597,7 @@ def test_failure_injection_backup_graph_sqlite_and_synthetic_vector_recovery(
     # Retry vector rebuild -> all 4 projections return to ready.
     vector_index.build()
     with store.database() as db:
-        avail_ready = source_contract.index_availability(db, graph)
+        avail_ready = publication.index_availability(db, graph)
         assert avail_ready["sqlite"]["state"] == "ready"
         assert avail_ready["fts"]["state"] == "ready"
         assert avail_ready["neo4j"]["state"] == "ready"
@@ -645,7 +645,7 @@ def test_restart_recovery_restores_stale_graph_and_vectors(tmp_path, monkeypatch
         deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline:
             with store.database() as db:
-                avail = source_contract.index_availability(db, recovered_graph)
+                avail = publication.index_availability(db, recovered_graph)
             if avail["neo4j"]["state"] == "ready" and avail["vector"]["status"] == "ready":
                 break
             time.sleep(0.05)
@@ -993,7 +993,7 @@ def test_admin_api_ordering_and_fault_injection_backup_graph_sqlite_vector(
         orig_snapshot = backup.snapshot
         orig_sync = graph.sync
         orig_synced = graph.synced_revisions
-        orig_apply = source_contract.apply_batch
+        orig_apply = publication.apply_batch
         orig_refresh = c.app.state.jobs.refresh
 
         def traced_snapshot():
@@ -1021,7 +1021,7 @@ def test_admin_api_ordering_and_fault_injection_backup_graph_sqlite_vector(
             m.setattr(backup, "snapshot", traced_snapshot)
             m.setattr(graph, "sync", traced_sync)
             m.setattr(graph, "synced_revisions", traced_synced)
-            m.setattr(source_contract, "apply_batch", traced_apply)
+            m.setattr(publication, "apply_batch", traced_apply)
             m.setattr(c.app.state.jobs, "refresh", traced_refresh)
             pub1 = c.post(
                 "/api/admin/source-contracts/import",
@@ -1126,7 +1126,7 @@ def test_admin_api_ordering_and_fault_injection_backup_graph_sqlite_vector(
             raise sqlite3.OperationalError("simulated sqlite commit failure")
 
         with monkeypatch.context() as m:
-            m.setattr(source_contract, "apply_batch", fail_sqlite_apply)
+            m.setattr(publication, "apply_batch", fail_sqlite_apply)
             r_sqlite = c.post(
                 "/api/admin/source-contracts/import",
                 headers=headers,
@@ -1279,7 +1279,7 @@ def test_admin_api_midflight_interruption_and_restart_recovery(tmp_path, monkeyp
         # Simulate mid-flight interruption after _stage_graph before SQLite commit.
         with monkeypatch.context() as m:
             m.setattr(
-                source_contract,
+                publication,
                 "apply_batch",
                 lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("process killed")),
             )
@@ -1748,7 +1748,7 @@ def test_live_neo4j_batch_publication_and_availability(tmp_path, monkeypatch):
         out = publication.publish_batch([item], "editor", kg)
         assert len(out["created"]) == 1
         with store.database() as db:
-            avail = source_contract.index_availability(db, kg)
+            avail = publication.index_availability(db, kg)
             assert avail["neo4j"]["state"] == "ready"
             assert avail["neo4j"]["expected"] == avail["neo4j"]["synced"]
             assert avail["neo4j"]["missing"] == []
@@ -2196,7 +2196,7 @@ def test_graph_revision_capability_is_one_shared_predicate(kb):
     assert graph_module.revision_sync_status(unconfigured) == "not_configured"
     assert graph_module.can_verify_revisions(unconfigured) is False
     with store.database() as db:
-        avail = source_contract.index_availability(db, unconfigured)["neo4j"]
+        avail = publication.index_availability(db, unconfigured)["neo4j"]
     assert avail["state"] == "unavailable"
     assert avail["reason"] == "not_configured"
     with pytest.raises(GraphUnavailable, match="Neo4j 未配置"):
@@ -2241,7 +2241,7 @@ def test_graph_revision_capability_is_one_shared_predicate(kb):
     assert graph_module.revision_sync_status(legacy) == "unsupported"
     assert graph_module.can_verify_revisions(legacy) is False
     with store.database() as db:
-        fallback = source_contract.index_availability(db, legacy)["neo4j"]
+        fallback = publication.index_availability(db, legacy)["neo4j"]
     assert fallback["state"] == "ready"
     assert fallback["synced"] == fallback["expected"]
 
@@ -2266,7 +2266,7 @@ def test_graph_capability_consumers_agree_on_missing_revisions(kb):
     partial = PartialGraph()
     with store.database() as db:
         active_ids = set(store.published(db))
-        avail = source_contract.index_availability(db, partial)["neo4j"]
+        avail = publication.index_availability(db, partial)["neo4j"]
     expected_missing = sorted(active_ids - set(sorted(active_ids)[:-1]))
     assert expected_missing
     assert avail["state"] == "stale"
