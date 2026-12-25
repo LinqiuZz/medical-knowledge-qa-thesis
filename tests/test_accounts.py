@@ -1,4 +1,6 @@
+import smtplib
 import sqlite3
+import ssl
 import uuid
 
 import pytest
@@ -544,3 +546,161 @@ def test_smtp_error_does_not_leak_internal_exception_details(client, monkeypatch
     assert res.status_code == 502
     assert "SECRET_PASSWORD_LEAK" not in res.text
     assert "smtp.internal.local" not in res.text
+
+def test_smtp_ssl_uses_verified_certificate_context(client, monkeypatch):
+    captured = {}
+
+    class FakeSSL:
+        def __init__(self, host, port, timeout=None, context=None):
+            captured["context"] = context
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def login(self, user, password):
+            pass
+
+        def send_message(self, message):
+            pass
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.heartqa.edu.cn")
+    monkeypatch.setenv("SMTP_PORT", "465")
+    monkeypatch.delenv("HEARTQA_EMAIL_LOCAL_PREVIEW", raising=False)
+    monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSSL)
+    res = client.post(
+        "/api/auth/email-code",
+        json={"email": "tls465@heartqa.edu.cn", "purpose": "register"},
+    )
+    assert res.status_code == 200
+    context = captured["context"]
+    assert context is not None
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname is True
+
+
+def test_smtp_starttls_uses_verified_certificate_context(client, monkeypatch):
+    captured = {}
+
+    class FakePlain:
+        def __init__(self, host, port, timeout=None):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def ehlo(self):
+            pass
+
+        def starttls(self, context=None):
+            captured["context"] = context
+
+        def login(self, user, password):
+            pass
+
+        def send_message(self, message):
+            pass
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.heartqa.edu.cn")
+    monkeypatch.setenv("SMTP_PORT", "587")
+    monkeypatch.delenv("HEARTQA_EMAIL_LOCAL_PREVIEW", raising=False)
+    monkeypatch.setattr(smtplib, "SMTP", FakePlain)
+    res = client.post(
+        "/api/auth/email-code",
+        json={"email": "tls587@heartqa.edu.cn", "purpose": "register"},
+    )
+    assert res.status_code == 200
+    context = captured["context"]
+    assert context is not None
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname is True
+
+
+def test_email_code_send_does_not_hold_database_write_lock(client, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.setenv("HEARTQA_EMAIL_LOCAL_PREVIEW", "1")
+    seen = {}
+
+    def probe_send(email, purpose, code):
+        # A second writer must be able to commit while the mail is "in flight".
+        con = sqlite3.connect(store.path(), timeout=1, isolation_level=None)
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            con.execute(
+                "INSERT INTO audit(actor,action,target) VALUES('probe','email_wait','x')"
+            )
+            con.commit()
+            seen["wrote"] = True
+        finally:
+            con.close()
+        return "local"
+
+    monkeypatch.setattr(auth, "send_email_code", probe_send)
+    res = client.post(
+        "/api/auth/email-code",
+        json={"email": "lockprobe@heartqa.edu.cn", "purpose": "register"},
+    )
+    assert res.status_code == 200
+    assert seen == {"wrote": True}
+
+
+def test_email_code_smtp_failure_releases_cooldown(client, monkeypatch):
+    monkeypatch.setenv("SMTP_HOST", "smtp.internal.local")
+    monkeypatch.setenv("SMTP_PORT", "465")
+    monkeypatch.delenv("HEARTQA_EMAIL_LOCAL_PREVIEW", raising=False)
+
+    def boom(*args, **kwargs):
+        raise smtplib.SMTPAuthenticationError(535, b"bad")
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", boom)
+    first = client.post(
+        "/api/auth/email-code",
+        json={"email": "retry@heartqa.edu.cn", "purpose": "register"},
+    )
+    assert first.status_code == 502
+
+    class FakeSSL:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def login(self, *args):
+            pass
+
+        def send_message(self, *args):
+            pass
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSSL)
+    second = client.post(
+        "/api/auth/email-code",
+        json={"email": "retry@heartqa.edu.cn", "purpose": "register"},
+    )
+    assert second.status_code == 200
+
+
+def test_email_code_requests_are_rate_limited_per_client(client, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.setenv("HEARTQA_EMAIL_LOCAL_PREVIEW", "1")
+    monkeypatch.setattr(auth, "_ip_hits", {})
+    monkeypatch.setattr(auth, "EMAIL_CODE_IP_LIMIT", 3)
+    for index in range(3):
+        res = client.post(
+            "/api/auth/email-code",
+            json={"email": f"throttle{index}@heartqa.edu.cn", "purpose": "register"},
+        )
+        assert res.status_code == 200
+    blocked = client.post(
+        "/api/auth/email-code",
+        json={"email": "throttle3@heartqa.edu.cn", "purpose": "register"},
+    )
+    assert blocked.status_code == 429
