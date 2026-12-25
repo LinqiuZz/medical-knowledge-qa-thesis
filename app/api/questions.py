@@ -282,13 +282,18 @@ def compare(
                 item_q = safety.carry_triage(
                     q, q.model_copy(update={"mode": mode, "decision": "local"})
                 )
-                with observability.trace(trace_metadata) as span:
+                arm = (
+                    ledger.bind(comparison_arm=mode)
+                    if ledger is not None
+                    else nullcontext()
+                )
+                with arm, observability.trace(trace_metadata) as span:
                     item = answer(item_q, recall, observer=span)
                     if (
                         q.generator == "lingshu"
                         and not item.get("trace", {}).get("triage", {}).get("terminal")
                     ):
-                        for _ in lingshu.generate(q, item):
+                        for _ in lingshu.generate(item_q, item):
                             pass
                     if ledger is not None:
                         item.setdefault("trace", {})["model_budget"] = ledger.snapshot()
