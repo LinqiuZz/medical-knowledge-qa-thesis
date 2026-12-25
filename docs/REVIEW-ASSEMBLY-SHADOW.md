@@ -75,10 +75,11 @@ review_assembly.run_shadow(
 - 硬限制映射到 #11 认识的槽：`withdrawn` / `unpublished` / `revision_mismatch` →
   `unpublished`（并令 `published=false`），`subject_conflict` / `ambiguous_subject` →
   `subject_conflict`，`explicit_exclusion` → `excluded`，`quantity_conflict` /
-  `value_conflict` → `numeric_conflict`。试图 select 非选项池中的这些候选得到
+  `value_conflict` → `numeric_conflict`，`direction_conflict` → `direction_conflict`，
+  `negation_conflict` → `negation_conflict`，`qualifier_conflict` → `qualifier_conflict`，
+  `ambiguous_relation` → `ambiguous_relation`，`cross_sentence` → `cross_sentence`。
+  13 类资格硬原因全部映射到 #11 的 9 类硬限。试图 select 非选项池中的这些候选得到
   `review.status=invalid`、`reason=hard_limit`、`action=keep` 和 `hard_limits` 列表。
-  不在 #11 四个槽中的 #19 硬原因（如 `direction_conflict`）仍是非 direct 候选，不会进池，
-  尝试 select 仍是拒绝（`out_of_bounds`），不能变成直接引用。
 - `qualification_shadow.status=skipped` 只表示该 plan 无法被 #19 表达（例如 multiple targets），
   并不是资格失败。此时使用 `fallback=legacy_filter`：从旧的已排序 `trace.filter.candidates`、
   `selected_ids`、`trace.paths[].support`、真实 claim 的 citations 按旧顺序收候选；被

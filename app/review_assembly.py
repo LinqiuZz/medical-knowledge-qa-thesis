@@ -51,6 +51,11 @@ _HARD_LIMIT_BY_REASON = {
     "explicit_exclusion": "excluded",
     "quantity_conflict": "numeric_conflict",
     "value_conflict": "numeric_conflict",
+    "direction_conflict": "direction_conflict",
+    "negation_conflict": "negation_conflict",
+    "qualifier_conflict": "qualifier_conflict",
+    "ambiguous_relation": "ambiguous_relation",
+    "cross_sentence": "cross_sentence",
 }
 _ANTECEDENT_REFERENCE_FAILURES = frozenset(
     {"antecedent_ambiguous", "antecedent_not_published", "antecedent_excluded"}
