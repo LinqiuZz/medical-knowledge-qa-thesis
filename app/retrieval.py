@@ -71,7 +71,10 @@ def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, p
 
 def retrieve(q, recall, trace, *, shadow=None, contract=None):
     if q._plan:
-        q = q.model_copy(update={"question": q._plan["query"]})
+        update = {"question": q._plan["query"]}
+        if q.context_entity in entity_roles.excluded_entities(q._plan):
+            update["context_entity"] = None
+        q = q.model_copy(update=update)
     shadow_on = qualification_adapter.shadow_enabled()
     retired: frozenset[str] = frozenset()
     retired_error = None

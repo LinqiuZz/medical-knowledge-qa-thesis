@@ -378,7 +378,16 @@ def _prepare_unit(
                 catalogue,
                 evidence,
             )
-            if resolution.context and resolution.context not in excluded:
+            if resolution.reason != "no_reference" and (
+                prior["status"] != "answered" or not prior_cards
+            ):
+                # A follow-up cannot borrow a relation from an earlier answer
+                # that was not answered from cited evidence. `follow` already
+                # enforces this for its own reference patterns; keep deictics
+                # handed to the resolver (e.g. "此波群") on the same path
+                # instead of letting them continue as standalone questions.
+                role_plan["missing_context"] = True
+            elif resolution.context and resolution.context not in excluded:
                 context = resolution.context
                 ambiguous = False
                 role_plan["context_sources"] = list(resolution.sources)

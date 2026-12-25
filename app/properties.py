@@ -13,6 +13,13 @@ _SLOT = re.compile(
 )
 _COORD = re.compile(r"、|(?<!参)与|或|和|及|左右|乘")
 _NEGATIVE = re.compile(r"不(?!同|适|足)|无法|并非|无需|未|禁止")
+# A parenthetical note after the subject can name a term that itself contains
+# a negative character (e.g. "甲（不良反应）"). Only an explicit denial in the
+# note negates the relation; otherwise the note is an annotation, not a denial.
+_NOTE_NEGATION = re.compile(
+    r"不是|并非|而非|而不是|不属于|不为|不在|不含|不包括|不包含|没有|"
+    r"未见|未发现|未包含|未包括|未出现|未提及|排除|除外|禁止"
+)
 # Normalize lexical variants on BOTH sides. Never fill in the requested value.
 _EQUIVALENTS = (
     ("构成", "组成"),
@@ -368,11 +375,22 @@ class DirectProperty:
             return False
         for sentence in re.split(r"[。;!?]", norm(card["summary"])):
             before, found, value = sentence.partition(norm(self.predicate))
-            if not found or _NEGATIVE.search(before + value):
+            if not found:
+                continue
+            # The exact subject and object checks below consume full aliases.
+            # A negative character within an alias is not a negated relation.
+            # Keep checking any subsequent clause for an explicit denial.
+            if _NEGATIVE.search(value.partition(",")[2]):
                 continue
             head = before.removesuffix("的")
-            if head.endswith(")") and "(" in head:
-                head = head.rpartition("(")[0]
+            if (
+                head not in self.subject_names
+                and head.endswith(")")
+                and "(" in head
+            ):
+                head, _, note = head.rpartition("(")
+                if _NOTE_NEGATION.search(note):
+                    continue
             # Do not bind a different subject or pick up a value in a later clause.
             answer = value.removeprefix("为").removeprefix("是").lstrip(":")
             if head in self.subject_names and answer.partition(",")[0] in self.names:
