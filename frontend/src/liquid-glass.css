@@ -346,10 +346,24 @@ select {
 }
 
 .access {
-  background: var(--glass-surface) !important;
+  background: linear-gradient(
+    152deg,
+    rgba(255, 255, 255, 0.985) 0%,
+    rgba(248, 251, 255, 0.98) 58%,
+    rgba(238, 247, 255, 0.98) 100%
+  ) !important;
   backdrop-filter: blur(28px) saturate(185%);
   -webkit-backdrop-filter: blur(28px) saturate(185%);
   border-left: 1px solid var(--glass-border);
+}
+
+:root[data-theme='night'] .access {
+  background: linear-gradient(
+    152deg,
+    rgba(18, 24, 44, 0.985) 0%,
+    rgba(12, 18, 35, 0.98) 58%,
+    rgba(15, 30, 48, 0.98) 100%
+  ) !important;
 }
 
 /* ==========================================================================
