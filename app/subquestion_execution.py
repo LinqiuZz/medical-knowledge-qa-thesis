@@ -135,10 +135,11 @@ def retry_result(
     jev = view.get("route_provider") == "jev"
     other = view.get("route_backup") if jev else ("sag" if first == "rag" else "rag")
     update = {"mode": other, "decision": "jev" if jev else "local"}
-    if jev and current.semantic is None:
-        update["semantic"] = (
-            current.mode in {"auto", "hybrid"} and current.decision == "jev"
-        )
+    # A local fallback can select SAG for a semantic auto/hybrid request;
+    # carry that implicit semantic policy to the retry as well.
+    keep_semantic = current.mode in {"auto", "hybrid"} and current.decision == "jev"
+    if current.semantic is None and (jev or keep_semantic):
+        update["semantic"] = keep_semantic
     second = current.model_copy(update=update)
     safety.carry_triage(current, second)
     try:

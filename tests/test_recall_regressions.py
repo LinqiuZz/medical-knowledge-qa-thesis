@@ -49,3 +49,51 @@ def test_retry_preserves_auto_semantic_and_rejects_empty_graph(monkeypatch):
     workflow._retry_result(q, original, False, None, None, 0)
     assert sent[0].mode == "rag" and sent[0].semantic is True
     assert q.semantic is None
+
+
+def test_retry_preserves_auto_semantic_after_local_fallback(monkeypatch):
+    def local_fallback():
+        original = qa._gap("insufficient", "测试")
+        original["trace"].update(
+            selected="sag", decision={"provider": "local", "backup": "rag"}
+        )
+        original["contract"].update(
+            selected="sag",
+            route_provider="local",
+            route_backup="rag",
+            entities=["entity_a"],
+        )
+        return original
+
+    q = Question(question="测试", mode="auto", decision="jev")
+    original = local_fallback()
+    assert workflow._needs_retry(q, original)
+    sent = []
+    monkeypatch.setattr(
+        qa,
+        "_answer_one",
+        lambda request, *a, **kw: sent.append(request)
+        or qa._gap("insufficient", "测试"),
+    )
+    workflow._retry_result(q, original, False, None, None, 0)
+    assert sent[0].mode == "rag" and sent[0].decision == "local"
+    assert sent[0].semantic is True
+    assert q.semantic is None and q.mode == "auto" and q.decision == "jev"
+
+    sent.clear()
+    workflow._retry_result(
+        q.model_copy(update={"mode": "hybrid"}), local_fallback(), False, None, None, 0
+    )
+    assert sent[0].semantic is True
+
+    # Explicit opt-outs and already-local decisions keep their old retry policy.
+    sent.clear()
+    workflow._retry_result(
+        q.model_copy(update={"semantic": False}), local_fallback(), False, None, None, 0
+    )
+    assert sent[0].semantic is False
+    sent.clear()
+    workflow._retry_result(
+        q.model_copy(update={"decision": "local"}), local_fallback(), False, None, None, 0
+    )
+    assert sent[0].semantic is None
