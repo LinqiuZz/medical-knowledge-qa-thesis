@@ -288,9 +288,12 @@ test('WebGPU fallback leaves no pointer, theme or motion listeners on the questi
       };
     });
     await page.goto(host + '/#ask');
-    await page.waitForFunction(() => window.glassListeners.attempts > 0);
+    await page.locator('#question').waitFor();
+    // /#ask mounts two independent WebGPU layers: the ambient canvas and the
+    // hero. Wait for both adapter attempts instead of racing the hero mount.
+    await page.waitForFunction(() => window.glassListeners.attempts >= 2);
     const watched = await page.evaluate(() => window.glassListeners);
-    assert.equal(watched.attempts, 1);
+    assert.equal(watched.attempts, 2);
     assert.equal(watched.pointers, 0);
     assert.equal(watched.themes, 0);
     // PR #77's independent WebGL2 ambient canvas may own one motion listener.
