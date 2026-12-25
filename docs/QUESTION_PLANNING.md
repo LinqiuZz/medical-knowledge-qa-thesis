@@ -18,7 +18,7 @@ guarded 仅处理 decision=jev、mode=auto 且原规划来自本地的多实体�
 
 - 校验返回字段、选项、置信度下限 0.8、当前词表、提及位置、显式排除和原比较双方。失败则整批沿用原计划。有效的澄清决策可以中止对应子问。
 - 先行子问必须已经回答并提供当前仍可核对的引用。无法绑定时返回资料不足，避免改用最近一问。
-- 通过 trace.semantic_planning 查看状态、原因、耗时和调用次数。guarded 额外报告 applied。取消该环境变量可关闭新增模型路径。
+- 通过 trace.semantic_planning 查看状态、原因、耗时和调用次数。guarded 额外报告 applied；guarded 启用但请求不合格、未进入校验时记录 status=skipped、reason=not_eligible、calls=0、applied=False。取消该环境变量可关闭新增模型路径。
 - 用 python -m pytest -q tests/test_e2_planning.py tests/test_accounts.py tests/test_question_syntax.py tests/test_e2_local_properties.py tests/test_multi_intent.py 复测。固定模型响应只验证控制流程，真实语义准确率、延迟和费用需单独评估。
 
 本地语言线索仍会参与复杂否定、属性范围和省略识别。医疗安全规则和证据核验独立于模型角色选择。
