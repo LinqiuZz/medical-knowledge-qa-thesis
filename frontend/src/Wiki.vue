@@ -1,7 +1,19 @@
 <script setup>
 import { ref, shallowRef, onMounted, computed } from 'vue'
 import { Search, ArrowRight, Workflow } from '@lucide/vue'
-import { health, catalog, api, normalizeTerm, sourceLabel, name, terms } from './service.js'
+import {
+  health,
+  catalog,
+  catalogError,
+  catalogLoaded,
+  catalogLoading,
+  loadCatalog,
+  api,
+  normalizeTerm,
+  sourceLabel,
+  name,
+  terms,
+} from './service.js'
 const props = defineProps({ route: Object }),
   id = props.route.id || 'ECG'
 const kind = ref(''),
@@ -61,16 +73,25 @@ async function load() {
 function openTerm(key) {
   location.hash = 'wiki/' + key
 }
-onMounted(load)
+function retryCatalog() {
+  loadCatalog({ force: true }).catch(() => {})
+}
+onMounted(() => {
+  loadCatalog().catch(() => {})
+  load()
+})
 </script>
 <template>
   <div>
     <div class="heading">
       <h1>术语百科</h1>
-      <p v-if="health.inventory">
+      <p v-if="health.inventory && catalogLoaded">
         {{ catalog.length.toLocaleString() }} 个术语 ·
         {{ health.published_sources.toLocaleString() }} 条来源记录 ·
         {{ health.inventory.passages.toLocaleString() }} 段问答证据
+      </p>
+      <p v-else-if="health.inventory && catalogError" class="muted">
+        术语目录暂不可用；下方词条详情仍可读取。
       </p>
     </div>
     <div class="grid reverse">
@@ -86,7 +107,11 @@ onMounted(load)
           <option value="">全部类别</option>
           <option v-for="k in kinds" :key="k">{{ k }}</option>
         </select>
-        <div class="list" id="terms">
+        <p v-if="catalogError" id="catalog-error" class="muted" role="alert">
+          术语目录加载失败：{{ catalogError }}
+          <button id="retry-catalog" type="button" @click="retryCatalog">重试目录</button>
+        </p>
+        <div v-else class="list" id="terms">
           <button
             v-for="c in filtered"
             :class="{ sel: c.id === id }"
@@ -96,7 +121,8 @@ onMounted(load)
           >
             {{ c.name }} <small>{{ c.id }}</small>
           </button>
-          <p v-if="!filtered.length">暂无匹配条目</p>
+          <p v-if="catalogLoading && !catalogLoaded">正在加载术语目录…</p>
+          <p v-else-if="!filtered.length">暂无匹配条目</p>
         </div>
       </aside>
       <div id="entry" class="stack">

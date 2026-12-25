@@ -14,6 +14,8 @@ node --test tests/browser/editor-and-evidence.test.cjs
 node --test tests/browser/attachments.test.cjs
 node --test tests/browser/request-lifecycle.test.mjs
 node --test tests/browser/request-lifecycle-browser.test.cjs
+node --test tests/browser/wiki-catalog.test.mjs
+node --test tests/browser/wiki-failure-isolation.test.cjs
 node --test tests/browser/admin-state.test.mjs
 node --test tests/browser/admin-source-approval.test.cjs
 node --test tests/browser/links.test.mjs
@@ -29,6 +31,8 @@ node --test tests/browser/user-pages.test.cjs
 脚本会检测切换版本时的操作状态、审核记录归属，以及关闭出处弹窗时 abort 在途请求后的状态（旧回包不覆盖当前选择、弹窗保持关闭）。模拟图谱读取期间资料换版，验证 Wiki 会重新取当前资料。另走一遍公开心电图、术语与问答链路。需要对照旧版本时，把 HEARTQA_CHECKOUT 指向干净的旧版目录，仍从当前目录运行同一测试。
 
 `request-lifecycle.test.mjs` 不需要浏览器，直接验证 SSE 任意分片、CRLF/LF/CR、缺少终止事件、429 等待、过期 401、取消/卸载清理，以及 SSE/JSON/下载响应体读取中途失败归一为可重试网络错误、非法 JSON 不返回 `{}` 且不误报网络错误、JSON 读取中途取消仍抛 `AbortError`。`request-lifecycle-browser.test.cjs` 用临时库和 Playwright 拦截流式响应，核对缺终止事件不会渲染成功，以及 429 等待提示和重试恢复。
+
+`wiki-catalog.test.mjs` 是纯 Node 回归（需要能解析 `frontend/node_modules` 里的 Vue 依赖），覆盖 `refresh()` 只请求 `/health`、按需获取并缓存百科目录、目录失败清空旧数据以及过期目录响应不能覆盖新响应。`wiki-failure-isolation.test.cjs` 用临时库和 Playwright 覆盖：仅 `/api/wiki` 503 时教材搜索/翻页与 bridge 评测直达仍可用且不请求完整百科（含 390×844 窄屏）；百科目录失败可重试恢复；主页问答不受目录失败影响并显示提示；health 或教材检索失败显示错误且不保留旧结果。
 
 `links.test.mjs` 是 3 个纯 Node 测试，覆盖 HTTPS 链接规范化、尾斜杠与危险协议拒绝，以及本站教材阅读路径只允许 `/ui/`。`user-pages.test.cjs` 在临时库和 Playwright 下覆盖 10 条端到端场景：问答首屏样例失败重试保持示例语义（以登录用户断言重试仍是 `decision=local`、`save_history=false` 的同步 `/api/qa` 请求）、重复 Enter 只发一笔请求、停止后下一笔回答不被旧请求覆盖、历史列表首屏失败后可重试、深链 `#history/<id>` 首屏失败重试仍打开原记录并写回原地址、快速切换记录后旧详情无法改写选中项与地址、慢父记录回包不能把页面带走、评测引用只渲染预期 HTTPS 链接并会忽略过期数据、评测页首屏失败重试后过期数据集不能覆盖当前内容，以及出处弹窗对危险 `url` / `reading_url` 不渲染链接但保留正文、`reading_url` 单独危险时显示 HTTPS 提示并保留安全来源链接。
 

@@ -28,6 +28,8 @@ import {
   health,
   terms,
   catalog,
+  catalogError,
+  loadCatalog,
   api,
   labels,
   sourceLabel,
@@ -441,8 +443,12 @@ async function loadSampleWave() {
     turn.end()
   }
 }
+function retryCatalog() {
+  loadCatalog({ force: true }).catch(() => {})
+}
 onUnmounted(() => scope.dispose())
 onMounted(() => {
+  loadCatalog().catch(() => {})
   loadSampleWave()
   if (resumeTurn.value || repeatQuestion.value) {
     const draft = resumeTurn.value
@@ -640,6 +646,10 @@ onMounted(() => {
             </button>
           </div>
         </form>
+        <p v-if="catalogError" id="catalog-warning" class="muted" role="status">
+          术语目录加载失败：{{ catalogError }}。仍可直接提问，
+          <button type="button" class="plain" @click="retryCatalog">重试加载目录</button>
+        </p>
         <p v-if="cloud" class="provider-hint">
           云端模式会发送问题、候选段落和上传材料至 Moark，请勿提交真实病历或身份信息。选「本地规则」可离线使用。
         </p>
