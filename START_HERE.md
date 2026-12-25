@@ -80,12 +80,12 @@
 
 ## 1　启动
 
-将压缩包完整解压到有写入权限的短路径，例如 E:\heartqa。Windows 安装带 py 启动器的 64 位 Python 3.12。双击 run.bat。首次创建 .venv 并联网安装固定版本依赖，已装齐时跳过安装。看到 Application startup complete 后访问 [本机主页](http://127.0.0.1:8791/)。用 Ctrl+C 停止。页面、接口文档、三条公开波形和两个 ONNX 模型随项目提供。离线演示请在同一电脑提前装好依赖，选择本地规则和资料摘要，不要依赖外部原文网站。
+将压缩包完整解压到有写入权限的短路径，例如 E:\heartqa。Windows 安装 64 位 Python 3.12，并确保 `python` 命令在 PATH 中（不依赖 Windows `py` 启动器；若 `python` 不是 3.12，可在下方命令中使用它的完整路径）。双击 run.bat。首次创建 .venv 并联网安装固定版本依赖，已装齐时跳过安装。看到 Application startup complete 后访问 [本机主页](http://127.0.0.1:8791/)。用 Ctrl+C 停止。页面、接口文档、三条公开波形和两个 ONNX 模型随项目提供。离线演示请在同一电脑提前装好依赖，选择本地规则和资料摘要，不要依赖外部原文网站。
 
 也可从项目根目录执行下列 PowerShell 命令。init_db.py 会创建表和全文索引，导入尚未出现的教学来源，已有的下架状态会保留。API 启动时也会自动初始化。默认新库应显示 2,073 条来源记录、2,207 段、ok。
 
 ~~~powershell
-py -3.12 -m venv .venv
+python -m venv .venv
 $python = ".\.venv\Scripts\python.exe"
 & $python -m pip install -r requirements.txt
 & $python init_db.py
@@ -109,7 +109,7 @@ $python = ".\.venv\Scripts\python.exe"
 
 [资料关系索引](docs/ECG_SOURCES.md) · [78 题对照与复测](benchmarks/results/atlas/report.md)。现有 Word 和 PDF 说明书保留 2026 年 12 月 14 日的七模块验收数据，本次扩充和测试结果单独记录。
 
-没有图服务时可用本地问答、术语、心电样例和资料维护。本地 SAG2 词项扩展可离线使用，默认按原规则评分，关系题也可用本地模型重排。手动 SAG、组合检索与同题对照需要独立运行的 Neo4j。用本机 Neo4j Community 5.26.12 或已验证的兼容环境启动空的教学实例，确认具有写入及约束权限。复制 config.example.ps1 为 config.local.ps1，按需启用其中四行 Neo4j 配置。不要把密码写入文件。在 PowerShell 7 的同一窗口执行以下命令。
+没有图服务时可用本地问答、术语、心电样例和资料维护。本地 SAG2 词项扩展可离线使用，默认按原规则评分，关系题也可用本地模型重排。手动 SAG、组合检索与同题对照需要独立运行的 Neo4j。用本机 Neo4j Community 5.26.12 或已验证的兼容环境启动空的教学实例，确认具有写入及约束权限。复制 config.example.ps1 为 config.local.ps1，按需启用其中四行 Neo4j 配置。不要把密码写入文件。在 Windows PowerShell 5.1 或 PowerShell 7+ 的同一窗口执行以下命令。
 
 ~~~powershell
 . .\config.local.ps1

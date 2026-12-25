@@ -4,7 +4,7 @@
 
 默认评测见[新 48 题与 13 道旧题修复](results/bridge/report.md)。独立首测用 538c0b3，当前问答使用修复后的解析逻辑。
 
-当前默认使用 zhmix。[跨来源 48 题和来源核验](results/mixed/report.md) · [中文页面目录](results/mixed/SOURCES.md) · [本机看板](http://127.0.0.1:8791/ui/eval.html?set=mixed)。
+默认种子 `textbooks` 含 2,073 个来源、2,207 段问答证据、2,421 个实体和 2,506 条关系。6 本开放教材的 98 个章节另有 13,575 段英文原文。以下是上一版 zhmix 的实验。[跨来源 48 题和来源核验](results/mixed/report.md) · [中文页面目录](results/mixed/SOURCES.md) · [本机看板](http://127.0.0.1:8791/ui/eval.html?set=mixed)。
 
 复现上一版使用 ECG_SEED_PROFILE=extended。参阅[扩展库的两批首测与工程复测](results/hpo/report.md)，可在[本机看板](http://127.0.0.1:8791/ui/eval.html?set=hpo)切换四份记录。历史实验均需独立空库、独立图命名空间和对应版本的种子配置。原 53 来源评测设置 ECG_SEED_PROFILE=full。
 
@@ -42,6 +42,10 @@ Remove-Item Env:HEARTQA_EVAL_ADMIN_PASSWORD
 [#38 修复后复测（2026-12-19）](results/eval-integrity-20261219-retest/report.md) 记录审计基线、补丁、执行时间、环境和数据清单。JEV 本机错题开发子集使用非金标题面与本机当前 SQLite 发布目录恢复了 74/74 条运行文本，运行文本哈希全部匹配。原库文件已经缺失，未核实数据库文件一致性。这是修复回放入口时的验证，未验证原始模型请求逐字节一致性。该 74/74 是本机私有材料上的一次性观察，未写入随仓 `audit.json`/`report.md` 或 CI 用例（公开检出时真实数据用例跳过），不能作为可复核验收结论。仍禁止用该子集声称全量净收益或切换默认策略。只有获准使用私有输入的维护者可运行 `benchmarks.jev_calibration_e2`，传入 `--questions`、`--questions-key` 与 `--runtime-db`，评分进程另取 `--gold` 和 `--gold-key`。
 
 ## 工作台验收
+
+[毕业设计干净 Windows 环境基线验收（#42）](results/delivery-acceptance-42/README.md) · [脱敏运行清单与回执](results/delivery-acceptance-42/clean-main-80c3faf.json) · [受测基线 `80c3faf`](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/commit/80c3faf802d1dba7988464b2a1b796968ef6d901)。覆盖七模块离线回环与独立服务启动，最终集成验收另行复跑。
+
+[Round 3 修复复验说明（受测 `93332f0`，本机现有 Windows 11 环境，非全新安装）](results/delivery-acceptance-42/round3-head-93332f0.md) · [verify-live 回执（11/11，含 §9.2 provenance）](results/delivery-acceptance-42/round3-head-93332f0-verify-live.json) · [audit 回执](results/delivery-acceptance-42/round3-head-93332f0-audit.json)。本轮复用既有 `.venv`，不替代 `80c3faf` 的全新环境历史实测。
 
 [12 月 14 日七模块验收、逐题记录及复跑方法](results/seven-modules/report.md)。用 `--audit` 选择审查回归，用 `--modules` 选择模块补充回归，用 `--challenge` 选择修复完成后新编的十题。三者互斥，省略时使用原十四题。评分会检查可见正文、逐子问状态、直接出处以及复合回答是否遗漏子项。缺失子问按整题不通过计，无法对齐的缺证项另记 unscored_gaps。
 
