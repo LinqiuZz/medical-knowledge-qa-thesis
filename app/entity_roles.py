@@ -9,7 +9,7 @@ from .compound import DISTRIBUTE, QUESTION_WORD, REFERENCE, mentions
 from .decision import detect_intent
 from .focus import focus
 from .question_syntax import clauses as clause_spans, groups, is_comparison, surface
-from .terms import SPELLING_VARIANTS, alias_index
+from .terms import SPELLING_VARIANTS, alias_index, has_leading_locative
 
 NEGATIVE = re.compile(
     r"排除|(?:先|暂时)?不(?:是问|要|用|需要|想|考虑|谈|问|讲|说|讨论|解释|看)|别(?:说|讲|问|提)|无需|撇开|没问"
@@ -78,6 +78,8 @@ def _question_scope(text, spans):
     # Never discard a conditional, a second request, a correction or a bare
     # coordinated subject. Treat unknown qualifiers as constraints.
     sibling = text[other[0]:other[1]].strip()
+    if has_leading_locative(sibling):
+        return None
     if any(
         c in sibling
         for c in (

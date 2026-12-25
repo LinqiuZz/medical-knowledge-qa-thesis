@@ -59,6 +59,10 @@ Remove-Item Env:HEARTQA_EVAL_ADMIN_PASSWORD
 
 第 2、3 步会发送评测标记，需先按[评测流量与管理员凭据](#评测流量与管理员凭据)设置管理员凭据；第 1 步 probe 不访问问答接口，不需要管理员。
 
+已有 11 题在开发中公开，只适合回归。独立措辞的[21 道留出题](dsh_holdout.json)用于衡量复核增益与误拒代价，运行方式为 `python -m benchmarks.dsh compare --port 8791 --suite holdout > runtime/dsh-holdout.json`。留出题组的 `scores` 额外报告 `answerable_answered`、`false_rejects`、`gap_misanswered`、`gap_reviewed`、`gap_unreviewed` 等子问级计数；只豁免可答子问的模型误拒，其他失败仍使命令非零退出。无候选的缺口不会调用 reviewer，复核覆盖检查只要求实际有候选的非边界子问完成复核，`review_skipped` 记录跳过数量。
+
+本机无 Ollama 时，用 `python -m benchmarks.dsh offline --suite holdout --output benchmarks/results/dsh-holdout/<new-run>.json` 生成仅 RAG、关闭复核的离线基线；复跑请写新文件，不要覆盖已保留的首测 `baseline-rag-none.json`。协议及 2026-12-18 合并 main 后的 [holdout](results/dsh-holdout/baseline-rag-none-20261218.json)、[frozen](results/dsh-holdout/frozen-rag-none-20261218.json) 复跑见 [留出题实验结果](results/dsh-holdout/report.md)。
+
 ## LangGraph 版本验收
 
 基线 e3a6f17 已支持分项回答。新后端 cde03b1 引入 LangGraph，并修订术语识别、指代和依赖已引关系的追问。配对评测使用相同五来源、同一批已发布版本、真实 Neo4j、相同直接引用上限与抽取式生成器。每题依次请求四组，轮换起始组。已用于定位缺陷的复合题集计为回归，18 道可完整回答题的 RAG 从 16/18 至 18/18，SAG 从 15/18 至 18/18。[复合题逐题结果](results/langgraph/compound-v2/report.md)

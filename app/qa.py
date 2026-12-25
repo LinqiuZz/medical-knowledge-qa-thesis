@@ -158,6 +158,8 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
         return done(triage_result.status, triage_result.message)
     result = retrieve(q, recall, trace, shadow=shadow_inputs, contract=contract)
     if isinstance(result, Gap):
+        if reviewer is not None:
+            trace["review_skipped"] = "no_candidates"
         return done(result.status, result.reason)
     ids, intent = result.ids, result.intent
     contract["entities"] = [str(item) for item in ids]
@@ -171,6 +173,8 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
     if intent == "definition" and len(wanted) > 1:
         trace["gap"]="ambiguous_targets"
         return done("clarify", "请说明要查询哪些术语的定义，或分别写出每项要了解的内容。")
+    if reviewer is not None and not picked:
+        trace["review_skipped"] = "no_candidates"
     if picked and reviewer is not None:
         with store.database() as db:
             if not {c["revision"] for c in picked} <= store.active_ids(db):
