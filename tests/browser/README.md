@@ -12,6 +12,7 @@ node --test tests/browser/liquid-glass.test.mjs
 node --test tests/browser/liquid-glass-engine.test.mjs tests/browser/liquid-performance.test.mjs
 node --test tests/browser/editor-and-evidence.test.cjs
 node --test tests/browser/attachments.test.cjs
+node --test tests/browser/ui-components.test.cjs
 node --test tests/browser/request-lifecycle.test.mjs
 node --test tests/browser/request-lifecycle-browser.test.cjs
 node --test tests/browser/admin-state.test.mjs
@@ -35,5 +36,7 @@ node --test tests/browser/user-pages.test.cjs
 `admin-state.test.mjs` 是纯逻辑测试：核对来源原因码的可见标签与未知码回退、批次创建/拒绝/跳过计数、后台任务空结果、可回滚状态和批次 JSON/UUID 输入校验。`admin-source-approval.test.cjs` 使用临时 SQLite、随机管理员与 Playwright，依次覆盖：修订摘要与契约匹配、预检可读原因、登记与审核记录、混批计数与来源、真实失败的导入任务、轮询中断时保留旧列表、成功但缺批次结果时的空态、429 提交冷却、确认回滚与撤销确认不发请求、普通用户看不到也打不开维护页，首屏维护资料加载失败后的重试恢复，以及后端不支持来源契约或后台任务接口时的升级提示。
 
 `attachments.test.cjs` 使用隔离的临时库和附件目录，在问答页上传文本与图片，核对“附件参考”区、图片实际加载、提交后清空待发送附件以及页面没有横向溢出。不设置 `NEO4J_URI` 时只走本地文档模式。
+
+`ui-components.test.cjs` 覆盖本轮引入的组件库：vue-sonner 通知可关闭、Reka UI tooltip 可聚焦并 Escape 关闭、VueUse `useDropZone` 的文件与文本边界、`@number-flow/vue` 侧栏计数、`@tanstack/vue-table` 两张管理表的升降序与 `aria-sort`。
 
 如需跑完整 9 项，在同一窗口设置 `ECG_TEST_BOLT` 为独立 Neo4j 的 Bolt 地址，并提供 `NEO4J_USER` 和 `NEO4J_PASSWORD` 环境变量。测试生成独立图命名空间，保留投影以便核查。不提供该地址时测试仅走本地文档模式，跳过实时双路对照。涵盖表单新增、修订、下架及历史、窄屏术语跳转、导入失败和切回原样例。

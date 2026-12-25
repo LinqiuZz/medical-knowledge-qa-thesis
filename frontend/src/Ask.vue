@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, onMounted, onUnmounted, shallowRef } from 'vue'
+import { useDropZone } from '@vueuse/core'
 import {
   Sparkles,
   ArrowUp,
@@ -40,6 +41,7 @@ import { triggerWaterRipple } from './webgpu/engine.js'
 import Wave from './Wave.vue'
 import Heart from './Heart.vue'
 import LiquidGlass from './LiquidGlass.vue'
+import Tip from './Tip.vue'
 const props = defineProps({ route: Object })
 const scope = createScope()
 const submitChannel = scope.channel()
@@ -174,6 +176,15 @@ const attachments = ref([]),
   attachmentInput = ref(),
   attachError = ref('')
 const uploading = computed(() => attachments.value.some((item) => item.uploading))
+const composer = ref(null)
+const { isOverDropZone } = useDropZone(composer, {
+  multiple: true,
+  // DataTransferItem.type is a MIME type, not the "Files" key; check item.kind instead.
+  checkValidity: (items) => Array.from(items).some((item) => item.kind === 'file'),
+  onDrop: (files) => {
+    if (files?.length) addFiles(files)
+  },
+})
 const exampleIds = computed(() => (batch.value ? [5, 6, 7, 8] : [1, 3, 5, 4]))
 const cards = computed(() => {
   const r = result.value
@@ -304,12 +315,6 @@ async function choose(event) {
   const files = [...(event.target.files || [])]
   event.target.value = ''
   await addFiles(files)
-}
-function drop(event) {
-  const files = [...(event.dataTransfer?.files || [])]
-  if (!files.length) return
-  event.preventDefault()
-  addFiles(files)
 }
 function paste(event) {
   const files = [...(event.clipboardData?.files || [])]
@@ -474,7 +479,16 @@ onMounted(() => {
       <div class="hero-content">
         <h1>心电知识问答</h1>
         <p class="subtitle">结合本地知识图谱与医学资料，逐条追溯回答依据。</p>
-        <form class="composer" id="qa" @submit.prevent="submit(q)" @dragover.prevent @drop="drop">
+        <form
+          ref="composer"
+          class="composer"
+          :class="{ 'drop-active': isOverDropZone }"
+          id="qa"
+          @submit.prevent="submit(q)"
+        >
+          <div v-if="isOverDropZone" class="drop-hint" role="status">
+            <Paperclip :size="18" />松开鼠标，添加为附件
+          </div>
           <textarea
             id="question"
             v-model="q"
@@ -500,31 +514,34 @@ onMounted(() => {
                   item.uploading ? '上传中…' : item.warning || sizeLabel(item.size)
                 }}</small>
               </span>
-              <button
-                type="button"
-                class="plain attachment-remove"
-                :aria-label="'移除 ' + item.name"
-                :disabled="pending || item.uploading"
-                @click="removeAttachment(item)"
-              >
-                <X :size="15" />
-              </button>
+              <Tip :text="'移除 ' + item.name">
+                <button
+                  type="button"
+                  class="plain attachment-remove"
+                  :aria-label="'移除 ' + item.name"
+                  :disabled="pending || item.uploading"
+                  @click="removeAttachment(item)"
+                >
+                  <X :size="15" />
+                </button>
+              </Tip>
             </div>
           </div>
           <p class="attachment-error" v-if="attachError" role="alert">{{ attachError }}</p>
           <div class="toolbar">
-            <button
-              type="button"
-              class="tool-select attach-btn"
-              :disabled="pending || uploading || attachments.length >= MAX_FILES"
-              title="上传图片或文件，单个不超过 50 MB"
-              aria-label="上传图片或文件，单个不超过 50 MB"
-              @click="openPicker"
-            >
-              <Paperclip :size="17" /><span
-                >附件{{ attachments.length ? ` ${attachments.length}/${MAX_FILES}` : '' }}</span
+            <Tip text="上传图片或文件，单个不超过 50 MB">
+              <button
+                type="button"
+                class="tool-select attach-btn"
+                :disabled="pending || uploading || attachments.length >= MAX_FILES"
+                aria-label="上传图片或文件，单个不超过 50 MB"
+                @click="openPicker"
               >
-            </button>
+                <Paperclip :size="17" /><span
+                  >附件{{ attachments.length ? ` ${attachments.length}/${MAX_FILES}` : '' }}</span
+                >
+              </button>
+            </Tip>
             <input
               ref="attachmentInput"
               id="attachment-input"
@@ -561,7 +578,9 @@ onMounted(() => {
               </select></label
             >
             <details id="options">
-              <summary title="问答设置" aria-label="问答设置"><SlidersHorizontal :size="17" /></summary>
+              <Tip text="问答设置">
+                <summary aria-label="问答设置"><SlidersHorizontal :size="17" /></summary>
+              </Tip>
               <div class="settings">
                 <label
                   >回答生成<select
@@ -738,20 +757,21 @@ onMounted(() => {
                 }}</span
               >
             </div>
-            <button
-              class="plain"
-              aria-label="复制回答"
-              title="复制回答"
-              @click="
-                copy(
-                  [a.material_answer, a.claims.length || !a.material_answer ? a.answer : '']
-                    .filter(Boolean)
-                    .join('\n'),
-                )
-              "
-            >
-              <Copy :size="17" />
-            </button>
+            <Tip text="复制回答">
+              <button
+                class="plain"
+                aria-label="复制回答"
+                @click="
+                  copy(
+                    [a.material_answer, a.claims.length || !a.material_answer ? a.answer : '']
+                      .filter(Boolean)
+                      .join('\n'),
+                  )
+                "
+              >
+                <Copy :size="17" />
+              </button>
+            </Tip>
           </div>
           <section v-if="a.lead && a.lead.text !== a.answer" class="observation">
             <h3>Lingshu · 要点摘录</h3>
@@ -1070,6 +1090,28 @@ onMounted(() => {
   color: #c0392b;
   font-size: 12px;
 }
+
+.composer.drop-active {
+  border-color: var(--primary);
+  box-shadow:
+    0 0 0 4px #7164ec22,
+    0 8px 24px #6251cc22;
+}
+.drop-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  color: var(--primary);
+  font-weight: 650;
+  pointer-events: none;
+}
+
 .attach-btn:disabled {
   opacity: 0.55;
 }

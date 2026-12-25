@@ -14,9 +14,11 @@ import {
   UserRound,
   Activity,
 } from '@lucide/vue'
+import { OTPInput, REGEXP_ONLY_DIGITS } from 'vue-input-otp'
 import { api, authorize } from './service.js'
 import Mark from './Mark.vue'
 import LiquidGlass from './LiquidGlass.vue'
+import Tip from './Tip.vue'
 
 const props = defineProps({ quiet: Boolean, dark: Boolean })
 defineEmits(['theme'])
@@ -33,7 +35,6 @@ const modeIndex = computed(() => (mode.value === 'login' ? 0 : mode.value === 'r
 const email = ref(''),
   emailCode = ref(''),
   otpInput = ref(null),
-  otpFocused = ref(false),
   codeSending = ref(false),
   codeState = ref('idle'), // 'idle' | 'sent' | 'failed'
   codeTitle = ref('通过邮箱获取 6 位验证码'),
@@ -76,20 +77,6 @@ function onEmailChange() {
   }
 }
 
-function onOtpInput(e) {
-  const clean = (e.target.value || '').replace(/\D/g, '').slice(0, 6)
-  emailCode.value = clean
-  if (e.target.value !== clean) e.target.value = clean
-  error.value = ''
-}
-
-function onOtpPaste(e) {
-  e.preventDefault()
-  const text = (e.clipboardData || window.clipboardData)?.getData('text') || ''
-  emailCode.value = text.replace(/\D/g, '').slice(0, 6)
-  error.value = ''
-}
-
 async function sendCode() {
   if (codeSending.value || cooldownLeft.value > 0) return
   const addr = email.value.trim()
@@ -120,7 +107,7 @@ async function sendCode() {
       if (!syncCooldown()) clearInterval(cooldownTimer)
     }, 500)
     await nextTick()
-    otpInput.value?.focus()
+    otpInput.value?.$el?.focus()
   } catch (e) {
     codeState.value = 'failed'
     codeTitle.value = '验证码发送失败'
@@ -362,9 +349,11 @@ async function login() {
       </button>
     </section>
     <main class="access" v-if="!showing">
-      <button class="plain theme" @click="$emit('theme')" :aria-label="dark ? '浅色模式' : '深色模式'">
-        <component :is="dark ? Sun : Moon" :size="20" />
-      </button>
+      <Tip :text="dark ? '浅色模式' : '深色模式'">
+        <button class="plain theme" @click="$emit('theme')" :aria-label="dark ? '浅色模式' : '深色模式'">
+          <component :is="dark ? Sun : Moon" :size="20" />
+        </button>
+      </Tip>
       <div class="login-body">
         <div class="entry-badge"><ShieldCheck :size="17" />心知学习空间</div>
         <div class="auth-seg" role="tablist" aria-label="认证方式">
@@ -429,35 +418,27 @@ async function login() {
               </button>
               <div class="code-bar"><i :style="{ width: (cooldownLeft / 60) * 100 + '%' }"></i></div>
             </div>
-            <div class="otp-grid">
-              <input
-                ref="otpInput"
-                id="email-otp"
-                class="otp-hidden"
-                :value="emailCode"
-                inputmode="numeric"
-                autocomplete="one-time-code"
-                maxlength="12"
-                aria-label="6 位邮箱验证码"
-                @input="onOtpInput"
-                @paste="onOtpPaste"
-                @focus="otpFocused = true"
-                @blur="otpFocused = false"
-              />
-              <div
-                v-for="idx in 6"
-                :key="idx"
-                class="otp-box"
-                :class="{
-                  filled: Boolean(emailCode[idx - 1]),
-                  active:
-                    otpFocused &&
-                    (idx - 1 === emailCode.length || (emailCode.length === 6 && idx === 6)),
-                }"
-              >
-                {{ emailCode[idx - 1] || '' }}
-              </div>
-            </div>
+            <OTPInput
+              ref="otpInput"
+              id="email-otp"
+              v-model="emailCode"
+              :maxlength="6"
+              :pattern="REGEXP_ONLY_DIGITS"
+              aria-label="6 位邮箱验证码"
+              container-class="otp-grid"
+              @input="error = ''"
+            >
+              <template #default="{ slots }">
+                <div
+                  v-for="(slot, idx) in slots"
+                  :key="idx"
+                  class="otp-box"
+                  :class="{ filled: Boolean(slot.char), active: slot.isActive }"
+                >
+                  {{ slot.char || '' }}
+                </div>
+              </template>
+            </OTPInput>
           </template>
           <label for="pwd">{{ mode === 'reset' ? '新密码' : '密码' }}</label>
           <div class="login-field">
@@ -624,21 +605,12 @@ async function login() {
   background: linear-gradient(90deg, var(--primary), var(--teal));
   transition: width 0.25s linear;
 }
-.otp-grid {
+:deep(.otp-grid) {
   position: relative;
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 7px;
   margin-bottom: 12px;
-}
-.otp-hidden {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 2;
-  cursor: text;
 }
 .otp-box {
   height: 46px;

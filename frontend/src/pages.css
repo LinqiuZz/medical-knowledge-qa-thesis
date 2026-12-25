@@ -4,11 +4,6 @@
 #options[open] summary {
   margin: 0;
 }
-#notice:not(:empty) {
-  z-index: 90;
-  background: #292c54;
-  box-shadow: 0 10px 30px #191e3c29;
-}
 dialog {
   padding: 0;
   color: var(--ink);
