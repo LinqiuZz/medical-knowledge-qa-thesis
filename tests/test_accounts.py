@@ -1,9 +1,12 @@
 import smtplib
 import sqlite3
 import ssl
+import time
 import uuid
+from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app import auth, store
@@ -704,3 +707,86 @@ def test_email_code_requests_are_rate_limited_per_client(client, monkeypatch):
         json={"email": "throttle3@heartqa.edu.cn", "purpose": "register"},
     )
     assert blocked.status_code == 429
+
+
+def test_email_code_smtp_failure_restores_previous_valid_code(client, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.setenv("HEARTQA_EMAIL_LOCAL_PREVIEW", "1")
+    email = "resend-keep@heartqa.edu.cn"
+    first = client.post(
+        "/api/auth/email-code", json={"email": email, "purpose": "register"}
+    )
+    assert first.status_code == 200
+    code = first.json()["preview_code"]
+    with store.database(True) as db:
+        db.execute(
+            "UPDATE email_code SET sent_at=sent_at-61"
+            " WHERE email=? AND purpose='register'",
+            (email,),
+        )
+        previous = dict(
+            db.execute(
+                "SELECT code_hash,expires_at,sent_at,used,attempts FROM email_code"
+                " WHERE email=? AND purpose='register'",
+                (email,),
+            ).fetchone()
+        )
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.internal.local")
+    monkeypatch.setenv("SMTP_PORT", "465")
+    monkeypatch.delenv("HEARTQA_EMAIL_LOCAL_PREVIEW", raising=False)
+
+    def boom(*args, **kwargs):
+        raise smtplib.SMTPAuthenticationError(535, b"bad")
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", boom)
+    resent = client.post(
+        "/api/auth/email-code", json={"email": email, "purpose": "register"}
+    )
+    assert resent.status_code == 502
+    with store.database() as db:
+        restored = db.execute(
+            "SELECT code_hash,expires_at,sent_at,used,attempts FROM email_code"
+            " WHERE email=? AND purpose='register'",
+            (email,),
+        ).fetchone()
+    assert restored is not None
+    assert dict(restored) == previous
+
+    registered = client.post(
+        "/api/auth/register",
+        json={
+            "username": "保留旧码",
+            "password": uuid.uuid4().hex,
+            "email": email,
+            "email_code": code,
+        },
+    )
+    assert registered.status_code == 201
+
+
+def test_email_code_ip_buckets_are_bounded(client, monkeypatch):
+    monkeypatch.setattr(auth, "_ip_hits", {})
+    monkeypatch.setattr(auth, "EMAIL_CODE_IP_MAX_BUCKETS", 2, raising=False)
+
+    def request(host):
+        return SimpleNamespace(client=SimpleNamespace(host=host))
+
+    auth._throttle_email_code(request("192.0.2.1"))
+    auth._throttle_email_code(request("192.0.2.2"))
+    with pytest.raises(HTTPException) as refused:
+        auth._throttle_email_code(request("192.0.2.3"))
+    assert refused.value.status_code == 429
+    assert set(auth._ip_hits) == {"192.0.2.1", "192.0.2.2"}
+
+    # An existing client is still admitted while the bucket table is full.
+    auth._throttle_email_code(request("192.0.2.1"))
+    assert set(auth._ip_hits) == {"192.0.2.1", "192.0.2.2"}
+
+    # Once every bucket has fallen out of the window, they are reclaimed and
+    # a new client is admitted again.
+    stale = time.monotonic() - auth.EMAIL_CODE_IP_WINDOW - 1
+    for host in ("192.0.2.1", "192.0.2.2"):
+        auth._ip_hits[host] = [stale]
+    auth._throttle_email_code(request("192.0.2.3"))
+    assert set(auth._ip_hits) == {"192.0.2.3"}

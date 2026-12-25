@@ -33,6 +33,7 @@ EMAIL_CODE_MAX_ATTEMPTS = 5
 EMAIL_LOCAL_PREVIEW_ENV = "HEARTQA_EMAIL_LOCAL_PREVIEW"
 EMAIL_CODE_IP_WINDOW = 600
 EMAIL_CODE_IP_LIMIT = 30
+EMAIL_CODE_IP_MAX_BUCKETS = 4096
 _ip_hits: dict[str, list[float]] = {}
 _ip_lock = Lock()
 
@@ -47,25 +48,33 @@ def _throttle_email_code(request: Request) -> None:
     host = (request.client.host if request.client else "") or "unknown"
     now = time.monotonic()
     with _ip_lock:
+        # Dict insertion order is last-hit order: an admitted request moves
+        # its key to the end, so stale buckets can be dropped from the front
+        # without scanning every bucket on each new address.
+        while _ip_hits:
+            oldest = next(iter(_ip_hits))
+            stamps = _ip_hits[oldest]
+            if stamps and now - stamps[-1] < EMAIL_CODE_IP_WINDOW:
+                break
+            _ip_hits.pop(oldest, None)
+        entry = _ip_hits.get(host)
         hits = [
             stamp
-            for stamp in _ip_hits.get(host, ())
+            for stamp in (entry or ())
             if now - stamp < EMAIL_CODE_IP_WINDOW
         ]
         if len(hits) >= EMAIL_CODE_IP_LIMIT:
             wait = int(EMAIL_CODE_IP_WINDOW - (now - hits[0])) + 1
             _ip_hits[host] = hits
             raise HTTPException(429, f"发送过于频繁，请 {wait} 秒后再试")
+        if entry is None and len(_ip_hits) >= EMAIL_CODE_IP_MAX_BUCKETS:
+            # Mirror gateway.Window: keep memory bounded by refusing a new
+            # bucket while every slot is still active.
+            raise HTTPException(429, "发送过于频繁，请稍后再试")
+        if entry is not None:
+            del _ip_hits[host]
         hits.append(now)
         _ip_hits[host] = hits
-        if len(_ip_hits) > 4096:
-            stale = [
-                key
-                for key, value in _ip_hits.items()
-                if not value or now - value[-1] >= EMAIL_CODE_IP_WINDOW
-            ]
-            for key in stale:
-                _ip_hits.pop(key, None)
 
 
 def _local_email_preview_enabled() -> bool:
@@ -330,12 +339,14 @@ def request_email_code(body: EmailCodeRequest, request: Request):
             ).fetchone():
                 raise HTTPException(409, "该邮箱已注册，请直接登录或找回密码")
         existing = db.execute(
-            "SELECT sent_at FROM email_code WHERE email=? AND purpose=?",
+            "SELECT code_hash,expires_at,sent_at,used,attempts FROM email_code"
+            " WHERE email=? AND purpose=?",
             (norm, body.purpose),
         ).fetchone()
         if existing and now - existing["sent_at"] < EMAIL_CODE_COOLDOWN:
             wait = EMAIL_CODE_COOLDOWN - (now - existing["sent_at"])
             raise HTTPException(429, f"发送过于频繁，请 {wait} 秒后再试")
+        previous = dict(existing) if existing is not None else None
         account_exists = True
         if body.purpose == "reset":
             account_exists = bool(
@@ -368,13 +379,34 @@ def request_email_code(body: EmailCodeRequest, request: Request):
             delivery = send_email_code(norm, body.purpose, code)
         except HTTPException:
             # The code never left the server: release the claim so the user
-            # can retry as soon as the mail service is fixed.
+            # can retry as soon as the mail service is fixed. A resend that
+            # replaced an earlier row must restore it rather than drop the
+            # previously delivered code; only touch the row our own request
+            # wrote so a concurrent change is not clobbered.
             with store.database(True) as db:
-                db.execute(
-                    "DELETE FROM email_code WHERE email=? AND purpose=?"
-                    " AND code_hash=? AND sent_at=?",
-                    (norm, body.purpose, digest, now),
-                )
+                if previous is None:
+                    db.execute(
+                        "DELETE FROM email_code WHERE email=? AND purpose=?"
+                        " AND code_hash=? AND sent_at=? AND used=0 AND attempts=0",
+                        (norm, body.purpose, digest, now),
+                    )
+                else:
+                    db.execute(
+                        "UPDATE email_code SET code_hash=?,expires_at=?,sent_at=?,"
+                        " used=?,attempts=? WHERE email=? AND purpose=?"
+                        " AND code_hash=? AND sent_at=? AND used=0 AND attempts=0",
+                        (
+                            previous["code_hash"],
+                            previous["expires_at"],
+                            previous["sent_at"],
+                            previous["used"],
+                            previous["attempts"],
+                            norm,
+                            body.purpose,
+                            digest,
+                            now,
+                        ),
+                    )
             raise
     result = {
         "sent": True,
