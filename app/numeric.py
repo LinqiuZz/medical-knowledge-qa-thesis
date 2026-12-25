@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from decimal import Decimal, InvalidOperation, localcontext
+from decimal import Decimal, DecimalException, InvalidOperation, localcontext
 from typing import Any
 
 # 1-to-1 translation preserves character offsets for span slicing while making
@@ -36,6 +36,7 @@ NUMBER_TOKEN = re.compile(
     r"(?<![\d.])"
     r"(?P<sign>[+\-])?"
     r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
+    r"(?:[eE][+\-]?\d+|\^[+\-]?\d+)?"
     r"(?!\d)(?!\.\d)"
 )
 
@@ -89,12 +90,32 @@ def normalize_numeric_text(text: Any) -> str:
 
 
 def canonical_number(token: str) -> str | None:
-    """Return canonical plain-decimal text (e.g. 5.0 -> '5', 1,000 -> '1000')."""
+    """Return canonical plain-decimal text (e.g. 5.0 -> '5', 1,000 -> '1000').
+
+    Scientific forms such as ``1e-3`` and ``10^-9`` are one numeric token and
+    are expanded to the same plain-decimal representation as their equivalents.
+    """
+    text = normalize_numeric_text(token).replace(",", "")
+    scientific = "e" in text.lower() or "^" in text
     try:
-        value = Decimal(normalize_numeric_text(token).replace(",", ""))
-    except InvalidOperation:
+        if "^" in text:
+            sign = -1 if text.startswith("-") else 1
+            base_text, _, exponent_text = text.lstrip("+-").partition("^")
+            exponent = int(exponent_text)
+            if abs(exponent) > 1000:
+                return None
+            with localcontext() as context:
+                context.prec = max(len(base_text.replace(".", "")), 28)
+                value = Decimal(base_text) ** exponent
+            if sign < 0:
+                value = -value
+        else:
+            value = Decimal(text)
+    except (InvalidOperation, DecimalException):
         return None
     if not value.is_finite():
+        return None
+    if scientific and value and abs(value.adjusted()) > 1000:
         return None
     with localcontext() as context:
         context.prec = max(len(value.as_tuple().digits), 28)
