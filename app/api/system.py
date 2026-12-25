@@ -33,6 +33,7 @@ def health(request: Request):
         articles, catalogue, cards, _ = store.snapshot(db)
         snapshot = list(articles)
         shelf = textbooks.shelf(db)
+        pub_version = vector_index.publication_version(db)
     try:
         graph.retrieve([], snapshot, 1)
         status = "ready"
@@ -63,6 +64,6 @@ def health(request: Request):
                 "enabled": rerank.enabled(),
                 "adaptive": rerank.enabled() and decision.adaptive_enabled(),
             },
-            "vectors": vector_index.availability(cards),
+            "vectors": vector_index.availability(cards, version=pub_version),
         },
     }
