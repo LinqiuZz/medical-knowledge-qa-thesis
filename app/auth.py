@@ -3,9 +3,11 @@ import hmac
 import os
 import secrets
 import smtplib
+import ssl
 import time
 from dataclasses import dataclass
 from email.message import EmailMessage
+from threading import Lock
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -29,6 +31,41 @@ EMAIL_CODE_TTL = 600
 EMAIL_CODE_COOLDOWN = 60
 EMAIL_CODE_MAX_ATTEMPTS = 5
 EMAIL_LOCAL_PREVIEW_ENV = "HEARTQA_EMAIL_LOCAL_PREVIEW"
+EMAIL_CODE_IP_WINDOW = 600
+EMAIL_CODE_IP_LIMIT = 30
+_ip_hits: dict[str, list[float]] = {}
+_ip_lock = Lock()
+
+
+def _throttle_email_code(request: Request) -> None:
+    """Cap verification-mail requests per client address.
+
+    The per-email cooldown alone lets one caller rotate addresses and use
+    the endpoint as a mail relay; bound the whole endpoint by client too.
+    The window is in-process, so each worker counts its own traffic.
+    """
+    host = (request.client.host if request.client else "") or "unknown"
+    now = time.monotonic()
+    with _ip_lock:
+        hits = [
+            stamp
+            for stamp in _ip_hits.get(host, ())
+            if now - stamp < EMAIL_CODE_IP_WINDOW
+        ]
+        if len(hits) >= EMAIL_CODE_IP_LIMIT:
+            wait = int(EMAIL_CODE_IP_WINDOW - (now - hits[0])) + 1
+            _ip_hits[host] = hits
+            raise HTTPException(429, f"发送过于频繁，请 {wait} 秒后再试")
+        hits.append(now)
+        _ip_hits[host] = hits
+        if len(_ip_hits) > 4096:
+            stale = [
+                key
+                for key, value in _ip_hits.items()
+                if not value or now - value[-1] >= EMAIL_CODE_IP_WINDOW
+            ]
+            for key in stale:
+                _ip_hits.pop(key, None)
 
 
 def _local_email_preview_enabled() -> bool:
@@ -65,16 +102,19 @@ def send_email_code(email: str, purpose: str, code: str) -> str:
     msg.set_content(
         f"您好，您正在{action}。\n\n6 位邮箱验证码为：{code}\n验证码 10 分钟内有效，请勿向他人泄露。如非本人操作请忽略本邮件。"
     )
+    # smtplib falls back to an unverified context when none is supplied, which
+    # would expose SMTP_PASSWORD and the code to a man-in-the-middle.
+    context = ssl.create_default_context()
     try:
         if port == 465:
-            with smtplib.SMTP_SSL(host, port, timeout=10) as smtp:
+            with smtplib.SMTP_SSL(host, port, timeout=10, context=context) as smtp:
                 if user:
                     smtp.login(user, password)
                 smtp.send_message(msg)
         else:
             with smtplib.SMTP(host, port, timeout=10) as smtp:
                 smtp.ehlo()
-                smtp.starttls()
+                smtp.starttls(context=context)
                 smtp.ehlo()
                 if user:
                     smtp.login(user, password)
@@ -268,15 +308,21 @@ def issue(db, name, request, response, web):
 
 
 @router.post("/email-code")
-def request_email_code(body: EmailCodeRequest):
+def request_email_code(body: EmailCodeRequest, request: Request):
     host = (os.getenv("SMTP_HOST") or "").strip()
     local_preview = _local_email_preview_enabled()
     if not host and not local_preview:
         raise HTTPException(
             503, "当前环境未配置邮件服务（SMTP_HOST），暂不支持邮箱验证码"
         )
+    _throttle_email_code(request)
     norm = body.email.strip().lower()
     now = int(time.time())
+    code = f"{secrets.randbelow(1000000):06d}"
+    digest = email_code_hash(norm, body.purpose, code)
+    # Short write transaction: validate, claim the cooldown and persist the
+    # code hash before any SMTP I/O. The single SQLite writer lock is never
+    # held across the network call, and a concurrent request cannot send twice.
     with store.database(True) as db:
         if body.purpose == "register":
             if db.execute(
@@ -290,8 +336,6 @@ def request_email_code(body: EmailCodeRequest):
         if existing and now - existing["sent_at"] < EMAIL_CODE_COOLDOWN:
             wait = EMAIL_CODE_COOLDOWN - (now - existing["sent_at"])
             raise HTTPException(429, f"发送过于频繁，请 {wait} 秒后再试")
-        code = f"{secrets.randbelow(1000000):06d}"
-        delivery = "smtp" if host else "local"
         account_exists = True
         if body.purpose == "reset":
             account_exists = bool(
@@ -299,33 +343,39 @@ def request_email_code(body: EmailCodeRequest):
                     "SELECT 1 FROM account WHERE lower(email)=?", (norm,)
                 ).fetchone()
             )
-        if account_exists:
+        # Unknown reset targets record a cooldown without revealing existence.
+        db.execute(
+            """INSERT INTO email_code(email,purpose,code_hash,expires_at,sent_at,used,attempts)
+            VALUES(?,?,?,?,?,?,0)
+            ON CONFLICT(email,purpose) DO UPDATE SET
+              code_hash=excluded.code_hash,
+              expires_at=excluded.expires_at,
+              sent_at=excluded.sent_at,
+              used=excluded.used,
+              attempts=0""",
+            (
+                norm,
+                body.purpose,
+                digest,
+                now + EMAIL_CODE_TTL,
+                now,
+                0 if account_exists else 1,
+            ),
+        )
+    delivery = "smtp" if host else "local"
+    if account_exists:
+        try:
             delivery = send_email_code(norm, body.purpose, code)
-            db.execute(
-                """INSERT INTO email_code(email,purpose,code_hash,expires_at,sent_at,used,attempts)
-                VALUES(?,?,?,?,?,0,0)
-                ON CONFLICT(email,purpose) DO UPDATE SET
-                  code_hash=excluded.code_hash,
-                  expires_at=excluded.expires_at,
-                  sent_at=excluded.sent_at,
-                  used=0,
-                  attempts=0""",
-                (
-                    norm,
-                    body.purpose,
-                    email_code_hash(norm, body.purpose, code),
-                    now + EMAIL_CODE_TTL,
-                    now,
-                ),
-            )
-        else:
-            # Record cooldown without revealing account existence on password reset
-            db.execute(
-                """INSERT INTO email_code(email,purpose,code_hash,expires_at,sent_at,used,attempts)
-                VALUES(?,?,?,?,?,1,0)
-                ON CONFLICT(email,purpose) DO UPDATE SET sent_at=excluded.sent_at,used=1,attempts=0""",
-                (norm, body.purpose, "", now, now),
-            )
+        except HTTPException:
+            # The code never left the server: release the claim so the user
+            # can retry as soon as the mail service is fixed.
+            with store.database(True) as db:
+                db.execute(
+                    "DELETE FROM email_code WHERE email=? AND purpose=?"
+                    " AND code_hash=? AND sent_at=?",
+                    (norm, body.purpose, digest, now),
+                )
+            raise
     result = {
         "sent": True,
         "delivery": delivery,
