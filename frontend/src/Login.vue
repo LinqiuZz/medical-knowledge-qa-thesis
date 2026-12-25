@@ -21,8 +21,10 @@ defineEmits(['theme'])
 const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
 const seenKey = 'heartqa.rescue.seen'
 const showing = ref(!props.quiet && !preference.matches && !sessionStorage.getItem(seenKey))
+const transitioned = ref(false)
 const film = ref(),
-  progress = ref(0),
+  timelineBar = ref(),
+  stage = ref(0),
   failed = ref(false)
 const registering = ref(false),
   confirmPassword = ref('')
@@ -38,26 +40,78 @@ const user = ref(''),
   visible = ref(false),
   error = ref(''),
   busy = ref(false)
-const caption = computed(() =>
-  progress.value < 0.41
-    ? '夜色里，急救车出发了。'
-    : progress.value < 0.8
-      ? '灯光在前方亮起。'
-      : '抵达医院，接力继续。',
-)
+const captions = ['夜色里，急救车出发了。', '灯光在前方亮起。', '抵达医院，接力继续。']
+const caption = computed(() => captions[stage.value] || captions[0])
 let disposed = false,
-  watchdog
+  watchdog,
+  timelineAnim,
+  posterPreloaded = false
+
+function preloadPoster() {
+  if (posterPreloaded) return
+  posterPreloaded = true
+  const img = new Image()
+  img.decoding = 'async'
+  img.src = '/ui/rescue.webp'
+}
+function stopTimeline() {
+  if (timelineAnim) {
+    timelineAnim.cancel()
+    timelineAnim = null
+  }
+}
+function syncTimeline(playingNow) {
+  const bar = timelineBar.value
+  const video = film.value
+  if (!bar || !video || !showing.value) return
+  const durationMs = ((Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 7) || 7) * 1000
+  const currentMs = Math.max(0, Math.min(durationMs, (video.currentTime || 0) * 1000))
+  if (typeof bar.animate === 'function') {
+    if (!timelineAnim) {
+      timelineAnim = bar.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], {
+        duration: durationMs,
+        easing: 'linear',
+        fill: 'forwards',
+      })
+    } else if (timelineAnim.effect?.getTiming().duration !== durationMs) {
+      timelineAnim.effect.updateTiming({ duration: durationMs })
+    }
+    timelineAnim.playbackRate = video.playbackRate || 1
+    timelineAnim.currentTime = currentMs
+    if (playingNow && !video.paused && !video.ended) timelineAnim.play()
+    else timelineAnim.pause()
+  } else {
+    bar.style.transform = `scaleX(${currentMs / durationMs})`
+  }
+}
+function onPlaying() {
+  syncTimeline(true)
+  preloadPoster()
+}
+function onWaiting() {
+  timelineAnim?.pause()
+}
+function onTimeUpdate(e) {
+  const video = e.target
+  const ratio = video.currentTime / (video.duration || 7)
+  const next = ratio < 0.41 ? 0 : ratio < 0.8 ? 1 : 2
+  if (next !== stage.value) stage.value = next
+  if (!timelineAnim && timelineBar.value) syncTimeline(!video.paused && !video.ended)
+}
 function finish(problem = false) {
   if (!showing.value) return
   clearTimeout(watchdog)
+  stopTimeline()
   sessionStorage.setItem(seenKey, '1')
   failed.value = problem
+  transitioned.value = !problem && !props.quiet && !preference.matches
   showing.value = false
   film.value?.pause()
 }
 function play() {
   if (!showing.value || !film.value) return
   const active = film.value
+  stopTimeline()
   watchdog = setTimeout(() => finish(true), 11000)
   active.play().catch(() => {
     if (film.value === active) finish(true)
@@ -65,7 +119,8 @@ function play() {
 }
 async function restart() {
   visible.value = false
-  progress.value = 0
+  stage.value = 0
+  transitioned.value = false
   window.scrollTo({ top: 0, behavior: 'instant' })
   showing.value = true
   await nextTick()
@@ -85,6 +140,7 @@ onMounted(() => {
 onUnmounted(() => {
   disposed = true
   clearTimeout(watchdog)
+  stopTimeline()
   window.removeEventListener('keydown', escape)
   preference.removeEventListener('change', motion)
 })
@@ -126,8 +182,8 @@ async function login() {
 </script>
 
 <template>
-  <div class="entrance" :class="{ playing: showing }">
-    <section class="scene" :style="{ backgroundImage: 'url(/ui/rescue.webp)' }" aria-label="心知救助短片">
+  <div class="entrance" :class="{ playing: showing, transitioned }">
+    <section class="scene" aria-label="心知救助短片">
       <video
         v-if="showing"
         ref="film"
@@ -137,21 +193,29 @@ async function login() {
         disablepictureinpicture
         aria-label="救护车穿过夜晚的街道，抵达亮着灯的医院"
         :src="'/ui/rescue.webm'"
-        @timeupdate="progress = $event.target.currentTime / ($event.target.duration || 7)"
+        @loadedmetadata="syncTimeline(false)"
+        @playing="onPlaying"
+        @waiting="onWaiting"
+        @pause="onWaiting"
+        @ratechange="syncTimeline(true)"
+        @timeupdate="onTimeUpdate"
         @ended="finish()"
         @error="finish(true)"
       ></video>
+      <img v-else class="scene-poster" :src="'/ui/rescue.webp'" alt="" decoding="async" />
       <div class="rescue-logo"><Mark />心知 <span>HeartQA</span></div>
       <div class="skip" v-if="showing">
         <a href="#ask" @click="finish()">访客进入</a>
         <button @click="finish()">跳过短片 <SkipForward :size="16" /></button>
       </div>
-      <div class="scene-copy" :key="showing ? caption : 'end'">
+      <div class="scene-copy">
         <div class="overline"><Activity :size="21" />{{ showing ? '急救途中' : '心电科普工作台' }}</div>
-        <div class="headline">{{ showing ? caption : '守护，从读懂心跳开始。' }}</div>
+        <div class="headline" :key="showing ? stage : 'end'">
+          {{ showing ? caption : '守护，从读懂心跳开始。' }}
+        </div>
       </div>
       <div v-if="showing" class="timeline">
-        <span :style="{ transform: 'scaleX(' + progress + ')' }"></span>
+        <span ref="timelineBar"></span>
       </div>
       <button v-else-if="!failed" class="replay" type="button" @click="restart" :disabled="busy">
         <CirclePlay :size="21" /> 重播短片 <small>00:07</small>
@@ -256,19 +320,18 @@ async function login() {
   background: var(--paper);
   min-height: 100vh;
   min-height: 100svh;
+  overflow-x: clip;
 }
 .scene {
   position: absolute;
-  inset: 0 var(--sheet) 0 0;
+  inset: 0;
   overflow: hidden;
-  background: #111533 center 68% / cover no-repeat;
+  background: #111533;
   color: #fff;
-  transition: right 0.82s cubic-bezier(0.22, 0.7, 0.18, 1);
+  contain: layout style paint;
 }
-.playing .scene {
-  right: 0;
-}
-.scene video {
+.scene video,
+.scene-poster {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -277,7 +340,18 @@ async function login() {
   inset: 0;
   background: #111533;
 }
-.scene::after {
+.scene video {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+.scene-poster {
+  pointer-events: none;
+  transform: translate3d(calc(var(--sheet) * -0.5), 0, 0);
+}
+.transitioned .scene-poster {
+  animation: scene-shift 0.82s cubic-bezier(0.22, 0.7, 0.18, 1) both;
+}
+.entrance:not(.playing) .scene::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -324,8 +398,12 @@ async function login() {
 .scene-copy {
   top: 20%;
   left: 7%;
-  animation: rise 0.68s ease both;
-  text-shadow: 0 2px 22px #0d143984;
+  max-width: calc(100% - var(--sheet) - 10%);
+  text-shadow: 0 2px 18px #0d143984;
+  contain: layout style;
+}
+.playing .scene-copy {
+  max-width: 86%;
 }
 .overline {
   gap: 10px;
@@ -339,6 +417,7 @@ async function login() {
   line-height: 1.4;
   font-weight: 700;
   margin-top: 12px;
+  animation: rise 0.56s ease both;
 }
 .playing .headline {
   font-size: clamp(26px, 3.5vw, 68px);
@@ -358,9 +437,8 @@ async function login() {
   gap: 9px;
   border-radius: 30px;
   padding: 9px 17px;
-  background: #12143d66;
-  backdrop-filter: blur(12px);
-  border: 1px solid #ffffff52;
+  background: rgba(18, 20, 61, 0.78);
+  border: 1px solid #ffffff47;
 }
 .replay {
   left: 7%;
@@ -372,7 +450,7 @@ async function login() {
   font-variant-numeric: tabular-nums;
 }
 .scene button:hover {
-  background: #ffffff26;
+  background: rgba(34, 38, 92, 0.88);
 }
 .timeline {
   left: 7%;
@@ -380,25 +458,32 @@ async function login() {
   height: 3px;
   bottom: 6%;
   background: #ffffff38;
+  contain: strict;
 }
 .timeline span {
   display: block;
   height: 100%;
   background: #87f3f7;
   transform-origin: left;
-  transition: transform 0.26s linear;
+  transform: scaleX(0);
+  will-change: transform;
 }
 .access {
   position: relative;
+  z-index: 2;
   width: var(--sheet);
   padding: 90px 46px;
+  background: var(--paper);
   display: flex;
   align-items: center;
   justify-content: center;
 }
+.transitioned .access {
+  animation: sheet-in 0.82s cubic-bezier(0.22, 0.7, 0.18, 1) both;
+}
 .login-body {
   width: min(100%, 385px);
-  animation: rise 0.64s 0.26s ease both;
+  animation: rise 0.64s 0.2s ease both;
 }
 .theme {
   z-index: 2;
@@ -533,11 +618,27 @@ form label {
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(13px);
+    transform: translate3d(0, 13px, 0);
   }
   to {
     opacity: 1;
     transform: none;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes scene-shift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(calc(var(--sheet) * -0.5), 0, 0);
   }
 }
 @media (max-width: 850px), (max-aspect-ratio: 4/5) {
@@ -548,12 +649,20 @@ form label {
     position: relative;
     inset: auto;
     height: clamp(205px, 34svh, 365px);
-    background-position: center 69%;
-    transition: height 0.65s cubic-bezier(0.22, 0.7, 0.18, 1);
+  }
+  .scene-poster {
+    object-position: center 69%;
+    transform: none;
+  }
+  .transitioned .scene-poster {
+    animation: none;
   }
   .playing .scene {
+    position: fixed;
+    inset: 0;
     height: 100vh;
     height: 100svh;
+    z-index: 10;
     background: #111533;
   }
   .playing video {
@@ -575,6 +684,7 @@ form label {
   }
   .scene-copy {
     display: none;
+    max-width: 88%;
   }
   .playing .scene-copy {
     display: block;
@@ -609,6 +719,9 @@ form label {
   .access {
     width: 100%;
     padding: 28px 7% 58px;
+  }
+  .transitioned .access {
+    animation: rise 0.45s cubic-bezier(0.22, 0.7, 0.18, 1) both;
   }
   .theme {
     top: 22px;
