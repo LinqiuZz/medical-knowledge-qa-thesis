@@ -51,6 +51,7 @@ _HARD_LIMIT_BY_REASON = {
     "explicit_exclusion": "excluded",
     "quantity_conflict": "numeric_conflict",
     "value_conflict": "numeric_conflict",
+    "value_insufficient": "numeric_insufficient",
     "direction_conflict": "direction_conflict",
     "negation_conflict": "negation_conflict",
     "qualifier_conflict": "qualifier_conflict",
