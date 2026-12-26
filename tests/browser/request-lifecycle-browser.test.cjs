@@ -153,9 +153,11 @@ test('a 429 stream response shows the Retry-After wait and a retry renders a rea
       // Recovery: leave cloud mode for the local extractor and submit the same question.
       await page.locator('#mode').selectOption('local');
       const retry = failed.getByRole('button', { name: '重新查询' });
-      await retry.click();
-      const response = await page.waitForResponse((r) =>
-        r.url().endsWith('/api/qa') && r.request().method() === 'POST');
+      const [response] = await Promise.all([
+        page.waitForResponse((r) =>
+          r.url().endsWith('/api/qa') && r.request().method() === 'POST'),
+        retry.click(),
+      ]);
       assert.equal(response.status(), 200);
       await page.locator('#answer .answer-card').first().waitFor();
       assert.equal(await page.locator('#answer .panel', { hasText: '查询未完成' }).count(), 0);

@@ -51,7 +51,7 @@ input,
 textarea,
 select,
 .panel,
-dialog {
+.reference-modal {
   background: var(--paper);
   color: var(--ink);
   border-color: var(--line);

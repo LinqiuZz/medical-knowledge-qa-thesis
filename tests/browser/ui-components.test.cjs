@@ -421,3 +421,80 @@ test('graph keyboard selection and retry never send an empty depth', async () =>
     await page.close()
   }
 })
+
+function demoShelf() {
+  const sample = (key, name, chapter) => ({
+    name, title: 'Demo ' + key, year: 2026, edition: '1st', editors: ['Demo'], count: 8,
+    url: 'https://example.org/' + key, archive: 'https://example.org/archive/' + key,
+    chapters: { [key]: { number: 1, name: chapter } },
+  })
+  return { count: 16, chapters: 2, books: {
+    a: sample('a', '护理基础（示例）', '循环系统'),
+    b: sample('b', '临床技能（示例）', '生命体征与心电监测'),
+  } }
+}
+
+test('help modal stays in view, blocks shortcuts and restores focus', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  page.setDefaultTimeout(8000)
+  try {
+    await openAsk(page)
+    const help = page.getByRole('button', { name: '使用说明' })
+    const modal = page.getByRole('dialog', { name: '使用心知' })
+    await help.click()
+    await modal.waitFor()
+    const box = await modal.boundingBox()
+    assert.ok(box.y >= 0 && box.y + box.height <= 844 && box.width <= 390)
+    await page.keyboard.press('Control+k')
+    assert.equal(await page.getByRole('dialog').count(), 1)
+    await page.keyboard.press('Escape')
+    await modal.waitFor({ state: 'hidden' })
+    await page.waitForSelector('[aria-label="使用说明"]:focus')
+    await help.click()
+    await modal.waitFor()
+    await page.mouse.click(4, 4)
+    await modal.waitFor({ state: 'hidden' })
+  } finally {
+    await page.close()
+  }
+})
+
+test('book and chapter select reset together and source disclosure works by keyboard', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  page.setDefaultTimeout(8000)
+  try {
+    await page.route('**/api/textbooks', route => route.fulfill({ json: demoShelf() }))
+    await page.goto(host + '/ui/books.html')
+    const book = page.locator('#book')
+    const chapter = page.locator('#chapter')
+    assert.ok(await chapter.isDisabled())
+    await book.click()
+    const menu = page.getByRole('listbox')
+    assert.notEqual(await menu.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)')
+    await page.getByRole('option', { name: /护理基础/ }).click()
+    await chapter.click()
+    await page.getByRole('option', { name: /循环系统/ }).click()
+    assert.match(await chapter.innerText(), /循环系统/)
+    await book.click()
+    await page.getByRole('option', { name: /临床技能/ }).click()
+    assert.match(await chapter.innerText(), /全部章节/)
+    await chapter.click()
+    await page.getByRole('option', { name: /生命体征/ }).click()
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+    const source = page.getByRole('button', { name: '来源、授权与加工说明' })
+    await source.press('Enter')
+    await page.getByText('CC BY 4.0').waitFor()
+    await source.press('Space')
+    await page.getByText('CC BY 4.0').waitFor({ state: 'hidden' })
+    await page.click('#lookup button.primary')
+    await page.waitForURL('**/books.html?book=b&chapter=b&q=')
+    await page.locator('#chapter:has-text("生命体征")').waitFor()
+    await book.click()
+    await page.getByRole('option', { name: '全部教材' }).click()
+    assert.ok(await chapter.isDisabled())
+    await page.click('#lookup button.primary')
+    await page.waitForURL('**/books.html?book=&chapter=&q=')
+  } finally {
+    await page.close()
+  }
+})
