@@ -10,6 +10,7 @@ from threading import Lock, RLock
 
 from fastapi import HTTPException
 
+from typing import Any, Mapping
 from . import db_trace, phenotypes, source_contract, textbooks
 from .models import Article
 from .terms import PublishedCatalogue
@@ -736,14 +737,12 @@ class _RequestSnapshot:
                 db_trace.count("view_reloads")
             return self.payload
 
-    def withdrawn_ids(self):
+    def withdrawn_ids(self, read_ids):
         with self.borrow() as con:
             if self._sync(con) is None:
                 return None
             if self.withdrawn is None:
-                from . import qualification_adapter
-
-                self.withdrawn = qualification_adapter.retired_candidate_ids(con)
+                self.withdrawn = read_ids(con)
             return self.withdrawn
 
     def close(self):
@@ -806,16 +805,39 @@ def request_snapshot_and_active():
         return payload, frozenset(payload[0])
 
 
-def request_withdrawn_ids():
+def retired_candidate_ids(connection: Any) -> frozenset[str]:
+    """Return passage ids of withdrawn/superseded revisions.
+
+    This is read from the same connection snapshot as ``store.snapshot``.
+    Superseded and withdrawn revisions are never current publications, so
+    their passage ids are absent from ``PublishedSnapshot.revisions`` and are
+    exposed separately for the hard ``withdrawn`` verdict.
+    """
+
+    db_trace.count("withdrawn_scans")
+    rows = connection.execute(
+        "SELECT id, article FROM revision WHERE state IN ('withdrawn','superseded')"
+    )
+    result: set[str] = set()
+    for revision_id, payload in rows:
+        try:
+            article = json.loads(payload) if isinstance(payload, str) else payload
+            passages = article.get("passages") if isinstance(article, Mapping) else None
+            count = len(passages or ())
+        except (TypeError, ValueError, AttributeError):
+            continue
+        result.update(f"{revision_id}.{index}" for index in range(1, count + 1))
+    return frozenset(result)
+
+
+def request_withdrawn_ids(read_ids=retired_candidate_ids):
     view = _request_view.get()
     if view is not None and not view._closed and view.path == path():
-        withdrawn = view.withdrawn_ids()
+        withdrawn = view.withdrawn_ids(read_ids)
         if withdrawn is not None:
             return withdrawn
     with database() as db:
-        from . import qualification_adapter
-
-        return qualification_adapter.retired_candidate_ids(db)
+        return read_ids(db)
 
 
 def snapshot(con):

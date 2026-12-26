@@ -146,7 +146,7 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
     articles, catalogue, evidence, vocabulary = store.request_snapshot()
     if shadow_on:
         try:
-            retired = store.request_withdrawn_ids()
+            retired = store.request_withdrawn_ids(qualification_adapter.retired_candidate_ids)
         except Exception as exc:  # noqa: BLE001 - shadow must not break answer
             retired_error = qualification_adapter.failure_record(
                 "retired",
