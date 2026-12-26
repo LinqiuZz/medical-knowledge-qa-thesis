@@ -27,8 +27,12 @@ import {
 import Login from './Login.vue'
 import Mark from './Mark.vue'
 import LiquidCanvas from './webgpu/LiquidCanvas.vue'
+import { Toaster } from 'vue-sonner'
+import NumberFlow from '@number-flow/vue'
+import { TooltipProvider } from 'reka-ui'
+import Tip from './Tip.vue'
 import { startSpecularTracking } from './motion.js'
-import { health, refresh, message, api, fail, account, restore } from './service.js'
+import { health, refresh, api, fail, account, restore } from './service.js'
 import { createScope, isAbortError } from './request.js'
 import { safeHttpsUrl, safeAppPath } from './links.js'
 import Ask from './Ask.vue'
@@ -118,6 +122,9 @@ const small = window.matchMedia('(max-width: 860px)')
 const narrow = ref(small.matches),
   compact = ref(false),
   menu = ref(false)
+const sidebarHint = computed(() =>
+  narrow.value ? (menu.value ? '关闭导航' : '打开导航') : compact.value ? '展开侧栏' : '收起侧栏',
+)
 function resize() {
   narrow.value = small.matches
   menu.value = false
@@ -225,6 +232,7 @@ onUnmounted(() => {
 })
 </script>
 <template>
+  <TooltipProvider :delay-duration="350" :skip-delay-duration="600">
   <LiquidCanvas
     :dark="dark"
     :quiet="quiet"
@@ -267,7 +275,13 @@ onUnmounted(() => {
             :key="label"
           >
             <span>{{ label }}</span
-            ><b>{{ count.toLocaleString('en-US') }}</b>
+            ><b
+              ><NumberFlow
+                :value="count"
+                locales="en-US"
+                :animated="!quiet"
+                :aria-label="count.toLocaleString('en-US')"
+            /></b>
           </p>
         </section>
         <a href="/docs" class="doclink" title="接口文档" target="_blank" rel="noopener"
@@ -277,15 +291,17 @@ onUnmounted(() => {
     </aside>
     <div class="surface">
       <header class="bar">
-        <button
-          class="plain"
-          aria-label="切换侧栏"
-          aria-controls="sidebar"
-          :aria-expanded="narrow ? menu : !compact"
-          @click="narrow ? (menu = !menu) : (compact = !compact)"
-        >
-          <PanelLeft :size="19" />
-        </button>
+        <Tip :text="sidebarHint">
+          <button
+            class="plain"
+            aria-label="切换侧栏"
+            aria-controls="sidebar"
+            :aria-expanded="narrow ? menu : !compact"
+            @click="narrow ? (menu = !menu) : (compact = !compact)"
+          >
+            <PanelLeft :size="19" />
+          </button>
+        </Tip>
         <div class="crumb">
           <span>{{ section[0] }}</span
           ><ChevronRight :size="15" /><strong>{{ label }}</strong>
@@ -308,17 +324,20 @@ onUnmounted(() => {
           <span class="online" :class="{ offline: health.neo4j !== 'ready' }"
             ><i></i>{{ health.neo4j === 'ready' ? '图谱在线' : ready ? '文档模式' : '连接中' }}</span
           >
-          <button
-            class="plain"
-            @click="dark = !dark"
-            :aria-label="dark ? '浅色模式' : '深色模式'"
-            :title="dark ? '浅色模式' : '深色模式'"
-          >
-            <component :is="dark ? Sun : Moon" :size="19" />
-          </button>
-          <button class="plain" aria-label="使用说明" title="使用说明" @click="show()">
-            <CircleHelp :size="20" />
-          </button>
+          <Tip :text="dark ? '浅色模式' : '深色模式'">
+            <button
+              class="plain"
+              @click="dark = !dark"
+              :aria-label="dark ? '浅色模式' : '深色模式'"
+            >
+              <component :is="dark ? Sun : Moon" :size="19" />
+            </button>
+          </Tip>
+          <Tip text="使用说明">
+            <button class="plain" aria-label="使用说明" @click="show()">
+              <CircleHelp :size="20" />
+            </button>
+          </Tip>
         </div>
       </header>
       <main id="main">
@@ -385,10 +404,20 @@ onUnmounted(() => {
         <p v-else>{{ docError || '正在回读当前发布版本…' }}</p>
       </div>
     </dialog>
-    <Transition name="page"
-      ><div v-if="message" id="notice" role="status">{{ message }}</div></Transition
-    >
   </div>
+  <Toaster
+    class="heartqa-toaster"
+    :theme="dark ? 'dark' : 'light'"
+    position="bottom-center"
+    :duration="4700"
+    :gap="8"
+    :visible-toasts="3"
+    rich-colors
+    close-button
+    :toast-options="{ closeButtonAriaLabel: '关闭通知' }"
+    container-aria-label="操作通知"
+  />
+  </TooltipProvider>
 </template>
 
 <style scoped>

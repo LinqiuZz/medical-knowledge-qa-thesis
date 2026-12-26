@@ -1,0 +1,335 @@
+const assert = require('node:assert/strict')
+const { spawn } = require('node:child_process')
+const { randomBytes } = require('node:crypto')
+const { mkdtempSync, rmSync, writeFileSync } = require('node:fs')
+const { tmpdir } = require('node:os')
+const { join, resolve } = require('node:path')
+const { createInterface } = require('node:readline')
+const { after, before, test } = require('node:test')
+const { chromium } = require('playwright')
+
+const checkout = resolve(process.env.HEARTQA_CHECKOUT || join(__dirname, '../..'))
+const python = process.env.HEARTQA_PYTHON || 'python'
+const testDirectory = mkdtempSync(join(tmpdir(), 'heartqa-ui-components-'))
+const dropPath = join(testDirectory, 'drop-zone.txt')
+const password = randomBytes(18).toString('hex')
+const env = {
+  ...process.env,
+  ECG_DB: join(testDirectory, 'knowledge.sqlite3'),
+  ECG_ATTACHMENT_DIR: join(testDirectory, 'attachments'),
+  ECG_SEED_PROFILE: 'full',
+  NEO4J_URI: process.env.ECG_TEST_BOLT || '',
+  ECG_GRAPH_SCOPE: 'heartqa-ui-components-' + randomBytes(16).toString('hex'),
+  HEARTQA_BROWSER_PASSWORD: password,
+  HEARTQA_EMAIL_LOCAL_PREVIEW: '1',
+}
+if (!env.NEO4J_URI) delete env.NEO4J_PASSWORD
+delete env.SMTP_HOST
+delete env.TYPESAFE_API_KEY
+delete env.LINGSHU_API_KEY
+delete env.JEV_API_KEY
+delete env.WEMM_API_KEY
+
+writeFileSync(dropPath, '拖入输入框的上传文本。')
+
+const bootstrap = `
+import os
+import socket
+import uvicorn
+from app.auth import set_admin
+
+set_admin("browser-test", os.environ["HEARTQA_BROWSER_PASSWORD"])
+listener = socket.socket()
+listener.bind(("127.0.0.1", 0))
+print(listener.getsockname()[1], flush=True)
+uvicorn.Server(uvicorn.Config("app.main:app", log_level="warning")).run(sockets=[listener])
+`
+
+let host
+let browser
+let server
+let exit
+
+before(async () => {
+  server = spawn(python, ['-u', '-c', bootstrap], { cwd: checkout, env })
+  server.stderr.pipe(process.stderr)
+  const stdout = createInterface({ input: server.stdout })
+  exit = new Promise((done) => server.once('close', done))
+  host = await new Promise((resolveStart, rejectStart) => {
+    server.once('error', rejectStart)
+    server.once('exit', (code) => rejectStart(Error(`Boot exited with ${code}`)))
+    stdout.once('line', (line) => {
+      assert.match(line, /^\d+$/)
+      resolveStart('http://127.0.0.1:' + line)
+    })
+  })
+  for (let attempt = 0; attempt < 400; attempt++) {
+    if (await fetch(host + '/health').then((response) => response.ok, () => false)) break
+    await new Promise((done) => setTimeout(done, 50))
+  }
+  browser = await chromium.launch({ executablePath: process.env.HEARTQA_CHROMIUM || undefined })
+})
+
+after(async () => {
+  try {
+    await browser?.close()
+  } finally {
+    server?.kill()
+    await exit
+    rmSync(testDirectory, { recursive: true, force: true })
+  }
+})
+
+async function openAsk(page) {
+  await page.goto(host + '/#ask')
+  await page.waitForSelector('#qa')
+  await page.waitForFunction(() => {
+    const button = document.querySelector('#go')
+    return button && !button.disabled
+  })
+}
+
+test('vue-sonner renders an accessible notice that can be dismissed', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 960 } })
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  try {
+    await openAsk(page)
+    await page.click('#go')
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: '请先输入问题' })
+    await toast.waitFor({ timeout: 5000 })
+    assert.equal(await toast.isVisible(), true)
+    await page.getByRole('button', { name: '关闭通知' }).click()
+    await toast.waitFor({ state: 'detached', timeout: 5000 })
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
+
+test('Reka tooltip opens on focus, exposes role=tooltip, and closes with Escape', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 960 } })
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  try {
+    await openAsk(page)
+    const help = page.getByRole('button', { name: '使用说明' })
+    await help.focus()
+    const tooltip = page.getByRole('tooltip')
+    await tooltip.waitFor({ timeout: 4000 })
+    assert.match(await tooltip.innerText(), /使用说明/)
+    assert.equal(await help.getAttribute('aria-describedby') !== null, true)
+    await page.keyboard.press('Escape')
+    await tooltip.waitFor({ state: 'detached', timeout: 3000 })
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
+
+test('useDropZone highlights the composer, accepts files, and ignores text drags', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 960 } })
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  try {
+    await openAsk(page)
+    const composer = page.locator('#qa')
+    await composer.scrollIntoViewIfNeeded()
+
+    const textDrag = await page.evaluateHandle(() => {
+      const transfer = new DataTransfer()
+      transfer.setData('text/plain', 'not an attachment')
+      return transfer
+    })
+    await composer.dispatchEvent('dragenter', { dataTransfer: textDrag })
+    await page.waitForTimeout(150)
+    assert.equal(await page.locator('.drop-hint').count(), 0)
+    await composer.dispatchEvent('dragleave', { dataTransfer: textDrag })
+
+    const fileDrag = await page.evaluateHandle(() => {
+      const transfer = new DataTransfer()
+      transfer.items.add(new File(['drop zone content'], 'drop-zone.txt', { type: 'text/plain' }))
+      return transfer
+    })
+    await composer.dispatchEvent('dragenter', { dataTransfer: fileDrag })
+    await page.locator('.drop-hint').waitFor()
+    assert.match(await page.locator('.drop-hint').innerText(), /松开鼠标，添加为附件/)
+    assert.equal(await composer.evaluate((element) => element.classList.contains('drop-active')), true)
+
+    const uploaded = page.waitForResponse(
+      (response) => response.url().endsWith('/api/attachments') && response.request().method() === 'POST',
+    )
+    await composer.dispatchEvent('drop', { dataTransfer: fileDrag })
+    assert.equal((await uploaded).status(), 200)
+    await page.locator('.attachment-copy b').filter({ hasText: 'drop-zone.txt' }).waitFor()
+    assert.equal(await page.locator('.drop-hint').count(), 0)
+    assert.equal(await composer.evaluate((element) => element.classList.contains('drop-active')), false)
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
+
+test('NumberFlow renders the sidebar inventory counts without layout overflow', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 960 } })
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  try {
+    await openAsk(page)
+    await page.locator('.db-widget').waitFor()
+    const flows = page.locator('.db-widget number-flow-vue')
+    assert.equal(await flows.count(), 3)
+    const health = await (await fetch(host + '/health')).json()
+    assert.deepEqual(
+      await flows.evaluateAll((elements) => elements.map((element) => element.getAttribute('aria-label'))),
+      [
+        health.inventory.entities.toLocaleString('en-US'),
+        health.inventory.relations.toLocaleString('en-US'),
+        health.inventory.passages.toLocaleString('en-US'),
+      ],
+    )
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
+
+function evaluationFixture(base) {
+  const recent = [
+    {
+      trace_id: 'aaaaaaaaaaaaaaaa',
+      started_at: '2026-01-01T10:00:00+00:00',
+      status: 'answered',
+      elapsed_ms: 500,
+      citations: 8,
+      selected: ['rag'],
+      nodes: 2,
+      node_errors: 0,
+      fallback: false,
+    },
+    {
+      trace_id: 'bbbbbbbbbbbbbbbb',
+      started_at: '2026-01-02T10:00:00+00:00',
+      status: 'answered',
+      elapsed_ms: 100,
+      citations: 1,
+      selected: ['sag'],
+      nodes: 0,
+      node_errors: 0,
+      fallback: false,
+    },
+    {
+      trace_id: 'cccccccccccccccc',
+      started_at: '2026-01-03T10:00:00+00:00',
+      status: 'error',
+      elapsed_ms: 300,
+      citations: 3,
+      selected: ['auto'],
+      nodes: 1,
+      node_errors: 1,
+      fallback: true,
+    },
+  ]
+  return {
+    ...base,
+    online: {
+      ...base.online,
+      available: true,
+      status: 'configured',
+      total: 3,
+      sampled: 3,
+      synthetic_excluded: 0,
+      unmarked: 0,
+      truncated: false,
+      answer_rate: 0.6667,
+      latency: { avg: 300, p50: 300, p95: 500 },
+      nodes_total: 3,
+      traces_with_nodes: 2,
+      status_counts: { answered: 2, error: 1 },
+      routes: { rag: 1, sag: 1, auto: 1 },
+      decisions: { local: 3 },
+      generators: { extract: 3 },
+      vectors: { not_used: 3 },
+      generations: {},
+      fallback: 1,
+      nodes: [
+        { name: 'retrieve', label: '检索', count: 3, status: { ok: 2, error: 1 }, avg: 110, p50: 100, p95: 200 },
+        { name: 'generate', label: '生成', count: 2, status: { ok: 2 }, avg: 900, p50: 800, p95: 1500 },
+      ],
+      recent,
+      failed: [],
+    },
+  }
+}
+
+test('TanStack Vue Table sorts the recent QA and node tables', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  try {
+    const login = await context.request.post(host + '/api/auth/login', {
+      data: { username: 'browser-test', password },
+    })
+    assert.equal(login.status(), 200)
+    const { access_token: accessToken } = await login.json()
+    const dashboard = await context.request.get(host + '/api/admin/evaluation/dashboard', {
+      headers: { Authorization: 'Bearer ' + accessToken },
+    })
+    assert.equal(dashboard.status(), 200)
+    const webLogin = await context.request.post(host + '/api/auth/login?web=true', {
+      headers: { 'X-HeartQA': 'guest' },
+      data: { username: 'browser-test', password },
+    })
+    assert.equal(webLogin.status(), 200)
+    const fixture = evaluationFixture(await dashboard.json())
+    await page.route('**/api/admin/evaluation/dashboard', (route) => route.fulfill({ json: fixture }))
+    await page.goto(host + '/#admin-eval')
+    await page.getByRole('heading', { name: '评测看板' }).waitFor()
+    const recent = page.locator('section.panel').filter({ hasText: '最近问答' }).locator('table').first()
+    await recent.locator('tbody tr').first().waitFor()
+    assert.equal(await recent.locator('tbody tr').count(), 3)
+    assert.deepEqual(
+      await recent.locator('tbody tr td:nth-child(5)').allTextContents(),
+      ['500.0 ms', '100.0 ms', '300.0 ms'],
+    )
+
+    const elapsedColumn = recent.getByRole('columnheader', { name: /耗时/ })
+    assert.equal(await elapsedColumn.getAttribute('aria-sort'), null)
+    await elapsedColumn.getByRole('button').click()
+    assert.equal(await elapsedColumn.getAttribute('aria-sort'), 'descending')
+    assert.deepEqual(
+      await recent.locator('tbody tr td:nth-child(5)').allTextContents(),
+      ['500.0 ms', '300.0 ms', '100.0 ms'],
+    )
+    await elapsedColumn.getByRole('button').click()
+    assert.equal(await elapsedColumn.getAttribute('aria-sort'), 'ascending')
+    assert.deepEqual(
+      await recent.locator('tbody tr td:nth-child(5)').allTextContents(),
+      ['100.0 ms', '300.0 ms', '500.0 ms'],
+    )
+
+    const nodes = page.locator('section.panel').filter({ hasText: 'LangGraph 节点耗时' }).locator('table').first()
+    assert.deepEqual(
+      await nodes.locator('tbody tr td:first-child b').allTextContents(),
+      ['检索', '生成'],
+    )
+    await nodes.getByRole('button', { name: '平均' }).click()
+    assert.equal(
+      await nodes.getByRole('columnheader', { name: /平均/ }).getAttribute('aria-sort'),
+      'descending',
+    )
+    assert.deepEqual(
+      await nodes.locator('tbody tr td:first-child b').allTextContents(),
+      ['生成', '检索'],
+    )
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})

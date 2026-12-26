@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, onMounted, onUnmounted, shallowRef, watch } from 'vue'
+import { useDropZone } from '@vueuse/core'
 import {
   Sparkles,
   ArrowUp,
@@ -43,6 +44,7 @@ import { triggerWaterRipple } from './webgpu/engine.js'
 import Wave from './Wave.vue'
 import Heart from './Heart.vue'
 import LiquidGlass from './LiquidGlass.vue'
+import Tip from './Tip.vue'
 const props = defineProps({ route: Object })
 const scope = createScope()
 const submitChannel = scope.channel()
@@ -339,6 +341,15 @@ watch(
   },
 )
 const uploading = computed(() => attachments.value.some((item) => item.uploading))
+const composer = ref(null)
+const { isOverDropZone } = useDropZone(composer, {
+  multiple: true,
+  // DataTransferItem.type is a MIME type, not the "Files" key; check item.kind instead.
+  checkValidity: (items) => Array.from(items).some((item) => item.kind === 'file'),
+  onDrop: (files) => {
+    if (files?.length) addFiles(files)
+  },
+})
 const exampleIds = computed(() => (batch.value ? [5, 6, 7, 8] : [1, 3, 5, 4]))
 function safeTrace(trace) {
   const safe = trace && typeof trace === 'object' ? trace : {}
@@ -571,12 +582,6 @@ async function choose(event) {
   event.target.value = ''
   await addFiles(files)
 }
-function drop(event) {
-  const files = [...(event.dataTransfer?.files || [])]
-  if (!files.length) return
-  event.preventDefault()
-  addFiles(files)
-}
 function paste(event) {
   const files = [...(event.clipboardData?.files || [])]
   if (!files.length) return
@@ -784,7 +789,16 @@ onMounted(async () => {
       <div class="hero-content">
         <h1>心电知识问答</h1>
         <p class="subtitle">结合本地知识图谱与医学资料，逐条追溯回答依据。</p>
-        <form class="composer" id="qa" @submit.prevent="submit(q)" @dragover.prevent @drop="drop">
+        <form
+          ref="composer"
+          class="composer"
+          :class="{ 'drop-active': isOverDropZone }"
+          id="qa"
+          @submit.prevent="submit(q)"
+        >
+          <div v-if="isOverDropZone" class="drop-hint" role="status">
+            <Paperclip :size="18" />松开鼠标，添加为附件
+          </div>
           <textarea
             id="question"
             v-model="q"
@@ -813,15 +827,17 @@ onMounted(async () => {
                   item.warning
                 }}</small>
               </span>
-              <button
-                type="button"
-                class="plain attachment-remove"
-                :aria-label="'移除 ' + item.name"
-                :disabled="pending || item.uploading"
-                @click="removeAttachment(item)"
-              >
-                <X :size="15" />
-              </button>
+              <Tip :text="'移除 ' + item.name">
+                <button
+                  type="button"
+                  class="plain attachment-remove"
+                  :aria-label="'移除 ' + item.name"
+                  :disabled="pending || item.uploading"
+                  @click="removeAttachment(item)"
+                >
+                  <X :size="15" />
+                </button>
+              </Tip>
             </div>
           </div>
           <section class="attachment-consent" v-if="attachments.length" aria-label="附件处理与外部授权">
@@ -928,18 +944,19 @@ onMounted(async () => {
           </section>
           <p class="attachment-error" v-if="attachError" role="alert">{{ attachError }}</p>
           <div class="toolbar">
-            <button
-              type="button"
-              class="tool-select attach-btn"
-              :disabled="pending || uploading || attachments.length >= maxFiles"
-              :title="`上传图片或文件，单个不超过 ${sizeLabel(maxBytes)}，单次最多 ${maxFiles} 个`"
-              :aria-label="`上传图片或文件，单个不超过 ${sizeLabel(maxBytes)}，单次最多 ${maxFiles} 个`"
-              @click="openPicker"
-            >
-              <Paperclip :size="17" /><span
-                >附件{{ attachments.length ? ` ${attachments.length}/${maxFiles}` : '' }}</span
+            <Tip :text="`上传图片或文件，单个不超过 ${sizeLabel(maxBytes)}，单次最多 ${maxFiles} 个`">
+              <button
+                type="button"
+                class="tool-select attach-btn"
+                :disabled="pending || uploading || attachments.length >= maxFiles"
+                :aria-label="`上传图片或文件，单个不超过 ${sizeLabel(maxBytes)}，单次最多 ${maxFiles} 个`"
+                @click="openPicker"
               >
-            </button>
+                <Paperclip :size="17" /><span
+                  >附件{{ attachments.length ? ` ${attachments.length}/${maxFiles}` : '' }}</span
+                >
+              </button>
+            </Tip>
             <input
               ref="attachmentInput"
               id="attachment-input"
@@ -976,7 +993,9 @@ onMounted(async () => {
               </select></label
             >
             <details id="options">
-              <summary title="问答设置" aria-label="问答设置"><SlidersHorizontal :size="17" /></summary>
+              <Tip text="问答设置">
+                <summary aria-label="问答设置"><SlidersHorizontal :size="17" /></summary>
+              </Tip>
               <div class="settings">
                 <label
                   >回答生成<select
@@ -1173,20 +1192,21 @@ onMounted(async () => {
                 }}</span
               >
             </div>
-            <button
-              class="plain"
-              aria-label="复制回答"
-              title="复制回答"
-              @click="
-                copy(
-                  [a.material_answer, a.claims.length || !a.material_answer ? a.answer : '']
-                    .filter(Boolean)
-                    .join('\n'),
-                )
-              "
-            >
-              <Copy :size="17" />
-            </button>
+            <Tip text="复制回答">
+              <button
+                class="plain"
+                aria-label="复制回答"
+                @click="
+                  copy(
+                    [a.material_answer, a.claims.length || !a.material_answer ? a.answer : '']
+                      .filter(Boolean)
+                      .join('\n'),
+                  )
+                "
+              >
+                <Copy :size="17" />
+              </button>
+            </Tip>
           </div>
           <section v-if="a.lead && a.lead.text !== a.answer" class="observation">
             <h3>Lingshu · 要点摘录</h3>
@@ -1732,6 +1752,28 @@ onMounted(async () => {
   background: rgba(248, 81, 73, 0.2);
   color: #ff9b93;
 }
+
+.composer.drop-active {
+  border-color: var(--primary);
+  box-shadow:
+    0 0 0 4px #7164ec22,
+    0 8px 24px #6251cc22;
+}
+.drop-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  color: var(--primary);
+  font-weight: 650;
+  pointer-events: none;
+}
+
 .attach-btn:disabled {
   opacity: 0.55;
 }
