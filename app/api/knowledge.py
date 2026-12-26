@@ -13,8 +13,8 @@ router = APIRouter()
 def textbook_list():
     with store.database() as db:
         shelf = textbooks.shelf(db)
-        cards = vector_index.reading_cards(db)
-    return {**shelf, "vectors": vector_index.coverage(cards, reading=True)}
+        vectors = vector_index.reading_coverage(db, shelf)
+    return {**shelf, "vectors": vectors}
 
 
 @router.get("/api/textbooks/search", tags=["教材"])
