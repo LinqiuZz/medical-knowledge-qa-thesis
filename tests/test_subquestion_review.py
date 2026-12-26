@@ -1824,3 +1824,232 @@ def test_review_assembly_qualification_hard_reason_blocks_a_legacy_claim(reason)
     assert sub["direct_citations"] == []
     assert sub["reason_counts"] == {limit: 1}
     assert sub["review"]["action"] == "keep"
+
+
+def test_active_ids_requires_an_explicit_published_revision():
+    part = one_answer()
+    assert "revision" not in part["candidates"][0]
+    assert sr.hard_limit_reasons(
+        part["candidates"][0], subquestion=part, active_ids={"r1"}
+    ) == ("unpublished",)
+    result = sr.aggregate([part], citation_budget=4, active_ids={"r1"})
+    state = result["subanswers"][0]
+    assert result["status"] == "insufficient"
+    assert result["strict_pass"] is False
+    assert state["reason"] == "unpublished"
+    assert state["claims"] == [] and state["direct_citations"] == []
+    explicit_none = deepcopy(part)
+    explicit_none["candidates"][0]["revision"] = None
+    assert sr.aggregate([explicit_none], citation_budget=4, active_ids={"r1"})[
+        "status"
+    ] == "insufficient"
+
+
+def test_duplicate_candidate_ids_are_rejected_by_all_review_entry_points():
+    good = candidate(
+        "same", summary="A 的阈值为 5。", semantic_conflict=True, revision="new"
+    )
+    bad = candidate(
+        "same", summary="A 的阈值为 9。", revision="old", published=False
+    )
+    sub = {
+        "id": "s1",
+        "question": "A 的阈值是多少？",
+        "target_entities": ["A"],
+        "candidates": [good, bad],
+        "claims": [{"text": "A 的阈值为 5。", "citations": ["same"]}],
+        "status": "answered",
+    }
+    calls = {
+        "reviewable": lambda: sr.reviewable_candidate_ids(sub, active_ids={"new"}),
+        "request": lambda: sr.build_request(sub, active_ids={"new"}),
+        "select": lambda: sr.review_subquestion(
+            sub, {"action": "select", "candidate_id": "same"}, active_ids={"new"}
+        ),
+        "aggregate": lambda: sr.aggregate([sub], active_ids={"new"}),
+        "review_all": lambda: sr.review_subquestions(
+            [sub],
+            {"s1": {"action": "select", "candidate_id": "same"}},
+            active_ids={"new"},
+        ),
+    }
+    for name, call in calls.items():
+        with pytest.raises(ValueError, match="duplicate candidate id"):
+            call()
+            pytest.fail(f"{name} accepted a duplicate candidate id")
+
+
+def test_duplicate_candidate_id_collision_uses_string_identity():
+    sub = one_answer("s1", "1")
+    sub["candidates"].append(candidate(1, summary="A 的阈值为 7。"))
+    before = deepcopy(sub)
+    with pytest.raises(ValueError, match="duplicate candidate id"):
+        sr.aggregate([sub])
+    assert sub == before
+
+
+def test_optional_path_support_must_be_active():
+    part = multi_path_sub(required_paths=[], include_bc=False)
+    part["candidates"][0]["revision"] = "r1"
+    part["candidates"][1]["revision"] = "old"
+    part["candidates"][2]["revision"] = "r1"
+    result = sr.aggregate([part], citation_budget=4, active_ids={"r1"})
+    state = result["subanswers"][0]
+    assert result["status"] == "answered"
+    assert state["support_citations"] == []
+    assert state["support_paths"] == []
+
+
+def test_optional_path_support_honours_explicit_exclusion():
+    part = multi_path_sub(required_paths=[], include_bc=False)
+    part["excluded_entities"] = ["A"]
+    result = sr.aggregate([part], citation_budget=4)
+    state = result["subanswers"][0]
+    assert result["status"] == "answered"
+    assert state["support_citations"] == []
+    assert state["support_paths"] == []
+
+
+def test_required_path_support_honours_explicit_exclusion():
+    part = multi_path_sub(required_paths=[["A", "B"]], include_bc=False)
+    part["excluded_entities"] = ["A"]
+    result = sr.aggregate([part], citation_budget=4)
+    state = result["subanswers"][0]
+    assert state["status"] == "insufficient"
+    assert state["reason"] == "excluded"
+    assert state["support_citations"] == []
+
+
+@pytest.mark.parametrize(
+    ("claim_text", "summary"),
+    [
+        ("A 的阈值为 -5。", "A 的阈值为 5。"),
+        ("A 的阈值为 5。", "A 的阈值为 -5。"),
+        ("A 的阈值为 −5。", "A 的阈值为 5。"),
+        ("A 的阈值为 5。", "A 的阈值为 −5。"),
+    ],
+)
+def test_signed_numeric_claims_conflict(claim_text, summary):
+    part = one_answer(text=summary)
+    part["claims"][0]["text"] = claim_text
+    result = sr.aggregate([part], citation_budget=4)
+    state = result["subanswers"][0]
+    assert state["status"] == "insufficient"
+    assert state["reason"] == "numeric_conflict"
+    assert "numeric_conflict" in sr.hard_limit_reasons(
+        part["candidates"][0], subquestion=part, claim_text=claim_text
+    )
+
+
+@pytest.mark.parametrize(
+    ("claim_text", "summary"),
+    [
+        ("A 的阈值为 -5。", "A 的阈值为 -5.0。"),
+        ("A 的阈值为 −5。", "A 的阈值为 -5。"),
+        ("A 的阈值为 +5。", "A 的阈值为 5。"),
+    ],
+)
+def test_signed_equivalent_numbers_are_supported(claim_text, summary):
+    part = one_answer(text=summary)
+    part["claims"][0]["text"] = claim_text
+    result = sr.aggregate([part], citation_budget=4)
+    assert result["status"] == "answered"
+    assert result["subanswers"][0]["reason"] is None
+
+
+@pytest.mark.parametrize("claim_text", ["A 的阈值为 5。", "A 的阈值为 7。"])
+def test_hyphen_range_is_not_read_as_a_negative_sign(claim_text):
+    part = one_answer(text="A 的阈值为 5-7。")
+    part["claims"][0]["text"] = claim_text
+    result = sr.aggregate([part], citation_budget=4)
+    assert result["status"] == "answered"
+
+
+@pytest.mark.parametrize(
+    "raw,val,expected_status",
+    [
+        ("5-7", "-7", "insufficient"),
+        ("5-7", "7", "answered"),
+        ("5\u22127", "-7", "insufficient"),
+        ("5\u22127", "7", "answered"),
+        ("1,000", "1", "insufficient"),
+        ("1,000", "1000", "answered"),
+        ("1,000", "1,000", "answered"),
+        ("-7", "-7", "answered"),
+        ("-7", "7", "insufficient"),
+        ("\uff0d\uff17", "7", "insufficient"),
+        ("\uff0d\uff17", "-7", "answered"),
+        ("\uff0d\uff17", "\u22127", "answered"),
+        ("\ufe637", "7", "insufficient"),
+        ("\ufe637", "-7", "answered"),
+        ("\uff0b\uff17", "7", "answered"),
+        ("\uff0b\uff17", "-7", "insufficient"),
+        ("5\uff5e7", "7", "answered"),
+        ("5\u20137", "-7", "insufficient"),
+        ("-5--3", "-3", "answered"),
+        ("-5--3", "3", "insufficient"),
+        ("5 7", "57", "insufficient"),
+        ("5 7", "5", "answered"),
+        ("5 7", "7", "answered"),
+        ("- 7", "-7", "insufficient"),
+        ("5 .7", "5.7", "insufficient"),
+        ("10\u00b2", "102", "insufficient"),
+        ("10\u00b2", "10", "answered"),
+        ("-5\u2103", "-5", "answered"),
+        ("-5\u2103", "5", "insufficient"),
+        ("\uff0d\uff17mg", "7mg", "insufficient"),
+        ("\uff0d\uff17mg", "-7mg", "answered"),
+        ("5-7mg", "7mg", "answered"),
+        ("5-7mg", "-7mg", "insufficient"),
+        ("5mg-7mg", "7mg", "answered"),
+        ("5mg-7mg", "-7mg", "insufficient"),
+        ("5mg\u22127mg", "7mg", "answered"),
+        ("5mg\u22127mg", "-7mg", "insufficient"),
+        ("5次-7次", "7次", "answered"),
+        ("5次-7次", "-7次", "insufficient"),
+        ("-0.5mV", "-0.5mV", "answered"),
+        ("-0.5mV", "0.5mV", "insufficient"),
+        ("第1次测得-0.5mV", "-0.5mV", "answered"),
+        ("第1次测得-0.5mV", "0.5mV", "insufficient"),
+        ("-10℃至-5℃", "-5℃", "answered"),
+        ("-10℃至-5℃", "5℃", "insufficient"),
+        ("-10--5", "-5", "answered"),
+        ("-10--5", "5", "insufficient"),
+        ("-10~-5", "-5", "answered"),
+        ("-10~-5", "5", "insufficient"),
+        ("0.12s-0.20s", "0.20s", "answered"),
+        ("0.12s-0.20s", "-0.20s", "insufficient"),
+        ("3:2", "3:2", "answered"),
+        ("13:20", "3:2", "insufficient"),
+        ("1.5%", "1.5%", "answered"),
+        ("1.5%", "5%", "insufficient"),
+        ("4×10^9/L-10×10^9/L", "10^9/L", "insufficient"),
+        ("4×10^9/L-10×10^9/L", "4e9/L", "answered"),
+        ("5mm²-7mm²", "7mm²", "answered"),
+        ("5mm²-7mm²", "-7mm²", "insufficient"),
+        ("5m²-7m²", "7m²", "answered"),
+        ("5m²-7m²", "-7m²", "insufficient"),
+        ("10³-10⁴", "10⁴", "answered"),
+        ("10³-10⁴", "-10⁴", "insufficient"),
+        ("1,000mg", "1000mg", "answered"),
+        ("14mg", "4mg", "insufficient"),
+        ("14", "4", "insufficient"),
+        ("4", "14", "insufficient"),
+        ("4/14", "4", "answered"),
+        ("4/14", "14", "answered"),
+    ],
+)
+def test_unified_numeric_ranges_thousands_and_signs_in_review(raw, val, expected_status):
+    part = one_answer(text=f"甲酶有{raw}个亚基。")
+    part["claims"][0]["text"] = f"甲酶有{val}个亚基。"
+    result = sr.aggregate([part], citation_budget=4)
+    assert result["status"] == expected_status
+
+
+@pytest.mark.parametrize("bad_bool", [True, False])
+def test_subquestion_review_rejects_bool_budgets_and_max_options(bad_bool):
+    part = one_answer("s1", "p1")
+    with pytest.raises(ValueError, match="citation_budget"):
+        sr.aggregate([deepcopy(part)], citation_budget=bad_bool)
+    with pytest.raises(ValueError, match="max_options"):
+        sr.reviewable_candidate_ids(part, max_options=bad_bool)
