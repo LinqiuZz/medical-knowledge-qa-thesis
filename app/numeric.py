@@ -32,11 +32,13 @@ _NUMERIC_TRANSLATE = str.maketrans(
     "0123456789+--+-.",
 )
 
+# Qualification normalizes × to 乘. Only fold multiplication when the right side is an explicit power of ten.
+_TIMES_TEN = r"[ \t]*[×xX*乘][ \t]*10[ \t]*\^[ \t]*"
 NUMBER_TOKEN = re.compile(
     r"(?<![\d.])"
     r"(?P<sign>[+\-])?"
     r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
-    r"(?:[eE][+\-]?\d+|\^[+\-]?\d+)?"
+    rf"(?:(?:[eE]|\^|{_TIMES_TEN})[+\-]?\d+)?"
     r"(?!\d)(?!\.\d)"
 )
 
@@ -96,6 +98,7 @@ def canonical_number(token: str) -> str | None:
     are expanded to the same plain-decimal representation as their equivalents.
     """
     text = normalize_numeric_text(token).replace(",", "")
+    text = re.sub(_TIMES_TEN, "e", text) if "^" in text else text
     scientific = "e" in text.lower() or "^" in text
     try:
         if "^" in text:

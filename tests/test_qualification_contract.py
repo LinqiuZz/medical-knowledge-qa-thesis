@@ -785,3 +785,10 @@ def test_b02_pr31_negation_scope_and_numeric_hard_limits_hold():
         "甲酶抑制丙酶。", Constraint(predicate="抑制", value="乙酶", quantity=2)
     )
     assert qty_bad.reason == "quantity_conflict" and qty_bad.hard and not qty_bad.reviewable
+
+
+@pytest.mark.parametrize("value", ["0.002", "0.001", "2", "-3", "10"])
+def test_scientific_dose_only_supports_the_complete_value(value):
+    verdict, _ = reason_of("甲酶有2×10^-3 mg。", Constraint(predicate="有", value=value + " mg"))
+    assert verdict.eligible is (value == "0.002")
+    assert (verdict.reason == "supported") is (value == "0.002")
