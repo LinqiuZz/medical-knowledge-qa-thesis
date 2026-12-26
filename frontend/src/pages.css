@@ -4,16 +4,25 @@
 #options[open] summary {
   margin: 0;
 }
-dialog {
+.reference-modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  overflow: auto;
+  z-index: 1101;
   padding: 0;
   color: var(--ink);
   max-height: 86dvh;
   box-shadow: 0 16px 90px #12132a33;
 }
-dialog[open] {
+.reference-modal[data-state="open"] {
   animation: pop 0.22s ease-out;
 }
-dialog::backdrop {
+.reference-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
   background: #1b1e4259;
   backdrop-filter: blur(4px);
 }

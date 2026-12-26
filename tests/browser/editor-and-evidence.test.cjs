@@ -233,7 +233,7 @@ test('a closed reference dialog stays closed after its request is aborted', { ti
     delayed.release();
     await page.waitForTimeout(400);
     assert.equal(await page.locator('#details').isVisible(), false);
-    assert.equal(await page.locator('#inside').innerText(), '正在回读当前发布版本…');
+    assert.equal(await page.locator('#inside').count(), 0);
   } finally {
     delayed?.release();
     await page.close();
@@ -531,7 +531,7 @@ test('answer links carry only the verified path and reveal its current source on
       await page.locator('.route-proof .ref').last().click();
       await page.locator('#inside blockquote').waitFor();
       assert.match(await page.locator('#inside').textContent(),/版本编号/);
-      await page.locator('dialog .close').click();
+      await page.locator('#details .close').click();
       await page.click('[data-depth="1"]');
       await page.getByText(/未覆盖全部引用/).waitFor();
       assert.equal(await page.locator('#atlasSVG .proof').count(),1);
@@ -702,7 +702,7 @@ test('passage benchmark compares matched reranking, imports locally and opens re
     assert.match(await page.locator('#answer').innerText(),/模型评分与重排/);
     await page.locator('#answer details details summary').first().click();
     await page.locator('#answer details .textbtn[data-ref]').first().click();
-    await page.locator('dialog[open] a[href^="http"]').first().waitFor();
+    await page.locator('[role=dialog] a[href^="http"]').first().waitFor();
     assert.deepEqual(errors,[]);
   } finally { await page.close(); }
 });

@@ -114,9 +114,11 @@ header.bar {
   box-shadow: 0 8px 28px -14px rgba(15, 38, 86, 0.1), inset 0 -1px 0 var(--line);
 }
 
-.panel,
-dialog {
+.panel {
   position: relative;
+}
+.panel,
+.reference-modal {
   background: var(--glass-surface);
   backdrop-filter: blur(var(--glass-blur)) saturate(185%);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(185%);
@@ -142,20 +144,20 @@ dialog {
   opacity: 0.72;
 }
 
-dialog {
+.reference-modal {
   background: var(--paper-solid);
   border-color: var(--glass-border);
 }
 
-:root[data-theme='day'] dialog {
+:root[data-theme='day'] .reference-modal {
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.94), rgba(244, 249, 255, 0.9));
 }
 
-:root[data-theme='night'] dialog {
+:root[data-theme='night'] .reference-modal {
   background: linear-gradient(150deg, rgba(20, 27, 48, 0.92), rgba(12, 17, 32, 0.9));
 }
 
-dialog::backdrop {
+.reference-overlay {
   background: rgba(15, 23, 42, 0.28);
   backdrop-filter: blur(8px);
 }
