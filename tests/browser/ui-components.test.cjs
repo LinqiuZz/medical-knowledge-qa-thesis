@@ -291,6 +291,9 @@ test('TanStack Vue Table sorts the recent QA and node tables', async () => {
     await page.route('**/api/admin/evaluation/dashboard', (route) => route.fulfill({ json: fixture }))
     await page.goto(host + '/#admin-eval')
     await page.getByRole('heading', { name: '评测看板' }).waitFor()
+    await page.keyboard.press('Control+k')
+    await page.getByRole('option', { name: /资料维护/ }).waitFor({ timeout: 5000 })
+    await page.keyboard.press('Escape')
     const recent = page.locator('section.panel').filter({ hasText: '最近问答' }).locator('table').first()
     await recent.locator('tbody tr').first().waitFor()
     assert.equal(await recent.locator('tbody tr').count(), 3)
@@ -331,5 +334,34 @@ test('TanStack Vue Table sorts the recent QA and node tables', async () => {
     assert.deepEqual(errors, [])
   } finally {
     await context.close()
+  }
+})
+
+test('page palette filters guest routes, clears on reopen and navigates by keyboard', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  page.setDefaultTimeout(6000)
+  try {
+    await openAsk(page)
+    await page.getByRole('button', { name: '搜索页面' }).click()
+    const input = page.getByRole('textbox', { name: '页面名称' })
+    await input.waitFor()
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+    assert.equal(await page.getByRole('option', { name: /资料维护|评测看板/ }).count(), 0)
+    await input.fill('无此页面')
+    await page.getByText('没有匹配的页面').waitFor()
+    await input.press('Escape')
+    await input.waitFor({ state: 'hidden' })
+    await page.keyboard.press('Control+k')
+    assert.equal(await input.inputValue(), '')
+    await input.fill('知识')
+    assert.equal(await page.getByRole('option').count(), 2)
+    await input.press('ArrowDown')
+    await input.press('Enter')
+    await page.waitForURL('**/#network')
+    await page.keyboard.press('Meta+k')
+    await page.getByRole('option', { name: /教材库/ }).click()
+    await page.waitForURL('**/ui/books.html')
+  } finally {
+    await page.close()
   }
 })
