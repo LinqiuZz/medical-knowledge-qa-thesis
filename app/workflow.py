@@ -830,7 +830,8 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
         references, attachment_meta = attachments.references_report(
             q.attachments,
             q.question,
-            semantic=(q.semantic if q.semantic is not None else q.decision == "jev"),
+            semantic=(q.semantic is not False),
+            consent=q.attachment_consent,
         )
         attachment_ms = round((perf_counter() - attachment_start) * 1000, 2)
     result = state["response"]

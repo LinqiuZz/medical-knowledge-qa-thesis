@@ -2,7 +2,17 @@ from fastapi import APIRouter, Request
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse
 
-from .. import decision, lingshu, observability, rerank, store, textbooks, vector_index
+from .. import (
+    attachments,
+    decision,
+    embeddings,
+    lingshu,
+    observability,
+    rerank,
+    store,
+    textbooks,
+    vector_index,
+)
 from ..graph import GraphUnavailable
 
 WEB = store.ROOT / "app" / "web"
@@ -59,6 +69,7 @@ def health(request: Request):
             "langfuse": observability.status(),
             "jev": decision._jev_settings() is not None,
             "lingshu": lingshu.enabled(),
+            "wemm": embeddings.enabled(),
             "reranker": {
                 "model": rerank.MODEL,
                 "enabled": rerank.enabled(),
@@ -66,4 +77,5 @@ def health(request: Request):
             },
             "vectors": vector_index.availability(cards, version=pub_version),
         },
+        "attachment_processing": attachments.external_policy(),
     }

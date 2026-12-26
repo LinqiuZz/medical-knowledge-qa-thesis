@@ -1416,7 +1416,7 @@ def test_slow_wemm_embedding_does_not_occupy_parse_slots(client, monkeypatch):
 
     def upload_semantic():
         first["resp"] = client.post(
-            "/api/attachments?semantic=true",
+            "/api/attachments?semantic=true&consent_embedding=true",
             files={"file": ("wemm.txt", b"P wave atrial depolarization", "text/plain")},
         )
 

@@ -206,13 +206,26 @@ const streamed = ref({ material: '', answer: '' }),
   stage = ref('')
 function receive(event) {
   if (event.type === 'stage')
-    stage.value = {
-      retrieval: '正在选路并检索已发布资料',
-      material: 'Lingshu 正在阅读附件',
-      answer: 'Lingshu 正在生成并核对引用',
-    }[event.stage]
+    stage.value =
+      {
+        retrieval: '正在选路并检索已发布资料',
+        material: 'Lingshu 正在读取已授权附件',
+        answer: 'Lingshu 正在生成并核对引用',
+      }[event.stage] || stage.value
+  if (event.type === 'progress')
+    stage.value =
+      event.section === 'material'
+        ? event.status === 'validating'
+          ? '正在校验附件教学内容'
+          : '正在缓冲附件解读输出（通过校验前不展示正文）'
+        : event.status === 'validating'
+          ? '正在校验回答出处与内容'
+          : '正在缓冲回答输出（通过校验前不展示正文）'
   if (event.type === 'delta') streamed.value[event.section] += event.text
-  if (event.type === 'reset') streamed.value[event.section] = ''
+  if (event.type === 'reset') {
+    streamed.value[event.section] = ''
+    if (event.notice) stage.value = event.notice
+  }
 }
 function cancelActive() {
   if (!pending.value) return
@@ -228,6 +241,102 @@ const attachments = ref([]),
   submittedAttachments = ref([]),
   attachmentInput = ref(),
   attachError = ref('')
+const consentState = ref('local'),
+  consentPurposes = ref({ embedding: false, multimodal: false }),
+  scopeOpen = ref(false)
+const attachmentPolicy = computed(() => {
+  const purposes = health.value?.attachment_processing?.purposes || {}
+  return {
+    embedding: {
+      label: purposes.embedding?.label || '附件向量化（语义检索排序）',
+      enabled: Boolean(purposes.embedding?.enabled ?? health.value?.models?.wemm),
+      target_service: purposes.embedding?.target_service || 'Moark (api.moark.com)',
+      model: purposes.embedding?.model || 'WeMM-Embedding-9B',
+      purpose:
+        purposes.embedding?.purpose ||
+        '为上传附件生成语义向量并按问题相关性排序，仅用于本次附件参考排序。',
+      data_scope:
+        purposes.embedding?.data_scope ||
+        '文档提取文字片段或压缩后的图片数据，以及本次问题文本（不写入公开知识库）。',
+    },
+    multimodal: {
+      label: purposes.multimodal?.label || '附件多模态教学解读',
+      enabled: Boolean(purposes.multimodal?.enabled ?? health.value?.models?.lingshu),
+      target_service: purposes.multimodal?.target_service || 'Moark (api.moark.com)',
+      model: purposes.multimodal?.model || 'Lingshu-32B',
+      purpose:
+        purposes.multimodal?.purpose ||
+        '读取附件中的图片或匹配文字节选，经内容校验后生成教学说明。',
+      data_scope:
+        purposes.multimodal?.data_scope ||
+        '本次问题文本、压缩后的图片数据及最多 4 段匹配附件节选（每段不超过 700 字）。',
+    },
+  }
+})
+const canConsentEmbedding = computed(() => cloud.value && attachmentPolicy.value.embedding.enabled)
+const canConsentMultimodal = computed(
+  () => cloud.value && settings.value.generator === 'lingshu' && attachmentPolicy.value.multimodal.enabled,
+)
+const activeConsentSummary = computed(() => {
+  if (consentState.value === 'cancelled' || consentState.value === 'revoked') {
+    return '已取消/撤销云端授权 · 保持本地处理'
+  }
+  const picked = []
+  if (consentState.value === 'granted' && consentPurposes.value.embedding && canConsentEmbedding.value) {
+    picked.push('向量化')
+  }
+  if (consentState.value === 'granted' && consentPurposes.value.multimodal && canConsentMultimodal.value) {
+    picked.push('多模态解读')
+  }
+  if (picked.length) return `已授权本次云端处理：${picked.join(' + ')}`
+  return '当前为本地附件处理（不发送至云端）'
+})
+function resetConsent(status = 'local') {
+  consentState.value = status
+  consentPurposes.value = { embedding: false, multimodal: false }
+}
+function togglePurpose(purpose, checked) {
+  const next = { ...consentPurposes.value, [purpose]: Boolean(checked) }
+  consentPurposes.value = next
+  if (next.embedding || next.multimodal) {
+    consentState.value = 'granted'
+    scopeOpen.value = true
+  } else {
+    consentState.value = 'local'
+  }
+}
+function keepLocalMode() {
+  resetConsent('local')
+  scopeOpen.value = false
+  notice('已设为本地附件处理，不会发送附件至云端')
+}
+async function cancelConsent() {
+  cancelActive()
+  const targets = attachments.value.filter((item) => item.id)
+  resetConsent('cancelled')
+  for (const item of targets) {
+    try {
+      const updated = await api('/api/attachments/' + item.id + '/revoke', {})
+      attachments.value = attachments.value.map((current) =>
+        current.id === item.id ? { ...current, ...updated } : current,
+      )
+    } catch {
+      // Revocation is also enforced by sending status="cancelled" on the request.
+    }
+  }
+  notice('已取消并撤销附件外部处理授权，停止新请求')
+}
+watch(cloud, (isCloud) => {
+  if (!isCloud && consentState.value === 'granted') resetConsent('local')
+})
+watch(
+  () => settings.value.generator,
+  (generator) => {
+    if (generator !== 'lingshu' && consentPurposes.value.multimodal) {
+      togglePurpose('multimodal', false)
+    }
+  },
+)
 const uploading = computed(() => attachments.value.some((item) => item.uploading))
 const exampleIds = computed(() => (batch.value ? [5, 6, 7, 8] : [1, 3, 5, 4]))
 const cards = computed(() => {
@@ -399,10 +508,11 @@ async function addFiles(files) {
     try {
       const form = new FormData()
       form.append('file', file, name)
-      const meta = await api('/api/attachments' + (cloud.value ? '' : '?semantic=false'), form)
+      const meta = await api('/api/attachments', form)
       attachments.value = attachments.value.map((item) =>
         item.key === temp.key ? { ...meta, key: temp.key, uploading: false } : item,
       )
+      resetConsent('local')
     } catch (e) {
       attachments.value = attachments.value.filter((item) => item.key !== temp.key)
       const retryHint = e.retryable
@@ -435,6 +545,8 @@ async function removeAttachment(item) {
   if (pending.value || item.uploading) return
   attachError.value = ''
   attachments.value = attachments.value.filter((current) => current.key !== item.key)
+  resetConsent('local')
+  if (!attachments.value.length) scopeOpen.value = false
   if (!item.id) return
   try {
     await api('/api/attachments/' + item.id, undefined, 'DELETE')
@@ -465,6 +577,31 @@ async function submit(text, isSample = false, automatic = false) {
   const use = mode.value
   compared.value = use.startsWith('compare')
   const streaming = !automatic && !compared.value && cloud.value && settings.value.generator === 'lingshu'
+  const allowEmbedding =
+    !automatic &&
+    used.length > 0 &&
+    consentState.value === 'granted' &&
+    consentPurposes.value.embedding &&
+    canConsentEmbedding.value
+  const allowMultimodal =
+    !automatic &&
+    used.length > 0 &&
+    consentState.value === 'granted' &&
+    consentPurposes.value.multimodal &&
+    canConsentMultimodal.value
+  const consentPayload = used.length
+    ? {
+        status:
+          consentState.value === 'cancelled' || consentState.value === 'revoked'
+            ? consentState.value
+            : allowEmbedding || allowMultimodal
+              ? 'granted'
+              : 'local',
+        embedding: allowEmbedding,
+        multimodal: allowMultimodal,
+        attachment_ids: used.map((item) => item.id),
+      }
+    : null
   streamed.value = { material: '', answer: '' }
   stage.value = '正在检索已发布资料'
   const turn = submitChannel.start()
@@ -492,6 +629,7 @@ async function submit(text, isSample = false, automatic = false) {
         decision: automatic ? 'local' : use === 'trained' ? 'trained' : use === 'auto' ? 'jev' : 'local',
         context_entity: ctx.value || null,
         attachments: used.map((item) => item.id),
+        ...(consentPayload ? { attachment_consent: consentPayload } : {}),
         ...settings.value,
         semantic: !automatic && cloud.value,
         rerank: !automatic && cloud.value && settings.value.rerank,
@@ -516,6 +654,8 @@ async function submit(text, isSample = false, automatic = false) {
     if (!isSample && q.value.trim() === submitted.value) q.value = ''
     attachments.value = []
     attachError.value = ''
+    resetConsent('local')
+    scopeOpen.value = false
   } catch (e) {
     if (!turn.current()) return
     error.value = e.name === 'AbortError' ? '已停止生成，输入内容已保留。' : e.message
@@ -639,6 +779,108 @@ onMounted(async () => {
               </button>
             </div>
           </div>
+          <section class="attachment-consent" v-if="attachments.length" aria-label="附件处理与外部授权">
+            <div class="consent-head">
+              <div class="consent-status">
+                <strong>附件处理</strong>
+                <span
+                  class="consent-pill"
+                  :class="consentState === 'granted' ? 'granted' : consentState === 'cancelled' || consentState === 'revoked' ? 'cancelled' : 'local'"
+                  >{{ activeConsentSummary }}</span
+                >
+              </div>
+              <div class="consent-actions">
+                <button
+                  type="button"
+                  id="attachment-scope-toggle"
+                  class="consent-btn"
+                  :aria-expanded="String(scopeOpen)"
+                  @click="scopeOpen = !scopeOpen"
+                >
+                  {{ scopeOpen ? '收起授权范围' : '查看授权范围' }}
+                </button>
+                <button
+                  type="button"
+                  id="attachment-keep-local"
+                  class="consent-btn"
+                  :disabled="pending"
+                  @click="keepLocalMode"
+                >
+                  继续本地处理
+                </button>
+                <button
+                  type="button"
+                  id="attachment-cancel-consent"
+                  class="consent-btn danger"
+                  :disabled="uploading"
+                  @click="cancelConsent"
+                >
+                  取消授权
+                </button>
+              </div>
+            </div>
+            <div v-if="scopeOpen" class="consent-scope" id="attachment-consent-scope">
+              <p class="consent-lead">
+                默认仅在本地提取与检索附件，不向外部模型发送附件内容。如需启用云端处理，请逐次核对以下用途、数据范围与目标服务并单独勾选授权；本次提交后自动恢复为本地处理。
+              </p>
+              <div class="consent-options">
+                <label class="consent-item" :class="{ disabled: !canConsentEmbedding }">
+                  <div class="consent-item-head">
+                    <input
+                      type="checkbox"
+                      id="consent-embedding"
+                      :checked="consentPurposes.embedding"
+                      :disabled="!canConsentEmbedding || pending"
+                      @change="togglePurpose('embedding', $event.target.checked)"
+                    />
+                    <span>{{ attachmentPolicy.embedding.label }}</span>
+                    <small v-if="!canConsentEmbedding">未启用（保持本地排序）</small>
+                  </div>
+                  <dl class="consent-meta">
+                    <div>
+                      <dt>目标服务</dt>
+                      <dd>{{ attachmentPolicy.embedding.target_service }} · {{ attachmentPolicy.embedding.model }}</dd>
+                    </div>
+                    <div>
+                      <dt>处理用途</dt>
+                      <dd>{{ attachmentPolicy.embedding.purpose }}</dd>
+                    </div>
+                    <div>
+                      <dt>数据范围</dt>
+                      <dd>{{ attachmentPolicy.embedding.data_scope }}</dd>
+                    </div>
+                  </dl>
+                </label>
+                <label class="consent-item" :class="{ disabled: !canConsentMultimodal }">
+                  <div class="consent-item-head">
+                    <input
+                      type="checkbox"
+                      id="consent-multimodal"
+                      :checked="consentPurposes.multimodal"
+                      :disabled="!canConsentMultimodal || pending"
+                      @change="togglePurpose('multimodal', $event.target.checked)"
+                    />
+                    <span>{{ attachmentPolicy.multimodal.label }}</span>
+                    <small v-if="!canConsentMultimodal">未启用（保持本地参考）</small>
+                  </div>
+                  <dl class="consent-meta">
+                    <div>
+                      <dt>目标服务</dt>
+                      <dd>{{ attachmentPolicy.multimodal.target_service }} · {{ attachmentPolicy.multimodal.model }}</dd>
+                    </div>
+                    <div>
+                      <dt>处理用途</dt>
+                      <dd>{{ attachmentPolicy.multimodal.purpose }}</dd>
+                    </div>
+                    <div>
+                      <dt>数据范围</dt>
+                      <dd>{{ attachmentPolicy.multimodal.data_scope }}</dd>
+                    </div>
+                  </dl>
+                </label>
+              </div>
+            </div>
+          </section>
           <p class="attachment-error" v-if="attachError" role="alert">{{ attachError }}</p>
           <div class="toolbar">
             <button
@@ -789,7 +1031,7 @@ onMounted(async () => {
           </p>
         </details>
         <p v-if="cloud" class="provider-hint">
-          云端模式会发送问题、候选段落和上传材料至 Moark，请勿提交真实病历或身份信息。选「本地规则」可离线使用。
+          云端模式会发送问题与候选段落至 Moark；上传附件默认仅在本地读取，需逐次明确授权后才发送必要内容。请勿提交真实病历或身份信息。选「本地规则」可离线使用。
         </p>
         <label class="save-choice" v-if="account?.role === 'user'"
           ><input type="checkbox" v-model="keep" :disabled="pending" />保存到历史问答 · 不保存附件内容</label
@@ -913,11 +1155,23 @@ onMounted(async () => {
             <p class="answer">{{ a.material_answer }}</p>
             <small>仅供核对上传材料，未列入医学证据和历史回答。</small>
           </section>
-          <p class="muted" v-if="a.trace.lingshu?.material === 'fallback'">
+          <p
+            class="muted"
+            v-if="
+              a.trace.lingshu?.material_notice &&
+              ['fallback', 'local_only', 'cancelled', 'revoked'].includes(a.trace.lingshu?.material)
+            "
+          >
+            {{ a.trace.lingshu.material_notice }}
+          </p>
+          <p class="muted" v-else-if="a.trace.lingshu?.material === 'fallback'">
             附件解读未完成，可查看下方原始附件。
           </p>
           <p class="muted" v-if="a.trace.lingshu?.fallback || a.trace.lingshu?.answer === 'fallback'">
-            云端生成未完成或未通过出处核验，已使用本地资料摘要。
+            {{ a.trace.lingshu?.answer_notice || '云端生成未完成或未通过出处核验，已使用本地资料摘要。' }}
+          </p>
+          <p class="muted" v-if="a.trace.attachments?.embedding?.notice">
+            {{ a.trace.attachments.embedding.notice }}
           </p>
           <div class="part" v-for="(p, i) in parts" :key="i">
             <h3 v-if="parts.length > 1">{{ i + 1 }}. {{ p.question }}</h3>
@@ -989,7 +1243,14 @@ onMounted(async () => {
         <section class="panel attachment-panel" v-if="result && references.length" aria-label="附件参考">
           <div class="spread">
             <h3><Paperclip :size="19" />附件参考</h3>
-            <small class="muted">{{ references.length }} 条</small>
+            <small class="muted"
+              >{{
+                result?.trace?.attachments?.ranking === 'wemm-embedding'
+                  ? '已授权云端向量排序'
+                  : '本地读取'
+              }}
+              · {{ references.length }} 条</small
+            >
           </div>
           <p class="muted">
             以下是从上传附件中检索到的参考内容，点击可核对原文件；附件仅作本次检索参考，不替代已发布资料。
@@ -1258,6 +1519,173 @@ onMounted(async () => {
   margin: 7px 0 0;
   color: #c0392b;
   font-size: 12px;
+}
+.attachment-consent {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--shade);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.consent-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.consent-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+}
+.consent-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.consent-pill.local {
+  background: var(--soft);
+  color: var(--primary);
+}
+.consent-pill.granted {
+  background: #e6f4ea;
+  color: #1e6b3a;
+}
+.consent-pill.cancelled {
+  background: #fdecea;
+  color: #a63228;
+}
+.consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.consent-btn {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--body);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.consent-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.consent-btn.danger:hover:not(:disabled) {
+  border-color: #c0392b;
+  color: #c0392b;
+}
+.consent-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.consent-scope {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.consent-lead {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.consent-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+.consent-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  min-width: 0;
+}
+.consent-item.disabled {
+  opacity: 0.85;
+}
+.consent-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.consent-item-head small {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 11px;
+}
+.consent-meta {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.consent-meta > div {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.consent-meta dt {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-weight: 600;
+}
+.consent-meta dd {
+  margin: 0;
+  color: var(--body);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .consent-options {
+    grid-template-columns: 1fr;
+  }
+  .consent-actions {
+    width: 100%;
+  }
+  .consent-btn {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+}
+:global(:root[data-theme='night']) .consent-pill.granted {
+  background: rgba(46, 160, 67, 0.2);
+  color: #8ee5a1;
+}
+:global(:root[data-theme='night']) .consent-pill.cancelled {
+  background: rgba(248, 81, 73, 0.2);
+  color: #ff9b93;
 }
 .attach-btn:disabled {
   opacity: 0.55;

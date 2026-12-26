@@ -5,7 +5,7 @@ from contextvars import copy_context
 import anyio
 import re
 import sys
-from contextlib import contextmanager, nullcontext
+from contextlib import closing, contextmanager, nullcontext
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -166,9 +166,10 @@ def qa(q: Question, request: Request, actor: auth.OptionalActor):
     q, choices = _prepare(
         q, actor, benchmark=trace_metadata["source"] == "benchmark"
     )
-    for event in _events(q, request.app.state.graph, actor, choices, trace_metadata):
-        if event["type"] == "result":
-            return event["data"]
+    with closing(_events(q, request.app.state.graph, actor, choices, trace_metadata)) as stream_events:
+        for event in stream_events:
+            if event["type"] == "result":
+                return event["data"]
     raise HTTPException(503, "问答未完成")
 
 
@@ -293,8 +294,9 @@ def compare(
                         q.generator == "lingshu"
                         and not item.get("trace", {}).get("triage", {}).get("terminal")
                     ):
-                        for _ in lingshu.generate(item_q, item):
-                            pass
+                        with closing(lingshu.generate(item_q, item)) as stream_events:
+                            for _ in stream_events:
+                                pass
                     if ledger is not None:
                         item.setdefault("trace", {})["model_budget"] = ledger.snapshot()
                         ledger.attach(span)
