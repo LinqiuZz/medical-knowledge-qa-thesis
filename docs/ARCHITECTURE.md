@@ -165,6 +165,7 @@ LangGraph 节点在真实执行期间分别建立 `node.screen`、`node.plan`、
 
 ## 知识库统一发布一致性边界与恢复顺序（#36）
 
+- **模块依赖方向（#82）**：`source_contract` 只保留声明、摘要、预检、审核规则与发布门禁（`enforce_publication`）；`store` 与 `vector_index` 可依赖它，但它不再反向导入两者。批量激活 `publication.apply_batch` 与索引可用性报告 `publication.index_availability` 属于上层协调层；`tests/test_import_cycles.py` 对 `app/` 的 AST 导入图（含函数内 import，排除 TYPE_CHECKING）做无环与可达性回归。
 - **统一协调入口与严格执行顺序**：单篇发布（`publication.publish`）、批量来源契约导入（`publication.publish_batch`）、下架（`publication.withdraw`）与回滚（`publication.rollback`）共用进程互斥锁 `_changes`，其中单篇发布、批量导入和回滚按下列流程切换版本。下架只移除活跃版本，具体流程见下文。
   1. **只读校验预检**：校验来源契约审批、版本基线、实体目录冲突（批内冲突与输入顺序无关）、重复来源及相同内容摘要去重（已契约来源相同内容不递增有效版本；未通过项不触发备份与写库）。
   2. **发布前快照备份**：在写事务外执行 `backup.snapshot()`，生成经 `PRAGMA integrity_check` 校验且撤销 `session` 的独立 SQLite 快照；备份失败立即中止，旧版本完全不变。
