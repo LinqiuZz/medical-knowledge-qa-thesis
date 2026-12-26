@@ -30,6 +30,7 @@ import LiquidCanvas from './webgpu/LiquidCanvas.vue'
 import { Toaster } from 'vue-sonner'
 import NumberFlow from '@number-flow/vue'
 import { TooltipProvider } from 'reka-ui'
+import PagePalette from './PagePalette.vue'
 import Tip from './Tip.vue'
 import { startSpecularTracking } from './motion.js'
 import { health, refresh, api, fail, account, restore } from './service.js'
@@ -307,6 +308,7 @@ onUnmounted(() => {
           ><ChevronRight :size="15" /><strong>{{ label }}</strong>
         </div>
         <div class="bar-actions">
+          <PagePalette :groups="groups" :href="href" />
           <a
             class="account-link"
             :href="href(account ? 'profile' : 'login')"
