@@ -277,10 +277,14 @@ def test_direct_maps_to_a_unique_relation_constraint():
     assert mapped.subquestion.aliases == ("P波", "P wave")
 
 
-def test_target_only_mapping_carries_the_existing_subquestion_id():
-    mapped = adapter.map_query(_plan(), "P波是什么？", 4)
+@pytest.mark.parametrize("excluded", [(), ("AFIB",)])
+def test_target_only_mapping_carries_the_existing_subquestion_id(excluded):
+    mapped = adapter.map_query(_plan(excluded=excluded), "P波是什么？", 4)
     assert mapped.mapping == "target_only"
     assert mapped.subquestion.id == "4"
+    assert mapped.subquestion.target == "PW"
+    assert mapped.subquestion.excluded == excluded
+    assert mapped.subquestion.aliases == ()
     assert mapped.subquestion.constraints == ()
 
 

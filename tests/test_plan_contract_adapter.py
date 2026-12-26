@@ -346,6 +346,21 @@ def _mutated_shadow(question: str, mutate) -> dict:
     return shadow
 
 
+def test_actual_target_not_in_catalogue_is_a_sanitized_report_failure():
+    question = "房颤是什么？"
+    shadow = plan_adapter.build_shadow(question, CAT, units_for(question))
+    record = plan_adapter.trace_shadow(
+        shadow,
+        {"status": "answered", "trace": {"entities": ["NOPE"]}},
+        CAT,
+    )
+    assert record["status"] == "error" and record["stage"] == "report"
+    assert record["reason"] == "PlanContractError"
+    assert record["reason_code"] == "entity_not_published"
+    assert record["question_sha256"] == _sha(question)
+    assert "NOPE" not in json.dumps(record, ensure_ascii=False)
+
+
 def test_invalid_span_is_a_sanitized_report_failure():
     question = "房颤是什么？"
     shadow = _mutated_shadow(
