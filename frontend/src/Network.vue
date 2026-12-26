@@ -1,5 +1,6 @@
 <script setup>
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
+import { BookOpen, ArrowUp } from '@lucide/vue'
 import { computed, shallowRef, ref, nextTick, onMounted, onUnmounted, watch } from 'vue'
 import { catalog, catalogError, loadCatalog, terms, name, api } from './service.js'
 import { drawMap, factKey } from './map.js'
@@ -14,6 +15,13 @@ const depth = ref(2),
   svg = ref(),
   pane = ref()
 const local = computed(() => graph.value?.source === 'sqlite')
+const readingLink = computed(
+  () => '/ui/books.html?' + new URLSearchParams({ q: selection.value?.n.name || '' }),
+)
+function backToMap() {
+  svg.value?.focus({ preventScroll: true })
+  svg.value?.scrollIntoView({ block: 'center' })
+}
 let token = 0
 let stopTilt = null
 function navigate(e) {
@@ -117,7 +125,7 @@ onUnmounted(() => {
       <div id="exploreArea" v-else-if="graph">
         <div class="atlas-grid">
           <div class="map-wrap">
-            <svg ref="svg" id="atlasSVG" aria-label="术语关系图"></svg>
+            <svg ref="svg" id="atlasSVG" tabindex="-1" aria-label="术语关系图"></svg>
             <div class="map-key">
               <span>中心</span><span>直接关联</span><span>间接关联</span
               ><span v-if="proof.size">引用路径</span>
@@ -129,11 +137,16 @@ onUnmounted(() => {
           </div>
           <aside id="inspector" ref="pane" aria-live="polite">
             <template v-if="selection">
+              <div class="spread inspector-heading">
+                当前节点
+                <button class="plain back-map" @click="backToMap"><ArrowUp :size="15" />回到图谱</button>
+              </div>
               <div class="spread">
                 <h2>{{ selection.n.name }}</h2>
                 <span class="tag">{{ selection.n.kind }}</span>
               </div>
               <div class="row map-nav">
+                <a :href="readingLink" class="read-term"><BookOpen :size="15" />查教材</a>
                 <a :href="'#wiki/' + selection.n.id">百科</a><a :href="'#ask/' + selection.n.id">去提问</a
                 ><a v-if="selection.n.id !== center" :href="'#network/' + selection.n.id">设为中心 →</a>
               </div>

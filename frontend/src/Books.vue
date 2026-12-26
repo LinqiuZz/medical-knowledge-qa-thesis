@@ -1,9 +1,11 @@
 <script setup>
 import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger } from 'reka-ui'
 import BookSelect from './BookSelect.vue'
-import { ref, shallowRef, computed, onMounted } from 'vue'
+import { ref, shallowRef, computed, onMounted, nextTick } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import {
   Search,
+  ListOrdered,
   ArrowRight,
   ChevronDown,
   ChevronRight,
@@ -28,9 +30,24 @@ const offset = Number(params.get('offset') || 0),
   data = shallowRef(),
   error = ref('')
 const chapters = computed(() => books.value[book.value]?.chapters || {})
+const narrow = useMediaQuery('(max-width: 960px)')
+const indexOpen = ref(false)
+const active = ref(null)
+async function readPassage(index) {
+  active.value = index
+  if (narrow.value) indexOpen.value = false
+  await nextTick()
+  const passage = document.getElementById('passage-' + index)
+  passage?.focus({ preventScroll: true })
+  passage?.scrollIntoView({ block: 'start' })
+}
 const icons = [HeartPulse, Stethoscope, BookText, Activity, Brain, ShieldPlus]
 function url(p = {}) {
   return '/ui/books.html?' + new URLSearchParams(p)
+}
+function selectBook(key) {
+  book.value = key
+  chapter.value = ''
 }
 function search() {
   location.href = url({
@@ -76,14 +93,25 @@ function searchExample(word) {
     <form id="lookup" class="panel stack" @submit.prevent="search">
       <div class="picker">
         <BookSelect
-          id="book" label="教材" all="全部教材" :options="books" :model-value="book"
-          @update:model-value="book = $event; chapter = ''"
+          id="book"
+          label="教材"
+          all="全部教材"
+          :options="books"
+          :model-value="book"
+          @update:model-value="selectBook"
           v-slot="{ item }"
-        >{{ item.name }}</BookSelect>
+          >{{ item.name }}</BookSelect
+        >
         <BookSelect
-          id="chapter" label="章节" all="全部章节" :options="chapters" v-model="chapter"
-          :disabled="!book" v-slot="{ item }"
-        >第 {{ item.number }} 章 · {{ item.name }}</BookSelect>
+          id="chapter"
+          label="章节"
+          all="全部章节"
+          :options="chapters"
+          v-model="chapter"
+          :disabled="!book"
+          v-slot="{ item }"
+          >第 {{ item.number }} 章 · {{ item.name }}</BookSelect
+        >
         <label
           >正文检索<input v-model="q" id="q" type="search" maxlength="100" placeholder="输入中文或英文关键词"
         /></label>
@@ -127,28 +155,62 @@ function searchExample(word) {
       <p v-if="data.vectors?.status === 'partial'" class="muted">
         索引仍在构建，以下结果只覆盖已完成的段落。
       </p>
-      <div class="stack" id="blocks">
-        <article v-for="r of data.items" :key="[r.book, r.chapter, r.seq].join('/')" class="panel">
-          <div class="spread">
-            <h3>
-              {{ books[r.book].name }} · 第 {{ books[r.book].chapters[r.chapter].number }} 章
-              {{ books[r.book].chapters[r.chapter].name }}
-            </h3>
-            <span class="tag">本地段号 {{ r.seq }}</span>
-          </div>
-          <small>{{ r.part }}　{{ r.heading }}</small>
-          <blockquote v-if="r.summary">中文摘要　{{ r.summary }}</blockquote>
-          <p lang="en">{{ r.body }}</p>
-          <div class="spread line">
-            <small>{{ books[r.book].title }} · Open RN · {{ books[r.book].year }} · CC BY 4.0</small>
-            <div class="row">
-              <a :href="url({ book: r.book, chapter: r.chapter, seq: r.seq })">本地原段</a
-              ><a :href="url({ book: r.book, chapter: r.chapter })">阅读本章</a
-              ><a :href="r.url" target="_blank" rel="noreferrer">在线原文 ↗</a>
+      <div class="reading-layout" :class="{ indexed: data.items.length > 1 }">
+        <CollapsibleRoot
+          v-if="data.items.length > 1"
+          class="panel passage-index"
+          :open="!narrow || indexOpen"
+          @update:open="indexOpen = $event"
+        >
+          <CollapsibleTrigger v-if="narrow" class="source-toggle">
+            本页目录 · {{ data.items.length }} 段 <ChevronDown :size="16" />
+          </CollapsibleTrigger>
+          <h3 v-else><ListOrdered :size="18" /> 本页目录</h3>
+          <CollapsibleContent>
+            <button
+              v-for="(r, i) in data.items"
+              :key="i"
+              :aria-current="active === i ? 'location' : undefined"
+              :aria-controls="'passage-' + i"
+              @click="readPassage(i)"
+            >
+              <b>{{ offset + i + 1 }}</b>
+              <span
+                >{{ books[r.book].name }} · 第 {{ books[r.book].chapters[r.chapter].number }} 章
+                <small>{{ r.heading || books[r.book].chapters[r.chapter].name }} · 段 {{ r.seq }}</small>
+              </span>
+            </button>
+          </CollapsibleContent>
+        </CollapsibleRoot>
+        <div class="stack" id="blocks">
+          <article
+            v-for="(r, i) of data.items"
+            :key="[r.book, r.chapter, r.seq].join('/')"
+            class="panel"
+            :id="'passage-' + i"
+            tabindex="-1"
+          >
+            <div class="spread">
+              <h3>
+                {{ books[r.book].name }} · 第 {{ books[r.book].chapters[r.chapter].number }} 章
+                {{ books[r.book].chapters[r.chapter].name }}
+              </h3>
+              <span class="tag">本地段号 {{ r.seq }}</span>
             </div>
-          </div>
-        </article>
-        <p v-if="!data.items.length">可清空章节筛选，或换用英文术语。中文检索覆盖部分常用词。</p>
+            <small>{{ r.part }}　{{ r.heading }}</small>
+            <blockquote v-if="r.summary">中文摘要　{{ r.summary }}</blockquote>
+            <p lang="en">{{ r.body }}</p>
+            <div class="spread line">
+              <small>{{ books[r.book].title }} · Open RN · {{ books[r.book].year }} · CC BY 4.0</small>
+              <div class="row">
+                <a :href="url({ book: r.book, chapter: r.chapter, seq: r.seq })">本地原段</a
+                ><a :href="url({ book: r.book, chapter: r.chapter })">阅读本章</a
+                ><a :href="r.url" target="_blank" rel="noreferrer">在线原文 ↗</a>
+              </div>
+            </div>
+          </article>
+          <p v-if="!data.items.length">可清空章节筛选，或换用英文术语。中文检索覆盖部分常用词。</p>
+        </div>
       </div>
       <div class="row pager" v-if="data.total > pageSize || offset">
         <button id="prev" :disabled="offset < pageSize" @click="page(-pageSize)">
@@ -215,7 +277,7 @@ function searchExample(word) {
   min-height: 40px;
   justify-content: space-between;
 }
-.source-toggle[data-state="open"] svg {
+.source-toggle[data-state='open'] svg {
   transform: rotate(180deg);
 }
 .semantic-options {

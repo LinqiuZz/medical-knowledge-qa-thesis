@@ -242,3 +242,144 @@
     justify-content: center;
   }
 }
+
+/* Reading and exploration use the same frame as the question workspace. */
+.books-page,
+.network-view {
+  max-width: 1240px;
+  margin-inline: auto;
+}
+.books-page .panel,
+.network-view .atlas,
+.network-view #inspector {
+  background: var(--paper-solid);
+  box-shadow: 0 4px 16px #193e6f06;
+}
+.reading-layout.indexed {
+  display: grid;
+  grid-template-columns: clamp(248px, 24vw, 316px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.books-page .passage-index {
+  position: sticky;
+  top: 76px;
+  padding: 14px;
+  max-height: calc(100dvh - 92px);
+  overflow: auto;
+  z-index: 3;
+}
+.passage-index h3,
+.read-term {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.passage-index h3 {
+  margin: 4px 10px 12px;
+}
+.passage-index > div button {
+  display: flex;
+  width: 100%;
+  align-items: start;
+  justify-content: start;
+  gap: 10px;
+  padding: 12px 9px;
+  text-align: left;
+  font-size: 14px;
+  border: 0;
+  background: transparent;
+}
+.passage-index > div button:is(:hover, [aria-current]) {
+  background: var(--soft);
+  color: var(--primary);
+}
+.passage-index b {
+  color: var(--primary);
+  min-width: 22px;
+}
+.passage-index small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.reading-layout #blocks,
+.passage-index span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#blocks article {
+  scroll-margin-top: 84px;
+}
+#blocks article:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.books-page #blocks p {
+  max-width: 76ch;
+}
+.network-view .atlas-grid {
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 25vw, 340px);
+}
+.network-view .atlas-tools {
+  gap: 12px;
+}
+.network-view .atlas-tools select {
+  min-width: 0;
+}
+.network-view .map-nav {
+  gap: 8px 16px;
+  margin-bottom: 14px;
+}
+.network-view .map-nav a,
+.network-view .levels button,
+.network-view .zoom button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.inspector-heading {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.inspector-heading .back-map {
+  display: none;
+}
+@media (max-width: 960px) {
+  .reading-layout.indexed,
+  .network-view .atlas-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .books-page .passage-index {
+    top: 62px;
+    padding: 4px 14px;
+    max-height: 52dvh;
+  }
+  .passage-index .source-toggle {
+    min-height: 44px;
+  }
+  #blocks article {
+    scroll-margin-top: 132px;
+  }
+  .network-view #inspector {
+    height: auto;
+    border: 0;
+    padding: 0 16px 18px;
+  }
+  .network-view #atlasSVG {
+    height: clamp(280px, 40dvh, 400px);
+  }
+  .inspector-heading .back-map {
+    display: inline-flex;
+    min-height: 44px;
+  }
+  .network-view .atlas-tools label {
+    min-width: 0;
+  }
+  .network-view .atlas-tools select {
+    width: min(52vw, 260px);
+  }
+}

@@ -249,3 +249,50 @@ test('an Ask term deep link waits for the catalog to preselect its context', { t
     await page.close()
   }
 })
+
+test('passage index jumps to the matching result and collapses on narrow screens', async () => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  try {
+    await page.goto(host + '/ui/books.html?q=心电图')
+    const index = page.locator('.passage-index')
+    const rows = index.locator('button[aria-controls^="passage-"]')
+    await rows.first().waitFor()
+    assert.equal(await rows.count(), 8)
+    await rows.nth(2).click()
+    await page.waitForSelector('#passage-2:focus')
+    await page.setViewportSize({ width: 390, height: 844 })
+    const toggle = index.getByRole('button', { name: /本页目录/ })
+    await toggle.click()
+    await rows.nth(5).click()
+    await page.waitForSelector('#passage-5:focus')
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+    const box = await page.locator('#passage-5').boundingBox()
+    assert.ok(box.y >= 110 && box.y < 844)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+    await page.click('#next')
+    await page.waitForURL(url => url.searchParams.get('offset') === '8')
+    await toggle.click()
+    assert.equal(await rows.first().locator('b').innerText(), '9')
+  } finally {
+    await page.close()
+  }
+})
+
+test('graph selection updates the textbook query and mobile return preserves zoom', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  try {
+    await page.goto(host + '/#network/QT')
+    await page.locator('[data-node="TW"]').click()
+    await page.click('#zoomIn')
+    const svg = page.locator('#atlasSVG')
+    const box = await svg.getAttribute('viewBox')
+    await page.getByRole('button', { name: '回到图谱' }).click()
+    assert.equal(await svg.getAttribute('viewBox'), box)
+    assert.equal(await page.locator('#inspector h2').innerText(), 'T波')
+    await page.getByRole('link', { name: '查教材' }).click()
+    await page.waitForURL(url => url.pathname === '/ui/books.html' && url.searchParams.get('q') === 'T波')
+    assert.equal(await page.inputValue('#q'), 'T波')
+  } finally {
+    await page.close()
+  }
+})
