@@ -24,6 +24,7 @@ import {
   History,
   LogIn,
 } from '@lucide/vue'
+import { useMediaQuery } from '@vueuse/core'
 import Login from './Login.vue'
 import Mark from './Mark.vue'
 import LiquidCanvas from './webgpu/LiquidCanvas.vue'
@@ -121,17 +122,15 @@ const section = computed(() =>
 )
 const label = computed(() => section.value[1].find(([key]) => key === route.value.page)[1])
 const restored = ref(false)
-const small = window.matchMedia('(max-width: 860px)')
-const narrow = ref(small.matches),
-  compact = ref(false),
-  menu = ref(false)
+const narrow = useMediaQuery('(max-width: 960px)')
+const tablet = useMediaQuery('(min-width: 961px) and (max-width: 1179px)')
+const compact = ref(tablet.value)
+const menu = ref(false)
+watch(tablet, (value) => { compact.value = value })
+watch(narrow, () => { menu.value = false })
 const sidebarHint = computed(() =>
   narrow.value ? (menu.value ? '关闭导航' : '打开导航') : compact.value ? '展开侧栏' : '收起侧栏',
 )
-function resize() {
-  narrow.value = small.matches
-  menu.value = false
-}
 const quiet = ref(localStorage.getItem('heartqa.motion') === 'off')
 watch(
   quiet,
@@ -217,7 +216,6 @@ watch(label, (v) => (document.title = v + ' · 心知'), { immediate: true })
 onMounted(() => {
   window.addEventListener('hashchange', change)
   window.addEventListener('keydown', escape)
-  small.addEventListener('change', resize)
   stopSpecular = startSpecularTracking()
   restore()
     .catch(fail)
@@ -230,7 +228,6 @@ onUnmounted(() => {
   evidenceScope.dispose()
   window.removeEventListener('hashchange', change)
   window.removeEventListener('keydown', escape)
-  small.removeEventListener('change', resize)
   stopSpecular?.()
 })
 </script>

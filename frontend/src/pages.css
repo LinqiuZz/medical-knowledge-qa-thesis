@@ -481,7 +481,7 @@ blockquote {
     background-position: -90% 0;
   }
 }
-@media (min-width: 861px) and (max-width: 1170px) {
+@media (min-width: 961px) and (max-width: 1179px) {
   :root {
     --nav: 195px;
     --pad: 22px;
@@ -554,7 +554,7 @@ blockquote {
     min-height: 45px;
   }
 }
-@media (max-width: 860px) {
+@media (max-width: 960px) {
   :root {
     --nav: 234px;
     --pad: 20px;

@@ -498,3 +498,52 @@ test('book and chapter select reset together and source disclosure works by keyb
     await page.close()
   }
 })
+
+test('workbench adapts the same references and upload limits across breakpoints', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, reducedMotion: 'reduce' })
+  page.setDefaultTimeout(12000)
+  try {
+    await page.route('**/api/attachments/limits', route =>
+      route.fulfill({ json: { max_files_per_question: 2, max_bytes: 3145728 } }),
+    )
+    await openAsk(page)
+    const rail = page.locator('.source-index')
+    await rail.waitFor()
+    await page.locator('.attach-btn[aria-label*="3 MB"][aria-label*="2 个"]').waitFor()
+    const inline = page.locator('#answer .part .ref')
+    const ids = await inline.evaluateAll(items => [...new Set(items.map(item => item.dataset.ref))])
+    const links = rail.locator('.source-entry')
+    assert.deepEqual((await links.evaluateAll(items => items.map(item => item.dataset.ref))).sort(), ids.sort())
+    await rail.locator('button[aria-expanded]').click()
+    await links.first().waitFor({ state: 'hidden' })
+    await rail.locator('button[aria-expanded]').click()
+    await links.first().click()
+    await page.locator('#inside blockquote').waitFor()
+    await page.keyboard.press('Escape')
+    await page.locator('#details').waitFor({ state: 'hidden' })
+    for (const width of [1180, 1179, 961, 960, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.waitForFunction((width) => {
+        const sidebar = document.querySelector('#sidebar')
+        const expanded = document.querySelector('[aria-controls="sidebar"]').getAttribute('aria-expanded')
+        return sidebar.inert === (width <= 960) &&
+          sidebar.closest('.shell').classList.contains('collapsed') === (width > 960 && width < 1180) &&
+          expanded === String(width >= 1180)
+      }, width)
+      assert.equal(await rail.isVisible(), width > 960)
+      assert.equal(await inline.first().isVisible(), true)
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    }
+    await page.getByRole('button', { name: '去提问' }).click()
+    await page.waitForSelector('#question:focus')
+    await page.locator('#options summary').click()
+    for (const locator of ['#mode', '#context', '#go', '#options .settings select']) {
+      for (const element of await page.locator(locator).all()) {
+        const box = await element.boundingBox()
+        if (box) assert.ok(box.x >= 0 && box.x + box.width <= 320, locator + JSON.stringify(box))
+      }
+    }
+  } finally {
+    await page.close()
+  }
+})
