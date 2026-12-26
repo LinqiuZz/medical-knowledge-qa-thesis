@@ -269,7 +269,13 @@ test('WebGPU fallback leaves no pointer, theme or motion listeners on the questi
       window.glassListeners = watched;
       Object.defineProperty(navigator, 'gpu', {
         configurable: true,
-        value: { requestAdapter: async () => { watched.attempts += 1; return null; } },
+        value: {
+          async requestAdapter(options) {
+            // The independent ambient canvas calls requestAdapter() without options.
+            if (options?.powerPreference === 'low-power') watched.attempts += 1;
+            return null;
+          },
+        },
       });
       const addListener = EventTarget.prototype.addEventListener;
       EventTarget.prototype.addEventListener = function (type, ...args) {
