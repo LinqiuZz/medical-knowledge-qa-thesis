@@ -1,4 +1,5 @@
 <script setup>
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
 import { computed, shallowRef, ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { catalog, terms, name, api } from './service.js'
 import { drawMap, factKey } from './map.js'
@@ -75,17 +76,19 @@ onUnmounted(() => {
             <option v-for="c of catalog" :key="c.id" :value="c.id">{{ c.name }} · {{ c.id }}</option>
           </select></label
         >
-        <div class="levels" aria-label="展开层数">
-          <button
-            v-for="d of [1, 2, 3]"
-            :key="d"
-            :data-depth="d"
-            :aria-pressed="depth === d"
-            @click="load(d)"
-          >
+        <!-- 再选当前层时保留层数并重试，避免请求空深度。 -->
+        <ToggleGroupRoot
+          class="levels"
+          aria-label="展开层数"
+          type="single"
+          orientation="horizontal"
+          :model-value="depth"
+          @update:model-value="load($event ?? depth)"
+        >
+          <ToggleGroupItem v-for="d of [1, 2, 3]" :key="d" :value="d" :data-depth="d">
             {{ d }} 层
-          </button>
-        </div>
+          </ToggleGroupItem>
+        </ToggleGroupRoot>
         <span class="muted" role="status" id="networkStats">{{
           graph
             ? (local ? '本地发布记录' : 'Neo4j') +
