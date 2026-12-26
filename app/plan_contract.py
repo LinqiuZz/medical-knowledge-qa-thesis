@@ -23,7 +23,13 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .question_syntax import clauses, is_comparison, sentence_spans
+from .question_syntax import (
+    background_groups,
+    clauses,
+    is_comparison,
+    sentence_spans,
+    without_quotes,
+)
 from .roles import ATTRIBUTE_TAIL
 from .terms import norm as normalize_text
 from .terms import spans as catalogue_spans
@@ -276,7 +282,7 @@ def _build_subquestion(
     clauses = _clause_spans(question, start, end)
     if not clauses:
         raise PlanContractError(f"subquestion {index} has no clause: {text!r}")
-    kinds = [_clause_kind(clause.text) for clause in clauses]
+    kinds = [_clause_kind(without_quotes(clause.text)) for clause in clauses]
     hits = list(catalogue_spans(text, catalogue))
     raw_mentions: list[tuple[int, int, list[str], Clause, int, int]] = []
     for a, b, ids in hits:
@@ -301,7 +307,7 @@ def _build_subquestion(
     # mention is not an exclusion at all.
     exclusion_ranges: dict[int, tuple[int, int]] = {}
     for clause in clauses:
-        cue = _exclusion_start(clause.text)
+        cue = _exclusion_start(without_quotes(clause.text))
         if cue is None:
             continue
         q_start = clause.start + cue
@@ -389,6 +395,20 @@ def _build_subquestion(
                 clause=clause.index,
             )
         )
+
+    # Background examples in balanced groups keep their offsets but cannot
+    # become targets; an explicit exclusion role already assigned wins.
+    balanced = [
+        (start + a, start + b)
+        for a, b in background_groups(
+            text, [(a, b) for a, b, *_ in raw_mentions]
+        )
+    ]
+    for mention in mentions:
+        if mention.role in {"target", "comparison"} and any(
+            a <= mention.start and mention.end <= b for a, b in balanced
+        ):
+            mention.role = "context"
 
     qualifiers: list[Qualifier] = []
     for clause, kind in zip(clauses, kinds, strict=True):

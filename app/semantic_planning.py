@@ -1,6 +1,7 @@
 """E2.1 closed-choice planning. Guarded online use requires explicit opt-in."""
 
 import asyncio
+import math
 from copy import deepcopy
 from time import perf_counter
 
@@ -127,14 +128,30 @@ def decode(data, request, plans):
     return {"version": "E2.1", "units": units}
 
 
+def _confidence(value):
+    """The public validator enforces the same score contract as decode."""
+    if (
+        type(value) not in (int, float)
+        or not math.isfinite(value)
+        or not 0 <= value <= 1
+    ):
+        raise ValueError("schema")
+    return value
+
+
 def validate(proposal, units, plans, vocabulary, ambiguous):
     updated = deepcopy(plans)
     for i, (u, p, text) in enumerate(
         zip(proposal["units"], updated, units, strict=True)
     ):
-        scores = [u["confidence"], *(r["confidence"] for r in u["roles"])]
+        scores = [
+            _confidence(u["confidence"]),
+            *(_confidence(r["confidence"]) for r in u["roles"]),
+        ]
         if u["antecedent"] is not None:
-            scores.append(u["antecedent_confidence"])
+            scores.append(_confidence(u.get("antecedent_confidence")))
+        elif u.get("antecedent_confidence") is not None:
+            _confidence(u["antecedent_confidence"])
         if min(scores) < 0.8:
             raise ValueError("low_confidence")
         spans = terms.spans(text, vocabulary)

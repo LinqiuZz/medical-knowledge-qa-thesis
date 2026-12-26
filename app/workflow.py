@@ -263,6 +263,17 @@ def plan(s: State, runtime: Runtime[Services]):
                 plans = guarded_plans(plans, candidate, audit)
                 if audit["applied"]:
                     planner = {"provider": "jev", "reason": "validated_roles"}
+    if mode == "guarded" and not audit:
+        # Make an ineligible guarded request distinguishable from guarded
+        # being off.  It never enters review and therefore spends no call.
+        audit = {
+            "version": "E2.1",
+            "status": "skipped",
+            "reason": "not_eligible",
+            "calls": 0,
+            "elapsed_ms": 0.0,
+            "applied": False,
+        }
     contract_shadow = None
     if os.getenv("HEARTQA_PLAN_CONTRACT") == "shadow":
         # Import and run only for the explicitly enabled server-side shadow.

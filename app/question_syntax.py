@@ -6,22 +6,32 @@ FIRST_ORDINALS = {"前者", "前一个", "前一种", "前一项", "第一个", 
 
 PAIRS = dict(zip("（(【[《〈「『〔{｛“‘", "）)】]》〉」』〕}｝”’", strict=True))
 CLOSERS = set(PAIRS.values())
+QUOTE_OPENERS = set("“‘「『\"'")
 SENTENCE_END = re.compile(r"[？?。!！；;\n]+")
 COMMA = re.compile("[，,]")
+_ASK = re.compile(
+    r"什么|啥|为何|为什么|哪|多久|多长|多少|几(?:项|种|个|次|秒|天|小时)|"
+    r"何时|吗|如何|怎么|含义|意思|请解释|请说明"
+)
+_CONTINUES = "的这那该其此它他她是即也又而并或及和与跟同"
 
 
 def _pairs(text):
     stack = []
     pairs = {}
     for i, char in enumerate(text):
-        if char in PAIRS:
-            stack.append((i, PAIRS[char]))
-        elif char in CLOSERS or char == '"':
+        if char in {'"', "'"}:
             if stack and stack[-1][1] == char:
                 start, _ = stack.pop()
                 pairs[start] = i
-            elif char == '"':
+            else:
                 stack.append((i, char))
+        elif char in PAIRS:
+            stack.append((i, PAIRS[char]))
+        elif char in CLOSERS:
+            if stack and stack[-1][1] == char:
+                start, _ = stack.pop()
+                pairs[start] = i
     return pairs
 
 
@@ -43,6 +53,41 @@ def surface(text):
     for start, end in groups(text):
         chars[start:end] = ["\0"] * (end - start)
     return "".join(chars)
+
+
+def without_quotes(text):
+    """Mask all quoted content (including nested quotes) while keeping offsets."""
+    chars = list(text)
+    for start, end in _pairs(text).items():
+        if text[start] in QUOTE_OPENERS:
+            chars[start : end + 1] = ["\0"] * (end - start + 1)
+    return "".join(chars)
+
+
+_GROUP_FILLERS = re.compile(r"(?:以及|[\s,，、和与及跟同或/？?。!！])+")
+
+
+def background_groups(text, mention_spans=()):
+    """Yield balanced groups whose mention is an aside rather than the subject."""
+    spans = tuple(mention_spans)
+    group_spans = tuple(groups(text))
+    has_top_level_mention = any(
+        not any(a <= start and end <= b for a, b in group_spans)
+        for start, end in spans
+    )
+    for a, b in group_spans:
+        inside = [(start, end) for start, end in spans if a <= start and end <= b]
+        if not inside:
+            continue
+        residue = list(text[a + 1 : b - 1])
+        for start, end in inside:
+            residue[start - a - 1 : end - a - 1] = ["\0"] * (end - start)
+        leftover = _GROUP_FILLERS.sub("", "".join(residue)).replace("\0", "")
+        if not leftover:
+            continue  # A quoted term or coordinated list remains a subject.
+        if not has_top_level_mention and _ASK.search(text[a:b]):
+            continue  # An explained/repeated question is the subject itself.
+        yield a, b
 
 
 def sentence_spans(text, *, skip_aside=None):
@@ -70,7 +115,25 @@ def sentence_spans(text, *, skip_aside=None):
         parts = []
         while i < b:
             if i in pairs:
-                i = pairs[i] + 1
+                close = pairs[i] + 1
+                inner = text[i + 1 : close - 1].rstrip()
+                rest = text[close:b].lstrip()
+                # A quoted question can be followed directly by the next
+                # question. Split at the closing quote only when the quote
+                # itself ends a sentence and the remainder starts a new ask.
+                if (
+                    rest
+                    and inner
+                    and inner[-1] in "？?。!！；;"
+                    and rest[0] not in "，,、。！？!?；;\n"
+                    and rest[0] not in _CONTINUES
+                    and (_ASK.search(rest) or SENTENCE_END.search(rest))
+                ):
+                    if start < close:
+                        parts.append((start, close))
+                    start = i = close
+                else:
+                    i = close
             elif end := SENTENCE_END.match(text, i, b):
                 if start < i:
                     parts.append((start, i))
@@ -99,6 +162,13 @@ def clauses(text, separator=COMMA):
 
 _EXPLICIT = re.compile(r"区别|异同|差别|差异|对比|相比|哪一?个.{0,12}更")
 _ATTRIBUTIVE = re.compile(r"不同的?(?:类型|种类|情况)")
+_DEGREE = re.compile(
+    r"^(?:高|低|大|小|多|少|长|短|快|慢|早|晚|强|弱|好|坏|轻|重|难|易|"
+    r"远|近|新|旧|深|浅|厚|薄|宽|窄|粗|细|冷|热|干|湿|优|差|明显|常见|少见|"
+    r"适合|适用|容易|简单|复杂|重要|危险|严重|稳定|频繁|罕见|普遍|典型|特殊|"
+    r"清楚|准确|敏感|特异|安全|有效|方便|经济|突出|显著|难以)"
+    r"(?=$|[\s，,。！？!?；;、]|的|吗|呢|是|和|与|及|以及|或|跟)"
+)
 
 
 def is_comparison(text, targets=()):
@@ -125,10 +195,15 @@ def is_comparison(text, targets=()):
     # A degree modifier in a definition is not an instruction to compare.
     if objects.startswith(("适合", "适用", "容易", "常见", "明显", "难以", "少见")):
         return False
+    if _DEGREE.match(objects):
+        return False
     if any(join in objects for join in ("与", "和", "、", "跟", "以及")):
         return True
     if objects.startswith(("两", "这两", "它们", "二者", "一下", "下")):
         return True
     if any(word in objects for word in ("是什么", "什么是", "指什么", "含义", "吗", "的")):
         return False
+    # The verb 比较 after coordinated objects: “P波和T波比较，哪个高？”
+    if any(join in verb for join in ("与", "和", "、", "跟", "以及")):
+        return True
     return not objects or not verb.strip() or verb.endswith(("请", "再", "做", "来", "想"))
