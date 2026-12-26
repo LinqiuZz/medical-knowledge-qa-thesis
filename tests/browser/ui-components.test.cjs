@@ -365,3 +365,59 @@ test('page palette filters guest routes, clears on reopen and navigates by keybo
     await page.close()
   }
 })
+
+test('authentication tabs move focus without clearing input until activation', async () => {
+  const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } })
+  page.setDefaultTimeout(8000)
+  try {
+    await page.goto(host + '/#login')
+    const login = page.getByRole('tab', { name: '登录' })
+    const register = page.getByRole('tab', { name: '邮箱注册' })
+    await page.fill('#pwd', 'temporary-input')
+    await login.press('ArrowRight')
+    await page.waitForSelector('[role=tab]:focus:text("邮箱注册")')
+    assert.equal(await login.getAttribute('aria-selected'), 'true')
+    assert.equal(await page.inputValue('#pwd'), 'temporary-input')
+    await page.keyboard.press('Enter')
+    const panel = page.getByRole('tabpanel', { name: '邮箱注册' })
+    await panel.waitFor()
+    assert.equal(await register.getAttribute('aria-controls'), await panel.getAttribute('id'))
+    assert.equal(await page.inputValue('#pwd'), '')
+    await register.press('End')
+    await page.waitForSelector('[role=tab]:focus:text("找回密码")')
+    await page.keyboard.press('Space')
+    await page.getByRole('tabpanel', { name: '找回密码' }).waitFor()
+    assert.equal(await page.locator('#user').count(), 0)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  } finally {
+    await page.close()
+  }
+})
+
+test('graph keyboard selection and retry never send an empty depth', async () => {
+  const page = await browser.newPage()
+  page.setDefaultTimeout(8000)
+  try {
+    const depths = []
+    await page.route('**/api/explore/**', (route) => {
+      depths.push(new URL(route.request().url()).searchParams.get('depth'))
+      return route.continue()
+    })
+    await page.goto(host + '/#network')
+    await page.waitForSelector('#networkStats:text("个术语")')
+    await page.locator('[data-depth="2"]').press('ArrowLeft')
+    await page.waitForSelector('[data-depth="1"]:focus')
+    assert.deepEqual(depths, ['2'])
+    await page.keyboard.press('Space')
+    await page.waitForSelector('[data-depth="1"][aria-pressed="true"]')
+    await page.waitForSelector('#networkStats:text("个术语")')
+    const retry = page.waitForRequest('**/api/explore/**')
+    await page.click('[data-depth="1"]')
+    await retry
+    await page.waitForSelector('#networkStats:text("个术语")')
+    assert.deepEqual(depths, ['2', '1', '1'])
+    assert.equal(await page.locator('.levels [aria-pressed=true]').count(), 1)
+  } finally {
+    await page.close()
+  }
+})
