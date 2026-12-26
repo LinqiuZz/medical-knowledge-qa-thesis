@@ -3,6 +3,8 @@
 从项目根目录运行。需要 Node.js、已安装项目 Python 依赖的环境，以及 Playwright Chromium。测试启动独立的本机 Uvicorn 和 Chromium，使用临时 SQLite 与随机维护账号。测试结束清理临时库。
 
 ```powershell
+# request-lifecycle.test.mjs 从 frontend/src 加载 Vue，需先按锁文件安装依赖
+npm ci --prefix frontend --no-audit --no-fund --prefer-offline
 $browserDeps = Join-Path $env:TEMP 'heartqa-browser-deps'
 npm install --prefix $browserDeps --no-package-lock playwright@1.62.1
 node (Join-Path $browserDeps 'node_modules/playwright/cli.js') install chromium
@@ -22,6 +24,21 @@ node --test tests/browser/links.test.mjs
 node --test tests/browser/user-pages.test.cjs
 node --test tests/browser/idempotency.test.cjs
 node --test tests/browser/response-body.test.cjs
+```
+
+完整回归可在上述依赖和环境变量就绪后执行。默认数据会跳过双语教材用例，以下命令单独补测该用例并恢复原数据配置。实时图谱用例仍需下文的独立 Neo4j 环境。
+
+```powershell
+node --test --test-concurrency=1 tests/browser/*.test.cjs tests/browser/*.test.mjs tests/frontend/*.test.mjs
+if ($LASTEXITCODE) { throw '浏览器或前端回归失败' }
+$previousProfile = $env:HEARTQA_TEST_PROFILE
+try {
+    $env:HEARTQA_TEST_PROFILE = 'textbooks'
+    node --test --test-name-pattern='Textbook answer opens' tests/browser/editor-and-evidence.test.cjs
+    if ($LASTEXITCODE) { throw '双语教材回归失败' }
+} finally {
+    $env:HEARTQA_TEST_PROFILE = $previousProfile
+}
 ```
 
 `liquid-glass.test.mjs` 只需要 Node.js（CI 使用 Node 22，不安装 Playwright），由 `.github/workflows/ci.yml` 的 “Check WebGPU controller and shader” 步骤运行。它用进程内 mock WebGPU 设备覆盖 WGSL/控制器辅助函数、着色器编译错误与警告、设备丢失清理、`setPaused`、`document.hidden`/`visibilitychange`、IntersectionObserver 离屏停启、`pushErrorScope`/`popErrorScope` 管线校验错误回退、render/ResizeObserver 中 `configureSurface()` 抛错回退，以及 submit 失败清理。**这些 mock 测试不是真实 GPU 适配器验收**；无 GPU 时的浏览器真实回退由 `editor-and-evidence.test.cjs` 的用例覆盖。
