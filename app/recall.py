@@ -72,7 +72,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
     comparison = tuple(ids) if intent == "comparison" and len(ids) > 1 else ()
     key = revisions, search_text, phrases, budget, comparison
     with store.database() as db:
-        if set(articles) != store.active_ids(db):
+        if set(articles) != store.request_active_ids(db):
             return Gap("insufficient", "检索期间资料发生变化，请重新查询。")
         if trial and trial.vector_only:
             lexical = []
@@ -103,7 +103,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
         if hits:
             vector_hits = list(hits)
             with store.database() as db:
-                if set(articles) != store.active_ids(db):
+                if set(articles) != store.request_active_ids(db):
                     return Gap("insufficient", "向量检索期间资料发生变化，请重新查询。")
             lexical = sag2.combine(lexical, [{"id": pid} for pid in hits])[:budget]
     # A follow-up chain starts from the entity just discussed.  Resolve the
@@ -136,7 +136,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             expanded = search_text + " " + " ".join(catalogue[target]["aliases"])
             if expanded != search_text:
                 with store.database() as db:
-                    if set(articles) != store.active_ids(db):
+                    if set(articles) != store.request_active_ids(db):
                         return Gap("insufficient", "检索期间资料发生变化，请重新查询。")
                     ekey = (
                         revisions,
@@ -307,7 +307,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
         policy = "jev" if semantic and q.decision == "jev" and rerank.enabled() else False
     if policy and mode in {"rag", "hybrid", "sag"} and not trace.get("fallback"):
         with store.database() as db:
-            if set(articles) != store.active_ids(db):
+            if set(articles) != store.request_active_ids(db):
                 return Gap("insufficient", "重排前资料已更新，请重新查询。")
         run = policy is True
         if policy == "jev":
@@ -320,14 +320,14 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
         if run:
             if policy == "jev":
                 with store.database() as db:
-                    if set(articles) != store.active_ids(db):
+                    if set(articles) != store.request_active_ids(db):
                         return Gap("insufficient", "决策期间资料已更新，请重新查询。")
             candidates, trace["rerank"] = rerank.rank(q.question, candidates, evidence)
             calls["qwen"] = int(trace["rerank"]["status"] not in {"too_few", "missing_key"})
             ranking = {pid: i for i, pid in enumerate(candidates)}
     if mode in {"hybrid", "sag2"}:
         with store.database() as db:
-            if set(articles) != store.active_ids(db):
+            if set(articles) != store.request_active_ids(db):
                 return Gap("insufficient", "扩展前资料已更新，请重新查询。")
             candidates = sag2.search(
                 db,

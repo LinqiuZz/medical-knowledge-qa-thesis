@@ -284,8 +284,7 @@ def review(q, units, plans, catalogue, ambiguous, *, client=None):
         data = decision._ask(settings, request, client or DeadlineClient())
         proposal = decode(data, request, plans)
         log["proposal"] = proposal
-        with store.database() as db:
-            _, current, _, vocabulary = store.snapshot(db)
+        _, current, _, vocabulary = store.request_snapshot()
         if current is not catalogue:
             raise ValueError("stale")
         updated = validate(proposal, units, plans, vocabulary, ambiguous)

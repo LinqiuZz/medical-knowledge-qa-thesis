@@ -20,7 +20,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from . import entity_roles, subquestion_result
-from .plan_contract import PlanContractError, QuestionPlan, build, validate
+from .plan_contract import PlanContractError, QuestionPlan, build, validate_sequential
 
 ENV = "HEARTQA_PLAN_CONTRACT"
 MODE = "shadow"
@@ -371,33 +371,26 @@ def trace_shadow(
             actual[index] = [str(entity) for entity in entities]
 
         reasons = {index: _ACTUAL_REASON for index in actual}
-        prior: list[dict[str, Any]] = []
-        report = None
-        for index in range(len(rows)):
-            # Re-run until every earlier validated target is available as a
-            # PriorState.  There are at most eight units, so this is cheap.
-            report = validate(
-                plan,
-                catalogue,
-                prior=prior,
-                actual=actual,
-                actual_reasons=reasons,
-            )
+
+        def build_prior(index: int, diff: Any) -> dict[str, Any]:
             row = rows[index]
             status = row.get("status")
             if status not in _PRIOR_STATUSES:
                 status = "unanswered"
-            evidence = _direct_evidence(row, status)
-            prior.append(
-                {
-                    "index": index,
-                    "status": status,
-                    "targets": list(report.diffs[index].validated),
-                    "direct_evidence": evidence,
-                }
-            )
-        assert report is not None
+            return {
+                "index": index,
+                "status": status,
+                "targets": list(diff.validated),
+                "direct_evidence": _direct_evidence(row, status),
+            }
 
+        report, prior = validate_sequential(
+            plan,
+            catalogue,
+            prior_builder=build_prior,
+            actual=actual,
+            actual_reasons=reasons,
+        )
         ids = [_stable_subquestion_id(row, index) for index, row in enumerate(rows)]
         prior_audit = [
             {**item, "subquestion_id": ids[item["index"]]} for item in prior

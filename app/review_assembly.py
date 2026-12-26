@@ -603,10 +603,8 @@ def _ledger_view(before: dict[str, int] | None, after: dict[str, int] | None) ->
 def _load_evidence() -> tuple[dict[str, Any], set[str]]:
     from . import store
 
-    with store.database() as db:
-        evidence = store.snapshot(db)[2]
-        active_ids = store.active_ids(db)
-    return evidence, active_ids
+    payload, active_ids = store.request_snapshot_and_active()
+    return payload[2], active_ids
 
 
 def _reason_counts(values: list[dict[str, Any]]) -> dict[str, int]:

@@ -120,6 +120,8 @@ def retired_candidate_ids(connection: Any) -> frozenset[str]:
     exposed separately for the hard ``withdrawn`` verdict.
     """
 
+    from . import db_trace
+    db_trace.count("withdrawn_scans")
     rows = connection.execute(
         "SELECT id, article FROM revision WHERE state IN ('withdrawn','superseded')"
     )
