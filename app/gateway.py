@@ -10,6 +10,7 @@ from collections import Counter, OrderedDict
 from concurrent.futures import CancelledError
 from contextlib import contextmanager
 from contextvars import ContextVar
+from .request_context import budget
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
@@ -233,7 +234,6 @@ class RequestBudget:
     kind: str | None = None
 
 
-budget = ContextVar("heartqa_request_budget", default=None)
 
 
 def mark_authenticated(name: str | None = None, role: str | None = None):
