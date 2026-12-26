@@ -392,6 +392,32 @@ def _abandon_reason(exc):
     return model_budget.classify_exception(exc).reason
 
 
+_USAGE_INT_FIELDS = (
+    "prompt_tokens",
+    "input_tokens",
+    "completion_tokens",
+    "output_tokens",
+    "total_tokens",
+)
+_USAGE_COST_FIELDS = ("cost_cny", "cost", "total_cost", "amount_cny")
+
+
+def _extract_usage(raw):
+    """Extract only whitelisted numeric billing fields, never response text."""
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    for field in _USAGE_INT_FIELDS:
+        value = raw.get(field)
+        if type(value) is int and 0 <= value < 10**12:
+            out[field] = value
+    for field in _USAGE_COST_FIELDS:
+        value = raw.get(field)
+        if type(value) in (int, float) and math.isfinite(value) and value >= 0:
+            out[field] = float(value)
+    return out
+
+
 def post(provider, url, *, client=None, timeout=None, **options):
     check_send_guard()
     options["timeout"] = _options(provider, timeout)
@@ -417,11 +443,13 @@ def post(provider, url, *, client=None, timeout=None, **options):
             started = False
             committed = False
             recorded = False
+            observed_usage = {}
             try:
                 with transport.attempt(
                     provider, retry=_index_retry.get(), before_send=before_send
                 ) as usage:
                     check_send_guard()
+                    observed_usage = usage
                     ledger.attempt_started(admission)
                     started = True
                     with stage_sending():
@@ -430,7 +458,13 @@ def post(provider, url, *, client=None, timeout=None, **options):
                     response.raise_for_status()
                     body = response.json()
                     if isinstance(body, dict) and isinstance(body.get("usage"), dict):
-                        usage.update(body["usage"])
+                        usage.update(_extract_usage(body["usage"]))
+                    # A buffered response can arrive successfully after the
+                    # total wall-clock deadline.  Per-read httpx timeouts do
+                    # not bound the whole call; preserve known billing fields
+                    # on the failed attempt while refusing to return, cache or
+                    # count the response as a success.
+                    ledger.check_deadline()
                     ledger.attempt_succeeded(admission, body, usage)
                     recorded = True
                     return body
@@ -442,7 +476,7 @@ def post(provider, url, *, client=None, timeout=None, **options):
                         admission, reason=_abandon_reason(exc)
                     )
                 elif not recorded:
-                    ledger.attempt_failed(admission, exc)
+                    ledger.attempt_failed(admission, exc, usage=observed_usage)
                 raise
     with transport.attempt(provider, retry=_index_retry.get()) as usage:
         with stage_sending():
@@ -451,7 +485,7 @@ def post(provider, url, *, client=None, timeout=None, **options):
         response.raise_for_status()
         body = response.json()
         if isinstance(body, dict) and isinstance(body.get("usage"), dict):
-            usage.update(body["usage"])
+            usage.update(_extract_usage(body["usage"]))
         return body
 
 
@@ -520,11 +554,13 @@ def _stream_with_ledger(ledger, provider, url, decode, options):
                 if remaining is not None:
                     options["timeout"] = _options(provider, max_seconds=remaining)
 
+            observed_usage = {}
             try:
                 with transport.attempt(
                     provider, retry=attempt > 0, before_send=before_send
                 ) as usage:
                     check_send_guard()
+                    observed_usage = usage
                     ledger.attempt_started(admission)
                     begun = True
                     with stage_sending():
@@ -532,9 +568,11 @@ def _stream_with_ledger(ledger, provider, url, decode, options):
                         with httpx.stream("POST", url, **options) as response:
                             response.raise_for_status()
                             for token in decode(response, usage):
+                                ledger.check_deadline()
                                 collected.append(token)
                                 emitted = True
                                 yield token
+                            ledger.check_deadline()
                 ledger.attempt_succeeded(admission, collected, usage)
                 recorded = True
                 return
@@ -546,7 +584,7 @@ def _stream_with_ledger(ledger, provider, url, decode, options):
                 if not begun:
                     ledger.abandon(admission, reason=_abandon_reason(exc))
                 else:
-                    ledger.attempt_failed(admission, exc)
+                    ledger.attempt_failed(admission, exc, usage=observed_usage)
                 if (
                     emitted
                     or attempt >= POLICIES[provider].retries
@@ -567,5 +605,5 @@ def _stream_with_ledger(ledger, provider, url, decode, options):
                         admission, reason=_abandon_reason(exc)
                     )
                 elif not recorded:
-                    ledger.attempt_failed(admission, exc)
+                    ledger.attempt_failed(admission, exc, usage=observed_usage)
                 raise

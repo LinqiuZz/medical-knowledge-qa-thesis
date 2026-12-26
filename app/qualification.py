@@ -72,6 +72,7 @@ from typing import Any, Iterable, Mapping, Sequence
 from .numeric import (
     normalize_numeric_text as _normalize_numeric_text,
     numeric_phrase_present as _numeric_phrase_present,
+    numeric_sign_conflict as _numeric_sign_conflict,
     numeric_spans as _numeric_spans,
     numeric_tokens as _numeric_tokens,
     numeric_value as _numeric_value,
@@ -822,7 +823,9 @@ def _clause_reasons(
             if not _value_present(value, after):
                 if _value_present(value, left):
                     local.add("direction_conflict")
-                elif _numeric_value(value) is not None and _numeric_tokens(after):
+                elif (
+                    _numeric_value(value) is not None and _numeric_tokens(after)
+                ) or _numeric_sign_conflict(value, after):
                     local.add("value_conflict")
                 else:
                     # Missing is not a contradiction by itself: it remains the

@@ -252,3 +252,29 @@ def numeric_phrase_present(value: Any, text: Any) -> bool:
             ):
                 return True
         pos = idx + 1
+
+
+def numeric_sign_conflict(value: Any, text: Any) -> bool:
+    """Whether value names a number that occurs in text only with the opposite sign.
+
+    Positive range bounds are stored without a sign, so 5-7mg and
+    5mg-7mg contain the positive numbers 5 and 7 while 5mg -7mg
+    contains 5 and -7.  Asking for -7mg against the first two, or
+    7mg against the last one, is an explicit numeric contradiction and must
+    be a hard value_conflict rather than a reviewable uncertainty.
+
+    A magnitude that never occurs (for example 4mg against 14mg) is not
+    a sign conflict and keeps the softer missing-value bucket.
+    """
+
+    value_tokens = numeric_tokens(value)
+    if not value_tokens:
+        return False
+    text_tokens = numeric_tokens(text)
+    if not text_tokens or value_tokens <= text_tokens:
+        return False
+    text_abs = {token.lstrip("+-") for token in text_tokens}
+    return any(
+        token not in text_tokens and token.lstrip("+-") in text_abs
+        for token in value_tokens
+    )

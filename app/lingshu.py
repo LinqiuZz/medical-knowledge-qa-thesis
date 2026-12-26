@@ -551,6 +551,8 @@ def grounded(q, result, *, guard=None):
 
 
 def _classify_error(exc: Exception) -> str:
+    if isinstance(exc, model_budget.ModelCallStopped) and exc.reason == "deadline_exceeded":
+        return exc.reason
     if isinstance(exc, StreamCancelled):
         return "revoked" if str(exc) == "revoked" else "cancelled"
     if isinstance(exc, httpx.HTTPStatusError):
