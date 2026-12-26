@@ -12107,7 +12107,7 @@ var ay = { style: {
 			}
 		}), null, 16, oy)])], 6)], 64));
 	}
-}), cy = "^\\d+$", ly = "服务返回的数据格式异常，请稍后重试。", uy = "响应传输中断，请检查网络后重试。", dy = "该请求已受理，请勿重复提交。", fy = "请求失败，请检查服务及输入格式";
+}), cy = "^\\d+$", ly = "无法识别服务返回的数据格式，请稍后重试。", uy = "响应传输中断，请检查网络后重试。", dy = "该请求已受理，请勿重复提交。", fy = "请求失败，请检查服务及输入格式";
 function py(e, t) {
 	if (e >= 200 && e < 300) try {
 		return {
@@ -12137,7 +12137,7 @@ function my(e) {
 function hy(e, t) {
 	if (e >= 200 && e < 300) {
 		let e = /* @__PURE__ */ Error(uy);
-		return e.reconnect = !0, e.cause = t, e;
+		return e.status = 0, e.reconnect = !0, e.cause = t, e;
 	}
 	let n = /* @__PURE__ */ Error(e === 409 ? dy : fy);
 	return n.status = e, n.reconnect = !1, n.cause = t, n;
