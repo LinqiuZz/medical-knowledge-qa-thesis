@@ -38,7 +38,7 @@ def metrics(result):
     outcomes = {
         f"{section}_status": generation[section]
         for section, allowed in (
-            ("material", ("observed", "fallback")),
+            ("material", ("observed", "fallback", "local_only", "cancelled", "revoked")),
             ("answer", ("verified", "fallback")),
         )
         if generation.get(section) in allowed

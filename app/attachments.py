@@ -435,7 +435,131 @@ def _public(meta: dict) -> dict:
     result["expires_at"] = _expires_at(meta)
     result["ttl_seconds"] = ttl
     result["has_text"] = bool(meta.get("chunks"))
+    result["processing_mode"] = (
+        "wemm-embedding" if meta.get("embedded") else "local"
+    )
+    result["revoked"] = bool(meta.get("revoked", False))
     return result
+
+
+def _is_revoked(aid: str) -> bool:
+    try:
+        return bool(_load_meta(aid).get("revoked", False))
+    except HTTPException:
+        return True
+
+
+def resolve_consent(
+    ids: list[str], consent=None, *, metas: dict[str, dict] | None = None
+) -> dict:
+    """Fail-closed consent resolution separating embedding and multimodal uses."""
+    unique = list(dict.fromkeys(ids or []))
+    if consent is None:
+        status = "local"
+        want_embedding = False
+        want_multimodal = False
+        scoped = None
+    elif isinstance(consent, dict):
+        status = consent.get("status", "local")
+        want_embedding = bool(consent.get("embedding", False))
+        want_multimodal = bool(consent.get("multimodal", False))
+        scoped = consent.get("attachment_ids")
+    else:
+        status = getattr(consent, "status", "local")
+        want_embedding = bool(getattr(consent, "embedding", False))
+        want_multimodal = bool(getattr(consent, "multimodal", False))
+        scoped = getattr(consent, "attachment_ids", None)
+
+    if status not in {"local", "granted", "cancelled", "revoked"}:
+        status = "local"
+
+    if status != "granted":
+        return {
+            "status": status,
+            "embedding": False,
+            "multimodal": False,
+            "embedding_ids": [],
+            "multimodal_ids": [],
+            "trace": {
+                "status": status,
+                "embedding": False,
+                "multimodal": False,
+                "purposes": [],
+                "scoped_count": 0,
+            },
+        }
+
+    if scoped is not None:
+        allowed_set = set(scoped)
+        candidate_ids = [aid for aid in unique if aid in allowed_set]
+    else:
+        # A granted status without an explicit attachment scope is ambiguous.
+        # Fail closed instead of treating it as authorization for every upload.
+        candidate_ids = []
+
+    eligible_ids = []
+    revoked_any = False
+    for aid in candidate_ids:
+        meta = metas.get(aid) if metas is not None else None
+        is_revoked = bool(meta.get("revoked")) if meta is not None else _is_revoked(aid)
+        if is_revoked:
+            revoked_any = True
+            continue
+        eligible_ids.append(aid)
+
+    embedding_allowed = want_embedding and bool(eligible_ids)
+    multimodal_allowed = want_multimodal and bool(eligible_ids)
+    if candidate_ids and not eligible_ids and revoked_any:
+        effective_status = "revoked"
+    elif not embedding_allowed and not multimodal_allowed:
+        effective_status = "local"
+    else:
+        effective_status = "granted"
+
+    purposes = [
+        name
+        for name, ok in (
+            ("embedding", embedding_allowed),
+            ("multimodal", multimodal_allowed),
+        )
+        if ok
+    ]
+    return {
+        "status": effective_status,
+        "embedding": embedding_allowed,
+        "multimodal": multimodal_allowed,
+        "embedding_ids": eligible_ids if embedding_allowed else [],
+        "multimodal_ids": eligible_ids if multimodal_allowed else [],
+        "trace": {
+            "status": effective_status,
+            "embedding": embedding_allowed,
+            "multimodal": multimodal_allowed,
+            "purposes": purposes,
+            "scoped_count": len(eligible_ids) if effective_status == "granted" else 0,
+        },
+    }
+
+
+def revoke(aid: str) -> dict:
+    """Revoke external processing consent for one attachment and scrub cached vectors."""
+    cleanup()
+    aid = _check_id(aid)
+    folder = directory() / aid
+    with _LOCK:
+        meta = _load_meta(aid)
+        chunks = _load_chunks(aid)
+        changed_chunks = False
+        for chunk in chunks:
+            if "embedding" in chunk:
+                chunk.pop("embedding", None)
+                changed_chunks = True
+        meta["revoked"] = True
+        meta["embedded"] = False
+        meta["embedding"] = None
+        if changed_chunks or (folder / "chunks.json").is_file():
+            _write_json(folder / "chunks.json", chunks)
+        _write_json(folder / "meta.json", meta)
+        return _public(meta)
 
 
 def _refund_window(window: gateway.Window, key: str) -> None:
@@ -1420,7 +1544,7 @@ def _index(
     folder: Path,
     target: Path,
     owner: str | None = None,
-    semantic: bool = True,
+    semantic: bool = False,
     cancel: Event | None = None,
 ) -> dict:
     sem = _parse_semaphore()
@@ -1492,6 +1616,7 @@ def _index(
             "embedded": embedded or bool(image_embedding),
             "embedding": image_embedding,
             "created_at": created_at,
+            "revoked": False,
             "expires_at": created_at + _ttl_for(owner),
         }
         # Atomically transition from _INFLIGHT to _COMMITTED while writing metadata
@@ -1517,7 +1642,7 @@ def _index(
 async def save(
     upload: UploadFile,
     owner: str | None = None,
-    semantic: bool = True,
+    semantic: bool = False,
     client_key: str = "local",
     *,
     cancel: Event | None = None,
@@ -1765,15 +1890,63 @@ def _image_references(
     return [reference for _key, reference in ranked]
 
 
+def _ensure_embedded(
+    resources: list[tuple[dict, list[dict]]],
+    consented_ids: set[str],
+    cancel_check=None,
+) -> None:
+    """Embed only consented, unrevoked attachments that do not yet have vectors."""
+    for meta, chunks in resources:
+        aid = meta["id"]
+        if aid not in consented_ids:
+            continue
+        if (cancel_check and cancel_check()) or _is_revoked(aid):
+            raise embeddings.EmbeddingError("cancelled")
+        folder = directory() / aid
+        if meta["kind"] == "document":
+            if not chunks or all(chunk.get("embedding") for chunk in chunks):
+                continue
+            if _embed_chunks(chunks):
+                with _LOCK:
+                    if _is_revoked(aid):
+                        for chunk in chunks:
+                            chunk.pop("embedding", None)
+                        raise embeddings.EmbeddingError("cancelled")
+                    meta["embedded"] = True
+                    _write_json(folder / "chunks.json", chunks)
+                    _write_json(folder / "meta.json", meta)
+        elif meta["kind"] == "image":
+            if meta.get("embedding"):
+                continue
+            source = folder / "source"
+            if not source.is_file():
+                continue
+            packed = embeddings.pack(embeddings.embed_image(source.read_bytes()))
+            with _LOCK:
+                if _is_revoked(aid):
+                    raise embeddings.EmbeddingError("cancelled")
+                meta["embedding"] = packed
+                meta["embedded"] = True
+                _write_json(folder / "meta.json", meta)
+
+
 def references_report(
-    ids: list[str], question: str, semantic: bool = True
+    ids: list[str],
+    question: str,
+    semantic: bool = False,
+    *,
+    consent=None,
+    cancel_check=None,
 ) -> tuple[list[dict], dict]:
     """Return attachment references and the ranking metadata for the trace."""
     cleanup()
     unique = list(dict.fromkeys(ids or []))
     if not unique:
-        return [], {"ranking": "local-text"}
+        return [], {"ranking": "local-text", "consent": resolve_consent([], consent)["trace"]}
     resources = [(_load_meta(aid), _load_chunks(aid)) for aid in unique]
+    metas = {meta["id"]: meta for meta, _chunks in resources}
+    resolved = resolve_consent(unique, consent, metas=metas)
+    consented_ids = set(resolved["embedding_ids"])
 
     query_terms = set(_terms(question))
     entries = []
@@ -1795,36 +1968,77 @@ def references_report(
     semantic_images: dict[str, float] = {}
     embedded = False
     embedding_info = None
-    has_vectors = any(entry["chunk"].get("embedding") for entry in entries) or any(
-        meta.get("embedding") for meta, _chunks in resources if meta["kind"] == "image"
+    allow_embedding = (
+        resolved["embedding"]
+        and (semantic is not False)
+        and embeddings.enabled()
     )
-    if semantic and embeddings.enabled() and has_vectors:
-        try:
-            query = embeddings.unit(embeddings.embed_texts([question])[0])
-            if query is None:
-                raise embeddings.EmbeddingError("invalid_query_vector")
-            for position, entry in enumerate(entries):
-                vector = embeddings.unpack(entry["chunk"].get("embedding"))
-                if vector is not None and vector.shape == query.shape:
-                    semantic_text[position] = float(query @ vector)
-            for meta, _chunks in resources:
-                if meta["kind"] != "image":
-                    continue
-                vector = embeddings.unpack(meta.get("embedding"))
-                if vector is not None and vector.shape == query.shape:
-                    semantic_images[meta["id"]] = float(query @ vector)
-            embedded = bool(semantic_text or semantic_images)
-            embedding_info = (
-                {
-                    "provider": "wemm",
-                    "model": embeddings.model(),
-                    "dimensions": embeddings.dimensions(),
-                }
-                if embedded
-                else {"provider": "wemm", "error": "no_usable_vectors"}
+    if allow_embedding:
+        def _stopped() -> bool:
+            return bool(cancel_check and cancel_check()) or any(
+                _is_revoked(aid) for aid in consented_ids
             )
+
+        try:
+            with embeddings.cancel_scope(_stopped):
+                _ensure_embedded(resources, consented_ids, cancel_check=_stopped)
+                has_vectors = any(
+                    entry["meta"]["id"] in consented_ids
+                    and entry["chunk"].get("embedding")
+                    for entry in entries
+                ) or any(
+                    meta["id"] in consented_ids and meta.get("embedding")
+                    for meta, _chunks in resources
+                    if meta["kind"] == "image"
+                )
+                if has_vectors:
+                    if _stopped():
+                        raise embeddings.EmbeddingError("cancelled")
+                    query_vectors = embeddings.embed_texts([question])
+                    if not query_vectors:
+                        raise embeddings.EmbeddingError("invalid_query_vector")
+                    query = embeddings.unit(query_vectors[0])
+                    if query is None:
+                        raise embeddings.EmbeddingError("invalid_query_vector")
+                    for position, entry in enumerate(entries):
+                        if entry["meta"]["id"] not in consented_ids:
+                            continue
+                        vector = embeddings.unpack(entry["chunk"].get("embedding"))
+                        if vector is not None and vector.shape == query.shape:
+                            semantic_text[position] = float(query @ vector)
+                    for meta, _chunks in resources:
+                        if meta["kind"] != "image" or meta["id"] not in consented_ids:
+                            continue
+                        vector = embeddings.unpack(meta.get("embedding"))
+                        if vector is not None and vector.shape == query.shape:
+                            semantic_images[meta["id"]] = float(query @ vector)
+                    embedded = bool(semantic_text or semantic_images)
+                    embedding_info = (
+                        {
+                            "provider": "wemm",
+                            "model": embeddings.model(),
+                            "dimensions": embeddings.dimensions(),
+                        }
+                        if embedded
+                        else {
+                            "provider": "wemm",
+                            "error": "no_usable_vectors",
+                            "notice": "附件向量化未返回可用结果，已自动切换为本地文本排序。",
+                        }
+                    )
         except embeddings.EmbeddingError as exc:
-            embedding_info = {"provider": "wemm", "error": type(exc).__name__}
+            reason = str(exc) or type(exc).__name__
+            notice = (
+                "已取消附件向量化授权，已切换为本地文本排序。"
+                if reason == "cancelled"
+                else "附件向量化未完成，已自动切换为本地文本排序。"
+            )
+            embedding_info = {
+                "provider": "wemm",
+                "error": type(exc).__name__,
+                "reason": reason,
+                "notice": notice,
+            }
 
     if embedded:
         text_references = _text_references(entries, lexical, semantic_text, fused=True)
@@ -1852,7 +2066,10 @@ def references_report(
                 "match": "file",
             }
         )
-    report = {"ranking": "wemm-embedding" if embedded else "local-text"}
+    report = {
+        "ranking": "wemm-embedding" if embedded else "local-text",
+        "consent": resolved["trace"],
+    }
     if embedding_info:
         report["embedding"] = embedding_info
     return [*text_references, *images, *files][:MAX_REFERENCES], report

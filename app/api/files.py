@@ -15,7 +15,8 @@ async def add_attachment(
     request: Request,
     actor: auth.OptionalActor,
     file: Annotated[UploadFile, File()],
-    semantic: bool = True,
+    semantic: bool | None = None,
+    consent_embedding: bool = False,
 ):
     """上传图片或文档作为本次问答的检索参考；受单文件、解析、频率与存储配额约束。"""
     client_key = request.client.host if request.client else "unknown"
@@ -30,7 +31,7 @@ async def add_attachment(
     watcher = asyncio.create_task(watch_disconnect())
     try:
         return await attachments.save(
-            file, actor.name if actor else None, semantic,
+            file, actor.name if actor else None, consent_embedding and semantic is not False,
             client_key=client_key, cancel=cancel,
         )
     finally:
@@ -42,6 +43,13 @@ async def add_attachment(
 def attachment_limits(actor: auth.OptionalActor):
     """返回当前生效的附件格式、体积、解析、频率与存储配额上限。"""
     return attachments.limits(authenticated=bool(actor))
+
+
+@router.post("/api/attachments/{aid}/revoke", tags=["问答"])
+def revoke_attachment(aid: str, actor: auth.OptionalActor):
+    """撤销指定附件的外部处理授权并清除已缓存的云端向量。"""
+    attachments.check_owner(aid, actor.name if actor else None)
+    return attachments.revoke(aid)
 
 
 @router.get("/api/attachments/{aid}/file", tags=["问答"])

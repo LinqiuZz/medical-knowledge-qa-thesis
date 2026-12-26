@@ -266,8 +266,22 @@ def test_vision_sse_and_history_privacy(client, monkeypatch):
         yield "画面呈红色。"
 
     monkeypatch.setattr(lingshu, "tokens", image_answer)
-    request = {"question": "图中有什么颜色？", "attachments": [aid]}
-    assert client.post("/api/qa/stream", json=request).status_code == 404
+    unconsented = {"question": "图中有什么颜色？", "attachments": [aid]}
+    assert client.post("/api/qa/stream", json=unconsented).status_code == 404
+    local_data = events(client, headers=headers, **unconsented)[-1]["data"]
+    assert "material_answer" not in local_data
+    assert local_data["trace"]["lingshu"]["material"] == "local_only"
+
+    request = {
+        "question": "图中有什么颜色？",
+        "attachments": [aid],
+        "attachment_consent": {
+            "status": "granted",
+            "embedding": False,
+            "multimodal": True,
+            "attachment_ids": [aid],
+        },
+    }
     data = events(client, headers=headers, **request)[-1]["data"]
     assert data["material_answer"] == "画面呈红色。" and not data["claims"]
     saved = client.get(
