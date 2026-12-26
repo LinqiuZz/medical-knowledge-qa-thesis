@@ -1,7 +1,7 @@
 """Select and order directly supported evidence from bounded candidates."""
 
 import re
-from contextvars import ContextVar
+from .request_context import experiment
 from dataclasses import dataclass
 
 from . import chain, entity_roles, qualification_adapter, store
@@ -11,7 +11,6 @@ from .recall import collect
 from .terms import norm
 
 # Only the offline experiment runner sets this. Never selected by request JSON.
-experiment = ContextVar("retrieval_experiment", default=None)
 
 
 @dataclass

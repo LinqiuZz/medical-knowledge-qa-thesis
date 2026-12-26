@@ -256,7 +256,7 @@ def optional(
         ).fetchone()
     if not row:
         raise unauthorized()
-    gateway.mark_authenticated()
+    gateway.mark_authenticated(row["name"], row["role"])
     return Identity(row["name"], row["role"], key)
 
 

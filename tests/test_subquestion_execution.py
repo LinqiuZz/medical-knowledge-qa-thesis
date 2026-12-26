@@ -63,6 +63,9 @@ REQUEST_MARKER = ContextVar("conv27_request_marker", default=None)
 
 @pytest.fixture(autouse=True)
 def _isolated_gateway(monkeypatch):
+    from app import usage_governance
+
+    monkeypatch.setattr(usage_governance, "_default_governor", usage_governance.Governor())
     monkeypatch.setattr(gateway, "transport", gateway.Gateway(8))
     yield
     assert model_budget.current() is None

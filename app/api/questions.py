@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 from contextvars import copy_context
 
@@ -6,8 +7,11 @@ import anyio
 import re
 import sys
 from contextlib import closing, contextmanager, nullcontext
+import threading
+import time
+from collections import OrderedDict
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from .. import (
@@ -26,7 +30,53 @@ from ..qa import _gap
 from ..recall import Recall
 from ..workflow import answer
 
-router = APIRouter()
+class RequestKeys:
+    """Bounded, per-app duplicate suppression without caching answers."""
+
+    def __init__(self, clock=time.monotonic, capacity=8192):
+        self.clock = clock
+        self.capacity = capacity
+        self.lock = threading.Lock()
+        self.active = set()
+        self.finished = OrderedDict()
+
+    def begin(self, key):
+        with self.lock:
+            now = self.clock()
+            while self.finished and next(iter(self.finished.values())) <= now:
+                self.finished.popitem(last=False)
+            if key in self.active or key in self.finished:
+                raise HTTPException(409, "该请求已受理，请勿重复提交。")
+            if len(self.active) + len(self.finished) >= self.capacity:
+                raise HTTPException(429, "请求记录已满，请稍后重试。", headers={"Retry-After": "60"})
+            self.active.add(key)
+
+    def finish(self, key):
+        with self.lock:
+            self.active.remove(key)
+            self.finished[key] = self.clock() + 300
+
+
+def _once(request: Request, actor: auth.OptionalActor):
+    token = request.headers.get("Idempotency-Key")
+    if token is None:
+        yield
+        return
+    if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", token):
+        raise HTTPException(400, "请求标识格式不正确")
+    owner = ("account", actor.name) if actor else (
+        "guest", request.client.host if request.client else "unknown"
+    )
+    key = hashlib.sha256(json.dumps([owner, token]).encode()).digest()
+    records = request.app.state.question_keys
+    records.begin(key)
+    try:
+        yield
+    finally:
+        records.finish(key)
+
+
+router = APIRouter(dependencies=[Depends(_once)])
 
 
 class _EventStream(StreamingResponse):

@@ -5,7 +5,7 @@ from time import perf_counter
 
 import httpx
 
-from . import safety, store, subquestion_result, textbooks
+from . import usage_governance, safety, store, subquestion_result, textbooks
 from .focus import requested_detail
 from .planning import Gap
 from .recall import Recall
@@ -78,12 +78,13 @@ def local_generate(question, cards):
         "options": {"temperature": 0, "num_ctx": 2048, "num_predict": 500},
     }
     try:
-        r = httpx.post(
-            "http://127.0.0.1:11434/api/chat",
-            json=payload,
-            timeout=httpx.Timeout(120, connect=3),
-            trust_env=False,
-        )
+        with usage_governance.guard("local_generation"):
+            r = httpx.post(
+                "http://127.0.0.1:11434/api/chat",
+                json=payload,
+                timeout=httpx.Timeout(120, connect=3),
+                trust_env=False,
+            )
         r.raise_for_status()
         generated = json.loads(r.json()["message"]["content"])["claims"]
         if not isinstance(generated, list) or len(generated) > len(cards):
@@ -109,7 +110,13 @@ def local_generate(question, cards):
             )
             sources[c["id"]] = c
         return list(sources.values()), claims, "ollama_grounded"
-    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+    except (
+        httpx.HTTPError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+    ):
         return cards, [], "extract_ollama_unavailable_or_invalid"
 
 
