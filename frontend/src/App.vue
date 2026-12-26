@@ -29,7 +29,9 @@ import Mark from './Mark.vue'
 import LiquidCanvas from './webgpu/LiquidCanvas.vue'
 import { Toaster } from 'vue-sonner'
 import NumberFlow from '@number-flow/vue'
-import { TooltipProvider } from 'reka-ui'
+import {
+  DialogClose, DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle, TooltipProvider,
+} from 'reka-ui'
 import PagePalette from './PagePalette.vue'
 import Tip from './Tip.vue'
 import { startSpecularTracking } from './motion.js'
@@ -150,7 +152,7 @@ watch(
 )
 const ready = ref(false),
   problem = ref(''),
-  dialog = ref(),
+  detailsOpen = ref(false),
   evidence = shallowRef(null),
   docError = ref(''),
   help = ref(false)
@@ -168,7 +170,7 @@ async function show(id) {
   evidence.value = null
   docError.value = ''
   help.value = !id
-  if (!dialog.value.open) dialog.value.showModal()
+  detailsOpen.value = true
   if (!id) {
     turn.end()
     return
@@ -177,13 +179,14 @@ async function show(id) {
     const result = await api('/api/evidence/' + encodeURIComponent(id), undefined, undefined, {
       signal: turn.signal,
     })
-    if (turn.current() && mine === selection && dialog.value?.open) evidence.value = result
+    if (turn.current() && mine === selection && detailsOpen.value) evidence.value = result
   } catch (e) {
-    if (turn.current() && mine === selection && dialog.value?.open && !isAbortError(e))
+    if (turn.current() && mine === selection && detailsOpen.value && !isAbortError(e))
       docError.value = e.message
   }
 }
 function closeEvidence() {
+  detailsOpen.value = false
   selection++
   evidenceChannel.cancel()
 }
@@ -202,8 +205,7 @@ async function init() {
 }
 function change() {
   menu.value = false
-  selection++
-  dialog.value?.close()
+  closeEvidence()
   hash.value = location.hash
   window.scrollTo({ top: 0, behavior: 'instant' })
   if (ready.value) refresh().catch(fail)
@@ -361,51 +363,59 @@ onUnmounted(() => {
         >
       </footer>
     </div>
-    <dialog id="details" ref="dialog" @close="closeEvidence" @click.self="dialog.close()">
-      <div id="inside">
-        <button class="plain close" aria-label="关闭" @click="dialog.close()"><X :size="20" /></button>
-        <template v-if="help"
-          ><h2>使用心知</h2>
-          <label><input type="checkbox" v-model="quiet" /> 减少动画效果</label>
-          <p>在问答页输入医学术语，按 Enter 提问，Shift + Enter 换行。选择带编号的来源可查看原文和版本。</p>
-          <p>切换检索方式可以比较文档与图谱的结果。在知识图谱中拖拽节点或选择连线，核对对应的出处。</p>
-          <p>心电样例仅用于教学，请勿导入个人病历或含身份信息的记录。</p>
-          <p class="muted">
-            本机已发布 {{ health.published_sources }} 条来源记录，包含
-            {{ health.textbooks?.paragraphs || 0 }} 个可检索教材原段。
-          </p></template
-        >
-        <template v-else-if="evidence"
-          ><span class="tag">{{ evidence.review_status === 'teaching_seed' ? '教学资料' : '已发布' }}</span>
-          <h2>{{ evidence.title }}</h2>
-          <p class="muted">{{ evidence.publisher }} / {{ evidence.section }}</p>
-          <h3 class="line">知识摘要</h3>
-          <p>{{ evidence.summary }}</p>
-          <h3>原文短摘</h3>
-          <blockquote>{{ evidence.excerpt }}</blockquote>
-          <p v-if="evidence.source.startsWith('hpo_')" class="muted">
-            HPO 原始定义与分类，未经临床复核，在线版本可能更新。
-          </p>
-          <p class="muted">
-            资料版本 v{{ evidence.version }} · 第 {{ evidence.id.split('.').pop() }} 段<br />版本编号　{{
-              evidence.revision
-            }}
-          </p>
-          <div class="row">
-            <a v-if="readingHref" class="btn" :href="readingHref">对照教材原段</a
-            ><a
-              v-if="sourceHref"
-              class="primary btn"
-              target="_blank"
-              rel="noreferrer"
-              :href="sourceHref"
-              >访问来源网站 <ExternalLink :size="15"
-            /></a>
-            <span v-if="unsafeLink" class="muted">来源链接不符合 HTTPS 安全规则，未显示。</span></div
-        ></template>
-        <p v-else>{{ docError || '正在回读当前发布版本…' }}</p>
-      </div>
-    </dialog>
+    <DialogRoot :open="detailsOpen" @update:open="!$event && closeEvidence()">
+      <DialogPortal>
+        <DialogOverlay class="reference-overlay" />
+        <DialogContent id="details" class="reference-modal" :aria-describedby="undefined">
+          <div id="inside">
+            <DialogClose class="plain close" aria-label="关闭"><X :size="20" /></DialogClose>
+            <template v-if="help"
+              ><DialogTitle>使用心知</DialogTitle>
+              <label><input type="checkbox" v-model="quiet" /> 减少动画效果</label>
+              <p>在问答页输入医学术语，按 Enter 提问，Shift + Enter 换行。选择带编号的来源可查看原文和版本。</p>
+              <p>切换检索方式可以比较文档与图谱的结果。在知识图谱中拖拽节点或选择连线，核对对应的出处。</p>
+              <p>心电样例仅用于教学，请勿导入个人病历或含身份信息的记录。</p>
+              <p class="muted">
+                本机已发布 {{ health.published_sources }} 条来源记录，包含
+                {{ health.textbooks?.paragraphs || 0 }} 个可检索教材原段。
+              </p></template
+            >
+            <template v-else-if="evidence"
+              ><span class="tag">{{ evidence.review_status === 'teaching_seed' ? '教学资料' : '已发布' }}</span>
+              <DialogTitle>{{ evidence.title }}</DialogTitle>
+              <p class="muted">{{ evidence.publisher }} / {{ evidence.section }}</p>
+              <h3 class="line">知识摘要</h3>
+              <p>{{ evidence.summary }}</p>
+              <h3>原文短摘</h3>
+              <blockquote>{{ evidence.excerpt }}</blockquote>
+              <p v-if="evidence.source.startsWith('hpo_')" class="muted">
+                HPO 原始定义与分类，未经临床复核，在线版本可能更新。
+              </p>
+              <p class="muted">
+                资料版本 v{{ evidence.version }} · 第 {{ evidence.id.split('.').pop() }} 段<br />版本编号　{{
+                  evidence.revision
+                }}
+              </p>
+              <div class="row">
+                <a v-if="readingHref" class="btn" :href="readingHref">对照教材原段</a
+                ><a
+                  v-if="sourceHref"
+                  class="primary btn"
+                  target="_blank"
+                  rel="noreferrer"
+                  :href="sourceHref"
+                  >访问来源网站 <ExternalLink :size="15"
+                /></a>
+                <span v-if="unsafeLink" class="muted">来源链接不符合 HTTPS 安全规则，未显示。</span></div
+            ></template>
+            <template v-else>
+              <DialogTitle>引用详情</DialogTitle>
+              <p role="status">{{ docError || '正在回读当前发布版本…' }}</p>
+            </template>
+          </div>
+        </DialogContent>
+      </DialogPortal>
+    </DialogRoot>
   </div>
   <Toaster
     class="heartqa-toaster"

@@ -21,7 +21,7 @@ const pages = computed(() =>
 
 onKeyStroke(['k', 'K'], (event) => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey ||
-      event.isComposing || event.defaultPrevented || document.querySelector('dialog[open]')) return
+      event.isComposing || event.defaultPrevented || document.querySelector('#details, [role=listbox][data-state=open]')) return
   event.preventDefault()
   if (!event.repeat) open.value = !open.value
 })

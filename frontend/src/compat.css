@@ -287,7 +287,7 @@ details[open] summary {
   border-radius: 6px;
   background: var(--soft);
 }
-dialog {
+.reference-modal {
   max-width: min(94%, 630px);
   width: 630px;
   border: none;
@@ -296,7 +296,7 @@ dialog {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-dialog::backdrop {
+.reference-overlay {
   background: #102d3580;
 }
 .close {
