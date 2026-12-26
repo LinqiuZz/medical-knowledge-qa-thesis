@@ -12,6 +12,7 @@ node --test tests/browser/liquid-glass.test.mjs
 node --test tests/browser/liquid-glass-engine.test.mjs tests/browser/liquid-performance.test.mjs
 node --test tests/browser/editor-and-evidence.test.cjs
 node --test tests/browser/attachments.test.cjs
+node --test tests/browser/ui-components.test.cjs
 node --test tests/browser/request-lifecycle.test.mjs
 node --test tests/browser/request-lifecycle-browser.test.cjs
 node --test tests/browser/wiki-catalog.test.mjs
@@ -45,5 +46,7 @@ node --test tests/browser/response-body.test.cjs
 `idempotency.test.cjs` 用临时库、虚拟 `LINGSHU_API_KEY` 和 Playwright 路由拦截模拟普通请求断连、流式空响应、收到 SSE 事件后断流、用户主动停止以及“服务端已受理但响应丢失”后的 409；核对每次逻辑提问携带新的合法键、同键最多自动重连 1 次、事件或停止之后不重放、非问答请求不带键、用户点“重新查询”换新键。需要 Playwright Chromium；如自带的浏览器不可用，可设置 `HEARTQA_CHROMIUM` 指向本机 Chrome/Edge 可执行文件。
 
 `response-body.test.cjs` 在本机启动 Uvicorn 和 Node 反向代理，让浏览器经代理访问页面。测试按真实 TCP 截断方式发送 200 响应头与完整 `Content-Length`，只写入一半 JSON 响应体后关闭连接，核对旧代码会吞掉读取错误并崩溃、新代码按传输失败用同一键自动重连 1 次并正常显示回答；同时覆盖已受理后响应体截断的 409 `detail` 展示且不再重试、200 非法 JSON 明确提示且不重试、普通 500 `detail` 展示且不重试，以及缺少 `trace` 或空对象响应不会让问答区消失。
+
+`ui-components.test.cjs` 覆盖本轮引入的组件库：vue-sonner 通知可关闭、Reka UI tooltip 可聚焦并 Escape 关闭、VueUse `useDropZone` 的文件与文本边界、`@number-flow/vue` 侧栏计数、`@tanstack/vue-table` 两张管理表的升降序与 `aria-sort`。
 
 如需跑完整 9 项，在同一窗口设置 `ECG_TEST_BOLT` 为独立 Neo4j 的 Bolt 地址，并提供 `NEO4J_USER` 和 `NEO4J_PASSWORD` 环境变量。测试生成独立图命名空间，保留投影以便核查。不提供该地址时测试仅走本地文档模式，跳过实时双路对照。涵盖表单新增、修订、下架及历史、窄屏术语跳转、导入失败和切回原样例。

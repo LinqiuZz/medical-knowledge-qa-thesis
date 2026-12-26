@@ -312,19 +312,6 @@ blockquote {
   padding: 13px 15px;
   white-space: pre-wrap;
 }
-#notice:not(:empty) {
-  position: fixed;
-  z-index: 10;
-  bottom: 30px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 94%;
-  padding: 12px 20px;
-  background: #173940;
-  color: white;
-  border-radius: 12px;
-}
 .wave svg {
   width: 100%;
   display: block;
