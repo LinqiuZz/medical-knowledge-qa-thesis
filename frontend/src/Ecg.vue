@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, nextTick, shallowRef } from 'vue'
 import { Download, Upload, Play, Pause, Activity, ScanHeart } from '@lucide/vue'
-import { api, name } from './service.js'
+import { api, name, loadCatalog } from './service.js'
 import { triggerWaterRipple } from './webgpu/engine.js'
 import { attachSpringTilt } from './motion.js'
 import Wave from './Wave.vue'
@@ -83,7 +83,10 @@ async function upload(e) {
     e.target.value = ''
   }
 }
-onMounted(load)
+onMounted(() => {
+  loadCatalog().catch(() => {})
+  load()
+})
 onUnmounted(() => tiltCleanups.forEach((fn) => fn()))
 </script>
 <template>

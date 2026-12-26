@@ -4,7 +4,15 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import Field
 
-from .. import auth, gateway, jobs, publication, source_contract, store
+from .. import (
+    auth,
+    gateway,
+    jobs,
+    publication,
+    source_contract,
+    store,
+    usage_governance,
+)
 from ..models import Article, Draft, Model, Review
 
 router = APIRouter()
@@ -203,7 +211,7 @@ def review_contract(
 @router.get("/api/admin/knowledge/availability", tags=["维护"])
 def knowledge_availability(request: Request, actor: str = Depends(auth.admin)):
     with store.database() as db:
-        return source_contract.index_availability(db, request.app.state.graph)
+        return publication.index_availability(db, request.app.state.graph)
 
 
 
@@ -336,7 +344,9 @@ def sync(request: Request, actor: str = Depends(auth.admin)):
 
 @router.get("/api/admin/models/usage", tags=["维护"])
 def usage(actor: str = Depends(auth.admin)):
-    return gateway.transport.report()
+    report = gateway.transport.report()
+    report["governance"] = usage_governance.report()
+    return report
 
 
 @router.post("/api/admin/jobs", status_code=202, tags=["维护"])

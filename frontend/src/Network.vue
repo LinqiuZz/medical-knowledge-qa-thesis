@@ -1,10 +1,10 @@
 <script setup>
-import { computed, shallowRef, ref, nextTick, onMounted, onUnmounted } from 'vue'
-import { catalog, terms, name, api } from './service.js'
+import { computed, shallowRef, ref, nextTick, onMounted, onUnmounted, watch } from 'vue'
+import { catalog, catalogError, loadCatalog, terms, name, api } from './service.js'
 import { drawMap, factKey } from './map.js'
 import { attachSpringTilt } from './motion.js'
 const { route } = defineProps({ route: Object })
-const center = route.id || (terms.value.has('QT') ? 'QT' : catalog.value[0]?.id)
+const center = computed(() => route.id || (terms.value.has('QT') ? 'QT' : catalog.value[0]?.id))
 const proof = new Set(route.path ? route.path.split(',') : [])
 const depth = ref(2),
   graph = shallowRef(null),
@@ -40,7 +40,7 @@ async function load(level) {
   issue.value = ''
   selection.value = null
   try {
-    const data = await api('/api/explore/' + encodeURIComponent(center) + '?depth=' + level)
+    const data = await api('/api/explore/' + encodeURIComponent(center.value) + '?depth=' + level)
     if (turn !== token) return
     graph.value = data
     await nextTick()
@@ -53,8 +53,15 @@ async function load(level) {
     if (token === turn) issue.value = e.message
   }
 }
+function retryCatalog() {
+  loadCatalog({ force: true }).catch(() => {})
+}
 onMounted(() => {
-  if (center) load(proof.size > 2 ? 3 : 2)
+  loadCatalog().catch(() => {})
+  if (center.value) load(proof.size > 2 ? 3 : 2)
+})
+watch(center, (value) => {
+  if (value) load(proof.size > 2 ? 3 : 2)
 })
 onUnmounted(() => {
   token++
@@ -67,6 +74,10 @@ onUnmounted(() => {
       <h1>心电知识图谱</h1>
       <p>从一个术语出发，沿箭头查看关系。选择节点或连线可核对出处。</p>
     </div>
+    <p v-if="catalogError" id="catalog-warning" class="panel" role="alert">
+      术语目录加载失败：{{ catalogError }}
+      <button type="button" @click="retryCatalog">重试加载目录</button>
+    </p>
     <section class="panel atlas" v-if="center">
       <div class="spread atlas-tools">
         <label

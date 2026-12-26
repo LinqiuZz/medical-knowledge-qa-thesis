@@ -7,6 +7,8 @@ import binascii
 import io
 import math
 import os
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 import httpx
 import numpy as np
@@ -23,9 +25,34 @@ IMAGE_EDGE = 1600
 IMAGE_MAX_PIXELS = 40_000_000
 JPEG_QUALITY = 85
 
+_cancel_check: ContextVar = ContextVar("wemm_cancel_check", default=None)
+
+
+@contextmanager
+def cancel_scope(check):
+    token = _cancel_check.set(check)
+    try:
+        yield
+    finally:
+        _cancel_check.reset(token)
+
+
+def _is_cancelled() -> bool:
+    check = _cancel_check.get()
+    return bool(check and check())
+
 
 class EmbeddingError(Exception):
     """The optional provider was unavailable or returned malformed vectors."""
+
+    def __init__(self, message: str = "", *, abandon_reason: str | None = None):
+        super().__init__(message)
+        self.abandon_reason = abandon_reason
+
+
+def _ensure_not_cancelled() -> None:
+    if _is_cancelled():
+        raise EmbeddingError("cancelled", abandon_reason="cancelled")
 
 
 def _key() -> str:
@@ -42,6 +69,10 @@ def base_url() -> str:
     ).rstrip("/")
 
 
+def service_label() -> str:
+    return gateway.sanitize_service_label(base_url())
+
+
 def model() -> str:
     return os.getenv("WEMM_EMBEDDING_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
 
@@ -55,18 +86,25 @@ def dimensions() -> int:
 
 
 def _parse(body, count: int) -> list[list[float]]:
-    if not isinstance(body, dict) or not isinstance(body.get("data"), list):
+    if not isinstance(body, dict) or body.get("error"):
         raise EmbeddingError("invalid_response")
-    items = body["data"]
+    items = body.get("data")
+    if not isinstance(items, list):
+        raise EmbeddingError("invalid_response")
     if len(items) != count:
         raise EmbeddingError("invalid_count")
-    if all(
-        isinstance(item, dict) and isinstance(item.get("index"), int) for item in items
-    ):
-        indexed = sorted((item["index"], item) for item in items)
-        if [index for index, _item in indexed] != list(range(count)):
+    if any(isinstance(item, dict) and "index" in item for item in items):
+        if not all(
+            isinstance(item, dict) and type(item.get("index")) is int for item in items
+        ):
             raise EmbeddingError("invalid_index")
-        items = [item for _index, item in indexed]
+        indexed = sorted(
+            ((item["index"], pos, item) for pos, item in enumerate(items)),
+            key=lambda entry: (entry[0], entry[1]),
+        )
+        if [index for index, _pos, _item in indexed] != list(range(count)):
+            raise EmbeddingError("invalid_index")
+        items = [item for _index, _pos, item in indexed]
     expected = dimensions()
     vectors = []
     for item in items:
@@ -75,17 +113,24 @@ def _parse(body, count: int) -> list[list[float]]:
         embedding = item.get("embedding")
         if not isinstance(embedding, list) or len(embedding) != expected:
             raise EmbeddingError("invalid_dimensions")
-        try:
-            vector = [float(value) for value in embedding]
-        except (TypeError, ValueError) as exc:
-            raise EmbeddingError("invalid_values") from exc
-        if any(not math.isfinite(value) for value in vector):
-            raise EmbeddingError("invalid_values")
+        vector = []
+        norm_sq = 0.0
+        for value in embedding:
+            if type(value) not in (int, float):
+                raise EmbeddingError("invalid_values")
+            number = float(value)
+            if not math.isfinite(number):
+                raise EmbeddingError("invalid_values")
+            vector.append(number)
+            norm_sq += number * number
+        if norm_sq <= 1e-24:
+            raise EmbeddingError("invalid_vector")
         vectors.append(vector)
     return vectors
 
 
 def _request(inputs: list[dict]) -> list[list[float]]:
+    _ensure_not_cancelled()
     key = _key()
     if not key:
         raise EmbeddingError("missing_key")
@@ -94,18 +139,21 @@ def _request(inputs: list[dict]) -> list[list[float]]:
     small = len(inputs) == 1 and "text" in inputs[0] and len(inputs[0]["text"]) <= 600
     timeout = QUERY_TIMEOUT if small else REQUEST_TIMEOUT
     try:
-        body = gateway.post(
-            "wemm",
-            base_url() + "/embeddings",
-            headers={"Authorization": "Bearer " + key},
-            json={
-                "model": model(),
-                "dimensions": dimensions(),
-                "input": inputs,
-            },
-            timeout=timeout,
-        )
-    except (httpx.HTTPError, ValueError) as exc:
+        with gateway.send_guard(_ensure_not_cancelled):
+            body = gateway.post(
+                "wemm",
+                base_url() + "/embeddings",
+                headers={"Authorization": "Bearer " + key},
+                json={
+                    "model": model(),
+                    "dimensions": dimensions(),
+                    "input": inputs,
+                },
+                timeout=timeout,
+            )
+    except EmbeddingError:
+        raise
+    except (httpx.HTTPError, ValueError, TypeError, OSError) as exc:
         raise EmbeddingError(type(exc).__name__) from exc
     return _parse(body, len(inputs))
 
@@ -113,6 +161,8 @@ def _request(inputs: list[dict]) -> list[list[float]]:
 def _embed(inputs: list[dict]) -> list[list[float]]:
     vectors: list[list[float]] = []
     for start in range(0, len(inputs), BATCH_SIZE):
+        if _is_cancelled():
+            raise EmbeddingError("cancelled")
         vectors.extend(_request(inputs[start : start + BATCH_SIZE]))
     return vectors
 

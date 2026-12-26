@@ -72,7 +72,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
     comparison = tuple(ids) if intent == "comparison" and len(ids) > 1 else ()
     key = revisions, search_text, phrases, budget, comparison
     with store.database() as db:
-        if set(articles) != store.active_ids(db):
+        if set(articles) != store.request_active_ids(db):
             return Gap("insufficient", "检索期间资料发生变化，请重新查询。")
         if trial and trial.vector_only:
             lexical = []
@@ -83,7 +83,9 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             recall.lexical[key] = store.lexical(db, search_text, budget, phrases, comparison)
             lexical = recall.lexical[key]
     original_lexical = lexical
+    round1_lexical = list(lexical)
     vector_hits = []
+    round1_vector_survived = []
     semantic = (
         q.semantic
         if q.semantic is not None
@@ -103,9 +105,12 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
         if hits:
             vector_hits = list(hits)
             with store.database() as db:
-                if set(articles) != store.active_ids(db):
+                if set(articles) != store.request_active_ids(db):
                     return Gap("insufficient", "向量检索期间资料发生变化，请重新查询。")
             lexical = sag2.combine(lexical, [{"id": pid} for pid in hits])[:budget]
+            round1_lexical = list(lexical)
+            surviving_round1 = set(round1_lexical)
+            round1_vector_survived = [pid for pid in vector_hits if pid in surviving_round1]
     # A follow-up chain starts from the entity just discussed.  Resolve the
     # next entity from the already-published relations, then do a second
     # bounded lexical lookup restricted to that endpoint's own passages.  The
@@ -136,7 +141,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             expanded = search_text + " " + " ".join(catalogue[target]["aliases"])
             if expanded != search_text:
                 with store.database() as db:
-                    if set(articles) != store.active_ids(db):
+                    if set(articles) != store.request_active_ids(db):
                         return Gap("insufficient", "检索期间资料发生变化，请重新查询。")
                     ekey = (
                         revisions,
@@ -291,23 +296,80 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
     candidates = [r["id"] for r in graphrows] if mode == "sag" else lexical
     if mode in {"fusion", "hybrid"}:
         candidates = sag2.combine(lexical, graphrows)[:budget]
+        graph_ids = [r["id"] for r in graphrows]
+        # Round-1 survival is frozen before context_chain / focus_definition
+        # rewrite the lexical pool.  Later rewrites are reported separately so
+        # a focus-dropped vector hit is not misreported as round-1 truncated.
+        surviving_lexical_set = set(round1_lexical)
+        surviving_vector = [
+            pid for pid in round1_vector_survived if pid in surviving_lexical_set
+        ]
+        surviving_bm25 = [
+            pid for pid in original_lexical if pid in surviving_lexical_set
+        ]
         trace["fusion"] = {
             "bm25": len(original_lexical),
             "graph": len(graphrows),
-            "shared": len(set(original_lexical) & {r["id"] for r in graphrows}),
+            "shared": len(set(original_lexical) & set(graph_ids)),
+            "raw_hits": {
+                "lexical": list(original_lexical),
+                "vector": list(vector_hits),
+                "graph": list(graph_ids),
+            },
+            "round1_survived": {
+                "pool": list(round1_lexical),
+                "lexical": surviving_bm25,
+                "vector": surviving_vector,
+            },
+            "round1_truncated": {
+                "lexical": [
+                    pid for pid in original_lexical if pid not in surviving_lexical_set
+                ],
+                "vector": [
+                    pid for pid in vector_hits if pid not in set(surviving_vector)
+                ],
+            },
+            "post_round1_dropped": {
+                "lexical": [
+                    pid for pid in round1_lexical if pid not in set(lexical)
+                ],
+                "vector": [
+                    pid for pid in surviving_vector if pid not in set(lexical)
+                ],
+            },
         }
+        fusion_inputs = {"lexical": list(lexical), "graph": list(graph_ids)}
+        if vector_hits:
+            chain_trace = trace.get("context_chain") or {}
+            non_vector = {
+                *original_lexical,
+                *(chain_trace.get("target_hits") or []),
+                *(chain_trace.get("support") or []),
+                *(trace.get("focus_definition") or []),
+            }
+            # Only vector hits that actually survived round-1 truncation into
+            # ``lexical`` contributed to round-2 fusion; a vector hit dropped in
+            # round 1 and later re-introduced by graph must be attributed only
+            # to graph in round 2 (while ``raw_hits['vector']`` preserves the
+            # original vector output).
+            final_vector = [
+                pid for pid in surviving_vector if pid in set(lexical)
+            ]
+            vector_only = set(final_vector) - non_vector
+            fusion_inputs = {
+                "lexical": [pid for pid in lexical if pid not in vector_only],
+                "vector": final_vector,
+                "graph": list(graph_ids),
+            }
         trace["fusion"].update(
-            fusion_provenance(
-                {"lexical": list(lexical), "graph": [r["id"] for r in graphrows]},
-                candidates,
-            )
+            fusion_provenance(fusion_inputs, candidates)
         )
     policy = q.rerank
     if policy is None:
         policy = "jev" if semantic and q.decision == "jev" and rerank.enabled() else False
     if policy and mode in {"rag", "hybrid", "sag"} and not trace.get("fallback"):
         with store.database() as db:
-            if set(articles) != store.active_ids(db):
+            if set(articles) != store.request_active_ids(db):
                 return Gap("insufficient", "重排前资料已更新，请重新查询。")
         run = policy is True
         if policy == "jev":
@@ -320,14 +382,14 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
         if run:
             if policy == "jev":
                 with store.database() as db:
-                    if set(articles) != store.active_ids(db):
+                    if set(articles) != store.request_active_ids(db):
                         return Gap("insufficient", "决策期间资料已更新，请重新查询。")
             candidates, trace["rerank"] = rerank.rank(q.question, candidates, evidence)
             calls["qwen"] = int(trace["rerank"]["status"] not in {"too_few", "missing_key"})
             ranking = {pid: i for i, pid in enumerate(candidates)}
     if mode in {"hybrid", "sag2"}:
         with store.database() as db:
-            if set(articles) != store.active_ids(db):
+            if set(articles) != store.request_active_ids(db):
                 return Gap("insufficient", "扩展前资料已更新，请重新查询。")
             candidates = sag2.search(
                 db,

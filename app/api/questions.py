@@ -1,13 +1,17 @@
 import copy
+import hashlib
 import json
 from contextvars import copy_context
 
 import anyio
 import re
 import sys
-from contextlib import contextmanager, nullcontext
+from contextlib import closing, contextmanager, nullcontext
+import threading
+import time
+from collections import OrderedDict
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from .. import (
@@ -26,7 +30,53 @@ from ..qa import _gap
 from ..recall import Recall
 from ..workflow import answer
 
-router = APIRouter()
+class RequestKeys:
+    """Bounded, per-app duplicate suppression without caching answers."""
+
+    def __init__(self, clock=time.monotonic, capacity=8192):
+        self.clock = clock
+        self.capacity = capacity
+        self.lock = threading.Lock()
+        self.active = set()
+        self.finished = OrderedDict()
+
+    def begin(self, key):
+        with self.lock:
+            now = self.clock()
+            while self.finished and next(iter(self.finished.values())) <= now:
+                self.finished.popitem(last=False)
+            if key in self.active or key in self.finished:
+                raise HTTPException(409, "该请求已受理，请勿重复提交。")
+            if len(self.active) + len(self.finished) >= self.capacity:
+                raise HTTPException(429, "请求记录已满，请稍后重试。", headers={"Retry-After": "60"})
+            self.active.add(key)
+
+    def finish(self, key):
+        with self.lock:
+            self.active.remove(key)
+            self.finished[key] = self.clock() + 300
+
+
+def _once(request: Request, actor: auth.OptionalActor):
+    token = request.headers.get("Idempotency-Key")
+    if token is None:
+        yield
+        return
+    if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", token):
+        raise HTTPException(400, "请求标识格式不正确")
+    owner = ("account", actor.name) if actor else (
+        "guest", request.client.host if request.client else "unknown"
+    )
+    key = hashlib.sha256(json.dumps([owner, token]).encode()).digest()
+    records = request.app.state.question_keys
+    records.begin(key)
+    try:
+        yield
+    finally:
+        records.finish(key)
+
+
+router = APIRouter(dependencies=[Depends(_once)])
 
 
 class _EventStream(StreamingResponse):
@@ -57,7 +107,13 @@ def _prepare(q, actor, *, benchmark=False):
     if not triage_result.terminal:
         for aid in q.attachments:
             attachments.check_owner(aid, actor.name if actor else None)
-    return dialogue.resolve(actor, q, benchmark=benchmark)
+    resolved, choices = dialogue.resolve(actor, q, benchmark=benchmark)
+    if not choices and not safety.ensure_triage(resolved).terminal:
+        try:
+            model_budget.load_env_config()
+        except model_budget.BudgetConfigError as exc:
+            raise HTTPException(503, f"模型预算配置无效：{exc}") from None
+    return resolved, choices
 
 
 def _trace_metadata(request, actor):
@@ -166,9 +222,10 @@ def qa(q: Question, request: Request, actor: auth.OptionalActor):
     q, choices = _prepare(
         q, actor, benchmark=trace_metadata["source"] == "benchmark"
     )
-    for event in _events(q, request.app.state.graph, actor, choices, trace_metadata):
-        if event["type"] == "result":
-            return event["data"]
+    with closing(_events(q, request.app.state.graph, actor, choices, trace_metadata)) as stream_events:
+        for event in stream_events:
+            if event["type"] == "result":
+                return event["data"]
     raise HTTPException(503, "问答未完成")
 
 
@@ -293,8 +350,9 @@ def compare(
                         q.generator == "lingshu"
                         and not item.get("trace", {}).get("triage", {}).get("terminal")
                     ):
-                        for _ in lingshu.generate(item_q, item):
-                            pass
+                        with closing(lingshu.generate(item_q, item)) as stream_events:
+                            for _ in stream_events:
+                                pass
                     if ledger is not None:
                         item.setdefault("trace", {})["model_budget"] = ledger.snapshot()
                         ledger.attach(span)

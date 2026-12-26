@@ -16,6 +16,7 @@ from langsmith import tracing_context
 from . import (
     attachments,
     chain,
+    db_trace,
     entity_roles,
     jev,
     model_budget,
@@ -27,6 +28,7 @@ from . import (
     semantic,
     store,
     terms,
+    usage_governance,
 )
 from .compound import REFERENCE, RELATION, context_for, ordinal_positions, split_question
 from .models import Question
@@ -121,7 +123,11 @@ def _traced(name, function):
             runtime.context.observer, f"node.{name}", metadata
         ) as span:
             try:
-                update = function(s, runtime)
+                if db_trace.active() is None:
+                    update = function(s, runtime)
+                else:
+                    with db_trace.stage(name):
+                        update = function(s, runtime)
             except BaseException:
                 step.update(
                     status="error",
@@ -194,8 +200,7 @@ def plan(s: State, runtime: Runtime[Services]):
         resp = qa._gap(triage_result.status, triage_result.message)
         resp["trace"]["triage"] = triage_result.to_trace()
         return {"triage": triage_result, "response": resp}
-    with store.database() as db:
-        catalogue = store.snapshot(db)[1]
+    catalogue = store.request_snapshot()[1]
     if q.context_entity and q.context_entity not in catalogue:
         raise HTTPException(422, "上下文实体不存在或已下架")
     ambiguous_units = []
@@ -257,12 +262,24 @@ def plan(s: State, runtime: Runtime[Services]):
         from .semantic_planning import eligible, guarded_plans, review
 
         if mode == "shadow" or eligible(q, units, plans, planner, ambiguous_units):
-            candidate, log = review(q, units, plans, catalogue, ambiguous_units)
+            with usage_governance.category_scope("shadow"):
+                candidate, log = review(q, units, plans, catalogue, ambiguous_units)
             audit = {k: log[k] for k in ("version", "status", "reason", "calls", "elapsed_ms")}
             if mode == "guarded":
                 plans = guarded_plans(plans, candidate, audit)
                 if audit["applied"]:
                     planner = {"provider": "jev", "reason": "validated_roles"}
+    if mode == "guarded" and not audit:
+        # Make an ineligible guarded request distinguishable from guarded
+        # being off.  It never enters review and therefore spends no call.
+        audit = {
+            "version": "E2.1",
+            "status": "skipped",
+            "reason": "not_eligible",
+            "calls": 0,
+            "elapsed_ms": 0.0,
+            "applied": False,
+        }
     contract_shadow = None
     if os.getenv("HEARTQA_PLAN_CONTRACT") == "shadow":
         # Import and run only for the explicitly enabled server-side shadow.
@@ -357,8 +374,7 @@ def _prepare_unit(
     elif context in excluded:
         context = None
         ambiguous = not role_plan["targets"]
-    with store.database() as db:
-        evidence = store.snapshot(db)[2]
+    evidence = store.request_snapshot()[2]
     chain_leading = False
     if not explicit and len(previous) == 1 and previous[0] not in excluded:
         path = chain.plan(text, leading=True)
@@ -802,6 +818,11 @@ def answer(q, recall: Recall, observer=None, *, offline_plan=None):
 
 
 def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
+    with store.request_scope():
+        return _answer_in_scope(q, recall, observer, offline_plan=offline_plan)
+
+
+def _answer_in_scope(q, recall: Recall, observer=None, *, offline_plan=None):
     start = perf_counter()
     triage_result = safety.ensure_triage(q)
     references = None
@@ -819,7 +840,8 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
         references, attachment_meta = attachments.references_report(
             q.attachments,
             q.question,
-            semantic=(q.semantic if q.semantic is not None else q.decision == "jev"),
+            semantic=(q.semantic is not False),
+            consent=q.attachment_consent,
         )
         attachment_ms = round((perf_counter() - attachment_start) * 1000, 2)
     result = state["response"]
@@ -848,7 +870,8 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
                 "elapsed_ms": 0.0,
             }
         else:
-            audit = semantic.review(q, result)
+            with usage_governance.category_scope("shadow"):
+                audit = semantic.review(q, result)
         result["trace"]["semantic_evidence"] = audit
         result["trace"].setdefault("retrieval_api_calls", {})["jev_evidence"] = audit["calls"]
     if audit := state.get("planning_audit"):

@@ -116,7 +116,7 @@ $env:NEO4J_PASSWORD = Read-HeartQASecret 'Neo4j 密码'
 | Lingshu-32B | `POST /api/qa/stream` 使用 SSE，图片和文档节选的 `material_answer` 与知识库依据分开。模型从核验过的完整句子生成 `lead`，保留各子问和关系链原有的 `claims` 与 `citations` | 未匹配原句、服务报错或断流时清除未完成的片段，保留本地摘要。附件解读不写入历史。不是临床诊断功能 |
 | Langfuse | 可选安装 `requirements-langfuse.txt` 并配置 127.0.0.1 上的本地项目。记录根问答、LangGraph 各节点子 span、选路、耗时、状态、向量状态、引用数量 | 默认关闭。应用代码不向观测接口传递账号、原问题、附件或回答正文。配置状态不等于服务端已收到记录 |
 
-普通 JSON 和流式接口共用检索、鉴权与一次性历史保存逻辑。流事件按 `stage`、`delta`、可选 `reset`、`result` 或 `error` 处理。只将最终 result 当成完整结果，不展示 reasoning_content。显式指定 `decision=trained` 或 `local`、`generator=extract`、`semantic=false` 可复现本地选路。离线上传使用 `POST /api/attachments?semantic=false`。网页选择本地规则或本地模型后再上传。云端模式会发送子问、相关摘要、可见的附件节选或图片，上传时可触发 WeMM，禁用历史保存不关闭外部模型。仅使用公开或已脱敏教学资料。
+普通 JSON 和流式接口共用检索、鉴权与一次性历史保存逻辑。流事件按 `stage`、`delta`、可选 `reset`、`result` 或 `error` 处理。只将最终 result 当成完整结果，不展示 reasoning_content。显式指定 `decision=trained` 或 `local`、`generator=extract`、`semantic=false` 可复现本地选路。网页在提交前可展开「查看授权范围」，分别授权附件向量化或附件多模态教学解读；授权随 `POST /api/qa` 的 `attachment_consent`（`status`、`embedding`、`multimodal`、`attachment_ids`）逐次提交，未授权或状态不是 `granted` 时不外发附件。取消或 `POST /api/attachments/{id}/revoke` 后，本次请求不再新增附件外部调用并清除已缓存附件向量；`GET /health` 的 `attachment_processing` 列明用途、数据范围、目标服务与模型。普通检索仍按 `semantic` 设置发送问题文本或摘要，禁用历史保存不关闭外部模型。仅使用公开或已脱敏教学资料。
 
 ### 向量索引
 
@@ -129,13 +129,28 @@ $env:NEO4J_PASSWORD = Read-HeartQASecret 'Neo4j 密码'
 
 教材阅读页显式勾选「WeMM 语义检索」或调用 `GET /api/textbooks/search?semantic=true&q=心电图`，在所选教材和章节内取相似度前 40 段，索引不可用时按词项查找。原文不自动进入已审核证据。在线接口或工具测试前应隔离库和凭证，离线测试不要加载 config.local.ps1。
 
+## 用量治理与限额
+
+普通、流式、对照和复核入口共用 `app/usage_governance.py` 的跨请求准入：按访客/用户/管理员/后台/实验身份、后台索引/DSH/本地生成/云端/Shadow 分类以及服务总量分别限制时间窗、并发和等待时限，并与请求内 `model_budget.Ledger` 的尝试次数/停止策略配合。离线 `Trial.post` 的真实模型传输统一经网关按 `experiment` 身份计数，`model_comparison` 在 `evaluate` 之外的生成也受 `HEARTQA_USAGE_EXPERIMENT_*` 配额约束。超限返回 429、中文提示和 `Retry-After`；流式错误事件携带相同的 `status`、`detail` 与 `retry_after`。状态为进程内内存计数，多 worker 不共享、重启清空；可通过 `HEARTQA_USAGE_PROFILE=conservative` 使用更保守上限，或 `HEARTQA_USAGE_GOVERNANCE=off` 临时回退到原网关路径。配置项、脱敏报告和网关/账本/日志对账方式见[统一用量治理](docs/USAGE-GOVERNANCE.md)。
+
+网页为每次逻辑提问自动生成 `Idempotency-Key`：普通请求传输失败（包括收到 200 响应头后读取响应体中断）或流式响应在任何 SSE 事件到达前中断时，同键自动重连 1 次；收到任意 SSE 事件后断流或用户主动停止均不重放；200 响应体不是合法 JSON 时明确提示格式异常且不自动重连，其他 HTTP 错误继续展示服务端 `detail` 且不重试；再次提问或“重新查询”换新键，同键重复提交返回 409 而不重复调用模型。刷新页面不保留旧键。
+
 ## 问答附件
 
-“知识问答”的提问框支持拖入、粘贴或选择图片和文件，作为本次问题的检索参考。单文件上限 50 MB，一次最多 5 个附件。支持 PNG、JPG、JPEG、WEBP、GIF 图片，以及 PDF、DOCX、TXT、MD、CSV、JSON 文档。
+参见[附件治理测试记录与桌面、移动端对照](docs/ATTACHMENT-GOVERNANCE-VERIFICATION-20261219.md)。
 
-上传接口为 `POST /api/attachments`（multipart 字段 `file`），返回附件 ID、原文件地址和文字索引信息。`POST /api/qa` 可通过 `attachments` 传入最多 5 个附件 ID。PDF、DOCX 和文本文件会在本地提取文字、切分；图片会随回答以原图参考展示。附件只作为本次提问的参考，不写入已发布知识库；可选 Lingshu 阅读图中文字与非诊断性画面信息，模型观察不作为临床判读。附件保存在 `runtime/attachments`，默认 24 小时后清理，可用 `ECG_ATTACHMENT_DIR` 指定其他目录。
+“知识问答”的提问框支持拖入、粘贴或选择图片和文件，作为本次问题的检索参考。支持 PNG、JPG、JPEG、WEBP、GIF 图片，以及 PDF、DOCX、TXT、MD、CSV、JSON 文档；前端会从 `GET /api/attachments/limits` 读取当前限制并在已选附件上展示预计到期时间。
 
-配置 `WEMM_API_KEY` 后，上传时会为文本块和图片生成 WeMM 多模态向量，提问时用向量相似度与本地词项排名融合排序；模型不可用或未配置时自动回退本地词项排序。启用后，上传的文本块、图片缩略图和提问会发送到该向量服务；关闭 WeMM 后附件排序使用本地词项。模型外发设置见下文。图片会先在本地缩略到长边 1600 像素再送入向量服务。`WEMM_BASE_URL`、`WEMM_EMBEDDING_MODEL` 和 `WEMM_DIMENSIONS` 可覆盖默认端点、模型与 2048 维输出；`trace.attachments.ranking` 会标明 `wemm-embedding` 或 `local-text`。
+上传接口为 `POST /api/attachments`（multipart 字段 `file`），返回附件 ID、原文件地址、文字索引信息及 `expires_at`。`POST /api/qa` 可通过 `attachments` 传入最多 5 个附件 ID；`DELETE /api/attachments/{id}` 支持同属主幂等删除。PDF、DOCX 和文本文件会在本地提取文字、切分；图片会随回答以原图参考展示。附件只作为本次提问的参考，不写入已发布知识库；可选 Lingshu 阅读图中文字与非诊断性画面信息，模型观察不作为临床判读。
+
+资源治理与保留策略（全部可通过 `HEARTQA_ATTACHMENT_*` 环境变量覆盖，完整示例见 `config.example.ps1`）：
+
+- **格式与解析上限**：单文件原始字节默认上限 `50 MB`（流式读取与 ASGI 边界双重校验）；文本读取窗口默认 `2 MB`；PDF 默认最多索引 `200` 页；DOCX 禁止 XML 实体/DTD 声明，默认正文展开上限 `16 MB`、元素上限 `200000`；图片默认单边 `≤ 12000 px` 且总像素 `≤ 2500 万`；解析默认超时 `15 s`、并发上限 `4`。PDF 文字提取在独立子进程中执行，超时或客户端断开会终止子进程并立即回收解析槽位、配额与临时文件；DOCX 与文本在分块读取及页/阶段边界检查超时或取消，图片在解码前后检查取消（单次校验受像素与边长上限约束）。
+- **配额与保留期**：访客池默认 `100 MB / 20 个 / 15 次/分 / 保留 2 小时`，登录用户按账号隔离默认 `200 MB / 40 个 / 30 次/分 / 保留 24 小时`，服务总量默认 `1 GB / 500 个 / 120 次/分`。配额按“预留 → 提交 → 释放”核算；失败、超时、损坏或中途取消时，清理路径删除临时目录、释放 `_INFLIGHT` 预留和解析槽位（PDF 在子进程被终止后回收，其他格式在分块/阶段边界回收），被拒附件不可进入问答、索引或模型流程。
+- **后台分批清理**：附件默认保存在 `runtime/attachments`（可用 `ECG_ATTACHMENT_DIR` 指定）。服务生命周期启动后台清理线程，按轮转游标分批清理过期目录与孤立半成品（默认每 `30 s` 每批最多扫描 `32` 个目录），清理过程不长时间占用共享配额锁，期间正常上传与问答不受阻塞；读取接口亦会实时拦截已过期附件。
+- **错误与重试约定**：账号或访客自身的文件数/字节超限（`quota_files_exceeded`、`quota_user_bytes_exceeded`）、单文件超限（`file_too_large`）、`415` 类型不支持/加密/损坏（含 `pdf_encrypted`）与 `422` 空文件均返回 `X-HeartQA-Retryable: false`，需删除旧附件或更换文件后重试；服务全局文件数/总字节池满（`quota_total_files_exceeded`、`quota_total_bytes_exceeded`）返回 `413` 且 `X-HeartQA-Retryable: true` 与 `Retry-After: 30`，待过期附件清理后重试。解析并发已满（`parse_busy`）、频率超限（`rate_limited`、`service_rate_limited`）与解析超时（`parse_timeout`）返回 `429/408` 且 `X-HeartQA-Retryable: true` 与 `Retry-After`；删除仍在上传处理的附件返回 `409` 与 `Retry-After: 2`，客户端断开的取消返回 `499`（`upload_cancelled`）。响应头 `X-HeartQA-Error-Code` 提供稳定错误码。
+
+上传附件默认只在本地提取文字和展示图片，不会触发 WeMM。提交 `attachment_consent.status=granted` 并在 `embedding` 与 `attachment_ids` 中明确包含某附件时，才会为文本块和图片按需生成 WeMM 多模态向量，用向量相似度与本地词项排名融合排序；接口上传时显式传 `consent_embedding=true` 也视为该用途的授权（`semantic=false` 除外）。服务不可用、未配置或请求失败时自动回退本地词项排序。取消或撤销授权后不再新增 WeMM 请求，已缓存附件向量会被清除。`WEMM_BASE_URL`、`WEMM_EMBEDDING_MODEL` 和 `WEMM_DIMENSIONS` 可覆盖默认端点、模型与 2048 维输出；`trace.attachments.ranking` 会标明 `wemm-embedding` 或 `local-text`。图片会先在本地缩略到长边 1600 像素再送入向量服务。
 
 ## 本地模型选路
 

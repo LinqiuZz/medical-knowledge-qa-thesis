@@ -5,12 +5,13 @@ import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from contextvars import copy_context
 from functools import lru_cache
 from threading import Lock
 
 import numpy as np
 
-from . import embeddings, gateway, store, textbooks
+from . import db_trace, embeddings, gateway, store, textbooks
 
 _gen_lock = Lock()
 _build_gen = 0
@@ -47,14 +48,17 @@ def _path_identity(filename):
     return (st.st_dev, st.st_ino)
 
 
-def publication_version(db):
-    """Stable token for the currently published QA evidence set."""
-    db_path = store.path()
+def _publication_token(db_path, active_ids):
     return (
         str(db_path.resolve()),
         _path_identity(db_path),
-        tuple(sorted(store.active_ids(db))),
+        tuple(sorted(active_ids)),
     )
+
+
+def publication_version(db):
+    """Stable token for the currently published QA evidence set."""
+    return _publication_token(store.path(), store.active_ids(db))
 
 
 def _wal_fingerprint(filename):
@@ -172,13 +176,25 @@ def active():
         return store.snapshot(db)[2]
 
 
+def _encoder_key():
+    return (embeddings.base_url(), embeddings.model(), embeddings.dimensions())
+
+
+def _coverage_cache_key(reading, filename, version, total, fp, encoder_key, gen):
+    return (
+        bool(reading),
+        str(filename.resolve()),
+        version,
+        total,
+        fp,
+        encoder_key,
+        gen,
+    )
+
+
 def _compute_coverage_stats(cards, reading=False, *, version=None):
     filename = path(reading)
-    encoder_key = (
-        embeddings.base_url(),
-        embeddings.model(),
-        embeddings.dimensions(),
-    )
+    encoder_key = _encoder_key()
     fp = _index_fingerprint(filename)
     if fp is None:
         return 0, len(cards), 0, True
@@ -186,14 +202,8 @@ def _compute_coverage_stats(cards, reading=False, *, version=None):
     gen_before = _current_gen()
     cache_key = None
     if version is not None and fp is not _UNREADABLE:
-        cache_key = (
-            bool(reading),
-            str(filename.resolve()),
-            version,
-            len(cards),
-            fp,
-            encoder_key,
-            gen_before,
+        cache_key = _coverage_cache_key(
+            reading, filename, version, len(cards), fp, encoder_key, gen_before
         )
         with _coverage_lock:
             cached = _coverage_cache.get(cache_key)
@@ -228,10 +238,8 @@ def _compute_coverage_stats(cards, reading=False, *, version=None):
     return count, total, stored_count, True
 
 
-def coverage(cards, reading=False, *, version=None):
-    count, total, _stored, ok = _compute_coverage_stats(
-        cards, reading=reading, version=version
-    )
+def _coverage_payload(stats):
+    count, total, _stored, ok = stats
     if not ok:
         return {
             "enabled": embeddings.enabled(),
@@ -248,6 +256,103 @@ def coverage(cards, reading=False, *, version=None):
         "indexed": count,
         "total": total,
     }
+
+
+def _reading_total(db, books):
+    if not books:
+        return 0
+    marks = ",".join("?" for _ in books)
+    return db.execute(
+        "SELECT count(*) FROM textbook_fts WHERE book IN (" + marks + ")", books
+    ).fetchone()[0]
+
+
+def _reading_state(db, shelf):
+    """(version, total) for visible reading cards from metadata and index shape.
+
+    No paragraph body is selected.  The shape (per-book row count and rowid
+    checksum) catches a partial textbook_fts rebuild, while the QA publication
+    token and edition rows cover revision visibility and edition changes."""
+    books = tuple(sorted(shelf["books"]))
+    if books:
+        marks = ",".join("?" for _ in books)
+        shape = tuple(
+            tuple(row)
+            for row in db.execute(
+                "SELECT book, count(*), coalesce(sum(rowid),0) FROM textbook_fts "
+                "WHERE book IN (" + marks + ") GROUP BY book ORDER BY book",
+                books,
+            )
+        )
+    else:
+        shape = ()
+    total = sum(row[1] for row in shape)
+    edition = tuple(
+        tuple(row)
+        for row in db.execute(
+            "SELECT book,revision,digest FROM textbook_edition ORDER BY book,revision"
+        )
+    )
+    active = [
+        row[0]
+        for row in db.execute(
+            "SELECT id FROM revision WHERE state='published' AND source GLOB 'book_*'"
+        )
+    ]
+    version = (
+        _publication_token(store.path(), active),
+        books,
+        shelf["count"],
+        shelf["chapters"],
+        edition,
+        shape,
+    )
+    return version, total
+
+
+def reading_publication_version(db, shelf=None):
+    if shelf is None:
+        shelf = textbooks.shelf(db)
+    return _reading_state(db, shelf)[0]
+
+
+def reading_coverage(db, shelf=None, *, version=None):
+    """Reading-index coverage without loading paragraph bodies on a cache hit.
+
+    On a miss, or after any reading-index / edition / visibility change, this
+    falls back to the same card calculation as coverage(..., reading=True)."""
+    if shelf is None:
+        shelf = textbooks.shelf(db)
+    books = tuple(shelf["books"])
+    filename = path(True)
+    fp = _index_fingerprint(filename)
+    if fp is None:
+        total = _reading_total(db, books)
+        return _coverage_payload((0, total, 0, True))
+    if version is None:
+        version, total = _reading_state(db, shelf)
+    else:
+        total = _reading_total(db, books)
+    encoder_key = _encoder_key()
+    gen_before = _current_gen()
+    if fp is not _UNREADABLE:
+        cache_key = _coverage_cache_key(
+            True, filename, version, total, fp, encoder_key, gen_before
+        )
+        with _coverage_lock:
+            cached = _coverage_cache.get(cache_key)
+        if cached is not None:
+            return _coverage_payload((cached[0], cached[1], cached[2], True))
+    cards = reading_cards(db)
+    return _coverage_payload(
+        _compute_coverage_stats(cards, reading=True, version=version)
+    )
+
+
+def coverage(cards, reading=False, *, version=None):
+    return _coverage_payload(
+        _compute_coverage_stats(cards, reading=reading, version=version)
+    )
 
 
 def availability(cards=None, *, version=None):
@@ -363,7 +468,7 @@ def build(progress=None, reading=False, workers=1):
                         start, min(start + size * workers, len(missing)), size
                     ):
                         batch = {k: bodies[k] for k in missing[offset : offset + size]}
-                        futures.append(pool.submit(_batch, batch, reading))
+                        futures.append(pool.submit(copy_context().run, _batch, batch, reading))
                     for idx, future in enumerate(futures):
                         rows = future.result()
                         with con:
@@ -416,6 +521,7 @@ def search(question, cards, limit, reading=False):
         return [], {**info, "status": "not_indexed"}
     try:
         items = tuple((pid, key(text(card))) for pid, card in cards.items())
+        db_trace.count("vector_digest_hashes", len(items))
         gen = _current_gen()
         stat = filename.stat()
         ids, matrix = _matrix(filename, stat.st_mtime_ns, stat.st_size, gen, items)

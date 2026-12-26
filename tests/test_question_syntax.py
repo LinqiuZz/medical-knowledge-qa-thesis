@@ -8,6 +8,7 @@ from app.plan_contract import build
 
 CAT = {name: {"aliases": [name], "name": name, "kind": "术语"}
        for name in ("房颤", "窦房结", "P波", "心电图", "动态心电图")}
+CAT_TW = {**CAT, "T波": {"aliases": ["T波"], "name": "T波", "kind": "术语"}}
 
 
 @pytest.mark.parametrize("text,expected", [
@@ -20,6 +21,10 @@ CAT = {name: {"aliases": [name], "name": name, "kind": "术语"}
     ("房颤与窦房结的不同", True),
     ("两者有什么不同？", True),
     ("哪个记录时间更长？", True),
+    ("P波和T波比较，哪个高？", True),
+    ("P波跟T波比较哪个高？", True),
+    ("P波与T波比较哪个高？", True),
+    ("比较高和低的心房波是什么？", False),
 ])
 def test_comparison_agreement(text, expected):
     assert (detect_intent(text) == "comparison") is expected
@@ -35,6 +40,10 @@ def test_comparison_agreement(text, expected):
     ("“房颤是什么？P波是什么？”", ["房颤是什么", "P波是什么"]),
     ("房颤(另见资料;表1)是什么?P波是什么?", ["房颤(另见资料;表1)是什么", "P波是什么"]),
     ("房颤（未配对？P波是什么？", ["房颤（未配对", "P波是什么"]),
+    ("“P波是什么？”T波是什么？", ["P波是什么", "T波是什么"]),
+    ("“P波是什么？”  T波是什么？", ["P波是什么", "T波是什么"]),
+    ('"P波是什么？"T波是什么？', ["P波是什么", "T波是什么"]),
+    ("'P波是什么？'T波是什么？", ["P波是什么", "T波是什么"]),
 ])
 def test_balanced_boundaries_and_original_offsets(text, expected):
     assert split_question(text, CAT) == expected
@@ -63,3 +72,76 @@ def test_exclusion_does_not_escape_parenthesis(note):
 ])
 def test_revision_degree(text, expected):
     assert (detect_intent(text) == "comparison") is expected
+
+
+@pytest.mark.parametrize(
+    ("text", "targets", "roles"),
+    [
+        ("P波（资料写着“T波是什么？”）是什么？", ["P波"],
+         {"P波": "target", "T波": "context"}),
+        ("P波（常见于T波异常）是什么？", ["P波"],
+         {"P波": "target", "T波": "context"}),
+        ("房颤（资料写着“前者”）和P波是什么？", ["房颤", "P波"],
+         {"房颤": "target", "P波": "target"}),
+        ("房颤（资料写着“不问P波”）是什么？", ["房颤"],
+         {"房颤": "target", "P波": "context"}),
+        ("“不问T波”是什么？", [], {"T波": "context"}),
+    ],
+)
+def test_group_background_mentions_are_context_not_targets_or_exclusions(
+    text, targets, roles,
+):
+    result = scope(text, CAT_TW)
+    assert result["targets"] == targets
+    assert {
+        CAT_TW[m["entity_id"]]["name"]: m["role"] for m in result["mentions"]
+    } == roles
+    assert all(m["role"] != "excluded" for m in result["mentions"])
+    part = build(text, CAT_TW).subquestions[0]
+    assert part.targets == targets
+    assert {
+        CAT_TW[m.entity_id]["name"]: m.role for m in part.mentions
+    } == roles
+    assert part.exclusions == []
+
+
+def test_parenthetical_explicit_exclusion_still_applies():
+    result = scope("P波（不问T波）是什么？", CAT_TW)
+    assert result["targets"] == ["P波"]
+    assert [(m["entity_id"], m["role"]) for m in result["mentions"]] == [
+        ("P波", "target"),
+        ("T波", "excluded"),
+    ]
+
+@pytest.mark.parametrize(
+    ("text", "targets"),
+    [
+        ("“P波”是什么？", ["P波"]),
+        ("什么是“P波”？", ["P波"]),
+        ("（P波）是什么？", ["P波"]),
+        ("请解释“房颤是什么？”", ["房颤"]),
+    ],
+)
+def test_quoted_subjects_remain_targets(text, targets):
+    result = scope(text, CAT_TW)
+    assert result["targets"] == targets
+    part = build(text, CAT_TW).subquestions[0]
+    assert part.targets == targets
+
+
+@pytest.mark.parametrize(
+    ("text", "targets"),
+    [
+        ("“心电图”和“动态心电图”有何区别？", ["心电图", "动态心电图"]),
+        ("“P波和T波”有什么区别？", ["P波", "T波"]),
+        ("“P波”和T波有什么区别？", ["P波", "T波"]),
+    ],
+)
+def test_quoted_comparison_arms_remain_targets(text, targets):
+    result = scope(text, CAT_TW)
+    assert result["intent"] == "comparison"
+    assert result["targets"] == targets
+    assert all(m["role"] == "comparison" for m in result["mentions"])
+    part = build(text, CAT_TW).subquestions[0]
+    assert part.targets == targets
+    assert all(m.role == "comparison" for m in part.mentions)

@@ -102,7 +102,7 @@ def test_unreadable_docx_returns_415_and_no_orphans(client, monkeypatch, error):
     def unsupported(*args, **kwargs):
         raise error("private archive details")
 
-    monkeypatch.setattr(zipfile.ZipFile, "read", unsupported)
+    monkeypatch.setattr(zipfile.ZipFile, "open", unsupported)
     response = client.post(
         "/api/attachments", files={"file": ("a.docx", raw.getvalue())}
     )

@@ -1,7 +1,12 @@
+import { bodyReadError, classifyBody, invalidJsonError } from './response.js'
+import { withKey, withReconnect } from './idempotency.js'
 import { shallowRef, ref as state, computed } from 'vue'
 import { parseRetryAfter, readSse, isAbortError, isBodyReadError } from './request.js'
 export const health = shallowRef({}),
   catalog = shallowRef([]),
+  catalogError = state(''),
+  catalogLoading = state(false),
+  catalogLoaded = state(false),
   message = state('')
 export const terms = computed(() => new Map(catalog.value.map((x) => [x.id, x])))
 export const name = (id) => terms.value.get(id)?.name || id
@@ -126,6 +131,7 @@ function networkError(cause) {
   const error = Error('无法连接本地服务，请检查网络或稍后重试。')
   error.status = 0
   error.network = true
+  error.reconnect = true
   error.cause = cause
   return error
 }
@@ -135,28 +141,13 @@ async function readBody(response, read) {
     return await read(response)
   } catch (error) {
     if (isAbortError(error)) throw error
-    throw networkError(error)
+    const failure = bodyReadError(response.status, error)
+    failure.network = response.ok
+    throw failure
   }
 }
 
-function parseJson(text) {
-  if (text === '') return { parsed: false }
-  try {
-    return { parsed: true, data: JSON.parse(text) }
-  } catch (cause) {
-    return { parsed: false, cause }
-  }
-}
-
-function invalidResponse(status, cause) {
-  const error = Error('服务返回了无法识别的数据，请稍后重试。')
-  error.status = status
-  error.code = 'invalid_response'
-  error.cause = cause
-  return error
-}
-
-export async function api(path, body, method, options = {}) {
+export async function api(path, body, method, options = {}, key) {
   const opt = { headers: {}, cache: 'no-store' }
   const sent = marker
   opt.headers['X-HeartQA'] = path === '/api/auth/me' && !body ? 'restore' : sent
@@ -172,6 +163,11 @@ export async function api(path, body, method, options = {}) {
     opt.method = method
   }
   if (options?.signal) opt.signal = options.signal
+  withKey(opt.headers, key)
+  return withReconnect(() => sendRequest(path, opt, sent, options), { key })
+}
+
+async function sendRequest(path, opt, sent, options) {
   let r
   try {
     r = await fetch(path, opt)
@@ -183,10 +179,12 @@ export async function api(path, body, method, options = {}) {
     const stop = Symbol('stream-result')
     let result
     let terminal = false
+    let received = false
     try {
       await readSse(
         r.body,
         (message) => {
+          received = true
           if (message.data.trim() === '[DONE]') {
             terminal = true
             throw stop
@@ -221,22 +219,34 @@ export async function api(path, body, method, options = {}) {
       )
     } catch (error) {
       if (error !== stop) {
-        if (isBodyReadError(error)) throw networkError(error.cause ?? error)
+        if (isBodyReadError(error)) {
+          const failure = networkError(error.cause ?? error)
+          failure.reconnect = !received
+          throw failure
+        }
         throw error
       }
     }
     if (terminal && result !== undefined) return result
     const error = Error('回答流在结束事件前中断，本次回答未完成，请重试。')
     error.code = 'stream_incomplete'
+    error.reconnect = !received
     throw error
   }
   const text = await readBody(r, (response) => response.text())
-  const { parsed, data, cause } = parseJson(text)
+  const { kind, data } = classifyBody(r.status, text)
   if (!r.ok) {
-    throw requestError(r.status, parsed ? data?.detail : undefined, sent, r.headers?.get?.('Retry-After'))
+    const error = requestError(r.status, data?.detail, sent, r.headers?.get?.('Retry-After'))
+    error.retryable = r.headers?.get?.('X-HeartQA-Retryable') === 'true'
+    error.code = r.headers?.get?.('X-HeartQA-Error-Code') || ''
+    throw error
   }
   if (r.status === 204 || r.status === 205) return {}
-  if (!parsed) throw invalidResponse(r.status, cause)
+  if (kind === 'invalid-json') {
+    const error = invalidJsonError(r.status)
+    error.code = 'invalid_response'
+    throw error
+  }
   return data
 }
 export async function download(path, filename) {
@@ -253,10 +263,10 @@ export async function download(path, filename) {
   }
   if (!response.ok) {
     const text = await readBody(response, (r) => r.text())
-    const { parsed, data } = parseJson(text)
+    const { data } = classifyBody(response.status, text)
     throw requestError(
       response.status,
-      (parsed ? data?.detail : undefined) || '导出失败，请稍后重试',
+      data?.detail || '导出失败，请稍后重试',
       sent,
       response.headers?.get?.('Retry-After'),
     )
@@ -280,18 +290,56 @@ export async function refresh() {
   const controller = new AbortController()
   refreshController = controller
   try {
-    const [snapshot, entries] = await Promise.all([
-      api('/health', undefined, undefined, { signal: controller.signal }),
-      api('/api/wiki', undefined, undefined, { signal: controller.signal }),
-    ])
-    if (current === ticket) {
-      health.value = snapshot
-      catalog.value = entries
-    }
+    const snapshot = await api('/health', undefined, undefined, { signal: controller.signal })
+    if (current === ticket) health.value = snapshot
   } catch (error) {
     if (isAbortError(error) && current !== ticket) return
     throw error
   } finally {
     if (refreshController === controller) refreshController = null
   }
+}
+
+let catalogTicket = 0
+let catalogController = null
+let catalogPending = null
+
+/** Load the wiki directory only for pages that display it, independently of /health. */
+export function loadCatalog({ force = false } = {}) {
+  if (!force) {
+    if (catalogLoaded.value) return Promise.resolve(catalog.value)
+    if (catalogPending) return catalogPending
+  }
+  const current = ++catalogTicket
+  catalogController?.abort()
+  const controller = new AbortController()
+  catalogController = controller
+  catalogLoading.value = true
+  catalogError.value = ''
+  const task = (async () => {
+    try {
+      const entries = await api('/api/wiki', undefined, undefined, { signal: controller.signal })
+      if (current === catalogTicket) {
+        catalog.value = entries
+        catalogLoaded.value = true
+      }
+      return catalog.value
+    } catch (error) {
+      if (current === catalogTicket) {
+        if (isAbortError(error)) return catalog.value
+        catalog.value = []
+        catalogLoaded.value = false
+        catalogError.value = error.message || String(error)
+      }
+      throw error
+    } finally {
+      if (current === catalogTicket) {
+        catalogLoading.value = false
+        if (catalogController === controller) catalogController = null
+        if (catalogPending === task) catalogPending = null
+      }
+    }
+  })()
+  catalogPending = task
+  return task
 }

@@ -161,12 +161,14 @@ LangGraph 节点在真实执行期间分别建立 `node.screen`、`node.plan`、
 
 - 检索层返回候选、排序依据、路径及版本。属性类请求在分配引用前校验所问内容，定义不能自动满足具体属性。最终输出仍受独立的整题引用预算约束。
 - 在 SQLite 短事务里获取已发布版本。每个进程根据库路径和非草稿版本状态缓存一份只读目录。JEV 决策和查询图谱前已释放检索阶段的 SQLite 事务。发布前先校验草稿，再在写事务外备份和同步图谱，最后取得写锁复核发布集合、版本及审核结果，提交全文索引和发布状态。汇总时重查可见版本。详见[模型网关与维护任务](PLATFORM-ACCEPTANCE-20261216.md)。
+- 同一问答请求的多个子问、重试和 shadow 观察器共享一个请求级发布快照视图（一个连接、一份不可变 payload，active ids 与 withdrawn ids 复用）；每次使用前读 `publication_epoch`（附带库实例随机 `token` 防止同路径换库碰撞），epoch 由 revision 状态触发器维护，变化即整份重载，不跨请求复用；非请求快照与请求视图共享进程级缓存键并同步失效。`HEARTQA_REQUEST_SNAPSHOT=0` 关闭并回退逐次读库。发布版本仍以 `source_contract.publication_digest` 为准。详见[检索请求级快照复用](RETRIEVAL-SNAPSHOT.md)、[首测报告](../benchmarks/results/retrieval-snapshot-20261218/report.md)与[修复后复测报告](../benchmarks/results/retrieval-snapshot-20261219/report.md)。
 - 同源浏览器页面复用 HTTP 合约。修改资料前保存 SQLite 快照，恢复时新建目标库、撤销会话、重建全文索引。Neo4j 是可重建投影。
 - [14 题与合成负载](../benchmarks/results/acceptance/report.md)用于回归。检索规则仍受措辞影响，尤其需要未见属性、多候选冲突、关系缺边的盲测。独立 Bolt、Uvicorn 和 SDK 正例需单独验证。默认链式子问依赖与共享预算按序处理；只有显式 `ECG_PARALLEL_SUBQUESTIONS=1` 才走并行阶段，且子问依赖按阶段隔离、共享预算按串行语义收口（见上与[并行实验](../benchmarks/results/parallel/report.md)，2026-12-18 复跑 38/38 一致、22 道分阶段，P50 串行 19.55 ms、并行 23.10 ms，并行未加速）。
 
 
 ## 知识库统一发布一致性边界与恢复顺序（#36）
 
+- **模块依赖方向（#82）**：`source_contract` 只保留声明、摘要、预检、审核规则与发布门禁（`enforce_publication`）；`store` 与 `vector_index` 可依赖它，但它不再反向导入两者。批量激活 `publication.apply_batch` 与索引可用性报告 `publication.index_availability` 属于上层协调层；`tests/test_import_cycles.py` 对 `app/` 的 AST 导入图（含函数内 import，排除 TYPE_CHECKING）做无环与可达性回归。
 - **统一协调入口与严格执行顺序**：单篇发布（`publication.publish`）、批量来源契约导入（`publication.publish_batch`）、下架（`publication.withdraw`）与回滚（`publication.rollback`）共用进程互斥锁 `_changes`，其中单篇发布、批量导入和回滚按下列流程切换版本。下架只移除活跃版本，具体流程见下文。
   1. **只读校验预检**：校验来源契约审批、版本基线、实体目录冲突（批内冲突与输入顺序无关）、重复来源及相同内容摘要去重（已契约来源相同内容不递增有效版本；未通过项不触发备份与写库）。
   2. **发布前快照备份**：在写事务外执行 `backup.snapshot()`，生成经 `PRAGMA integrity_check` 校验且撤销 `session` 的独立 SQLite 快照；备份失败立即中止，旧版本完全不变。

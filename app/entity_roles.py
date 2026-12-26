@@ -8,7 +8,13 @@ from . import subquestion_result
 from .compound import DISTRIBUTE, QUESTION_WORD, REFERENCE, mentions
 from .decision import detect_intent
 from .focus import focus
-from .question_syntax import clauses as clause_spans, groups, is_comparison, surface
+from .question_syntax import (
+    background_groups,
+    clauses as clause_spans,
+    groups,
+    is_comparison,
+    surface,
+)
 from .terms import SPELLING_VARIANTS, alias_index, has_leading_locative
 
 NEGATIVE = re.compile(
@@ -59,7 +65,7 @@ def _question_scope(text, spans):
         not spans
         or is_comparison(text, [ident for _, _, ident in spans])
         or DISTRIBUTE.search(text)
-        or POINTER.search(text)
+        or POINTER.search(surface(text))
     ):
         return None
     clauses = list(clause_spans(text))
@@ -146,9 +152,29 @@ def scope(text, catalogue):
     excluded = []
     stop = len(text)
     outer = surface(text)
-    for a, b in groups(text):
-        if NEGATIVE.match(text[a + 1:b - 1].lstrip()):
-            excluded.append((a, b))
+    group_spans = list(groups(text))
+    # A quoted or parenthetical background example can mention another
+    # catalogue entity without making it a target. Only a direct note whose
+    # own text starts with an explicit negation is an exclusion; a negation
+    # inside a quotation is quoted content, not the user's instruction.
+    quote_openers = "“‘「『\"'"
+    wrapper_left = len(text) - len(text.lstrip())
+    wrapper_right = len(text.rstrip())
+    exclusion_groups = [
+        (a, b)
+        for a, b in group_spans
+        if text[a] not in quote_openers
+        and not (a == wrapper_left and b == wrapper_right)
+        and NEGATIVE.match(text[a + 1:b - 1].lstrip())
+    ]
+    background_spans = [
+        (a, b)
+        for a, b in background_groups(
+            text, [(start, end) for start, end, _ in spans]
+        )
+        if (a, b) not in exclusion_groups
+    ]
+    excluded.extend(exclusion_groups)
     for start, end in clause_spans(text):
         value = outer[start:end]
         if NEGATIVE.search(value):
@@ -199,12 +225,20 @@ def scope(text, catalogue):
         if a < cut or a >= stop or any(x <= a < y for x, y in excluded):
             role = "excluded" if any(x <= a < y for x, y in excluded) else "context"
         roles.append({"start": a, "end": b, "entity_id": ident, "role": role})
-    pointer = POINTER.search(text)
+    pointer = POINTER.search(outer)
     if pointer and len(spans) == 2:
         idx = 0 if pointer[0].startswith("前") else 1
         for j, role in enumerate(roles):
             if role["role"] != "excluded":
                 role["role"] = "target" if j == idx else "context"
+    # Background entities inside balanced groups keep their offsets but
+    # cannot become targets; explicit exclusion notes still win.
+    for role in roles:
+        if role["role"] in {"target", "comparison"} and any(
+            a <= role["start"] and role["end"] <= b
+            for a, b in background_spans
+        ):
+            role["role"] = "context"
     targets = list(
         dict.fromkeys(
             m["entity_id"] for m in roles if m["role"] in {"target", "comparison"}
@@ -259,7 +293,7 @@ def follow(plan, parts, catalogue, evidence):
     """Resolve a dependency only from previous direct evidence and published relations."""
     text = plan["query"]
     explicit = plan["targets"]
-    pointer = POINTER.search(text)
+    pointer = POINTER.search(surface(text))
     continuation = (
         not explicit
         and text.startswith("并")

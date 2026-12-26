@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from swagger_ui_bundle import swagger_ui_path
 
-from . import auth, jobs, personal, store
+from . import attachments, auth, jobs, model_budget, personal, store
 from .api import (
     errors,
     evaluation,
@@ -24,6 +24,9 @@ from .graph import GraphUnavailable, KnowledgeGraph
 
 @asynccontextmanager
 async def lifespan(app):
+    # Fail fast at startup when HEARTQA_MODEL_LEDGER is enabled with invalid
+    # budget configuration instead of serving /health 200 and failing requests.
+    model_budget.load_env_config()
     store.init()
     # ``create_app`` normally installs the factory.  A nested/isolated ASGI
     # copy may deliberately start with a fresh State; fall back to the default
@@ -32,6 +35,8 @@ async def lifespan(app):
     graph = graph_factory()
     app.state.graph = graph
     app.state.jobs = jobs.Jobs(graph)
+    app.state.attachment_cleaner = attachments.AttachmentCleaner()
+    app.state.attachment_cleaner.start()
     try:
         app.state.jobs.refresh()
         if graph.driver:
@@ -43,6 +48,7 @@ async def lifespan(app):
                 pass  # RAG remains usable; status and manual SAG expose the outage.
         yield
     finally:
+        app.state.attachment_cleaner.stop()
         app.state.jobs.close()
         graph.close()
 
@@ -55,6 +61,7 @@ def create_app(*, graph_factory=KnowledgeGraph) -> FastAPI:
         redoc_url=None,
         lifespan=lifespan,
     )
+    app.state.question_keys = questions.RequestKeys()
     app.state.graph_factory = graph_factory
     app.add_middleware(RequestPolicy)
     app.add_exception_handler(GraphUnavailable, errors.graph_error)

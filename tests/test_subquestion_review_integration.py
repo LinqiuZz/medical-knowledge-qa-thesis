@@ -365,7 +365,9 @@ def test_review_assembly_http_timeout_malformed_and_subquestion_failure_are_isol
     assert second["review"]["reason"] == "unknown_action"
     assert second["review"]["action"] == "keep"
     assert second["status"] == "insufficient"
-    assert second["reason"] == "support_only"
+    # The cited legacy candidate now carries the qualification quantity_conflict
+    # (mapped to numeric_conflict), reported before the legacy support_only role.
+    assert second["reason"] == "numeric_conflict"
     assert second["direct_citations"] == []
     assert record["differences"]["mis_citation_count"] == 1
     assert _stable(result) == _stable(baseline)
@@ -391,7 +393,7 @@ def test_review_assembly_http_timeout_malformed_and_subquestion_failure_are_isol
     assert other["review"]["status"] == "reviewed"
     assert other["qualification"]["candidate_count"] > 0
     assert other["status"] == "insufficient"
-    assert other["reason"] == "support_only"
+    assert other["reason"] == "numeric_conflict"
     assert "SECRET" not in json.dumps(failed_record, ensure_ascii=False)
     assert _stable(failed) == _stable(baseline)
 

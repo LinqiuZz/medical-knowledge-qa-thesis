@@ -5,13 +5,14 @@ exercised through the real FastAPI app with a temporary SQLite database and no
 cloud providers or Neo4j. Legacy (unregistered) sources remain opt-in.
 """
 
+import sqlite3
 import time
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, source_contract, store
+from app import auth, publication, source_contract, store, vector_index
 from app.main import create_app
 from app.models import Article
 
@@ -153,6 +154,27 @@ def publish_through_http(client, admin, item):
     )
     assert imported.status_code == 200
     return imported.json()["created"][0]
+
+
+def register_contract_through_http(client, admin, item, *, approve=True):
+    body = contract_body(item)
+    preflight = client.post(
+        "/api/admin/source-contracts/preflight", headers=admin, json=body
+    )
+    assert preflight.status_code == 200
+    digest = preflight.json()["digest"]
+    registered = client.post(
+        "/api/admin/source-contracts", headers=admin, json=body
+    )
+    assert registered.status_code == 201
+    if approve:
+        reviewed = client.post(
+            f"/api/admin/source-contracts/{item.source}/{digest}/review",
+            headers=admin,
+            json={"decision": "approved", "note": "批量测试审批"},
+        )
+        assert reviewed.status_code == 200
+    return digest
 
 
 def test_source_contract_admin_routes_require_admin(client):
@@ -400,3 +422,154 @@ def test_revision_detail_exposes_digest_for_contract_linking(client, admin):
     detail = client.get("/api/revisions/" + rid, headers=admin)
     assert detail.status_code == 200
     assert detail.json()["digest"] == preflight.json()["digest"]
+
+def test_batch_contract_import_reports_created_rejected_skipped_and_duplicate(
+    client, admin, monkeypatch
+):
+    old = article("c13batch_old", "old")
+    old_rid = publish_through_http(client, admin, old)
+    accepted = article("c13batch_new", "new")
+    accepted_digest = register_contract_through_http(client, admin, accepted)
+    pending = article("c13batch_pending", "pending")
+    register_contract_through_http(client, admin, pending, approve=False)
+    dup_a = article("c13batch_dup", "d", "v1")
+    dup_b = article("c13batch_dup", "d", "v2")
+
+    refresh_calls = []
+    monkeypatch.setattr(client.app.state.jobs, "refresh", lambda: refresh_calls.append(1))
+    response = client.post(
+        "/api/admin/source-contracts/import",
+        headers=admin,
+        json={
+            "articles": [
+                accepted.model_dump(mode="json"),
+                old.model_dump(mode="json"),
+                pending.model_dump(mode="json"),
+                dup_a.model_dump(mode="json"),
+                dup_b.model_dump(mode="json"),
+            ]
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert len(result["created"]) == 1
+    assert result["skipped"] == {old.source: "already_published"}
+    assert result["rejected"] == {
+        pending.source: ["unreviewed"],
+        dup_a.source: ["duplicate_source_in_batch"],
+    }
+    assert result["vector_refresh"] == "disabled"
+    assert refresh_calls == [1]
+    with store.database() as db:
+        assert store.active(db, accepted.source) == result["created"][0]
+        assert store.active(db, old.source) == old_rid
+        assert store.active(db, pending.source) is None
+        assert store.active(db, dup_a.source) is None
+        trace = source_contract.trace_citation(db, f"{result['created'][0]}.1")
+        assert trace["content_digest"] == accepted_digest
+    availability = client.get("/api/admin/knowledge/availability", headers=admin)
+    assert availability.status_code == 200
+    assert availability.json()["fts"]["state"] == "ready"
+    assert availability.json()["vector"]["status"] == "disabled"
+
+
+def test_batch_contract_import_failure_rolls_back_publication(client, admin, monkeypatch):
+    old = article("c13rollback_old", "rbo")
+    rid1 = publish_through_http(client, admin, old)
+    newer = article("c13rollback_old", "rbo", "v2")
+    register_contract_through_http(client, admin, newer)
+    with store.database() as db:
+        before = source_contract.publication_digest(db)
+        heads = {
+            row[0]
+            for row in db.execute("SELECT id FROM revision WHERE state='published'")
+        }
+    real_apply = publication.apply_batch
+
+    def fail_after_apply(con, articles, actor, *, _staged_rids=None, _plan=None):
+        real_apply(con, articles, actor, _staged_rids=_staged_rids, _plan=_plan)
+        raise sqlite3.OperationalError("simulated sqlite write failure")
+
+    monkeypatch.setattr(publication, "apply_batch", fail_after_apply)
+    with pytest.raises(sqlite3.OperationalError):
+        client.post(
+            "/api/admin/source-contracts/import",
+            headers=admin,
+            json={"articles": [newer.model_dump(mode="json")]},
+        )
+    with store.database() as db:
+        assert {
+            row[0]
+            for row in db.execute("SELECT id FROM revision WHERE state='published'")
+        } == heads
+        assert store.active(db, old.source) == rid1
+        assert source_contract.publication_digest(db) == before
+        assert (
+            db.execute(
+                "SELECT count(*) FROM revision WHERE source=? AND state='published'",
+                (old.source,),
+            ).fetchone()[0]
+            == 1
+        )
+
+
+def test_availability_reports_corrupt_vector_index_as_unavailable(
+    client, admin, monkeypatch
+):
+    item = article("c13vecunavailable", "vu")
+    publish_through_http(client, admin, item)
+    vector_index.path().write_bytes(b"not a sqlite database")
+    monkeypatch.setenv("WEMM_API_KEY", "test")
+    response = client.get("/api/admin/knowledge/availability", headers=admin)
+    assert response.status_code == 200
+    status = response.json()
+    assert status["sqlite"]["state"] == "ready"
+    assert status["fts"]["state"] == "ready"
+    assert status["vector"]["status"] == "unavailable"
+    assert status["vector"]["indexed"] == 0
+
+
+def test_duplicate_source_import_rejects_without_partial_publication(client, admin):
+    first = article("c13api_duplicate", "dupapi", "v1")
+    second = article("c13api_duplicate", "dupapi", "v2")
+    for item in (first, second):
+        body = contract_body(item)
+        preview = client.post(
+            "/api/admin/source-contracts/preflight", headers=admin, json=body
+        )
+        assert preview.status_code == 200
+        digest = preview.json()["digest"]
+        registered = client.post(
+            "/api/admin/source-contracts", headers=admin, json=body
+        )
+        assert registered.status_code == 201
+        reviewed = client.post(
+            f"/api/admin/source-contracts/{item.source}/{digest}/review",
+            headers=admin,
+            json={"decision": "approved", "note": "核对原书位置"},
+        )
+        assert reviewed.status_code == 200
+
+    with store.database() as db:
+        before = source_contract.publication_digest(db)
+    imported = client.post(
+        "/api/admin/source-contracts/import",
+        headers=admin,
+        json={"articles": [first.model_dump(mode="json"), second.model_dump(mode="json")]},
+    )
+    assert imported.status_code == 200
+    assert imported.json() == {
+        "batch_id": None,
+        "publication_before": before,
+        "publication": before,
+        "vector_refresh": "skipped",
+        "created": [],
+        "skipped": {},
+        "rejected": {first.source: ["duplicate_source_in_batch"]},
+    }
+    with store.database() as db:
+        assert all(
+            a.source != first.source
+            for a in source_contract.published_articles(db).values()
+        )
+    assert client.get("/api/revisions", headers=admin).json() == []
