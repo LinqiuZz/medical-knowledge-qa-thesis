@@ -4519,7 +4519,7 @@ var Ms = Z({
 		d: "m6 6 12 12",
 		key: "d8bk6v"
 	}]]
-}), zc = "服务返回的数据格式异常，请稍后重试。", Bc = "响应传输中断，请检查网络后重试。", Vc = "该请求已受理，请勿重复提交。", Hc = "请求失败，请检查服务及输入格式";
+}), zc = "无法识别服务返回的数据格式，请稍后重试。", Bc = "响应传输中断，请检查网络后重试。", Vc = "该请求已受理，请勿重复提交。", Hc = "请求失败，请检查服务及输入格式";
 function Uc(e, t) {
 	if (e >= 200 && e < 300) try {
 		return {
@@ -4549,7 +4549,7 @@ function Wc(e) {
 function Gc(e, t) {
 	if (e >= 200 && e < 300) {
 		let e = /* @__PURE__ */ Error(Bc);
-		return e.reconnect = !0, e.cause = t, e;
+		return e.status = 0, e.reconnect = !0, e.cause = t, e;
 	}
 	let n = /* @__PURE__ */ Error(e === 409 ? Vc : Hc);
 	return n.status = e, n.reconnect = !1, n.cause = t, n;
