@@ -13822,7 +13822,7 @@ var $y = { style: {
 			}
 		}), null, 16, eb)])], 6)], 64));
 	}
-}), nb = "^\\d+$", rb = "服务返回的数据格式异常，请稍后重试。", ib = "响应传输中断，请检查网络后重试。", ab = "该请求已受理，请勿重复提交。", ob = "请求失败，请检查服务及输入格式";
+}), nb = "^\\d+$", rb = "无法识别服务返回的数据格式，请稍后重试。", ib = "响应传输中断，请检查网络后重试。", ab = "该请求已受理，请勿重复提交。", ob = "请求失败，请检查服务及输入格式";
 function sb(e, t) {
 	if (e >= 200 && e < 300) try {
 		return {
@@ -13852,7 +13852,7 @@ function cb(e) {
 function lb(e, t) {
 	if (e >= 200 && e < 300) {
 		let e = /* @__PURE__ */ Error(ib);
-		return e.reconnect = !0, e.cause = t, e;
+		return e.status = 0, e.reconnect = !0, e.cause = t, e;
 	}
 	let n = /* @__PURE__ */ Error(e === 409 ? ab : ob);
 	return n.status = e, n.reconnect = !1, n.cause = t, n;
