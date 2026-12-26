@@ -21,15 +21,19 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from decimal import Decimal, DecimalException, InvalidOperation, localcontext
+from decimal import Decimal, DecimalException, localcontext
 from typing import Any
 
 # 1-to-1 translation preserves character offsets for span slicing while making
 # fullwidth digits/signs/decimal point and Unicode minus behave identically
 # across qualification (#8) and subquestion review (#11) without stripping spaces.
+_FULLWIDTH_LATIN = "".join(
+    chr(code) for code in range(0xFF21, 0xFF3B)
+) + "".join(chr(code) for code in range(0xFF41, 0xFF5B))
+_ASCII_LATIN = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 _NUMERIC_TRANSLATE = str.maketrans(
-    "０１２３４５６７８９＋－\u2212\ufe62\ufe63．",
-    "0123456789+--+-.",
+    "０１２３４５６７８９＋－\u2212\ufe62\ufe63．＜＞＝" + _FULLWIDTH_LATIN,
+    "0123456789+--+-.<>=" + _ASCII_LATIN,
 )
 
 # Qualification normalizes × to 乘. Only fold multiplication when the right side is an explicit power of ten.
@@ -91,12 +95,8 @@ def normalize_numeric_text(text: Any) -> str:
     return str(text or "").translate(_NUMERIC_TRANSLATE)
 
 
-def canonical_number(token: str) -> str | None:
-    """Return canonical plain-decimal text (e.g. 5.0 -> '5', 1,000 -> '1000').
-
-    Scientific forms such as ``1e-3`` and ``10^-9`` are one numeric token and
-    are expanded to the same plain-decimal representation as their equivalents.
-    """
+def decimal_number(token: str) -> Decimal | None:
+    """Parse a numeric token without discarding its written decimal precision."""
     text = normalize_numeric_text(token).replace(",", "")
     text = re.sub(_TIMES_TEN, "e", text) if "^" in text else text
     scientific = "e" in text.lower() or "^" in text
@@ -114,11 +114,23 @@ def canonical_number(token: str) -> str | None:
                 value = -value
         else:
             value = Decimal(text)
-    except (InvalidOperation, DecimalException):
+    except (ValueError, DecimalException):
         return None
     if not value.is_finite():
         return None
     if scientific and value and abs(value.adjusted()) > 1000:
+        return None
+    return value
+
+
+def canonical_number(token: str) -> str | None:
+    """Return canonical plain-decimal text (e.g. 5.0 -> '5', 1,000 -> '1000').
+
+    Scientific forms such as ``1e-3`` and ``10^-9`` are one numeric token and
+    are expanded to the same plain-decimal representation as their equivalents.
+    """
+    value = decimal_number(token)
+    if value is None:
         return None
     with localcontext() as context:
         context.prec = max(len(value.as_tuple().digits), 28)
