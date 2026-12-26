@@ -1,5 +1,8 @@
 # 心电科普检索与路由评测
 
+[#40 检索快照双臂复测（计入响应 JSON 解码）](results/retrieval-snapshot-20261219-json-timing/report.md) · [对照结果](results/retrieval-snapshot-20261219-json-timing/comparison.json)。
+[#40 分阶段账与强制业务重试（2026-12-20 补充）](results/retrieval-snapshot-20261220-stages-retry/report.md) · [对照结果](results/retrieval-snapshot-20261220-stages-retry/stages-comparison.json) · [重试对照](results/retrieval-snapshot-20261220-stages-retry/retry-comparison.json)。
+
 [100 题冻结集、BM25 基线与可选混合检索实验](retrieval100.md)
 
 默认评测见[新 48 题与 13 道旧题修复](results/bridge/report.md)。独立首测用 538c0b3，当前问答使用修复后的解析逻辑。
@@ -136,3 +139,9 @@ python benchmarks/run.py --jev --output benchmarks/results/my-jev-run
 `benchmarks/aggregate_contract.py` 是独立于生产组装函数的纯结构校验。v1.0 校验聚合正文与子问正文的顺序/归属、顶层 claims 与子问展平 claims、citation 绑定和合法状态形态。`benchmarks.dsh.check` 已接入；结构失败成为前置硬门禁，因此评分口径较 `80c3faf` 收严（对结构合法响应的评分步骤不变）。[版本差异、合并依赖与 #51 离线配对验收接入点](../docs/AGGREGATE-RESPONSE-CONTRACT.md)。
 
 离线配对复测入口 [`benchmarks.aggregate_contract_retest`](aggregate_contract_retest.py) 用同一批真实离线响应成对运行旧（`80c3faf`）/新 `dsh.check` 并统一调用 `validate_aggregate`；[报告与逐样本结果](results/aggregate-contract-20261220/report.md)（12 条原始响应 + 31 条变异：旧 16/31 通过、11 次异常 → 新 0/31 通过、0 异常）。这是离线结构复测，不是真实模型/Neo4j 正式基准。复跑：`python -m benchmarks.aggregate_contract_retest`（默认写入独立时间戳目录，禁止静默覆盖已有归档）。
+
+## 请求级发布快照复用（#40）
+
+- 2026-12-18 首测（离线、临时 SQLite）：[首测报告](results/retrieval-snapshot-20261218/report.md) · [baseline.json](results/retrieval-snapshot-20261218/baseline.json) · [after.json](results/retrieval-snapshot-20261218/after.json) · [comparison.json](results/retrieval-snapshot-20261218/comparison.json)。协议与判据在测量前冻结：[docs/RETRIEVAL-SNAPSHOT.md](../docs/RETRIEVAL-SNAPSHOT.md)。首测主切片 P95 84.31→31.76 ms（−62.33%）、读库连接 16.75→1.00（−94.03%）、38/38 质量等价；shadow 额外 P95 +22.36% 未达 ≤20% 目标。
+- 2026-12-19 修复后复测（同冻结输入与口径，保留首测不覆盖）：[修复后复测报告](results/retrieval-snapshot-20261219/report.md) · [after.json](results/retrieval-snapshot-20261219/after.json) · [vs 基线 comparison.json](results/retrieval-snapshot-20261219/comparison.json) · [vs 首测 comparison-vs-first-after.json](results/retrieval-snapshot-20261219/comparison-vs-first-after.json)。主切片 P95 84.31→32.30 ms（−61.69%）、读库连接 16.75→1.00（−94.03%）、shadow 额外 P95 降至 **+7.21%**（≤20% 达标，全部 16 对 shadow 细分单元均 ≤20%）、38/38 质量对照 digest 与六个 facet 全部相等。
+- 2026-12-20 Spec 复核补充（独立手臂，不重算主矩阵）：[分阶段账与强制业务重试报告](results/retrieval-snapshot-20261220-stages-retry/report.md) · [stages 对照](results/retrieval-snapshot-20261220-stages-retry/stages-comparison.json) · [retry 对照](results/retrieval-snapshot-20261220-stages-retry/retry-comparison.json)。每臂 96 条 stages 样本补 plan/prepare/retrieve/recall/qualification/assemble 的读库、epoch、扫描量与峰值；每臂 30 条真实 rag→sag 重试样本（60/60 条 attempts 断言）补 retry 子树与跨子问增量；qualification 读库连接 3.75→0、峰值 3780→1955 B，单问 retry 子树连接 2→0。离线无 Neo4j（sag=unavailable）。

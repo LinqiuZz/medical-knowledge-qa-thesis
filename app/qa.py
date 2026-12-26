@@ -183,9 +183,8 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
     if reviewer is not None and not picked:
         trace["review_skipped"] = "no_candidates"
     if picked and reviewer is not None:
-        with store.database() as db:
-            if not {c["revision"] for c in picked} <= store.active_ids(db):
-                return done("insufficient", "复核前来源已更新，请重新查询。")
+        if not {c["revision"] for c in picked} <= store.request_active_ids():
+            return done("insufficient", "复核前来源已更新，请重新查询。")
         context = catalogue[q.context_entity]["name"] if q.context_entity else None
         picked, trace["review"] = reviewer.select(q.question, context, picked)
         if not picked and trace["review"]["decision"] != "reject":
@@ -284,8 +283,7 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
         )
     ]
     support_ids = list(dict.fromkeys(p["support"] for p in support_paths))
-    with store.database() as db:
-        available = store.active_ids(db)
+    available = store.request_active_ids()
     if any(c["revision"] not in available for c in picked) or any(
         pid.split(".")[0] not in available for pid in support_ids
     ):
@@ -350,8 +348,7 @@ def call_totals(items):
 
 def assemble(q, parts, start):
     # A later retrieval can outlive an earlier revision. Check once more at assembly.
-    with store.database() as db:
-        published = store.active_ids(db)
+    published = store.request_active_ids()
     allowed = set()
     cards = {}
     paths = []
