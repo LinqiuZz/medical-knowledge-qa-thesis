@@ -67,6 +67,7 @@ CORRUPT_PNG_BAD_CRC = (
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
+    attachments.reset_runtime_state()
     monkeypatch.setenv("ECG_DB", str(tmp_path / "unified-safety.sqlite3"))
     monkeypatch.setenv("ECG_ATTACHMENT_DIR", str(tmp_path / "attachments"))
     monkeypatch.setenv("ECG_SEED_PROFILE", "core")

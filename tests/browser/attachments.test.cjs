@@ -12,7 +12,10 @@ const checkout = resolve(process.env.HEARTQA_CHECKOUT || join(__dirname, '../..'
 const python = process.env.HEARTQA_PYTHON || 'python'
 const testDirectory = mkdtempSync(join(tmpdir(), 'heartqa-attachments-'))
 const textPath = join(testDirectory, 'ZLZQ 记录.txt')
+const warningTextPath = join(testDirectory, '空白记录.txt')
 const imagePath = join(testDirectory, '心电截图.png')
+const badPngPath = join(testDirectory, '损坏图片.png')
+const screenshotDir = process.env.HEARTQA_SCREENSHOT_DIR || ''
 const env = {
   ...process.env,
   ECG_DB: join(testDirectory, 'knowledge.sqlite3'),
@@ -28,6 +31,7 @@ delete env.WEMM_API_KEY
 delete env.NEO4J_PASSWORD
 
 writeFileSync(textPath, 'ZLZQ 实验记录：甲组在室温下完成测量。')
+writeFileSync(warningTextPath, '   \n')
 writeFileSync(
   imagePath,
   Buffer.from(
@@ -36,6 +40,7 @@ writeFileSync(
     'base64',
   ),
 )
+writeFileSync(badPngPath, Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16)]))
 
 const bootstrap = `
 import asyncio
@@ -98,6 +103,16 @@ async function ready(page) {
   })
 }
 
+async function waitForAttachmentReady(page, name) {
+  const card = page.locator('.attachment').filter({
+    has: page.locator('.attachment-copy b', { hasText: name }),
+  })
+  await card.waitFor()
+  await card.locator('.spin').waitFor({ state: 'detached' })
+  await card.locator('.attachment-remove:not([disabled])').waitFor()
+  return card
+}
+
 test('上传文本和图片后显示附件参考，提交后清空待发送附件', async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 960 } })
   const errors = []
@@ -113,7 +128,45 @@ test('上传文本和图片后显示附件参考，提交后清空待发送附�
   )
   await page.locator('#attachment-input').setInputFiles(textPath)
   assert.equal((await uploaded).status(), 200)
-  await page.locator('.attachment-copy b').filter({ hasText: 'ZLZQ 记录.txt' }).waitFor()
+  const textCard = await waitForAttachmentReady(page, 'ZLZQ 记录.txt')
+  assert.match(await textCard.locator('.attachment-meta').innerText(), /到期/)
+
+  const warningUploaded = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/attachments') &&
+      response.request().method() === 'POST',
+  )
+  await page.locator('#attachment-input').setInputFiles(warningTextPath)
+  const warningResp = await warningUploaded
+  assert.equal(warningResp.status(), 200)
+  const warningCard = await waitForAttachmentReady(page, '空白记录.txt')
+  const warningMeta = warningCard.locator('.attachment-meta')
+  assert.match(await warningMeta.innerText(), /到期/)
+  assert.equal(
+    await warningMeta.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    true,
+  )
+  assert.match(await warningCard.locator('.attachment-warning').innerText(), /未提取到可检索文字/)
+  await warningCard.locator('.attachment-remove').click()
+  await warningCard.waitFor({ state: 'detached' })
+
+  await page.locator('.attachment-limits-bar summary').waitFor()
+  assert.match(await page.locator('.attachment-limits-bar summary').innerText(), /附件限制/)
+  await page.locator('.attachment-limits-bar summary').click()
+  if (screenshotDir) {
+    await page.screenshot({ path: join(screenshotDir, 'desktop-1280-attachment-limits.png'), fullPage: false })
+  }
+  await page.locator('.attachment-limits-bar summary').click()
+
+  const badUpload = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/attachments') &&
+      response.request().method() === 'POST',
+  )
+  await page.locator('#attachment-input').setInputFiles(badPngPath)
+  assert.equal((await badUpload).status(), 415)
+  await page.locator('.attachment-error').waitFor()
+  assert.match(await page.locator('.attachment-error').innerText(), /损坏|无法解析/)
 
   await page.fill('#question', 'ZLZQ 实验记录是什么？')
   const qa = page.waitForResponse(
@@ -135,7 +188,7 @@ test('上传文本和图片后显示附件参考，提交后清空待发送附�
   )
   await page.locator('#attachment-input').setInputFiles(imagePath)
   assert.equal((await imageUploaded).status(), 200)
-  await page.locator('.attachment-copy b').filter({ hasText: '心电截图.png' }).waitFor()
+  await waitForAttachmentReady(page, '心电截图.png')
 
   await page.fill('#question', '这张截图是什么？')
   const imageQa = page.waitForResponse(
@@ -151,6 +204,38 @@ test('上传文本和图片后显示附件参考，提交后清空待发送附�
       .evaluate((image) => image.complete && image.naturalWidth > 0),
     true,
   )
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    true,
+  )
+  assert.deepEqual(errors, [])
+  await page.close()
+})
+
+test('390px 窄屏展示附件限制、到期时间且无横向溢出', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(host + '/#ask')
+  await page.waitForSelector('#qa')
+  await ready(page)
+
+  await page.locator('.attachment-limits-bar summary').waitFor()
+  await page.locator('.attachment-limits-bar summary').click()
+
+  const uploaded = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/attachments') &&
+      response.request().method() === 'POST',
+  )
+  await page.locator('#attachment-input').setInputFiles(textPath)
+  assert.equal((await uploaded).status(), 200)
+  const mobileCard = await waitForAttachmentReady(page, 'ZLZQ 记录.txt')
+  assert.match(await mobileCard.locator('.attachment-meta').innerText(), /到期/)
+
+  if (screenshotDir) {
+    await page.screenshot({ path: join(screenshotDir, 'mobile-390-attachment-limits.png'), fullPage: false })
+  }
   assert.equal(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     true,

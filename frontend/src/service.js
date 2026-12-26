@@ -236,7 +236,10 @@ export async function api(path, body, method, options = {}) {
   const text = await readBody(r, (response) => response.text())
   const { parsed, data, cause } = parseJson(text)
   if (!r.ok) {
-    throw requestError(r.status, parsed ? data?.detail : undefined, sent, r.headers?.get?.('Retry-After'))
+    const error = requestError(r.status, parsed ? data?.detail : undefined, sent, r.headers?.get?.('Retry-After'))
+    error.retryable = r.headers?.get?.('X-HeartQA-Retryable') === 'true'
+    error.code = r.headers?.get?.('X-HeartQA-Error-Code') || ''
+    throw error
   }
   if (r.status === 204 || r.status === 205) return {}
   if (!parsed) throw invalidResponse(r.status, cause)
