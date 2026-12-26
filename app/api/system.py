@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Request
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from .. import (
     decision,
     embeddings,
     lingshu,
+    model_budget,
     observability,
     rerank,
     store,
@@ -48,8 +49,13 @@ def health(request: Request):
         status = "ready"
     except GraphUnavailable:
         status = "unavailable"
-    return {
-        "status": "ok",
+    try:
+        budget_cfg = model_budget.load_env_config()
+        budget_state = {"enabled": budget_cfg.enabled, "valid": True}
+    except model_budget.BudgetConfigError as exc:
+        budget_state = {"enabled": True, "valid": False, "error": str(exc)}
+    payload = {
+        "status": "ok" if budget_state["valid"] else "error",
         "rag": "ready",
         "neo4j": status,
         "published_sources": len(snapshot),
@@ -65,6 +71,7 @@ def health(request: Request):
         },
         "workflow": "langgraph",
         "models": {
+            "budget": budget_state,
             "langfuse": observability.status(),
             "jev": decision._jev_settings() is not None,
             "lingshu": lingshu.enabled(),
@@ -78,6 +85,9 @@ def health(request: Request):
         },
         "attachment_processing": _attachment_policy(),
     }
+    if not budget_state["valid"]:
+        return JSONResponse(status_code=503, content=payload)
+    return payload
 
 
 def _attachment_policy() -> dict:

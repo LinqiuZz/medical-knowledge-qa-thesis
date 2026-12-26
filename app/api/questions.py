@@ -107,7 +107,13 @@ def _prepare(q, actor, *, benchmark=False):
     if not triage_result.terminal:
         for aid in q.attachments:
             attachments.check_owner(aid, actor.name if actor else None)
-    return dialogue.resolve(actor, q, benchmark=benchmark)
+    resolved, choices = dialogue.resolve(actor, q, benchmark=benchmark)
+    if not choices and not safety.ensure_triage(resolved).terminal:
+        try:
+            model_budget.load_env_config()
+        except model_budget.BudgetConfigError as exc:
+            raise HTTPException(503, f"模型预算配置无效：{exc}") from None
+    return resolved, choices
 
 
 def _trace_metadata(request, actor):
