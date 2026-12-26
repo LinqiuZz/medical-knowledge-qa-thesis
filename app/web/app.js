@@ -11129,7 +11129,7 @@ var yv = { style: {
 			}
 		}), null, 16, bv)])], 6)], 64));
 	}
-}), Sv = "^\\d+$", Cv = "服务返回的数据格式异常，请稍后重试。", wv = "响应传输中断，请检查网络后重试。", Tv = "该请求已受理，请勿重复提交。", Ev = "请求失败，请检查服务及输入格式";
+}), Sv = "^\\d+$", Cv = "无法识别服务返回的数据格式，请稍后重试。", wv = "响应传输中断，请检查网络后重试。", Tv = "该请求已受理，请勿重复提交。", Ev = "请求失败，请检查服务及输入格式";
 function Dv(e, t) {
 	if (e >= 200 && e < 300) try {
 		return {
@@ -11159,7 +11159,7 @@ function Ov(e) {
 function kv(e, t) {
 	if (e >= 200 && e < 300) {
 		let e = /* @__PURE__ */ Error(wv);
-		return e.reconnect = !0, e.cause = t, e;
+		return e.status = 0, e.reconnect = !0, e.cause = t, e;
 	}
 	let n = /* @__PURE__ */ Error(e === 409 ? Tv : Ev);
 	return n.status = e, n.reconnect = !1, n.cause = t, n;
