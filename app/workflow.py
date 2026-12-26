@@ -27,6 +27,7 @@ from . import (
     semantic,
     store,
     terms,
+    usage_governance,
 )
 from .compound import REFERENCE, RELATION, context_for, ordinal_positions, split_question
 from .models import Question
@@ -257,7 +258,8 @@ def plan(s: State, runtime: Runtime[Services]):
         from .semantic_planning import eligible, guarded_plans, review
 
         if mode == "shadow" or eligible(q, units, plans, planner, ambiguous_units):
-            candidate, log = review(q, units, plans, catalogue, ambiguous_units)
+            with usage_governance.category_scope("shadow"):
+                candidate, log = review(q, units, plans, catalogue, ambiguous_units)
             audit = {k: log[k] for k in ("version", "status", "reason", "calls", "elapsed_ms")}
             if mode == "guarded":
                 plans = guarded_plans(plans, candidate, audit)
@@ -860,7 +862,8 @@ def _answer(q, recall: Recall, observer=None, *, offline_plan=None):
                 "elapsed_ms": 0.0,
             }
         else:
-            audit = semantic.review(q, result)
+            with usage_governance.category_scope("shadow"):
+                audit = semantic.review(q, result)
         result["trace"]["semantic_evidence"] = audit
         result["trace"].setdefault("retrieval_api_calls", {})["jev_evidence"] = audit["calls"]
     if audit := state.get("planning_audit"):

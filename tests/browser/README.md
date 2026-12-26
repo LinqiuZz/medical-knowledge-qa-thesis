@@ -20,6 +20,8 @@ node --test tests/browser/admin-state.test.mjs
 node --test tests/browser/admin-source-approval.test.cjs
 node --test tests/browser/links.test.mjs
 node --test tests/browser/user-pages.test.cjs
+node --test tests/browser/idempotency.test.cjs
+node --test tests/browser/response-body.test.cjs
 ```
 
 `liquid-glass.test.mjs` 只需要 Node.js（CI 使用 Node 22，不安装 Playwright），由 `.github/workflows/ci.yml` 的 “Check WebGPU controller and shader” 步骤运行。它用进程内 mock WebGPU 设备覆盖 WGSL/控制器辅助函数、着色器编译错误与警告、设备丢失清理、`setPaused`、`document.hidden`/`visibilitychange`、IntersectionObserver 离屏停启、`pushErrorScope`/`popErrorScope` 管线校验错误回退、render/ResizeObserver 中 `configureSurface()` 抛错回退，以及 submit 失败清理。**这些 mock 测试不是真实 GPU 适配器验收**；无 GPU 时的浏览器真实回退由 `editor-and-evidence.test.cjs` 的用例覆盖。
@@ -39,5 +41,9 @@ node --test tests/browser/user-pages.test.cjs
 `admin-state.test.mjs` 是纯逻辑测试：核对来源原因码的可见标签与未知码回退、批次创建/拒绝/跳过计数、后台任务空结果、可回滚状态和批次 JSON/UUID 输入校验。`admin-source-approval.test.cjs` 使用临时 SQLite、随机管理员与 Playwright，依次覆盖：修订摘要与契约匹配、预检可读原因、登记与审核记录、混批计数与来源、真实失败的导入任务、轮询中断时保留旧列表、成功但缺批次结果时的空态、429 提交冷却、确认回滚与撤销确认不发请求、普通用户看不到也打不开维护页，首屏维护资料加载失败后的重试恢复，以及后端不支持来源契约或后台任务接口时的升级提示。
 
 `attachments.test.cjs` 使用隔离的临时库和附件目录，在问答页上传文本与图片，核对“附件参考”区、图片实际加载、提交后清空待发送附件以及页面没有横向溢出。不设置 `NEO4J_URI` 时只走本地文档模式。
+
+`idempotency.test.cjs` 用临时库、虚拟 `LINGSHU_API_KEY` 和 Playwright 路由拦截模拟普通请求断连、流式空响应、收到 SSE 事件后断流、用户主动停止以及“服务端已受理但响应丢失”后的 409；核对每次逻辑提问携带新的合法键、同键最多自动重连 1 次、事件或停止之后不重放、非问答请求不带键、用户点“重新查询”换新键。需要 Playwright Chromium；如自带的浏览器不可用，可设置 `HEARTQA_CHROMIUM` 指向本机 Chrome/Edge 可执行文件。
+
+`response-body.test.cjs` 在本机启动 Uvicorn 和 Node 反向代理，让浏览器经代理访问页面。测试按真实 TCP 截断方式发送 200 响应头与完整 `Content-Length`，只写入一半 JSON 响应体后关闭连接，核对旧代码会吞掉读取错误并崩溃、新代码按传输失败用同一键自动重连 1 次并正常显示回答；同时覆盖已受理后响应体截断的 409 `detail` 展示且不再重试、200 非法 JSON 明确提示且不重试、普通 500 `detail` 展示且不重试，以及缺少 `trace` 或空对象响应不会让问答区消失。
 
 如需跑完整 9 项，在同一窗口设置 `ECG_TEST_BOLT` 为独立 Neo4j 的 Bolt 地址，并提供 `NEO4J_USER` 和 `NEO4J_PASSWORD` 环境变量。测试生成独立图命名空间，保留投影以便核查。不提供该地址时测试仅走本地文档模式，跳过实时双路对照。涵盖表单新增、修订、下架及历史、窄屏术语跳转、导入失败和切回原样例。

@@ -5,6 +5,7 @@ import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from contextvars import copy_context
 from functools import lru_cache
 from threading import Lock
 
@@ -467,7 +468,7 @@ def build(progress=None, reading=False, workers=1):
                         start, min(start + size * workers, len(missing)), size
                     ):
                         batch = {k: bodies[k] for k in missing[offset : offset + size]}
-                        futures.append(pool.submit(_batch, batch, reading))
+                        futures.append(pool.submit(copy_context().run, _batch, batch, reading))
                     for idx, future in enumerate(futures):
                         rows = future.result()
                         with con:

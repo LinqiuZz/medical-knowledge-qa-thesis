@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 import httpx
 from fastapi import HTTPException
 
-from . import model_budget
+from . import model_budget, usage_governance
 
 
 @dataclass(frozen=True)
@@ -196,17 +196,30 @@ class Window:
         self.lock = threading.Lock()
 
     def take(self, key):
+        return self.reserve(key)[0]
+
+    def reserve(self, key):
+        """Return retry delay and a cancellation callback for this generation."""
         with self.lock:
             now = self.clock()
             while self.windows and next(iter(self.windows.values()))[0] <= now:
                 self.windows.popitem(last=False)
             if key not in self.windows and len(self.windows) >= 8192:
-                return 60
+                return 60, None
             end, count = self.windows.get(key, (now + 60, 0))
             if count >= self.limit:
-                return max(1, math.ceil(end - now))
+                return max(1, math.ceil(end - now)), None
             self.windows[key] = (end, count + 1)
-            return 0
+            return 0, lambda: self._refund(key, end)
+
+    def _refund(self, key, end):
+        with self.lock:
+            current = self.windows.get(key)
+            if current and current[0] == end and self.clock() < end:
+                if current[1] == 1:
+                    del self.windows[key]
+                else:
+                    self.windows[key] = (end, current[1] - 1)
 
 
 @dataclass
@@ -214,15 +227,23 @@ class RequestBudget:
     ip: str
     guests: Window
     authenticated: bool = False
+    actor: str | None = None
+    role: str = "user"
+    request_id: str | None = None
+    kind: str | None = None
 
 
 budget = ContextVar("heartqa_request_budget", default=None)
 
 
-def mark_authenticated():
+def mark_authenticated(name: str | None = None, role: str | None = None):
     scope = budget.get()
     if scope:
         scope.authenticated = True
+        if name:
+            scope.actor = name
+        if role:
+            scope.role = role
 
 
 def _price(provider, side):
@@ -262,6 +283,7 @@ class Gateway:
             with self.lock:
                 counts["busy"] += 1
             raise httpx.PoolTimeout("Model gateway busy")
+        lease = None
         try:
             check_stage()
             check_send_guard()
@@ -269,16 +291,27 @@ class Gateway:
                 before_send()
                 check_stage()
             scope = budget.get()
-            if scope and not scope.authenticated:
-                delay = scope.guests.take(scope.ip)
-                if delay:
-                    with self.lock:
-                        counts["quota_denied"] += 1
-                    raise HTTPException(
-                        429,
-                        "访客模型额度暂时用完，请稍后重试或登录。",
-                        headers={"Retry-After": str(delay)},
-                    )
+            governor = usage_governance.current_governor()
+            if not governor.config.enforcing:
+                # Rollback/legacy behaviour keeps the original guest window.
+                if scope and not scope.authenticated:
+                    delay = scope.guests.take(scope.ip)
+                    if delay:
+                        with self.lock:
+                            counts["quota_denied"] += 1
+                        raise HTTPException(
+                            429,
+                            "访客模型额度暂时用完，请稍后重试或登录。",
+                            headers={"Retry-After": str(delay)},
+                        )
+            category = usage_governance.current_category("cloud")
+            try:
+                lease = governor.admit(category)
+                lease.start_attempt()
+            except usage_governance.QuotaExceeded as exc:
+                with self.lock:
+                    counts["quota_denied"] += 1
+                raise
             usage = {}
             start = time.monotonic()
             with self.lock:
@@ -289,6 +322,10 @@ class Gateway:
             try:
                 yield usage
                 ok = True
+                lease.complete(success=True, usage=usage)
+            except BaseException as exc:
+                lease.fail(exc)
+                raise
             finally:
                 with self.lock:
                     counts["active"] -= 1
@@ -296,6 +333,8 @@ class Gateway:
                     counts["completed" if ok else "failed"] += 1
                     self._meter(counts, provider, usage)
         finally:
+            if lease is not None:
+                lease.release()
             self.slots.release()
 
     @staticmethod
@@ -346,6 +385,8 @@ def _abandon_reason(exc):
         return exc.reason
     if isinstance(exc, httpx.PoolTimeout):
         return "gateway_busy"
+    if isinstance(exc, usage_governance.QuotaExceeded):
+        return exc.reason
     if isinstance(exc, HTTPException):
         return "guest_quota" if exc.status_code == 429 else "request_rejected"
     return model_budget.classify_exception(exc).reason

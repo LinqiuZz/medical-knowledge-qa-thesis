@@ -1,5 +1,7 @@
 """ASGI request policies that leave response bodies and SSE streams untouched."""
 
+from uuid import uuid4
+
 from fastapi import HTTPException
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse
@@ -49,7 +51,11 @@ class RequestPolicy:
                     429,
                     headers={"Retry-After": str(delay), "Cache-Control": "no-store"},
                 )(scope, receive, send)
-        token = gateway.budget.set(gateway.RequestBudget(ip, self.guests))
+        token = gateway.budget.set(
+            gateway.RequestBudget(
+                ip, self.guests, request_id=uuid4().hex
+            )
+        )
         try:
             return await self._handle(scope, receive, send, path)
         finally:
