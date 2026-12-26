@@ -15565,64 +15565,72 @@ var AS = {
 			"夜色里，急救车出发了。",
 			"灯光在前方亮起。",
 			"抵达医院，接力继续。"
-		], te = X(() => ee[l.value] || ee[0]), ne = !1, re, ie, ae = !1;
-		function oe() {
-			if (ae) return;
-			ae = !0;
+		], te = X(() => ee[l.value] || ee[0]), ne = !1, re, ie = 0, ae = 0, oe, se = !1;
+		function ce() {
+			if (se) return;
+			se = !0;
 			let e = new Image();
 			e.decoding = "async", e.src = "/ui/rescue.webp";
 		}
-		function se() {
-			ie &&= (ie.cancel(), null);
+		function le() {
+			oe &&= (oe.cancel(), null);
 		}
-		function ce(e) {
+		function ue(e) {
 			let t = c.value, n = s.value;
 			if (!t || !n || !r.value) return;
 			let i = ((Number.isFinite(n.duration) && n.duration > 0 ? n.duration : 7) || 7) * 1e3, a = Math.max(0, Math.min(i, (n.currentTime || 0) * 1e3));
-			typeof t.animate == "function" ? (ie ? ie.effect?.getTiming().duration !== i && ie.effect.updateTiming({ duration: i }) : ie = t.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], {
+			typeof t.animate == "function" ? (oe ? oe.effect?.getTiming().duration !== i && oe.effect.updateTiming({ duration: i }) : oe = t.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], {
 				duration: i,
 				easing: "linear",
 				fill: "forwards"
-			}), ie.playbackRate = n.playbackRate || 1, ie.currentTime = a, e && !n.paused && !n.ended ? ie.play() : ie.pause()) : t.style.transform = `scaleX(${a / i})`;
+			}), oe.playbackRate = n.playbackRate || 1, oe.currentTime = a, e && !n.paused && !n.ended ? oe.play() : oe.pause()) : t.style.transform = `scaleX(${a / i})`;
 		}
-		function le() {
-			ce(!0), oe();
+		function de() {
+			ue(!0), ce();
 		}
-		function ue() {
-			ie?.pause();
+		function fe() {
+			oe?.pause();
 		}
-		function de(e) {
-			let t = e.target, n = t.currentTime / (t.duration || 7), r = n < .41 ? 0 : n < .8 ? 1 : 2;
-			r !== l.value && (l.value = r), !ie && c.value && ce(!t.paused && !t.ended);
+		function pe(e) {
+			clearTimeout(re);
+			let t = 25e3 - (performance.now() - ie);
+			re = setTimeout(() => he(!0), Math.max(0, Math.min(e, t)));
 		}
-		function fe(e = !1) {
-			r.value && (clearTimeout(re), se(), sessionStorage.setItem(nC, "1"), u.value = e, a.value = !e && !t.quiet && !n.matches, r.value = !1, s.value?.pause());
+		function me(e) {
+			let t = e.target;
+			if (!r.value || t !== s.value) return;
+			t.currentTime > ae && (ae = t.currentTime, pe(5e3));
+			let n = t.currentTime / (t.duration || 7), i = n < .41 ? 0 : n < .8 ? 1 : 2;
+			i !== l.value && (l.value = i), !oe && c.value && ue(!t.paused && !t.ended);
 		}
-		function pe() {
+		function he(e = !1) {
+			r.value && (clearTimeout(re), le(), sessionStorage.setItem(nC, "1"), u.value = e, a.value = !e && !t.quiet && !n.matches, r.value = !1, s.value?.pause());
+		}
+		function ge() {
 			if (!r.value || !s.value) return;
 			let e = s.value;
-			se(), re = setTimeout(() => fe(!0), 11e3), e.play().catch(() => {
-				s.value === e && fe(!0);
+			le(), ie = performance.now(), ae = 0, pe(11e3), e.play().catch(() => {
+				s.value === e && he(!0);
 			});
 		}
-		async function me() {
+		async function _e() {
 			j.value = !1, l.value = 0, a.value = !1, window.scrollTo({
 				top: 0,
 				behavior: "instant"
-			}), r.value = !0, await Ln(), pe();
+			}), r.value = !0, await Ln(), ge();
 		}
-		function he(e) {
-			e.key === "Escape" && r.value && fe();
+		function ve(e) {
+			e.key === "Escape" && r.value && he();
 		}
-		function ge(e) {
-			e.matches && fe();
+		function ye(e) {
+			e.matches && he();
 		}
 		Ra(() => {
-			window.addEventListener("keydown", he), n.addEventListener("change", ge), pe();
+			window.addEventListener("keydown", ve), n.addEventListener("change", ye), ge();
 		}), Ha(() => {
-			ne = !0, clearTimeout(re), se(), clearInterval(C), window.removeEventListener("keydown", he), n.removeEventListener("change", ge);
+			ne = !0, clearTimeout(re), le(), clearInterval(C), window.removeEventListener("keydown", ve), n.removeEventListener("change", ye);
 		});
-		async function _e() {
+		async function be() {
 			if (N.value || r.value) return;
 			if (M.value = "", j.value = !1, d.value !== "reset" && !k.value.trim()) {
 				M.value = "请输入用户名";
@@ -15692,14 +15700,14 @@ var AS = {
 				disablepictureinpicture: "",
 				"aria-label": "救护车穿过夜晚的街道，抵达亮着灯的医院",
 				src: "/ui/rescue.webm",
-				onLoadedmetadata: n[0] ||= (e) => ce(!1),
-				onPlaying: le,
-				onWaiting: ue,
-				onPause: ue,
-				onRatechange: n[1] ||= (e) => ce(!0),
-				onTimeupdate: de,
-				onEnded: n[2] ||= (e) => fe(),
-				onError: n[3] ||= (e) => fe(!0)
+				onLoadedmetadata: n[0] ||= (e) => ue(!1),
+				onPlaying: de,
+				onWaiting: fe,
+				onPause: fe,
+				onRatechange: n[1] ||= (e) => ue(!0),
+				onTimeupdate: me,
+				onEnded: n[2] ||= (e) => he(),
+				onError: n[3] ||= (e) => he(!0)
 			}, null, 544)) : (H(), U(J, { key: 1 }, [n[17] ||= G("img", {
 				class: "scene-poster",
 				src: "/ui/rescue.webp",
@@ -15716,8 +15724,8 @@ var AS = {
 			]),
 			r.value ? (H(), U("div", MS, [G("a", {
 				href: "#ask",
-				onClick: n[4] ||= (e) => fe()
-			}, "访客进入"), G("button", { onClick: n[5] ||= (e) => fe() }, [n[20] ||= K("跳过短片 ", -1), Y(I(Rl), { size: 16 })])])) : q("", !0),
+				onClick: n[4] ||= (e) => he()
+			}, "访客进入"), G("button", { onClick: n[5] ||= (e) => he() }, [n[20] ||= K("跳过短片 ", -1), Y(I(Rl), { size: 16 })])])) : q("", !0),
 			G("div", NS, [G("div", PS, [Y(I(zc), { size: 21 }), K(P(r.value ? "急救途中" : "心电科普工作台"), 1)]), (H(), U("div", {
 				class: "headline",
 				key: r.value ? l.value : "end"
@@ -15729,7 +15737,7 @@ var AS = {
 				key: 4,
 				class: "replay",
 				type: "button",
-				onClick: me,
+				onClick: _e,
 				disabled: N.value
 			}, [
 				Y(I(nl), { size: 21 }),
@@ -15793,7 +15801,7 @@ var AS = {
 							G("p", null, P(d.value === "register" ? "绑定邮箱并通过 6 位验证码校验后，可在个人中心管理问答记录。" : d.value === "reset" ? "输入注册时绑定的邮箱并完成 6 位验证码校验后设置新密码。" : "使用用户名或已绑定邮箱登录，或使用管理员账号维护资料。"), 1),
 							G("form", {
 								id: "login",
-								onSubmit: xc(_e, ["prevent"])
+								onSubmit: xc(be, ["prevent"])
 							}, [
 								d.value === "reset" ? q("", !0) : (H(), U(J, { key: 0 }, [G("label", BS, P(d.value === "login" ? "用户名或邮箱" : "用户名"), 1), G("div", VS, [Y(I(Kl), { size: 19 }), qn(G("input", {
 									id: "user",
@@ -15922,7 +15930,7 @@ var AS = {
 			n[33] ||= G("small", { class: "login-foot" }, "仅供医学科普与教学使用", -1)
 		]))], 2));
 	}
-}, [["__scopeId", "data-v-1cc2e6fa"]]), iC = 4, aC = [];
+}, [["__scopeId", "data-v-feb17a9c"]]), iC = 4, aC = [];
 function oC(e, t, n = .9) {
 	if (typeof window > "u") return;
 	let r = Math.max(1, window.innerWidth), i = Math.max(1, window.innerHeight), a = Number.isFinite(e) ? e : r * .5, o = Number.isFinite(t) ? t : i * .45;
@@ -18503,7 +18511,7 @@ var Hw = { class: "ask-page" }, Uw = { class: "spread ask-heading" }, Ww = { cla
 			])
 		])])]));
 	}
-}, [["__scopeId", "data-v-3796516c"]]);
+}, [["__scopeId", "data-v-f705c3b6"]]);
 // src/Wiki.vue
 Z();
 var hD = { class: "heading" }, gD = { key: 0 }, _D = {

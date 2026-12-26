@@ -127,6 +127,8 @@ const captions = ['夜色里，急救车出发了。', '灯光在前方亮起。
 const caption = computed(() => captions[stage.value] || captions[0])
 let disposed = false,
   watchdog,
+  filmStart = 0,
+  lastPosition = 0,
   timelineAnim,
   posterPreloaded = false
 
@@ -174,8 +176,20 @@ function onPlaying() {
 function onWaiting() {
   timelineAnim?.pause()
 }
+// Slow decoding may take longer than the seven-second clip. Only forward
+// progress renews the stall timer, and even a trickle cannot block sign-in.
+function watchPlayback(idleMs) {
+  clearTimeout(watchdog)
+  const remaining = 25000 - (performance.now() - filmStart)
+  watchdog = setTimeout(() => finish(true), Math.max(0, Math.min(idleMs, remaining)))
+}
 function onTimeUpdate(e) {
   const video = e.target
+  if (!showing.value || video !== film.value) return
+  if (video.currentTime > lastPosition) {
+    lastPosition = video.currentTime
+    watchPlayback(5000)
+  }
   const ratio = video.currentTime / (video.duration || 7)
   const next = ratio < 0.41 ? 0 : ratio < 0.8 ? 1 : 2
   if (next !== stage.value) stage.value = next
@@ -195,7 +209,9 @@ function play() {
   if (!showing.value || !film.value) return
   const active = film.value
   stopTimeline()
-  watchdog = setTimeout(() => finish(true), 11000)
+  filmStart = performance.now()
+  lastPosition = 0
+  watchPlayback(11000)
   active.play().catch(() => {
     if (film.value === active) finish(true)
   })

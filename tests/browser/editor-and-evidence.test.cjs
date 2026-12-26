@@ -785,20 +785,24 @@ test('ECG sweep pauses for a measured reading and resumes on pointer exit', asyn
   } finally { await page.close(); }
 });
 
-test('the rescue film ends on the sign-in page and can be replayed or skipped', {timeout: 24000}, async () => {
+test('the rescue film ends on the sign-in page and can be replayed or skipped', {timeout: 60000}, async () => {
   const page = await browser.newPage({viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference'});
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   try {
+    await page.addInitScript(() => {
+      document.addEventListener('ended', e => {
+        if (e.target.matches('.scene video')) window.filmEnded = true;
+      }, true);
+    });
     await page.goto(host + '/');
     await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0.1);
     const film = page.locator('.scene video');
     const [muted, duration, width] = await film.evaluate(v => {
-      v.addEventListener('ended', () => {window.filmEnded = true;});
       return [v.muted, v.duration, v.videoWidth];
     });
     assert(muted && duration > 6.9 && duration < 7.1 && width === 1600);
-    await page.locator('#login').waitFor({timeout: 12000});
+    await page.locator('#login').waitFor({timeout: 27000});
     assert.equal(await page.evaluate(() => window.filmEnded), true);
     await page.getByRole('button', {name: '深色模式'}).click();
     await page.getByRole('button', {name: '重播短片'}).click();
@@ -813,6 +817,47 @@ test('the rescue film ends on the sign-in page and can be replayed or skipped', 
     await page.locator('#question').waitFor();
     assert.equal(await page.locator('#find-source').count(), 0);
     assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+test('a slow film survives 11 seconds but repeated timestamps cannot renew playback', async () => {
+  const page = await browser.newPage({ reducedMotion: 'no-preference' });
+  try {
+    await page.clock.install();
+    await page.addInitScript(() => {
+      HTMLMediaElement.prototype.play = async () => {};
+    });
+    await page.goto(host + '/');
+    const video = page.locator('.scene video');
+    await video.waitFor();
+    const tick = position => video.evaluate((el, value) => {
+      Object.defineProperty(el, 'currentTime', { configurable: true, value });
+      el.dispatchEvent(new Event('timeupdate'));
+    }, position);
+    for (const position of [1, 2, 3]) {
+      await page.clock.fastForward(3800);
+      assert.equal(await video.isVisible(), true);
+      await tick(position);
+    }
+    await page.clock.fastForward(3000);
+    await tick(3);
+    await page.clock.fastForward(2300);
+    await page.locator('#login').waitFor({timeout: 2000});
+  } finally { await page.close(); }
+});
+
+test('a stalled film cannot keep the login form hidden', async () => {
+  const page = await browser.newPage({ reducedMotion: 'no-preference' });
+  try {
+    await page.clock.install();
+    await page.addInitScript(() => {
+      HTMLMediaElement.prototype.play = async () => {};
+    });
+    await page.goto(host + '/');
+    await page.locator('.scene video').waitFor();
+    await page.clock.fastForward(11500);
+    await page.locator('#login').waitFor({timeout: 3000});
+    assert.equal(await page.locator('.scene video').count(), 0);
   } finally { await page.close(); }
 });
 
