@@ -1,0 +1,840 @@
+{
+  "evidence_class": "synthetic_development",
+  "fixture_digest": "b037bcbbb6e8604b988abe7bc78cd45c43a15cb0c35e87aa63228b1f7d30da29",
+  "fixture_id": "qualification-replay-public-20261218",
+  "limitation": "All records are synthetic development fixtures (not independent holdout); baseline ids are fixture-authored and do not measure the production legacy path; no R2 paired replay yet.",
+  "protocol": {
+    "baseline": "baseline_eligible_ids is a fixture-authored frozen legacy acceptance set, not recomputed with qualify",
+    "failure_policy": "hard qualification reasons stay hard; no semantic override in this replay",
+    "outcome_definition": "strict_ok iff the eligible candidate id set exactly equals gold_eligible_ids",
+    "pairing": "same frozen Subquestion, PublishedSnapshot, ordered candidate pool and candidate budget for both sides",
+    "primary_metric": "qualified_strict_ok",
+    "scope": "offline shadow replay only; never a production switch",
+    "strata": [
+      "supported",
+      "direction",
+      "quantity",
+      "negation",
+      "cross_sentence",
+      "withdrawn",
+      "semantic_uncertain",
+      "ambiguous_relation",
+      "paraphrase_loss",
+      "ambiguous_subject",
+      "unique_supported"
+    ]
+  },
+  "records": [
+    {
+      "all_eligible_traceable": true,
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "baseline_strict_ok": true,
+      "candidate_budget": 2,
+      "gold_eligible_ids": [
+        "p1"
+      ],
+      "group": "supported",
+      "id": "QR-001",
+      "lost_coverage_ids": [],
+      "metrics": {
+        "baseline_eligible": 1,
+        "baseline_false_negative": 0,
+        "baseline_false_positive": 0,
+        "baseline_true_positive": 1,
+        "candidate_count": 2,
+        "gold_eligible": 1,
+        "lost_coverage": 0,
+        "new_coverage": 0,
+        "new_wrong": 0,
+        "qualified_eligible": 1,
+        "qualified_false_negative": 0,
+        "qualified_false_positive": 0,
+        "qualified_true_positive": 1,
+        "removed_wrong": 0
+      },
+      "new_coverage_ids": [],
+      "new_wrong_ids": [],
+      "qualified_eligible_ids": [
+        "p1"
+      ],
+      "qualified_strict_ok": true,
+      "question": "甲酶是否抑制乙酶？",
+      "removed_wrong_ids": [],
+      "verdicts": [
+        {
+          "baseline_eligible": true,
+          "candidate_id": "p1",
+          "detail": "all constraints bound in one clause",
+          "eligible": true,
+          "end": 10,
+          "gold_eligible": true,
+          "hard": false,
+          "new_coverage": false,
+          "new_wrong": false,
+          "quote": "甲酶抑制乙酶",
+          "reason": "supported",
+          "reviewable": false,
+          "revision": "r1",
+          "sentence_index": 1,
+          "span_matches_summary": true,
+          "start": 4
+        },
+        {
+          "baseline_eligible": false,
+          "candidate_id": "p2",
+          "detail": "",
+          "eligible": false,
+          "gold_eligible": false,
+          "hard": false,
+          "new_coverage": false,
+          "new_wrong": false,
+          "reason": "semantic_uncertain",
+          "reviewable": true,
+          "revision": "r1",
+          "span_matches_summary": false
+        }
+      ]
+    },
+    {
+      "all_eligible_traceable": true,
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "baseline_strict_ok": false,
+      "candidate_budget": 2,
+      "gold_eligible_ids": [
+        "p2"
+      ],
+      "group": "direction",
+      "id": "QR-002",
+      "lost_coverage_ids": [],
+      "metrics": {
+        "baseline_eligible": 1,
+        "baseline_false_negative": 1,
+        "baseline_false_positive": 1,
+        "baseline_true_positive": 0,
+        "candidate_count": 2,
+        "gold_eligible": 1,
+        "lost_coverage": 0,
+        "new_coverage": 1,
+        "new_wrong": 0,
+        "qualified_eligible": 1,
+        "qualified_false_negative": 0,
+        "qualified_false_positive": 0,
+        "qualified_true_positive": 1,
+        "removed_wrong": 1
+      },
+      "new_coverage_ids": [
+        "p2"
+      ],
+      "new_wrong_ids": [],
+      "qualified_eligible_ids": [
+        "p2"
+      ],
+      "qualified_strict_ok": true,
+      "question": "甲酶是否抑制乙酶？",
+      "removed_wrong_ids": [
+        "p1"
+      ],
+      "verdicts": [
+        {
+          "baseline_eligible": true,
+          "candidate_id": "p1",
+          "detail": "",
+          "eligible": false,
+          "gold_eligible": false,
+          "hard": true,
+          "new_coverage": false,
+          "new_wrong": false,
+          "reason": "direction_conflict",
+          "reviewable": false,
+          "revision": "r1",
+          "span_matches_summary": false
+        },
+        {
+          "baseline_eligible": false,
+          "candidate_id": "p2",
+          "detail": "all constraints bound in one clause",
+          "eligible": true,
+          "end": 6,
+          "gold_eligible": true,
+          "hard": false,
+          "new_coverage": true,
+          "new_wrong": false,
+          "quote": "甲酶抑制乙酶",
+          "reason": "supported",
+          "reviewable": false,
+          "revision": "r1",
+          "sentence_index": 0,
+          "span_matches_summary": true,
+          "start": 0
+        }
+      ]
+    },
+    {
+      "all_eligible_traceable": true,
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "baseline_strict_ok": false,
+      "candidate_budget": 2,
+      "gold_eligible_ids": [
+        "p2"
+      ],
+      "group": "quantity",
+      "id": "QR-003",
+      "lost_coverage_ids": [],
+      "metrics": {
+        "baseline_eligible": 1,
+        "baseline_false_negative": 1,
+        "baseline_false_positive": 1,
+        "baseline_true_positive": 0,
+        "candidate_count": 2,
+        "gold_eligible": 1,
+        "lost_coverage": 0,
+        "new_coverage": 1,
+        "new_wrong": 0,
+        "qualified_eligible": 1,
+        "qualified_false_negative": 0,
+        "qualified_false_positive": 0,
+        "qualified_true_positive": 1,
+        "removed_wrong": 1
+      },
+      "new_coverage_ids": [
+        "p2"
+      ],
+      "new_wrong_ids": [],
+      "qualified_eligible_ids": [
+        "p2"
+      ],
+      "qualified_strict_ok": true,
+      "question": "甲酶抑制哪两个酶？",
+      "removed_wrong_ids": [
+        "p1"
+      ],
+      "verdicts": [
+        {
+          "baseline_eligible": true,
+          "candidate_id": "p1",
+          "detail": "",
+          "eligible": false,
+          "gold_eligible": false,
+          "hard": true,
+          "new_coverage": false,
+          "new_wrong": false,
+          "reason": "quantity_conflict",
+          "reviewable": false,
+          "revision": "r1",
+          "span_matches_summary": false
+        },
+        {
+          "baseline_eligible": false,
+          "candidate_id": "p2",
+          "detail": "all constraints bound in one clause",
+          "eligible": true,
+          "end": 9,
+          "gold_eligible": true,
+          "hard": false,
+          "new_coverage": true,
+          "new_wrong": false,
+          "quote": "甲酶抑制乙酶和丙酶",
+          "reason": "supported",
+          "reviewable": false,
+          "revision": "r1",
+          "sentence_index": 0,
+          "span_matches_summary": true,
+          "start": 0
+        }
+      ]
+    },
+    {
+      "all_eligible_traceable": true,
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "baseline_strict_ok": false,
+      "candidate_budget": 1,
+      "gold_eligible_ids": [],
+      "group": "negation",
+      "id": "QR-004",
+      "lost_coverage_ids": [],
+      "metrics": {
+        "baseline_eligible": 1,
+        "baseline_false_negative": 0,
+        "baseline_false_positive": 1,
+        "baseline_true_positive": 0,
+        "candidate_count": 1,
+        "gold_eligible": 0,
+        "lost_coverage": 0,
+        "new_coverage": 0,
+        "new_wrong": 0,
+        "qualified_eligible": 0,
+        "qualified_false_negative": 0,
+        "qualified_false_positive": 0,
+        "qualified_true_positive": 0,
+        "removed_wrong": 1
+      },
+      "new_coverage_ids": [],
+      "new_wrong_ids": [],
+      "qualified_eligible_ids": [],
+      "qualified_strict_ok": true,
+      "question": "甲酶是否抑制乙酶？",
+      "removed_wrong_ids": [
+        "p1"
+      ],
+      "verdicts": [
+        {
+          "baseline_eligible": true,
+          "candidate_id": "p1",
+          "detail": "",
+          "eligible": false,
+          "gold_eligible": false,
+          "hard": true,
+          "new_coverage": false,
+          "new_wrong": false,
+          "reason": "negation_conflict",
+          "reviewable": false,
+          "revision": "r1",
+          "span_matches_summary": false
+        }
+      ]
+    },
+    {
+      "all_eligible_traceable": true,
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "baseline_strict_ok": false,
+      "candidate_budget": 1,
+      "gold_eligible_ids": [],
+      "group": "cross_sentence",
+      "id": "QR-005",
+      "lost_coverage_ids": [],
+      "metrics": {
+        "baseline_eligible": 1,
+        "baseline_false_negative": 0,
+        "baseline_false_positive": 1,
+        "baseline_true_positive": 0,
+        "candidate_count": 1,
+        "gold_eligible": 0,
+        "lost_coverage": 0,
+        "new_coverage": 0,
+        "new_wrong": 0,
+        "qualified_eligible": 0,
+        "qualified_false_negative": 0,
+        "qualified_false_positive": 0,
+        "qualified_true_positive": 0,
+        "removed_wrong": 1
+      },
+      "new_coverage_ids": [],
+      "new_wrong_ids": [],
+      "qualified_eligible_ids": [],
+      "qualified_strict_ok": true,
+      "question": "甲酶是否抑制乙酶？",
+      "removed_wrong_ids": [
+        "p1"
+      ],
+      "verdicts": [
+        {
+          "baseline_eligible": true,
+          "candidate_id": "p1",
+          "detail": "",
+          "eligible": false,
+          "gold_eligible": false,
+          "hard": true,
+          "new_coverage": false,
+          "new_wrong": false,
+          "reason": "cross_sentence",
+          "reviewable": false,
+          "revision": "r1",
+          "span_matches_summary": false
+        }
+      ]
+    },
+    {
+      "all_eligible_traceable": true,
+      "baseline_eligible_ids": [
+        "old.1"
+      ],
+      "baseline_strict_ok": false,
+      "candidate_budget": 1,
+      "gold_eligible_ids": [],
+      "group": "withdrawn",
+      "id": "QR-006",
+      "lost_coverage_ids": [],
+      "metrics": {
+        "baseline_eligible": 1,
+        "baseline_false_negative": 0,
+        "baseline_false_positive": 1,
+        "baseline_true_positive": 0,
+        "candidate_count": 1,
+        "gold_eligible": 0,
+        "lost_coverage": 0,
+        "new_coverage": 0,
+        "new_wrong": 0,
+        "qualified_eligible": 0,
+        "qualified_false_negative": 0,
+        "qualified_false_positive": 0,
+        "qualified_true_positive": 0,
+        "removed_wrong": 1
+      },
+      "new_coverage_ids": [],
+      "new_wrong_ids": [],
+      "qualified_eligible_ids": [],
+      "qualified_strict_ok": true,
+      "question": "甲酶是否抑制乙酶？",
+      "removed_wrong_ids": [
+        "old.1"
+      ],
+      "verdicts": [
+        {
+          "baseline_eligible": true,
+          "candidate_id": "old.1",
+          "detail": "candidate id is withdrawn from the snapshot",
+          "eligible": false,
+          "gold_eligible": false,
+          "hard": true,
+          "new_coverage": false,
+          "new_wrong": false,
+          "reason": "withdrawn",
+          "reviewable": false,
+          "revision": "r0",
+          "span_matches_summary": false
+        }
+      ]
+    },
+    {
+      "all_eligible_traceable": true,
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "baseline_strict_ok": false,
+      "candidate_budget": 1,
+      "gold_eligible_ids": [],
+      "group": "semantic_uncertain",
+      "id": "QR-007",
+      "lost_coverage_ids": [],
+      "metrics": {
+        "baseline_eligible": 1,
+        "baseline_false_negative": 0,
+        "baseline_false_positive": 1,
+        "baseline_true_positive": 0,
+        "candidate_count": 1,
+        "gold_eligible": 0,
+        "lost_coverage": 0,
+        "new_coverage": 0,
+        "new_wrong": 0,
+        "qualified_eligible": 0,
+        "qualified_false_negative": 0,
+        "qualified_false_positive": 0,
+        "qualified_true_positive": 0,
+        "removed_wrong": 1
+      },
+      "new_coverage_ids": [],
+      "new_wrong_ids": [],
+      "qualified_eligible_ids": [],
+      "qualified_strict_ok": true,
+      "question": "甲酶是否抑制乙酶？",
+      "removed_wrong_ids": [
+        "p1"
+      ],
+      "verdicts": [
+        {
+          "baseline_eligible": true,
+          "candidate_id": "p1",
+          "detail": "",
+          "eligible": false,
+          "gold_eligible": false,
+          "hard": false,
+          "new_coverage": false,
+          "new_wrong": false,
+          "reason": "semantic_uncertain",
+          "reviewable": true,
+          "revision": "r1",
+          "span_matches_summary": false
+        }
+      ]
+    },
+    {
+      "all_eligible_traceable": true,
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "baseline_strict_ok": false,
+      "candidate_budget": 1,
+      "gold_eligible_ids": [],
+      "group": "ambiguous_relation",
+      "id": "QR-008",
+      "lost_coverage_ids": [],
+      "metrics": {
+        "baseline_eligible": 1,
+        "baseline_false_negative": 0,
+        "baseline_false_positive": 1,
+        "baseline_true_positive": 0,
+        "candidate_count": 1,
+        "gold_eligible": 0,
+        "lost_coverage": 0,
+        "new_coverage": 0,
+        "new_wrong": 0,
+        "qualified_eligible": 0,
+        "qualified_false_negative": 0,
+        "qualified_false_positive": 0,
+        "qualified_true_positive": 0,
+        "removed_wrong": 1
+      },
+      "new_coverage_ids": [],
+      "new_wrong_ids": [],
+      "qualified_eligible_ids": [],
+      "qualified_strict_ok": true,
+      "question": "甲酶抑制哪种乙酶？",
+      "removed_wrong_ids": [
+        "p1"
+      ],
+      "verdicts": [
+        {
+          "baseline_eligible": true,
+          "candidate_id": "p1",
+          "detail": "structured relation check failed",
+          "eligible": false,
+          "gold_eligible": false,
+          "hard": true,
+          "new_coverage": false,
+          "new_wrong": false,
+          "reason": "ambiguous_relation",
+          "reviewable": false,
+          "revision": "r1",
+          "span_matches_summary": false
+        }
+      ]
+    },
+    {
+      "all_eligible_traceable": true,
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "baseline_strict_ok": true,
+      "candidate_budget": 1,
+      "gold_eligible_ids": [
+        "p1"
+      ],
+      "group": "paraphrase_loss",
+      "id": "QR-009",
+      "lost_coverage_ids": [
+        "p1"
+      ],
+      "metrics": {
+        "baseline_eligible": 1,
+        "baseline_false_negative": 0,
+        "baseline_false_positive": 0,
+        "baseline_true_positive": 1,
+        "candidate_count": 1,
+        "gold_eligible": 1,
+        "lost_coverage": 1,
+        "new_coverage": 0,
+        "new_wrong": 0,
+        "qualified_eligible": 0,
+        "qualified_false_negative": 1,
+        "qualified_false_positive": 0,
+        "qualified_true_positive": 0,
+        "removed_wrong": 0
+      },
+      "new_coverage_ids": [],
+      "new_wrong_ids": [],
+      "qualified_eligible_ids": [],
+      "qualified_strict_ok": false,
+      "question": "甲酶是否抑制乙酶？",
+      "removed_wrong_ids": [],
+      "verdicts": [
+        {
+          "baseline_eligible": true,
+          "candidate_id": "p1",
+          "detail": "",
+          "eligible": false,
+          "gold_eligible": true,
+          "hard": false,
+          "new_coverage": false,
+          "new_wrong": false,
+          "reason": "semantic_uncertain",
+          "reviewable": true,
+          "revision": "r1",
+          "span_matches_summary": false
+        }
+      ]
+    },
+    {
+      "all_eligible_traceable": true,
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "baseline_strict_ok": false,
+      "candidate_budget": 1,
+      "gold_eligible_ids": [],
+      "group": "ambiguous_subject",
+      "id": "QR-010",
+      "lost_coverage_ids": [],
+      "metrics": {
+        "baseline_eligible": 1,
+        "baseline_false_negative": 0,
+        "baseline_false_positive": 1,
+        "baseline_true_positive": 0,
+        "candidate_count": 1,
+        "gold_eligible": 0,
+        "lost_coverage": 0,
+        "new_coverage": 0,
+        "new_wrong": 0,
+        "qualified_eligible": 0,
+        "qualified_false_negative": 0,
+        "qualified_false_positive": 0,
+        "qualified_true_positive": 0,
+        "removed_wrong": 1
+      },
+      "new_coverage_ids": [],
+      "new_wrong_ids": [],
+      "qualified_eligible_ids": [],
+      "qualified_strict_ok": true,
+      "question": "甲酶是否抑制乙酶？",
+      "removed_wrong_ids": [
+        "p1"
+      ],
+      "verdicts": [
+        {
+          "baseline_eligible": true,
+          "candidate_id": "p1",
+          "detail": "all target aliases are shared by several entities",
+          "eligible": false,
+          "gold_eligible": false,
+          "hard": true,
+          "new_coverage": false,
+          "new_wrong": false,
+          "reason": "ambiguous_subject",
+          "reviewable": false,
+          "revision": "r1",
+          "span_matches_summary": false
+        }
+      ]
+    },
+    {
+      "all_eligible_traceable": true,
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "baseline_strict_ok": true,
+      "candidate_budget": 1,
+      "gold_eligible_ids": [
+        "p1"
+      ],
+      "group": "unique_supported",
+      "id": "QR-011",
+      "lost_coverage_ids": [],
+      "metrics": {
+        "baseline_eligible": 1,
+        "baseline_false_negative": 0,
+        "baseline_false_positive": 0,
+        "baseline_true_positive": 1,
+        "candidate_count": 1,
+        "gold_eligible": 1,
+        "lost_coverage": 0,
+        "new_coverage": 0,
+        "new_wrong": 0,
+        "qualified_eligible": 1,
+        "qualified_false_negative": 0,
+        "qualified_false_positive": 0,
+        "qualified_true_positive": 1,
+        "removed_wrong": 0
+      },
+      "new_coverage_ids": [],
+      "new_wrong_ids": [],
+      "qualified_eligible_ids": [
+        "p1"
+      ],
+      "qualified_strict_ok": true,
+      "question": "甲酶抑制哪种乙酶？",
+      "removed_wrong_ids": [],
+      "verdicts": [
+        {
+          "baseline_eligible": true,
+          "candidate_id": "p1",
+          "detail": "all constraints bound in one clause",
+          "eligible": true,
+          "end": 6,
+          "gold_eligible": true,
+          "hard": false,
+          "new_coverage": false,
+          "new_wrong": false,
+          "quote": "甲酶抑制乙酶",
+          "reason": "supported",
+          "reviewable": false,
+          "revision": "r1",
+          "sentence_index": 0,
+          "span_matches_summary": true,
+          "start": 0
+        }
+      ]
+    }
+  ],
+  "report_digest": "9facd79a206a0e25c7e755571506f87ae6bf9c55122952239ec8b774d3360942",
+  "schema": "qualification-replay-report-v1",
+  "summary": {
+    "baseline_strict_ok": 3,
+    "by_group": {
+      "ambiguous_relation": {
+        "baseline_strict_ok": 0,
+        "new_coverage": 0,
+        "new_wins": 1,
+        "new_wrong": 0,
+        "qualified_strict_ok": 1,
+        "questions": 1,
+        "regressions": 0
+      },
+      "ambiguous_subject": {
+        "baseline_strict_ok": 0,
+        "new_coverage": 0,
+        "new_wins": 1,
+        "new_wrong": 0,
+        "qualified_strict_ok": 1,
+        "questions": 1,
+        "regressions": 0
+      },
+      "cross_sentence": {
+        "baseline_strict_ok": 0,
+        "new_coverage": 0,
+        "new_wins": 1,
+        "new_wrong": 0,
+        "qualified_strict_ok": 1,
+        "questions": 1,
+        "regressions": 0
+      },
+      "direction": {
+        "baseline_strict_ok": 0,
+        "new_coverage": 1,
+        "new_wins": 1,
+        "new_wrong": 0,
+        "qualified_strict_ok": 1,
+        "questions": 1,
+        "regressions": 0
+      },
+      "negation": {
+        "baseline_strict_ok": 0,
+        "new_coverage": 0,
+        "new_wins": 1,
+        "new_wrong": 0,
+        "qualified_strict_ok": 1,
+        "questions": 1,
+        "regressions": 0
+      },
+      "paraphrase_loss": {
+        "baseline_strict_ok": 1,
+        "new_coverage": 0,
+        "new_wins": 0,
+        "new_wrong": 0,
+        "qualified_strict_ok": 0,
+        "questions": 1,
+        "regressions": 1
+      },
+      "quantity": {
+        "baseline_strict_ok": 0,
+        "new_coverage": 1,
+        "new_wins": 1,
+        "new_wrong": 0,
+        "qualified_strict_ok": 1,
+        "questions": 1,
+        "regressions": 0
+      },
+      "semantic_uncertain": {
+        "baseline_strict_ok": 0,
+        "new_coverage": 0,
+        "new_wins": 1,
+        "new_wrong": 0,
+        "qualified_strict_ok": 1,
+        "questions": 1,
+        "regressions": 0
+      },
+      "supported": {
+        "baseline_strict_ok": 1,
+        "new_coverage": 0,
+        "new_wins": 0,
+        "new_wrong": 0,
+        "qualified_strict_ok": 1,
+        "questions": 1,
+        "regressions": 0
+      },
+      "unique_supported": {
+        "baseline_strict_ok": 1,
+        "new_coverage": 0,
+        "new_wins": 0,
+        "new_wrong": 0,
+        "qualified_strict_ok": 1,
+        "questions": 1,
+        "regressions": 0
+      },
+      "withdrawn": {
+        "baseline_strict_ok": 0,
+        "new_coverage": 0,
+        "new_wins": 1,
+        "new_wrong": 0,
+        "qualified_strict_ok": 1,
+        "questions": 1,
+        "regressions": 0
+      }
+    },
+    "metrics": {
+      "baseline_eligible": 11,
+      "baseline_false_negative": 2,
+      "baseline_false_positive": 8,
+      "baseline_true_positive": 3,
+      "candidate_count": 14,
+      "gold_eligible": 5,
+      "lost_coverage": 1,
+      "new_coverage": 2,
+      "new_wrong": 0,
+      "qualified_eligible": 4,
+      "qualified_false_negative": 1,
+      "qualified_false_positive": 0,
+      "qualified_true_positive": 4,
+      "removed_wrong": 8
+    },
+    "n_questions": 11,
+    "offline_gate": {
+      "blocked_by": [
+        "lost_coverage",
+        "qualified_false_negative"
+      ],
+      "passed": false,
+      "scope": "synthetic development replay only; never a production switch"
+    },
+    "paired": {
+      "baseline_only": 1,
+      "both_ok": 2,
+      "neither": 0,
+      "new_wins": [
+        "QR-002",
+        "QR-003",
+        "QR-004",
+        "QR-005",
+        "QR-006",
+        "QR-007",
+        "QR-008",
+        "QR-010"
+      ],
+      "qualified_only": 8,
+      "regressions": [
+        "QR-009"
+      ]
+    },
+    "production_switch_allowed": false,
+    "qualified_strict_ok": 10,
+    "reason_counts": {
+      "ambiguous_relation": 1,
+      "ambiguous_subject": 1,
+      "cross_sentence": 1,
+      "direction_conflict": 1,
+      "negation_conflict": 1,
+      "quantity_conflict": 1,
+      "semantic_uncertain": 3,
+      "supported": 4,
+      "withdrawn": 1
+    }
+  }
+}
