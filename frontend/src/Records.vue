@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { ArrowUpRight, Search, History, Trash2, RotateCcw, MessageSquareText } from '@lucide/vue'
-import { api, account, repeatQuestion, resumeTurn, name, terms, labels, fail, notice } from './service.js'
+import { api, account, repeatQuestion, resumeTurn, name, terms, labels, fail, notice, loadCatalog } from './service.js'
 import { createScope, isAbortError, withRetries } from './request.js'
 import './personal.css'
 const props = defineProps({ route: Object })
@@ -153,6 +153,15 @@ async function again() {
   const source = entry.value
   if (!source) return
   const topic = source.context_entity
+  if (topic && !terms.value.has(topic)) {
+    againBusy.value = true
+    try {
+      await loadCatalog().catch(() => {})
+    } finally {
+      againBusy.value = false
+    }
+    if (entry.value !== source) return
+  }
   let resume = topic && terms.value.has(topic) ? { parent: null, topic } : null
   const turn = againChannel.start()
   againBusy.value = true
@@ -175,7 +184,10 @@ async function again() {
     turn.end()
   }
 }
-onMounted(() => list(0, props.route.id))
+onMounted(() => {
+  loadCatalog().catch(() => {})
+  list(0, props.route.id)
+})
 onUnmounted(() => scope.dispose())
 </script>
 <template>

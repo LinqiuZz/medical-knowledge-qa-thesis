@@ -2,6 +2,9 @@ import { shallowRef, ref as state, computed } from 'vue'
 import { parseRetryAfter, readSse, isAbortError, isBodyReadError } from './request.js'
 export const health = shallowRef({}),
   catalog = shallowRef([]),
+  catalogError = state(''),
+  catalogLoading = state(false),
+  catalogLoaded = state(false),
   message = state('')
 export const terms = computed(() => new Map(catalog.value.map((x) => [x.id, x])))
 export const name = (id) => terms.value.get(id)?.name || id
@@ -280,18 +283,56 @@ export async function refresh() {
   const controller = new AbortController()
   refreshController = controller
   try {
-    const [snapshot, entries] = await Promise.all([
-      api('/health', undefined, undefined, { signal: controller.signal }),
-      api('/api/wiki', undefined, undefined, { signal: controller.signal }),
-    ])
-    if (current === ticket) {
-      health.value = snapshot
-      catalog.value = entries
-    }
+    const snapshot = await api('/health', undefined, undefined, { signal: controller.signal })
+    if (current === ticket) health.value = snapshot
   } catch (error) {
     if (isAbortError(error) && current !== ticket) return
     throw error
   } finally {
     if (refreshController === controller) refreshController = null
   }
+}
+
+let catalogTicket = 0
+let catalogController = null
+let catalogPending = null
+
+/** Load the wiki directory only for pages that display it, independently of /health. */
+export function loadCatalog({ force = false } = {}) {
+  if (!force) {
+    if (catalogLoaded.value) return Promise.resolve(catalog.value)
+    if (catalogPending) return catalogPending
+  }
+  const current = ++catalogTicket
+  catalogController?.abort()
+  const controller = new AbortController()
+  catalogController = controller
+  catalogLoading.value = true
+  catalogError.value = ''
+  const task = (async () => {
+    try {
+      const entries = await api('/api/wiki', undefined, undefined, { signal: controller.signal })
+      if (current === catalogTicket) {
+        catalog.value = entries
+        catalogLoaded.value = true
+      }
+      return catalog.value
+    } catch (error) {
+      if (current === catalogTicket) {
+        if (isAbortError(error)) return catalog.value
+        catalog.value = []
+        catalogLoaded.value = false
+        catalogError.value = error.message || String(error)
+      }
+      throw error
+    } finally {
+      if (current === catalogTicket) {
+        catalogLoading.value = false
+        if (catalogController === controller) catalogController = null
+        if (catalogPending === task) catalogPending = null
+      }
+    }
+  })()
+  catalogPending = task
+  return task
 }

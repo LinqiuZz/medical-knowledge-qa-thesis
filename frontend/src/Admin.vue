@@ -1,7 +1,7 @@
 <script setup>
 import { ref, shallowRef, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { Plus, RefreshCw, LogOut } from '@lucide/vue'
-import { api, account, signOut, normalizeTerm, labels, notice, fail, refresh } from './service.js'
+import { api, account, signOut, normalizeTerm, labels, notice, fail, refresh, loadCatalog } from './service.js'
 import { createScope, isAbortError, withRetries } from './request.js'
 import { rollbackable } from './admin-state.js'
 import Draft from './Draft.vue'
@@ -237,7 +237,10 @@ async function action(act, data) {
     await reload()
     if (!turn.current()) return
     if (s === selection.value) await edit(rid)
-    if (['publish', 'withdraw', 'rollback'].includes(act)) await refresh()
+    if (['publish', 'withdraw', 'rollback'].includes(act)) {
+      await refresh()
+      await loadCatalog({ force: true }).catch(() => {})
+    }
     if (turn.current()) notice('操作已记录')
   } catch (e) {
     if (turn.current() && !isAbortError(e)) handle(e)
