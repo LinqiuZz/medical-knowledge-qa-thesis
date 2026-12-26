@@ -1,8 +1,11 @@
 <script setup>
+import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger } from 'reka-ui'
+import BookSelect from './BookSelect.vue'
 import { ref, shallowRef, computed, onMounted } from 'vue'
 import {
   Search,
   ArrowRight,
+  ChevronDown,
   ChevronRight,
   ChevronLeft,
   HeartPulse,
@@ -72,20 +75,15 @@ function searchExample(word) {
     </div>
     <form id="lookup" class="panel stack" @submit.prevent="search">
       <div class="picker">
-        <label
-          >教材<select id="book" v-model="book" @change="chapter = ''">
-            <option value="">全部教材</option>
-            <option v-for="(b, k) of books" :value="k" :key="k">{{ b.name }}</option>
-          </select></label
-        >
-        <label
-          >章节<select id="chapter" v-model="chapter" :disabled="!book">
-            <option value="">全部章节</option>
-            <option v-for="(ch, k) of chapters" :key="k" :value="k">
-              第 {{ ch.number }} 章 · {{ ch.name }}
-            </option>
-          </select></label
-        >
+        <BookSelect
+          id="book" label="教材" all="全部教材" :options="books" :model-value="book"
+          @update:model-value="book = $event; chapter = ''"
+          v-slot="{ item }"
+        >{{ item.name }}</BookSelect>
+        <BookSelect
+          id="chapter" label="章节" all="全部章节" :options="chapters" v-model="chapter"
+          :disabled="!book" v-slot="{ item }"
+        >第 {{ item.number }} 章 · {{ item.name }}</BookSelect>
         <label
           >正文检索<input v-model="q" id="q" type="search" maxlength="100" placeholder="输入中文或英文关键词"
         /></label>
@@ -188,23 +186,38 @@ function searchExample(word) {
     <div class="spread">
       <a href="/ui/book-study.html">教材多跳题验收 ↗</a><small>教材节选仅供学习，未逐段临床审校。</small>
     </div>
-    <details class="panel">
-      <summary>来源、授权与加工说明</summary>
-      <p>
-        教材由 Open RN 编写，Chippewa Valley Technical College 出版，采用
-        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a
-        >。本站从美国国家医学图书馆开放档案节选正文，统一空白、筛选、去重，补充中文标题、术语和部分科普摘要。本地段号与原书页码无关，图表与部分练习未收录。
-      </p>
-      <p v-for="b in books" :key="b.url">
-        <a :href="b.url" target="_blank" rel="noreferrer">{{ b.title }}</a> · {{ b.year }} ·
-        {{ b.editors.join(' & ') }} (eds.) ·
-        <a :href="b.archive" target="_blank" rel="noreferrer">原始档案</a>
-      </p>
-    </details>
+    <CollapsibleRoot class="panel">
+      <CollapsibleTrigger class="source-toggle">
+        来源、授权与加工说明 <ChevronDown :size="17" />
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <p>
+          教材由 Open RN 编写，Chippewa Valley Technical College 出版，采用
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a
+          >。本站从美国国家医学图书馆开放档案节选正文，统一空白、筛选、去重，补充中文标题、术语和部分科普摘要。本地段号与原书页码无关，图表与部分练习未收录。
+        </p>
+        <p v-for="b in books" :key="b.url">
+          <a :href="b.url" target="_blank" rel="noreferrer">{{ b.title }}</a> · {{ b.year }} ·
+          {{ b.editors.join(' & ') }} (eds.) ·
+          <a :href="b.archive" target="_blank" rel="noreferrer">原始档案</a>
+        </p>
+      </CollapsibleContent>
+    </CollapsibleRoot>
   </div>
 </template>
 
 <style scoped>
+.source-toggle {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 40px;
+  justify-content: space-between;
+}
+.source-toggle[data-state="open"] svg {
+  transform: rotate(180deg);
+}
 .semantic-options {
   flex-wrap: wrap;
   color: var(--muted);

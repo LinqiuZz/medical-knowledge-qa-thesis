@@ -1,4 +1,5 @@
 <script setup>
+import { TabsContent, TabsIndicator, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue'
 import {
   ArrowRight,
@@ -14,9 +15,11 @@ import {
   UserRound,
   Activity,
 } from '@lucide/vue'
+import { OTPInput, REGEXP_ONLY_DIGITS } from 'vue-input-otp'
 import { api, authorize } from './service.js'
 import Mark from './Mark.vue'
 import LiquidGlass from './LiquidGlass.vue'
+import Tip from './Tip.vue'
 
 const props = defineProps({ quiet: Boolean, dark: Boolean })
 defineEmits(['theme'])
@@ -29,11 +32,9 @@ const film = ref(),
   stage = ref(0),
   failed = ref(false)
 const mode = ref('login') // 'login' | 'register' | 'reset'
-const modeIndex = computed(() => (mode.value === 'login' ? 0 : mode.value === 'register' ? 1 : 2))
 const email = ref(''),
   emailCode = ref(''),
   otpInput = ref(null),
-  otpFocused = ref(false),
   codeSending = ref(false),
   codeState = ref('idle'), // 'idle' | 'sent' | 'failed'
   codeTitle = ref('通过邮箱获取 6 位验证码'),
@@ -76,20 +77,6 @@ function onEmailChange() {
   }
 }
 
-function onOtpInput(e) {
-  const clean = (e.target.value || '').replace(/\D/g, '').slice(0, 6)
-  emailCode.value = clean
-  if (e.target.value !== clean) e.target.value = clean
-  error.value = ''
-}
-
-function onOtpPaste(e) {
-  e.preventDefault()
-  const text = (e.clipboardData || window.clipboardData)?.getData('text') || ''
-  emailCode.value = text.replace(/\D/g, '').slice(0, 6)
-  error.value = ''
-}
-
 async function sendCode() {
   if (codeSending.value || cooldownLeft.value > 0) return
   const addr = email.value.trim()
@@ -120,7 +107,7 @@ async function sendCode() {
       if (!syncCooldown()) clearInterval(cooldownTimer)
     }, 500)
     await nextTick()
-    otpInput.value?.focus()
+    otpInput.value?.$el?.focus()
   } catch (e) {
     codeState.value = 'failed'
     codeTitle.value = '验证码发送失败'
@@ -140,6 +127,8 @@ const captions = ['夜色里，急救车出发了。', '灯光在前方亮起。
 const caption = computed(() => captions[stage.value] || captions[0])
 let disposed = false,
   watchdog,
+  filmStart = 0,
+  lastPosition = 0,
   timelineAnim,
   posterPreloaded = false
 
@@ -187,8 +176,20 @@ function onPlaying() {
 function onWaiting() {
   timelineAnim?.pause()
 }
+// Slow decoding may take longer than the seven-second clip. Only forward
+// progress renews the stall timer, and even a trickle cannot block sign-in.
+function watchPlayback(idleMs) {
+  clearTimeout(watchdog)
+  const remaining = 25000 - (performance.now() - filmStart)
+  watchdog = setTimeout(() => finish(true), Math.max(0, Math.min(idleMs, remaining)))
+}
 function onTimeUpdate(e) {
   const video = e.target
+  if (!showing.value || video !== film.value) return
+  if (video.currentTime > lastPosition) {
+    lastPosition = video.currentTime
+    watchPlayback(5000)
+  }
   const ratio = video.currentTime / (video.duration || 7)
   const next = ratio < 0.41 ? 0 : ratio < 0.8 ? 1 : 2
   if (next !== stage.value) stage.value = next
@@ -208,7 +209,9 @@ function play() {
   if (!showing.value || !film.value) return
   const active = film.value
   stopTimeline()
-  watchdog = setTimeout(() => finish(true), 11000)
+  filmStart = performance.now()
+  lastPosition = 0
+  watchPlayback(11000)
   active.play().catch(() => {
     if (film.value === active) finish(true)
   })
@@ -362,154 +365,150 @@ async function login() {
       </button>
     </section>
     <main class="access" v-if="!showing">
-      <button class="plain theme" @click="$emit('theme')" :aria-label="dark ? '浅色模式' : '深色模式'">
-        <component :is="dark ? Sun : Moon" :size="20" />
-      </button>
-      <div class="login-body">
+      <Tip :text="dark ? '浅色模式' : '深色模式'">
+        <button class="plain theme" @click="$emit('theme')" :aria-label="dark ? '浅色模式' : '深色模式'">
+          <component :is="dark ? Sun : Moon" :size="20" />
+        </button>
+      </Tip>
+      <TabsRoot class="login-body" :model-value="mode" activation-mode="manual" @update:model-value="switchMode">
         <div class="entry-badge"><ShieldCheck :size="17" />心知学习空间</div>
-        <div class="auth-seg" role="tablist" aria-label="认证方式">
-          <div class="auth-seg-thumb" :style="{ transform: 'translateX(' + modeIndex * 100 + '%)' }"></div>
-          <button type="button" role="tab" :aria-selected="mode === 'login'" :class="{ on: mode === 'login' }" @click="switchMode('login')">登录</button>
-          <button type="button" role="tab" :aria-selected="mode === 'register'" :class="{ on: mode === 'register' }" @click="switchMode('register')">邮箱注册</button>
-          <button type="button" role="tab" :aria-selected="mode === 'reset'" :class="{ on: mode === 'reset' }" @click="switchMode('reset')">找回密码</button>
-        </div>
-        <h1>{{ mode === 'register' ? '创建学习账号' : mode === 'reset' ? '通过邮箱重置密码' : '欢迎回来' }}</h1>
-        <p>
-          {{
-            mode === 'register'
-              ? '绑定邮箱并通过 6 位验证码校验后，可在个人中心管理问答记录。'
-              : mode === 'reset'
-                ? '输入注册时绑定的邮箱并完成 6 位验证码校验后设置新密码。'
-                : '使用用户名或已绑定邮箱登录，或使用管理员账号维护资料。'
-          }}
-        </p>
-        <form id="login" @submit.prevent="login">
-          <template v-if="mode !== 'reset'">
-            <label for="user">{{ mode === 'login' ? '用户名或邮箱' : '用户名' }}</label>
-            <div class="login-field">
-              <UserRound :size="19" /><input
-                id="user"
-                v-model="user"
-                required
-                :maxlength="mode === 'register' ? 32 : 160"
-                :minlength="mode === 'register' ? 2 : 1"
-                autocomplete="username"
-                :placeholder="mode === 'register' ? '2–32 位中文、字母、数字、_ 或 -' : '请输入用户名或绑定邮箱'"
-                @input="error = ''"
-              />
-            </div>
-          </template>
-          <template v-if="mode !== 'login'">
-            <label for="email">绑定邮箱</label>
-            <div class="login-field">
-              <Mail :size="19" /><input
-                id="email"
-                v-model="email"
-                type="email"
-                required
-                maxlength="160"
-                autocomplete="email"
-                placeholder="name@example.com"
-                @input="onEmailChange"
-              />
-            </div>
-            <label for="email-otp">邮箱验证码</label>
-            <div class="code-card" :class="codeState" role="status" aria-live="polite">
-              <div class="code-card-info">
-                <strong>{{ codeTitle }}</strong>
-                <span>{{ codeSub }}</span>
+        <TabsList class="auth-seg" aria-label="认证方式">
+          <TabsIndicator class="auth-seg-thumb" />
+          <TabsTrigger value="login" :disabled="busy">登录</TabsTrigger>
+          <TabsTrigger value="register" :disabled="busy">邮箱注册</TabsTrigger>
+          <TabsTrigger value="reset" :disabled="busy">找回密码</TabsTrigger>
+        </TabsList>
+        <TabsContent :key="mode" :value="mode" tabindex="-1">
+          <h1>{{ mode === 'register' ? '创建学习账号' : mode === 'reset' ? '通过邮箱重置密码' : '欢迎回来' }}</h1>
+          <p>
+            {{
+              mode === 'register'
+                ? '绑定邮箱并通过 6 位验证码校验后，可在个人中心管理问答记录。'
+                : mode === 'reset'
+                  ? '输入注册时绑定的邮箱并完成 6 位验证码校验后设置新密码。'
+                  : '使用用户名或已绑定邮箱登录，或使用管理员账号维护资料。'
+            }}
+          </p>
+          <form id="login" @submit.prevent="login">
+            <template v-if="mode !== 'reset'">
+              <label for="user">{{ mode === 'login' ? '用户名或邮箱' : '用户名' }}</label>
+              <div class="login-field">
+                <UserRound :size="19" /><input
+                  id="user"
+                  v-model="user"
+                  required
+                  :maxlength="mode === 'register' ? 32 : 160"
+                  :minlength="mode === 'register' ? 2 : 1"
+                  autocomplete="username"
+                  :placeholder="mode === 'register' ? '2–32 位中文、字母、数字、_ 或 -' : '请输入用户名或绑定邮箱'"
+                  @input="error = ''"
+                />
               </div>
-              <button
-                type="button"
-                class="code-send-btn"
-                :disabled="codeSending || cooldownLeft > 0"
-                @click="sendCode"
-              >
-                {{ codeSending ? '发送中…' : cooldownLeft > 0 ? cooldownLeft + 's 后重发' : '发送验证码' }}
-              </button>
-              <div class="code-bar"><i :style="{ width: (cooldownLeft / 60) * 100 + '%' }"></i></div>
-            </div>
-            <div class="otp-grid">
-              <input
+            </template>
+            <template v-if="mode !== 'login'">
+              <label for="email">绑定邮箱</label>
+              <div class="login-field">
+                <Mail :size="19" /><input
+                  id="email"
+                  v-model="email"
+                  type="email"
+                  required
+                  maxlength="160"
+                  autocomplete="email"
+                  placeholder="name@example.com"
+                  @input="onEmailChange"
+                />
+              </div>
+              <label for="email-otp">邮箱验证码</label>
+              <div class="code-card" :class="codeState" role="status" aria-live="polite">
+                <div class="code-card-info">
+                  <strong>{{ codeTitle }}</strong>
+                  <span>{{ codeSub }}</span>
+                </div>
+                <button
+                  type="button"
+                  class="code-send-btn"
+                  :disabled="codeSending || cooldownLeft > 0"
+                  @click="sendCode"
+                >
+                  {{ codeSending ? '发送中…' : cooldownLeft > 0 ? cooldownLeft + 's 后重发' : '发送验证码' }}
+                </button>
+                <div class="code-bar"><i :style="{ width: (cooldownLeft / 60) * 100 + '%' }"></i></div>
+              </div>
+              <OTPInput
                 ref="otpInput"
                 id="email-otp"
-                class="otp-hidden"
-                :value="emailCode"
-                inputmode="numeric"
-                autocomplete="one-time-code"
-                maxlength="12"
+                v-model="emailCode"
+                :maxlength="6"
+                :pattern="REGEXP_ONLY_DIGITS"
                 aria-label="6 位邮箱验证码"
-                @input="onOtpInput"
-                @paste="onOtpPaste"
-                @focus="otpFocused = true"
-                @blur="otpFocused = false"
-              />
-              <div
-                v-for="idx in 6"
-                :key="idx"
-                class="otp-box"
-                :class="{
-                  filled: Boolean(emailCode[idx - 1]),
-                  active:
-                    otpFocused &&
-                    (idx - 1 === emailCode.length || (emailCode.length === 6 && idx === 6)),
-                }"
+                container-class="otp-grid"
+                @input="error = ''"
               >
-                {{ emailCode[idx - 1] || '' }}
-              </div>
-            </div>
-          </template>
-          <label for="pwd">{{ mode === 'reset' ? '新密码' : '密码' }}</label>
-          <div class="login-field">
-            <LockKeyhole :size="19" /><input
-              id="pwd"
-              v-model="password"
-              required
-              maxlength="256"
-              :type="visible ? 'text' : 'password'"
-              :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
-              :minlength="mode === 'login' ? 1 : 12"
-              :placeholder="mode === 'login' ? '请输入密码' : '至少 12 个字符'"
-              @input="error = ''"
-            />
-            <button
-              type="button"
-              class="plain"
-              :aria-label="visible ? '隐藏密码' : '显示密码'"
-              @click="visible = !visible"
-            >
-              <component :is="visible ? EyeOff : Eye" :size="19" />
-            </button>
-          </div>
-          <template v-if="mode !== 'login'">
-            <label for="confirm-pwd">确认密码</label>
+                <template #default="{ slots }">
+                  <div
+                    v-for="(slot, idx) in slots"
+                    :key="idx"
+                    class="otp-box"
+                    :class="{ filled: Boolean(slot.char), active: slot.isActive }"
+                  >
+                    {{ slot.char || '' }}
+                  </div>
+                </template>
+              </OTPInput>
+            </template>
+            <label for="pwd">{{ mode === 'reset' ? '新密码' : '密码' }}</label>
             <div class="login-field">
               <LockKeyhole :size="19" /><input
-                id="confirm-pwd"
-                v-model="confirmPassword"
-                type="password"
-                autocomplete="new-password"
+                id="pwd"
+                v-model="password"
                 required
                 maxlength="256"
-                placeholder="请再次输入密码"
+                :type="visible ? 'text' : 'password'"
+                :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
+                :minlength="mode === 'login' ? 1 : 12"
+                :placeholder="mode === 'login' ? '请输入密码' : '至少 12 个字符'"
                 @input="error = ''"
               />
+              <button
+                type="button"
+                class="plain"
+                :aria-label="visible ? '隐藏密码' : '显示密码'"
+                @click="visible = !visible"
+              >
+                <component :is="visible ? EyeOff : Eye" :size="19" />
+              </button>
             </div>
-          </template>
-          <div class="issue" role="alert" v-if="error">{{ error }}</div>
-          <button class="enter" type="submit" :disabled="busy">
-            {{
-              busy
-                ? '请稍候…'
-                : mode === 'register'
-                  ? '验证邮箱并注册'
-                  : mode === 'reset'
-                    ? '重置密码'
-                    : '登录'
-            }}
-            <ArrowRight :size="19" />
-          </button>
-        </form>
+            <template v-if="mode !== 'login'">
+              <label for="confirm-pwd">确认密码</label>
+              <div class="login-field">
+                <LockKeyhole :size="19" /><input
+                  id="confirm-pwd"
+                  v-model="confirmPassword"
+                  type="password"
+                  autocomplete="new-password"
+                  required
+                  maxlength="256"
+                  placeholder="请再次输入密码"
+                  @input="error = ''"
+                />
+              </div>
+            </template>
+            <div class="issue" role="alert" v-if="error">{{ error }}</div>
+            <button class="enter" type="submit" :disabled="busy">
+              {{
+                busy
+                  ? '请稍候…'
+                  : mode === 'register'
+                    ? '验证邮箱并注册'
+                    : mode === 'reset'
+                      ? '重置密码'
+                      : '登录'
+              }}
+              <ArrowRight :size="19" />
+            </button>
+          </form>
+        </TabsContent>
         <div class="divider">仅浏览学习内容</div>
         <a class="guest" href="#ask">以访客身份进入问答 <ArrowRight :size="17" /></a>
         <div v-if="successOpen" class="auth-success" role="status">
@@ -519,7 +518,7 @@ async function login() {
           </svg>
           <strong>{{ successTitle }}</strong>
         </div>
-      </div>
+      </TabsRoot>
       <small class="login-foot">仅供医学科普与教学使用</small>
     </main>
   </div>
@@ -542,8 +541,9 @@ async function login() {
 .auth-seg-thumb {
   position: absolute;
   top: 4px;
-  left: 4px;
-  width: calc((100% - 8px) / 3);
+  left: 0;
+  width: var(--reka-tabs-indicator-size);
+  transform: translateX(var(--reka-tabs-indicator-position));
   height: calc(100% - 8px);
   border-radius: 10px;
   background: var(--paper-solid, var(--paper));
@@ -561,7 +561,7 @@ async function login() {
   font-weight: 600;
   color: var(--muted);
 }
-.auth-seg button.on {
+.auth-seg button[data-state='active'] {
   color: var(--ink);
 }
 .code-card {
@@ -624,21 +624,12 @@ async function login() {
   background: linear-gradient(90deg, var(--primary), var(--teal));
   transition: width 0.25s linear;
 }
-.otp-grid {
+:deep(.otp-grid) {
   position: relative;
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 7px;
   margin-bottom: 12px;
-}
-.otp-hidden {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 2;
-  cursor: text;
 }
 .otp-box {
   height: 46px;
