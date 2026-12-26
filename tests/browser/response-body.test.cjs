@@ -13,7 +13,7 @@ const checkout = resolve(process.env.HEARTQA_CHECKOUT || join(__dirname, '../..'
 const python = process.env.HEARTQA_PYTHON || 'python'
 const testDirectory = mkdtempSync(join(tmpdir(), 'heartqa-response-body-'))
 const KEY_PATTERN = /^[A-Za-z0-9_.:-]{1,128}$/
-const INVALID_JSON_MESSAGE = '服务返回的数据格式异常，请稍后重试。'
+const INVALID_JSON_MESSAGE = '无法识别服务返回的数据格式，请稍后重试。'
 const env = {
   ...process.env,
   ECG_DB: join(testDirectory, 'knowledge.sqlite3'),

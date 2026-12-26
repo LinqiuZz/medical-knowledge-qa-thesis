@@ -8450,7 +8450,7 @@ var gh = { style: {
 			}
 		}), null, 16, _h)])], 6)], 64));
 	}
-}), yh = "^\\d+$", bh = "服务返回的数据格式异常，请稍后重试。", xh = "响应传输中断，请检查网络后重试。", Sh = "该请求已受理，请勿重复提交。", Ch = "请求失败，请检查服务及输入格式";
+}), yh = "^\\d+$", bh = "无法识别服务返回的数据格式，请稍后重试。", xh = "响应传输中断，请检查网络后重试。", Sh = "该请求已受理，请勿重复提交。", Ch = "请求失败，请检查服务及输入格式";
 function wh(e, t) {
 	if (e >= 200 && e < 300) try {
 		return {
@@ -8480,7 +8480,7 @@ function Th(e) {
 function Eh(e, t) {
 	if (e >= 200 && e < 300) {
 		let e = /* @__PURE__ */ Error(xh);
-		return e.reconnect = !0, e.cause = t, e;
+		return e.status = 0, e.reconnect = !0, e.cause = t, e;
 	}
 	let n = /* @__PURE__ */ Error(e === 409 ? Sh : Ch);
 	return n.status = e, n.reconnect = !1, n.cause = t, n;
