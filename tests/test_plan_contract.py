@@ -219,6 +219,29 @@ def test_blocked_antecedent_never_guesses(state, catalogue, reason):
     assert "antecedent_inherited" not in [o.reason for o in diff.overrides]
 
 
+def test_inconsistent_prior_targets_block_inheritance():
+    _, plan = _followup_plan()
+    wrong = PriorState(
+        index=0, status="answered", targets=["SAN"], direct_evidence=["ev"]
+    )
+    report = validate(plan, CATALOGUE, prior=[wrong])
+    diff = report.diffs[1]
+    assert diff.validated == diff.actual == []
+    assert [item.reason for item in diff.overrides] == ["antecedent_state_mismatch"]
+    assert diff.overrides[0].before == diff.overrides[0].after == []
+    assert "antecedent_inherited" not in report.reason_counts()
+
+
+def test_pointer_cannot_select_from_inconsistent_prior_targets():
+    plan = build("比较房颤和窦房结的区别。前者有什么特点？", CATALOGUE)
+    assert plan.subquestions[0].targets == ["AFIB", "SAN"]
+    wrong = PriorState(
+        index=0, status="answered", targets=["SAN"], direct_evidence=["ev"]
+    )
+    report = validate(plan, CATALOGUE, prior=[wrong])
+    assert report.diffs[1].validated == report.diffs[1].actual == []
+    assert report.diffs[1].overrides[0].reason == "antecedent_state_mismatch"
+
 @pytest.mark.parametrize(("word", "pointer", "expected"), [("前者", "first", "AFIB"), ("后者", "last", "SAN")])
 def test_pointer_can_select_one_of_the_prior_comparison_targets(word, pointer, expected):
     question = f"比较房颤和窦房结的区别。{word}有什么特点？"

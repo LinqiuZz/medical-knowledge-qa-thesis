@@ -527,3 +527,49 @@ def test_availability_reports_corrupt_vector_index_as_unavailable(
     assert status["fts"]["state"] == "ready"
     assert status["vector"]["status"] == "unavailable"
     assert status["vector"]["indexed"] == 0
+
+
+def test_duplicate_source_import_rejects_without_partial_publication(client, admin):
+    first = article("c13api_duplicate", "dupapi", "v1")
+    second = article("c13api_duplicate", "dupapi", "v2")
+    for item in (first, second):
+        body = contract_body(item)
+        preview = client.post(
+            "/api/admin/source-contracts/preflight", headers=admin, json=body
+        )
+        assert preview.status_code == 200
+        digest = preview.json()["digest"]
+        registered = client.post(
+            "/api/admin/source-contracts", headers=admin, json=body
+        )
+        assert registered.status_code == 201
+        reviewed = client.post(
+            f"/api/admin/source-contracts/{item.source}/{digest}/review",
+            headers=admin,
+            json={"decision": "approved", "note": "核对原书位置"},
+        )
+        assert reviewed.status_code == 200
+
+    with store.database() as db:
+        before = source_contract.publication_digest(db)
+    imported = client.post(
+        "/api/admin/source-contracts/import",
+        headers=admin,
+        json={"articles": [first.model_dump(mode="json"), second.model_dump(mode="json")]},
+    )
+    assert imported.status_code == 200
+    assert imported.json() == {
+        "batch_id": None,
+        "publication_before": before,
+        "publication": before,
+        "vector_refresh": "skipped",
+        "created": [],
+        "skipped": {},
+        "rejected": {first.source: ["duplicate_source_in_batch"]},
+    }
+    with store.database() as db:
+        assert all(
+            a.source != first.source
+            for a in source_contract.published_articles(db).values()
+        )
+    assert client.get("/api/revisions", headers=admin).json() == []

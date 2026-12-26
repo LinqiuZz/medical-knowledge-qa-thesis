@@ -674,6 +674,7 @@ def _validate_subquestion(
     states: Mapping[int, PriorState],
     actual_map: Mapping[int, Sequence[str]],
     reasons: Mapping[int, str],
+    diffs: Sequence[StageDiff],
 ) -> StageDiff:
     overrides: list[Override] = []
     raw = list(sub.targets)
@@ -719,6 +720,8 @@ def _validate_subquestion(
                 reason = "antecedent_not_published"
             elif candidates[0] in excluded:
                 reason = "antecedent_excluded"
+            elif list(state.targets) != list(diffs[sub.antecedent].validated):
+                reason = "antecedent_state_mismatch"
         if reason is not None:
             overrides.append(
                 Override(
@@ -828,10 +831,9 @@ def validate(
     if unknown:
         raise PlanContractError(f"actual targets for unknown subquestions: {sorted(unknown)}")
 
-    diffs = [
-        _validate_subquestion(sub, catalogue, states, actual_map, reasons)
-        for sub in plan.subquestions
-    ]
+    diffs: list[StageDiff] = []
+    for sub in plan.subquestions:
+        diffs.append(_validate_subquestion(sub, catalogue, states, actual_map, reasons, diffs))
     return ValidationReport(diffs=diffs)
 
 
@@ -858,7 +860,7 @@ def validate_sequential(
     prior_records: list[dict[str, Any]] = []
     diffs: list[StageDiff] = []
     for sub in plan.subquestions:
-        diff = _validate_subquestion(sub, catalogue, states, actual_map, reasons)
+        diff = _validate_subquestion(sub, catalogue, states, actual_map, reasons, diffs)
         diffs.append(diff)
         record = prior_builder(sub.index, diff)
         prior_records.append(record)
