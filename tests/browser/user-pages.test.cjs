@@ -618,7 +618,7 @@ test('Evidence: unsafe source and reading URLs are not rendered but the dialog c
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(broken) }),
     );
     await ref.click();
-    const dialog = page.locator('#details[open]');
+    const dialog = page.locator('#details[role=dialog]');
     await dialog.waitFor({ timeout: 30000 });
     await dialog.locator('h2').filter({ hasText: original.title }).waitFor();
     assert.ok((await dialog.innerText()).includes(original.summary));
@@ -645,7 +645,7 @@ test('Evidence: an unsafe reading_url alone shows the HTTPS notice while the saf
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(broken) }),
     );
     await ref.click();
-    const dialog = page.locator('#details[open]');
+    const dialog = page.locator('#details[role=dialog]');
     await dialog.waitFor({ timeout: 30000 });
     await dialog.locator('h2').filter({ hasText: original.title }).waitFor();
     assert.ok((await dialog.innerText()).includes(original.summary));

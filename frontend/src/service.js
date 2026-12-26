@@ -1,23 +1,19 @@
 import { bodyReadError, classifyBody, invalidJsonError } from './response.js'
 import { withKey, withReconnect } from './idempotency.js'
 import { shallowRef, ref as state, computed } from 'vue'
+import { toast } from 'vue-sonner'
 import { parseRetryAfter, readSse, isAbortError, isBodyReadError } from './request.js'
 export const health = shallowRef({}),
   catalog = shallowRef([]),
   catalogError = state(''),
   catalogLoading = state(false),
-  catalogLoaded = state(false),
-  message = state('')
+  catalogLoaded = state(false)
 export const terms = computed(() => new Map(catalog.value.map((x) => [x.id, x])))
 export const name = (id) => terms.value.get(id)?.name || id
-export const notice = (s) => {
-  clearTimeout(timer)
-  message.value = s
-  timer = setTimeout(() => (message.value = ''), 4700)
-}
-export const fail = (e) => notice(e.message || String(e))
-let timer,
-  marker = 'guest'
+export const notice = (s) => toast(String(s), { id: 'heartqa-notice:' + String(s) })
+export const fail = (e) =>
+  toast.error(e.message || String(e), { id: 'heartqa-notice:' + (e.message || String(e)) })
+let marker = 'guest'
 export const account = shallowRef(null)
 export const repeatQuestion = state('')
 export const resumeTurn = shallowRef(null)

@@ -1,0 +1,244 @@
+/* Shared frame. Keep dense tables at their existing maximum width. */
+@media (min-width: 1180px) {
+  .shell {
+    --nav: 216px;
+    --pad: 32px;
+  }
+  .shell.collapsed {
+    --nav: 78px;
+  }
+}
+@media (min-width: 961px) {
+  header.bar {
+    height: 64px;
+  }
+}
+.shell .side,
+.shell .bar {
+  background: var(--paper-solid);
+}
+.shell .side nav a {
+  min-height: 44px;
+  border-radius: 10px;
+}
+.shell .side nav a[aria-current] {
+  box-shadow: none;
+}
+.surface,
+.ask-body,
+.aside-ask,
+.ask-grid > *,
+.ask-body > * {
+  min-width: 0;
+}
+.ask-page {
+  max-width: 1240px;
+  margin-inline: auto;
+}
+.ask-heading h1 {
+  font-size: 27px;
+}
+.ask-heading {
+  flex-wrap: nowrap;
+}
+.related a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 4px;
+  font-size: 14px;
+}
+.related a:last-child {
+  margin-left: auto;
+}
+.ask-heading .subtitle {
+  margin: 5px 0 0;
+  color: var(--muted);
+}
+.ask-jump {
+  flex: none;
+  min-height: 44px;
+  color: var(--primary);
+  background: var(--paper-solid);
+}
+.ask-grid {
+  margin-top: 22px;
+  gap: 20px;
+}
+.ask-body,
+.aside-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.ask-page #answer {
+  scroll-margin-top: 82px;
+}
+.ask-page #answer:empty {
+  display: none;
+}
+.ask-page .panel,
+.ask-page .hero {
+  border-radius: 18px;
+  background: var(--paper-solid);
+  box-shadow: 0 4px 16px #193e6f06;
+  border-color: var(--line);
+}
+.ask-page .hero {
+  padding: 20px;
+}
+.ask-page .hero-content {
+  width: 100%;
+}
+.ask-page .hero h2 {
+  font-size: 16px;
+  margin-bottom: 12px;
+}
+.ask-page .hero::before,
+.ask-page .hero::after,
+.ask-page .panel::before {
+  display: none;
+}
+.ask-page .composer {
+  background: var(--paper-solid);
+  box-shadow: none;
+  border-color: var(--line);
+}
+.ask-page .composer:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--soft);
+}
+.ask-page .asked {
+  justify-self: end;
+  max-width: 100%;
+  padding: 12px 18px;
+  background: var(--soft);
+  border-radius: 14px 14px 3px 14px;
+}
+.ask-page .question-title h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.ask-page .answer-card {
+  padding: clamp(18px, 2vw, 28px);
+}
+.ask-page .part > p {
+  max-width: 46em;
+  font-size: 16px;
+  line-height: 1.95;
+}
+.ask-page .aside-ask .panel {
+  padding: 19px;
+}
+.source-index > button,
+.source-entry {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  gap: 10px;
+  font-weight: 600;
+}
+.source-index svg {
+  color: var(--primary);
+  flex: none;
+}
+.source-index > button span {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+.source-index > button[data-state='open'] svg:last-child {
+  transform: rotate(180deg);
+}
+.source-index > div {
+  max-height: 320px;
+  overflow: auto;
+  padding: 4px;
+}
+.source-entry {
+  background: var(--shade);
+  padding: 12px;
+  font-size: 14px;
+}
+.source-entry + .source-entry {
+  margin-top: 8px;
+}
+.source-entry b {
+  color: var(--primary);
+}
+.source-entry span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.source-entry small {
+  display: block;
+  font-weight: 400;
+  margin-top: 4px;
+  color: var(--muted);
+}
+@media (min-width: 961px) {
+  .ask-grid {
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 328px);
+  }
+}
+@media (max-width: 960px) {
+  .ask-page .tool-select,
+  .ask-page #options > summary,
+  .ask-page #go {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .ask-page #go {
+    font-size: 14px;
+  }
+  .ask-grid {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 16px;
+  }
+  /* The same citations are already available immediately below each paragraph. */
+  .source-index {
+    display: none;
+  }
+  .ask-page .ref {
+    min-height: 44px;
+  }
+  .ask-heading h1 {
+    font-size: 22px;
+  }
+  .ask-heading .subtitle {
+    font-size: 13px;
+  }
+  .ask-page .hero {
+    padding: 14px;
+  }
+  .ask-page .part > p {
+    font-size: 15px;
+    line-height: 1.8;
+  }
+  .ask-body,
+  .aside-ask {
+    gap: 14px;
+  }
+  .ask-page .asked {
+    padding: 10px 13px;
+  }
+  .ask-page .question-title h2 {
+    font-size: 14px;
+  }
+}
+@media (max-width: 480px) {
+  .ask-page .toolbar {
+    gap: 6px;
+  }
+  .ask-page .tool-select:not(.attach-btn) {
+    flex: 1;
+    max-width: none;
+  }
+  .ask-page #go {
+    flex-basis: 100%;
+    justify-content: center;
+  }
+}

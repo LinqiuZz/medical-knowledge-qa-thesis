@@ -1,6 +1,16 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { Download, ExternalLink, Gauge, RefreshCw, TriangleExclamationPoint } from '@lucide/vue'
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Download,
+  ExternalLink,
+  Gauge,
+  RefreshCw,
+  TriangleExclamationPoint,
+} from '@lucide/vue'
+import { getCoreRowModel, getSortedRowModel, useVueTable } from '@tanstack/vue-table'
 import { api, download, fail, labels } from './service.js'
 
 const data = ref(null)
@@ -122,6 +132,88 @@ const historyBest = (entry) => {
   const values = Object.values(entry.arms || {}).map((arm) => arm.summary.complete_rate)
   return values.length ? Math.max(...values) : null
 }
+const recentRows = computed(() => online.value.recent || [])
+const recentSorting = ref([])
+const recentTable = useVueTable({
+  data: recentRows,
+  columns: [
+    { accessorKey: 'started_at', header: '时间', sortDescFirst: true },
+    { accessorKey: 'trace_id', header: '追踪' },
+    { accessorKey: 'status', header: '状态' },
+    {
+      id: 'path',
+      header: '路径',
+      accessorFn: (row) => (row.selected || []).map(route).join(' · '),
+    },
+    {
+      accessorKey: 'elapsed_ms',
+      header: '耗时',
+      sortDescFirst: true,
+      sortUndefined: 'last',
+      meta: { num: true },
+    },
+    {
+      accessorKey: 'citations',
+      header: '引用',
+      sortDescFirst: true,
+      sortUndefined: 'last',
+      meta: { num: true },
+    },
+    {
+      accessorKey: 'nodes',
+      header: '节点',
+      sortDescFirst: true,
+      sortUndefined: 'last',
+      meta: { num: true },
+    },
+    { id: 'trace', header: '', enableSorting: false },
+  ],
+  getCoreRowModel: getCoreRowModel(),
+  getSortedRowModel: getSortedRowModel(),
+  state: {
+    get sorting() {
+      return recentSorting.value
+    },
+  },
+  onSortingChange: (updater) => {
+    recentSorting.value = typeof updater === 'function' ? updater(recentSorting.value) : updater
+  },
+  getRowId: (row) => row.trace_id,
+})
+const nodeSorting = ref([])
+const nodeTable = useVueTable({
+  data: nodeRows,
+  columns: [
+    { accessorKey: 'label', header: '节点' },
+    { accessorKey: 'count', header: '调用', sortDescFirst: true, meta: { num: true } },
+    {
+      accessorKey: 'avg',
+      header: '平均',
+      sortDescFirst: true,
+      sortUndefined: 'last',
+      meta: { num: true },
+    },
+    {
+      accessorKey: 'p95',
+      header: 'P95',
+      sortDescFirst: true,
+      sortUndefined: 'last',
+      meta: { num: true },
+    },
+    { id: 'status', header: '状态', enableSorting: false },
+  ],
+  getCoreRowModel: getCoreRowModel(),
+  getSortedRowModel: getSortedRowModel(),
+  state: {
+    get sorting() {
+      return nodeSorting.value
+    },
+  },
+  onSortingChange: (updater) => {
+    nodeSorting.value = typeof updater === 'function' ? updater(nodeSorting.value) : updater
+  },
+  getRowId: (row) => row.name,
+})
 async function load() {
   if (loading.value) return
   loading.value = true
@@ -290,29 +382,46 @@ onMounted(load)
             <table class="table">
               <thead>
                 <tr>
-                  <th>时间</th>
-                  <th>追踪</th>
-                  <th>状态</th>
-                  <th>路径</th>
-                  <th class="num">耗时</th>
-                  <th class="num">引用</th>
-                  <th class="num">节点</th>
-                  <th></th>
+                  <th
+                    v-for="header in recentTable.getHeaderGroups()[0].headers"
+                    :key="header.id"
+                    :class="header.column.columnDef.meta?.num ? 'num' : undefined"
+                    :aria-sort="
+                      header.column.getIsSorted() === 'asc'
+                        ? 'ascending'
+                        : header.column.getIsSorted() === 'desc'
+                          ? 'descending'
+                          : undefined
+                    "
+                  >
+                    <button
+                      v-if="header.column.getCanSort()"
+                      type="button"
+                      class="sort-button"
+                      @click="header.column.toggleSorting()"
+                    >
+                      {{ header.column.columnDef.header }}
+                      <ArrowUp v-if="header.column.getIsSorted() === 'asc'" :size="12" />
+                      <ArrowDown v-else-if="header.column.getIsSorted() === 'desc'" :size="12" />
+                      <ArrowUpDown v-else :size="12" />
+                    </button>
+                    <template v-else>{{ header.column.columnDef.header }}</template>
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="item in online.recent" :key="item.trace_id">
-                  <td>{{ time(item.started_at) }}</td>
-                  <td><code>{{ item.trace_id.slice(0, 8) }}</code></td>
-                  <td>{{ status(item.status) }}</td>
-                  <td>{{ item.selected.map(route).join(' · ') || '—' }}</td>
-                  <td class="num">{{ ms(item.elapsed_ms) }}</td>
-                  <td class="num">{{ number(item.citations) }}</td>
-                  <td class="num">{{ number(item.nodes) }}</td>
+                <tr v-for="row in recentTable.getRowModel().rows" :key="row.id">
+                  <td>{{ time(row.original.started_at) }}</td>
+                  <td><code>{{ row.original.trace_id.slice(0, 8) }}</code></td>
+                  <td>{{ status(row.original.status) }}</td>
+                  <td>{{ (row.original.selected || []).map(route).join(' · ') || '—' }}</td>
+                  <td class="num">{{ ms(row.original.elapsed_ms) }}</td>
+                  <td class="num">{{ number(row.original.citations) }}</td>
+                  <td class="num">{{ number(row.original.nodes) }}</td>
                   <td class="link-cell">
                     <a
-                      v-if="traceUrl(item.trace_id)"
-                      :href="traceUrl(item.trace_id)"
+                      v-if="traceUrl(row.original.trace_id)"
+                      :href="traceUrl(row.original.trace_id)"
                       target="_blank"
                       rel="noopener"
                       title="在本机 Langfuse 打开追踪"
@@ -320,7 +429,7 @@ onMounted(load)
                     /></a>
                   </td>
                 </tr>
-                <tr v-if="!online.recent.length">
+                <tr v-if="!recentTable.getRowModel().rows.length">
                   <td colspan="8" class="empty">暂无在线问答记录</td>
                 </tr>
               </tbody>
@@ -355,25 +464,45 @@ onMounted(load)
           <table class="table">
             <thead>
               <tr>
-                <th>节点</th>
-                <th class="num">调用</th>
-                <th class="num">平均</th>
-                <th class="num">P95</th>
-                <th>状态</th>
+                <th
+                  v-for="header in nodeTable.getHeaderGroups()[0].headers"
+                  :key="header.id"
+                  :class="header.column.columnDef.meta?.num ? 'num' : undefined"
+                  :aria-sort="
+                    header.column.getIsSorted() === 'asc'
+                      ? 'ascending'
+                      : header.column.getIsSorted() === 'desc'
+                        ? 'descending'
+                        : undefined
+                  "
+                >
+                  <button
+                    v-if="header.column.getCanSort()"
+                    type="button"
+                    class="sort-button"
+                    @click="header.column.toggleSorting()"
+                  >
+                    {{ header.column.columnDef.header }}
+                    <ArrowUp v-if="header.column.getIsSorted() === 'asc'" :size="12" />
+                    <ArrowDown v-else-if="header.column.getIsSorted() === 'desc'" :size="12" />
+                    <ArrowUpDown v-else :size="12" />
+                  </button>
+                  <template v-else>{{ header.column.columnDef.header }}</template>
+                </th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="node in nodeRows" :key="node.name">
+              <tr v-for="row in nodeTable.getRowModel().rows" :key="row.id">
                 <td>
-                  <b>{{ node.label }}</b>
-                  <small class="code">{{ node.name }}</small>
+                  <b>{{ row.original.label }}</b>
+                  <small class="code">{{ row.original.name }}</small>
                 </td>
-                <td class="num">{{ number(node.count) }}</td>
-                <td class="num">{{ ms(node.avg) }}</td>
-                <td class="num">{{ ms(node.p95) }}</td>
+                <td class="num">{{ number(row.original.count) }}</td>
+                <td class="num">{{ ms(row.original.avg) }}</td>
+                <td class="num">{{ ms(row.original.p95) }}</td>
                 <td>
                   <span
-                    v-for="(count, key) in node.status"
+                    v-for="(count, key) in row.original.status"
                     :key="key"
                     class="chip"
                     :class="{ warn: key === 'error' }"
@@ -663,6 +792,23 @@ onMounted(load)
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
+}
+.table th .sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+.table th .sort-button:hover,
+.table th[aria-sort] .sort-button {
+  background: none;
+  color: var(--primary);
 }
 .table .num {
   text-align: right;
