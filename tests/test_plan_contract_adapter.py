@@ -399,7 +399,7 @@ def test_validation_exception_is_sanitized(monkeypatch):
         def boom(*args, **kwargs):
             raise RuntimeError("secret " + question)
 
-        patch.setattr(plan_adapter, "validate", boom)
+        patch.setattr(plan_adapter, "validate_sequential", boom)
         record = plan_adapter.trace_shadow(
             shadow,
             {"status": "answered", "trace": {"entities": ["AFIB"]}},
@@ -662,7 +662,7 @@ def test_shadow_validate_and_trace_exceptions_keep_legacy_answer(client, monkeyp
         raise RuntimeError("secret " + question)
 
     with monkeypatch.context() as patch:
-        patch.setattr(plan_adapter, "validate", boom)
+        patch.setattr(plan_adapter, "validate_sequential", boom)
         _, result = _call(client, "/api/qa", question)
     assert _stable(result) == _stable(baseline)
     record = result["trace"]["plan_contract"]
