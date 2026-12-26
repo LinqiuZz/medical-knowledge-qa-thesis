@@ -1,5 +1,7 @@
 # 毕业设计交接
 
+默认种子 `textbooks` 含 2,073 个来源、2,207 段问答证据、2,421 个实体和 2,506 条关系。6 本开放教材的 98 个章节另有 13,575 段英文原文。
+
 仓库已公开，克隆与只读浏览无需授权凭据；贡献与仓库治理见 [参与贡献](../CONTRIBUTING.md) 与 [仓库管理规范](REPOSITORY_MANAGEMENT.md)。
 
 ## 2026-12-18　#38 实验可信度审计与数据隔离
@@ -62,7 +64,7 @@ python -m benchmarks.diagnose_retrieval100
 
 2026-12-15 跨来源检索与独立复测。先读[本轮报告](../benchmarks/results/bridge/report.md)。27ed3f9 解决旧 13 题，59c777a 冻结新题，8f8695b 修复评分器对 B 前缀的误判，538c0b3 保存独立首测。7f4b6a1 修复问法并加入同题回归。主实验组合 8 段两种评分均为 43/48，后续同题 48/48。保留冻结报告和原评分模型。下一轮可用未参与编题的自然问题、存在多目标或缺边的负例及跨文档同义问法检验泛化。
 
-2026-12-15 中文医学资料与混合多跳。先读[最新报告](../benchmarks/results/mixed/report.md)、[来源目录](../benchmarks/results/mixed/SOURCES.md)和[运行手册](../START_HERE.md)。本地分支 fix/audit-12d0043 的 c895e04 冻结资料、题集和评分标准。142abd3 兼容检索计时为空的未解析题。7078e3c 加入报告、看板与 Langfuse 离线导出。日常库默认 zhmix，历史 HPO 实验用独立 extended 库。不要混用图命名空间。
+2026-12-15 中文医学资料与混合多跳。先读[最新报告](../benchmarks/results/mixed/report.md)、[来源目录](../benchmarks/results/mixed/SOURCES.md)和[运行手册](../START_HERE.md)。本地分支 fix/audit-12d0043 的 c895e04 冻结资料、题集和评分标准。142abd3 兼容检索计时为空的未解析题。7078e3c 加入报告、看板与 Langfuse 离线导出。当时的日常库默认 zhmix，历史 HPO 实验用独立 extended 库。不要混用图命名空间。
 
 组合 8 段时规则 27/48、模型 28/48，开启终点补查后均为 35/48。本轮已补齐 13 题。已有 48 题从此用于回归，迭代后换题验证。保留本机密钥、模型和数据库，不随源码分发。
 

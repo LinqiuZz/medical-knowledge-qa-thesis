@@ -668,6 +668,143 @@ def _prior_index(prior: Sequence[PriorState | Mapping[str, Any]]) -> dict[int, P
     return states
 
 
+def _validate_subquestion(
+    sub: Subquestion,
+    catalogue: Mapping[str, Mapping[str, Any]],
+    states: Mapping[int, PriorState],
+    actual_map: Mapping[int, Sequence[str]],
+    reasons: Mapping[int, str],
+    diffs: Sequence[StageDiff],
+) -> StageDiff:
+    overrides: list[Override] = []
+    raw = list(sub.targets)
+    current = list(raw)
+
+    excluded = {
+        m.entity_id
+        for m in sub.mentions
+        if m.role == "excluded" and m.entity_id is not None
+    }
+
+    missing = [target for target in current if target not in catalogue]
+    if missing:
+        before = list(current)
+        current = [target for target in current if target in catalogue]
+        overrides.append(
+            Override(
+                index=sub.index,
+                stage="validated",
+                before=before,
+                after=list(current),
+                reason="entity_not_published",
+            )
+        )
+
+    if sub.antecedent is not None:
+        state = states.get(sub.antecedent)
+        reason: str | None = None
+        candidates: list[str] = []
+        if state is None or state.status != "answered":
+            reason = "antecedent_not_answered"
+        elif not state.direct_evidence:
+            reason = "antecedent_without_direct_evidence"
+        else:
+            candidates = list(state.targets)
+            if sub.pointer == "first":
+                candidates = candidates[:1]
+            elif sub.pointer == "last":
+                candidates = candidates[-1:]
+            if len(candidates) != 1:
+                reason = "antecedent_ambiguous"
+            elif candidates[0] not in catalogue:
+                reason = "antecedent_not_published"
+            elif candidates[0] in excluded:
+                reason = "antecedent_excluded"
+            elif list(state.targets) != list(diffs[sub.antecedent].validated):
+                reason = "antecedent_state_mismatch"
+        if reason is not None:
+            overrides.append(
+                Override(
+                    index=sub.index,
+                    stage="validated",
+                    before=list(current),
+                    after=list(current),
+                    reason=reason,
+                )
+            )
+        elif candidates[0] not in current:
+            before = list(current)
+            inherited = candidates[0]
+            # Place an inherited target at its anaphor's first occurrence
+            # relative to already accepted explicit targets.
+            match = _first_anaphor(sub.text)
+            anchor = sub.start + (match.start() if match else 0)
+            anchors = {}
+            for target in current:
+                anchors[target] = min(
+                    (
+                        m.start
+                        for m in sub.mentions
+                        if m.role in ("target", "comparison")
+                        and m.entity_id == target
+                    ),
+                    default=sub.end,
+                )
+            position = next(
+                (i for i, target in enumerate(current) if anchors[target] > anchor),
+                len(current),
+            )
+            current.insert(position, inherited)
+            overrides.append(
+                Override(
+                    index=sub.index,
+                    stage="validated",
+                    before=before,
+                    after=list(current),
+                    reason="antecedent_inherited",
+                )
+            )
+
+    if sub.index in actual_map:
+        real = list(actual_map[sub.index])
+    else:
+        real = list(current)
+    if real != current:
+        reason = reasons.get(sub.index, "").strip()
+        if not reason:
+            raise PlanContractError(
+                f"subquestion {sub.index}: actual target override requires a reason"
+            )
+        if len(set(real)) != len(real):
+            raise PlanContractError(
+                f"subquestion {sub.index}: duplicate actual targets"
+            )
+        if any(target not in catalogue for target in real):
+            raise PlanContractError(
+                f"subquestion {sub.index}: actual target is not published"
+            )
+        if set(real) & excluded:
+            raise PlanContractError(
+                f"subquestion {sub.index}: actual target is explicitly excluded"
+            )
+        overrides.append(
+            Override(
+                index=sub.index,
+                stage="actual",
+                before=list(current),
+                after=list(real),
+                reason=reason,
+            )
+        )
+    return StageDiff(
+        index=sub.index,
+        raw=raw,
+        validated=list(current),
+        actual=real,
+        overrides=overrides,
+    )
+
+
 def validate(
     plan: QuestionPlan | Mapping[str, Any],
     catalogue: Mapping[str, Mapping[str, Any]],
@@ -696,134 +833,42 @@ def validate(
 
     diffs: list[StageDiff] = []
     for sub in plan.subquestions:
-        overrides: list[Override] = []
-        raw = list(sub.targets)
-        current = list(raw)
-
-        excluded = {
-            m.entity_id
-            for m in sub.mentions
-            if m.role == "excluded" and m.entity_id is not None
-        }
-
-        missing = [target for target in current if target not in catalogue]
-        if missing:
-            before = list(current)
-            current = [target for target in current if target in catalogue]
-            overrides.append(
-                Override(
-                    index=sub.index,
-                    stage="validated",
-                    before=before,
-                    after=list(current),
-                    reason="entity_not_published",
-                )
-            )
-
-        if sub.antecedent is not None:
-            state = states.get(sub.antecedent)
-            reason: str | None = None
-            candidates: list[str] = []
-            if state is None or state.status != "answered":
-                reason = "antecedent_not_answered"
-            elif not state.direct_evidence:
-                reason = "antecedent_without_direct_evidence"
-            else:
-                candidates = list(state.targets)
-                if sub.pointer == "first":
-                    candidates = candidates[:1]
-                elif sub.pointer == "last":
-                    candidates = candidates[-1:]
-                if len(candidates) != 1:
-                    reason = "antecedent_ambiguous"
-                elif candidates[0] not in catalogue:
-                    reason = "antecedent_not_published"
-                elif candidates[0] in excluded:
-                    reason = "antecedent_excluded"
-            if reason is not None:
-                overrides.append(
-                    Override(
-                        index=sub.index,
-                        stage="validated",
-                        before=list(current),
-                        after=list(current),
-                        reason=reason,
-                    )
-                )
-            elif candidates[0] not in current:
-                before = list(current)
-                inherited = candidates[0]
-                # Place an inherited target at its anaphor's first occurrence
-                # relative to already accepted explicit targets.
-                match = _first_anaphor(sub.text)
-                anchor = sub.start + (match.start() if match else 0)
-                anchors = {}
-                for target in current:
-                    anchors[target] = min(
-                        (
-                            m.start
-                            for m in sub.mentions
-                            if m.role in ("target", "comparison")
-                            and m.entity_id == target
-                        ),
-                        default=sub.end,
-                    )
-                position = next(
-                    (i for i, target in enumerate(current) if anchors[target] > anchor),
-                    len(current),
-                )
-                current.insert(position, inherited)
-                overrides.append(
-                    Override(
-                        index=sub.index,
-                        stage="validated",
-                        before=before,
-                        after=list(current),
-                        reason="antecedent_inherited",
-                    )
-                )
-
-        if sub.index in actual_map:
-            real = list(actual_map[sub.index])
-        else:
-            real = list(current)
-        if real != current:
-            reason = reasons.get(sub.index, "").strip()
-            if not reason:
-                raise PlanContractError(
-                    f"subquestion {sub.index}: actual target override requires a reason"
-                )
-            if len(set(real)) != len(real):
-                raise PlanContractError(
-                    f"subquestion {sub.index}: duplicate actual targets"
-                )
-            if any(target not in catalogue for target in real):
-                raise PlanContractError(
-                    f"subquestion {sub.index}: actual target is not published"
-                )
-            if set(real) & excluded:
-                raise PlanContractError(
-                    f"subquestion {sub.index}: actual target is explicitly excluded"
-                )
-            overrides.append(
-                Override(
-                    index=sub.index,
-                    stage="actual",
-                    before=list(current),
-                    after=list(real),
-                    reason=reason,
-                )
-            )
-        diffs.append(
-            StageDiff(
-                index=sub.index,
-                raw=raw,
-                validated=list(current),
-                actual=real,
-                overrides=overrides,
-            )
-        )
+        diffs.append(_validate_subquestion(sub, catalogue, states, actual_map, reasons, diffs))
     return ValidationReport(diffs=diffs)
+
+
+def validate_sequential(
+    plan: QuestionPlan | Mapping[str, Any],
+    catalogue: Mapping[str, Mapping[str, Any]],
+    *,
+    prior_builder: Any,
+    actual: Mapping[int, Sequence[str]] | None = None,
+    actual_reasons: Mapping[int, str] | None = None,
+) -> tuple[ValidationReport, list[dict[str, Any]]]:
+    """Validate every subquestion in one pass while feeding earlier prior states."""
+    if not isinstance(plan, QuestionPlan):
+        plan = QuestionPlan.model_validate(plan)
+    _check_structure(plan)
+    actual_map = dict(actual or {})
+    reasons = dict(actual_reasons or {})
+    known_indices = {item.index for item in plan.subquestions}
+    unknown = set(actual_map) - known_indices
+    if unknown:
+        raise PlanContractError(f"actual targets for unknown subquestions: {sorted(unknown)}")
+
+    states: dict[int, PriorState] = {}
+    prior_records: list[dict[str, Any]] = []
+    diffs: list[StageDiff] = []
+    for sub in plan.subquestions:
+        diff = _validate_subquestion(sub, catalogue, states, actual_map, reasons, diffs)
+        diffs.append(diff)
+        record = prior_builder(sub.index, diff)
+        prior_records.append(record)
+        state = PriorState.model_validate(record)
+        if state.index in states:
+            raise PlanContractError(f"duplicate prior state for subquestion {state.index}")
+        states[state.index] = state
+    return ValidationReport(diffs=diffs), prior_records
 
 
 __all__ = [

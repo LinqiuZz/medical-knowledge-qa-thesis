@@ -2458,3 +2458,629 @@ def test_closing_events_generator_cancels_the_stream_and_releases_transport(monk
     assert reconcile(snap) == snap["counts"]
     stats = gateway.transport.report()["providers"]["lingshu"]
     assert stats["active"] == 0 and stats["attempts"] == 1 and stats["failed"] == 1
+@pytest.mark.parametrize(
+    "name,bad",
+    [
+        ("HEARTQA_MODEL_MAX_ATTEMPTS", "abc"),
+        ("HEARTQA_MODEL_DEADLINE_MS", "soon"),
+        ("HEARTQA_MODEL_MAX_ATTEMPTS", "-1"),
+        ("HEARTQA_MODEL_DEADLINE_MS", "-5"),
+    ],
+)
+def test_invalid_numeric_budget_env_fails_closed(monkeypatch, name, bad):
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    monkeypatch.setenv("HEARTQA_MODEL_MAX_ATTEMPTS", "2")
+    monkeypatch.setenv("HEARTQA_MODEL_DEADLINE_MS", "2500")
+    monkeypatch.setenv("HEARTQA_MODEL_TRAFFIC", "offline")
+    monkeypatch.setenv(name, bad)
+    with pytest.raises(ValueError, match=name):
+        with model_budget.answer_ledger(SimpleNamespace(question="question-1")):
+            pass
+    assert model_budget.current() is None
+
+
+def test_invalid_budget_traffic_fails_closed_but_blank_uses_default(monkeypatch):
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    monkeypatch.setenv("HEARTQA_MODEL_MAX_ATTEMPTS", "2")
+    monkeypatch.setenv("HEARTQA_MODEL_DEADLINE_MS", "2500")
+    monkeypatch.setenv("HEARTQA_MODEL_TRAFFIC", "offlin")
+    with pytest.raises(ValueError, match="HEARTQA_MODEL_TRAFFIC"):
+        with model_budget.answer_ledger(SimpleNamespace(question="question-1")):
+            pass
+    assert model_budget.current() is None
+
+    monkeypatch.setenv("HEARTQA_MODEL_TRAFFIC", "   ")
+    with model_budget.answer_ledger(SimpleNamespace(question="question-1")) as ledger:
+        assert ledger.traffic == "online"
+        assert ledger.max_attempts == 2
+        assert ledger.deadline is not None
+
+
+def test_post_rechecks_deadline_after_response_before_success():
+    now = [100.0]
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        now[0] = 106.0
+        return httpx.Response(200, json={"answer": "ok"})
+
+    ledger = Ledger(
+        deadline=105.0,
+        clock=lambda: now[0],
+        max_attempts=1,
+        question="question-1",
+        user="user-1",
+    )
+    with ledger_scope(ledger):
+        with pytest.raises(ModelCallStopped) as caught:
+            gateway.post("qwen", URL, client=_client(handler), json=payload())
+        assert caught.value.reason == "deadline_exceeded"
+        assert ledger.halted_by == "deadline_exceeded"
+        assert ledger.snapshot()["stop_counts"] == {}
+        with pytest.raises(ModelCallStopped) as again:
+            gateway.post("qwen", URL, client=_client(handler), json=payload())
+        assert again.value.reason == "deadline_exceeded"
+        snap = ledger.snapshot()
+    assert len(calls) == 1
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {"deadline_exceeded": 1}
+    assert reconcile(snap) == snap["counts"]
+    transport = gateway.transport.report()["providers"]["qwen"]
+    assert transport["attempts"] == 1
+    assert transport.get("completed", 0) == 0 and transport["failed"] == 1
+
+
+def test_post_rechecks_deadline_after_json_before_success():
+    now = [100.0]
+
+    class SlowJSONResponse(httpx.Response):
+        def json(self):
+            now[0] = 105.0
+            return super().json()
+
+    ledger = Ledger(
+        deadline=105.0,
+        clock=lambda: now[0],
+        max_attempts=1,
+        question="question-1",
+        user="user-1",
+    )
+    with ledger_scope(ledger):
+        with pytest.raises(ModelCallStopped) as caught:
+            gateway.post(
+                "qwen",
+                URL,
+                client=_client(lambda request: SlowJSONResponse(200, json={"answer": "ok"})),
+                json=payload(),
+            )
+        assert caught.value.reason == "deadline_exceeded"
+        snap = ledger.snapshot()
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert reconcile(snap) == snap["counts"]
+
+
+
+def test_stream_deadline_is_checked_between_tokens_and_halts(monkeypatch):
+    now = [100.0]
+    calls = []
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        calls.append(options)
+        yield httpx.Response(200, content=b"", request=httpx.Request("POST", url))
+
+    def decode(response, usage):
+        now[0] += 3.0
+        yield "你"
+        now[0] += 3.0
+        yield "好"
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    ledger = Ledger(
+        deadline=105.0, clock=lambda: now[0], max_attempts=1, question="question-1", user="user-1"
+    )
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    seen = []
+    with ledger_scope(ledger):
+        with pytest.raises(ModelCallStopped) as caught:
+            for token in gateway.stream("lingshu", URL, decode, json=body):
+                seen.append(token)
+        assert caught.value.reason == "deadline_exceeded"
+        assert seen == ["你"]
+        assert ledger.halted_by == "deadline_exceeded"
+        with pytest.raises(ModelCallStopped) as again:
+            list(gateway.stream("lingshu", URL, decode, json={**body, "temperature": 1}))
+        assert again.value.reason == "deadline_exceeded"
+        snap = ledger.snapshot()
+    assert len(calls) == 1
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {"deadline_exceeded": 1}
+    assert reconcile(snap) == snap["counts"]
+    transport = gateway.transport.report()["providers"]["lingshu"]
+    assert transport["attempts"] == 1
+    assert transport.get("completed", 0) == 0 and transport["failed"] == 1
+    assert transport["retries"] == 0 and transport["active"] == 0
+
+
+def test_stream_deadline_checked_after_last_token_before_success(monkeypatch):
+    now = [100.0]
+    calls = []
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        calls.append(options)
+        yield httpx.Response(200, content=b"", request=httpx.Request("POST", url))
+
+    def decode(response, usage):
+        yield "你"
+        now[0] = 104.9
+        yield "好"
+        now[0] = 105.0
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    ledger = Ledger(deadline=105.0, clock=lambda: now[0], max_attempts=1)
+    body = {
+        "model": "Lingshu-32B",
+        "stream": True,
+        "messages": [{"role": "user", "content": "raw question"}],
+    }
+    seen = []
+    with ledger_scope(ledger):
+        with pytest.raises(ModelCallStopped) as caught:
+            for token in gateway.stream("lingshu", URL, decode, json=body):
+                seen.append(token)
+        assert caught.value.reason == "deadline_exceeded"
+        assert seen == ["你", "好"]
+        assert ledger.halted_by == "deadline_exceeded"
+        snap = ledger.snapshot()
+    assert len(calls) == 1
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["stop_counts"] == {}
+    assert reconcile(snap) == snap["counts"]
+    transport = gateway.transport.report()["providers"]["lingshu"]
+    assert transport["attempts"] == 1 and transport["failed"] == 1
+    assert transport.get("completed", 0) == 0
+
+
+
+def test_lingshu_stream_deadline_falls_back_as_deadline_exceeded(monkeypatch):
+    monkeypatch.setenv("LINGSHU_API_KEY", "test")
+    monkeypatch.setattr(lingshu, "check_sources", lambda result: None)
+    now = [100.0]
+
+    @contextmanager
+    def stream_source(method, url, **options):
+        frames = []
+        for content, reason in (("P波", None), ("是心房除极。", "stop")):
+            frame = {"choices": [{"delta": {"content": content}, "finish_reason": reason}]}
+            frames.append("data: " + json.dumps(frame, ensure_ascii=False) + "\n\n")
+        frames.append("data: [DONE]\n\n")
+        yield httpx.Response(
+            200,
+            content="".join(frames).encode("utf-8"),
+            request=httpx.Request("POST", url),
+        )
+
+    original_decode = lingshu._decode
+
+    def ticking_decode(response, usage):
+        for index, token in enumerate(original_decode(response, usage)):
+            if index:
+                now[0] = 106.0
+            yield token
+
+    monkeypatch.setattr(gateway.httpx, "stream", stream_source)
+    monkeypatch.setattr(lingshu, "_decode", ticking_decode)
+    q = Question(question="P波是什么？", generator="lingshu", decision="local")
+    result = {
+        "status": "answered",
+        "claims": [{"text": "P波是心房除极。", "citations": []}],
+        "citations": [],
+        "trace": {},
+    }
+    ledger = Ledger(deadline=105.0, clock=lambda: now[0], max_attempts=1)
+    with ledger_scope(ledger):
+        list(lingshu.generate(q, result))
+    assert result["trace"]["lingshu"]["answer"] == "fallback"
+    assert result["trace"]["lingshu"]["answer_error"] == "deadline_exceeded"
+    assert ledger.halted_by == "deadline_exceeded"
+    assert ledger.counts["attempts"] == 1
+    assert ledger.counts["failure"] == 1
+    assert ledger.counts["success"] == 0
+    assert reconcile(ledger.snapshot()) == ledger.counts
+
+
+
+
+_NO_KEY_ENV = (
+    "NEO4J_URI",
+    "JEV_API_KEY",
+    "TYPESAFE_API_KEY",
+    "WEMM_API_KEY",
+    "LINGSHU_API_KEY",
+    "QWEN_RERANK_API_KEY",
+    "LANGFUSE_PUBLIC_KEY",
+    "LANGFUSE_SECRET_KEY",
+)
+
+
+def _setup_core_app_env(tmp_path, monkeypatch):
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "budget-api.sqlite3"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "core")
+    for name in _NO_KEY_ENV:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(gateway, "transport", gateway.Gateway(2))
+
+
+def _sse_events(response):
+    return [
+        json.loads(line.removeprefix("data: "))
+        for line in response.iter_lines()
+        if line.startswith("data: ")
+    ]
+
+
+@pytest.mark.parametrize(
+    "var,value",
+    [
+        ("HEARTQA_MODEL_DEADLINE_MS", "soon"),
+        ("HEARTQA_MODEL_DEADLINE_MS", "-5"),
+        ("HEARTQA_MODEL_MAX_ATTEMPTS", "abc"),
+        ("HEARTQA_MODEL_MAX_ATTEMPTS", "-1"),
+        ("HEARTQA_MODEL_TRAFFIC", "offlin"),
+    ],
+)
+def test_app_startup_rejects_invalid_budget_env_when_ledger_enabled(
+    tmp_path, monkeypatch, var, value
+):
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+
+    _setup_core_app_env(tmp_path, monkeypatch)
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    monkeypatch.setenv(var, value)
+    with pytest.raises(model_budget.BudgetConfigError, match=var):
+        with TestClient(create_app()):
+            pass
+
+
+def test_app_startup_and_routes_ignore_invalid_budget_env_when_ledger_disabled(
+    tmp_path, monkeypatch
+):
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+
+    _setup_core_app_env(tmp_path, monkeypatch)
+    monkeypatch.delenv("HEARTQA_MODEL_LEDGER", raising=False)
+    monkeypatch.setenv("HEARTQA_MODEL_DEADLINE_MS", "soon")
+    monkeypatch.setenv("HEARTQA_MODEL_MAX_ATTEMPTS", "abc")
+    monkeypatch.setenv("HEARTQA_MODEL_TRAFFIC", "offlin")
+    with TestClient(create_app(), raise_server_exceptions=False) as client:
+        health = client.get("/health")
+        assert health.status_code == 200
+        assert health.json()["models"]["budget"] == {"enabled": False, "valid": True}
+        for question, expected_status in (
+            ("父亲刚才晕倒了，我要不要叫救护车？", "urgent"),
+            ("P波是什么？", "answered"),
+        ):
+            body = {
+                "question": question,
+                "decision": "local",
+                "generator": "extract",
+                "semantic": False,
+                "save_history": False,
+            }
+            plain = client.post("/api/qa", json=body)
+            assert plain.status_code == 200
+            assert plain.json()["status"] == expected_status
+            streamed = client.post("/api/qa/stream", json=body)
+            assert streamed.status_code == 200
+            events = _sse_events(streamed)
+            assert events[-1]["type"] == "result"
+            assert events[-1]["data"]["status"] == expected_status
+
+
+@pytest.mark.parametrize(
+    "var,bad_value",
+    [
+        ("HEARTQA_MODEL_DEADLINE_MS", "soon"),
+        ("HEARTQA_MODEL_MAX_ATTEMPTS", "abc"),
+        ("HEARTQA_MODEL_TRAFFIC", "offlin"),
+    ],
+)
+def test_runtime_invalid_budget_degrades_health_preserves_safety_and_blocks_non_safety(
+    tmp_path, monkeypatch, var, bad_value
+):
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+
+    _setup_core_app_env(tmp_path, monkeypatch)
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    monkeypatch.setenv("HEARTQA_MODEL_DEADLINE_MS", "2500")
+    monkeypatch.setenv("HEARTQA_MODEL_MAX_ATTEMPTS", "2")
+    monkeypatch.setenv("HEARTQA_MODEL_TRAFFIC", "online")
+
+    urgent_body = {
+        "question": "父亲刚才晕倒了，我要不要叫救护车？",
+        "decision": "local",
+        "generator": "extract",
+        "semantic": False,
+        "save_history": False,
+    }
+    normal_body = {
+        "question": "P波是什么？",
+        "decision": "local",
+        "generator": "extract",
+        "semantic": False,
+        "save_history": False,
+    }
+
+    with TestClient(create_app(), raise_server_exceptions=False) as client:
+        # Healthy baseline with valid ledger config.
+        ok_health = client.get("/health")
+        assert ok_health.status_code == 200
+        assert ok_health.json()["models"]["budget"] == {"enabled": True, "valid": True}
+        assert client.post("/api/qa", json=urgent_body).json()["status"] == "urgent"
+        assert client.post("/api/qa", json=normal_body).json()["status"] == "answered"
+
+        # Mutate env at runtime: health must report 503, safety triage must
+        # remain independently available, and non-safety routes must fail
+        # cleanly with 503 and zero model calls.
+        monkeypatch.setenv(var, bad_value)
+
+        bad_health = client.get("/health")
+        assert bad_health.status_code == 503
+        assert bad_health.json()["status"] == "error"
+        assert bad_health.json()["models"]["budget"]["valid"] is False
+        assert var in bad_health.json()["models"]["budget"]["error"]
+
+        urgent_plain = client.post("/api/qa", json=urgent_body)
+        assert urgent_plain.status_code == 200
+        assert urgent_plain.json()["status"] == "urgent"
+
+        urgent_stream = client.post("/api/qa/stream", json=urgent_body)
+        assert urgent_stream.status_code == 200
+        urgent_events = _sse_events(urgent_stream)
+        assert urgent_events[0]["type"] == "stage"
+        assert urgent_events[-1]["type"] == "result"
+        assert urgent_events[-1]["data"]["status"] == "urgent"
+
+        normal_plain = client.post("/api/qa", json=normal_body)
+        assert normal_plain.status_code == 503
+
+        normal_stream = client.post("/api/qa/stream", json=normal_body)
+        assert normal_stream.status_code == 503
+
+        normal_compare = client.post("/api/qa/compare", json=normal_body)
+        assert normal_compare.status_code == 503
+
+        urgent_compare = client.post("/api/qa/compare", json=urgent_body)
+        assert urgent_compare.status_code == 200
+        assert urgent_compare.json()["rag"]["status"] == "urgent"
+
+        providers = gateway.transport.report()["providers"]
+        assert all(stats.get("attempts", 0) == 0 for stats in providers.values())
+
+
+def test_post_deadline_exceeded_preserves_known_usage_and_cost_without_caching_body():
+    usage_payload = {
+        "prompt_tokens": 7,
+        "completion_tokens": 3,
+        "total_tokens": 10,
+        "cost_cny": 0.03,
+        "secret_note": "DO_NOT_RECORD_EXTRA",
+    }
+
+    # On-time control (clock advances to 104 < deadline 105).
+    gateway.transport = gateway.Gateway(4)
+    now_ok = [100.0]
+
+    def on_time(request):
+        now_ok[0] = 104.0
+        return httpx.Response(
+            200, json={"answer": "SECRET_ONTIME_BODY", "usage": usage_payload}
+        )
+
+    ledger_ok = Ledger(max_attempts=1, deadline=105.0, clock=lambda: now_ok[0])
+    with ledger_scope(ledger_ok):
+        body = gateway.post("qwen", URL, client=_client(on_time), json=payload())
+    assert body["answer"] == "SECRET_ONTIME_BODY"
+    snap_ok = ledger_ok.snapshot()
+    transport_ok = gateway.transport.report()["providers"]["qwen"]
+    assert transport_ok["completed"] == 1 and transport_ok.get("failed", 0) == 0
+    assert transport_ok["input_tokens"] == 7 and transport_ok["output_tokens"] == 3
+    assert transport_ok.get("usage_unknown", 0) == 0
+    assert snap_ok["events"][-1]["usage"] == {
+        "prompt_tokens": 7,
+        "completion_tokens": 3,
+        "total_tokens": 10,
+    }
+    assert snap_ok["events"][-1]["cost_cny"] == 0.03
+
+    # Late response (clock advances to 106 > deadline 105): discard body, do not
+    # cache or retry, but preserve whitelisted billing tokens & cost in both
+    # transport and ledger.
+    gateway.transport = gateway.Gateway(4)
+    now_late = [100.0]
+    calls = []
+
+    def late(request):
+        calls.append(request)
+        now_late[0] = 106.0
+        return httpx.Response(
+            200, json={"answer": "SECRET_LATE_BODY", "usage": usage_payload}
+        )
+
+    ledger_late = Ledger(max_attempts=1, deadline=105.0, clock=lambda: now_late[0])
+    with ledger_scope(ledger_late):
+        with pytest.raises(ModelCallStopped) as caught:
+            gateway.post("qwen", URL, client=_client(late), json=payload())
+        assert caught.value.reason == "deadline_exceeded"
+        # Must not cache or retry on subsequent call with the same key.
+        with pytest.raises(ModelCallStopped) as again:
+            gateway.post("qwen", URL, client=_client(late), json=payload())
+        assert again.value.reason == "deadline_exceeded"
+    assert len(calls) == 1
+    snap_late = ledger_late.snapshot()
+    transport_late = gateway.transport.report()["providers"]["qwen"]
+    assert snap_late["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap_late["cache_entries"] == 0
+    assert reconcile(snap_late) == snap_late["counts"]
+    assert transport_late["attempts"] == 1
+    assert transport_late.get("completed", 0) == 0 and transport_late["failed"] == 1
+    assert transport_late["input_tokens"] == 7 and transport_late["output_tokens"] == 3
+    assert transport_late.get("usage_unknown", 0) == 0
+    failure_event = snap_late["events"][0]
+    assert failure_event["outcome"] == "failure"
+    assert failure_event["reason"] == "deadline_exceeded"
+    assert failure_event["usage"] == {
+        "prompt_tokens": 7,
+        "completion_tokens": 3,
+        "total_tokens": 10,
+    }
+    assert failure_event["cost_cny"] == 0.03
+    serialized = json.dumps({"transport": transport_late, "ledger": snap_late})
+    assert "SECRET_LATE_BODY" not in serialized
+    assert "DO_NOT_RECORD_EXTRA" not in serialized
+
+
+def test_post_deadline_exceeded_without_usage_marks_usage_unknown():
+    gateway.transport = gateway.Gateway(4)
+    now = [100.0]
+
+    def late_no_usage(request):
+        now[0] = 106.0
+        return httpx.Response(200, json={"answer": "SECRET_NO_USAGE_BODY"})
+
+    ledger = Ledger(max_attempts=1, deadline=105.0, clock=lambda: now[0])
+    with ledger_scope(ledger):
+        with pytest.raises(ModelCallStopped) as caught:
+            gateway.post("qwen", URL, client=_client(late_no_usage), json=payload())
+        assert caught.value.reason == "deadline_exceeded"
+    snap = ledger.snapshot()
+    transport = gateway.transport.report()["providers"]["qwen"]
+    assert transport["failed"] == 1 and transport.get("completed", 0) == 0
+    assert transport["usage_unknown"] == 1
+    assert transport.get("input_tokens", 0) == 0
+    assert transport.get("output_tokens", 0) == 0
+    assert "usage" not in snap["events"][-1]
+    assert "cost_cny" not in snap["events"][-1]
+    assert "SECRET_NO_USAGE_BODY" not in json.dumps(snap)
+
+
+def test_stream_deadline_exceeded_preserves_received_usage_and_cost(monkeypatch):
+    gateway.transport = gateway.Gateway(4)
+    now = [100.0]
+
+    class FakeStreamResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def raise_for_status(self):
+            return None
+
+    monkeypatch.setattr(
+        gateway.httpx, "stream", lambda method, url, **kwargs: FakeStreamResponse()
+    )
+
+    def decode(response, usage):
+        yield "SECRET_STREAM_TOKEN"
+        usage.update(
+            {
+                "prompt_tokens": 11,
+                "completion_tokens": 5,
+                "total_tokens": 16,
+                "cost_cny": 0.05,
+                "raw_chunk": "SECRET_STREAM_RAW",
+            }
+        )
+        now[0] = 106.0
+
+    ledger = Ledger(max_attempts=1, deadline=105.0, clock=lambda: now[0])
+    emitted = []
+    with ledger_scope(ledger):
+        with pytest.raises(ModelCallStopped) as caught:
+            for token in gateway.stream(
+                "lingshu", URL, decode, json={"model": "lingshu-test"}
+            ):
+                emitted.append(token)
+        assert caught.value.reason == "deadline_exceeded"
+    assert emitted == ["SECRET_STREAM_TOKEN"]
+    snap = ledger.snapshot()
+    transport = gateway.transport.report()["providers"]["lingshu"]
+    assert snap["counts"] == {
+        "logical": 1,
+        "attempts": 1,
+        "success": 0,
+        "failure": 1,
+        "retry": 0,
+        "reused": 0,
+    }
+    assert snap["cache_entries"] == 0
+    assert reconcile(snap) == snap["counts"]
+    assert transport["failed"] == 1 and transport.get("completed", 0) == 0
+    assert transport["input_tokens"] == 11 and transport["output_tokens"] == 5
+    assert transport.get("usage_unknown", 0) == 0
+    failure_event = snap["events"][-1]
+    assert failure_event["outcome"] == "failure"
+    assert failure_event["reason"] == "deadline_exceeded"
+    assert failure_event["usage"] == {
+        "prompt_tokens": 11,
+        "completion_tokens": 5,
+        "total_tokens": 16,
+    }
+    assert failure_event["cost_cny"] == 0.05
+    serialized = json.dumps({"transport": transport, "ledger": snap})
+    assert "SECRET_STREAM_TOKEN" not in serialized
+    assert "SECRET_STREAM_RAW" not in serialized
+
+
+@pytest.mark.parametrize("bad_bool", [True, False])
+def test_ledger_rejects_bool_max_attempts_and_deadline(bad_bool):
+    with pytest.raises(ValueError, match="max_attempts"):
+        Ledger(max_attempts=bad_bool)
+    with pytest.raises(ValueError, match="deadline"):
+        Ledger(deadline=bad_bool)

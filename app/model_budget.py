@@ -35,6 +35,9 @@ Failure policy (the ledger never retries by itself):
 * ConnectError / ConnectTimeout -> degrade without a hold (nothing was sent)
 * ReadTimeout or a dropped connection after sending -> ``no_receipt``; stop
   until ``resume()`` because a retry could be charged twice
+* the total deadline expiring before a send or between streamed tokens ->
+  ``deadline_exceeded``; stop without retry or a success receipt (the per-read
+  HTTP timeout is not a total deadline)
 * 5xx, other 4xx, malformed JSON -> degrade (the caller falls back normally)
 
 Enable the optional workflow hook with ``HEARTQA_MODEL_LEDGER=1``.  Its
@@ -75,11 +78,27 @@ ACCOUNTS = ("logical", "attempts", "success", "failure", "retry", "reused")
 TRAFFIC = ("online", "offline")
 
 
+class BudgetConfigError(ValueError):
+    """Invalid HEARTQA_MODEL_* budget configuration when the ledger is enabled."""
+
+
+@dataclass(frozen=True, slots=True)
+class BudgetConfig:
+    """Validated runtime configuration for question-scoped model budgets."""
+
+    enabled: bool
+    max_attempts: int | None = None
+    deadline_ms: int | None = None
+    traffic: str = "online"
+    corpus_version: str = "unversioned"
+
+
 class ModelCallStopped(httpx.HTTPError):
-    """The ledger refused a call before it was sent.
+    """The ledger refused a send or stopped a live stream at its deadline.
 
     Subclassing HTTPError lets every existing provider adapter use its normal
-    httpx fallback branch without needing new exception handling.
+    httpx fallback branch without needing new exception handling.  The stable
+    ``reason`` remains the authoritative stop code after such a fallback.
     """
 
     def __init__(self, reason: str):
@@ -255,6 +274,8 @@ def classify_exception(exc: BaseException) -> Failure:
         # A consumer closed the stream or cancelled its task.  The request may
         # already have been sent, so count the attempt but do not auto-retry.
         return Failure("cancelled", "degrade")
+    if isinstance(exc, ModelCallStopped) and exc.reason == "deadline_exceeded":
+        return Failure("deadline_exceeded", "stop")
     if isinstance(exc, httpx.HTTPStatusError):
         response = exc.response
         retry_after = None
@@ -334,6 +355,8 @@ class Ledger:
         if traffic not in TRAFFIC:
             raise ValueError("traffic must be online or offline")
         if deadline is not None:
+            if isinstance(deadline, bool) or not isinstance(deadline, (int, float)):
+                raise ValueError("deadline must be a finite number or None")
             deadline = float(deadline)
             if not math.isfinite(deadline):
                 raise ValueError("deadline must be finite")
@@ -569,7 +592,7 @@ class Ledger:
             event["status"] = status
         if usage is not None:
             event["usage"] = usage
-        if outcome == "success":
+        if outcome == "success" or cost_cny is not None:
             event["cost_cny"] = cost_cny  # None means the provider did not report it
         if usage_unknown is not None:
             event["usage_unknown"] = usage_unknown
@@ -772,6 +795,25 @@ class Ledger:
                 raise ModelCallStopped("deadline_exceeded")
             return remaining
 
+    def check_deadline(self) -> None:
+        """Stop when the total wall-clock deadline has expired.
+
+        A per-read timeout is not a total deadline.  Check this after a
+        buffered response arrives and at every live-stream token boundary
+        (also before recording success).  This method does not consult general
+        halt/cooldown state: another caller's halt retains its own
+        admission-time policy.
+        """
+        if self.deadline is None:
+            return
+        with self._lock:
+            if self.clock() >= self.deadline:
+                raise ModelCallStopped("deadline_exceeded")
+
+    def check_stream_deadline(self) -> None:
+        """Backward-compatible name for the streaming deadline check."""
+        self.check_deadline()
+
     def attempt_started(self, admission: Admission) -> int:
         """Record one real transport attempt; return its one-based attempt no."""
         with self._lock:
@@ -817,9 +859,19 @@ class Ledger:
             )
             self._cache[admission.key] = copy.deepcopy(body)
 
-    def attempt_failed(self, admission: Admission, exc: BaseException) -> Failure:
-        """Record a failed attempt, classify it and apply stop/cooldown policy."""
+    def attempt_failed(
+        self, admission: Admission, exc: BaseException, usage: Any = None
+    ) -> Failure:
+        """Record a failed attempt, classify it and apply stop/cooldown policy.
+
+        When a provider response already arrived before a post-response stop
+        (such as a total wall-clock deadline expiry), whitelisted billing
+        counters and reported cost are preserved on the failure event without
+        caching or returning the response body.
+        """
         failure = classify_exception(exc)
+        view = _usage_view(usage)
+        cost = _reported_cost(usage)
         with self._lock:
             counts_logical = not admission.recorded
             admission.recorded = True
@@ -834,6 +886,8 @@ class Ledger:
                 attempt=admission.attempt,
                 started_at=admission.started_at,
                 status=failure.status,
+                usage=view or None,
+                cost_cny=cost,
                 counts_logical=counts_logical,
             )
             if failure.action == "stop":
@@ -903,7 +957,35 @@ def _env_int(name: str) -> int | None:
     try:
         return int(raw)
     except ValueError:
-        return None
+        raise BudgetConfigError(f"{name} must be an integer") from None
+
+
+def load_env_config() -> BudgetConfig:
+    """Parse and validate HEARTQA_MODEL_* budget settings.
+
+    When HEARTQA_MODEL_LEDGER is disabled, other HEARTQA_MODEL_* variables are
+    ignored so the default off-by-default path retains its exact behavior.
+    When enabled, invalid limits or traffic values fail closed with
+    :class:`BudgetConfigError` (a :class:`ValueError` subclass).
+    """
+    if not _env_truthy(os.getenv("HEARTQA_MODEL_LEDGER")):
+        return BudgetConfig(enabled=False)
+    max_attempts = _env_int("HEARTQA_MODEL_MAX_ATTEMPTS")
+    deadline_ms = _env_int("HEARTQA_MODEL_DEADLINE_MS")
+    if max_attempts is not None and max_attempts < 0:
+        raise BudgetConfigError("HEARTQA_MODEL_MAX_ATTEMPTS must be non-negative")
+    if deadline_ms is not None and deadline_ms < 0:
+        raise BudgetConfigError("HEARTQA_MODEL_DEADLINE_MS must be non-negative")
+    traffic = (os.getenv("HEARTQA_MODEL_TRAFFIC") or "").strip().lower() or "online"
+    if traffic not in TRAFFIC:
+        raise BudgetConfigError("HEARTQA_MODEL_TRAFFIC must be online or offline")
+    return BudgetConfig(
+        enabled=True,
+        max_attempts=max_attempts,
+        deadline_ms=deadline_ms,
+        traffic=traffic,
+        corpus_version=os.getenv("HEARTQA_MODEL_CORPUS_VERSION") or "unversioned",
+    )
 
 
 @contextmanager
@@ -922,24 +1004,24 @@ def answer_ledger(q: Any) -> Iterator["Ledger | None"]:
     if active is not None and active._question_token == _digest_or_none(text):
         yield active
         return
-    if not _env_truthy(os.getenv("HEARTQA_MODEL_LEDGER")):
+    config = load_env_config()
+    if not config.enabled:
         yield None
         return
-    max_attempts = _env_int("HEARTQA_MODEL_MAX_ATTEMPTS")
-    deadline_ms = _env_int("HEARTQA_MODEL_DEADLINE_MS")
-    traffic = (os.getenv("HEARTQA_MODEL_TRAFFIC") or "online").strip().lower()
-    if traffic not in TRAFFIC:
-        traffic = "online"
     clock = time.monotonic
-    deadline = clock() + deadline_ms / 1000 if deadline_ms and deadline_ms > 0 else None
+    deadline = (
+        clock() + config.deadline_ms / 1000
+        if config.deadline_ms and config.deadline_ms > 0
+        else None
+    )
     ledger = Ledger(
-        max_attempts=max_attempts,
+        max_attempts=config.max_attempts,
         deadline=deadline,
         clock=clock,
-        traffic=traffic,
+        traffic=config.traffic,
         question=text,
         template="heartqa.workflow",
-        corpus_version=os.getenv("HEARTQA_MODEL_CORPUS_VERSION") or "unversioned",
+        corpus_version=config.corpus_version,
     )
     with ledger_scope(ledger):
         yield ledger

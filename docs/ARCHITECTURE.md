@@ -2,7 +2,9 @@
 
 HTTP 入口、模块职责、账号与附件边界及回归结果见 [FastAPI 分层改造与验收](API-ACCEPTANCE-20261216.md)。
 
-默认种子扩展为 [HPO 2026-12-09 教学库](../benchmarks/results/hpo/report.md)。app.phenotypes 将一条定义及所有直接父级投影为一个段落，SQLite 保留发布版本、原文与主实体索引。Neo4j 批量写入版本、段落及带支撑关系。benchmarks.audit_hpo 与 benchmarks.hpo_eval 核对原始词条、FTS 和图谱。只作父级关联的索引节点不计入段落。
+默认种子 `textbooks` 含 2,073 个来源、2,207 段问答证据、2,421 个实体和 2,506 条关系。6 本开放教材的 98 个章节另有 13,575 段英文原文。
+
+历史扩展实验使用 [HPO 2026-12-09 教学库](../benchmarks/results/hpo/report.md)。app.phenotypes 将一条定义及所有直接父级投影为一个段落，SQLite 保留发布版本、原文与主实体索引。Neo4j 批量写入版本、段落及带支撑关系。benchmarks.audit_hpo 与 benchmarks.hpo_eval 核对原始词条、FTS 和图谱。只作父级关联的索引节点不计入段落。
 
 混合检索和 SAG2 可启用 endpoint_lookup。两轮扩展与重排之后，chain.follow 先验证每步关系，只有缺少末端解释且未耗尽支撑名额时，才查询终点直接段落。补入前后均核对关系，保留支撑段落并重新打分。页面默认打开该选项，接口为兼容历史基线默认关闭。复合问答会将没有新主语的终点定义请求附在关系问句上。
 
@@ -12,7 +14,7 @@ HTTP 入口、模块职责、账号与附件边界及回归结果见 [FastAPI �
 
 ## 结论
 
-保留 FastAPI、LangGraph、SQLite 和 Neo4j 的单体部署，优先拆开检索、证据充分性判断和最终发布校验。当前教学库 53 份来源共 97 段，暂时没有性能证据支持引入独立向量库、消息队列或拆分服务。说明书初稿第 4 章的分层仍适用。[说明书](thesis.docx)记录七模块验收基线。后续扩充见[组合检索对照](../benchmarks/results/atlas/report.md)。
+保留 FastAPI、LangGraph、SQLite 和 Neo4j 的单体部署，优先拆开检索、证据充分性判断和最终发布校验。旧版 full 教学库 53 份来源共 97 段，暂时没有性能证据支持引入独立向量库、消息队列或拆分服务。说明书初稿第 4 章的分层仍适用。[说明书](thesis.docx)记录七模块验收基线。后续扩充见[组合检索对照](../benchmarks/results/atlas/report.md)。
 
 app/terms.py 统一识别全角、半角和别名，并保留原问题中的字符位置。app/planning.py 解析目标术语、属性和关系步骤。app/recall.py 在单个请求内取得候选。app/retrieval.py 核对候选是否能支持问题。app/chain.py 从问题识别有向关系和所问属性，逐步在已召回的证据中核对。app/sag2.py 对文档和图谱排名进行融合，按需要从种子正文中激活新词，执行最多两轮检索。关系声明须来自已发布段落，词项本身不能充当证据。只有中间关系和最终解释都有直接出处，才按顺序输出摘要。app/qa.py 复核引用、发布状态和名额。图谱失效时手动模式明确报错，自动关系查询在本地继续词项扩展。
 
@@ -159,6 +161,7 @@ LangGraph 节点在真实执行期间分别建立 `node.screen`、`node.plan`、
 
 - 检索层返回候选、排序依据、路径及版本。属性类请求在分配引用前校验所问内容，定义不能自动满足具体属性。最终输出仍受独立的整题引用预算约束。
 - 在 SQLite 短事务里获取已发布版本。每个进程根据库路径和非草稿版本状态缓存一份只读目录。JEV 决策和查询图谱前已释放检索阶段的 SQLite 事务。发布前先校验草稿，再在写事务外备份和同步图谱，最后取得写锁复核发布集合、版本及审核结果，提交全文索引和发布状态。汇总时重查可见版本。详见[模型网关与维护任务](PLATFORM-ACCEPTANCE-20261216.md)。
+- 同一问答请求的多个子问、重试和 shadow 观察器共享一个请求级发布快照视图（一个连接、一份不可变 payload，active ids 与 withdrawn ids 复用）；每次使用前读 `publication_epoch`（附带库实例随机 `token` 防止同路径换库碰撞），epoch 由 revision 状态触发器维护，变化即整份重载，不跨请求复用；非请求快照与请求视图共享进程级缓存键并同步失效。`HEARTQA_REQUEST_SNAPSHOT=0` 关闭并回退逐次读库。发布版本仍以 `source_contract.publication_digest` 为准。详见[检索请求级快照复用](RETRIEVAL-SNAPSHOT.md)、[首测报告](../benchmarks/results/retrieval-snapshot-20261218/report.md)与[修复后复测报告](../benchmarks/results/retrieval-snapshot-20261219/report.md)。
 - 同源浏览器页面复用 HTTP 合约。修改资料前保存 SQLite 快照，恢复时新建目标库、撤销会话、重建全文索引。Neo4j 是可重建投影。
 - [14 题与合成负载](../benchmarks/results/acceptance/report.md)用于回归。检索规则仍受措辞影响，尤其需要未见属性、多候选冲突、关系缺边的盲测。独立 Bolt、Uvicorn 和 SDK 正例需单独验证。默认链式子问依赖与共享预算按序处理；只有显式 `ECG_PARALLEL_SUBQUESTIONS=1` 才走并行阶段，且子问依赖按阶段隔离、共享预算按串行语义收口（见上与[并行实验](../benchmarks/results/parallel/report.md)，2026-12-18 复跑 38/38 一致、22 道分阶段，P50 串行 19.55 ms、并行 23.10 ms，并行未加速）。
 

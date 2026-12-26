@@ -22,6 +22,7 @@ from typing import Any, Iterable, Mapping, Sequence
 from .properties import _NEGATIVE, _normalize
 from .qualification import Constraint, PublishedSnapshot, Subquestion, qualify
 from .terms import norm
+from .store import retired_candidate_ids
 
 ENV = "HEARTQA_EVIDENCE_QUALIFY"
 MODE = "shadow"
@@ -109,30 +110,6 @@ def skipped_record(
 # ---------------------------------------------------------------------------
 # Published snapshot (same read-only projection retrieval already loaded)
 # ---------------------------------------------------------------------------
-
-
-def retired_candidate_ids(connection: Any) -> frozenset[str]:
-    """Return passage ids of withdrawn/superseded revisions.
-
-    This is read from the same connection snapshot as ``store.snapshot``.
-    Superseded and withdrawn revisions are never current publications, so
-    their passage ids are absent from ``PublishedSnapshot.revisions`` and are
-    exposed separately for the hard ``withdrawn`` verdict.
-    """
-
-    rows = connection.execute(
-        "SELECT id, article FROM revision WHERE state IN ('withdrawn','superseded')"
-    )
-    result: set[str] = set()
-    for revision_id, payload in rows:
-        try:
-            article = json.loads(payload) if isinstance(payload, str) else payload
-            passages = article.get("passages") if isinstance(article, Mapping) else None
-            count = len(passages or ())
-        except (TypeError, ValueError, AttributeError):
-            continue
-        result.update(f"{revision_id}.{index}" for index in range(1, count + 1))
-    return frozenset(result)
 
 
 def _passage_count(article: Any) -> int:

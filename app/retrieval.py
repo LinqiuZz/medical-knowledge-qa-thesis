@@ -4,7 +4,7 @@ import re
 from .request_context import experiment
 from dataclasses import dataclass
 
-from . import chain, entity_roles, qualification_adapter, store
+from . import chain, db_trace, entity_roles, qualification_adapter, store
 from .focus import FUNCTION_EVIDENCE
 from .planning import Gap, parse
 from .recall import collect
@@ -143,18 +143,17 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
     shadow_on = qualification_adapter.shadow_enabled()
     retired: frozenset[str] = frozenset()
     retired_error = None
-    with store.database() as db:
-        articles, catalogue, evidence, vocabulary = store.snapshot(db)
-        if shadow_on:
-            try:
-                retired = qualification_adapter.retired_candidate_ids(db)
-            except Exception as exc:  # noqa: BLE001 - shadow must not break answer
-                retired_error = qualification_adapter.failure_record(
-                    "retired",
-                    exc,
-                    subquestion_id=q._plan.get("subquestion_id"),
-                    question=q.question,
-                )
+    articles, catalogue, evidence, vocabulary = store.request_snapshot()
+    if shadow_on:
+        try:
+            retired = store.request_withdrawn_ids(qualification_adapter.retired_candidate_ids)
+        except Exception as exc:  # noqa: BLE001 - shadow must not break answer
+            retired_error = qualification_adapter.failure_record(
+                "retired",
+                exc,
+                subquestion_id=q._plan.get("subquestion_id"),
+                question=q.question,
+            )
     query = parse(q, catalogue, evidence, vocabulary)
     if isinstance(query, Gap):
         return query
@@ -162,7 +161,10 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
         contract["entities"] = [str(item) for item in query.ids]
         contract["intent"] = query.intent
     trial = experiment.get()
-    pool = collect(q, recall, query, articles, catalogue, evidence, trace, trial=trial)
+    with db_trace.stage("recall"):
+        pool = collect(
+            q, recall, query, articles, catalogue, evidence, trace, trial=trial
+        )
     if trial and hasattr(trial, "channels"):
         trace["retrieved_by"] = trial.channels
         trace["reranked"] = trial.reranked
@@ -188,17 +190,18 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
             record = retired_error
         else:
             try:
-                record = qualification_adapter.shadow_record(
-                    query,
-                    q.question,
-                    candidates,
-                    articles=articles,
-                    catalogue=catalogue,
-                    evidence=evidence,
-                    withdrawn=retired,
-                    subquestion_id=q._plan.get("subquestion_id"),
-                    budget=budget,
-                )
+                with db_trace.stage("qualification"):
+                    record = qualification_adapter.shadow_record(
+                        query,
+                        q.question,
+                        candidates,
+                        articles=articles,
+                        catalogue=catalogue,
+                        evidence=evidence,
+                        withdrawn=retired,
+                        subquestion_id=q._plan.get("subquestion_id"),
+                        budget=budget,
+                    )
             except Exception as exc:  # noqa: BLE001 - must not change the answer
                 record = qualification_adapter.failure_record(
                     "retrieve",

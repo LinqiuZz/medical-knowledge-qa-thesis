@@ -1,0 +1,711 @@
+{
+  "schema": "qualification-replay-v1",
+  "fixture_id": "qualification-replay-public-20261218",
+  "fictional": true,
+  "evidence_class": "synthetic_development",
+  "description": "Invented fixed-plan qualification replay cases; no frozen question, gold answer, private receipt or model response is read.",
+  "limitation": "All records are synthetic development fixtures (not independent holdout); baseline ids are fixture-authored and do not measure the production legacy path; no R2 paired replay yet.",
+  "protocol": {
+    "primary_metric": "qualified_strict_ok",
+    "pairing": "same frozen Subquestion, PublishedSnapshot, ordered candidate pool and candidate budget for both sides",
+    "baseline": "baseline_eligible_ids is a fixture-authored frozen legacy acceptance set, not recomputed with qualify",
+    "outcome_definition": "strict_ok iff the eligible candidate id set exactly equals gold_eligible_ids",
+    "failure_policy": "hard qualification reasons stay hard; no semantic override in this replay",
+    "scope": "offline shadow replay only; never a production switch",
+    "strata": [
+      "supported",
+      "direction",
+      "quantity",
+      "negation",
+      "cross_sentence",
+      "withdrawn",
+      "semantic_uncertain",
+      "ambiguous_relation",
+      "paraphrase_loss",
+      "ambiguous_subject",
+      "unique_supported"
+    ]
+  },
+  "records": [
+    {
+      "id": "QR-001",
+      "group": "supported",
+      "question": "甲酶是否抑制乙酶？",
+      "subquestion": {
+        "target": "a",
+        "constraints": [
+          {
+            "predicate": "抑制",
+            "value": "乙酶"
+          }
+        ],
+        "excluded": [],
+        "aliases": []
+      },
+      "candidate_budget": 2,
+      "snapshot": {
+        "revisions": {
+          "p1": "r1",
+          "p2": "r1"
+        },
+        "withdrawn": [],
+        "aliases": {
+          "a": [
+            "甲酶",
+            "甲"
+          ],
+          "b": [
+            "乙酶",
+            "乙"
+          ],
+          "c": [
+            "丙酶",
+            "丙"
+          ],
+          "d": [
+            "丁酶",
+            "丁"
+          ]
+        },
+        "relations": []
+      },
+      "candidates": [
+        {
+          "id": "p1",
+          "revision": "r1",
+          "entities": [
+            "a"
+          ],
+          "summary": "无关句。甲酶抑制乙酶。",
+          "relations": []
+        },
+        {
+          "id": "p2",
+          "revision": "r1",
+          "entities": [
+            "a"
+          ],
+          "summary": "甲酶属于转移酶。",
+          "relations": []
+        }
+      ],
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "gold_eligible_ids": [
+        "p1"
+      ]
+    },
+    {
+      "id": "QR-002",
+      "group": "direction",
+      "question": "甲酶是否抑制乙酶？",
+      "subquestion": {
+        "target": "a",
+        "constraints": [
+          {
+            "predicate": "抑制",
+            "value": "乙酶"
+          }
+        ],
+        "excluded": [],
+        "aliases": []
+      },
+      "candidate_budget": 2,
+      "snapshot": {
+        "revisions": {
+          "p1": "r1",
+          "p2": "r1"
+        },
+        "withdrawn": [],
+        "aliases": {
+          "a": [
+            "甲酶",
+            "甲"
+          ],
+          "b": [
+            "乙酶",
+            "乙"
+          ],
+          "c": [
+            "丙酶",
+            "丙"
+          ],
+          "d": [
+            "丁酶",
+            "丁"
+          ]
+        },
+        "relations": []
+      },
+      "candidates": [
+        {
+          "id": "p1",
+          "revision": "r1",
+          "entities": [
+            "a"
+          ],
+          "summary": "乙酶抑制甲酶。",
+          "relations": []
+        },
+        {
+          "id": "p2",
+          "revision": "r1",
+          "entities": [
+            "a"
+          ],
+          "summary": "甲酶抑制乙酶。",
+          "relations": []
+        }
+      ],
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "gold_eligible_ids": [
+        "p2"
+      ]
+    },
+    {
+      "id": "QR-003",
+      "group": "quantity",
+      "question": "甲酶抑制哪两个酶？",
+      "subquestion": {
+        "target": "a",
+        "constraints": [
+          {
+            "predicate": "抑制",
+            "value": "乙酶",
+            "quantity": 2
+          }
+        ],
+        "excluded": [],
+        "aliases": []
+      },
+      "candidate_budget": 2,
+      "snapshot": {
+        "revisions": {
+          "p1": "r1",
+          "p2": "r1"
+        },
+        "withdrawn": [],
+        "aliases": {
+          "a": [
+            "甲酶",
+            "甲"
+          ],
+          "b": [
+            "乙酶",
+            "乙"
+          ],
+          "c": [
+            "丙酶",
+            "丙"
+          ],
+          "d": [
+            "丁酶",
+            "丁"
+          ]
+        },
+        "relations": []
+      },
+      "candidates": [
+        {
+          "id": "p1",
+          "revision": "r1",
+          "entities": [
+            "a"
+          ],
+          "summary": "甲酶抑制乙酶、丙酶和丁酶。",
+          "relations": []
+        },
+        {
+          "id": "p2",
+          "revision": "r1",
+          "entities": [
+            "a"
+          ],
+          "summary": "甲酶抑制乙酶和丙酶。",
+          "relations": []
+        }
+      ],
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "gold_eligible_ids": [
+        "p2"
+      ]
+    },
+    {
+      "id": "QR-004",
+      "group": "negation",
+      "question": "甲酶是否抑制乙酶？",
+      "subquestion": {
+        "target": "a",
+        "constraints": [
+          {
+            "predicate": "抑制",
+            "value": "乙酶"
+          }
+        ],
+        "excluded": [],
+        "aliases": []
+      },
+      "candidate_budget": 1,
+      "snapshot": {
+        "revisions": {
+          "p1": "r1"
+        },
+        "withdrawn": [],
+        "aliases": {
+          "a": [
+            "甲酶",
+            "甲"
+          ],
+          "b": [
+            "乙酶",
+            "乙"
+          ],
+          "c": [
+            "丙酶",
+            "丙"
+          ],
+          "d": [
+            "丁酶",
+            "丁"
+          ]
+        },
+        "relations": []
+      },
+      "candidates": [
+        {
+          "id": "p1",
+          "revision": "r1",
+          "entities": [
+            "a"
+          ],
+          "summary": "甲酶不抑制乙酶。",
+          "relations": []
+        }
+      ],
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "gold_eligible_ids": []
+    },
+    {
+      "id": "QR-005",
+      "group": "cross_sentence",
+      "question": "甲酶是否抑制乙酶？",
+      "subquestion": {
+        "target": "a",
+        "constraints": [
+          {
+            "predicate": "抑制",
+            "value": "乙酶"
+          }
+        ],
+        "excluded": [],
+        "aliases": []
+      },
+      "candidate_budget": 1,
+      "snapshot": {
+        "revisions": {
+          "p1": "r1"
+        },
+        "withdrawn": [],
+        "aliases": {
+          "a": [
+            "甲酶",
+            "甲"
+          ],
+          "b": [
+            "乙酶",
+            "乙"
+          ],
+          "c": [
+            "丙酶",
+            "丙"
+          ],
+          "d": [
+            "丁酶",
+            "丁"
+          ]
+        },
+        "relations": []
+      },
+      "candidates": [
+        {
+          "id": "p1",
+          "revision": "r1",
+          "entities": [
+            "a"
+          ],
+          "summary": "甲酶可以抑制。乙酶参与代谢。",
+          "relations": []
+        }
+      ],
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "gold_eligible_ids": []
+    },
+    {
+      "id": "QR-006",
+      "group": "withdrawn",
+      "question": "甲酶是否抑制乙酶？",
+      "subquestion": {
+        "target": "a",
+        "constraints": [
+          {
+            "predicate": "抑制",
+            "value": "乙酶"
+          }
+        ],
+        "excluded": [],
+        "aliases": []
+      },
+      "candidate_budget": 1,
+      "snapshot": {
+        "revisions": {},
+        "withdrawn": [
+          "old.1"
+        ],
+        "aliases": {
+          "a": [
+            "甲酶",
+            "甲"
+          ],
+          "b": [
+            "乙酶",
+            "乙"
+          ],
+          "c": [
+            "丙酶",
+            "丙"
+          ],
+          "d": [
+            "丁酶",
+            "丁"
+          ]
+        },
+        "relations": []
+      },
+      "candidates": [
+        {
+          "id": "old.1",
+          "revision": "r0",
+          "entities": [
+            "a"
+          ],
+          "summary": "甲酶抑制乙酶。",
+          "relations": []
+        }
+      ],
+      "baseline_eligible_ids": [
+        "old.1"
+      ],
+      "gold_eligible_ids": []
+    },
+    {
+      "id": "QR-007",
+      "group": "semantic_uncertain",
+      "question": "甲酶是否抑制乙酶？",
+      "subquestion": {
+        "target": "a",
+        "constraints": [
+          {
+            "predicate": "抑制",
+            "value": "乙酶"
+          }
+        ],
+        "excluded": [],
+        "aliases": []
+      },
+      "candidate_budget": 1,
+      "snapshot": {
+        "revisions": {
+          "p1": "r1"
+        },
+        "withdrawn": [],
+        "aliases": {
+          "a": [
+            "甲酶",
+            "甲"
+          ],
+          "b": [
+            "乙酶",
+            "乙"
+          ],
+          "c": [
+            "丙酶",
+            "丙"
+          ],
+          "d": [
+            "丁酶",
+            "丁"
+          ]
+        },
+        "relations": []
+      },
+      "candidates": [
+        {
+          "id": "p1",
+          "revision": "r1",
+          "entities": [
+            "a"
+          ],
+          "summary": "甲酶属于转移酶。",
+          "relations": []
+        }
+      ],
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "gold_eligible_ids": []
+    },
+    {
+      "id": "QR-008",
+      "group": "ambiguous_relation",
+      "question": "甲酶抑制哪种乙酶？",
+      "subquestion": {
+        "target": "a",
+        "constraints": [
+          {
+            "predicate": "抑制",
+            "value": "乙酶",
+            "unique": true
+          }
+        ],
+        "excluded": [],
+        "aliases": []
+      },
+      "candidate_budget": 1,
+      "snapshot": {
+        "revisions": {
+          "p1": "r1"
+        },
+        "withdrawn": [],
+        "aliases": {
+          "a": [
+            "甲酶",
+            "甲"
+          ],
+          "b": [
+            "乙酶",
+            "乙"
+          ],
+          "c": [
+            "丙酶",
+            "丙"
+          ],
+          "d": [
+            "丁酶",
+            "丁"
+          ]
+        },
+        "relations": [
+          [
+            "a",
+            "抑制",
+            "b"
+          ],
+          [
+            "a",
+            "抑制",
+            "c"
+          ]
+        ]
+      },
+      "candidates": [
+        {
+          "id": "p1",
+          "revision": "r1",
+          "entities": [
+            "a"
+          ],
+          "summary": "甲酶抑制乙酶。",
+          "relations": []
+        }
+      ],
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "gold_eligible_ids": []
+    },
+    {
+      "id": "QR-009",
+      "group": "paraphrase_loss",
+      "question": "甲酶是否抑制乙酶？",
+      "subquestion": {
+        "target": "a",
+        "constraints": [
+          {
+            "predicate": "抑制",
+            "value": "乙酶"
+          }
+        ],
+        "excluded": [],
+        "aliases": []
+      },
+      "candidate_budget": 1,
+      "snapshot": {
+        "revisions": {
+          "p1": "r1"
+        },
+        "withdrawn": [],
+        "aliases": {
+          "a": [
+            "甲酶",
+            "甲"
+          ],
+          "b": [
+            "乙酶",
+            "乙"
+          ],
+          "c": [
+            "丙酶",
+            "丙"
+          ],
+          "d": [
+            "丁酶",
+            "丁"
+          ]
+        },
+        "relations": []
+      },
+      "candidates": [
+        {
+          "id": "p1",
+          "revision": "r1",
+          "entities": [
+            "a"
+          ],
+          "summary": "甲酶会压制乙酶。",
+          "relations": []
+        }
+      ],
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "gold_eligible_ids": [
+        "p1"
+      ]
+    },
+    {
+      "id": "QR-010",
+      "group": "ambiguous_subject",
+      "question": "甲酶是否抑制乙酶？",
+      "subquestion": {
+        "target": "a",
+        "constraints": [
+          {
+            "predicate": "抑制",
+            "value": "乙酶"
+          }
+        ],
+        "excluded": [],
+        "aliases": []
+      },
+      "candidate_budget": 1,
+      "snapshot": {
+        "revisions": {
+          "p1": "r1"
+        },
+        "withdrawn": [],
+        "aliases": {
+          "a": [
+            "甲酶"
+          ],
+          "b": [
+            "乙酶"
+          ],
+          "e": [
+            "甲酶"
+          ]
+        },
+        "relations": []
+      },
+      "candidates": [
+        {
+          "id": "p1",
+          "revision": "r1",
+          "entities": [
+            "a"
+          ],
+          "summary": "甲酶抑制乙酶。",
+          "relations": []
+        }
+      ],
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "gold_eligible_ids": []
+    },
+    {
+      "id": "QR-011",
+      "group": "unique_supported",
+      "question": "甲酶抑制哪种乙酶？",
+      "subquestion": {
+        "target": "a",
+        "constraints": [
+          {
+            "predicate": "抑制",
+            "value": "乙酶",
+            "unique": true
+          }
+        ],
+        "excluded": [],
+        "aliases": []
+      },
+      "candidate_budget": 1,
+      "snapshot": {
+        "revisions": {
+          "p1": "r1"
+        },
+        "withdrawn": [],
+        "aliases": {
+          "a": [
+            "甲酶",
+            "甲"
+          ],
+          "b": [
+            "乙酶",
+            "乙"
+          ],
+          "c": [
+            "丙酶",
+            "丙"
+          ],
+          "d": [
+            "丁酶",
+            "丁"
+          ]
+        },
+        "relations": [
+          [
+            "a",
+            "抑制",
+            "b"
+          ]
+        ]
+      },
+      "candidates": [
+        {
+          "id": "p1",
+          "revision": "r1",
+          "entities": [
+            "a"
+          ],
+          "summary": "甲酶抑制乙酶。",
+          "relations": []
+        }
+      ],
+      "baseline_eligible_ids": [
+        "p1"
+      ],
+      "gold_eligible_ids": [
+        "p1"
+      ]
+    }
+  ]
+}

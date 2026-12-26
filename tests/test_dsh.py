@@ -979,13 +979,13 @@ def test_unrelated_cards_outside_or_inside_pool_cannot_grant_scope_eligibility(
     fusion_ids = set(baseline["trace"].get("retrieved_by", {}).get("fusion", []))
     baseline_checks = baseline["trace"].get("property_checks")
 
-    orig_snapshot = store.snapshot
+    orig_snapshot = store.request_snapshot
 
     def ask_with_mutated_card(predicate, summary_text):
         mutated_id = []
 
-        def patched(con):
-            articles, catalogue, evidence, vocabulary = orig_snapshot(con)
+        def patched():
+            articles, catalogue, evidence, vocabulary = orig_snapshot()
             ev_copy = copy.copy(evidence)
             pid = next(
                 key for key, card in evidence.items() if predicate(key, card)
@@ -996,11 +996,11 @@ def test_unrelated_cards_outside_or_inside_pool_cannot_grant_scope_eligibility(
             ev_copy[pid] = card_copy
             return articles, catalogue, ev_copy, vocabulary
 
-        monkeypatch.setattr(store, "snapshot", patched)
+        monkeypatch.setattr(store, "request_snapshot", patched)
         try:
             result = ask_raw(question)
         finally:
-            monkeypatch.setattr(store, "snapshot", orig_snapshot)
+            monkeypatch.setattr(store, "request_snapshot", orig_snapshot)
         assert mutated_id, "test must actually mutate a matching card"
         return result
 

@@ -51,6 +51,7 @@ _HARD_LIMIT_BY_REASON = {
     "explicit_exclusion": "excluded",
     "quantity_conflict": "numeric_conflict",
     "value_conflict": "numeric_conflict",
+    "value_insufficient": "numeric_insufficient",
     "direction_conflict": "direction_conflict",
     "negation_conflict": "negation_conflict",
     "qualifier_conflict": "qualifier_conflict",
@@ -603,10 +604,8 @@ def _ledger_view(before: dict[str, int] | None, after: dict[str, int] | None) ->
 def _load_evidence() -> tuple[dict[str, Any], set[str]]:
     from . import store
 
-    with store.database() as db:
-        evidence = store.snapshot(db)[2]
-        active_ids = store.active_ids(db)
-    return evidence, active_ids
+    payload, active_ids = store.request_snapshot_and_active()
+    return payload[2], active_ids
 
 
 def _reason_counts(values: list[dict[str, Any]]) -> dict[str, int]:

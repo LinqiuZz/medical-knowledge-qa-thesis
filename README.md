@@ -70,10 +70,10 @@
 
 ## 本机启动
 
-在仓库根目录使用 Python 3.12。安装基础依赖即可运行文档检索、Wiki 和随仓库提供的 ONNX 心电分类器。
+在仓库根目录使用 64 位 Python 3.12，并确保 `python` 在 PATH 中（若 `python` 不是 3.12，把下面命令里的 `python` 换成该解释器的完整路径；不需要 Windows `py` 启动器）。安装基础依赖即可运行文档检索、Wiki 和随仓库提供的 ONNX 心电分类器。以上命令兼容 Windows PowerShell 5.1 与 PowerShell 7+。
 
 ~~~powershell
-py -3.12 -m venv .venv
+python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\start.ps1
 ~~~
@@ -85,12 +85,15 @@ py -3.12 -m venv .venv
 SAG 使用真实 Neo4j。先启动 Neo4j，再在启动 API 的 PowerShell 中设置以下变量。初始化需要创建项目约束和节点的权限。ECG_GRAPH_SCOPE 可为不同资料库指定独立命名空间。集成验证使用 Neo4j Community 5.26.12。
 
 ~~~powershell
+. .\config.example.ps1
 $env:NEO4J_URI = 'bolt://127.0.0.1:7687'
 $env:NEO4J_DATABASE = 'neo4j'
 $env:NEO4J_USER = 'neo4j'
-$env:NEO4J_PASSWORD = Read-Host -MaskInput 'Neo4j 密码'
+$env:NEO4J_PASSWORD = Read-HeartQASecret 'Neo4j 密码'
 .\start.ps1
 ~~~
+
+`Read-HeartQASecret` 定义在 `config.example.ps1` 中，Windows PowerShell 5.1 与 PowerShell 7+ 均可使用；输入会以 SecureString 方式隐藏，并在转换后释放。
 
 ## 从样例发起一次问答
 
@@ -297,6 +300,7 @@ Round 3 验证见 [verification-defdcf2.md](benchmarks/results/multihop-plan-39-
 ~~~powershell
 .\.venv\Scripts\python.exe -m pip install pytest onnx
 .\.venv\Scripts\python.exe -m pytest -q
+# 仅在已启动本地问答服务并连接独立 Neo4j 实例后运行下一行
 .\.venv\Scripts\python.exe evaluate.py
 ~~~
 

@@ -11,7 +11,7 @@ from threading import Lock
 
 import numpy as np
 
-from . import embeddings, gateway, store, textbooks
+from . import db_trace, embeddings, gateway, store, textbooks
 
 _gen_lock = Lock()
 _build_gen = 0
@@ -521,6 +521,7 @@ def search(question, cards, limit, reading=False):
         return [], {**info, "status": "not_indexed"}
     try:
         items = tuple((pid, key(text(card))) for pid, card in cards.items())
+        db_trace.count("vector_digest_hashes", len(items))
         gen = _current_gen()
         stat = filename.stat()
         ids, matrix = _matrix(filename, stat.st_mtime_ns, stat.st_size, gen, items)

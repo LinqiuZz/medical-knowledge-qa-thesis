@@ -26,26 +26,28 @@ R2 公开基线来自 [#22](https://github.com/LinqiuZz/medical-knowledge-qa-the
 
 ### 2.1 完整检出
 
-在已有完整 Git 历史的仓库根目录打开新的 PowerShell 7.4+ 会话，使用 Python 3.12。以下步骤共用该会话，默认检查当前提交，不复制未提交文件。离线安装须预先备好兼容的依赖轮包（包括 pytest 和传递依赖），设置 `PIP_NO_INDEX=1` 和 `PIP_FIND_LINKS` 指向轮包目录。验收时在隔离环境阻断外网，保留本机回环。不要加载本地配置脚本。
+在已有完整 Git 历史的仓库根目录打开新的 Windows PowerShell 5.1 或 PowerShell 7+ 会话，使用 Python 3.12。下文以 `python` 调用 3.12；若 PATH 中的 `python` 不是 3.12，请改用其完整路径（不依赖 Windows `py` 启动器）。以下步骤共用该会话，默认检查当前提交，不复制未提交文件。离线安装须预先备好兼容的依赖轮包（包括 pytest 和传递依赖），设置 `PIP_NO_INDEX=1` 和 `PIP_FIND_LINKS` 指向轮包目录。验收时在隔离环境阻断外网，保留本机回环。不要加载本地配置脚本。Windows PowerShell 5.1 不会因原生命令非零退出而停止，脚本用 `Assert-NativeSuccess` 显式检查 `$LASTEXITCODE`。
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$PSNativeCommandUseErrorActionPreference = $true
-$repo = git rev-parse --show-toplevel
-$revision = git rev-parse HEAD
+function Assert-NativeSuccess([string]$What) {
+    if ($LASTEXITCODE -ne 0) { throw "$What failed (exit $LASTEXITCODE)" }
+}
+$repo = git rev-parse --show-toplevel; Assert-NativeSuccess 'git rev-parse'
+$revision = git rev-parse HEAD; Assert-NativeSuccess 'git rev-parse HEAD'
 $root = Join-Path ([IO.Path]::GetTempPath()) ("r2-" + [guid]::NewGuid().ToString('N'))
 $full = Join-Path $root 'full'
 Get-ChildItem Env: | Where-Object Name -Match 'KEY|TOKEN|SECRET|PASSWORD|^ECG_|^HEARTQA_|^NEO4J_|^LANGFUSE_' |
     ForEach-Object { Remove-Item "Env:$($_.Name)" }
 $env:ECG_SEED_PROFILE = 'core'
-git -C $repo worktree add --detach $full $revision
+git -C $repo worktree add --detach $full $revision; Assert-NativeSuccess 'git worktree add'
 Set-Location $full
-py -3.12 -m venv .venv
+python -m venv .venv; Assert-NativeSuccess 'python -m venv'
 $python = Join-Path $full '.venv/Scripts/python.exe'
-& $python -m pip install -r requirements.txt pytest
-& $python -m pytest -q -rs tests/test_r2_baseline.py tests/test_local_safety.py tests/test_multihop_ablation.py
-& $python -m pytest -q -rs
-git diff --check
+& $python -m pip install -r requirements.txt pytest; Assert-NativeSuccess 'pip install'
+& $python -m pytest -q -rs tests/test_r2_baseline.py tests/test_local_safety.py tests/test_multihop_ablation.py; Assert-NativeSuccess 'targeted pytest'
+& $python -m pytest -q -rs; Assert-NativeSuccess 'full pytest'
+git diff --check; Assert-NativeSuccess 'git diff --check'
 ```
 
 记录实际 SHA、通过数与跳过原因。无 Neo4j、ONNX 或受控评测材料时，相关跳过项单列。公开合成用例覆盖安全分流、逐跳统计及候选顺序。不要用正式库补齐私有用例。
@@ -59,18 +61,18 @@ function New-R2Service([string]$Commit, [string]$Name) {
     $dir = Join-Path $root $Name
     $archive = Join-Path $root "$Name.tar"
     New-Item -ItemType Directory -Path $dir | Out-Null
-    git -C $repo archive --format=tar -o $archive $Commit app data requirements.txt
-    tar -xf $archive -C $dir
+    git -C $repo archive --format=tar -o $archive $Commit app data requirements.txt; Assert-NativeSuccess 'git archive'
+    tar -xf $archive -C $dir; Assert-NativeSuccess 'tar extract'
     Push-Location $dir
     try {
         if (Test-Path benchmarks) { throw 'Unexpected benchmarks directory' }
         $env:ECG_DB = Join-Path $dir 'smoke.sqlite3'
-        py -3.12 -m venv .venv
+        python -m venv .venv; Assert-NativeSuccess 'python -m venv'
         $exe = Join-Path $dir '.venv/Scripts/python.exe'
-        & $exe -m pip install -r requirements.txt pytest
-        & $exe -c "import sys; sys.modules['benchmarks']=None; import app.main; print(app.main.__file__)"
+        & $exe -m pip install -r requirements.txt pytest; Assert-NativeSuccess 'pip install'
+        & $exe -c "import sys; sys.modules['benchmarks']=None; import app.main; print(app.main.__file__)"; Assert-NativeSuccess 'standalone app import'
         Copy-Item (Join-Path $full 'tests/test_r2_baseline.py') .
-        & $exe -m pytest -q test_r2_baseline.py
+        & $exe -m pytest -q test_r2_baseline.py; Assert-NativeSuccess 'standalone smoke pytest'
     } finally {
         Pop-Location
     }
@@ -146,7 +148,7 @@ git show 9336f25:benchmarks/multihop_ablation.py   # 取阅候选快照中的单
 在已检出本提交的完整仓库根目录执行（需要 `tests/` 与 `benchmarks/`）：
 
 ```powershell
-py -3.12 -m venv .venv
+python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 $env:ECG_SEED_PROFILE = 'core'
 .\.venv\Scripts\python.exe -m pytest -q tests/test_r2_baseline.py tests/test_local_safety.py tests/test_multihop_ablation.py
@@ -169,7 +171,7 @@ git archive --format=zip $ref app data requirements.txt start.ps1 run.bat config
 Expand-Archive -LiteralPath $zip -DestinationPath $svc
 Set-Location $svc
 if (Test-Path .\benchmarks) { throw 'benchmarks 不应存在于服务安装中' }
-py -3.12 -m venv .venv
+python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 Remove-Item Env:JEV_API_KEY,Env:TYPESAFE_API_KEY,Env:WEMM_API_KEY,Env:LINGSHU_API_KEY,Env:QWEN_RERANK_API_KEY,Env:LANGFUSE_PUBLIC_KEY,Env:LANGFUSE_SECRET_KEY -ErrorAction SilentlyContinue
 New-Item -ItemType Directory runtime -Force | Out-Null
