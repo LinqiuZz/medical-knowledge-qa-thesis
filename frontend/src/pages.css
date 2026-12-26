@@ -4,21 +4,25 @@
 #options[open] summary {
   margin: 0;
 }
-#notice:not(:empty) {
-  z-index: 90;
-  background: #292c54;
-  box-shadow: 0 10px 30px #191e3c29;
-}
-dialog {
+.reference-modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  overflow: auto;
+  z-index: 1101;
   padding: 0;
   color: var(--ink);
   max-height: 86dvh;
   box-shadow: 0 16px 90px #12132a33;
 }
-dialog[open] {
+.reference-modal[data-state="open"] {
   animation: pop 0.22s ease-out;
 }
-dialog::backdrop {
+.reference-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
   background: #1b1e4259;
   backdrop-filter: blur(4px);
 }
@@ -477,7 +481,7 @@ blockquote {
     background-position: -90% 0;
   }
 }
-@media (min-width: 861px) and (max-width: 1170px) {
+@media (min-width: 961px) and (max-width: 1179px) {
   :root {
     --nav: 195px;
     --pad: 22px;
@@ -550,7 +554,7 @@ blockquote {
     min-height: 45px;
   }
 }
-@media (max-width: 860px) {
+@media (max-width: 960px) {
   :root {
     --nav: 234px;
     --pad: 20px;

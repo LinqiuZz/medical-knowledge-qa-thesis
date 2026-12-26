@@ -1,5 +1,7 @@
 <script setup>
-import { computed, ref, onMounted, onUnmounted, shallowRef, watch } from 'vue'
+import { computed, ref, onMounted, onUnmounted, shallowRef, watch, nextTick } from 'vue'
+import { CollapsibleRoot, CollapsibleTrigger, CollapsibleContent } from 'reka-ui'
+import { useDropZone } from '@vueuse/core'
 import {
   Sparkles,
   ArrowUp,
@@ -41,8 +43,8 @@ import { beginQuestion, settleQuestion } from './idempotency.js'
 import { comparePanel, routeNote, expansion, providerLabel } from './trace.js'
 import { triggerWaterRipple } from './webgpu/engine.js'
 import Wave from './Wave.vue'
-import Heart from './Heart.vue'
 import LiquidGlass from './LiquidGlass.vue'
+import Tip from './Tip.vue'
 const props = defineProps({ route: Object })
 const scope = createScope()
 const submitChannel = scope.channel()
@@ -339,6 +341,21 @@ watch(
   },
 )
 const uploading = computed(() => attachments.value.some((item) => item.uploading))
+const composer = ref(null)
+const question = ref(null)
+const answerPane = ref(null)
+function focusQuestion() {
+  question.value?.focus({ preventScroll: true })
+  question.value?.scrollIntoView({ block: 'center' })
+}
+const { isOverDropZone } = useDropZone(composer, {
+  multiple: true,
+  // DataTransferItem.type is a MIME type, not the "Files" key; check item.kind instead.
+  checkValidity: (items) => Array.from(items).some((item) => item.kind === 'file'),
+  onDrop: (files) => {
+    if (files?.length) addFiles(files)
+  },
+})
 const exampleIds = computed(() => (batch.value ? [5, 6, 7, 8] : [1, 3, 5, 4]))
 function safeTrace(trace) {
   const safe = trace && typeof trace === 'object' ? trace : {}
@@ -436,6 +453,23 @@ function citations(part, answer) {
       return { ...(index >= 0 ? answer.citations[index] : { id }), n: index + 1 }
     })
 }
+// Comparison arms number citations independently. Keep those references inline.
+const sources = computed(() => {
+  if (compared.value) return []
+  const rows = new Map()
+  for (const { parts, a } of cards.value) {
+    for (const part of parts) {
+      for (const c of citations(part, a)) {
+        if (c.id && c.n > 0) rows.set(c.id, c)
+      }
+    }
+  }
+  return [...rows.values()].sort((a, b) => a.n - b.n)
+})
+const related = computed(() => {
+  const keys = new Set(cards.value.flatMap(({ keywords }) => keywords))
+  return [...keys].filter((key) => terms.value.has(key)).slice(0, 4)
+})
 function link(t) {
   return '#network/' + t.entities[0] + '/' + t.paths.map(factKey).join(',')
 }
@@ -571,12 +605,6 @@ async function choose(event) {
   event.target.value = ''
   await addFiles(files)
 }
-function drop(event) {
-  const files = [...(event.dataTransfer?.files || [])]
-  if (!files.length) return
-  event.preventDefault()
-  addFiles(files)
-}
 function paste(event) {
   const files = [...(event.clipboardData?.files || [])]
   if (!files.length) return
@@ -616,6 +644,7 @@ async function submit(text, isSample = false, automatic = false) {
   submittedAttachments.value = used
   sample.value = isSample
   lastAutomatic = automatic
+  if (!automatic) nextTick(() => answerPane.value?.scrollIntoView({ block: 'start' }))
   const use = mode.value
   compared.value = use.startsWith('compare')
   const streaming = !automatic && !compared.value && cloud.value && settings.value.generator === 'lingshu'
@@ -778,581 +807,630 @@ onMounted(async () => {
 </script>
 <template>
   <div class="ask-page">
-    <section class="hero">
-      <LiquidGlass variant="hero" />
-      <Heart />
-      <div class="hero-content">
+    <div class="spread ask-heading">
+      <div>
         <h1>心电知识问答</h1>
         <p class="subtitle">结合本地知识图谱与医学资料，逐条追溯回答依据。</p>
-        <form class="composer" id="qa" @submit.prevent="submit(q)" @dragover.prevent @drop="drop">
-          <textarea
-            id="question"
-            v-model="q"
-            @keydown="keydown"
-            @paste="paste"
-            maxlength="500"
-            aria-label="科普问题"
-            :placeholder="
-              ctx ? '输入关于' + name(ctx) + '的问题…' : '输入你的问题，例如「心电图上的 P 波代表什么？」'
-            "
-          ></textarea>
-          <div class="attachments" v-if="attachments.length" aria-label="已选附件">
-            <div class="attachment" v-for="item in attachments" :key="item.key">
-              <img v-if="item.kind === 'image' && item.url" :src="item.url" :alt="item.name" loading="lazy" />
-              <span v-else class="attachment-icon">
-                <LoaderCircle v-if="item.uploading" :size="18" class="spin" />
-                <ImageIcon v-else-if="item.kind === 'image'" :size="19" />
-                <FileText v-else :size="19" />
-              </span>
-              <span class="attachment-copy">
-                <b :title="item.name">{{ item.name }}</b>
-                <small class="attachment-meta" :title="expiryFull(item.expires_at)">{{
-                  attachmentMetaLine(item)
-                }}</small>
-                <small v-if="!item.uploading && item.warning" class="attachment-warning" :title="item.warning">{{
-                  item.warning
-                }}</small>
-              </span>
-              <button
-                type="button"
-                class="plain attachment-remove"
-                :aria-label="'移除 ' + item.name"
-                :disabled="pending || item.uploading"
-                @click="removeAttachment(item)"
-              >
-                <X :size="15" />
-              </button>
-            </div>
-          </div>
-          <section class="attachment-consent" v-if="attachments.length" aria-label="附件处理与外部授权">
-            <div class="consent-head">
-              <div class="consent-status">
-                <strong>附件处理</strong>
-                <span
-                  class="consent-pill"
-                  :class="consentState === 'granted' ? 'granted' : consentState === 'cancelled' || consentState === 'revoked' ? 'cancelled' : 'local'"
-                  >{{ activeConsentSummary }}</span
-                >
-              </div>
-              <div class="consent-actions">
-                <button
-                  type="button"
-                  id="attachment-scope-toggle"
-                  class="consent-btn"
-                  :aria-expanded="String(scopeOpen)"
-                  @click="scopeOpen = !scopeOpen"
-                >
-                  {{ scopeOpen ? '收起授权范围' : '查看授权范围' }}
-                </button>
-                <button
-                  type="button"
-                  id="attachment-keep-local"
-                  class="consent-btn"
-                  :disabled="pending"
-                  @click="keepLocalMode"
-                >
-                  继续本地处理
-                </button>
-                <button
-                  type="button"
-                  id="attachment-cancel-consent"
-                  class="consent-btn danger"
-                  :disabled="uploading"
-                  @click="cancelConsent"
-                >
-                  取消授权
-                </button>
-              </div>
-            </div>
-            <div v-if="scopeOpen" class="consent-scope" id="attachment-consent-scope">
-              <p class="consent-lead">
-                默认仅在本地提取与检索附件，不向外部模型发送附件内容。如需启用云端处理，请逐次核对以下用途、数据范围与目标服务并单独勾选授权；本次提交后自动恢复为本地处理。
-              </p>
-              <div class="consent-options">
-                <label class="consent-item" :class="{ disabled: !canConsentEmbedding }">
-                  <div class="consent-item-head">
-                    <input
-                      type="checkbox"
-                      id="consent-embedding"
-                      :checked="consentPurposes.embedding"
-                      :disabled="!canConsentEmbedding || pending"
-                      @change="togglePurpose('embedding', $event.target.checked)"
-                    />
-                    <span>{{ attachmentPolicy.embedding.label }}</span>
-                    <small v-if="!canConsentEmbedding">未启用（保持本地排序）</small>
-                  </div>
-                  <dl class="consent-meta">
-                    <div>
-                      <dt>目标服务</dt>
-                      <dd>{{ attachmentPolicy.embedding.target_service }} · {{ attachmentPolicy.embedding.model }}</dd>
-                    </div>
-                    <div>
-                      <dt>处理用途</dt>
-                      <dd>{{ attachmentPolicy.embedding.purpose }}</dd>
-                    </div>
-                    <div>
-                      <dt>数据范围</dt>
-                      <dd>{{ attachmentPolicy.embedding.data_scope }}</dd>
-                    </div>
-                  </dl>
-                </label>
-                <label class="consent-item" :class="{ disabled: !canConsentMultimodal }">
-                  <div class="consent-item-head">
-                    <input
-                      type="checkbox"
-                      id="consent-multimodal"
-                      :checked="consentPurposes.multimodal"
-                      :disabled="!canConsentMultimodal || pending"
-                      @change="togglePurpose('multimodal', $event.target.checked)"
-                    />
-                    <span>{{ attachmentPolicy.multimodal.label }}</span>
-                    <small v-if="!canConsentMultimodal">未启用（保持本地参考）</small>
-                  </div>
-                  <dl class="consent-meta">
-                    <div>
-                      <dt>目标服务</dt>
-                      <dd>{{ attachmentPolicy.multimodal.target_service }} · {{ attachmentPolicy.multimodal.model }}</dd>
-                    </div>
-                    <div>
-                      <dt>处理用途</dt>
-                      <dd>{{ attachmentPolicy.multimodal.purpose }}</dd>
-                    </div>
-                    <div>
-                      <dt>数据范围</dt>
-                      <dd>{{ attachmentPolicy.multimodal.data_scope }}</dd>
-                    </div>
-                  </dl>
-                </label>
-              </div>
-            </div>
-          </section>
-          <p class="attachment-error" v-if="attachError" role="alert">{{ attachError }}</p>
-          <div class="toolbar">
-            <button
-              type="button"
-              class="tool-select attach-btn"
-              :disabled="pending || uploading || attachments.length >= maxFiles"
-              :title="`上传图片或文件，单个不超过 ${sizeLabel(maxBytes)}，单次最多 ${maxFiles} 个`"
-              :aria-label="`上传图片或文件，单个不超过 ${sizeLabel(maxBytes)}，单次最多 ${maxFiles} 个`"
-              @click="openPicker"
-            >
-              <Paperclip :size="17" /><span
-                >附件{{ attachments.length ? ` ${attachments.length}/${maxFiles}` : '' }}</span
-              >
-            </button>
-            <input
-              ref="attachmentInput"
-              id="attachment-input"
-              type="file"
-              multiple
-              hidden
-              :accept="ACCEPT"
-              @change="choose"
-            />
-            <label class="tool-select"
-              ><BrainCircuit :size="17" /><span>{{ modes[mode] }}</span
-              ><ChevronDown :size="14" /><select
-                id="mode"
-                :disabled="pending"
-                v-model="mode"
-                aria-label="检索方式"
-              >
-                <option v-for="(v, k) in modes" :value="k" :key="k">{{ v }}</option>
-              </select></label
-            >
-            <label class="tool-select context"
-              ><Plus v-if="!ctx" :size="16" /><BookOpen v-else :size="16" /><span>{{
-                ctx ? name(ctx) : '关联术语'
-              }}</span
-              ><select
-                id="context"
-                :disabled="pending"
-                @change="changeContext"
-                aria-label="上下文术语"
-                v-model="ctx"
-              >
-                <option value="">无指定术语</option>
-                <option v-for="c in catalog" :value="c.id" :key="c.id">{{ c.name }}</option>
-              </select></label
-            >
-            <details id="options">
-              <summary title="问答设置" aria-label="问答设置"><SlidersHorizontal :size="17" /></summary>
-              <div class="settings">
-                <label
-                  >回答生成<select
-                    id="generator"
-                    :value="!cloud && settings.generator === 'lingshu' ? 'extract' : settings.generator"
-                    @change="settings.generator = $event.target.value"
-                  >
-                    <option value="lingshu" :disabled="!cloud">Lingshu-32B · 流式</option>
-                    <option value="extract">资料摘要</option>
-                    <option value="ollama">Ollama</option>
-                    <option value="lora">LoRA</option>
-                  </select></label
-                >
-                <label
-                  >SAG2 本地评分<select id="scorer" v-model="settings.scorer">
-                    <option value="rules">原规则</option>
-                    <option value="seeds">模型评分</option>
-                    <option value="rule_rerank">规则评分与重排</option>
-                    <option value="trained">模型评分与重排</option>
-                  </select></label
-                >
-                <label
-                  >候选上限<input
-                    id="budget"
-                    type="number"
-                    required
-                    min="1"
-                    max="48"
-                    v-model.number="settings.candidate_limit"
-                /></label>
-                <label
-                  >引用上限<input
-                    id="limit"
-                    type="number"
-                    required
-                    min="1"
-                    max="12"
-                    v-model.number="settings.limit"
-                /></label>
-                <label
-                  >复核方式<select id="reviewer" v-model="settings.reviewer">
-                    <option value="none">规则校验</option>
-                    <option value="dsh">规则 + DSH（实验）</option>
-                  </select></label
-                >
-                <label v-if="health.models?.reranker?.enabled && cloud">
-                  Qwen 重排
-                  <select id="rerank" v-model="settings.rerank">
-                    <option value="jev" :disabled="!health.models?.reranker?.adaptive">JEV 按需决定</option>
-                    <option :value="true">全量重排</option>
-                    <option :value="false">关闭重排</option>
-                  </select>
-                </label>
-                <div>
-                  <label
-                    ><input
-                      type="checkbox"
-                      id="relation"
-                      v-model="settings.relation_lookup"
-                    />补查中间关系</label
-                  ><label
-                    ><input
-                      type="checkbox"
-                      id="endpoint"
-                      v-model="settings.endpoint_lookup"
-                    />补查终点定义</label
-                  >
-                </div>
-                <small
-                  >按需模式会把当前子问和候选排名信息发给 JEV。启用 Qwen 时还会发送候选段落文本。SAG2 在本地扩展关系。</small
-                >
-              </div>
-            </details>
-            <button id="go" class="primary" :disabled="pending || uploading">
-              {{ pending ? '检索中' : '提问' }} <ArrowUp :size="18" />
-            </button>
-          </div>
-        </form>
-        <p v-if="catalogError" id="catalog-warning" class="muted" role="status">
-          术语目录加载失败：{{ catalogError }}。仍可直接提问，
-          <button type="button" class="plain" @click="retryCatalog">重试加载目录</button>
-        </p>
-        <details class="attachment-limits-bar">
-          <summary>
-            附件限制：单文件 ≤ {{ sizeLabel(maxBytes) }}，单问最多 {{ maxFiles }} 个，{{
-              account ? '登录用户' : '访客'
-            }}保留 {{ durationLabel(effectiveTtlSeconds) }}
-          </summary>
-          <p>
-            支持 PNG/JPG/WEBP/GIF 图片（单边 ≤ {{ attachmentLimits.max_image_edge }} px，总像素 ≤
-            {{ Math.round((attachmentLimits.max_image_pixels || 25000000) / 10000) }} 万）及
-            PDF（最多 {{ attachmentLimits.max_pdf_pages }} 页）、DOCX（正文展开 ≤
-            {{ sizeLabel(attachmentLimits.max_docx_xml_bytes) }}）、TXT/MD/CSV/JSON（读取前
-            {{ sizeLabel(attachmentLimits.max_text_read_bytes) }}）。当前配额：最多保留
-            {{ effectiveAccountFiles }} 个 / {{ sizeLabel(effectiveAccountBytes) }}，每分钟最多上传
-            {{ effectiveUploadRate }} 次；超期自动分批清理。
-          </p>
-        </details>
-        <p v-if="cloud" class="provider-hint">
-          云端模式会发送问题与候选段落至 Moark；上传附件默认仅在本地读取，需逐次明确授权后才发送必要内容。请勿提交真实病历或身份信息。选「本地规则」可离线使用。
-        </p>
-        <label class="save-choice" v-if="account?.role === 'user'"
-          ><input type="checkbox" v-model="keep" :disabled="pending" />保存到历史问答 · 不保存附件内容</label
-        >
       </div>
-    </section>
-    <section v-if="previous" class="follow" aria-label="连续追问">
-      <div class="follow-top">
-        <strong>{{ hasChoice ? '请选择指代对象' : ctx ? '正在追问' : '继续追问' }}</strong>
-        <a :href="'#history/' + previous.id" :title="previous.question">{{ previous.question }}</a>
-        <button type="button" class="plain" :disabled="pending" @click="clearTurn">
-          <X :size="14" />新话题
-        </button>
-      </div>
-      <div class="follow-options">
-        <button
-          v-for="topic of previous.topics"
-          :key="topic.id"
-          :disabled="pending"
-          :aria-pressed="ctx === topic.id"
-          @click="chooseTopic(topic.id)"
-        >
-          {{ topic.name }} <ArrowUpRight :size="14" />
-        </button>
-        <small>{{
-          hasChoice
-            ? '选中后确认上方问题，再点提问。'
-            : ctx
-              ? '本次提问会关联选中的术语。'
-              : '可直接用“它”追问，也可选择术语。'
-        }}</small>
-      </div>
-    </section>
+      <button class="ask-jump" @click="focusQuestion"><ArrowUpRight :size="16" />去提问</button>
+    </div>
     <div class="ask-grid">
-      <section class="stack" id="answer" aria-live="polite">
-        <div class="asked" v-if="submitted">
-          <div class="question-title">
-            <span class="topic" v-if="sample">示例</span>
-            <h2>{{ submitted }}</h2>
-            <a
-              class="tag"
-              v-if="result?.conversation?.parent_id && !hasChoice"
-              :href="'#history/' + result.conversation.parent_id"
-              >承接上一问 ·
-              {{
-                result.conversation.context_entity ? name(result.conversation.context_entity) : '多项追问'
-              }}</a
-            >
-          </div>
-          <div class="asked-attachments" v-if="submittedAttachments.length">
-            <a
-              v-for="item in submittedAttachments"
-              :key="item.id"
-              :href="item.url"
-              target="_blank"
-              rel="noreferrer"
-              :title="[item.name, expiryFull(item.expires_at)].filter(Boolean).join(' · ')"
-            >
-              <ImageIcon v-if="item.kind === 'image'" :size="13" /><FileText v-else :size="13" />{{
-                item.name
-              }}
-            </a>
-          </div>
-        </div>
-        <div class="panel" v-if="pending" aria-live="polite">
-          <div class="spread">
-            <div class="row"><Activity :size="20" />{{ stage }}<span class="dots">…</span></div>
-            <button type="button" @click="cancelActive">停止生成</button>
-          </div>
-          <p v-if="streamed.material" class="answer">{{ streamed.material }}</p>
-          <p v-if="streamed.answer" class="answer">{{ streamed.answer }}</p>
-        </div>
-        <div class="panel" v-else-if="error">
-          <h3>查询未完成</h3>
-          <p>{{ error }}</p>
-          <p v-if="!previous" class="muted">
-            图谱、组合检索和同题对照需要 Neo4j。可以切换到智能检索或本地词项扩展。
-          </p>
-          <button @click="retryLast">重新查询</button>
-        </div>
-        <div v-if="hasChoice" class="panel">
-          <h3>需要补充</h3>
-          <p>请从上方选择要追问的术语。问题内容已保留，选择后可以修改再提交。</p>
-        </div>
-        <div v-if="result && compared && !hasChoice" v-html="comparePanel(result)"></div>
-        <article class="panel answer-card" v-for="{ a, title, parts, keywords } in cards" :key="title">
-          <div class="spread">
-            <div class="row">
-              <span class="tile"><Sparkles :size="18" /></span>
-              <h2>{{ a.material_answer && !a.claims.length ? '附件问答' : title }}</h2>
-              <span v-if="!a.material_answer || a.claims.length" class="verdict" :class="a.status"
-                ><CheckCheck v-if="a.status === 'answered'" :size="15" />{{
-                  labels[a.status] || a.status
-                }}</span
+      <div class="ask-body">
+        <section class="stack" id="answer" ref="answerPane" aria-live="polite">
+          <div class="asked" v-if="submitted">
+            <div class="question-title">
+              <span class="topic" v-if="sample">示例</span>
+              <h2>{{ submitted }}</h2>
+              <a
+                class="tag"
+                v-if="result?.conversation?.parent_id && !hasChoice"
+                :href="'#history/' + result.conversation.parent_id"
+                >承接上一问 ·
+                {{
+                  result.conversation.context_entity ? name(result.conversation.context_entity) : '多项追问'
+                }}</a
               >
             </div>
-            <button
-              class="plain"
-              aria-label="复制回答"
-              title="复制回答"
-              @click="
-                copy(
-                  [a.material_answer, a.claims.length || !a.material_answer ? a.answer : '']
-                    .filter(Boolean)
-                    .join('\n'),
-                )
+            <div class="asked-attachments" v-if="submittedAttachments.length">
+              <a
+                v-for="item in submittedAttachments"
+                :key="item.id"
+                :href="item.url"
+                target="_blank"
+                rel="noreferrer"
+                :title="[item.name, expiryFull(item.expires_at)].filter(Boolean).join(' · ')"
+              >
+                <ImageIcon v-if="item.kind === 'image'" :size="13" /><FileText v-else :size="13" />{{
+                  item.name
+                }}
+              </a>
+            </div>
+          </div>
+          <div class="panel" v-if="pending" aria-live="polite">
+            <div class="spread">
+              <div class="row"><Activity :size="20" />{{ stage }}<span class="dots">…</span></div>
+              <button type="button" @click="cancelActive">停止生成</button>
+            </div>
+            <p v-if="streamed.material" class="answer">{{ streamed.material }}</p>
+            <p v-if="streamed.answer" class="answer">{{ streamed.answer }}</p>
+          </div>
+          <div class="panel" v-else-if="error">
+            <h3>查询未完成</h3>
+            <p>{{ error }}</p>
+            <p v-if="!previous" class="muted">
+              图谱、组合检索和同题对照需要 Neo4j。可以切换到智能检索或本地词项扩展。
+            </p>
+            <button @click="retryLast">重新查询</button>
+          </div>
+          <div v-if="hasChoice" class="panel">
+            <h3>需要补充</h3>
+            <p>请从下方选择要追问的术语。问题内容已保留，选择后可以修改再提交。</p>
+          </div>
+          <div v-if="result && compared && !hasChoice" v-html="comparePanel(result)"></div>
+          <article class="panel answer-card" v-for="{ a, title, parts, keywords } in cards" :key="title">
+            <div class="spread">
+              <div class="row">
+                <span class="tile"><Sparkles :size="18" /></span>
+                <h2>{{ a.material_answer && !a.claims.length ? '附件问答' : title }}</h2>
+                <span v-if="!a.material_answer || a.claims.length" class="verdict" :class="a.status"
+                  ><CheckCheck v-if="a.status === 'answered'" :size="15" />{{
+                    labels[a.status] || a.status
+                  }}</span
+                >
+              </div>
+              <Tip text="复制回答">
+                <button
+                  class="plain"
+                  aria-label="复制回答"
+                  @click="
+                    copy(
+                      [a.material_answer, a.claims.length || !a.material_answer ? a.answer : '']
+                        .filter(Boolean)
+                        .join('\n'),
+                    )
+                  "
+                >
+                  <Copy :size="17" />
+                </button>
+              </Tip>
+            </div>
+            <section v-if="a.lead && a.lead.text !== a.answer" class="observation">
+              <h3>Lingshu · 要点摘录</h3>
+              <p class="answer">{{ a.lead.text }}</p>
+              <button class="ref" v-for="id in a.lead.citations" :data-ref="id" :key="id">
+                依据 {{ a.citations.findIndex((c) => c.id === id) + 1 }}
+              </button>
+            </section>
+            <section v-if="a.material_answer" class="observation">
+              <h3>附件解读 · Lingshu-32B</h3>
+              <p class="answer">{{ a.material_answer }}</p>
+              <small>仅供核对上传材料，未列入医学证据和历史回答。</small>
+            </section>
+            <p
+              class="muted"
+              v-if="
+                a.trace.lingshu?.material_notice &&
+                ['fallback', 'local_only', 'cancelled', 'revoked'].includes(a.trace.lingshu?.material)
               "
             >
-              <Copy :size="17" />
-            </button>
-          </div>
-          <section v-if="a.lead && a.lead.text !== a.answer" class="observation">
-            <h3>Lingshu · 要点摘录</h3>
-            <p class="answer">{{ a.lead.text }}</p>
-            <button class="ref" v-for="id in a.lead.citations" :data-ref="id" :key="id">
-              依据 {{ a.citations.findIndex((c) => c.id === id) + 1 }}
-            </button>
-          </section>
-          <section v-if="a.material_answer" class="observation">
-            <h3>附件解读 · Lingshu-32B</h3>
-            <p class="answer">{{ a.material_answer }}</p>
-            <small>仅供核对上传材料，未列入医学证据和历史回答。</small>
-          </section>
-          <p
-            class="muted"
-            v-if="
-              a.trace.lingshu?.material_notice &&
-              ['fallback', 'local_only', 'cancelled', 'revoked'].includes(a.trace.lingshu?.material)
-            "
-          >
-            {{ a.trace.lingshu.material_notice }}
-          </p>
-          <p class="muted" v-else-if="a.trace.lingshu?.material === 'fallback'">
-            附件解读未完成，可查看下方原始附件。
-          </p>
-          <p class="muted" v-if="a.trace.lingshu?.fallback || a.trace.lingshu?.answer === 'fallback'">
-            {{ a.trace.lingshu?.answer_notice || '云端生成未完成或未通过出处核验，已使用本地资料摘要。' }}
-          </p>
-          <p class="muted" v-if="a.trace.attachments?.embedding?.notice">
-            {{ a.trace.attachments.embedding.notice }}
-          </p>
-          <div class="part" v-for="(p, i) in parts" :key="i">
-            <h3 v-if="parts.length > 1">{{ i + 1 }}. {{ p.question }}</h3>
-            <small v-if="p.trace.decision?.mode" class="route-summary">{{ providerLabel(p.trace) }}</small>
-            <p v-if="!a.material_answer || p.claims.length || parts.length > 1" class="answer">
-              {{ p.answer }}
+              {{ a.trace.lingshu.material_notice }}
             </p>
-            <p v-else class="muted">知识库未检索到直接依据。</p>
-            <div class="row sources" v-if="p.claims.length">
-              <a
-                class="proof-link"
-                v-if="p.trace.paths?.length && p.trace.entities.length"
-                :href="link(p.trace)"
-                >查看证据路径 →</a
-              >
-              <button v-for="c in citations(p, a)" class="ref" :key="c.id" :data-ref="c.id">
-                <b>{{ c.n }}</b
-                >{{ sourceLabel(c) }} · 第 {{ c.id.split('.').pop() }} 段 <ArrowUpRight :size="14" />
-              </button>
-            </div>
-          </div>
-          <div
-            class="read-links row"
-            v-if="a.status === 'answered' && keywords.length && health.textbooks?.books"
-          >
-            <BookOpen :size="16" /> 教材延伸阅读
-            <a
-              v-if="a.trace.vectors?.status === 'ready' && keywords.length"
-              :href="'/ui/books.html?semantic=true&q=' + encodeURIComponent(name(keywords[0]))"
-              >语义查原文 ↗</a
-            >
-            <a v-for="k in keywords" :key="k" :href="'/ui/books.html?q=' + encodeURIComponent(name(k))"
-              >{{ name(k) }} ↗</a
-            >
-          </div>
-          <details class="line trace">
-            <summary>
-              <span class="trace-title">检索过程</span>
-              <span>{{ a.trace.selected?.toUpperCase() || '分流' }}　·　{{ a.trace.elapsed_ms }} ms</span
-              ><ChevronDown :size="16" />
-            </summary>
-            <div v-for="(p, i) in parts" :key="i" class="trace-inner">
-              <b
-                >{{ i + 1 }}　{{ p.trace.selected?.toUpperCase() || '未检索' }}　{{ p.trace.generator }}　{{
-                  p.trace.entities.map(name).join('、')
-                }}</b
-              >
-              <div v-html="routeNote(p.trace)"></div>
-              <p class="muted" v-if="p.trace.candidates">
-                召回 {{ p.trace.candidates.retrieved }} 段，候选 {{ p.trace.candidates.eligible }} 段。
+            <p class="muted" v-else-if="a.trace.lingshu?.material === 'fallback'">
+              附件解读未完成，可查看下方原始附件。
+            </p>
+            <p class="muted" v-if="a.trace.lingshu?.fallback || a.trace.lingshu?.answer === 'fallback'">
+              {{ a.trace.lingshu?.answer_notice || '云端生成未完成或未通过出处核验，已使用本地资料摘要。' }}
+            </p>
+            <p class="muted" v-if="a.trace.attachments?.embedding?.notice">
+              {{ a.trace.attachments.embedding.notice }}
+            </p>
+            <div class="part" v-for="(p, i) in parts" :key="i">
+              <h3 v-if="parts.length > 1">{{ i + 1 }}. {{ p.question }}</h3>
+              <small v-if="p.trace.decision?.mode" class="route-summary">{{ providerLabel(p.trace) }}</small>
+              <p v-if="!a.material_answer || p.claims.length || parts.length > 1" class="answer">
+                {{ p.answer }}
               </p>
-              <p class="muted">
-                {{ p.trace.fallback ? '图服务不可用，已回退。' : ''
-                }}{{
-                  p.trace.review
-                    ? '复核 ' + p.trace.review.decision + '，' + p.trace.review.elapsed_ms + ' ms。'
-                    : ''
-                }}{{ p.trace.attempts?.map((x) => x.mode + ' ' + x.status).join(' → ') }}
-              </p>
-              <div v-html="expansion(p.trace)"></div>
-              <div class="edge" v-for="(e, n) of p.trace.paths" :key="n">
-                <a :href="'#wiki/' + e.from">{{ name(e.from) }}</a> → {{ e.predicate }} →
-                <a :href="'#wiki/' + e.to">{{ name(e.to) }}</a
-                ><button class="ref" :data-ref="e.support">关系依据 ↗</button>
-              </div>
-            </div>
-          </details>
-        </article>
-        <section class="panel attachment-panel" v-if="result && references.length" aria-label="附件参考">
-          <div class="spread">
-            <h3><Paperclip :size="19" />附件参考</h3>
-            <small class="muted"
-              >{{
-                result?.trace?.attachments?.ranking === 'wemm-embedding'
-                  ? '已授权云端向量排序'
-                  : '本地读取'
-              }}
-              · {{ references.length }} 条</small
-            >
-          </div>
-          <p class="muted">
-            以下是从上传附件中检索到的参考内容，点击可核对原文件；附件仅作本次检索参考，不替代已发布资料。
-          </p>
-          <div class="attachment-gallery" v-if="imageReferences.length">
-            <a
-              v-for="item in imageReferences"
-              :key="item.id"
-              class="attachment-image"
-              :href="item.url"
-              :title="[item.name, expiryFull(item.expires_at)].filter(Boolean).join(' · ')"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <img :src="item.url" :alt="item.name" loading="lazy" />
-              <span>{{ item.name }}</span>
-            </a>
-          </div>
-          <div class="attachment-texts" v-if="textReferences.length">
-            <article class="attachment-text" v-for="item in textReferences" :key="item.id">
-              <div class="spread">
+              <p v-else class="muted">知识库未检索到直接依据。</p>
+              <div class="row sources" v-if="p.claims.length">
                 <a
-                  :href="item.url"
-                  :title="[item.name, expiryFull(item.expires_at)].filter(Boolean).join(' · ')"
-                  target="_blank"
-                  rel="noreferrer"
+                  class="proof-link"
+                  v-if="p.trace.paths?.length && p.trace.entities.length"
+                  :href="link(p.trace)"
+                  >查看证据路径 →</a
                 >
-                  <FileText :size="15" />{{ item.name }}
-                </a>
-                <small class="muted">{{ item.match === 'preview' ? '正文预览' : item.section }}</small>
+                <button v-for="c in citations(p, a)" class="ref" :key="c.id" :data-ref="c.id">
+                  <b>{{ c.n }}</b
+                  >{{ sourceLabel(c) }} · 第 {{ c.id.split('.').pop() }} 段 <ArrowUpRight :size="14" />
+                </button>
               </div>
-              <p>{{ item.text }}</p>
-            </article>
-          </div>
-          <div class="attachment-files" v-if="fileReferences.length">
-            <a
-              v-for="item in fileReferences"
-              :key="item.id"
-              class="attachment-file"
-              :href="item.url"
-              :title="[item.name, expiryFull(item.expires_at)].filter(Boolean).join(' · ')"
-              target="_blank"
-              rel="noreferrer"
+            </div>
+            <div
+              class="read-links row"
+              v-if="a.status === 'answered' && keywords.length && health.textbooks?.books"
             >
-              <FileText :size="15" />{{ item.name }}
+              <BookOpen :size="16" /> 教材延伸阅读
+              <a
+                v-if="a.trace.vectors?.status === 'ready' && keywords.length"
+                :href="'/ui/books.html?semantic=true&q=' + encodeURIComponent(name(keywords[0]))"
+                >语义查原文 ↗</a
+              >
+              <a v-for="k in keywords" :key="k" :href="'/ui/books.html?q=' + encodeURIComponent(name(k))"
+                >{{ name(k) }} ↗</a
+              >
+            </div>
+            <details class="line trace">
+              <summary>
+                <span class="trace-title">检索过程</span>
+                <span>{{ a.trace.selected?.toUpperCase() || '分流' }}　·　{{ a.trace.elapsed_ms }} ms</span
+                ><ChevronDown :size="16" />
+              </summary>
+              <div v-for="(p, i) in parts" :key="i" class="trace-inner">
+                <b
+                  >{{ i + 1 }}　{{ p.trace.selected?.toUpperCase() || '未检索' }}　{{ p.trace.generator }}　{{
+                    p.trace.entities.map(name).join('、')
+                  }}</b
+                >
+                <div v-html="routeNote(p.trace)"></div>
+                <p class="muted" v-if="p.trace.candidates">
+                  召回 {{ p.trace.candidates.retrieved }} 段，候选 {{ p.trace.candidates.eligible }} 段。
+                </p>
+                <p class="muted">
+                  {{ p.trace.fallback ? '图服务不可用，已回退。' : ''
+                  }}{{
+                    p.trace.review
+                      ? '复核 ' + p.trace.review.decision + '，' + p.trace.review.elapsed_ms + ' ms。'
+                      : ''
+                  }}{{ p.trace.attempts?.map((x) => x.mode + ' ' + x.status).join(' → ') }}
+                </p>
+                <div v-html="expansion(p.trace)"></div>
+                <div class="edge" v-for="(e, n) of p.trace.paths" :key="n">
+                  <a :href="'#wiki/' + e.from">{{ name(e.from) }}</a> → {{ e.predicate }} →
+                  <a :href="'#wiki/' + e.to">{{ name(e.to) }}</a
+                  ><button class="ref" :data-ref="e.support">关系依据 ↗</button>
+                </div>
+              </div>
+            </details>
+          </article>
+          <section class="panel attachment-panel" v-if="result && references.length" aria-label="附件参考">
+            <div class="spread">
+              <h3><Paperclip :size="19" />附件参考</h3>
+              <small class="muted"
+                >{{
+                  result?.trace?.attachments?.ranking === 'wemm-embedding'
+                    ? '已授权云端向量排序'
+                    : '本地读取'
+                }}
+                · {{ references.length }} 条</small
+              >
+            </div>
+            <p class="muted">
+              以下是从上传附件中检索到的参考内容，点击可核对原文件；附件仅作本次检索参考，不替代已发布资料。
+            </p>
+            <div class="attachment-gallery" v-if="imageReferences.length">
+              <a
+                v-for="item in imageReferences"
+                :key="item.id"
+                class="attachment-image"
+                :href="item.url"
+                :title="[item.name, expiryFull(item.expires_at)].filter(Boolean).join(' · ')"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <img :src="item.url" :alt="item.name" loading="lazy" />
+                <span>{{ item.name }}</span>
+              </a>
+            </div>
+            <div class="attachment-texts" v-if="textReferences.length">
+              <article class="attachment-text" v-for="item in textReferences" :key="item.id">
+                <div class="spread">
+                  <a
+                    :href="item.url"
+                    :title="[item.name, expiryFull(item.expires_at)].filter(Boolean).join(' · ')"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <FileText :size="15" />{{ item.name }}
+                  </a>
+                  <small class="muted">{{ item.match === 'preview' ? '正文预览' : item.section }}</small>
+                </div>
+                <p>{{ item.text }}</p>
+              </article>
+            </div>
+            <div class="attachment-files" v-if="fileReferences.length">
+              <a
+                v-for="item in fileReferences"
+                :key="item.id"
+                class="attachment-file"
+                :href="item.url"
+                :title="[item.name, expiryFull(item.expires_at)].filter(Boolean).join(' · ')"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <FileText :size="15" />{{ item.name }}
+              </a>
+            </div>
+          </section>
+          <section
+            class="panel attachment-panel"
+            v-else-if="result && submittedAttachments.length"
+            aria-label="附件参考"
+          >
+            <h3><Paperclip :size="19" />附件参考</h3>
+            <p class="muted">本次没有检索到可展示的附件内容，请确认文件是否包含可读文字或图片。</p>
+          </section>
+        </section>
+        <section class="hero">
+          <LiquidGlass variant="hero" />
+          <div class="hero-content">
+            <h2>{{ previous ? '继续追问' : '提出问题' }}</h2>
+            <form
+              ref="composer"
+              class="composer"
+              :class="{ 'drop-active': isOverDropZone }"
+              id="qa"
+              @submit.prevent="submit(q)"
+            >
+              <div v-if="isOverDropZone" class="drop-hint" role="status">
+                <Paperclip :size="18" />松开鼠标，添加为附件
+              </div>
+              <textarea
+                ref="question"
+                id="question"
+                v-model="q"
+                @keydown="keydown"
+                @paste="paste"
+                maxlength="500"
+                aria-label="科普问题"
+                :placeholder="
+                  ctx ? '输入关于' + name(ctx) + '的问题…' : '输入你的问题，例如「心电图上的 P 波代表什么？」'
+                "
+              ></textarea>
+              <div class="attachments" v-if="attachments.length" aria-label="已选附件">
+                <div class="attachment" v-for="item in attachments" :key="item.key">
+                  <img v-if="item.kind === 'image' && item.url" :src="item.url" :alt="item.name" loading="lazy" />
+                  <span v-else class="attachment-icon">
+                    <LoaderCircle v-if="item.uploading" :size="18" class="spin" />
+                    <ImageIcon v-else-if="item.kind === 'image'" :size="19" />
+                    <FileText v-else :size="19" />
+                  </span>
+                  <span class="attachment-copy">
+                    <b :title="item.name">{{ item.name }}</b>
+                    <small class="attachment-meta" :title="expiryFull(item.expires_at)">{{
+                      attachmentMetaLine(item)
+                    }}</small>
+                    <small v-if="!item.uploading && item.warning" class="attachment-warning" :title="item.warning">{{
+                      item.warning
+                    }}</small>
+                  </span>
+                  <Tip :text="'移除 ' + item.name">
+                    <button
+                      type="button"
+                      class="plain attachment-remove"
+                      :aria-label="'移除 ' + item.name"
+                      :disabled="pending || item.uploading"
+                      @click="removeAttachment(item)"
+                    >
+                      <X :size="15" />
+                    </button>
+                  </Tip>
+                </div>
+              </div>
+              <section class="attachment-consent" v-if="attachments.length" aria-label="附件处理与外部授权">
+                <div class="consent-head">
+                  <div class="consent-status">
+                    <strong>附件处理</strong>
+                    <span
+                      class="consent-pill"
+                      :class="consentState === 'granted' ? 'granted' : consentState === 'cancelled' || consentState === 'revoked' ? 'cancelled' : 'local'"
+                      >{{ activeConsentSummary }}</span
+                    >
+                  </div>
+                  <div class="consent-actions">
+                    <button
+                      type="button"
+                      id="attachment-scope-toggle"
+                      class="consent-btn"
+                      :aria-expanded="String(scopeOpen)"
+                      @click="scopeOpen = !scopeOpen"
+                    >
+                      {{ scopeOpen ? '收起授权范围' : '查看授权范围' }}
+                    </button>
+                    <button
+                      type="button"
+                      id="attachment-keep-local"
+                      class="consent-btn"
+                      :disabled="pending"
+                      @click="keepLocalMode"
+                    >
+                      继续本地处理
+                    </button>
+                    <button
+                      type="button"
+                      id="attachment-cancel-consent"
+                      class="consent-btn danger"
+                      :disabled="uploading"
+                      @click="cancelConsent"
+                    >
+                      取消授权
+                    </button>
+                  </div>
+                </div>
+                <div v-if="scopeOpen" class="consent-scope" id="attachment-consent-scope">
+                  <p class="consent-lead">
+                    默认仅在本地提取与检索附件，不向外部模型发送附件内容。如需启用云端处理，请逐次核对以下用途、数据范围与目标服务并单独勾选授权；本次提交后自动恢复为本地处理。
+                  </p>
+                  <div class="consent-options">
+                    <label class="consent-item" :class="{ disabled: !canConsentEmbedding }">
+                      <div class="consent-item-head">
+                        <input
+                          type="checkbox"
+                          id="consent-embedding"
+                          :checked="consentPurposes.embedding"
+                          :disabled="!canConsentEmbedding || pending"
+                          @change="togglePurpose('embedding', $event.target.checked)"
+                        />
+                        <span>{{ attachmentPolicy.embedding.label }}</span>
+                        <small v-if="!canConsentEmbedding">未启用（保持本地排序）</small>
+                      </div>
+                      <dl class="consent-meta">
+                        <div>
+                          <dt>目标服务</dt>
+                          <dd>{{ attachmentPolicy.embedding.target_service }} · {{ attachmentPolicy.embedding.model }}</dd>
+                        </div>
+                        <div>
+                          <dt>处理用途</dt>
+                          <dd>{{ attachmentPolicy.embedding.purpose }}</dd>
+                        </div>
+                        <div>
+                          <dt>数据范围</dt>
+                          <dd>{{ attachmentPolicy.embedding.data_scope }}</dd>
+                        </div>
+                      </dl>
+                    </label>
+                    <label class="consent-item" :class="{ disabled: !canConsentMultimodal }">
+                      <div class="consent-item-head">
+                        <input
+                          type="checkbox"
+                          id="consent-multimodal"
+                          :checked="consentPurposes.multimodal"
+                          :disabled="!canConsentMultimodal || pending"
+                          @change="togglePurpose('multimodal', $event.target.checked)"
+                        />
+                        <span>{{ attachmentPolicy.multimodal.label }}</span>
+                        <small v-if="!canConsentMultimodal">未启用（保持本地参考）</small>
+                      </div>
+                      <dl class="consent-meta">
+                        <div>
+                          <dt>目标服务</dt>
+                          <dd>{{ attachmentPolicy.multimodal.target_service }} · {{ attachmentPolicy.multimodal.model }}</dd>
+                        </div>
+                        <div>
+                          <dt>处理用途</dt>
+                          <dd>{{ attachmentPolicy.multimodal.purpose }}</dd>
+                        </div>
+                        <div>
+                          <dt>数据范围</dt>
+                          <dd>{{ attachmentPolicy.multimodal.data_scope }}</dd>
+                        </div>
+                      </dl>
+                    </label>
+                  </div>
+                </div>
+              </section>
+              <p class="attachment-error" v-if="attachError" role="alert">{{ attachError }}</p>
+              <div class="toolbar">
+                <Tip :text="`上传图片或文件，单个不超过 ${sizeLabel(maxBytes)}，单次最多 ${maxFiles} 个`">
+                  <button
+                    type="button"
+                    class="tool-select attach-btn"
+                    :disabled="pending || uploading || attachments.length >= maxFiles"
+                    :aria-label="`上传图片或文件，单个不超过 ${sizeLabel(maxBytes)}，单次最多 ${maxFiles} 个`"
+                    @click="openPicker"
+                  >
+                    <Paperclip :size="17" /><span
+                      >附件{{ attachments.length ? ` ${attachments.length}/${maxFiles}` : '' }}</span
+                    >
+                  </button>
+                </Tip>
+                <input
+                  ref="attachmentInput"
+                  id="attachment-input"
+                  type="file"
+                  multiple
+                  hidden
+                  :accept="ACCEPT"
+                  @change="choose"
+                />
+                <label class="tool-select"
+                  ><BrainCircuit :size="17" /><span>{{ modes[mode] }}</span
+                  ><ChevronDown :size="14" /><select
+                    id="mode"
+                    :disabled="pending"
+                    v-model="mode"
+                    aria-label="检索方式"
+                  >
+                    <option v-for="(v, k) in modes" :value="k" :key="k">{{ v }}</option>
+                  </select></label
+                >
+                <label class="tool-select context"
+                  ><Plus v-if="!ctx" :size="16" /><BookOpen v-else :size="16" /><span>{{
+                    ctx ? name(ctx) : '关联术语'
+                  }}</span
+                  ><select
+                    id="context"
+                    :disabled="pending"
+                    @change="changeContext"
+                    aria-label="上下文术语"
+                    v-model="ctx"
+                  >
+                    <option value="">无指定术语</option>
+                    <option v-for="c in catalog" :value="c.id" :key="c.id">{{ c.name }}</option>
+                  </select></label
+                >
+                <details id="options">
+                  <Tip text="问答设置">
+                    <summary aria-label="问答设置"><SlidersHorizontal :size="17" /></summary>
+                  </Tip>
+                  <div class="settings">
+                    <label
+                      >回答生成<select
+                        id="generator"
+                        :value="!cloud && settings.generator === 'lingshu' ? 'extract' : settings.generator"
+                        @change="settings.generator = $event.target.value"
+                      >
+                        <option value="lingshu" :disabled="!cloud">Lingshu-32B · 流式</option>
+                        <option value="extract">资料摘要</option>
+                        <option value="ollama">Ollama</option>
+                        <option value="lora">LoRA</option>
+                      </select></label
+                    >
+                    <label
+                      >SAG2 本地评分<select id="scorer" v-model="settings.scorer">
+                        <option value="rules">原规则</option>
+                        <option value="seeds">模型评分</option>
+                        <option value="rule_rerank">规则评分与重排</option>
+                        <option value="trained">模型评分与重排</option>
+                      </select></label
+                    >
+                    <label
+                      >候选上限<input
+                        id="budget"
+                        type="number"
+                        required
+                        min="1"
+                        max="48"
+                        v-model.number="settings.candidate_limit"
+                    /></label>
+                    <label
+                      >引用上限<input
+                        id="limit"
+                        type="number"
+                        required
+                        min="1"
+                        max="12"
+                        v-model.number="settings.limit"
+                    /></label>
+                    <label
+                      >复核方式<select id="reviewer" v-model="settings.reviewer">
+                        <option value="none">规则校验</option>
+                        <option value="dsh">规则 + DSH（实验）</option>
+                      </select></label
+                    >
+                    <label v-if="health.models?.reranker?.enabled && cloud">
+                      Qwen 重排
+                      <select id="rerank" v-model="settings.rerank">
+                        <option value="jev" :disabled="!health.models?.reranker?.adaptive">JEV 按需决定</option>
+                        <option :value="true">全量重排</option>
+                        <option :value="false">关闭重排</option>
+                      </select>
+                    </label>
+                    <div>
+                      <label
+                        ><input
+                          type="checkbox"
+                          id="relation"
+                          v-model="settings.relation_lookup"
+                        />补查中间关系</label
+                      ><label
+                        ><input
+                          type="checkbox"
+                          id="endpoint"
+                          v-model="settings.endpoint_lookup"
+                        />补查终点定义</label
+                      >
+                    </div>
+                    <small
+                      >按需模式会把当前子问和候选排名信息发给 JEV。启用 Qwen 时还会发送候选段落文本。SAG2 在本地扩展关系。</small
+                    >
+                  </div>
+                </details>
+                <button id="go" class="primary" :disabled="pending || uploading">
+                  {{ pending ? '检索中' : '提问' }} <ArrowUp :size="18" />
+                </button>
+              </div>
+            </form>
+            <p v-if="catalogError" id="catalog-warning" class="muted" role="status">
+              术语目录加载失败：{{ catalogError }}。仍可直接提问，
+              <button type="button" class="plain" @click="retryCatalog">重试加载目录</button>
+            </p>
+            <details class="attachment-limits-bar">
+              <summary>
+                附件限制：单文件 ≤ {{ sizeLabel(maxBytes) }}，单问最多 {{ maxFiles }} 个，{{
+                  account ? '登录用户' : '访客'
+                }}保留 {{ durationLabel(effectiveTtlSeconds) }}
+              </summary>
+              <p>
+                支持 PNG/JPG/WEBP/GIF 图片（单边 ≤ {{ attachmentLimits.max_image_edge }} px，总像素 ≤
+                {{ Math.round((attachmentLimits.max_image_pixels || 25000000) / 10000) }} 万）及
+                PDF（最多 {{ attachmentLimits.max_pdf_pages }} 页）、DOCX（正文展开 ≤
+                {{ sizeLabel(attachmentLimits.max_docx_xml_bytes) }}）、TXT/MD/CSV/JSON（读取前
+                {{ sizeLabel(attachmentLimits.max_text_read_bytes) }}）。当前配额：最多保留
+                {{ effectiveAccountFiles }} 个 / {{ sizeLabel(effectiveAccountBytes) }}，每分钟最多上传
+                {{ effectiveUploadRate }} 次；超期自动分批清理。
+              </p>
+            </details>
+            <p v-if="cloud" class="provider-hint">
+              云端模式会发送问题与候选段落至 Moark；上传附件默认仅在本地读取，需逐次明确授权后才发送必要内容。请勿提交真实病历或身份信息。选「本地规则」可离线使用。
+            </p>
+            <label class="save-choice" v-if="account?.role === 'user'"
+              ><input type="checkbox" v-model="keep" :disabled="pending" />保存到历史问答 · 不保存附件内容</label
+            >
+          </div>
+        </section>
+        <section v-if="previous" class="follow" aria-label="连续追问">
+          <div class="follow-top">
+            <strong>{{ hasChoice ? '请选择指代对象' : ctx ? '正在追问' : '继续追问' }}</strong>
+            <a :href="'#history/' + previous.id" :title="previous.question">{{ previous.question }}</a>
+            <button type="button" class="plain" :disabled="pending" @click="clearTurn">
+              <X :size="14" />新话题
+            </button>
+          </div>
+          <div class="follow-options">
+            <button
+              v-for="topic of previous.topics"
+              :key="topic.id"
+              :disabled="pending"
+              :aria-pressed="ctx === topic.id"
+              @click="chooseTopic(topic.id)"
+            >
+              {{ topic.name }} <ArrowUpRight :size="14" />
+            </button>
+            <small>{{
+              hasChoice
+                ? '选中后确认上方问题，再点提问。'
+                : ctx
+                  ? '本次提问会关联选中的术语。'
+                  : '可直接用“它”追问，也可选择术语。'
+            }}</small>
+          </div>
+        </section>
+      </div>
+      <aside class="stack aside-ask" aria-label="学习辅助">
+        <CollapsibleRoot v-if="sources.length" class="panel source-index" default-open>
+          <CollapsibleTrigger>
+            <BookOpen :size="18" />引用来源 <span>{{ sources.length }}</span
+            ><ChevronDown :size="16" />
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <button v-for="c in sources" :key="c.id" :data-ref="c.id" class="source-entry">
+              <b>{{ c.n }}</b>
+              <span
+                >{{ sourceLabel(c) }}<small>第 {{ c.id.split('.').pop() }} 段</small></span
+              >
+              <ArrowUpRight :size="16" />
+            </button>
+          </CollapsibleContent>
+        </CollapsibleRoot>
+        <section v-if="related.length" class="panel related">
+          <h3><BookOpen :size="18" />关联知识</h3>
+          <div v-for="key in related" :key="key" class="spread">
+            <a :href="'#wiki/' + key">{{ name(key) }}</a>
+            <a :href="'#network/' + key" :aria-label="'查看' + name(key) + '知识图谱'">
+              查看图谱 <ArrowUpRight :size="14" />
             </a>
           </div>
         </section>
-        <section
-          class="panel attachment-panel"
-          v-else-if="result && submittedAttachments.length"
-          aria-label="附件参考"
-        >
-          <h3><Paperclip :size="19" />附件参考</h3>
-          <p class="muted">本次没有检索到可展示的附件内容，请确认文件是否包含可读文字或图片。</p>
-        </section>
-        <section class="panel quick">
+        <section v-if="terms.size" class="panel quick">
           <h3>术语速查</h3>
           <div class="row">
             <a
@@ -1379,8 +1457,6 @@ onMounted(async () => {
             >
           </div>
         </section>
-      </section>
-      <aside class="stack aside-ask">
         <section class="panel ideas">
           <div class="spread">
             <h3><Lightbulb :size="19" />推荐问题</h3>
@@ -1732,6 +1808,28 @@ onMounted(async () => {
   background: rgba(248, 81, 73, 0.2);
   color: #ff9b93;
 }
+
+.composer.drop-active {
+  border-color: var(--primary);
+  box-shadow:
+    0 0 0 4px #7164ec22,
+    0 8px 24px #6251cc22;
+}
+.drop-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  color: var(--primary);
+  font-weight: 650;
+  pointer-events: none;
+}
+
 .attach-btn:disabled {
   opacity: 0.55;
 }

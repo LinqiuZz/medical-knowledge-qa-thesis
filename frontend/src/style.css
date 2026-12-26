@@ -51,7 +51,7 @@ input,
 textarea,
 select,
 .panel,
-dialog {
+.reference-modal {
   background: var(--paper);
   color: var(--ink);
   border-color: var(--line);
@@ -853,4 +853,86 @@ a.tag:hover {
 }
 .sample .signal {
   margin: 7px 0;
+}
+
+/* vue-sonner toast theme (replaces the old #notice bar) */
+.heartqa-toaster[data-sonner-toaster] {
+  --width: min(420px, calc(100vw - 28px));
+  --border-radius: 13px;
+  font-family: inherit;
+}
+.heartqa-toaster[data-sonner-toaster][data-sonner-theme='light'] {
+  --normal-bg: #292c54;
+  --normal-border: transparent;
+  --normal-text: #f7f8ff;
+  --normal-bg-hover: #353a6a;
+  --normal-border-hover: #4c548d;
+  --success-bg: #e7f8f2;
+  --success-border: #9ddccb;
+  --success-text: #0c5a49;
+  --error-bg: #fdeeee;
+  --error-border: #f3bdbd;
+  --error-text: #9d2323;
+  --info-bg: #efefff;
+  --info-border: #c9c6ff;
+  --info-text: #24285a;
+  --warning-bg: #fff7e6;
+  --warning-border: #f1d18e;
+  --warning-text: #765000;
+}
+.heartqa-toaster[data-sonner-toaster][data-sonner-theme='dark'] {
+  --normal-bg: #2b3050;
+  --normal-border: #41496e;
+  --normal-text: #f2f4ff;
+  --normal-bg-hover: #353c64;
+  --normal-border-hover: #586396;
+  --success-bg: #163c3c;
+  --success-border: #2d6f66;
+  --success-text: #b8f4e4;
+  --error-bg: #3b1d24;
+  --error-border: #75323e;
+  --error-text: #ffc7cd;
+  --info-bg: #2c2f58;
+  --info-border: #4b4f86;
+  --info-text: #dfdfff;
+  --warning-bg: #3a2f18;
+  --warning-border: #72582a;
+  --warning-text: #f8dc9a;
+}
+.heartqa-toaster [data-sonner-toast][data-styled='true'] {
+  font-size: 13px;
+  padding: 12px 14px;
+  box-shadow: 0 10px 30px #191e3c33;
+}
+.heartqa-toaster [data-sonner-toast][data-styled='true'] [data-title] {
+  font-weight: 600;
+}
+
+/* Reka UI tooltip (floating-ui positioning) */
+.qa-tip {
+  --tip-bg: #292c54;
+  z-index: 200;
+  max-width: 280px;
+  padding: 6px 10px;
+  border: 1px solid #3e4472;
+  border-radius: 9px;
+  background: var(--tip-bg);
+  color: #f7f8ff;
+  font-size: 12px;
+  line-height: 1.5;
+  box-shadow: 0 8px 24px #191e3c33;
+  animation: tip-in 0.12s ease-out;
+}
+.qa-tip-arrow {
+  fill: var(--tip-bg);
+}
+:root[data-theme='night'] .qa-tip {
+  --tip-bg: #343a5e;
+  border-color: #4a5182;
+  color: #f2f4ff;
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
 }
