@@ -153,16 +153,19 @@ def test_review_and_reject(client, admin):
         rid = client.post("/api/revisions", json=payload, headers=admin).json()[
             "revision"
         ]
-        assert any(
-            r["id"] == rid and r["review"] == "pending"
-            for r in client.get("/api/revisions", headers=admin).json()
-        )
+        queue = client.get("/api/revisions", headers=admin)
+        stamp = queue.headers["X-HeartQA-Draft-Version"]
+        assert any(r["id"] == rid and r["review"] == "pending" for r in queue.json())
+        page = client.get("/api/revisions?offset=1", headers=admin)
+        assert page.headers["X-HeartQA-Draft-Version"] == stamp
         note = {"decision": decision, "note": "核对原文定位"}
         assert client.post(f"/api/revisions/{rid}/review", json=note).status_code == 401
         result = client.post(
             f"/api/revisions/{rid}/review", headers=admin, json=note
         ).json()
         assert result["actor"] == "editor" and result["decision"] == decision
+        next_page = client.get("/api/revisions?offset=1", headers=admin)
+        assert next_page.headers["X-HeartQA-Draft-Version"] != stamp
         assert client.get("/api/evidence/" + rid + ".1").status_code == 404
         expected = 409 if decision == "rejected" else 200
         assert (

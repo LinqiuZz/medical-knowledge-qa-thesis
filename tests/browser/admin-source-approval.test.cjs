@@ -808,3 +808,106 @@ test('unsupported source-contract and jobs routes explain the upgrade instead of
     await page.close();
   }
 });
+
+test('draft queue reaches every revision, retries a failed page and keeps unsaved edits', { timeout: 90000 }, async () => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  page.setDefaultTimeout(10000);
+  const draft = makeArticle('queueprobe', '翻页验证');
+  const rid = await createDraft(draft);
+  let rows = [];
+  let failNext = false;
+  const offsets = [];
+  await page.route(url => url.pathname === '/api/revisions', async route => {
+    const params = new URL(route.request().url()).searchParams;
+    const offset = Number(params.get('offset') || 0);
+    offsets.push(offset);
+    if (failNext && offset > 0) {
+      failNext = false;
+      return route.fulfill({ status: 503, json: { detail: '草稿读取中断' } });
+    }
+    return route.fulfill({ json: rows.slice(offset, offset + Number(params.get('limit'))) });
+  });
+  const panel = page.locator('aside .panel').filter({ hasText: '修订队列' });
+  const more = panel.locator('[data-action="more-drafts"]');
+  const ids = () => panel.locator('[data-open]').evaluateAll(buttons => buttons.map(b => b.dataset.open));
+  try {
+    for (const size of [201, 0, 199, 200, 401]) {
+      rows = Array.from({ length: size }, (_, index) => ({
+        id: index === (size === 401 ? 0 : size - 1) ? rid : 'row' + index,
+        source: index === (size === 401 ? 0 : size - 1) ? draft.source : 'fixture' + index,
+        version: 1, review: 'pending',
+      }));
+      if (size === 201) await loginAdmin(page);
+      else await page.reload();
+      await panel.waitFor();
+      if (size === 201) {
+        const first = await ids();
+        failNext = true;
+        await more.click();
+        await panel.getByText(/草稿读取中断/).waitFor();
+        assert.deepEqual(await ids(), first);
+        await more.click();
+        await panel.locator('[data-open="' + rid + '"]').waitFor();
+        assert.equal(offsets.at(-1), offsets.at(-2));
+        await panel.locator('[data-open="' + rid + '"]').click();
+        await page.locator('#editor [data-action="approved"]').waitFor();
+        assert.match(await page.locator('#editor h2').innerText(), /queueprobe/);
+      }
+      const title = page.locator('#editor [data-key=title]');
+      if (size === 401) {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await panel.locator('[data-open="' + rid + '"]').click();
+        await page.locator('#editor .revision-form summary').click();
+        await title.fill('草稿翻页后保留');
+      }
+      for (let i = 0; i < 4 && await more.count(); i++) {
+        await more.click();
+        await panel.locator('[data-action="more-drafts"]:disabled').waitFor({ state: 'detached' });
+      }
+      assert.deepEqual(await ids(), rows.map(row => row.id));
+      if (size === 401) assert.equal(await title.inputValue(), '草稿翻页后保留');
+      assert.equal(await more.count(), 0);
+    }
+  } finally {
+    await page.close();
+  }
+});
+
+test('a review on the first page refreshes the selected draft even when the next ID stays put', { timeout: 45000 }, async () => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  page.setDefaultTimeout(10000);
+  const rid = await createDraft(makeArticle('reviewshift', '跨页审核'));
+  // Keep the actual queue headers and selected record. Pad only the tail to reach a second page.
+  const tail = Array.from({ length: 200 }, (_, i) => ({
+    id: 'extra' + i, source: 'extra' + i, version: 1, review: 'pending',
+  }));
+  await page.route(url => url.pathname === '/api/revisions', async route => {
+    const offset = Number(new URL(route.request().url()).searchParams.get('offset'));
+    const response = await route.fetch();
+    const rows = await response.json();
+    const data = offset ? tail.slice(offset - 1) : [rows.find(row => row.id === rid), ...tail.slice(0, 199)];
+    await route.fulfill({ response, json: data });
+  });
+  try {
+    await loginAdmin(page);
+    const panel = page.locator('aside .panel').filter({ hasText: '修订队列' });
+    const first = panel.locator('[data-open="' + rid + '"]');
+    const more = panel.locator('[data-action="more-drafts"]');
+    await first.click();
+    await page.locator('#editor [data-action=approved]').waitFor();
+    await page.locator('#editor .revision-form summary').click();
+    const title = page.locator('#editor [data-key=title]');
+    await title.fill('审核期间的编辑');
+    await requestJson('/api/revisions/' + rid + '/review', { decision: 'approved', note: '跨页审核' });
+    await more.click();
+    await page.locator('#editor [data-action=publish]').waitFor();
+    assert.match(await first.innerText(), /已通过/);
+    assert.equal(await page.locator('#editor [data-action=approved]').count(), 0);
+    assert.equal(await title.inputValue(), '审核期间的编辑');
+    await more.click();
+    await panel.getByText('已显示全部 201 份草稿').waitFor();
+    assert.equal(await panel.locator('[data-open]').count(), 201);
+  } finally {
+    await page.close();
+  }
+});

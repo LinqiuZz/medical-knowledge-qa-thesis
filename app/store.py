@@ -7,10 +7,10 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 from threading import Lock, RLock
+from typing import Any, Mapping, NamedTuple
 
 from fastapi import HTTPException
 
-from typing import Any, Mapping
 from . import db_trace, phenotypes, source_contract, textbooks
 from .models import Article
 from .terms import PublishedCatalogue
@@ -593,6 +593,28 @@ def publication_epoch(con):
     """Monotonic publication counter kept by the revision triggers."""
     version = _publication_version(con)
     return version[0] if version is not None else None
+
+
+class PublicationState(NamedTuple):
+    version: tuple[int, str] | None
+    revisions: frozenset[str]
+
+
+def publication_state(con):
+    """Read the database identity, epoch and active set in the same transaction."""
+    return PublicationState(_publication_version(con), frozenset(active_ids(con)))
+
+
+def all_published(con, revisions):
+    """Check only the few revisions needed for delivery, not the entire catalogue."""
+    if not revisions:
+        return True
+    marks = ",".join("?" for _ in revisions)
+    count = con.execute(
+        f"SELECT count(*) FROM revision WHERE state='published' AND id IN ({marks})",
+        tuple(revisions),
+    ).fetchone()[0]
+    return count == len(revisions)
 
 
 def _snapshot_key(con):

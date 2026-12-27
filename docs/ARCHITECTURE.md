@@ -22,6 +22,20 @@ app/terms.py 统一识别全角、半角和别名，并保留原问题中的字�
 
 ## 当前实现
 
+### 问答交付与版本一致性
+
+普通和流式问答在附件处理、可选生成和输出校验完成后，通过 `personal.finalize` 复核引用与子问依赖版本。默认复用请求连接，每次读都开启短事务。启用历史时，最终复核和历史写入在同一写事务中完成。若组装后到交付前来源失效，普通请求返回 409，已开启的 SSE 以状态为 409 的 error 事件结束，不再返回成功结果。
+
+两路和三路对照还会核对数据库标识、发布计数和有效版本集合。即使中间发布又回滚到了原版本，对照仍须重试。未发布草稿不改变发布计数。
+
+教材语义搜索在模型关闭或阅读索引缺失时按当前可见书章统计范围，直接执行全文检索并返回降级状态。索引可用时，只取可见书章范围内的段落参与向量排序。
+
+### 审核队列分页
+
+`GET /api/revisions` 的响应体仍是草稿数组。响应头 `X-HeartQA-Draft-Version` 取同一读事务中最近一次建草稿、通过、退回或发布的审计序号。后台每次取 200 条，展示前 199 条，保留下一条 ID 校验分页边界。继续加载时若版本变化或边界 ID 不符，重新读取首页与所选修订，保留未提交的表单。旧后端没有该响应头时仍检查边界 ID，无法识别顺序不变的审核变化。
+
+### 工作流
+
 ~~~mermaid
 flowchart TD
     A["FastAPI 接收问题"] --> B{"紧急或诊疗请求？"}
@@ -154,7 +168,7 @@ LangGraph 节点在真实执行期间分别建立 `node.screen`、`node.plan`、
 
 - **#26 独立聚合校验**：`benchmarks/aggregate_contract.py`（`aggregate-extractive-response` v1.0）不导入 `app.*`，按抽取式响应格式独立校验总正文、子问顺序、顶层 claims 与子问展平、引用与 `subquestion_id`，失败返回 `contract_failed_fields`。`benchmarks/dsh.py::check` 与 `benchmarks/r3_acceptance.py::validate_paired` 复用同一 `validate`（后者新增 40 条 check），`summary_ok` 以 `contract_ok` 为前提。若 #2 的 holdout 误拒宽限以后合入，必须先加 `if not row.get("contract_ok"): return False`（当前 main 尚未合入 #2）。
 - **#27 共享子问执行**：`app/subquestion_execution.py` 统一 `unit_scope`/`answer_attempt`/`retry_result`/`merge_part` 与阶段预算；串行与 `ECG_PARALLEL_SUBQUESTIONS=1` 的 `batch` 只差调度。并行任务用 `copy_context()` 绑定同一请求 ledger 与子问 ID，重试或试跑的真实 attempt 均入账，最终引用按原顺序结算。默认仍串行、原开关值不变，`trace.parallel_stages` 仅在并行时出现。已知限制：有限 `HEARTQA_MODEL_MAX_ATTEMPTS` 下，并行试跑可能比串行更早耗尽共享额度（可致第三问 insufficient），不能宣称该配置串并行等价。
-- **#28 业务契约与 Trace 解耦**：`app/subquestion_result.py` v1 为每个子问/单问结果输出 additive `contract`；`qa.assemble` 的 context_sources/source_revisions/support_paths、`workflow.collect` 的 previous、`entity_roles.follow`、`personal.save`、`plan_adapter` 与 `review_assembly` 改读契约（无契约的旧输入用 legacy 视图），trace 只是业务判断后的投影。资格影子改走 State `qualification_shadows` 显式侧信道，`review_assembly.run_shadow(..., qualification_shadows=...)` 不再从公开 trace 反推。200 题三开对照：正式 status/answer/claims/citations 不变；仅 `trace.subquestion_review` 影子记录有 60 条差异（3 条 answered→insufficient，由链式 target 的契约视图迁移引起），这是已记录的影子迁移差异，不影响正式答案。
+- **#28 业务契约与 Trace 解耦**：`app/subquestion_result.py` v1 为每个子问/单问结果输出 additive `contract`；`qa.assemble` 的 context_sources/source_revisions/support_paths、`workflow.collect` 的 previous、`entity_roles.follow`、`personal.finalize`、`plan_adapter` 与 `review_assembly` 改读契约（无契约的旧输入用 legacy 视图），trace 只是业务判断后的投影。资格影子改走 State `qualification_shadows` 显式侧信道，`review_assembly.run_shadow(..., qualification_shadows=...)` 不再从公开 trace 反推。200 题三开对照：正式 status/answer/claims/citations 不变；仅 `trace.subquestion_review` 影子记录有 60 条差异（3 条 answered→insufficient，由链式 target 的契约视图迁移引起），这是已记录的影子迁移差异，不影响正式答案。
 - **早期开发验证**：当轮 `pytest -q -rs` 1101 通过、25 跳过，#27 合并后默认、三开与并行加 ledger 各 1093 通过、25 跳过。`48af36d` 相对 `e74361d` 的 R3 配对通过 281/281。当前受测提交 a73f7ad 的公开离线 368/368、含私有历史 404/404 与全量 `pytest -q -rs` 1174 passed/25 skipped 见上方 #25 回执及 [R3 验收文档](R3-ACCEPTANCE-20261218.md)；上一轮 1702b48 的 368/404 与 1163 passed/25 skipped 保留为历史。
 
 ## 存储和运行约束

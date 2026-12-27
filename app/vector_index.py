@@ -124,15 +124,17 @@ def path(reading=False):
     )
 
 
-def reading_cards(db):
+def reading_cards(db, book="", chapter=""):
     available = textbooks.shelf(db)["books"]
-    if not available:
+    if not available or (book and book not in available):
         return {}
-    return {
-        str(r["rowid"]): dict(r)
-        for r in db.execute("SELECT rowid,* FROM textbook_fts")
-        if r["book"] in available
-    }
+    params = [book] if book else list(available)
+    marks = ",".join("?" for _ in params)
+    sql = f"SELECT rowid,* FROM textbook_fts WHERE book IN ({marks})"
+    if chapter:
+        sql += " AND chapter=?"
+        params.append(chapter)
+    return {str(r["rowid"]): dict(r) for r in db.execute(sql, params)}
 
 
 def text(card):
@@ -546,13 +548,30 @@ def search(question, cards, limit, reading=False):
 def reading_search(question, book="", chapter="", offset=0, limit=10):
     """Rank reading material separately from the reviewed QA evidence."""
     with store.database() as db:
-        cards = reading_cards(db)
-        scoped = {
-            k: row
-            for k, row in cards.items()
-            if (not book or row["book"] == book)
-            and (not chapter or row["chapter"] == chapter)
-        }
+        # The pinned edition already has chapter counts. Preserve the public
+        # vector metadata without constructing cards that cannot be scored.
+        enabled = embeddings.enabled()
+        if not enabled or not path(reading=True).exists():
+            total = sum(
+                part["count"]
+                for bid, entry in textbooks.shelf(db)["books"].items()
+                if not book or bid == book
+                for cid, part in entry["chapters"].items()
+                if not chapter or cid == chapter
+            )
+            meta = {"status": "empty"}
+            if total:
+                meta = {
+                    "model": embeddings.model(),
+                    "total": total,
+                    "indexed": 0,
+                    "status": "not_indexed" if enabled else "disabled",
+                }
+            return {
+                **textbooks.search(db, question, book, chapter, None, offset, limit),
+                "vectors": meta,
+            }
+        scoped = reading_cards(db, book, chapter)
         revisions = store.active_ids(db)
     hits, meta = (
         search(question, scoped, 40, reading=True)
