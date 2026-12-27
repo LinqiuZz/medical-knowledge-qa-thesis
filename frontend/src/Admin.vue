@@ -323,7 +323,7 @@ async function action(act, data) {
         <aside class="stack" id="source-index" tabindex="-1" aria-label="来源目录">
           <div class="panel">
             <h3>
-              修订队列 <small>{{ dashboard.drafts.length }}</small>
+              修订队列 <small>已加载 {{ dashboard.drafts.length }}</small>
             </h3>
             <div class="list">
               <button

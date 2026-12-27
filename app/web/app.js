@@ -21314,7 +21314,7 @@ var FM = { class: "admin-view management" }, IM = { class: "admin-heading" }, LM
 				}, "重试", 8, HM)
 			])) : q("", !0),
 			G("div", UM, [G("aside", WM, [
-				G("div", GM, [G("h3", null, [m[17] ||= K(" 修订队列 ", -1), G("small", null, P(l.value.drafts.length), 1)]), G("div", KM, [(H(!0), U(J, null, B(l.value.drafts, (e) => (H(), U("button", {
+				G("div", GM, [G("h3", null, [m[17] ||= K(" 修订队列 ", -1), G("small", null, "已加载 " + P(l.value.drafts.length), 1)]), G("div", KM, [(H(!0), U(J, null, B(l.value.drafts, (e) => (H(), U("button", {
 					key: e.id,
 					"data-open": e.id,
 					"aria-current": u.value?.id === e.id ? "true" : void 0,
