@@ -245,7 +245,8 @@ test('a teaching ECG label leads to its wiki and a cited answer', { timeout: 300
   try {
     await page.goto(host + '/#ask');
     await page.getByRole('link', { name: /从一段心电波形开始/ }).click();
-    await page.locator('#lead').selectOption('all');
+    await page.locator('#lead').click();
+    await page.getByRole('option', { name: '全部 12 导联' }).click();
     assert.equal(await page.locator('#plot polyline').count(), 12);
     await page.locator('#prediction a[href="#wiki/SR"]').click();
     await page.locator('#entry .line p').first().waitFor();
@@ -465,7 +466,8 @@ test('an invalid upload preserves the labelled previous wave; the original sampl
     assert.match(await page.locator('#waveSource').textContent(),/study\.json/);
     await upload('invalid.json','bad-json');
     await page.locator('#importStatus').filter({hasText:'有效的 JSON'}).waitFor();
-    await page.selectOption('#record','ptbxl-00009');
+    await page.locator('#record').click();
+    await page.getByRole('option', { name: 'PTBXL-00009' }).click();
     assert(await page.locator('#publicData').isVisible());
     assert.match(await page.locator('#waveSource').textContent(),/00009/);
     assert(await page.locator('#prediction a[href="#wiki/SR"]').isVisible());

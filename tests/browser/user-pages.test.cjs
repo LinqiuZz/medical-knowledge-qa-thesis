@@ -660,3 +660,88 @@ test('Evidence: an unsafe reading_url alone shows the HTTPS notice while the saf
     await page.close();
   }
 });
+
+test('ECG mobile: fit and zoom preserve every sample and allow the last second to be reached', async () => {
+  const page = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(host + '/#ecg/ptbxl-00009');
+    const plot = page.locator('#plot');
+    await plot.locator('polyline').first().waitFor();
+    assert.ok(await plot.evaluate(el => el.scrollWidth <= el.clientWidth));
+    await page.locator('#lead').click();
+    await page.getByRole('option', { name: 'V1', exact: true }).click();
+    assert.equal(await plot.locator('polyline').count(), 1);
+    assert.equal(await plot.locator('polyline').evaluate(el => el.points.length), 1000);
+    await page.getByText('放大', { exact: true }).click();
+    await page.locator('#plot[data-view="zoom"]').waitFor();
+    const touch = await page.context().newCDPSession(page);
+    const box = await plot.boundingBox();
+    const swipe = (type, x) => touch.send('Input.dispatchTouchEvent', {
+      type, touchPoints: x ? [{ x: box.x + x, y: box.y + 65 }] : [],
+    });
+    await swipe('touchStart', 290);
+    for (let x = 265; x > 20; x -= 25) await swipe('touchMove', x);
+    await swipe('touchEnd');
+    await page.waitForFunction(() => document.querySelector('#plot').scrollLeft > 30, null, { timeout: 3000 });
+    await plot.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#plot');
+      return el.scrollLeft + el.clientWidth >= el.scrollWidth - 1;
+    });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByText('全览', { exact: true }).click();
+    await page.locator('#plot[data-view="fit"]').waitFor();
+    assert.ok(await plot.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollLeft === 0));
+    await page.getByRole('button', { name: '数据集原始标注' }).click();
+    await page.locator('#prediction pre').waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  } finally {
+    await page.close();
+  }
+});
+
+test('Evaluation: mobile metric groups, numeric sort and report changes keep source values', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = pageErrors(page);
+  try {
+    const report = await (await page.request.get(host + '/api/evaluation/bridge')).json();
+    const { metrics } = report.groups.find(g => g.mode === 'hybrid' && g.budget === 8);
+    await page.goto(host + '/ui/eval.html');
+    const labels = () => page.locator('#scores td:first-child').allTextContents();
+    await page.locator('#scores tr:nth-child(2)').waitFor();
+    assert.deepEqual(await labels(), ['规则重排', '模型重排']);
+    await page.getByText('排序与耗时', { exact: true }).click();
+    const timing = page.getByRole('button', { name: 'P50' });
+    await timing.waitFor();
+    const values = await page.locator('#scores tr').evaluateAll(rows =>
+      rows.map(row => Array.from(row.cells, cell => cell.textContent)));
+    for (const [i, key] of ['rule_rerank', 'trained'].entries()) {
+      const { map, p50, p95 } = metrics[key];
+      assert.deepEqual(values[i].slice(1), [map.toFixed(4), p50.toFixed(2) + ' ms', p95.toFixed(2) + ' ms']);
+    }
+    await timing.click();
+    await timing.click();
+    assert.deepEqual(await labels(), ['模型重排', '规则重排']);
+    assert.equal(await page.locator('#scores tr.trained td:first-child').textContent(), '模型重排');
+    assert.ok(await page.locator('.tablewrap').evaluate(el => el.scrollWidth <= el.clientWidth));
+    await page.selectOption('#dataset', 'passages');
+    await page.locator('#scores tr:nth-child(4)').waitFor();
+    assert.deepEqual(await labels(), ['原规则', '仅模型评分', '规则重排', '模型重排']);
+    await page.getByText('逐题核对 ↓', { exact: true }).click();
+    await page.locator('#questions button').nth(1).click();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'detail');
+    await page.getByText('返回题目列表 ↑').click();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'questions');
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await page.locator('#scores tr:first-child td:nth-child(7)').waitFor();
+    metrics.trained.map = null;
+    await page.setInputFiles('#file', {
+      name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(report)),
+    });
+    await page.locator('#meta').filter({ hasText: '无法读取' }).waitFor();
+    assert.ok(await page.locator('#overview').isHidden());
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+});

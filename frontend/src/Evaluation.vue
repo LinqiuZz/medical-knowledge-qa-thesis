@@ -1,21 +1,31 @@
 <script setup>
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, shallowRef } from 'vue'
 import { activate } from './evaluation.js'
+import ScoreTable from './ScoreTable.vue'
+import './analysis-pages.css'
+const scores = shallowRef([])
+function jump(id) {
+  const target = document.getElementById(id)
+  target.focus({ preventScroll: true })
+  target.scrollIntoView()
+}
 let stop = null
 onMounted(() => {
-  stop = activate()
+  stop = activate((rows) => {
+    scores.value = rows
+  })
 })
 onUnmounted(() => stop?.())
 </script>
 <template>
-  <div class="stack evaluate">
-    <div class="spread">
+  <div class="stack evaluate analysis-page">
+    <div class="report-heading">
       <div>
         <h1>多跳问题完整回答率</h1>
         <p id="meta" class="muted" role="status">读取本地评测记录…</p>
         <button type="button" id="retry" hidden>重试读取</button>
       </div>
-      <div class="row">
+      <div class="row report-tools">
         <a class="btn" href="/ui/book-study.html">教材题验收 ↗</a
         ><select id="dataset" aria-label="内置题集">
           <option value="bridge">新题 · 关系与终点补查</option>
@@ -69,22 +79,8 @@ onUnmounted(() => stop?.())
       </div>
       <p id="study" class="muted"></p>
       <div id="summary" aria-live="polite"></div>
-      <div class="tablewrap">
-        <table>
-          <thead>
-            <tr>
-              <th>评分方法</th>
-              <th>完整回答率</th>
-              <th>两跳</th>
-              <th>三跳</th>
-              <th>MAP</th>
-              <th>P50</th>
-              <th>P95</th>
-            </tr>
-          </thead>
-          <tbody id="scores"></tbody>
-        </table>
-      </div>
+      <ScoreTable :rows="scores" />
+      <button class="jump-review" type="button" @click="jump('inspect')">逐题核对 ↓</button>
       <details>
         <summary>判分、耗时与数据来源</summary>
         <p id="scope"></p>
@@ -108,7 +104,7 @@ onUnmounted(() => stop?.())
         <p>这是固定题集的本地记录，未采集访客问题。模型得分只用于排序，不代表诊断可信度。</p>
       </details>
     </section>
-    <section id="inspect" hidden>
+    <section id="inspect" tabindex="-1" hidden>
       <div class="spread">
         <h2>逐题核对</h2>
         <div class="row">
@@ -133,8 +129,9 @@ onUnmounted(() => stop?.())
         </div>
       </div>
       <div class="workspace">
-        <div class="panel" id="questions"></div>
-        <article class="panel" id="detail" aria-live="polite"></article>
+        <div class="panel" id="questions" tabindex="-1"></div>
+        <article class="panel" id="detail" tabindex="-1" aria-live="polite"></article>
+        <button type="button" class="jump-review" @click="jump('questions')">返回题目列表 ↑</button>
       </div>
     </section>
   </div>
@@ -174,12 +171,12 @@ onUnmounted(() => stop?.())
   td:first-child {
     font-weight: 600;
   }
-  .bar {
+  .rate-cell {
     display: flex;
     align-items: center;
     gap: 14px;
   }
-  .bar span {
+  .rate-cell span {
     min-width: 120px;
   }
   progress {
@@ -199,16 +196,16 @@ onUnmounted(() => stop?.())
     background: #7fa3a3;
     border-radius: 10px;
   }
-  tr:last-child progress::-webkit-progress-value {
+  tr.trained progress::-webkit-progress-value {
     background: #157d69;
   }
-  tbody tr:last-child {
-    background: #f1f9f6;
-    color: #086053;
+  tbody tr.trained {
+    background: var(--soft);
+    color: var(--primary);
   }
   #summary {
-    background: var(--highlight);
-    color: white;
+    background: var(--soft);
+    color: var(--ink);
     margin: 17px 0 9px;
     padding: 15px 20px;
     border-radius: 12px;
@@ -219,10 +216,10 @@ onUnmounted(() => stop?.())
   }
   #summary strong {
     font-size: 23px;
-    color: #9ae9cd;
+    color: var(--primary);
   }
   #summary small {
-    color: #d7def9;
+    color: var(--body);
     font-size: 14px;
   }
   details {
@@ -343,7 +340,7 @@ onUnmounted(() => stop?.())
     h1 {
       font-size: 24px;
     }
-    .bar progress {
+    .rate-cell progress {
       display: none;
     }
     .top {

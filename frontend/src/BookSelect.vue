@@ -5,7 +5,7 @@ import {
   SelectPortal, SelectRoot, SelectTrigger, SelectValue, SelectViewport,
 } from 'reka-ui'
 
-defineProps({ id: String, label: String, all: String, options: Object, disabled: Boolean })
+defineProps({ id: String, label: String, all: String, options: Object, disabled: Boolean, disabledKey: String })
 const value = defineModel({ type: String, required: true })
 // Reka 保留空字符串用于清空；用不同前缀区分“全部”和任意业务键。
 </script>
@@ -25,11 +25,11 @@ const value = defineModel({ type: String, required: true })
       <SelectPortal>
         <SelectContent class="book-menu" position="popper" :side-offset="5" :collision-padding="10">
           <SelectViewport>
-            <SelectItem value="all" class="book-option">
+            <SelectItem v-if="all" value="all" class="book-option">
               <SelectItemText>{{ all }}</SelectItemText>
               <SelectItemIndicator><Check :size="16" /></SelectItemIndicator>
             </SelectItem>
-            <SelectItem v-for="(item, key) in options" :key="key" :value="'key:' + key" class="book-option">
+            <SelectItem v-for="(item, key) in options" :key="key" :disabled="key === disabledKey" :value="'key:' + key" class="book-option">
               <SelectItemText><slot :item="item" /></SelectItemText>
               <SelectItemIndicator><Check :size="16" /></SelectItemIndicator>
             </SelectItem>
