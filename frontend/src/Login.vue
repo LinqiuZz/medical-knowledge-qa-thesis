@@ -1,5 +1,5 @@
 <script setup>
-import { TabsContent, TabsIndicator, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
+import { ProgressRoot, ProgressIndicator, TabsContent, TabsIndicator, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue'
 import {
   ArrowRight,
@@ -364,7 +364,7 @@ async function login() {
         <CirclePlay :size="21" /> 重播短片 <small>00:07</small>
       </button>
     </section>
-    <main class="access" v-if="!showing">
+    <main class="access" v-if="!showing" :class="{ extended: mode !== 'login' }">
       <Tip :text="dark ? '浅色模式' : '深色模式'">
         <button class="plain theme" @click="$emit('theme')" :aria-label="dark ? '浅色模式' : '深色模式'">
           <component :is="dark ? Sun : Moon" :size="20" />
@@ -383,10 +383,10 @@ async function login() {
           <p>
             {{
               mode === 'register'
-                ? '绑定邮箱并通过 6 位验证码校验后，可在个人中心管理问答记录。'
+                ? '验证邮箱后，可保存和管理问答记录。'
                 : mode === 'reset'
-                  ? '输入注册时绑定的邮箱并完成 6 位验证码校验后设置新密码。'
-                  : '使用用户名或已绑定邮箱登录，或使用管理员账号维护资料。'
+                  ? '验证注册邮箱后，设置新密码。'
+                  : '使用用户名或绑定邮箱登录，管理员也从这里进入。'
             }}
           </p>
           <form id="login" @submit.prevent="login">
@@ -433,7 +433,10 @@ async function login() {
                 >
                   {{ codeSending ? '发送中…' : cooldownLeft > 0 ? cooldownLeft + 's 后重发' : '发送验证码' }}
                 </button>
-                <div class="code-bar"><i :style="{ width: (cooldownLeft / 60) * 100 + '%' }"></i></div>
+                <ProgressRoot v-if="cooldownLeft" class="code-bar" :model-value="cooldownLeft" :max="60"
+                  aria-label="重新发送等待时间" :get-value-label="seconds => seconds + ' 秒'">
+                  <ProgressIndicator as="i" :style="{ width: (cooldownLeft / 60) * 100 + '%' }" />
+                </ProgressRoot>
               </div>
               <OTPInput
                 ref="otpInput"
@@ -831,7 +834,7 @@ async function login() {
   position: relative;
   z-index: 2;
   width: var(--sheet);
-  padding: 90px 46px;
+  padding: 58px 40px 66px;
   background: var(--paper);
   display: flex;
   align-items: center;
@@ -841,20 +844,20 @@ async function login() {
   animation: sheet-in 0.82s cubic-bezier(0.22, 0.7, 0.18, 1) both;
 }
 .login-body {
-  width: min(100%, 385px);
+  width: min(100%, 430px);
   animation: rise 0.64s 0.2s ease both;
 }
 .theme {
   z-index: 2;
   position: absolute;
-  right: 8%;
-  top: 5%;
+  right: 6%;
+  top: 24px;
   color: var(--muted);
 }
 .entry-badge {
   width: fit-content;
   background: var(--soft);
-  color: var(--highlight);
+  color: var(--primary);
   padding: 5px 11px;
   gap: 6px;
   border-radius: 9px;
@@ -862,13 +865,13 @@ async function login() {
   font-weight: 600;
 }
 .access h1 {
-  font-size: clamp(30px, 2.65vw, 42px);
+  font-size: 30px;
   margin: 16px 0 6px;
   letter-spacing: 1px;
 }
 .access p {
   color: var(--muted);
-  margin: 0 0 32px;
+  margin: 0 0 22px;
   font-size: 15px;
 }
 form label {
@@ -929,11 +932,11 @@ form label {
 .enter:hover {
   margin-top: 30px;
   height: 52px;
-  background: linear-gradient(110deg, #6662ed, #5248d8);
+  background: #0066cc;
   border: none;
   color: white;
   font-size: 16px;
-  box-shadow: 0 7px 20px #5146d42c;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--primary) 18%, transparent);
 }
 .enter:hover {
   filter: brightness(1.07);
@@ -970,9 +973,44 @@ form label {
 }
 .login-foot {
   position: absolute;
-  bottom: 4%;
+  bottom: 22px;
   font-size: 12px;
   color: var(--muted);
+}
+/* Keep the verification code, passwords and submit action in one reading flow. */
+.extended .auth-seg {
+  margin: 10px 0;
+}
+.extended h1 {
+  font-size: 24px;
+  margin: 8px 0 4px;
+}
+.extended p {
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+.extended form label {
+  margin: 10px 0 4px;
+}
+.extended .login-field input {
+  height: 42px;
+}
+.extended .code-card {
+  padding: 8px 10px;
+  margin-bottom: 7px;
+}
+.extended .code-card-info {
+  overflow-wrap: anywhere;
+}
+.extended .otp-box {
+  height: 42px;
+}
+.extended .enter {
+  height: 46px;
+  margin-top: 16px;
+}
+.extended .divider {
+  margin: 14px 0 10px;
 }
 @keyframes rise {
   from {
@@ -1007,7 +1045,7 @@ form label {
   .scene {
     position: relative;
     inset: auto;
-    height: clamp(205px, 34svh, 365px);
+    height: clamp(122px, 19svh, 195px);
   }
   .scene-poster {
     object-position: center 69%;
@@ -1077,17 +1115,17 @@ form label {
   }
   .access {
     width: 100%;
-    padding: 28px 7% 58px;
+    padding: 18px 5% 48px;
   }
   .transitioned .access {
     animation: rise 0.45s cubic-bezier(0.22, 0.7, 0.18, 1) both;
   }
   .theme {
-    top: 22px;
-    right: 6%;
+    top: 14px;
+    right: 5%;
   }
   .access h1 {
-    font-size: 28px;
+    font-size: 25px;
     margin-top: 10px;
   }
   .access p {
@@ -1108,6 +1146,17 @@ form label {
   }
   .login-foot {
     bottom: 15px;
+  }
+}
+@media (max-width: 850px), (max-aspect-ratio: 4/5) {
+  .entrance:not(.playing):has(.extended) .scene {
+    height: 86px;
+  }
+  .entrance:not(.playing):has(.extended) .scene::after {
+    background: linear-gradient(90deg, #071736c9, #07173633 70%);
+  }
+  .entrance:not(.playing) .access {
+    min-height: calc(100svh - clamp(122px, 19svh, 195px));
   }
 }
 @media (max-aspect-ratio: 3/4) {

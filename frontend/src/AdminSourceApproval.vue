@@ -530,7 +530,7 @@ onMounted(() => loadContracts(true))
         </div>
         <p v-if="actionError" id="contract-error" role="alert" class="warn">{{ actionError }}</p>
       </template>
-      <p v-else class="muted">先在左侧选择一个版本或新建资料，再填写来源契约。</p>
+      <p v-else class="muted">先从来源目录选择一个版本或新建资料，再填写来源契约。</p>
 
       <hr />
       <section id="contract-batch-import">

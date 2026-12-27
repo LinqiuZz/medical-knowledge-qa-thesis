@@ -1,7 +1,7 @@
 import { createScope, isAbortError, parseRetryAfter, withRetries } from './request.js'
 import { safeHttpsUrl } from './links.js'
 
-export function activate() {
+export function activate(updateScores) {
   const $ = (id) => document.getElementById(id)
   const scope = createScope()
   const loadChannel = scope.channel()
@@ -49,38 +49,32 @@ export function activate() {
               ' 题结果不同',
       ),
     )
-    $('scores').replaceChildren()
-    for (const arm of Object.keys(labels).filter((k) => m[k])) {
-      const a = m[arm],
-        tr = el('tr'),
-        rate = el('td'),
-        bar = el('div', undefined, 'bar'),
-        progress = el('progress')
-      progress.max = a.count
-      progress.value = a.complete
-      bar.append(
-        progress,
-        el('span', ((100 * a.complete) / a.count).toFixed(1) + '%　' + fraction(rows, arm)),
-      )
-      rate.append(bar)
-      tr.append(
-        el('td', labels[arm]),
-        rate,
-        ...[2, 3].map((h) =>
-          el(
-            'td',
-            fraction(
-              rows.filter((r) => r.hops === h),
+    updateScores(
+      Object.keys(labels)
+        .filter((arm) => m[arm])
+        .map((arm) => {
+          const { count, complete, map, p50, p95 } = m[arm]
+          return {
+            arm,
+            method: labels[arm],
+            count,
+            complete,
+            rate: complete / count,
+            total: fraction(rows, arm),
+            two: fraction(
+              rows.filter((r) => r.hops === 2),
               arm,
             ),
-          ),
-        ),
-        el('td', a.map.toFixed(4)),
-        el('td', a.p50.toFixed(2) + ' ms'),
-        el('td', a.p95.toFixed(2) + ' ms'),
-      )
-      $('scores').append(tr)
-    }
+            three: fraction(
+              rows.filter((r) => r.hops === 3),
+              arm,
+            ),
+            map,
+            p50,
+            p95,
+          }
+        }),
+    )
     list()
   }
   function label(row, base) {
@@ -120,7 +114,10 @@ export function activate() {
       btn.dataset.id = row.case
       btn.onclick = () => {
         show(row, base)
-        if (matchMedia('(max-width:800px)').matches) $('detail').scrollIntoView()
+        if (matchMedia('(max-width: 960px)').matches) {
+          $('detail').focus({ preventScroll: true })
+          $('detail').scrollIntoView()
+        }
       }
       box.append(btn)
     }
@@ -302,6 +299,8 @@ export function activate() {
       )
       if (g.rows.length !== data.cases.length) throw Error()
       for (const arm of arms) {
+        const { count, map, p50, p95 } = g.metrics[arm]
+        if (count !== g.rows.length || ![map, p50, p95].every(Number.isFinite)) throw Error()
         if (g.metrics[arm].complete !== g.rows.filter((r) => r[arm].complete).length) throw Error()
         for (const r of g.rows) {
           const v = r[arm]

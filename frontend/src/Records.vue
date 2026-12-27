@@ -3,7 +3,9 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { ArrowUpRight, Search, History, Trash2, RotateCcw, MessageSquareText } from '@lucide/vue'
 import { api, account, repeatQuestion, resumeTurn, name, terms, labels, fail, notice, loadCatalog } from './service.js'
 import { createScope, isAbortError, withRetries } from './request.js'
+import LearningIndex from './LearningIndex.vue'
 import './personal.css'
+const showIndex = ref(false)
 const props = defineProps({ route: Object })
 const query = ref(''),
   rows = ref([]),
@@ -191,8 +193,8 @@ onMounted(() => {
 onUnmounted(() => scope.dispose())
 </script>
 <template>
-  <div class="personal stack" v-if="account?.role === 'user'">
-    <div class="spread">
+  <div class="learning-page personal stack" v-if="account?.role === 'user'">
+    <div class="spread history-heading">
       <div>
         <h1>历史问答</h1>
         <p class="muted">查看提问时的回答与出处。重新提问会使用当前知识库。</p>
@@ -201,8 +203,8 @@ onUnmounted(() => scope.dispose())
         <Trash2 :size="16" />清空全部
       </button>
     </div>
-    <div class="records-grid">
-      <section class="panel">
+    <div class="learning-grid">
+      <LearningIndex v-model="showIndex" title="我的提问" :summary="'共 ' + total + ' 条'">
         <form class="record-search" @submit.prevent="search">
           <input
             type="search"
@@ -213,10 +215,6 @@ onUnmounted(() => scope.dispose())
             @search="search"
           /><button aria-label="搜索" class="primary"><Search :size="18" /></button>
         </form>
-        <div class="spread record-count">
-          <h3><History :size="16" />我的提问</h3>
-          <small>共 {{ total }} 条</small>
-        </div>
         <div class="record-list">
           <button
             class="record-row"
@@ -224,7 +222,7 @@ onUnmounted(() => scope.dispose())
             :key="row.id"
             :aria-pressed="active === row.id"
             :disabled="busy"
-            @click="select(row.id)"
+            @click="showIndex = false; select(row.id)"
           >
             <span>{{ row.parent_id ? '↳ ' : '' }}{{ row.question }}</span
             ><small>{{ date(row.created_at) }} · {{ title(row.mode) }}</small>
@@ -237,7 +235,7 @@ onUnmounted(() => scope.dispose())
             下一页
           </button>
         </div>
-      </section>
+      </LearningIndex>
       <section class="panel record-detail" aria-live="polite">
         <div v-if="issue" role="alert">
           <p>{{ issue }}</p>
