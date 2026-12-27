@@ -45,7 +45,8 @@ def test_semantic_fallback_skips_reading_cards(client, monkeypatch):
             assert semantic == normal
 
 
-def test_indexed_reading_limits_cards_to_visible_chapter(client, monkeypatch):
+@pytest.mark.parametrize("indexed", [3, 200])
+def test_indexed_reading_limits_cards_to_visible_chapter(client, monkeypatch, indexed):
     monkeypatch.setenv("WEMM_DIMENSIONS", "2")
     monkeypatch.setattr(embeddings, "enabled", lambda: True)
     monkeypatch.setattr(embeddings, "embed_texts", lambda texts: [[1, 0]])
@@ -59,16 +60,29 @@ def test_indexed_reading_limits_cards_to_visible_chapter(client, monkeypatch):
         index.executemany(
             "INSERT OR IGNORE INTO vectors VALUES (?,?)",
             [(vector_index.key(vector_index.text(row)), struct.pack("<ff", 1, 0))
-             for row in cards.values()],
+             for row in list(cards.values())[:indexed]],
         )
-    params = dict(q="heart", semantic=True, book=book, chapter=chapter, offset=35)
+    params = dict(q="heart", semantic=True, book=book, chapter=chapter, offset=35 if indexed == 200 else 0)
     url = "/api/textbooks/search"
     result = client.get(url, params=params).raise_for_status().json()
     assert result["vectors"]["total"] == 200
-    assert result["total"] == 40 and len(result["items"]) == 5
+    assert result["vectors"]["indexed"] == indexed
+    if indexed == 200:
+        assert result["vectors"]["status"] == "ready"
+        assert result["total"] == 40 and len(result["items"]) == 5
+    else:
+        assert result["vectors"]["status"] == "partial"
+        assert result["total"] == len(result["items"]) == 3
     assert all(row["chapter"] == chapter and row["book"] == book for row in result["items"])
-    with store.database(True) as db:
-        store.retire(db, rid, "reviewer")
+
+    def withdraw_while_embedding(texts):
+        with store.database(True) as db:
+            store.retire(db, rid, "reviewer")
+        return [[1, 0]]
+
+    monkeypatch.setattr(embeddings, "embed_texts", withdraw_while_embedding)
+    result = client.get(url, params=params).raise_for_status().json()
+    assert result == {"items": [], "total": 0, "vectors": {"status": "updated"}}
     for enabled in (True, False):
         monkeypatch.setattr(embeddings, "enabled", lambda: enabled)
         result = client.get(url, params=params).raise_for_status().json()
