@@ -177,6 +177,9 @@ def _result(status="answered", claims=None, mode="rag"):
 
 
 def _shallow_assemble(q, parts, start):
+    # Synthetic citation labels model budget sharing. Bind them to an active
+    # seed revision so the real delivery check still runs in these tests.
+    revision = min(store.request_active_ids())
     claims = [claim for part in parts for claim in part["claims"]]
     ids = list(dict.fromkeys(pid for claim in claims for pid in claim["citations"]))
     for part in parts:
@@ -196,7 +199,9 @@ def _shallow_assemble(q, parts, start):
         "status": status,
         "answer": "",
         "claims": claims,
-        "citations": [{"id": pid, "summary": f"summary:{pid}"} for pid in ids],
+        "citations": [
+            {"id": pid, "revision": revision, "summary": f"summary:{pid}"} for pid in ids
+        ],
         "subanswers": parts,
         "trace": {"retrieval_api_calls": qa.call_totals(parts)},
     }

@@ -459,7 +459,13 @@ def test_reading_semantic_scoped_and_publication_check(client, monkeypatch):
             "body": "other",
         },
     }
-    monkeypatch.setattr(vector_index, "reading_cards", lambda db: records)
+    def scoped_cards(db, book="", chapter=""):
+        return {
+            key: row for key, row in records.items()
+            if (not book or row["book"] == book) and (not chapter or row["chapter"] == chapter)
+        }
+
+    monkeypatch.setattr(vector_index, "reading_cards", scoped_cards)
     monkeypatch.setenv("WEMM_API_KEY", "test")
     monkeypatch.setenv("WEMM_DIMENSIONS", "2")
     monkeypatch.setattr(embeddings, "reading_batch", lambda texts: [[1, 0], [0, 1]])

@@ -38,11 +38,30 @@ Owner = Annotated[str, Depends(auth.member)]
 Entry = Annotated[int, Path(gt=0, le=2**63 - 1)]
 
 
-def save(actor, question, responses, mode, *, benchmark=False):
+def _check_publication(db, revisions, comparison):
+    if comparison is not None:
+        if store.publication_state(db) != comparison or not revisions <= comparison.revisions:
+            raise HTTPException(409, "对照期间资料发生更新，请重试")
+    elif not store.all_published(db, revisions):
+        raise HTTPException(409, "生成期间来源已更新，请重新提问。")
+
+
+def finalize(actor, question, responses, mode, *, benchmark=False, comparison=None):
+    """Validate the final delivery, atomically with history insertion when enabled."""
+    revisions = set()
+    for result in responses.values():
+        revisions.update(card.get("revision") for card in result.get("citations") or ())
+        for part in result.get("subanswers") or [result]:
+            contract = subquestion_result.get(part)
+            if contract:
+                revisions.update((contract.get("source_revisions") or {}).values())
     allowed = actor and (
         actor.role == "user" or (benchmark and actor.role == "admin")
     )
     if not allowed or not question.save_history:
+        if revisions or comparison is not None:
+            with store.database() as db:
+                _check_publication(db, revisions, comparison)
         return
     snapshots = []
     for key, result in responses.items():
@@ -77,6 +96,7 @@ def save(actor, question, responses, mode, *, benchmark=False):
             }
         )
     with store.database(True) as db:
+        _check_publication(db, revisions, comparison)
         # A slow retrieval may finish after logout or a password change.
         if question.reply_to:
             # A parent can be deleted or its supporting version withdrawn while retrieving.

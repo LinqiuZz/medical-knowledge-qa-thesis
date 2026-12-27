@@ -182,7 +182,9 @@ def _events(q, graph, actor, choices, trace_metadata=None):
         return
     triage_result = safety.ensure_triage(q)
     benchmark = (trace_metadata or {}).get("source") == "benchmark"
-    with observability.trace(trace_metadata) as span:
+    # Keep the connection through delivery. Each borrow starts a fresh read
+    # transaction, so attachment work and SSE waits never pin a publication.
+    with observability.trace(trace_metadata) as span, store.request_scope():
         yield {"type": "stage", "stage": "retrieval"}
         name = getattr(actor, "name", None)
         with _open_ledger(q, triage_result) as ledger:
@@ -207,7 +209,7 @@ def _events(q, graph, actor, choices, trace_metadata=None):
                 result.setdefault("trace", {})["model_budget"] = ledger.snapshot()
                 ledger.attach(span)
         result = safety.validate_output(q, result, triage_result)
-        if turn := personal.save(
+        if turn := personal.finalize(
             actor, q, {q.mode: result}, q.mode, benchmark=benchmark
         ):
             result["conversation"] = turn
@@ -319,13 +321,13 @@ def compare(
                 q, q.model_copy(update={"mode": mode, "decision": "local"})
             )
             result[mode] = safety.validate_output(item_q, item, triage_result)
-        if turn := personal.save(
+        if turn := personal.finalize(
             actor, q, result, "compare3" if expanded else "compare", benchmark=benchmark
         ):
             result["conversation"] = turn
         return {"revisions": [], **result}
     with store.database() as db:
-        before = store.active_ids(db)
+        before = store.publication_state(db)
     recall = Recall(request.app.state.graph)
     result = {}
     with model_budget.answer_ledger(q) as ledger:
@@ -359,16 +361,13 @@ def compare(
                     item = safety.validate_output(item_q, item, triage_result)
                     observability.finish(span, item)
                     result[mode] = item
-    with store.database() as db:
-        after = store.active_ids(db)
-    if after != before:
-        raise HTTPException(409, "对照期间资料发生更新，请重试")
-    if turn := personal.save(
+    if turn := personal.finalize(
         actor,
         q,
         result,
         "compare3" if expanded else "compare",
         benchmark=benchmark,
+        comparison=before,
     ):
         result["conversation"] = turn
-    return {"revisions": sorted(before), **result}
+    return {"revisions": sorted(before.revisions), **result}

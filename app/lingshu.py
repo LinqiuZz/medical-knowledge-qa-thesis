@@ -368,9 +368,8 @@ def check_sources(result):
     if not citations:
         return
     with store.database() as db:
-        live = store.active_ids(db)
-    if any(card["revision"] not in live for card in citations):
-        raise HTTPException(409, "生成期间来源已更新，请重新提问。")
+        if not store.all_published(db, {card.get("revision") for card in citations}):
+            raise HTTPException(409, "生成期间来源已更新，请重新提问。")
 
 
 def _check_not_revoked(ids):

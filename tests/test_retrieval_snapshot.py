@@ -92,7 +92,8 @@ def test_switch_off_restores_legacy_per_call_snapshot_reads(client, monkeypatch)
         body = ask(client)
     counters = collector.summary()["counters"]
     assert body["status"] == "answered"
-    assert counters["connection_opens"] == 18
+    # With reuse explicitly disabled, final delivery needs its own fresh read.
+    assert counters["connection_opens"] == 18 + 1
     assert counters["snapshot_reads"] == 9
     assert counters["active_checks"] == 9
     assert counters["view_reloads"] == 0
@@ -303,6 +304,7 @@ def test_concurrent_publication_switch_never_mixes_versions_or_leaks_withdrawn(c
 
     def reader(idx):
         seen_responses = 0
+        conflicts = 0
         with TestClient(app) as local_client:
             while not stop.is_set() or seen_responses < 3:
                 resp = local_client.post(
@@ -319,6 +321,11 @@ def test_concurrent_publication_switch_never_mixes_versions_or_leaks_withdrawn(c
                         "save_history": False,
                     },
                 )
+                if resp.status_code == 409:
+                    assert resp.json() == {"detail": "生成期间来源已更新，请重新提问。"}
+                    conflicts += 1
+                    assert conflicts <= 8  # Four publish/retire cycles, then the source is stable.
+                    continue
                 assert resp.status_code == 200
                 body = resp.json()
                 revisions_by_source = {}

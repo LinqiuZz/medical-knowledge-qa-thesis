@@ -28,6 +28,7 @@ from fastapi.testclient import TestClient
 from neo4j.exceptions import ServiceUnavailable
 
 from app import (
+    attachments,
     auth,
     backup,
     embeddings,
@@ -41,6 +42,7 @@ from app.graph import GraphUnavailable, KnowledgeGraph
 from app.main import create_app
 from app.models import Article, Question
 from app.recall import Recall
+from app.api import questions
 
 
 class FakeGraph:
@@ -249,6 +251,7 @@ def kb(tmp_path, monkeypatch):
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("ECG_DB", str(tmp_path / "http.sqlite3"))
+    monkeypatch.setenv("ECG_ATTACHMENT_DIR", str(tmp_path / "uploads"))
     monkeypatch.setenv("ECG_SEED_PROFILE", "core")
     for name in (
         "NEO4J_URI",
@@ -267,6 +270,139 @@ def client(tmp_path, monkeypatch):
         monkeypatch.setenv(name, "1000")
     with TestClient(create_app()) as test_client:
         yield test_client
+
+
+LOCAL_QUERY = dict(
+    question="心电图是什么？", mode="rag", decision="local", generator="extract", semantic=False
+)
+
+
+@pytest.fixture
+def reader(client):
+    response = client.post(
+        "/api/auth/register", json={"username": "reader", "password": uuid4().hex}
+    ).raise_for_status()
+    return {"Authorization": "Bearer " + response.json()["access_token"]}
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("owner", ["guest", "reader", "no_history"])
+def test_withdraw_during_attachment_processing(client, reader, monkeypatch, stream, owner):
+    headers = {} if owner == "guest" else reader
+    upload = client.post(
+        "/api/attachments?semantic=false",
+        headers=headers,
+        files={"file": ("sample.txt", "心电图例子。".encode(), "text/plain")},
+    ).raise_for_status().json()
+    body = dict(LOCAL_QUERY, attachments=[upload["id"]], save_history=owner != "no_history")
+    url = "/api/qa/stream" if stream else "/api/qa"
+
+    def events(response):
+        return [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+
+    initial = client.post(url, headers=headers, json=body).raise_for_status()
+    result = events(initial)[-1]["data"] if stream else initial.json()
+    assert result["status"] == "answered" and result["references"]
+    card = result["citations"][0]
+    assert client.get("/api/evidence/" + card["id"]).status_code == 200
+    original = attachments.references_report
+
+    def withdraw(*args, **kwargs):
+        publication.withdraw(card["revision"], "editor")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(attachments, "references_report", withdraw)
+    response = client.post(url, headers=headers, json=body)
+    assert client.get("/api/evidence/" + card["id"]).status_code == 404
+    if stream:
+        terminal = [e for e in events(response) if e["type"] in {"error", "result"}]
+        assert [e["type"] for e in terminal] == ["error"]
+        assert terminal[0]["status"] == 409
+    else:
+        assert response.status_code == 409
+    assert client.get("/api/history", headers=reader).json()["total"] == int(owner == "reader")
+
+
+def test_missing_citation_revision_fails_closed_without_history(client, reader, monkeypatch):
+    original = questions.answer
+
+    def missing_revision(*args, **kwargs):
+        result = original(*args, **kwargs)
+        del result["citations"][0]["revision"]
+        return result
+
+    monkeypatch.setattr(questions, "answer", missing_revision)
+    response = client.post("/api/qa", headers=reader, json=LOCAL_QUERY)
+    assert response.status_code == 409
+    assert client.get("/api/history", headers=reader).json()["total"] == 0
+
+
+def test_fallback_rechecks_unpublished_support_before_history(client, reader, monkeypatch):
+    original = questions.answer
+    body = dict(LOCAL_QUERY, generator="lingshu", question="P波是什么？QRS波群是什么？")
+
+    def expire_support(q, *args, **kwargs):
+        result = original(q, *args, **kwargs)
+        assert len(result["subanswers"]) == 2 and result["status"] == "answered"
+        cited = {card["revision"] for card in result["citations"]}
+        with store.database() as db:
+            rid = next(iter(store.active_ids(db) - cited))
+        result["subanswers"][1]["contract"]["source_revisions"][rid + ".1"] = rid
+        publication.withdraw(rid, "editor")
+        return result
+
+    monkeypatch.setattr(questions, "answer", expire_support)
+    response = client.post("/api/qa", headers=reader, json=body)
+    assert response.status_code == 409
+    assert client.get("/api/history", headers=reader).json()["total"] == 0
+
+
+@pytest.mark.parametrize("expanded", [False, True])
+@pytest.mark.parametrize("change", ["none", "draft", "withdraw", "restore", "rollback", "unrelated"])
+def test_compare_requires_one_publication(client, reader, monkeypatch, expanded, change):
+    graph = _seed_fake_graph()
+    monkeypatch.setattr(client.app.state, "graph", graph)
+    card = client.post("/api/qa", json=LOCAL_QUERY).json()["citations"][0]
+    rid = card["revision"]
+    with store.database() as db:
+        articles = store.published(db)
+    if change == "unrelated":
+        rid = next(k for k in articles if k != rid)
+    article = articles[rid].model_copy(deep=True)
+    article.title += " v2"
+    original = questions.answer
+
+    def switch(q, *args, **kwargs):
+        if q.mode != "rag":
+            return original(q, *args, **kwargs)
+        if change in {"draft", "rollback", "unrelated"}:
+            with store.database(True) as db:
+                new = store.create(db, article, rid, "editor")
+            if change != "draft":
+                publication.publish(new, "editor", graph)
+        result = original(q, *args, **kwargs)
+        if change in {"withdraw", "restore"}:
+            publication.withdraw(rid, "editor")
+        if change in {"restore", "rollback", "unrelated"}:
+            publication.rollback(rid, "editor", graph)
+        return result
+
+    monkeypatch.setattr(questions, "answer", switch)
+    response = client.post(
+        "/api/qa/compare", headers=reader, json=LOCAL_QUERY, params={"expanded": expanded}
+    )
+    success = change in {"none", "draft"}
+    if success:
+        data = response.raise_for_status().json()
+        for mode in (("rag", "sag", "hybrid") if expanded else ("rag", "sag")):
+            assert data[mode]["status"] == "answered"
+            for citation in data[mode]["citations"]:
+                assert citation["revision"] in data["revisions"]
+                assert client.get("/api/evidence/" + citation["id"]).status_code == 200
+    else:
+        assert response.status_code == 409
+        assert "资料发生更新" in response.json()["detail"]
+    assert client.get("/api/history", headers=reader).json()["total"] == int(success)
 
 
 @pytest.fixture
@@ -1523,13 +1659,17 @@ def test_admin_api_concurrent_http_reads_interleaved_with_publication(client, ad
                         "decision": "local",
                     },
                 )
-                assert qa_res.status_code == 200
                 body = qa_res.json()
-                assert body["status"] in ("answered", "insufficient")
-                if body["status"] == "answered":
-                    revs = {c["revision"] for c in body["citations"]}
-                    assert len(revs) == 1
-                    assert not ("tokchv1" in body["answer"] and "tokchv2" in body["answer"])
+                if qa_res.status_code == 409:
+                    # The source changed between assembly and final delivery.
+                    assert body == {"detail": "生成期间来源已更新，请重新提问。"}
+                else:
+                    assert qa_res.status_code == 200
+                    assert body["status"] in ("answered", "insufficient")
+                    if body["status"] == "answered":
+                        revs = {c["revision"] for c in body["citations"]}
+                        assert len(revs) == 1
+                        assert not ("tokchv1" in body["answer"] and "tokchv2" in body["answer"])
 
                 wiki_res = client.get("/api/wiki/P36_ch_A")
                 assert wiki_res.status_code in (200, 404)
@@ -1587,6 +1727,9 @@ def test_admin_api_concurrent_http_reads_interleaved_with_publication(client, ad
             t.join(timeout=5)
     assert errors == []
     assert observed["reads"] > 0
+    final = client.post("/api/qa", json={**LOCAL_QUERY, "question": "发布甲ch是什么？"})
+    assert final.status_code == 200
+    assert {card["revision"] for card in final.json()["citations"]} == {rid2}
 
 
 def test_admin_api_withdrawal_invalidates_graph_wiki_qa_vectors_and_dialogue_cache(
