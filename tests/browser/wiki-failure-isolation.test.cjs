@@ -288,3 +288,37 @@ test('late catalog never starts an example after manual input or a completed ans
     }
   }
 })
+
+for (const retry of [false, true]) {
+  test(`typing before catalog ${retry ? 'retry' : 'arrival'} preserves the deep link on manual submit`, { timeout: 45000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+    const posted = []
+    let release
+    const gate = new Promise(resolve => { release = resolve })
+    let attempts = 0
+    await page.route('**/api/wiki', async route => {
+      await gate
+      if (++attempts === 1 && retry) return route.fulfill({ status: 503, json: { detail: 'offline' } })
+      await route.continue()
+    })
+    page.on('request', request => {
+      if (request.url().startsWith(host + '/api/qa')) posted.push(request.postDataJSON())
+    })
+    try {
+      await page.goto(host + '/#ask/SR', { waitUntil: 'domcontentloaded' })
+      const question = '这个标签的中文含义是什么？'
+      await page.fill('#question', question)
+      release()
+      if (retry) await page.locator('#catalog-warning button').click()
+      await page.waitForFunction(() => document.querySelector('#context option[value="SR"]'))
+      assert.equal(await page.inputValue('#question'), question)
+      assert.equal(posted.length, 0)
+      assert.equal(await page.inputValue('#context'), 'SR')
+      await Promise.all([page.waitForResponse(r => r.url().startsWith(host + '/api/qa')), page.click('#go')])
+      assert.deepEqual(posted.map(body => [body.question, body.context_entity]), [[question, 'SR']])
+    } finally {
+      release()
+      await page.close()
+    }
+  })
+}

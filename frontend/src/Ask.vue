@@ -778,8 +778,14 @@ async function loadSampleWave() {
     turn.end()
   }
 }
+function applyRouteContext() {
+  // Typing cancels the example, but the draft still belongs to its deep link.
+  if (!scope.disposed && !submitted.value && !previous.value && !ctx.value && terms.value.has(props.route.id)) {
+    ctx.value = props.route.id
+  }
+}
 function retryCatalog() {
-  loadCatalog({ force: true }).catch(() => {})
+  loadCatalog({ force: true }).then(applyRouteContext).catch(() => {})
 }
 onUnmounted(() => scope.dispose())
 onMounted(async () => {
@@ -800,8 +806,8 @@ onMounted(async () => {
   // A /#ask/<term> deep link needs the lazily loaded catalogue to preselect
   // its context. A failed catalogue still leaves the question usable.
   await catalogRequest
+  applyRouteContext()
   if (scope.disposed || !allowInitialSample) return
-  if (!ctx.value && terms.value.has(props.route.id)) ctx.value = props.route.id
   submit(
     !ctx.value
       ? prompts[0]

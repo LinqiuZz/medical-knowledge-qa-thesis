@@ -17943,18 +17943,21 @@ var Hw = { class: "ask-page" }, Uw = { class: "spread ask-heading" }, Ww = { cla
 			}
 		}
 		function ft() {
-			gS({ force: !0 }).catch(() => {});
+			n.disposed || ee.value || x.value || j.value || !Bx.value.has(t.route.id) || (j.value = t.route.id);
+		}
+		function pt() {
+			gS({ force: !0 }).then(ft).catch(() => {});
 		}
 		return Ha(() => n.dispose()), Ra(async () => {
 			let e = gS().catch(() => {});
 			if (dt(), tt(), qx.value || Kx.value) {
 				let e = qx.value;
 				x.value = e?.parent || null, j.value = e?.topic || "", k.value = Kx.value, Kx.value = "", qx.value = null, ie.value = !1, document.getElementById("question")?.focus();
-			} else await e, !n.disposed && S && (!j.value && Bx.value.has(t.route.id) && (j.value = t.route.id), st(j.value ? [
+			} else await e, ft(), !n.disposed && S && st(j.value ? [
 				"SR",
 				"NORM",
 				"LVOLT"
-			].includes(j.value) ? "这个标签的中文含义是什么？心电图记录的是什么信号？" : Vx(j.value) + "是什么意思？" : s[0], !j.value, !0));
+			].includes(j.value) ? "这个标签的中文含义是什么？心电图记录的是什么信号？" : Vx(j.value) + "是什么意思？" : s[0], !j.value, !0);
 		}), (e, t) => (H(), U("div", Hw, [G("div", Uw, [t[18] ||= G("div", null, [G("h1", null, "心电知识问答"), G("p", { class: "subtitle" }, "结合本地知识图谱与医学资料，逐条追溯回答依据。")], -1), G("button", {
 			class: "ask-jump",
 			onClick: Me
@@ -18408,7 +18411,7 @@ var Hw = { class: "ask-page" }, Uw = { class: "spread ask-heading" }, Ww = { cla
 				I(Lx) ? (H(), U("p", UE, [K(" 术语目录加载失败：" + P(I(Lx)) + "。仍可直接提问， ", 1), G("button", {
 					type: "button",
 					class: "plain",
-					onClick: ft
+					onClick: pt
 				}, "重试加载目录")])) : q("", !0),
 				G("details", WE, [G("summary", null, " 附件限制：单文件 ≤ " + P(Xe(p.value)) + "，单问最多 " + P(f.value) + " 个，" + P(I(Gx) ? "登录用户" : "访客") + "保留 " + P(Ze(h.value)), 1), G("p", null, " 支持 PNG/JPG/WEBP/GIF 图片（单边 ≤ " + P(u.value.max_image_edge) + " px，总像素 ≤ " + P(Math.round((u.value.max_image_pixels || 25e6) / 1e4)) + " 万）及 PDF（最多 " + P(u.value.max_pdf_pages) + " 页）、DOCX（正文展开 ≤ " + P(Xe(u.value.max_docx_xml_bytes)) + "）、TXT/MD/CSV/JSON（读取前 " + P(Xe(u.value.max_text_read_bytes)) + "）。当前配额：最多保留 " + P(g.value) + " 个 / " + P(Xe(_.value)) + "，每分钟最多上传 " + P(v.value) + " 次；超期自动分批清理。 ", 1)]),
 				se.value ? (H(), U("p", GE, " 云端模式会发送问题与候选段落至 Moark；上传附件默认仅在本地读取，需逐次明确授权后才发送必要内容。请勿提交真实病历或身份信息。选「本地规则」可离线使用。 ")) : q("", !0),
@@ -18520,7 +18523,7 @@ var Hw = { class: "ask-page" }, Uw = { class: "spread ask-heading" }, Ww = { cla
 			])
 		])])]));
 	}
-}, [["__scopeId", "data-v-4d8c717a"]]);
+}, [["__scopeId", "data-v-9c112266"]]);
 // src/Wiki.vue
 Z();
 var hD = { class: "heading" }, gD = { key: 0 }, _D = {
