@@ -156,6 +156,11 @@ const MIME_EXTENSIONS = {
   'application/json': 'json',
 }
 const previous = shallowRef(null)
+// A late catalog may fill the options, but only an untouched page may start a sample.
+let allowInitialSample = true
+function markInteraction() {
+  allowInitialSample = false
+}
 const hasChoice = computed(() => result.value?.conversation?.needs_choice)
 function changeContext(event) {
   const key = event.target.value
@@ -544,12 +549,14 @@ watch(
   },
 )
 function openPicker() {
+  markInteraction()
   attachmentInput.value?.click()
 }
 async function addFiles(files) {
   if (pending.value || uploading.value) return notice('请等待当前操作完成后再添加附件')
   const list = [...(files || [])]
   if (!list.length) return
+  markInteraction()
   attachError.value = ''
   for (const file of list) {
     const label = file.name || '附件'
@@ -625,6 +632,7 @@ async function removeAttachment(item) {
   }
 }
 async function submit(text, isSample = false, automatic = false) {
+  if (!automatic) markInteraction()
   if (pending.value) return
   if (uploading.value) return notice('附件仍在上传，请稍候')
   if (!text.trim()) return notice('请先输入问题')
@@ -792,7 +800,7 @@ onMounted(async () => {
   // A /#ask/<term> deep link needs the lazily loaded catalogue to preselect
   // its context. A failed catalogue still leaves the question usable.
   await catalogRequest
-  if (scope.disposed) return
+  if (scope.disposed || !allowInitialSample) return
   if (!ctx.value && terms.value.has(props.route.id)) ctx.value = props.route.id
   submit(
     !ctx.value
@@ -1068,6 +1076,8 @@ onMounted(async () => {
               class="composer"
               :class="{ 'drop-active': isOverDropZone }"
               id="qa"
+              @input="markInteraction"
+              @change="markInteraction"
               @submit.prevent="submit(q)"
             >
               <div v-if="isOverDropZone" class="drop-hint" role="status">

@@ -20,6 +20,48 @@ const dashboard = shallowRef(null),
   dashboardError = ref('')
 const scope = createScope()
 const reloadChannel = scope.channel()
+const draftChannel = scope.channel()
+const draftBusy = ref(false)
+const draftError = ref('')
+const refreshing = ref(false)
+// Keep the last row as a lookahead to detect both the end and a shifted queue.
+const draftLimit = 200
+function draftPage(rows) {
+  return { drafts: rows.slice(0, draftLimit - 1), nextDraft: rows[draftLimit - 1]?.id }
+}
+async function loadMoreDrafts() {
+  const current = dashboard.value
+  if (!current?.nextDraft || draftBusy.value || refreshing.value) return
+  const turn = draftChannel.start()
+  draftBusy.value = true
+  draftError.value = ''
+  try {
+    const rows = await api(
+      `/api/revisions?limit=${draftLimit}&offset=${current.drafts.length}`,
+      undefined, undefined, { signal: turn.signal },
+    )
+    if (!turn.current() || current !== dashboard.value) return
+    if (rows[0]?.id !== current.nextDraft) {
+      notice('修订队列已变化，正在重新加载首页。')
+      await reload()
+      return
+    }
+    const { drafts, nextDraft } = draftPage(rows)
+    const seen = new Set(current.drafts.map(row => row.id))
+    dashboard.value = {
+      ...current,
+      drafts: current.drafts.concat(drafts.filter(row => !seen.has(row.id))),
+      nextDraft,
+    }
+  } catch (e) {
+    if (!turn.current() || isAbortError(e)) return
+    if (e.status === 401) handle(e)
+    else draftError.value = e.message || '无法读取后续草稿。'
+  } finally {
+    if (turn.current()) draftBusy.value = false
+    turn.end()
+  }
+}
 const revisionChannel = scope.channel()
 const actionChannel = scope.channel()
 const editScopes = new Set()
@@ -49,19 +91,23 @@ function handle(e) {
 }
 async function reload(initial = false) {
   const turn = reloadChannel.start()
+  draftChannel.cancel()
+  draftBusy.value = false
+  draftError.value = ''
+  refreshing.value = true
   try {
     const [sources, drafts, log, archive] = await withRetries(
       () =>
         Promise.all([
           api('/api/admin/sources', undefined, undefined, { signal: turn.signal }),
-          api('/api/revisions?limit=200', undefined, undefined, { signal: turn.signal }),
+          api(`/api/revisions?limit=${draftLimit}`, undefined, undefined, { signal: turn.signal }),
           api('/api/admin/audit', undefined, undefined, { signal: turn.signal }),
           api('/api/admin/sources?withdrawn=true', undefined, undefined, { signal: turn.signal }),
         ]),
       { attempts: 2, signal: turn.signal, base: 300 },
     )
     if (!turn.current()) return false
-    dashboard.value = { sources, drafts, log, archive }
+    dashboard.value = { sources, ...draftPage(drafts), log, archive }
     dashboardError.value = ''
     return true
   } catch (e) {
@@ -74,6 +120,7 @@ async function reload(initial = false) {
     }
     throw e
   } finally {
+    if (turn.current()) refreshing.value = false
     if (initial) bootLoading.value = false
     turn.end()
   }
@@ -280,6 +327,17 @@ async function action(act, data) {
                 <span class="tag">{{ labels[d.review] || d.review }}</span></button
               ><small v-if="!dashboard.drafts.length">暂无草稿</small>
             </div>
+            <p v-if="draftError" role="alert">{{ draftError }}</p>
+            <button
+              v-if="dashboard.nextDraft"
+              type="button"
+              data-action="more-drafts"
+              :disabled="draftBusy || refreshing"
+              @click="loadMoreDrafts"
+            >
+              {{ draftBusy ? '加载中…' : draftError ? '重试加载草稿' : '加载更多草稿' }}
+            </button>
+            <small v-else-if="dashboard.drafts.length" role="status">已显示全部 {{ dashboard.drafts.length }} 份草稿</small>
           </div>
           <div class="panel">
             <h3>发布中的来源</h3>

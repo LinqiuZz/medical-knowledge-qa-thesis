@@ -808,3 +808,67 @@ test('unsupported source-contract and jobs routes explain the upgrade instead of
     await page.close();
   }
 });
+
+test('draft queue reaches every revision, retries a failed page and keeps unsaved edits', { timeout: 90000 }, async () => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  page.setDefaultTimeout(10000);
+  const draft = makeArticle('queueprobe', '翻页验证');
+  const rid = await createDraft(draft);
+  let rows = [];
+  let failNext = false;
+  const offsets = [];
+  await page.route(url => url.pathname === '/api/revisions', async route => {
+    const params = new URL(route.request().url()).searchParams;
+    const offset = Number(params.get('offset') || 0);
+    offsets.push(offset);
+    if (failNext && offset > 0) {
+      failNext = false;
+      return route.fulfill({ status: 503, json: { detail: '草稿读取中断' } });
+    }
+    return route.fulfill({ json: rows.slice(offset, offset + Number(params.get('limit'))) });
+  });
+  const panel = page.locator('aside .panel').filter({ hasText: '修订队列' });
+  const more = panel.locator('[data-action="more-drafts"]');
+  const ids = () => panel.locator('[data-open]').evaluateAll(buttons => buttons.map(b => b.dataset.open));
+  try {
+    for (const size of [201, 0, 199, 200, 401]) {
+      rows = Array.from({ length: size }, (_, index) => ({
+        id: index === (size === 401 ? 0 : size - 1) ? rid : 'row' + index,
+        source: index === (size === 401 ? 0 : size - 1) ? draft.source : 'fixture' + index,
+        version: 1, review: 'pending',
+      }));
+      if (size === 201) await loginAdmin(page);
+      else await page.reload();
+      await panel.waitFor();
+      if (size === 201) {
+        const first = await ids();
+        failNext = true;
+        await more.click();
+        await panel.getByText(/草稿读取中断/).waitFor();
+        assert.deepEqual(await ids(), first);
+        await more.click();
+        await panel.locator('[data-open="' + rid + '"]').waitFor();
+        assert.equal(offsets.at(-1), offsets.at(-2));
+        await panel.locator('[data-open="' + rid + '"]').click();
+        await page.locator('#editor [data-action="approved"]').waitFor();
+        assert.match(await page.locator('#editor h2').innerText(), /queueprobe/);
+      }
+      const title = page.locator('#editor [data-key=title]');
+      if (size === 401) {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await panel.locator('[data-open="' + rid + '"]').click();
+        await page.locator('#editor .revision-form summary').click();
+        await title.fill('草稿翻页后保留');
+      }
+      for (let i = 0; i < 4 && await more.count(); i++) {
+        await more.click();
+        await panel.locator('[data-action="more-drafts"]:disabled').waitFor({ state: 'detached' });
+      }
+      assert.deepEqual(await ids(), rows.map(row => row.id));
+      if (size === 401) assert.equal(await title.inputValue(), '草稿翻页后保留');
+      assert.equal(await more.count(), 0);
+    }
+  } finally {
+    await page.close();
+  }
+});
