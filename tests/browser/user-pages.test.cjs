@@ -660,3 +660,46 @@ test('Evidence: an unsafe reading_url alone shows the HTTPS notice while the saf
     await page.close();
   }
 });
+
+test('Learning pages: responsive indexes, active term and profile disclosure', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  try {
+    const { marker } = await enterNewUser(page);
+    await seedQA(page, marker, 'P波反映什么？');
+    await seedQA(page, marker, 'QT间期是什么？');
+    await page.goto(host + '/#wiki/QT');
+    await page.locator('#entry h2').first().waitFor();
+    await page.waitForFunction(() => {
+      const item = document.querySelector('#terms [aria-current][data-wiki="QT"]')?.getBoundingClientRect();
+      const list = document.querySelector('#terms')?.getBoundingClientRect();
+      return item && item.top >= list.top && item.bottom <= list.bottom;
+    });
+    const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await fits();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const toggle = page.locator('.learning-index button.learning-toggle');
+    await toggle.waitFor();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    await toggle.press('Enter');
+    await page.locator('[data-wiki="QRS"]').click();
+    await page.locator('#entry h2').filter({ hasText: 'QRS' }).waitFor();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    await fits();
+    await page.goto(host + '/#history');
+    await page.locator('.record-detail h2').waitFor();
+    await toggle.click();
+    await page.locator('.record-row').filter({ hasText: 'P波反映什么' }).click();
+    await page.locator('.record-detail h2').filter({ hasText: 'P波反映什么' }).waitFor();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    await fits();
+    await page.goto(host + '/#profile');
+    const security = page.getByRole('button', { name: '修改密码', exact: true });
+    await security.click();
+    await page.locator('#old-password').waitFor({ state: 'hidden' });
+    await security.press('Enter');
+    await page.locator('#old-password').waitFor();
+    await fits();
+  } finally {
+    await page.close();
+  }
+});

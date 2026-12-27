@@ -70,11 +70,6 @@ blockquote {
 .grid.reverse {
   grid-template-columns: minmax(230px, 26%) minmax(0, 1fr);
 }
-.directory {
-  padding: 16px;
-  position: sticky;
-  top: 90px;
-}
 .search-field {
   display: flex;
   align-items: center;
@@ -533,9 +528,6 @@ blockquote {
   .ask-grid,
   .atlas-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .directory {
-    position: static;
   }
   #terms {
     max-height: 165px;

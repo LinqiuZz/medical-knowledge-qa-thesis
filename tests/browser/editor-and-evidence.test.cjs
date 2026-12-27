@@ -431,7 +431,8 @@ test('narrow screen supports alias search, linked concepts and correct versioned
   const page=await browser.newPage({viewport:{width:390,height:844}});
   try {
     await page.goto(host+'/#wiki');
-    await page.selectOption('#term-kind','波形');
+    await page.locator('#term-kind').click();
+    await page.getByRole('option',{name:'波形',exact:true}).click();
     await page.fill('#filter',' ＱＲＳ  波群');
     assert.equal(await page.locator('#terms button').count(),1);
     await page.locator('[data-wiki=QRS]').click();
