@@ -1,20 +1,78 @@
 from collections import Counter
+from contextlib import closing
+import struct
 from urllib.parse import urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import store, textbooks
+from app import embeddings, store, textbooks, vector_index
 from app.main import app
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.delenv("ECG_SEED_PROFILE", raising=False)
+    monkeypatch.delenv("WEMM_API_KEY", raising=False)
     monkeypatch.setenv("ECG_DB", str(tmp_path / "textbooks.db"))
     monkeypatch.setenv("NEO4J_URI", "")
     with TestClient(app) as http:
         yield http
+
+
+def test_semantic_fallback_skips_reading_cards(client, monkeypatch):
+    def unexpected(*args, **kwargs):
+        raise AssertionError("fallback must not materialize reading cards or call embeddings")
+
+    monkeypatch.setattr(vector_index, "reading_cards", unexpected)
+    monkeypatch.setattr(embeddings, "embed_texts", unexpected)
+    url = "/api/textbooks/search"
+    chapter = {"book": "openrnnhp", "chapter": "ch12"}
+    for enabled, status in [(False, "disabled"), (True, "not_indexed")]:
+        monkeypatch.setattr(embeddings, "enabled", lambda: enabled)
+        for scope in ({}, chapter, {**chapter, "offset": 5}, {"book": "missing"},
+                      {"chapter": "missing"}, {**chapter, "seq": 1}):
+            args = dict(q="heart", limit=5, **scope)
+            normal = client.get(url, params=args).raise_for_status().json()
+            semantic = client.get(url, params={**args, "semantic": True}).raise_for_status().json()
+            if "seq" not in scope:
+                meta = semantic.pop("vectors")
+                if "missing" in scope.values():
+                    assert meta == {"status": "empty"}
+                else:
+                    assert meta["status"] == status and meta["indexed"] == 0
+                    assert meta["total"] == (200 if scope else 13575)
+            assert semantic == normal
+
+
+def test_indexed_reading_limits_cards_to_visible_chapter(client, monkeypatch):
+    monkeypatch.setenv("WEMM_DIMENSIONS", "2")
+    monkeypatch.setattr(embeddings, "enabled", lambda: True)
+    monkeypatch.setattr(embeddings, "embed_texts", lambda texts: [[1, 0]])
+    book, chapter = "openrnnhp", "ch12"
+    with store.database() as db:
+        cards = vector_index.reading_cards(db, book, chapter)
+        assert len(cards) == 200
+        assert all((row["book"], row["chapter"]) == (book, chapter) for row in cards.values())
+        rid = store.active(db, "book_" + book)
+    with closing(vector_index.connect(True)) as index, index:
+        index.executemany(
+            "INSERT OR IGNORE INTO vectors VALUES (?,?)",
+            [(vector_index.key(vector_index.text(row)), struct.pack("<ff", 1, 0))
+             for row in cards.values()],
+        )
+    params = dict(q="heart", semantic=True, book=book, chapter=chapter, offset=35)
+    url = "/api/textbooks/search"
+    result = client.get(url, params=params).raise_for_status().json()
+    assert result["vectors"]["total"] == 200
+    assert result["total"] == 40 and len(result["items"]) == 5
+    assert all(row["chapter"] == chapter and row["book"] == book for row in result["items"])
+    with store.database(True) as db:
+        store.retire(db, rid, "reviewer")
+    for enabled in (True, False):
+        monkeypatch.setattr(embeddings, "enabled", lambda: enabled)
+        result = client.get(url, params=params).raise_for_status().json()
+        assert result == {"items": [], "total": 0, "vectors": {"status": "empty"}}
 
 
 def test_shelf_and_sources(client):
