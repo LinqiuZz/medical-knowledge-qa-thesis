@@ -1,4 +1,5 @@
 <script setup>
+import './admin-layout.css'
 import { computed, onMounted, ref } from 'vue'
 import {
   ArrowDown,
@@ -241,7 +242,7 @@ async function save(kind) {
 onMounted(load)
 </script>
 <template>
-  <div class="board stack">
+  <div class="board stack management">
     <div class="heading spread">
       <div>
         <h1><Gauge :size="28" />评测看板</h1>

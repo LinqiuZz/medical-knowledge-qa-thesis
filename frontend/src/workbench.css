@@ -31,11 +31,14 @@
 .ask-body > * {
   min-width: 0;
 }
-.ask-page {
+/* One desktop frame for all authenticated and public workbench routes. */
+.workspace-page {
   max-width: 1240px;
   margin-inline: auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.ask-heading h1 {
+.workspace-page h1 {
   font-size: 27px;
 }
 .ask-heading {
@@ -77,7 +80,8 @@
 .ask-page #answer:empty {
   display: none;
 }
-.ask-page .panel,
+.workspace-page .panel,
+.management.board .metric,
 .ask-page .hero {
   border-radius: 18px;
   background: var(--paper-solid);
@@ -96,7 +100,7 @@
 }
 .ask-page .hero::before,
 .ask-page .hero::after,
-.ask-page .panel::before {
+.workspace-page .panel::before {
   display: none;
 }
 .ask-page .composer {
@@ -205,6 +209,9 @@
   .ask-page .ref {
     min-height: 44px;
   }
+  .workspace-page h1 {
+    font-size: 23px;
+  }
   .ask-heading h1 {
     font-size: 22px;
   }
@@ -241,4 +248,205 @@
     flex-basis: 100%;
     justify-content: center;
   }
+}
+
+/* Reading and exploration use the same frame as the question workspace. */
+.network-view #inspector {
+  background: var(--paper-solid);
+  box-shadow: 0 4px 16px #193e6f06;
+}
+.reading-layout.indexed {
+  display: grid;
+  grid-template-columns: clamp(248px, 24vw, 316px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.books-page .passage-index {
+  position: sticky;
+  top: 76px;
+  padding: 14px;
+  max-height: calc(100dvh - 92px);
+  overflow: auto;
+  z-index: 3;
+}
+.read-term {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.passage-index .index-body {
+  gap: 2px;
+}
+.passage-index > div button {
+  display: flex;
+  width: 100%;
+  align-items: start;
+  justify-content: start;
+  gap: 10px;
+  padding: 12px 9px;
+  text-align: left;
+  font-size: 14px;
+  border: 0;
+  background: transparent;
+}
+.passage-index > div button:is(:hover, [aria-current]) {
+  background: var(--soft);
+  color: var(--primary);
+}
+.passage-index b {
+  color: var(--primary);
+  min-width: 22px;
+}
+.passage-index small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.reading-layout #blocks,
+.passage-index span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#blocks article {
+  scroll-margin-top: 84px;
+}
+#blocks article:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.books-page #blocks p {
+  max-width: 76ch;
+}
+.network-view .atlas-grid {
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 25vw, 340px);
+}
+.network-view .atlas-tools {
+  gap: 12px;
+}
+.network-view .atlas-tools #origin {
+  min-width: 0;
+}
+.network-view .map-nav {
+  gap: 8px 16px;
+  margin-bottom: 14px;
+}
+.network-view .map-nav a,
+.network-view .levels button,
+.network-view .zoom button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.inspector-heading {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.inspector-heading .back-map {
+  display: none;
+}
+@media (max-width: 960px) {
+  .reading-layout.indexed,
+  .network-view .atlas-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .books-page .passage-index {
+    top: 62px;
+    padding: 4px 14px;
+    max-height: 52dvh;
+  }
+  #blocks article {
+    scroll-margin-top: 132px;
+  }
+  .network-view #inspector {
+    height: auto;
+    border: 0;
+    padding: 0 16px 18px;
+  }
+  .network-view #atlasSVG {
+    height: clamp(280px, 40dvh, 400px);
+  }
+  .inspector-heading .back-map {
+    display: inline-flex;
+    min-height: 44px;
+  }
+  .network-view .atlas-tools label {
+    min-width: 0;
+  }
+  .network-view .atlas-tools #origin {
+    width: min(52vw, 260px);
+  }
+}
+
+/* Shared Reka UI picker surface, including portalled items. */
+.workspace-trigger,
+.workspace-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+}
+.workspace-trigger {
+  min-width: 0;
+  min-height: 44px;
+}
+.workspace-trigger:disabled {
+  opacity: 0.6;
+}
+.workspace-trigger span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workspace-menu {
+  z-index: 1100;
+  width: min(max(250px, var(--reka-select-trigger-width)), 92vw);
+  max-height: min(340px, var(--reka-select-content-available-height));
+  padding: 5px;
+  background: var(--paper-solid, var(--bg));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 36px #10153728;
+}
+.workspace-option {
+  padding: 8px 12px;
+  min-height: 44px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.workspace-option[data-disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.workspace-option[data-highlighted] {
+  background: var(--soft);
+  color: var(--primary);
+  outline: none;
+}
+
+.workspace-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--shade);
+  border-radius: 12px;
+  padding: 4px;
+}
+.workspace-switch button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 7px 14px;
+  font-size: 14px;
+  min-height: 44px;
+  box-shadow: none;
+}
+.workspace-switch button[data-state='on'] {
+  background: var(--paper-solid);
+  color: var(--primary);
+  border-color: var(--line);
 }

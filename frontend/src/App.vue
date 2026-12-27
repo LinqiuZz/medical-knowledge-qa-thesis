@@ -348,7 +348,7 @@ onUnmounted(() => {
         </section>
         <div v-else-if="!ready" class="loading"><Activity class="breath" /> 正在连接本地知识库…</div>
         <Transition name="page" mode="out-in"
-          ><component v-if="ready" :is="components[route.page]" :key="staticPage || hash" :route="route"
+          ><component v-if="ready" :is="components[route.page]" class="workspace-page" :key="staticPage || hash" :route="route"
         /></Transition>
       </main>
       <footer class="disclaimer">

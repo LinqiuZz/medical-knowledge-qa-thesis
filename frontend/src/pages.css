@@ -70,11 +70,6 @@ blockquote {
 .grid.reverse {
   grid-template-columns: minmax(230px, 26%) minmax(0, 1fr);
 }
-.directory {
-  padding: 16px;
-  position: sticky;
-  top: 90px;
-}
 .search-field {
   display: flex;
   align-items: center;
@@ -154,13 +149,6 @@ blockquote {
 .map-key,
 .zoom {
   background: var(--paper);
-}
-.levels {
-  background: var(--shade);
-}
-.levels button[aria-pressed='true'] {
-  background: var(--primary);
-  color: var(--paper);
 }
 .map-node rect {
   fill: var(--paper);
@@ -372,16 +360,6 @@ blockquote {
 .admin-view .list button {
   gap: 6px;
 }
-.evaluate #summary {
-  background: linear-gradient(116deg, #282952, #46488b);
-  color: #fff;
-}
-.evaluate #summary strong {
-  color: #a3ffe6;
-}
-.evaluate #summary small {
-  color: #e1e1ff;
-}
 .evaluate .duo section:first-child,
 .evaluate #questions button:hover {
   background: var(--shade);
@@ -533,9 +511,6 @@ blockquote {
   .ask-grid,
   .atlas-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .directory {
-    position: static;
   }
   #terms {
     max-height: 165px;
@@ -878,31 +853,11 @@ blockquote {
 .evaluate #questions .tag {
   display: inline-flex;
 }
-.evaluate #summary {
-  background: linear-gradient(115deg, #272f57, #494783) !important;
-}
-.evaluate #summary small {
-  color: #d8ddff !important;
-}
 .evaluate .workspace #detail {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.evaluate td,
-.evaluate th {
-  padding: 11px;
-  border-bottom: 1px solid var(--line);
-}
-.evaluate td {
-  font-variant-numeric: tabular-nums;
-}
-.evaluate progress {
-  width: 94px;
-}
-.evaluate progress::-webkit-progress-value {
-  background: #776de7;
-}
-.evaluate .bar span {
+.evaluate .rate-cell span {
   min-width: 0;
 }
 #find-source {
@@ -917,7 +872,7 @@ blockquote {
   }
 }
 @media (max-width: 640px) {
-  .evaluate .bar progress {
+  .evaluate .rate-cell progress {
     display: none;
   }
   .evaluate .row {

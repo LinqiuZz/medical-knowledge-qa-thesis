@@ -3,6 +3,8 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { api, notice } from './service.js'
 import { createScope, isAbortError, retryDelay, withRetries } from './request.js'
 import { JOB_STATES as states, JOB_KIND_LABELS as names, JOB_ERROR_LABELS as errors, jobResultSummary, parseDraftBatch, collectRevisionMeta, readPickedFile } from './admin-state.js'
+import { CollapsibleRoot, CollapsibleContent, CollapsibleTrigger } from 'reka-ui'
+import { ChevronDown } from '@lucide/vue'
 import BatchOutcome from './BatchOutcome.vue'
 
 const emit = defineEmits(['changed'])
@@ -33,6 +35,7 @@ const metaBusy = ref(false)
 
 const isActive = (job) => job.state === 'queued' || job.state === 'running'
 const activeCount = computed(() => jobs.value.filter(isActive).length)
+defineExpose({ activeCount })
 const viewRows = computed(() => jobs.value.map((job) => ({ ...job, summary: jobResultSummary(job) })))
 
 function clearPoll() {
@@ -229,84 +232,88 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <details class="panel maintenance" id="admin-jobs" open>
-    <summary>后台任务与维护反馈 · {{ activeCount }} 项进行中</summary>
-    <p class="muted">
-      导入草稿、构建向量或同步图谱会进入单一后台队列。任务失败与刷新中断分开显示；空结果不会当作成功导入。
-    </p>
-    <div class="row job-controls">
-      <input
-        ref="fileInput"
-        id="job-import-file"
-        type="file"
-        accept=".json,application/json"
-        aria-label="草稿 JSON 文件"
-        :disabled="busy || cooldown > 0"
-        @change="readDraftFile"
-      />
-      <button type="button" data-action="job-import" :disabled="busy || cooldown > 0" @click="submit('import')">
-        提交导入任务
-      </button>
-      <button type="button" data-action="job-vectors" :disabled="busy || cooldown > 0" @click="submit('vectors')">
-        构建向量
-      </button>
-      <button type="button" data-action="job-graph" :disabled="busy || cooldown > 0" @click="submit('graph')">
-        同步图谱任务
-      </button>
-      <button type="button" @click="manualLoad" :disabled="refreshing">刷新任务</button>
-      <button v-if="!paused" type="button" @click="pausePolling" :disabled="!activeCount && !refreshing">暂停自动刷新</button>
-      <button v-else type="button" @click="manualLoad">继续刷新</button>
-    </div>
-    <textarea
-      id="job-import-json"
-      v-model="draftText"
-      rows="3"
-      aria-label="草稿批次 JSON"
-      placeholder="草稿 JSON 数组：每项含 article（可选 base_revision）"
-      :disabled="busy"
-    ></textarea>
-    <p v-if="cooldown" class="warn">维护队列已满，约 {{ cooldown }} 秒后可重试。</p>
-    <p v-if="submitError" role="alert" class="warn">{{ submitError }}</p>
-    <div v-if="initialError" role="alert" class="line">
-      <p>{{ initialError }}</p>
-      <button type="button" @click="loadJobs(true)">重试</button>
-    </div>
-    <p v-if="!loaded && !initialError && loading" class="muted">正在读取后台任务…</p>
-    <div v-if="loaded" id="jobs-loaded">
-      <p v-if="!jobs.length" id="jobs-empty" class="muted">暂无后台任务。</p>
-      <div v-else id="job-list" class="list job-list">
-        <article v-for="job in viewRows" :key="job.id" class="job-row" :data-job-id="job.id">
-          <div class="spread">
-            <div class="row">
-              <span class="tag">{{ states[job.state] || job.state }}</span>
-              <b>{{ names[job.kind] || job.kind }}</b>
-            </div>
-            <small>{{ new Date(job.created).toLocaleString() }} · {{ job.id.slice(0, 8) }}</small>
-          </div>
-          <p v-if="job.state === 'failed'" class="warn">
-            失败：{{ errors[job.error] || job.error || '未知错误' }}<code v-if="job.error">{{ job.error }}</code>
-          </p>
-          <template v-else-if="job.summary?.import">
-            <p v-if="job.summary.empty" class="warn">{{ job.summary.text }}</p>
-            <BatchOutcome :result="job.result" :created-meta="createdMeta" created-label="已创建草稿" />
-          </template>
-          <p v-else-if="job.summary" class="muted">{{ job.summary.text }}</p>
-        </article>
+  <CollapsibleRoot class="panel maintenance" id="admin-jobs" default-open :unmount-on-hide="false">
+    <CollapsibleTrigger class="job-toggle">
+      后台任务与维护反馈 · {{ activeCount }} 项进行中 <ChevronDown :size="18" />
+    </CollapsibleTrigger>
+    <CollapsibleContent>
+      <p class="muted">
+        导入草稿、构建向量或同步图谱会进入单一后台队列。任务失败与刷新中断分开显示；空结果不会当作成功导入。
+      </p>
+      <div class="row job-controls">
+        <input
+          ref="fileInput"
+          id="job-import-file"
+          type="file"
+          accept=".json,application/json"
+          aria-label="草稿 JSON 文件"
+          :disabled="busy || cooldown > 0"
+          @change="readDraftFile"
+        />
+        <button type="button" data-action="job-import" :disabled="busy || cooldown > 0" @click="submit('import')">
+          提交导入任务
+        </button>
+        <button type="button" data-action="job-vectors" :disabled="busy || cooldown > 0" @click="submit('vectors')">
+          构建向量
+        </button>
+        <button type="button" data-action="job-graph" :disabled="busy || cooldown > 0" @click="submit('graph')">
+          同步图谱任务
+        </button>
+        <button type="button" @click="manualLoad" :disabled="refreshing">刷新任务</button>
+        <button v-if="!paused" type="button" @click="pausePolling" :disabled="!activeCount && !refreshing">暂停自动刷新</button>
+        <button v-else type="button" @click="manualLoad">继续刷新</button>
       </div>
-    </div>
-    <p v-if="metaFailed.length" id="jobs-meta-failed" class="warn">
-      有 {{ metaFailed.length }} 条已创建草稿的来源信息未读取成功。
-      <button type="button" data-action="retry-jobs-meta" :disabled="metaBusy" @click="retryMeta">
-        {{ metaBusy ? '正在重试…' : '重试读取来源信息' }}
-      </button>
-    </p>
-    <div v-if="pollError && loaded" id="jobs-refresh-error" class="line warn" role="status">
-      <b>任务刷新中断：</b>{{ pollError }}<br />
-      <small>后台任务可能仍在运行；将自动重试，不会把列表当作空结果。</small>
-      <button type="button" @click="manualLoad">立即刷新</button>
-    </div>
-    <p v-if="paused" class="muted">已暂停自动刷新，后台任务仍在运行。</p>
-  </details>
+      <textarea
+        id="job-import-json"
+        v-model="draftText"
+        rows="3"
+        aria-label="草稿批次 JSON"
+        placeholder="草稿 JSON 数组：每项含 article（可选 base_revision）"
+        :disabled="busy"
+      ></textarea>
+      <p v-if="cooldown" class="warn">维护队列已满，约 {{ cooldown }} 秒后可重试。</p>
+      <p v-if="submitError" role="alert" class="warn">{{ submitError }}</p>
+      <div v-if="initialError" role="alert" class="line">
+        <p>{{ initialError }}</p>
+        <button type="button" @click="loadJobs(true)">重试</button>
+      </div>
+      <p v-if="!loaded && !initialError && loading" class="muted">正在读取后台任务…</p>
+      <div v-if="loaded" id="jobs-loaded">
+        <p v-if="!jobs.length" id="jobs-empty" class="muted">暂无后台任务。</p>
+        <div v-else id="job-list" class="list job-list">
+          <article v-for="job in viewRows" :key="job.id" class="job-row" :data-job-id="job.id">
+            <div class="spread">
+              <div class="row">
+                <span class="tag">{{ states[job.state] || job.state }}</span>
+                <b>{{ names[job.kind] || job.kind }}</b>
+              </div>
+              <small>{{ new Date(job.created).toLocaleString() }} · {{ job.id.slice(0, 8) }}</small>
+            </div>
+            <p v-if="job.state === 'failed'" class="warn">
+              失败：{{ errors[job.error] || job.error || '未知错误' }}<code v-if="job.error">{{ job.error }}</code>
+            </p>
+            <template v-else-if="job.summary?.import">
+              <p v-if="job.summary.empty" class="warn">{{ job.summary.text }}</p>
+              <BatchOutcome :result="job.result" :created-meta="createdMeta" created-label="已创建草稿" />
+            </template>
+            <p v-else-if="job.summary" class="muted">{{ job.summary.text }}</p>
+          </article>
+        </div>
+      </div>
+      <p v-if="metaFailed.length" id="jobs-meta-failed" class="warn">
+        有 {{ metaFailed.length }} 条已创建草稿的来源信息未读取成功。
+        <button type="button" data-action="retry-jobs-meta" :disabled="metaBusy" @click="retryMeta">
+          {{ metaBusy ? '正在重试…' : '重试读取来源信息' }}
+        </button>
+      </p>
+      <div v-if="pollError && loaded" id="jobs-refresh-error" class="line warn" role="status">
+        <b>任务刷新中断：</b>{{ pollError }}<br />
+        <small>后台任务可能仍在运行；将自动重试，不会把列表当作空结果。</small>
+        <button type="button" @click="manualLoad">立即刷新</button>
+      </div>
+      <p v-if="paused" class="muted">已暂停自动刷新，后台任务仍在运行。</p>
+    </CollapsibleContent>
+  </CollapsibleRoot>
 </template>
 
 <style scoped>
@@ -314,9 +321,18 @@ onUnmounted(() => {
   margin-top: 18px;
   min-width: 0;
 }
-summary {
-  cursor: pointer;
+.job-toggle {
+  width: 100%;
+  justify-content: space-between;
   font-weight: 600;
+  padding: 0;
+  min-height: 44px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.job-toggle[data-state="open"] svg {
+  transform: rotate(180deg);
 }
 .job-controls {
   margin-bottom: 8px;

@@ -1,5 +1,8 @@
 <script setup>
-import { ref, shallowRef, onMounted, computed } from 'vue'
+import { ref, shallowRef, onMounted, computed, watch } from 'vue'
+import LearningIndex from './LearningIndex.vue'
+import WorkspaceSelect from './WorkspaceSelect.vue'
+import { filterTerms } from './filter-terms.js'
 import { Search, ArrowRight, Workflow } from '@lucide/vue'
 import {
   health,
@@ -9,7 +12,6 @@ import {
   catalogLoading,
   loadCatalog,
   api,
-  normalizeTerm,
   sourceLabel,
   name,
   terms,
@@ -22,15 +24,23 @@ const kind = ref(''),
   edges = shallowRef([]),
   src = ref('本地发布记录'),
   issue = ref('')
-const kinds = computed(() => [...new Set(catalog.value.map((c) => c.kind))])
-const filtered = computed(() => {
-  const query = normalizeTerm(filter.value)
-  return catalog.value.filter(
-    (c) =>
-      (!kind.value || c.kind === kind.value) &&
-      (!query || [c.id, c.name, ...c.aliases].some((a) => normalizeTerm(a).includes(query))),
-  )
-})
+const kinds = computed(() => Object.fromEntries(catalog.value.map(({ kind }) => [kind, kind])))
+const showIndex = ref(!props.route.id)
+const termList = ref(null)
+// 只滚动目录，保留词条正文的阅读位置。
+watch(
+  [termList, catalogLoaded],
+  ([list]) => {
+    const current = list?.querySelector('[aria-current]')
+    if (!current) return
+    list.scrollTop +=
+      current.getBoundingClientRect().top -
+      list.getBoundingClientRect().top -
+      (list.clientHeight - current.offsetHeight) / 2
+  },
+  { flush: 'post' },
+)
+const filtered = computed(() => filterTerms(catalog.value, filter.value, kind.value))
 const definitions = computed(() => new Set(entry.value.definitions.map((s) => s.citation)))
 const sections = computed(() =>
   [...entry.value.sections].sort(
@@ -71,6 +81,7 @@ async function load() {
   }
 }
 function openTerm(key) {
+  showIndex.value = false
   location.hash = 'wiki/' + key
 }
 function retryCatalog() {
@@ -82,7 +93,7 @@ onMounted(() => {
 })
 </script>
 <template>
-  <div>
+  <div class="learning-page">
     <div class="heading">
       <h1>术语百科</h1>
       <p v-if="health.inventory && catalogLoaded">
@@ -94,8 +105,12 @@ onMounted(() => {
         术语目录暂不可用；下方词条详情仍可读取。
       </p>
     </div>
-    <div class="grid reverse">
-      <aside class="panel directory">
+    <div class="learning-grid">
+      <LearningIndex
+        v-model="showIndex"
+        title="术语目录"
+        :summary="catalogLoaded ? filtered.length + ' 个术语' : ''"
+      >
         <label class="search-field"
           ><Search :size="17" /><input
             id="filter"
@@ -103,18 +118,24 @@ onMounted(() => {
             aria-label="搜索术语"
             placeholder="搜索名称、别名或编号"
         /></label>
-        <select id="term-kind" v-model="kind" aria-label="术语分类">
-          <option value="">全部类别</option>
-          <option v-for="k in kinds" :key="k">{{ k }}</option>
-        </select>
+        <WorkspaceSelect
+          id="term-kind"
+          v-model="kind"
+          label="术语分类"
+          all="全部类别"
+          :options="kinds"
+          v-slot="{ item }"
+          >{{ item }}</WorkspaceSelect
+        >
         <p v-if="catalogError" id="catalog-error" class="muted" role="alert">
           术语目录加载失败：{{ catalogError }}
           <button id="retry-catalog" type="button" @click="retryCatalog">重试目录</button>
         </p>
-        <div v-else class="list" id="terms">
+        <div v-else ref="termList" class="list" id="terms">
           <button
             v-for="c in filtered"
             :class="{ sel: c.id === id }"
+            :aria-current="c.id === id ? 'true' : undefined"
             :data-wiki="c.id"
             :key="c.id"
             @click="openTerm(c.id)"
@@ -124,7 +145,7 @@ onMounted(() => {
           <p v-if="catalogLoading && !catalogLoaded">正在加载术语目录…</p>
           <p v-else-if="!filtered.length">暂无匹配条目</p>
         </div>
-      </aside>
+      </LearningIndex>
       <div id="entry" class="stack">
         <section v-if="issue" class="panel">{{ issue }} <button @click="load">重试</button></section>
         <template v-else-if="entry">
@@ -143,11 +164,13 @@ onMounted(() => {
               <small>{{ definitions.has(s.citation) ? '术语释义' : '关联资料' }}</small>
               <p>{{ s.text }}</p>
               <button class="ref" :data-ref="s.citation">
-                {{ sourceLabel(entry.citations.find((c) => c.id === s.citation)) }} ↗
+                {{ sourceLabel(entry.citations.find((c) => c.id === s.citation)) }}
+                ↗
               </button>
             </div>
             <blockquote v-for="m in entry.misconceptions" :key="m.citation">
-              易混点　{{ m.text }} <button class="ref" :data-ref="m.citation">查看出处 ↗</button>
+              易混点　{{ m.text }}
+              <button class="ref" :data-ref="m.citation">查看出处 ↗</button>
             </blockquote>
           </section>
           <section class="panel">
@@ -175,7 +198,8 @@ onMounted(() => {
             </div>
             <p v-else class="muted">暂无已发布的关系。</p>
             <div class="row line">
-              同段出现 <a v-for="k in entry.related" :key="k" :href="'#wiki/' + k">{{ name(k) }}</a>
+              同段出现
+              <a v-for="k in entry.related" :key="k" :href="'#wiki/' + k">{{ name(k) }}</a>
             </div>
           </section>
         </template>

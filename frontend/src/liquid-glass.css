@@ -268,7 +268,6 @@ select {
     color-mix(in srgb, var(--paper-solid) 38%, transparent);
 }
 
-.levels,
 .zoom,
 .map-key {
   background: var(--glass-surface);
@@ -278,11 +277,6 @@ select {
   box-shadow: var(--glass-inset);
 }
 
-.levels [aria-pressed='true'] {
-  background: var(--paper-solid);
-  color: var(--primary);
-  box-shadow: 0 3px 10px rgba(0, 102, 204, 0.14);
-}
 
 .map-node rect {
   fill: color-mix(in srgb, var(--paper-solid) 86%, transparent);

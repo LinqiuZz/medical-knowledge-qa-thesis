@@ -239,6 +239,120 @@ test('a health failure blocks the page with a retry and does not render stale co
   }
 })
 
+test('desktop workbench aligns page widths, headings and panels across routes', { timeout: 90000 }, async () => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  try {
+    const widths = new Map()
+    for (const [path, ready] of [
+      ['/#ask', '#go:enabled'],
+      ['/#wiki/QT', '#entry h2'],
+      ['/#network/QT', '#origin:enabled'],
+      ['/#ecg/ptbxl-00009', '#plot svg'],
+      ['/ui/books.html?q=心电图', '#blocks article'],
+      ['/ui/eval.html', '#scores tr'],
+    ]) {
+      await page.goto(host + path)
+      await page.locator(ready).first().waitFor()
+      for (const width of [1280, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 960 })
+        const result = await page.locator('#main > .workspace-page').evaluate(root => ({
+          width: root.offsetWidth,
+          heading: getComputedStyle(root.querySelector('h1')).fontSize,
+          radius: getComputedStyle(root.querySelector('.panel')).borderTopLeftRadius,
+          overflow: document.documentElement.scrollWidth > innerWidth,
+        }))
+        assert.equal(result.overflow, false, path + ' ' + width)
+        assert.equal(result.heading, '27px', path)
+        assert.equal(result.radius, '18px', path)
+        if (!widths.has(width)) widths.set(width, result.width)
+        assert.equal(result.width, widths.get(width), path)
+      }
+    }
+    assert.equal(widths.get(1920), 1240)
+  } finally {
+    await page.close()
+  }
+})
+
+test('desktop graph searches the full catalog and keeps the selected center on Escape', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, reducedMotion: 'reduce' })
+  page.setDefaultTimeout(8000)
+  try {
+    await page.goto(host + '/#network/QT')
+    await page.locator('#origin:enabled').click()
+    const input = page.getByLabel('查找中心术语')
+    const items = page.locator('.term-results [role=option]')
+    await items.first().waitFor()
+    assert.ok(await items.count() < 60, 'only the visible window and overscan should mount')
+    await input.fill('无匹配的术语编号')
+    await page.getByText('暂无匹配术语').waitFor()
+    await input.press('Escape')
+    await page.locator('#origin:focus').waitFor()
+    assert.equal(await page.locator('#origin').getAttribute('data-center'), 'QT')
+    await page.locator('#origin').click()
+    assert.equal(await input.inputValue(), '')
+    await input.fill(' ＱＲＳ  波群')
+    await items.first().filter({ hasText: /^QRS波群QRS$/ }).waitFor()
+    await page.locator('.term-results [data-highlighted]').filter({ hasText: /^QRS波群QRS$/ }).waitFor()
+    const positions = await items.evaluateAll(rows => rows.map(row => row.getBoundingClientRect().toJSON()))
+    assert.ok(positions.length > 1)
+    assert.ok(positions.slice(1).every((row, i) => row.top >= positions[i].bottom), 'long terms must not overlap')
+    await input.press('Enter')
+    await page.locator('[data-node="QRS"].level-0').waitFor()
+    assert.match(await page.locator('#origin').innerText(), /QRS/)
+    assert.equal(await page.locator('.term-picker').count(), 0)
+  } finally {
+    await page.close()
+  }
+})
+
+test('passage index jumps to the matching result and collapses on narrow screens', async () => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  try {
+    await page.goto(host + '/ui/books.html?q=心电图')
+    const index = page.locator('.passage-index')
+    const rows = index.locator('button[aria-controls^="passage-"]')
+    await rows.first().waitFor()
+    assert.equal(await rows.count(), 8)
+    await rows.nth(2).click()
+    await page.waitForSelector('#passage-2:focus')
+    await page.setViewportSize({ width: 390, height: 844 })
+    const toggle = index.getByRole('button', { name: /本页目录/ })
+    await toggle.click()
+    await rows.nth(5).click()
+    await page.waitForSelector('#passage-5:focus')
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+    const box = await page.locator('#passage-5').boundingBox()
+    assert.ok(box.y >= 110 && box.y < 844)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+    await page.click('#next')
+    await page.waitForURL(url => url.searchParams.get('offset') === '8')
+    await toggle.click()
+    assert.equal(await rows.first().locator('b').innerText(), '9')
+  } finally {
+    await page.close()
+  }
+})
+
+test('graph selection updates the textbook query and mobile return preserves zoom', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  try {
+    await page.goto(host + '/#network/QT')
+    await page.locator('[data-node="TW"]').click()
+    await page.click('#zoomIn')
+    const svg = page.locator('#atlasSVG')
+    const box = await svg.getAttribute('viewBox')
+    await page.getByRole('button', { name: '回到图谱' }).click()
+    assert.equal(await svg.getAttribute('viewBox'), box)
+    assert.equal(await page.locator('#inspector h2').innerText(), 'T波')
+    await page.getByRole('link', { name: '查教材' }).click()
+    await page.waitForURL(url => url.pathname === '/ui/books.html' && url.searchParams.get('q') === 'T波')
+    assert.equal(await page.inputValue('#q'), 'T波')
+  } finally {
+    await page.close()
+  }
+})
+
 test('an Ask term deep link waits for the catalog to preselect its context', { timeout: 90000 }, async () => {
   const page = await browser.newPage()
   try {

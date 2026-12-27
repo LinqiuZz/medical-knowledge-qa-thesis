@@ -705,6 +705,73 @@ test('rollback is confirmation-gated and only offered for a historical published
   }
 });
 
+test('mobile account forms expose actions and preserve keyboard access to OTP and reset', async () => {
+  const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(host + '/#login');
+    const fits = async selector => {
+      await page.locator(selector).waitFor();
+      assert.ok(await page.locator(selector).evaluate(el =>
+        el.getBoundingClientRect().bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth));
+    };
+    await fits('.guest');
+    await page.getByRole('tab', { name: '邮箱注册' }).click();
+    await fits('#login button[type=submit]');
+    await page.fill('#email', 'layout_' + randomBytes(4).toString('hex') + '@example.com');
+    await page.getByRole('button', { name: '发送验证码' }).click();
+    const progress = page.getByRole('progressbar', { name: '重新发送等待时间' });
+    await progress.waitFor({ timeout: 6000 });
+    assert.equal(await progress.getAttribute('aria-valuemax'), '60');
+    assert.ok(Number(await progress.getAttribute('aria-valuenow')) > 0);
+    await page.locator('#email-otp').fill('123456');
+    await page.getByRole('tab', { name: '找回密码' }).press('Enter');
+    await page.getByRole('heading', { name: '通过邮箱重置密码' }).waitFor();
+    assert.equal(await page.inputValue('#email-otp'), '');
+    await fits('#login button[type=submit]');
+  } finally {
+    await page.close();
+  }
+});
+
+test('maintenance toolbar moves focus and preserves selection, search and collapsed import input', async () => {
+  const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(8000);
+  try {
+    await loginAdmin(page);
+    const toolbar = page.getByRole('toolbar', { name: '维护区导航' });
+    const jump = async id => {
+      await toolbar.locator('[aria-controls="' + id + '"]').click();
+      assert.equal(await page.evaluate(() => document.activeElement.id), id);
+    };
+    const search = page.locator('#find-source');
+    assert.ok(await search.evaluate(el => el.getBoundingClientRect().bottom < innerHeight));
+    await search.fill('med_mr');
+    await page.locator('#published-list button').first().click();
+    await page.locator('#editor h2').filter({ hasText: 'med_mr' }).waitFor();
+    assert.equal(await page.locator('#published-list [aria-current=true]').count(), 1);
+    await jump('source-approval');
+    await jump('admin-jobs');
+    await page.fill('#job-import-json', '[]');
+    const toggle = page.locator('#admin-jobs .job-toggle');
+    await toggle.click();
+    await page.locator('#job-import-json').waitFor({ state: 'hidden' });
+    await toggle.press('Enter');
+    assert.equal(await page.inputValue('#job-import-json'), '[]');
+    await jump('admin-log');
+    await jump('source-index');
+    assert.equal(await search.inputValue(), 'med_mr');
+    await toolbar.locator('[aria-controls="source-index"]').press('ArrowRight');
+    await toolbar.locator('[aria-controls="editor"]:focus').press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'editor');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.goto(host + '/#admin-eval');
+    await page.locator('.board .cards').waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  } finally {
+    await page.close();
+  }
+});
+
 test('ordinary users have no admin navigation and are redirected away from #admin', { timeout: 45000 }, async () => {
   const username = 'reader_' + randomBytes(4).toString('hex');
   const context = await browser.newContext({ reducedMotion: 'reduce' });

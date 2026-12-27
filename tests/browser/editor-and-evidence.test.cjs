@@ -245,7 +245,8 @@ test('a teaching ECG label leads to its wiki and a cited answer', { timeout: 300
   try {
     await page.goto(host + '/#ask');
     await page.getByRole('link', { name: /从一段心电波形开始/ }).click();
-    await page.locator('#lead').selectOption('all');
+    await page.locator('#lead').click();
+    await page.getByRole('option', { name: '全部 12 导联' }).click();
     assert.equal(await page.locator('#plot polyline').count(), 12);
     await page.locator('#prediction a[href="#wiki/SR"]').click();
     await page.locator('#entry .line p').first().waitFor();
@@ -431,7 +432,8 @@ test('narrow screen supports alias search, linked concepts and correct versioned
   const page=await browser.newPage({viewport:{width:390,height:844}});
   try {
     await page.goto(host+'/#wiki');
-    await page.selectOption('#term-kind','波形');
+    await page.locator('#term-kind').click();
+    await page.getByRole('option',{name:'波形',exact:true}).click();
     await page.fill('#filter',' ＱＲＳ  波群');
     assert.equal(await page.locator('#terms button').count(),1);
     await page.locator('[data-wiki=QRS]').click();
@@ -465,7 +467,8 @@ test('an invalid upload preserves the labelled previous wave; the original sampl
     assert.match(await page.locator('#waveSource').textContent(),/study\.json/);
     await upload('invalid.json','bad-json');
     await page.locator('#importStatus').filter({hasText:'有效的 JSON'}).waitFor();
-    await page.selectOption('#record','ptbxl-00009');
+    await page.locator('#record').click();
+    await page.getByRole('option', { name: 'PTBXL-00009' }).click();
     assert(await page.locator('#publicData').isVisible());
     assert.match(await page.locator('#waveSource').textContent(),/00009/);
     assert(await page.locator('#prediction a[href="#wiki/SR"]').isVisible());
@@ -571,7 +574,7 @@ test('graph supports zoom, drag, node selection, recenter and source fallback',
       assert.equal(await page.locator('#inspector h2').textContent(),'T波');
       await page.getByText('设为中心 →').click();
       await page.waitForSelector('[data-node="TW"].level-0');
-      assert.equal(await page.inputValue('#origin'),'TW');
+      assert.equal(await page.locator('#origin').getAttribute('data-center'),'TW');
       await page.locator('#inspector .ref').first().click();
       await page.locator('#inside blockquote').waitFor();
     } finally {await page.close()}
