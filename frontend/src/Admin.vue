@@ -26,8 +26,14 @@ const draftError = ref('')
 const refreshing = ref(false)
 // Keep the last row as a lookahead to detect both the end and a shifted queue.
 const draftLimit = 200
-function draftPage(rows) {
-  return { drafts: rows.slice(0, draftLimit - 1), nextDraft: rows[draftLimit - 1]?.id }
+async function draftPage(signal, offset = 0) {
+  const path = `/api/revisions?limit=${draftLimit}` + (offset ? `&offset=${offset}` : '')
+  const { data: rows, headers } = await api(path, undefined, undefined, { signal, withHeaders: true })
+  return {
+    drafts: rows.slice(0, draftLimit - 1),
+    nextDraft: rows[draftLimit - 1]?.id,
+    draftVersion: headers.get('X-HeartQA-Draft-Version'),
+  }
 }
 async function loadMoreDrafts() {
   const current = dashboard.value
@@ -36,17 +42,13 @@ async function loadMoreDrafts() {
   draftBusy.value = true
   draftError.value = ''
   try {
-    const rows = await api(
-      `/api/revisions?limit=${draftLimit}&offset=${current.drafts.length}`,
-      undefined, undefined, { signal: turn.signal },
-    )
+    const { drafts, nextDraft, draftVersion } = await draftPage(turn.signal, current.drafts.length)
     if (!turn.current() || current !== dashboard.value) return
-    if (rows[0]?.id !== current.nextDraft) {
+    if (draftVersion !== current.draftVersion || drafts[0]?.id !== current.nextDraft) {
       notice('修订队列已变化，正在重新加载首页。')
-      await reload()
+      await reloadAfterBackground()
       return
     }
-    const { drafts, nextDraft } = draftPage(rows)
     const seen = new Set(current.drafts.map(row => row.id))
     dashboard.value = {
       ...current,
@@ -96,18 +98,18 @@ async function reload(initial = false) {
   draftError.value = ''
   refreshing.value = true
   try {
-    const [sources, drafts, log, archive] = await withRetries(
+    const [sources, page, log, archive] = await withRetries(
       () =>
         Promise.all([
           api('/api/admin/sources', undefined, undefined, { signal: turn.signal }),
-          api(`/api/revisions?limit=${draftLimit}`, undefined, undefined, { signal: turn.signal }),
+          draftPage(turn.signal),
           api('/api/admin/audit', undefined, undefined, { signal: turn.signal }),
           api('/api/admin/sources?withdrawn=true', undefined, undefined, { signal: turn.signal }),
         ]),
       { attempts: 2, signal: turn.signal, base: 300 },
     )
     if (!turn.current()) return false
-    dashboard.value = { sources, ...draftPage(drafts), log, archive }
+    dashboard.value = { sources, ...page, log, archive }
     dashboardError.value = ''
     return true
   } catch (e) {

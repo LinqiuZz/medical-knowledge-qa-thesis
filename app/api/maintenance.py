@@ -1,7 +1,7 @@
 import json
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import Field
 
 from .. import (
@@ -224,11 +224,19 @@ def draft(body: Draft, actor: str = Depends(auth.admin)):
 
 @router.get("/api/revisions", tags=["维护"])
 def queue(
+    response: Response,
     actor: str = Depends(auth.admin),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ):
     with store.database() as db:
+        # These events are recorded in the same transaction as the draft change.
+        # A review changes the label and available actions without moving any IDs.
+        stamp = db.execute(
+            "SELECT coalesce(max(id),0) FROM audit "
+            "WHERE action IN ('draft','approved','rejected','publish')"
+        ).fetchone()[0]
+        response.headers["X-HeartQA-Draft-Version"] = str(stamp)
         return [
             dict(row)
             for row in db.execute(

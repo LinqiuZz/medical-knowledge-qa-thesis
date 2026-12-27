@@ -872,3 +872,42 @@ test('draft queue reaches every revision, retries a failed page and keeps unsave
     await page.close();
   }
 });
+
+test('a review on the first page refreshes the selected draft even when the next ID stays put', { timeout: 45000 }, async () => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  page.setDefaultTimeout(10000);
+  const rid = await createDraft(makeArticle('reviewshift', '跨页审核'));
+  // Keep the actual queue headers and selected record. Pad only the tail to reach a second page.
+  const tail = Array.from({ length: 200 }, (_, i) => ({
+    id: 'extra' + i, source: 'extra' + i, version: 1, review: 'pending',
+  }));
+  await page.route(url => url.pathname === '/api/revisions', async route => {
+    const offset = Number(new URL(route.request().url()).searchParams.get('offset'));
+    const response = await route.fetch();
+    const rows = await response.json();
+    const data = offset ? tail.slice(offset - 1) : [rows.find(row => row.id === rid), ...tail.slice(0, 199)];
+    await route.fulfill({ response, json: data });
+  });
+  try {
+    await loginAdmin(page);
+    const panel = page.locator('aside .panel').filter({ hasText: '修订队列' });
+    const first = panel.locator('[data-open="' + rid + '"]');
+    const more = panel.locator('[data-action="more-drafts"]');
+    await first.click();
+    await page.locator('#editor [data-action=approved]').waitFor();
+    await page.locator('#editor .revision-form summary').click();
+    const title = page.locator('#editor [data-key=title]');
+    await title.fill('审核期间的编辑');
+    await requestJson('/api/revisions/' + rid + '/review', { decision: 'approved', note: '跨页审核' });
+    await more.click();
+    await page.locator('#editor [data-action=publish]').waitFor();
+    assert.match(await first.innerText(), /已通过/);
+    assert.equal(await page.locator('#editor [data-action=approved]').count(), 0);
+    assert.equal(await title.inputValue(), '审核期间的编辑');
+    await more.click();
+    await panel.getByText('已显示全部 201 份草稿').waitFor();
+    assert.equal(await panel.locator('[data-open]').count(), 201);
+  } finally {
+    await page.close();
+  }
+});

@@ -15124,7 +15124,10 @@ async function oS(e, t, n, r) {
 		let e = hb(i.status);
 		throw e.code = "invalid_response", e;
 	}
-	return s;
+	return r?.withHeaders ? {
+		data: s,
+		headers: i.headers
+	} : s;
 }
 async function sS(e, t) {
 	let n = Wx, r;
@@ -20827,10 +20830,15 @@ var EM = { class: "admin-view" }, DM = { class: "row" }, OM = ["disabled"], kM =
 	__name: "Admin",
 	setup(e) {
 		let t = /* @__PURE__ */ F(!1), n = /* @__PURE__ */ F(""), r = /* @__PURE__ */ F(""), i = /* @__PURE__ */ F(!1), a = /* @__PURE__ */ F(""), o = /* @__PURE__ */ Ct(null), s = /* @__PURE__ */ Ct(null), c = /* @__PURE__ */ F(!1), l = /* @__PURE__ */ F(), u = /* @__PURE__ */ F(!0), d = /* @__PURE__ */ F(""), f = Px(), p = f.channel(), m = f.channel(), h = /* @__PURE__ */ F(!1), g = /* @__PURE__ */ F(""), _ = /* @__PURE__ */ F(!1);
-		function v(e) {
+		async function v(e, t = 0) {
+			let { data: n, headers: r } = await $(`/api/revisions?limit=${TN}` + (t ? `&offset=${t}` : ""), void 0, void 0, {
+				signal: e,
+				withHeaders: !0
+			});
 			return {
-				drafts: e.slice(0, 199),
-				nextDraft: e[199]?.id
+				drafts: n.slice(0, 199),
+				nextDraft: n[199]?.id,
+				draftVersion: r.get("X-HeartQA-Draft-Version")
 			};
 		}
 		async function y() {
@@ -20839,17 +20847,17 @@ var EM = { class: "admin-view" }, DM = { class: "row" }, OM = ["disabled"], kM =
 			let t = m.start();
 			h.value = !0, g.value = "";
 			try {
-				let n = await $(`/api/revisions?limit=${TN}&offset=${e.drafts.length}`, void 0, void 0, { signal: t.signal });
+				let { drafts: n, nextDraft: r, draftVersion: i } = await v(t.signal, e.drafts.length);
 				if (!t.current() || e !== o.value) return;
-				if (n[0]?.id !== e.nextDraft) {
-					Hx("修订队列已变化，正在重新加载首页。"), await k();
+				if (i !== e.draftVersion || n[0]?.id !== e.nextDraft) {
+					Hx("修订队列已变化，正在重新加载首页。"), await j();
 					return;
 				}
-				let { drafts: r, nextDraft: i } = v(n), a = new Set(e.drafts.map((e) => e.id));
+				let a = new Set(e.drafts.map((e) => e.id));
 				o.value = {
 					...e,
-					drafts: e.drafts.concat(r.filter((e) => !a.has(e.id))),
-					nextDraft: i
+					drafts: e.drafts.concat(n.filter((e) => !a.has(e.id))),
+					nextDraft: r
 				};
 			} catch (e) {
 				if (!t.current() || wx(e)) return;
@@ -20875,7 +20883,7 @@ var EM = { class: "admin-view" }, DM = { class: "row" }, OM = ["disabled"], kM =
 			try {
 				let [e, n, r, i] = await jx(() => Promise.all([
 					$("/api/admin/sources", void 0, void 0, { signal: t.signal }),
-					$(`/api/revisions?limit=${TN}`, void 0, void 0, { signal: t.signal }),
+					v(t.signal),
 					$("/api/admin/audit", void 0, void 0, { signal: t.signal }),
 					$("/api/admin/sources?withdrawn=true", void 0, void 0, { signal: t.signal })
 				]), {
@@ -20885,7 +20893,7 @@ var EM = { class: "admin-view" }, DM = { class: "row" }, OM = ["disabled"], kM =
 				});
 				return t.current() ? (o.value = {
 					sources: e,
-					...v(n),
+					...n,
 					log: r,
 					archive: i
 				}, d.value = "", !0) : !1;

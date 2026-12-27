@@ -243,7 +243,7 @@ async function sendRequest(path, opt, sent, options) {
     error.code = 'invalid_response'
     throw error
   }
-  return data
+  return options?.withHeaders ? { data, headers: r.headers } : data
 }
 export async function download(path, filename) {
   const sent = marker
