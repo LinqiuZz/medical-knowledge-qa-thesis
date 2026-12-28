@@ -1,6 +1,7 @@
 """No live credentials. All questions are synthetic or old test examples."""
 
 import json
+import math
 from copy import deepcopy
 
 import httpx
@@ -208,3 +209,209 @@ def test_alternatives_are_not_additive():
     assert (
         not measure(record, "A", gold)["ok"] and not measure(record, "A", gold)["wrong"]
     )
+
+
+@pytest.fixture
+def guarded(service, monkeypatch):
+    client, calls, choices = service
+    monkeypatch.setenv("HEARTQA_JEV_PLANNING", "guarded")
+    from app import recall
+
+    monkeypatch.setattr(recall, "route", lambda *a, **kw: {
+        "mode": "rag", "provider": "local", "reason": "test"
+    })
+
+    def ask(text, **options):
+        response = client.post("/api/qa", json={
+            "question": text, "decision": "jev", "mode": "auto", "semantic": False,
+            "generator": "extract", "rerank": False, "save_history": False, **options,
+        })
+        response.raise_for_status()
+        return response.json()
+    return ask, calls, choices
+
+
+def test_guarded_roles_change_real_retrieval(guarded):
+    ask, calls, choices = guarded
+    choices.update(role0_0="context", role0_1="target")
+    result = ask("心房颤动背景下心房扑动是什么意思？")
+    assert result["trace"]["semantic_planning"]["applied"]
+    assert result["trace"]["entities"] == ["HP_0004749"]
+    assert result["status"] == "answered" and result["citations"]
+    assert len(calls) == 1
+    choices.update(unit0="clarify")
+    result = ask("心房颤动背景下心房扑动是什么意思？")
+    assert result["status"] == "clarify" and not result["citations"]
+
+
+def test_guarded_protects_exclusions_and_bypasses_simple_or_fixed_requests(guarded):
+    ask, calls, choices = guarded
+    text = "不问P波，只问T波是什么？"
+    for q in ["P波是什么？", "我现在胸痛呼吸困难怎么办？"]:
+        ask(q)
+    ask(text, mode="rag")
+    ask(text, decision="local")
+    assert not calls
+    result = ask(text)
+    assert result["trace"]["entities"] == ["TW"]
+    audit = result["trace"]["semantic_planning"]
+    assert not audit["applied"] and audit["reason"] == "protected"
+
+
+def test_guarded_antecedent_needs_direct_citations(guarded):
+    ask, calls, choices = guarded
+    choices.update(ref2="unit0")
+    result = ask("P波是什么？T波是什么？它反映什么？")
+    assert result["trace"]["semantic_planning"]["applied"]
+    part = result["subanswers"][2]
+    assert part["trace"]["depends_on"] == 1
+    assert part["trace"]["entities"] == ["PW"]
+    assert part["trace"]["context_sources"]
+    result = ask("P波的发明者是谁？T波是什么？它反映什么？")
+    assert result["subanswers"][0]["status"] != "answered"
+    assert result["subanswers"][2]["status"] == "insufficient"
+    assert not result["subanswers"][2]["citation_ids"]
+
+
+def test_guarded_preserves_both_comparison_arms(guarded):
+    ask, calls, choices = guarded
+    choices.update(role0_0="context", role0_1="target")
+    result = ask("普通心电图和 Holter 有何差异？")
+    assert result["trace"]["semantic_planning"]["reason"] == "protected_pair"
+    assert result["trace"]["entities"] == ["REST", "AMB"]
+    assert result["status"] == "answered"
+
+
+def test_guarded_ineligible_request_records_skipped_trace(guarded):
+    ask, calls, choices = guarded
+    result = ask("P波是什么？")
+    assert result["trace"]["semantic_planning"] == {
+        "version": "E2.1",
+        "status": "skipped",
+        "reason": "not_eligible",
+        "calls": 0,
+        "elapsed_ms": 0.0,
+        "applied": False,
+    }
+    assert not calls
+
+
+_VALIDATE_VOCAB = {
+    "A": {"name": "甲", "aliases": ["甲"], "kind": "疾病"},
+    "B": {"name": "乙", "aliases": ["乙"], "kind": "疾病"},
+}
+
+
+def _one_unit_validate(unit_confidence=0.99, role_confidence=0.99):
+    from app import terms
+
+    text = "甲是什么？"
+    spans = terms.spans(text, _VALIDATE_VOCAB)
+    assert len(spans) == 1 and list(spans[0][2]) == ["A"]
+    a, b, _ = spans[0]
+    plans = [
+        {
+            "query": text,
+            "mentions": [
+                {"start": a, "end": b, "entity_id": "A", "role": "target"}
+            ],
+            "targets": ["A"],
+            "ambiguous": False,
+            "candidates": [],
+        }
+    ]
+    proposal = {
+        "version": "E2.1",
+        "units": [
+            {
+                "index": 0,
+                "roles": [
+                    {"index": 0, "role": "target", "confidence": role_confidence}
+                ],
+                "disposition": "resolve",
+                "confidence": unit_confidence,
+                "antecedent": None,
+                "antecedent_confidence": None,
+            }
+        ],
+    }
+    return sp.validate(proposal, [text], plans, _VALIDATE_VOCAB, [])
+
+
+@pytest.mark.parametrize(
+    "score",
+    [True, False, math.nan, math.inf, -0.1, 1.01, 5, "0.99", None],
+)
+@pytest.mark.parametrize("field", ["unit", "role"])
+def test_validate_rejects_invalid_confidence_on_direct_call(field, score):
+    kwargs = {field + "_confidence": score}
+    with pytest.raises(ValueError, match="^schema$"):
+        _one_unit_validate(**kwargs)
+
+
+def test_validate_accepts_the_inclusive_threshold_on_direct_call():
+    updated = _one_unit_validate(unit_confidence=0.8, role_confidence=0.8)
+    assert updated[0]["targets"] == ["A"]
+
+
+def _reference_validate(antecedent_confidence):
+    from app import terms
+
+    texts = ["甲是什么？", "它是什么？"]
+    spans = terms.spans(texts[0], _VALIDATE_VOCAB)
+    assert len(spans) == 1 and list(spans[0][2]) == ["A"]
+    a, b, _ = spans[0]
+    plans = [
+        {
+            "query": texts[0],
+            "mentions": [
+                {"start": a, "end": b, "entity_id": "A", "role": "target"}
+            ],
+            "targets": ["A"],
+            "ambiguous": False,
+            "candidates": [],
+        },
+        {
+            "query": texts[1],
+            "mentions": [],
+            "targets": [],
+            "ambiguous": False,
+            "candidates": [],
+        },
+    ]
+    proposal = {
+        "version": "E2.1",
+        "units": [
+            {
+                "index": 0,
+                "roles": [{"index": 0, "role": "target", "confidence": 0.99}],
+                "disposition": "resolve",
+                "confidence": 0.99,
+                "antecedent": None,
+                "antecedent_confidence": None,
+            },
+            {
+                "index": 1,
+                "roles": [],
+                "disposition": "resolve",
+                "confidence": 0.99,
+                "antecedent": 0,
+                "antecedent_confidence": antecedent_confidence,
+            },
+        ],
+    }
+    return sp.validate(proposal, texts, plans, _VALIDATE_VOCAB, [])
+
+
+@pytest.mark.parametrize(
+    "score",
+    [True, False, math.nan, math.inf, -0.1, 1.01, 5, "0.99", None],
+)
+def test_validate_rejects_invalid_antecedent_confidence_on_direct_call(score):
+    with pytest.raises(ValueError, match="^schema$"):
+        _reference_validate(score)
+
+
+def test_validate_accepts_a_valid_antecedent_confidence():
+    updated = _reference_validate(0.8)
+    assert updated[0]["targets"] == ["A"]

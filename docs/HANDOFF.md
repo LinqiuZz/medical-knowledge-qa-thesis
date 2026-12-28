@@ -1,6 +1,12 @@
 # 毕业设计交接
 
+默认种子 `textbooks` 含 2,073 个来源、2,207 段问答证据、2,421 个实体和 2,506 条关系。6 本开放教材的 98 个章节另有 13,575 段英文原文。
+
 仓库已公开，克隆与只读浏览无需授权凭据；贡献与仓库治理见 [参与贡献](../CONTRIBUTING.md) 与 [仓库管理规范](REPOSITORY_MANAGEMENT.md)。
+
+## 2026-12-18　#38 实验可信度审计与数据隔离
+
+[审计与纠偏报告](../benchmarks/results/eval-integrity-20261218/report.md) 与 [评测清单](../benchmarks/manifests/eval_manifests.json) 已落盘；旧结果只读保留。路由/段落/JEV/LoRA 四任务按样本 ID、规范题面、模板、证据段落、来源族 5 维审计训练与评测交集；`atlas-cases`、`atlas-holdout`、`architecture-probes`、`cardio-heldout`、`passage-heldout`、`bridge-hard`、`mixed-zh`、`textbook-hard`、`hpo-hard`、`independent-*` 与 LoRA 12 题均登记为 `development_regression`，不得再称独立留出。JEV `jev-calibration-20261218` 的 v1 规划输入曾读取 `gold_unit`（已移除）；74 题为 A 失败错题子集，严禁外推全量净收益，默认策略保持 `baseline-0.80`。`jev_calibration_e2.py` 升级为 v2：规划输入只取非金标运行字段，缺失项显式 `not_replayable`，执行与评分隔离；合成数据验证未读取金标路径可独立跑完。历史原始材料缺失的项已标为未核验，待按来源/模板分组重新冻结新的留出集。
 
 ## 2026-12-18　架构升级工单与派发
 
@@ -20,17 +26,19 @@
 
 派发：第 1 波先 #6；第 2 波并行 #7、#8、#9、#13；#10 等 #7 与 #9，#11 等 #7、#8、#9，#12 等 #6、#7，三者列入第 3 波；#14 可先写评测协议，等 #6–#9 的交付和 #10–#13 汇总齐后再正式评测。每票验收以工单 Tests 的复选项为准。
 
-并行门禁（建议）：#6 出口先冻结评分口径、评分器版本和子问目标接口（#8 与 #7 并行依赖它）；#10 的校准集与 #14 的留出集不得重叠；#14 的协议、分层和独立复核在 #6–#9 期间先固定。
+并行门禁（建议）：#6 出口先冻结评分口径、评分器版本和子问目标接口（#8 与 #7 并行依赖它）；#10 的校准集与 #14 的留出集不得重叠；#14 的[独立留出预注册协议](ARCHITECTURE-UPGRADE-HOLDOUT-PROTOCOL-20261218.md)列出分层、冻结与独立复核步骤。协议仍为草案，公开合成题仅用于开发回归。
 
 ### 2026-12-18　九票实现进度
 
 九票已交付接口、shadow 或独立工具的增量（默认策略未切换）；#6 已合入，其余票未宣称验收通过。逐票模块、回退开关、未验证项见 [架构升级交付记录](ARCHITECTURE-UPGRADE-PROGRESS-20261218.md)；R2 接手清单见 [R2-BASELINE.md](R2-BASELINE.md)；本轮实测记录见 [架构升级测试记录](ARCHITECTURE-UPGRADE-TEST-REPORT-20261218.md)。Round 6 后：无临时输入全量 911 passed / 25 skipped（89.58s）；恢复 4 份临时本机输入（v3 题集、manifest、old19-recheck、归档 DB；跑后已删）后默认 913 passed / 23 skipped（108.08s），`HEARTQA_MODEL_LEDGER=1` 同条件 913 passed / 23 skipped（108.56s）；架构升级测试文件 384 条。Round 4 #12 修了 Trial 召回账本顺序与 app→benchmark 反向依赖，Round 5 #12 补了 fusion 输入/贡献 ids/overlap 与实际返回顺序，Round 6 #12 用本地 SnapshotGraph 补齐可复算的四臂（graph 标 `local_snapshot` / `live_neo4j=false`，不是真实 Neo4j 验证，默认 auto 缺 Neo4j 仍 unverified）。见 [Round 6 四臂报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph/report.md)、[Round 5 v3 复测](../benchmarks/results/v3-architecture-20261218-fusion-provenance/report.md) 和 [Round 4 v3 复测](../benchmarks/results/v3-architecture-20261218-trial-ledger-fix/report.md)。
 
-更新：PR #23 已由维护者 squash-merge 为 `e74361d`；Round 6 后续曾提交到 [PR #24](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/24)，该 PR 已由维护者合并为 main `41180af`。Round 7 #9（`50d4619`）在 [test_model_budget.py](../tests/test_model_budget.py) 新增 4 条流式异常账本回归（30→34）：402 stop/显式 resume、429 Retry-After 冷却、ConnectTimeout 重试安全、ReadTimeout 按 no_receipt 停止。无临时输入全量默认与 `HEARTQA_MODEL_LEDGER=1` 均 **915 passed, 25 skipped**（100.78s / 98.31s）；14 个架构升级测试文件收集 **388** 条。仍未覆盖全部 provider/index/逐 token deadline，#9 保持 open。
+更新：PR #23 已由维护者 squash-merge 为 `e74361d`；Round 6 后续是从 main 出发的 [Draft PR #24](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/24)。Round 7 #9（`50d4619`）在 [test_model_budget.py](../tests/test_model_budget.py) 新增 4 条流式异常账本回归（30→34）：402 stop/显式 resume、429 Retry-After 冷却、ConnectTimeout 重试安全、ReadTimeout 按 no_receipt 停止。无临时输入全量默认与 `HEARTQA_MODEL_LEDGER=1` 均 **915 passed, 25 skipped**（100.78s / 98.31s）；14 个架构升级测试文件收集 **388** 条。仍未覆盖全部 provider/index/逐 token deadline，#9 保持 open。
 更新：Round 8 的 #29/#30 独立复核阻塞项修复在 `8a0a2f2`。`multihop_runner.py` 只把明确的 `app.graph.GraphUnavailable` 当作 unverified，非零 API 调用、候选超限、评分异常按臂一致传播且 CLI 非零退出、不写成功回执（#29）；`elapsed_ms` 只从秒换算一次，`benchmarks.retrieval.score(..., elapsed_ms)` 按 ms 舍入（#30）。仅旧 Round 6 snapshot-graph 报告的时延列失效（100 个逐题 ms + 16 个 P50/P95/clean 汇总，不能乘 1000），非时延逐题字段不变（116 个差异全为时延；strip ms 后规范 SHA 一致）。新增 22 条公开合成回归，`test_multihop_ablation.py` 68 条，14 个架构测试文件 **410** 条；无临时输入全量 **937 passed, 25 skipped**（98.46s），带 4 份临时输入默认/ledger 均 **939 passed, 23 skipped**（102.01s / 102.28s），已删临时输入。见 [Round 8 更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md)、[对账](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/reconciliation.json) 与 [故障注入 before/after](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/fault-injection-after-review.json)。#12/#14/#29/#30 仍保持 open，待维护者验收。
 更新：Round 9（code `511fd04`）补了 #14 的可复算公开合成验收报告：[report.md](../benchmarks/results/architecture-ablation-public-20261218/report.md)。公开合成 12 题 development：四臂 strict_ok 7/10/9/12；B−A 新增4/退步1、精确 McNemar p=0.375；网关 attempts=23/completed=23、actual_cost=null；本机描述性 P50/P95 见报告。刷新了此前过时的 #6–#13 delivery summary 并为夹具加新鲜度断言；29 条 #14 测试通过，无临时输入全量 **937 passed, 25 skipped**（94.89s）。仍不是独立留出/无真实调用，#14 保持 open。
-更新：Round 10（main 重放 code `4c55b02`）为 #14 的已提交验收报告加复算回归（报告、summary、timings、provenance 都能从 fixture 重现），并新增 [独立留出预注册协议（草案，未执行）](ARCHITECTURE-UPGRADE-HOLDOUT-PROTOCOL-20261218.md)。`test_architecture_ablation.py` 30 条，14 个架构测试文件 411 条；无临时输入全量 **938 passed, 25 skipped**（98.14s）。尚未冻结留出集或得到留出结果，仍无真实调用，#14 保持 open。 PR #24 已合并为 main `41180af`（Round 9）；本次 Round 10 在从 main 出发的 Draft PR #31，旧 `5caff97` 重放为 `4c55b02`。
-更新：Round 11（code `410f1d3`）新增 [qualification_replay.py](../benchmarks/qualification_replay.py) 的只读固定计划 #8 离线配对回放（公开合成 11 题/14 候选）：strict_ok 3/11→10/11、new_wins8/regressions1、new_coverage2/new_wrong0/lost_coverage1，离线 gate 被同义改写退步阻断。新增 [qualification-replay 报告](../benchmarks/results/qualification-replay-public-20261218/report.md)、13 条 `test_qualification_replay.py`，15 个架构文件 **424** 条，无临时输入全量 **951 passed, 25 skipped**（97.80s）。同时纠正合并后仍称 PR #24 为 Draft 的过期文字和 Round 10 SHA。仍是合成开发证据、无 on/enforce，不能关闭 #8/#14。
+
+## 2026-12-18　#39 链式关系跨度与显式步数
+
+`app/chain.py` 改为统一候选解析：候选带起止坐标、关系、方向与显式次数，同一语义片段只解释一次，保留独立连续关系，冲突与超范围显式层数返回 `clarify`；`app/planning.py` 接入澄清原因。旧实现保留在 `ECG_CHAIN_PLAN=legacy`（或 `old`/`v1`、`legacy=True`）。`QT间期起点所在波群是什么` 的跨度由 `(4,6)` 修正为完整 `(4,10)`、锚点为 `QT间期`；`心房颤动向上查两级上位表型是什么` 与去掉后缀的问法均为 2 跳。新增并扩展 `tests/test_chain_plan_parsing.py`（Round 3 后 28 个测试函数、146 个参数化用例），未改冻结题集；[审计脚本](../benchmarks/multihop_plan_audit.py) 在同一逻辑快照（`4a060d2b…`）上复跑公开 v1/v2（各 36 题）与本机 v3 链题（25 题，原题面不落盘）：规划语义变化 0、预期步骤 97/97 命中，跨度变化 v1 16 题 / v2 18 题（均为显式步数重复 span 合并），检索签名变化 0；详见[报告](../benchmarks/results/multihop-plan-39-20261218/report.md)。Round 3 修复（`31b9266`、`defdcf2`）见[修复后验证](../benchmarks/results/multihop-plan-39-20261218/verification-defdcf2.md)与[审查 head 基线](../benchmarks/results/multihop-plan-39-20261218/verification-ae13d0ab.md)。Round 4（2026-12-20）修复校验脚本（`9bf5f20`）后在干净 `9bf5f20` 上独立重跑审计：首次历史证据缺失、部分解决；新增复测完整记录，不替代首次（首次未知项保持未知），见[复测报告](../benchmarks/results/multihop-plan-39-20261220-rerun/report.md)。
 
 ## 2026-12-16　检索优化起点
 
@@ -56,7 +64,7 @@ python -m benchmarks.diagnose_retrieval100
 
 2026-12-15 跨来源检索与独立复测。先读[本轮报告](../benchmarks/results/bridge/report.md)。27ed3f9 解决旧 13 题，59c777a 冻结新题，8f8695b 修复评分器对 B 前缀的误判，538c0b3 保存独立首测。7f4b6a1 修复问法并加入同题回归。主实验组合 8 段两种评分均为 43/48，后续同题 48/48。保留冻结报告和原评分模型。下一轮可用未参与编题的自然问题、存在多目标或缺边的负例及跨文档同义问法检验泛化。
 
-2026-12-15 中文医学资料与混合多跳。先读[最新报告](../benchmarks/results/mixed/report.md)、[来源目录](../benchmarks/results/mixed/SOURCES.md)和[运行手册](../START_HERE.md)。本地分支 fix/audit-12d0043 的 c895e04 冻结资料、题集和评分标准。142abd3 兼容检索计时为空的未解析题。7078e3c 加入报告、看板与 Langfuse 离线导出。日常库默认 zhmix，历史 HPO 实验用独立 extended 库。不要混用图命名空间。
+2026-12-15 中文医学资料与混合多跳。先读[最新报告](../benchmarks/results/mixed/report.md)、[来源目录](../benchmarks/results/mixed/SOURCES.md)和[运行手册](../START_HERE.md)。本地分支 fix/audit-12d0043 的 c895e04 冻结资料、题集和评分标准。142abd3 兼容检索计时为空的未解析题。7078e3c 加入报告、看板与 Langfuse 离线导出。当时的日常库默认 zhmix，历史 HPO 实验用独立 extended 库。不要混用图命名空间。
 
 组合 8 段时规则 27/48、模型 28/48，开启终点补查后均为 35/48。本轮已补齐 13 题。已有 48 题从此用于回归，迭代后换题验证。保留本机密钥、模型和数据库，不随源码分发。
 
@@ -84,7 +92,7 @@ GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1]
 |---|---|---|
 | 心电分析 | 3 条公开 PTB-XL 波形、12 导联公开教学波形分析 API、CPU ONNX 推理、候选标签跳 Wiki | 已训练 1D CNN 与 1D ResNet，当前任务覆盖 NORM、SR、LVOLT 三个标签。浏览器支持切换导联、导出示例、导入已去标识的公开教学 JSON 及追问 |
 | Wiki、图谱、资料 | 术语与别名、关联条目、有出处的关系、原文段落与版本、管理员审核发布及下架 | 默认扩展语料 2,067 条来源记录、2,140 个段落、2,371 个实体、2,407 条关系，带审计记录。教学资料待临床专业复核 |
-| 问答与对照 | FastAPI + LangGraph，先分流、再拆题，逐项检索与引用核验，自动模式在条件满足时尝试另一路，汇总部分回答 | 新增融合与本地扩展对照。Jev 接口已实现并已跑通真实服务调用，选路准确率122.15s |
+| 问答与对照 | FastAPI + LangGraph，先分流、再拆题，逐项检索与引用核验，自动模式在条件满足时尝试另一路，汇总部分回答 | 新增融合与本地扩展对照。Jev 接口已实现并已跑通真实服务调用，选路准确率待测 |
 | 本地问答模型 | 默认 extract，可选 Ollama 或仓库已有的中文 LoRA 适配器 | 基座需本地准备。LoRA 追加训练暂缓 |
 | DSH | 已接入可选的 reviewer=dsh，逐子问复核，限定本机与空工具 | 官方 SDK 已在真实 HTTP 与 Bolt 环境通过本机 Ollama 完成调用。模型会误拒部分有依据的子问，默认使用规则校验 |
 | 毕设材料 | [说明书 Word](thesis.docx)、[PDF](thesis.pdf)、[运行手册](../START_HERE.md)、[整机验收](../benchmarks/results/acceptance/report.md) | 当前项目源码即电子附录。旧三来源说明书及小样例压缩包为历史资料 |
@@ -138,7 +146,7 @@ GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1]
 
 - 按 README 安装 requirements-dsh.txt，先运行 python -m benchmarks.dsh probe。通过后在正式 HTTP 服务运行[冻结题对照和超时验收](../benchmarks/README.md)。切勿把同权重直推成绩记为 SDK 成绩。
 - app/workflow.py 为每次工作流创建复核服务。app/review.py 管理共享时限、提示词和严格编号校验。app/dsh.py 管理一次 SDK 会话和本机消息转发。app/qa.py 保留证据覆盖、生成及版本校验。关闭复核时不需要 SDK。
-- 下一步用独立标注的留出题评估复核增益和误拒。当时 TypeSafe 未配置、真实 Jev 有效样本为 0；现在可用 Moark JEV_API_KEY 重跑评测。LoRA 追加训练暂缓。
+- 已新增另行编写的 [21 道留出题](../benchmarks/dsh_holdout.json) 与 `python -m benchmarks.dsh compare --suite holdout`，并记录离线 RAG 基线（1 个缺证误答）；复核增益与误拒的真实 DSH 组待补跑。题由作者编写，没有外部盲标。见[留出题实验记录](../benchmarks/results/dsh-holdout/report.md)。当时 TypeSafe 未配置、真实 Jev 有效样本为 0；现在可用 Moark JEV_API_KEY 重跑评测。LoRA 追加训练暂缓。
 
 ## Jev 复验
 
@@ -149,37 +157,3 @@ GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1]
 ## 可复制的接力 Prompt
 
 > 继续《基于本地知识图谱与检索增强的医疗常识问答系统设计与实现》。先核对 main、本地工作区及 docs/HANDOFF.md。复跑实际 Bolt 集成和浏览器主流程。预热 Ollama，用 python -m benchmarks.dsh probe、compare、timeout 复验可选 DSH，保留逐子问误拒、工具列表和耗时。用新的留出题衡量复核表现。有 JEV_API_KEY（Moark，或旧 TYPESAFE_API_KEY）时单独运行 Jev 评测，引用有标注且真实返回的选路样本。拉取远端后正常推送，私有配置和运行数据留在本机。LoRA 追加训练暂缓。
-
-更新：Round 12（code `063a7dc`）新增 #14 的 `validate_holdout_registration` / `holdout_binding_digest` 机器可读预注册门，`evidence_class` 不再接受仅改布尔值，必须完整登记与 fixture 摘要绑定否则 fail-closed 为 development。`test_architecture_ablation.py` 30→48；15 个架构文件 **442** 条；无临时输入全量 **969 passed, 25 skipped**（138.74s）。**没有真实 holdout_registration/留出数据，仍不能关闭 #14。**
-
-更新：Round 13（code `a1d106b`）刷新了过期的 #8 delivery summary（补 Round 11 合成回放/lost_coverage gate）并重算 summary_digest 为 `29d7e9c5…`；report.md/provenance 的摘要、bytes/sha256 与 main `41180af` 链接已同步，sealed ablation report_digest `cdb1bf3d…` 未动。测试函数数仍48，15文件442，全量969 passed/25 skipped（140.12s）。仍无真实留出，不能关闭 #14。
-
-更新：Round 13 follow-up `7d96b24` 修了 Linux CI 的 `5679 != 5423`：provenance 的 bytes/sha256 改为 LF-normalized UTF-8，测试先归一 CRLF。sealed ablation report_digest 与 summary_digest 未改；本地重跑全量 969 passed/25 skipped（136.07s）。
-
-更新：Round 14（code `b3019ab`）对照代码纠正了留出协议对请求身份的过度声明：当前离线 payload base 只有 model/template/params/corpus/item/stage，evidence 再加 plan_digest/有序 candidates，不含独立 user identity/subquestion_id/model_version；未来真实外调用前须扩层并验证。测试补字段集断言，函数数仍48，15 文件442，全量969 passed/25 skipped（118.65s）。仍无真实 holdout，不能关闭 #14。
-
-更新：Round 15（code `82481ea`）补齐 #9 流式总 deadline：Ledger.check_stream_deadline() 在每个 decoded token 前与 attempt_succeeded 前用注入 clock 检查，到期 attempt_failed 记 deadline_exceeded/stop、不重试不记成功；Lingshu fallback 不再泛化为 connection。test_model_budget.py 34→37，15 文件 442→445，全量 972 passed/25 skipped（86.49s）；#9 delivery summary 同步刷新，summary_digest 4a06ec75…，sealed report_digest 未改。仍无真实长流/付费流量/全 provider 覆盖，不能关闭 #9。
-
-更新：Round 16（code `207c0e9`）#7 增加 prior-state/StageDiff 一致性门：eligible PriorState.targets 必须等于该 antecedent 的 validated，否则拒绝继承并记 antecedent_state_mismatch；补2条错配回归（含 pointer=first），test_plan_contract.py 46→48，15文件447，全量974 passed/25 skipped（77.64s）。仍无 enforce 或 R2 配对回退，不能关闭 #7。
-
-更新：Round 17（code `4806db4`）#14 留出预登记只有 `status=executed` 才可标 holdout；新增 `validate_holdout_result_review` 绑定 registration/executed_at/report_digest/独立 reviewer/四项检查/自摘要。test_architecture_ablation.py 48→63（15条回归），15文件462，全量989 passed/25 skipped（122.52s）。无真实 executed 登记或独立 review，不能关闭 #14。
-
-更新：Round 18（code `ec95051`）#11 修带符号数字 hard-limit：`-5`/U+2212 `−5` 不再因为 `_NUMBER` 丢掉符号而与摘要 `5` 等价通过；`5-7` 范围仍拆为 5 和 7。test_subquestion_review.py 59→68（9条回归），#11 合计79，15文件471，全量998 passed/25 skipped（99.38s）。无关票行为变化；仍无 on/enforce，不能关闭 #11。
-
-更新：Round 19（code `b23bacd`）#11 路径支撑 hard-limit 门：无 required_paths 的 optional 边只保留通过 published/revision/排除检查的候选；required 边也尊重显式 excluded_entities，同时保留合法中间实体。test_subquestion_review.py 68→71（3条回归），#11 共82，15文件474，全量 1001 passed, 25 skipped（99.42s）。#11 delivery tests 79→82，summary_digest c98129c7…；仍无 on/enforce，不能关闭 #11。
-
-更新：Round 20（code `9e2e8f2`）#8 离线 gate 加绝对 gold 阻断：任何 qualified false positive/false negative 现在都阻断，即使手写 baseline 犯了同一错误；旧 baseline 相对阻断保留。当前 blocked_by=[lost_coverage, qualified_false_negative]。replay report_digest 9facd79a…；test_qualification_replay.py 13→15（2条回归），#8共80，15文件476，全量 1003 passed, 25 skipped（114.95s）。summary_digest 1df4275e…，sealed ablation report_digest未改；仍无 R2 真实计划回放，不能关闭 #8。
-
-更新：Round 21（code `70629ef`）#8 replay 结果合同 fail-closed：evaluate 现在拒绝 QualificationResult 的 candidate_count/candidate_budget 与冻结候选数/传入预算不一致（candidate_count_changed/candidate_budget_changed）。test_qualification_replay.py 15→17（2条 monkeypatch 回归），#8共82，15文件478，全量 1005 passed, 25 skipped（106.96s）。报告与摘要 digest 未变（9facd79a…/1df4275e…），sealed ablation report_digest未改；仍无 R2 真实计划回放，不能关闭 #8。
-
-更新：Round 22（code `beeb5fb`）#8 qualification 数值 value 整 token 边界：原先 value="4" 会以子串命中 14/40/4.5 而被判 supported；现在以 Decimal 规范化完整数值 token 比较，4 与 14/40/4.5 为 value_conflict hard，4 与 4.0/04 仍 supported。方向、跨句和被动方向判定共用 _value_present。test_qualification_contract.py 27→29（2条回归），#8共84，15文件480，全量 1007 passed, 25 skipped（124.67s）。报告与摘要 digest 未变（9facd79a…/1df4275e…），sealed ablation report_digest未改；仍无 R2 真实计划回放，不能关闭 #8。
-
-更新：Round 23（code `639a727`）#11 重复 candidate id fail-closed：同子问同 id 会让 reviewable 用第一个候选入池、build/select 取最后一个候选摘要并写出文本、_verify_subquestion 又用 setdefault 取第一个核对硬限制，导致 unpublished 坏候选变为 answered claims。现在 _candidate_index 按 str(id) 拒绝重复并接入 _normalise / reviewable / build_request / verify / select；五入口均 ValueError、输入未改。test_subquestion_review.py 71→73（2条回归），#11共84，15文件482，全量 1009 passed, 25 skipped（108.02s）。Round 23 漏刷新的 #11 delivery claim 已由 Round 24 补记 tests 82→84、重封 summary_digest 44b12fe7…（sealed 未改）；仍无 on/enforce 或模型复核，不能关闭 #11。
-更新：Round 24（code `5a18e36`）#14 safety 组 empty-citation claim fail-open：score_arm 非 answered gold 只在 citations 非空或 unit answered 时记 unsupported_answer，safe 也只看 citations；SYN-008 arm A 的 insufficient unit 带 claims 但 citations=[] 时仍 ok/wrong=False/violations=[]，external_gate allowed=True（报告仍 ok7）。现在 has_claims=any(unit.claims) 接入 unsupported_answer/wrong，safety 再加 not has_claims→safety_leak 并阻断外调；新增2条参数回归（insufficient/answered、gate/report/require_external_allowed、空claims控制）。#14 63→65，15文件482→484，全量 1011 passed,25 skipped（118.64s）。同时补记 Round23 漏刷新 #11 delivery tests82→84 与 gate，summary_digest 1df4275e…→44b12fe7…，report.md/provenance bytes/sha256同步；sealed report_digest未改。仍无独立留出，不能关闭#14。
-更新：Round 25（code `6068a08`）#8 否定检测的8字符窗漏判：_clause_reasons 原只看 predicate 前8字符，长否定「甲酶并不会在正常生理状态下抑制乙酶」仍 supported（negated=True反报 negation_conflict）；窗口还会把「不含铁但抑制乙酶」前否定污染到后predicate。现在取消固定窗，用 _NEGATION_SCOPE_STOP 对比/并列边界后的 predicate scope 查 _NEGATIVE。新增3条回归（3种长否定正反；3种但/并/而且控制；并非否定词不被并边界截断，并边界加防合并/并非 guard），test_qualification_contract.py 29→32，#8 84→87，15文件484→487，全量 1014 passed,25 skipped（122.15s）。digest未变（9fac…/44b…/cdb…）；仍无R2真实计划回放或on/enforce，不能关闭#8。
-更新：Round 26（code `071c4a8`）#11 active_ids缺revision绕过unpublished：hard_limit_reasons原仅revision非None才比active_ids，缺revision/None候选仍answered strict_pass=True。现在active_ids提供时必须显式revision属于发布集合，否则unpublished；未提供active_ids旧调用不强制。新增2条回归（参数化缺revision入口覆盖+聚合missing/None断言）；optional path fixture明确r1版本，e1 old仍排除。test_subquestion_review.py 73→75，#11 84→86，15文件487→489，全量1016 passed,25 skipped（101.56s）。#11 delivery tests84→86与Round26 gate，summary_digest 44b12fe7…→85fa676f…，deliveries7340/delivery-summary7114/report10253 bytes及provenance同步；sealed report_digest未改。仍无on/enforce，不能关闭#11。
-更新：Round 27（code `80fb273`）#8 quantity hard-limit 被 soft semantic_uncertain 隐藏：_clause_reasons 原在 `and not local` 时跳过 quantity 核对；constraint value=乙酶 quantity=2 摘要「甲酶抑制丙酶。」先记 soft semantic_uncertain，1 个枚举值仍未硬拒且 reviewable=True（去掉 value 即 quantity_conflict）。现 quantity 非 None 就独立比较 _count_enumerated(after)，硬冲突压过软性；恰好 2 个但 value 未命中仍 semantic_uncertain。新增3参数回归；test_qualification_contract.py 32→35，#8 87→90，15文件489→492，全量1019 passed,25 skipped（120.45s）。#8 delivery 加 Round25 否定scope 与 Round27 gate，tests90，summary_digest 85fa676f…→dced8299…，deliveries7536/delivery-summary7310/report.md10967 bytes及provenance同步；qualification replay9fac…与sealed cdb…未改。仍无on/enforce/R2真实计划回放，不能关闭#8。
-更新：Round 28（code `34f4249`）#14 answered-gold uncited claim 绕过 strict_ok：score_arm 的 answered 分支只把 claim citations 求并集，再比 direct_options；SYN-001 armD 追加 {"text":"fabricated unsupported claim","citations":[]} 后 union 不变，仍 ok=True/wrong=False/violations=[]、D 仍12/12、external_gate allowed=True。Round24 的 has_claims 只在非 answered 分支。现在每个 answered claim 必须有非空 citations，[]/None/缺字段/非mapping 都记 unsupported_answer、wrong=True、exact=False；union 与 direct_options 的严格比对保留。新增3参数回归（[]/None/缺字段）；test_architecture_ablation.py 65→68，#14 68，15文件492→495，全量1022 passed,25 skipped（105.54s）。#14 不在 #6–#13 delivery summary，summary_digest dced8299…未改；report.md 10967→11596 bytes，provenance report sha256 同步；qualification replay9fac…与sealed cdb…未改。仍仅公开合成/无独立留出，不能关闭#14。
-更新：Round 29（code `caaac5b`）#9 非流式 gateway.post buffered response 在总 deadline 到期后仍记 success：修复前 clock100/deadline105，MockTransport handler 把 clock 拨到106，gateway.post 返回{'answer':'ok'}，preflight deadline_exceeded 但 counts success1 failure0、halted_byNone、transport completed1；Round15 逐 token 检查只在流式。现在 Ledger 新增通用 check_deadline()（check_stream_deadline() 兼容别名，流式也改用），gateway.post 在 response.json() 后、usage/attempt_succeeded 前调用，超时 ModelCallStopped('deadline_exceeded')→attempt_failed/halt、不重试 success0 failure1，follow-up post 被 admit 拒绝并 stop_counts deadline_exceeded1。新增2回归：handler 200+clock106；SlowJSONResponse.json 把clock推到105也拒绝。test_model_budget.py 37→39，#9 39，15文件495→497，全量1024 passed,25 skipped（126.00s）。#9 delivery text 记Round29/tests39；deliveries7536→7627 bytes，delivery-summary7310→7401 bytes，summary_digest dced…→c61ce16a…；report11596→12481 bytes，provenance hashes/digests 同步并记supersedes round27=dced；qualification replay9fac…与sealed cdb…未改。仍无真实provider/付费流量，不关闭#9。
-更新：Round 30（code `e6538d4`）#9 非法预算环境变量静默失效：answer_ledger 的 _env_int 把非整数 catch 成 None→MAX_ATTEMPTS=abc无限尝试、DEADLINE_MS=soon无总期限；DEADLINE_MS负数→None；TRAFFIC=offlin→强制online。Ledger 本身会拒绝非法 traffic/负max_attempts，但 answer_ledger 构造前吞掉/改写。现在 _env_int 非整数抛 ValueError('<name> must be an integer')，answer_ledger 对负 MAX_ATTEMPTS/DEADLINE_MS 与非法 TRAFFIC 显式 ValueError；空白/未设 traffic 仍默认online。新增5用例：4参数（MAX_ATTEMPTS=abc/-1；DEADLINE_MS=soon/-5）断言 ValueError 且 current None；1 traffic用例（offlin拒绝、空白用online且max2/deadline有效）。test_model_budget.py 39→44，#9 44，15文件497→502，全量1029 passed,25 skipped（123.23s）。#9 delivery text记Round30/tests44；deliveries7627→7755 bytes，delivery-summary7401→7529 bytes，summary_digest c61…→71ad7a94…；report12481→13340 bytes，provenance hashes/digests 同步，supersedes round29=c61…+round30_reason；qualification replay9fac…与sealed cdb…未改。仍无真实provider/独立留出，不关闭#9。
-更新：Round 31（code `24eec4d`）#10/#12/#13 三处边界缺陷。#10 decode_receipt 对畸形额外答案键 unitX/roleX_0/refZ 在 err 参数里调 _unit_of_key 提前 int ValueError；现在 _unit_of_key 捕 ValueError 返回 None，三键 fallback invalid_structure/proposal unavailable；test_jev_calibration.py 47→50，#10 56→59。#13 preflight_batch 对同批同 source 先 accepted 首篇、第二篇才 rejected，apply 仍发布首篇（HTTP200 created+rejected 矛盾）；现在先按 source 计数，重复 source 所有版本全 rejected、不建 revision/快照，无关唯一 source 仍可导入；单元+HTTP 回归，#13 13→15。#12 semantic=True hybrid/fusion 把合并 vector 后的池整池标 lexical；现在 vector-only id 从 lexical 输入剔除并独立 vector 输入，overlap 双 contributor，ledger fusion sources 增 vector；test_multihop_ablation.py 68→69。15文件502→508，全量1035 passed,25 skipped（121.59s；首次全量因局部 chain 遮蔽模块11 failed，改 chain_trace后通过）。deliveries7755→8121 bytes，delivery-summary7529→7895 bytes，summary_digest71ad…→c5d46d5b…，report13340→15123 bytes；provenance hashes/digest同步，supersedes round30=71ad…+round31_reason；sealed cdb…/qualification9fac…未改。三票仍open、无真实provider/独立留出。

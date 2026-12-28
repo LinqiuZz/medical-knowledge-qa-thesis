@@ -1,4 +1,6 @@
 import { $, esc, name } from './service.js'
+import { triggerWaterRipple } from './webgpu/engine.js'
+import { isMotionReduced, waterDistanceAttenuation } from './motion.js'
 export function factKey(p) {
   return encodeURIComponent(JSON.stringify([p.from, p.predicate, p.to, p.support]))
 }
@@ -88,12 +90,13 @@ export function drawMap(svg, data, proof, inspect) {
     drag = null
   const setView = () => svg.setAttribute('viewBox', view.join(' '))
   setView()
-  const arrows = ['#a0a8cb', '#7267ee', '#cf7316']
+  const arrows = ['#94a3b8', '#0066cc', '#d97706']
   const edges = data.edges.map((e, i) => {
     const twin = data.edges.filter((r) => r.from === e.from && r.to === e.to)
     return { ...e, i, offset: (twin.indexOf(e) - (twin.length - 1) / 2) * 22, proof: proof.has(factKey(e)) }
   })
   svg.innerHTML = `<defs>${arrows.map((color, i) => `<marker id="tip${i}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10Z" fill="${color}"/></marker>`).join('')}</defs>
+    <g class="water-ripples"></g>
     ${edges.map((e) => `<g class="map-edge${e.proof ? ' proof' : ''}" data-line="${e.i}"><title>${esc(name(e.from) + ' · ' + e.predicate + ' → ' + name(e.to))}</title><path/><path class="hit"/>${e.proof ? '<g class="step"><circle r="11" fill="#bc630d"/><text y="5" text-anchor="middle" fill="white">' + ([...proof].indexOf(factKey(e)) + 1) + '</text></g>' : ''}</g>`).join('')}
     ${list
       .map(
@@ -104,9 +107,107 @@ export function drawMap(svg, data, proof, inspect) {
       )
       .join('')}`
   const links = [...svg.querySelectorAll('.map-edge')],
-    marks = [...svg.querySelectorAll('.map-node')]
+    marks = [...svg.querySelectorAll('.map-node')],
+    rippleLayer = svg.querySelector('.water-ripples')
+  const sway = list.map(() => ({ ox: 0, oy: 0, vx: 0, vy: 0 }))
+  let rippleRaf = 0
+  let rippleLast = 0
+  const localRipples = []
+
+  function renderNodeTransform(n, i) {
+    const s = sway[i]
+    marks[i].setAttribute('transform', `translate(${(n.x + s.ox).toFixed(2)} ${(n.y + s.oy).toFixed(2)})`)
+  }
+
+  function stepRipples(now) {
+    rippleRaf = 0
+    if (!svg.isConnected || isMotionReduced()) {
+      localRipples.length = 0
+      if (rippleLayer) rippleLayer.innerHTML = ''
+      list.forEach((n, i) => {
+        sway[i].ox = sway[i].oy = sway[i].vx = sway[i].vy = 0
+        renderNodeTransform(n, i)
+      })
+      return
+    }
+    const dt = Math.min(0.032, Math.max(0.001, (now - rippleLast) / 1000))
+    rippleLast = now
+
+    if (rippleLayer) rippleLayer.innerHTML = ''
+    for (let rIdx = localRipples.length - 1; rIdx >= 0; rIdx--) {
+      const rp = localRipples[rIdx]
+      rp.age += dt
+      const frontR = rp.age * 360
+      if (rp.age > 2.2) {
+        localRipples.splice(rIdx, 1)
+        continue
+      }
+      // Distance-attenuated water impulse on surrounding graph nodes
+      list.forEach((n, i) => {
+        const dx = n.x - rp.x
+        const dy = n.y - rp.y
+        const dist = Math.hypot(dx, dy)
+        if (dist < 14) return
+        const delta = dist - frontR
+        const band = 56
+        if (Math.abs(delta) < band * 2.1) {
+          const atten = waterDistanceAttenuation(dist, 165, 480)
+          const env = Math.exp(-(delta * delta) / (2 * band * band))
+          const force = 920 * atten * env * Math.cos((delta / band) * 1.8)
+          sway[i].vx += (dx / dist) * force * dt
+          sway[i].vy += (dy / dist) * force * dt
+        }
+      })
+      if (rippleLayer) {
+        const ringAtten = waterDistanceAttenuation(frontR, 180, 520) * Math.exp(-rp.age * 0.7)
+        if (ringAtten > 0.015) {
+          for (let k = 0; k < 2; k++) {
+            const rr = frontR - k * 28
+            if (rr <= 6) continue
+            const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+            c.setAttribute('class', 'water-ripple-ring')
+            c.setAttribute('cx', rp.x.toFixed(1))
+            c.setAttribute('cy', rp.y.toFixed(1))
+            c.setAttribute('r', rr.toFixed(1))
+            c.setAttribute('stroke-opacity', (ringAtten * (k === 0 ? 0.55 : 0.25)).toFixed(3))
+            c.setAttribute('stroke-width', Math.max(0.8, 2.2 - k * 0.7).toFixed(2))
+            rippleLayer.appendChild(c)
+          }
+        }
+      }
+    }
+
+    let moving = localRipples.length > 0
+    list.forEach((n, i) => {
+      const s = sway[i]
+      s.vx += (-32 * s.ox - 4.8 * s.vx) * dt
+      s.vy += (-32 * s.oy - 4.8 * s.vy) * dt
+      s.ox += s.vx * dt
+      s.oy += s.vy * dt
+      if (Math.abs(s.ox) > 0.08 || Math.abs(s.oy) > 0.08 || Math.abs(s.vx) > 0.2 || Math.abs(s.vy) > 0.2) {
+        moving = true
+      } else {
+        s.ox = s.oy = s.vx = s.vy = 0
+      }
+      renderNodeTransform(n, i)
+    })
+
+    if (moving) rippleRaf = requestAnimationFrame(stepRipples)
+  }
+
+  function emitNodeRipple(svgX, svgY, clientX, clientY) {
+    if (isMotionReduced()) return
+    triggerWaterRipple(clientX, clientY, 0.92)
+    localRipples.push({ x: svgX, y: svgY, age: 0 })
+    if (localRipples.length > 4) localRipples.shift()
+    if (!rippleRaf) {
+      rippleLast = performance.now()
+      rippleRaf = requestAnimationFrame(stepRipples)
+    }
+  }
+
   function renderPositions() {
-    list.forEach((n, i) => marks[i].setAttribute('transform', `translate(${n.x} ${n.y})`))
+    list.forEach((n, i) => renderNodeTransform(n, i))
     for (const e of edges) {
       if (drag?.id && e.from !== drag.id && e.to !== drag.id) continue
       const a = nodes.get(e.from),
@@ -225,8 +326,20 @@ export function drawMap(svg, data, proof, inspect) {
       if (id) renderPositions()
       return
     }
-    if (id) select(id)
-    else if (line !== undefined) select(edges[line].from, edges[line])
+    if (id) {
+      select(id)
+      const n = nodes.get(id)
+      if (n) emitNodeRipple(n.x, n.y, e.clientX, e.clientY)
+    } else if (line !== undefined) {
+      select(edges[line].from, edges[line])
+      const n = nodes.get(edges[line].from)
+      if (n) emitNodeRipple(n.x, n.y, e.clientX, e.clientY)
+    } else {
+      const rect = svg.getBoundingClientRect()
+      const svgX = view[0] + ((e.clientX - rect.left) / Math.max(1, rect.width)) * view[2]
+      const svgY = view[1] + ((e.clientY - rect.top) / Math.max(1, rect.height)) * view[3]
+      emitNodeRipple(svgX, svgY, e.clientX, e.clientY)
+    }
   }
   svg.onlostpointercapture = svg.onpointercancel = () => {
     drag = null

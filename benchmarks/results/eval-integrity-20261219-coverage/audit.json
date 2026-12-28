@@ -1,0 +1,1629 @@
+{
+  "as_of": "2026-12-18",
+  "historical_results_policy": "read_only_never_modified",
+  "isolation_dimensions": [
+    "sample_id",
+    "normalized_question",
+    "template",
+    "evidence_passages",
+    "source_family"
+  ],
+  "provenance": {
+    "command": "python -m benchmarks.eval_integrity --out benchmarks/results/eval-integrity-20261219-coverage --executor Codex",
+    "commit": "4d1ac6a834c26c452be0d46288b4a87a65be748e",
+    "configuration": {
+      "external_model_calls": false,
+      "isolation_dimensions": [
+        "sample_id",
+        "normalized_question",
+        "template",
+        "evidence_passages",
+        "source_family"
+      ],
+      "lora_dataset_reconstruction_seed": 42,
+      "schema": "eval-integrity/v1",
+      "template_similarity_threshold": 0.8
+    },
+    "dependencies": "python_standard_library_only",
+    "executed_at_utc": "2026-12-19T08:05:48.434980+00:00",
+    "executor": "Codex",
+    "manifest_link": "eval_manifests.json",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "python": "3.12.7",
+    "source_patch_sha256": null,
+    "unicode_database": "15.0.0",
+    "untracked_count": 0,
+    "worktree_clean": true
+  },
+  "reproducible_commands": [
+    "python -m benchmarks.eval_integrity --out runtime/eval-integrity --executor EXECUTOR",
+    "python -m pytest -q -rs tests/test_eval_integrity.py tests/test_jev_calibration_e2.py tests/test_jev_calibration.py"
+  ],
+  "schema": "eval-integrity/v1",
+  "script_sha256": "161601c6d1bf93bd307a003d2dda1d610cd96ee806f897511c75bf079bd3d7a2",
+  "script_version": "eval-integrity/v1.0.0",
+  "tasks": {
+    "jev_calibration": {
+      "calibration_engine": "benchmarks/jev_calibration.py",
+      "downstream_consumers": [
+        "benchmarks/jev_calibration.py",
+        "benchmarks/jev_calibration_e2.py"
+      ],
+      "gold_leakage_audit_v1": {
+        "fixed_script_schema": "jev-calibration-e2/v2",
+        "leaked_fields_in_v1": [
+          "gold_unit['text'] used for has_reference, reference_cue, and unit query (L130, L140, L142)",
+          "bool(gold_unit.get('direct_options')) used for direct_evidence (L141)",
+          "len(gold_units) coupled into input construction (L120, L129)",
+          "gold_case.get('group') attached during input construction (L185)"
+        ],
+        "legacy_script_schema": "jev-calibration-e2/v1",
+        "remediation": "Removed all gold reads from planning input construction in benchmarks/jev_calibration_e2.py (v2). Records missing non-gold runtime unit texts or runtime evidence are recorded as not_replayable. Execution and scoring are isolated; error-only subset extrapolation is blocked."
+      },
+      "kb_retrievable_corpus": {
+        "note": "E2.1-R2 used local runtime/e2-prep-1217/teaching.sqlite3 (not committed in public repo).",
+        "status": "unverified"
+      },
+      "labeled_training_set": {
+        "excluded_a_passed_records": 22,
+        "full_dataset_net_gain_allowed": false,
+        "is_error_subset": true,
+        "record_digests": {
+          "benchmarks/jev_calibration_e2.py": "27433d03dbe7c69ee79d055a33c9dbbe87955f284a9fbd3a64e9afe45f767a70",
+          "benchmarks/results/e2-r2-20261218/audit.json": "99971e14d4c5a3e358745db450e5f6741d94787410b47b9764b590e199af4d32",
+          "benchmarks/results/jev-calibration-20261218/report.md": "e928401b4e34a8cf57533cf8dbc86861daa8e125efe4cb043de6ae2f899e3f76",
+          "benchmarks/results/jev-calibration-20261218/summary.json": "bc27fe3e86ed352b27f3d6879e1fb74c15dcbcf479d0211c53b7822e2914b9f2"
+        },
+        "reported_full_cohort_records": 96,
+        "reported_subset_records": 74,
+        "source_expression": "E2.1-R2 74 A-failed error-only subset (post-hoc threshold selection)"
+      },
+      "legacy_score_applicability": {
+        "jev_calibration_20261218": "INVALID as holdout or full-dataset net gain: (1) v1 converter leaked gold_unit['text'] and gold_unit['direct_options'] into replay inputs; (2) 74 items are an A-failed error-only subset excluding 22 A-passed items; (3) thresholds were selected post-hoc on the same 74 items; (4) raw runtime artefacts are absent in public repo (未核验). Historical files remain read-only; runtime default stays baseline-0.80."
+      },
+      "task": "jev_calibration",
+      "train_test_intersections": {
+        "e2_96_vs_public_benchmarks": {
+          "reason": "sealed_e2_questions_and_gold_absent_from_public_repo",
+          "reported_calibration_cohort": "74/96 A-failed items reused post-hoc as both tuning and evaluation set (100% in-sample, 0 holdout).",
+          "status": "unverified"
+        }
+      },
+      "trainer_script": "benchmarks/jev_calibration_e2.py",
+      "unverified_artifacts": [
+        {
+          "artifact": "runtime/e2-r2-1218/rescue.jsonl",
+          "description": "74 A-failed E2.1-R2 rescue rows",
+          "reason": "missing_private_raw_artifacts_in_public_repo",
+          "status": "unverified"
+        },
+        {
+          "artifact": "runtime/e2-blind-1217/sealed/gold.jsonl.enc",
+          "description": "96 sealed E2 gold labels",
+          "reason": "missing_private_raw_artifacts_in_public_repo",
+          "status": "unverified"
+        },
+        {
+          "artifact": "runtime/e2-blind-1217/private/gold.key",
+          "description": "local Fernet decryption key",
+          "reason": "missing_private_raw_artifacts_in_public_repo",
+          "status": "unverified"
+        },
+        {
+          "artifact": "runtime/e2-blind-1217/sealed/questions.jsonl.enc",
+          "description": "96 sealed E2 public questions",
+          "reason": "missing_private_raw_artifacts_in_public_repo",
+          "status": "unverified"
+        }
+      ],
+      "verification_status": "unverified_missing_raw_artifacts"
+    },
+    "lora_qa": {
+      "corpus_drift_detected": [
+        {
+          "current_knowledge_summary_sha256": "79428d52cb5274eb",
+          "evaluation_json_summary_sha256": "3916e8d768c439c3",
+          "passage_id": "xmu:1",
+          "test_index": 1
+        },
+        {
+          "current_knowledge_summary_sha256": "79428d52cb5274eb",
+          "evaluation_json_summary_sha256": "3916e8d768c439c3",
+          "passage_id": "xmu:1",
+          "test_index": 5
+        },
+        {
+          "current_knowledge_summary_sha256": "79428d52cb5274eb",
+          "evaluation_json_summary_sha256": "3916e8d768c439c3",
+          "passage_id": "xmu:1",
+          "test_index": 8
+        },
+        {
+          "current_knowledge_summary_sha256": "79428d52cb5274eb",
+          "evaluation_json_summary_sha256": "3916e8d768c439c3",
+          "passage_id": "xmu:1",
+          "test_index": 12
+        }
+      ],
+      "downstream_consumers": [
+        "app/lora.py",
+        "app/qa.py",
+        "training/train_qa.py"
+      ],
+      "kb_retrievable_corpus": {
+        "file_sha256": {
+          "data/knowledge.json": "52f3da4657d86b8f506c84956cfb7549d56efe022dbc821c10667c61eff22db7"
+        },
+        "files": [
+          "data/knowledge.json"
+        ],
+        "passages_count": 9,
+        "sources_count": 5
+      },
+      "labeled_training_set": {
+        "record_digests": {
+          "artifacts/qa-lora/adapter_config.json": "57249638bce8f9e4066199812c686d7cc72efbdcd66ac8bd67a9a36d9c8217d1",
+          "artifacts/qa-lora/adapter_model.safetensors": "9cde622be055f8a60997d6f7e50e0f5e5a5d9bfb66897f7c40360de6088c6af6",
+          "artifacts/qa-lora/evaluation.json": "bbc43bd0e8fd32fd8118f65384477e5e4d2af635f865f6e89a105b4718c92c0e",
+          "data/knowledge.json": "52f3da4657d86b8f506c84956cfb7549d56efe022dbc821c10667c61eff22db7",
+          "training/train_qa.py": "8e5ba137fee965123c54b862c1e7bc503092babf9aae0ad94480b5f71f1586a3"
+        },
+        "sample_count": 159,
+        "source_expression": "training/train_qa.py:examples() (seed=42, deterministic)",
+        "unique_labeled_passages": 9,
+        "unique_labeled_sources": 5
+      },
+      "legacy_score_applicability": {
+        "qa_lora_12_test": "development_regression (in-corpus format regression) only: 7/7 (100%) answerable test targets and 12/12 (100%) candidate evidence pools come from the exact same 9 passages and 5 source families trained in the 159 LoRA SFT samples. Furthermore, data/knowledge.json xmu:1 summary drifted after artifacts/qa-lora/evaluation.json was captured, and base weights are absent from the public repo (live replay unverified)."
+      },
+      "model_artifact": "artifacts/qa-lora/adapter_model.safetensors",
+      "task": "lora_qa",
+      "train_test_intersections": {
+        "artifacts/qa-lora/evaluation.json (all candidate evidence)": {
+          "blocked_dimensions": [
+            "evidence_passages",
+            "source_family"
+          ],
+          "denominators": {
+            "eval_total": 12,
+            "eval_with_evidence": 12,
+            "train_total": 159,
+            "train_with_evidence": 159
+          },
+          "kb_corpus_overlap": {
+            "distinction_note": "Retrievable KB corpus passages/sources are indexed reference texts, separate from labeled QA training samples.",
+            "eval_sharing_kb_passage_count": 12,
+            "eval_sharing_kb_source_count": 12,
+            "eval_with_evidence_denominator": 12,
+            "kb_corpus_passages_count": 9,
+            "kb_corpus_sources_count": 5,
+            "shared_kb_passages_count": 9,
+            "shared_kb_sources_count": 5
+          },
+          "labeled_training_overlap": {
+            "evidence_passages": {
+              "blocked": true,
+              "eval_denominator": 12,
+              "eval_total_denominator": 12,
+              "overlap_count": 12,
+              "overlap_rate": 1.0,
+              "shared_unique_passages_count": 9,
+              "train_denominator": 159
+            },
+            "normalized_question": {
+              "blocked": false,
+              "eval_denominator": 12,
+              "eval_total_denominator": 12,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 159
+            },
+            "sample_id": {
+              "blocked": false,
+              "eval_denominator": 12,
+              "eval_total_denominator": 12,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 159
+            },
+            "source_family": {
+              "blocked": true,
+              "eval_denominator": 12,
+              "eval_total_denominator": 12,
+              "overlap_count": 12,
+              "overlap_rate": 1.0,
+              "shared_unique_source_families_count": 5,
+              "train_denominator": 159
+            },
+            "template": {
+              "blocked": false,
+              "eval_denominator": 12,
+              "eval_total_denominator": 12,
+              "exact_count": 0,
+              "near_duplicate_count": 0,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "sample_matches": [],
+              "similarity_threshold": 0.8,
+              "train_denominator": 159
+            }
+          },
+          "passed_all_5_dimensions": false
+        },
+        "artifacts/qa-lora/evaluation.json (target gold evidence)": {
+          "blocked_dimensions": [
+            "evidence_passages",
+            "source_family"
+          ],
+          "denominators": {
+            "eval_total": 12,
+            "eval_with_evidence": 7,
+            "train_total": 159,
+            "train_with_evidence": 159
+          },
+          "kb_corpus_overlap": {
+            "distinction_note": "Retrievable KB corpus passages/sources are indexed reference texts, separate from labeled QA training samples.",
+            "eval_sharing_kb_passage_count": 7,
+            "eval_sharing_kb_source_count": 7,
+            "eval_with_evidence_denominator": 7,
+            "kb_corpus_passages_count": 9,
+            "kb_corpus_sources_count": 5,
+            "shared_kb_passages_count": 9,
+            "shared_kb_sources_count": 5
+          },
+          "labeled_training_overlap": {
+            "evidence_passages": {
+              "blocked": true,
+              "eval_denominator": 7,
+              "eval_total_denominator": 12,
+              "overlap_count": 7,
+              "overlap_rate": 1.0,
+              "shared_unique_passages_count": 9,
+              "train_denominator": 159
+            },
+            "normalized_question": {
+              "blocked": false,
+              "eval_denominator": 12,
+              "eval_total_denominator": 12,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 159
+            },
+            "sample_id": {
+              "blocked": false,
+              "eval_denominator": 12,
+              "eval_total_denominator": 12,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 159
+            },
+            "source_family": {
+              "blocked": true,
+              "eval_denominator": 7,
+              "eval_total_denominator": 12,
+              "overlap_count": 7,
+              "overlap_rate": 1.0,
+              "shared_unique_source_families_count": 5,
+              "train_denominator": 159
+            },
+            "template": {
+              "blocked": false,
+              "eval_denominator": 12,
+              "eval_total_denominator": 12,
+              "exact_count": 0,
+              "near_duplicate_count": 0,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "sample_matches": [],
+              "similarity_threshold": 0.8,
+              "train_denominator": 159
+            }
+          },
+          "passed_all_5_dimensions": false
+        }
+      },
+      "trainer_script": "training/train_qa.py",
+      "unverified_artifacts": [
+        {
+          "artifact": "Qwen/Qwen2.5-0.5B-Instruct (rev 7ae557604adf67be50417f59c2c2f167def9a775)",
+          "reason": "external_base_model_weights_not_in_public_repo_live_inference_not_rerun",
+          "status": "unverified"
+        }
+      ],
+      "verification_status": "verified_dataset_overlap_live_inference_unverified"
+    },
+    "passage_scoring": {
+      "downstream_consumers": [
+        "app/passage_model.py",
+        "app/sag2.py",
+        "benchmarks/passage_eval.py",
+        "benchmarks/hpo_eval.py",
+        "benchmarks/mixed_eval.py",
+        "benchmarks/bridge_eval.py",
+        "benchmarks/textbook_eval.py",
+        "benchmarks/export_langfuse.py"
+      ],
+      "kb_retrievable_corpus": {
+        "file_sha256": {
+          "data/ecg-atlas.json": "3fd6290fc548fa0a03cd9008a4ba146ab6270c9897fe8bfe2e0312e77152d33c",
+          "data/knowledge.json": "52f3da4657d86b8f506c84956cfb7549d56efe022dbc821c10667c61eff22db7",
+          "data/wiki-extra.json": "90f335d9f12913a5f5e7f74850627605079e5c023b603379730e96b68490b808"
+        },
+        "files": [
+          "data/ecg-atlas.json",
+          "data/knowledge.json",
+          "data/wiki-extra.json"
+        ],
+        "note": "train_passage.fit() pairs every one of the 38 labeled training questions against ALL 51 passages in training_corpus() (38 x 51 = 1,938 pairs, 90 positive).",
+        "passages_count": 51,
+        "sources_count": 30
+      },
+      "labeled_training_set": {
+        "model_reported_pairs": 1938,
+        "model_reported_positive": 90,
+        "model_reported_questions": 38,
+        "question_count": 38,
+        "record_digests": {
+          "benchmarks/bridge-hard.json": "e8f0413019f5df265a000c14b4d51c4c80b8c4023f8d40ba26b28f038af501cb",
+          "benchmarks/hpo-hard.json": "4e04d6a95d8341be5c71de54c1b84cb9b2d09f007a3cd12b68fc758fe1c2fc33",
+          "benchmarks/independent-20261216.json": "287383c93ee5b82fc18fd3df214df02b7c3ce231a6e41b5005a48d2c93b55b8f",
+          "benchmarks/independent-v2-20261216.json": "609329a2665a97dda2b054531bc9e44abd7b075cb78eef0dd7701a198278fcb9",
+          "benchmarks/mixed-zh.json": "4ee5e679b1622ea53a20187ff33e46f756db9aac1a3dd897bdd9bb922efc57e9",
+          "benchmarks/passage-heldout.json": "06ccdff9eebdba1887285594d9cb0f63446398a1c1991403b442b6c26bf9b623",
+          "benchmarks/textbook-hard.json": "3a40119394a400c18bf89e19a5167510587d26a1e4aa5bfcc77cde206dcdf90e",
+          "data/sag2-scorer.json": "6dfa1ba5fe0500cde55d174e24d6132bf30a639fac1fb5a22e574f80e46bf2f1"
+        },
+        "source_expression": "train_passage.examples() = H*/L* subset of train_router.development()",
+        "unique_labeled_passages": 29,
+        "unique_labeled_sources": 21
+      },
+      "legacy_score_applicability": {
+        "bridge_hard_mixed_zh_textbook_hard": "Partial passage/source overlap with train_passage (bridge-hard: 15/48 passages, 16/48 sources; mixed-zh: 12/48 passages, 14/48 sources; textbook-hard: 1/15) and post-fix engineering reruns; classify as development_regression.",
+        "hpo_hard": "0/60 overlap across all 5 dimensions against train_passage and 30-source KB; however, historical report benchmarks/results/hpo/report.md includes post-fix engineering reruns, so future changes must treat hpo-hard as development_regression rather than fresh blind holdout.",
+        "passage_heldout": "development_regression only: 29/36 cases share >=1 labeled training evidence passage and 36/36 (100%) share >=1 labeled training source family (plus 1 near-duplicate template P25~L06). Also tied with same-stage rule_rerank (34/36 vs 34/36 at budget 8)."
+      },
+      "model_artifact": "data/sag2-scorer.json",
+      "task": "passage_scoring",
+      "train_test_intersections": {
+        "benchmarks/bridge-hard.json": {
+          "blocked_dimensions": [
+            "evidence_passages",
+            "source_family"
+          ],
+          "denominators": {
+            "eval_total": 48,
+            "eval_with_evidence": 48,
+            "train_total": 38,
+            "train_with_evidence": 38
+          },
+          "kb_corpus_overlap": {
+            "distinction_note": "Retrievable KB corpus passages/sources are indexed reference texts, separate from labeled QA training samples.",
+            "eval_sharing_kb_passage_count": 17,
+            "eval_sharing_kb_source_count": 17,
+            "eval_with_evidence_denominator": 48,
+            "kb_corpus_passages_count": 51,
+            "kb_corpus_sources_count": 30,
+            "shared_kb_passages_count": 14,
+            "shared_kb_sources_count": 11
+          },
+          "labeled_training_overlap": {
+            "evidence_passages": {
+              "blocked": true,
+              "eval_denominator": 48,
+              "eval_total_denominator": 48,
+              "overlap_count": 15,
+              "overlap_rate": 0.3125,
+              "shared_unique_passages_count": 10,
+              "train_denominator": 38
+            },
+            "normalized_question": {
+              "blocked": false,
+              "eval_denominator": 48,
+              "eval_total_denominator": 48,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 38
+            },
+            "sample_id": {
+              "blocked": false,
+              "eval_denominator": 48,
+              "eval_total_denominator": 48,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 38
+            },
+            "source_family": {
+              "blocked": true,
+              "eval_denominator": 48,
+              "eval_total_denominator": 48,
+              "overlap_count": 16,
+              "overlap_rate": 0.333333,
+              "shared_unique_source_families_count": 9,
+              "train_denominator": 38
+            },
+            "template": {
+              "blocked": false,
+              "eval_denominator": 48,
+              "eval_total_denominator": 48,
+              "exact_count": 0,
+              "near_duplicate_count": 0,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "sample_matches": [],
+              "similarity_threshold": 0.8,
+              "train_denominator": 38
+            }
+          },
+          "passed_all_5_dimensions": false
+        },
+        "benchmarks/hpo-hard.json": {
+          "blocked_dimensions": [],
+          "denominators": {
+            "eval_total": 60,
+            "eval_with_evidence": 60,
+            "train_total": 38,
+            "train_with_evidence": 38
+          },
+          "kb_corpus_overlap": {
+            "distinction_note": "Retrievable KB corpus passages/sources are indexed reference texts, separate from labeled QA training samples.",
+            "eval_sharing_kb_passage_count": 0,
+            "eval_sharing_kb_source_count": 0,
+            "eval_with_evidence_denominator": 60,
+            "kb_corpus_passages_count": 51,
+            "kb_corpus_sources_count": 30,
+            "shared_kb_passages_count": 0,
+            "shared_kb_sources_count": 0
+          },
+          "labeled_training_overlap": {
+            "evidence_passages": {
+              "blocked": false,
+              "eval_denominator": 60,
+              "eval_total_denominator": 60,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "shared_unique_passages_count": 0,
+              "train_denominator": 38
+            },
+            "normalized_question": {
+              "blocked": false,
+              "eval_denominator": 60,
+              "eval_total_denominator": 60,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 38
+            },
+            "sample_id": {
+              "blocked": false,
+              "eval_denominator": 60,
+              "eval_total_denominator": 60,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 38
+            },
+            "source_family": {
+              "blocked": false,
+              "eval_denominator": 60,
+              "eval_total_denominator": 60,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "shared_unique_source_families_count": 0,
+              "train_denominator": 38
+            },
+            "template": {
+              "blocked": false,
+              "eval_denominator": 60,
+              "eval_total_denominator": 60,
+              "exact_count": 0,
+              "near_duplicate_count": 0,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "sample_matches": [],
+              "similarity_threshold": 0.8,
+              "train_denominator": 38
+            }
+          },
+          "passed_all_5_dimensions": true
+        },
+        "benchmarks/independent-20261216.json": {
+          "blocked_dimensions": [
+            "evidence_passages",
+            "source_family"
+          ],
+          "denominators": {
+            "eval_total": 36,
+            "eval_with_evidence": 36,
+            "train_total": 38,
+            "train_with_evidence": 38
+          },
+          "kb_corpus_overlap": {
+            "distinction_note": "Retrievable KB corpus passages/sources are indexed reference texts, separate from labeled QA training samples.",
+            "eval_sharing_kb_passage_count": 14,
+            "eval_sharing_kb_source_count": 14,
+            "eval_with_evidence_denominator": 36,
+            "kb_corpus_passages_count": 51,
+            "kb_corpus_sources_count": 30,
+            "shared_kb_passages_count": 10,
+            "shared_kb_sources_count": 8
+          },
+          "labeled_training_overlap": {
+            "evidence_passages": {
+              "blocked": true,
+              "eval_denominator": 36,
+              "eval_total_denominator": 36,
+              "overlap_count": 12,
+              "overlap_rate": 0.333333,
+              "shared_unique_passages_count": 7,
+              "train_denominator": 38
+            },
+            "normalized_question": {
+              "blocked": false,
+              "eval_denominator": 36,
+              "eval_total_denominator": 36,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 38
+            },
+            "sample_id": {
+              "blocked": false,
+              "eval_denominator": 36,
+              "eval_total_denominator": 36,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 38
+            },
+            "source_family": {
+              "blocked": true,
+              "eval_denominator": 36,
+              "eval_total_denominator": 36,
+              "overlap_count": 14,
+              "overlap_rate": 0.388889,
+              "shared_unique_source_families_count": 7,
+              "train_denominator": 38
+            },
+            "template": {
+              "blocked": false,
+              "eval_denominator": 36,
+              "eval_total_denominator": 36,
+              "exact_count": 0,
+              "near_duplicate_count": 0,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "sample_matches": [],
+              "similarity_threshold": 0.8,
+              "train_denominator": 38
+            }
+          },
+          "passed_all_5_dimensions": false
+        },
+        "benchmarks/independent-v2-20261216.json": {
+          "blocked_dimensions": [
+            "evidence_passages",
+            "source_family"
+          ],
+          "denominators": {
+            "eval_total": 36,
+            "eval_with_evidence": 36,
+            "train_total": 38,
+            "train_with_evidence": 38
+          },
+          "kb_corpus_overlap": {
+            "distinction_note": "Retrievable KB corpus passages/sources are indexed reference texts, separate from labeled QA training samples.",
+            "eval_sharing_kb_passage_count": 8,
+            "eval_sharing_kb_source_count": 8,
+            "eval_with_evidence_denominator": 36,
+            "kb_corpus_passages_count": 51,
+            "kb_corpus_sources_count": 30,
+            "shared_kb_passages_count": 9,
+            "shared_kb_sources_count": 7
+          },
+          "labeled_training_overlap": {
+            "evidence_passages": {
+              "blocked": true,
+              "eval_denominator": 36,
+              "eval_total_denominator": 36,
+              "overlap_count": 5,
+              "overlap_rate": 0.138889,
+              "shared_unique_passages_count": 6,
+              "train_denominator": 38
+            },
+            "normalized_question": {
+              "blocked": false,
+              "eval_denominator": 36,
+              "eval_total_denominator": 36,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 38
+            },
+            "sample_id": {
+              "blocked": false,
+              "eval_denominator": 36,
+              "eval_total_denominator": 36,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 38
+            },
+            "source_family": {
+              "blocked": true,
+              "eval_denominator": 36,
+              "eval_total_denominator": 36,
+              "overlap_count": 8,
+              "overlap_rate": 0.222222,
+              "shared_unique_source_families_count": 7,
+              "train_denominator": 38
+            },
+            "template": {
+              "blocked": false,
+              "eval_denominator": 36,
+              "eval_total_denominator": 36,
+              "exact_count": 0,
+              "near_duplicate_count": 0,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "sample_matches": [],
+              "similarity_threshold": 0.8,
+              "train_denominator": 38
+            }
+          },
+          "passed_all_5_dimensions": false
+        },
+        "benchmarks/mixed-zh.json": {
+          "blocked_dimensions": [
+            "evidence_passages",
+            "source_family"
+          ],
+          "denominators": {
+            "eval_total": 48,
+            "eval_with_evidence": 48,
+            "train_total": 38,
+            "train_with_evidence": 38
+          },
+          "kb_corpus_overlap": {
+            "distinction_note": "Retrievable KB corpus passages/sources are indexed reference texts, separate from labeled QA training samples.",
+            "eval_sharing_kb_passage_count": 14,
+            "eval_sharing_kb_source_count": 14,
+            "eval_with_evidence_denominator": 48,
+            "kb_corpus_passages_count": 51,
+            "kb_corpus_sources_count": 30,
+            "shared_kb_passages_count": 9,
+            "shared_kb_sources_count": 6
+          },
+          "labeled_training_overlap": {
+            "evidence_passages": {
+              "blocked": true,
+              "eval_denominator": 48,
+              "eval_total_denominator": 48,
+              "overlap_count": 12,
+              "overlap_rate": 0.25,
+              "shared_unique_passages_count": 6,
+              "train_denominator": 38
+            },
+            "normalized_question": {
+              "blocked": false,
+              "eval_denominator": 48,
+              "eval_total_denominator": 48,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 38
+            },
+            "sample_id": {
+              "blocked": false,
+              "eval_denominator": 48,
+              "eval_total_denominator": 48,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 38
+            },
+            "source_family": {
+              "blocked": true,
+              "eval_denominator": 48,
+              "eval_total_denominator": 48,
+              "overlap_count": 14,
+              "overlap_rate": 0.291667,
+              "shared_unique_source_families_count": 6,
+              "train_denominator": 38
+            },
+            "template": {
+              "blocked": false,
+              "eval_denominator": 48,
+              "eval_total_denominator": 48,
+              "exact_count": 0,
+              "near_duplicate_count": 0,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "sample_matches": [],
+              "similarity_threshold": 0.8,
+              "train_denominator": 38
+            }
+          },
+          "passed_all_5_dimensions": false
+        },
+        "benchmarks/passage-heldout.json": {
+          "blocked_dimensions": [
+            "template",
+            "evidence_passages",
+            "source_family"
+          ],
+          "denominators": {
+            "eval_total": 36,
+            "eval_with_evidence": 36,
+            "train_total": 38,
+            "train_with_evidence": 38
+          },
+          "kb_corpus_overlap": {
+            "distinction_note": "Retrievable KB corpus passages/sources are indexed reference texts, separate from labeled QA training samples.",
+            "eval_sharing_kb_passage_count": 36,
+            "eval_sharing_kb_source_count": 36,
+            "eval_with_evidence_denominator": 36,
+            "kb_corpus_passages_count": 51,
+            "kb_corpus_sources_count": 30,
+            "shared_kb_passages_count": 32,
+            "shared_kb_sources_count": 20
+          },
+          "labeled_training_overlap": {
+            "evidence_passages": {
+              "blocked": true,
+              "eval_denominator": 36,
+              "eval_total_denominator": 36,
+              "overlap_count": 29,
+              "overlap_rate": 0.805556,
+              "shared_unique_passages_count": 25,
+              "train_denominator": 38
+            },
+            "normalized_question": {
+              "blocked": false,
+              "eval_denominator": 36,
+              "eval_total_denominator": 36,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 38
+            },
+            "sample_id": {
+              "blocked": false,
+              "eval_denominator": 36,
+              "eval_total_denominator": 36,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 38
+            },
+            "source_family": {
+              "blocked": true,
+              "eval_denominator": 36,
+              "eval_total_denominator": 36,
+              "overlap_count": 36,
+              "overlap_rate": 1.0,
+              "shared_unique_source_families_count": 19,
+              "train_denominator": 38
+            },
+            "template": {
+              "blocked": true,
+              "eval_denominator": 36,
+              "eval_total_denominator": 36,
+              "exact_count": 0,
+              "near_duplicate_count": 1,
+              "overlap_count": 1,
+              "overlap_rate": 0.027778,
+              "sample_matches": [
+                {
+                  "eval_id": "P25",
+                  "eval_template": "§校正前的间期起点对应的波群反映的心腔有什么作用",
+                  "match_type": "near_duplicate",
+                  "similarity": 0.8095,
+                  "train_ids": [
+                    "L06"
+                  ],
+                  "train_template": "§起点对应的波形反映的心腔有什么作用"
+                }
+              ],
+              "similarity_threshold": 0.8,
+              "train_denominator": 38
+            }
+          },
+          "passed_all_5_dimensions": false
+        },
+        "benchmarks/textbook-hard.json": {
+          "blocked_dimensions": [
+            "evidence_passages",
+            "source_family"
+          ],
+          "denominators": {
+            "eval_total": 15,
+            "eval_with_evidence": 15,
+            "train_total": 38,
+            "train_with_evidence": 38
+          },
+          "kb_corpus_overlap": {
+            "distinction_note": "Retrievable KB corpus passages/sources are indexed reference texts, separate from labeled QA training samples.",
+            "eval_sharing_kb_passage_count": 1,
+            "eval_sharing_kb_source_count": 1,
+            "eval_with_evidence_denominator": 15,
+            "kb_corpus_passages_count": 51,
+            "kb_corpus_sources_count": 30,
+            "shared_kb_passages_count": 1,
+            "shared_kb_sources_count": 1
+          },
+          "labeled_training_overlap": {
+            "evidence_passages": {
+              "blocked": true,
+              "eval_denominator": 15,
+              "eval_total_denominator": 15,
+              "overlap_count": 1,
+              "overlap_rate": 0.066667,
+              "shared_unique_passages_count": 1,
+              "train_denominator": 38
+            },
+            "normalized_question": {
+              "blocked": false,
+              "eval_denominator": 15,
+              "eval_total_denominator": 15,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 38
+            },
+            "sample_id": {
+              "blocked": false,
+              "eval_denominator": 15,
+              "eval_total_denominator": 15,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 38
+            },
+            "source_family": {
+              "blocked": true,
+              "eval_denominator": 15,
+              "eval_total_denominator": 15,
+              "overlap_count": 1,
+              "overlap_rate": 0.066667,
+              "shared_unique_source_families_count": 1,
+              "train_denominator": 38
+            },
+            "template": {
+              "blocked": false,
+              "eval_denominator": 15,
+              "eval_total_denominator": 15,
+              "exact_count": 0,
+              "near_duplicate_count": 0,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "sample_matches": [],
+              "similarity_threshold": 0.8,
+              "train_denominator": 38
+            }
+          },
+          "passed_all_5_dimensions": false
+        }
+      },
+      "trainer_script": "benchmarks/train_passage.py",
+      "unverified_artifacts": [],
+      "verification_status": "verified_offline_reproducible"
+    },
+    "router": {
+      "downstream_consumers": [
+        "app/router.py",
+        "app/decision.py",
+        "benchmarks/cardio.py",
+        "benchmarks/atlas.py",
+        "benchmarks/architecture.py"
+      ],
+      "kb_retrievable_corpus": {
+        "file_sha256": {
+          "data/ecg-atlas.json": "3fd6290fc548fa0a03cd9008a4ba146ab6270c9897fe8bfe2e0312e77152d33c",
+          "data/knowledge.json": "52f3da4657d86b8f506c84956cfb7549d56efe022dbc821c10667c61eff22db7",
+          "data/wiki-extra.json": "90f335d9f12913a5f5e7f74850627605079e5c023b603379730e96b68490b808"
+        },
+        "files": [
+          "data/ecg-atlas.json",
+          "data/knowledge.json",
+          "data/wiki-extra.json"
+        ],
+        "passages_count": 51,
+        "sources_count": 30
+      },
+      "labeled_training_set": {
+        "composition": {
+          "benchmarks/architecture-probes.json": 16,
+          "benchmarks/atlas-cases.json": 40,
+          "benchmarks/atlas-holdout.json": 24
+        },
+        "model_reported_questions": 80,
+        "model_reported_samples": 192,
+        "question_count": 80,
+        "record_digests": {
+          "benchmarks/architecture-probes.json": "8d42a4bffa7343070947f1c16035c47189ac8529f75468d4e72b9110f433f8f6",
+          "benchmarks/atlas-cases.json": "5b50725a3203b5f60a5bb48d811c7a2602bcc772b20bb74aeb3e501098b91de8",
+          "benchmarks/atlas-holdout.json": "db4693f7c84f5a289269b963af53b1f1d43c24c1048178cdf4d2572aaff2ed75",
+          "benchmarks/cardio-heldout.json": "dbe04ea2dcd49e90cb017d17b9b03095cd281e71e193b8ef87a1f3c038abd789",
+          "data/route-model.json": "524977af8b1ee26e1f7e88643cb057d30159d5a45057d83ecbd77f68af95afae"
+        },
+        "source_expression": "train_router.development() = non-B(atlas-cases + atlas-holdout + architecture-probes)",
+        "unique_labeled_passages": 42,
+        "unique_labeled_sources": 24
+      },
+      "legacy_score_applicability": {
+        "atlas_cases_and_holdout_and_probes": "development_regression only: 100% of answerable items (40+24+16=80) were merged into train_router.development(). Despite its filename, atlas-holdout.json is NOT a router holdout.",
+        "cardio_heldout_first_test": "Source-disjoint (0/32 passage & source overlap), but has 1 exact template match (D49==D31) and 6 near-duplicate templates against train_router.development(). Historical first-test (30/32) is narrow in-template source-disjoint evidence; post-fix 32/32 is development_regression."
+      },
+      "model_artifact": "data/route-model.json",
+      "task": "router",
+      "train_test_intersections": {
+        "benchmarks/architecture-probes.json": {
+          "blocked_dimensions": [
+            "sample_id",
+            "normalized_question",
+            "template",
+            "evidence_passages",
+            "source_family"
+          ],
+          "denominators": {
+            "eval_total": 20,
+            "eval_with_evidence": 16,
+            "train_total": 80,
+            "train_with_evidence": 80
+          },
+          "kb_corpus_overlap": {
+            "distinction_note": "Retrievable KB corpus passages/sources are indexed reference texts, separate from labeled QA training samples.",
+            "eval_sharing_kb_passage_count": 16,
+            "eval_sharing_kb_source_count": 16,
+            "eval_with_evidence_denominator": 16,
+            "kb_corpus_passages_count": 51,
+            "kb_corpus_sources_count": 30,
+            "shared_kb_passages_count": 21,
+            "shared_kb_sources_count": 15
+          },
+          "labeled_training_overlap": {
+            "evidence_passages": {
+              "blocked": true,
+              "eval_denominator": 16,
+              "eval_total_denominator": 20,
+              "overlap_count": 16,
+              "overlap_rate": 1.0,
+              "shared_unique_passages_count": 21,
+              "train_denominator": 80
+            },
+            "normalized_question": {
+              "blocked": true,
+              "eval_denominator": 20,
+              "eval_total_denominator": 20,
+              "overlap_count": 16,
+              "overlap_rate": 0.8,
+              "train_denominator": 80
+            },
+            "sample_id": {
+              "blocked": true,
+              "eval_denominator": 20,
+              "eval_total_denominator": 20,
+              "overlap_count": 16,
+              "overlap_rate": 0.8,
+              "train_denominator": 80
+            },
+            "source_family": {
+              "blocked": true,
+              "eval_denominator": 16,
+              "eval_total_denominator": 20,
+              "overlap_count": 16,
+              "overlap_rate": 1.0,
+              "shared_unique_source_families_count": 15,
+              "train_denominator": 80
+            },
+            "template": {
+              "blocked": true,
+              "eval_denominator": 20,
+              "eval_total_denominator": 20,
+              "exact_count": 16,
+              "near_duplicate_count": 0,
+              "overlap_count": 16,
+              "overlap_rate": 0.8,
+              "sample_matches": [
+                {
+                  "eval_id": "D31",
+                  "eval_template": "请介绍一下§",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D31"
+                  ],
+                  "train_template": "请介绍一下§"
+                },
+                {
+                  "eval_id": "D32",
+                  "eval_template": "请解释一下§中的§",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D32"
+                  ],
+                  "train_template": "请解释一下§中的§"
+                },
+                {
+                  "eval_id": "D33",
+                  "eval_template": "§是负责什么的",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D33"
+                  ],
+                  "train_template": "§是负责什么的"
+                },
+                {
+                  "eval_id": "D34",
+                  "eval_template": "想了解§的含义",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D34"
+                  ],
+                  "train_template": "想了解§的含义"
+                },
+                {
+                  "eval_id": "M31",
+                  "eval_template": "请逐一解释§与§",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "M31"
+                  ],
+                  "train_template": "请逐一解释§与§"
+                },
+                {
+                  "eval_id": "M32",
+                  "eval_template": "请解释§和§",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "M32"
+                  ],
+                  "train_template": "请解释§和§"
+                },
+                {
+                  "eval_id": "M33",
+                  "eval_template": "§位于哪里另外§有什么作用",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "M33"
+                  ],
+                  "train_template": "§位于哪里另外§有什么作用"
+                },
+                {
+                  "eval_id": "M34",
+                  "eval_template": "§是什么§又是什么意思",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "M34"
+                  ],
+                  "train_template": "§是什么§又是什么意思"
+                },
+                {
+                  "eval_id": "H31",
+                  "eval_template": "§发源的结构位于哪里",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "H31"
+                  ],
+                  "train_template": "§发源的结构位于哪里"
+                },
+                {
+                  "eval_id": "H32",
+                  "eval_template": "§起源的结构在什么位置",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "H09",
+                    "H32"
+                  ],
+                  "train_template": "§起源的结构在什么位置"
+                }
+              ],
+              "similarity_threshold": 0.8,
+              "train_denominator": 80
+            }
+          },
+          "passed_all_5_dimensions": false
+        },
+        "benchmarks/atlas-cases.json": {
+          "blocked_dimensions": [
+            "sample_id",
+            "normalized_question",
+            "template",
+            "evidence_passages",
+            "source_family"
+          ],
+          "denominators": {
+            "eval_total": 48,
+            "eval_with_evidence": 40,
+            "train_total": 80,
+            "train_with_evidence": 80
+          },
+          "kb_corpus_overlap": {
+            "distinction_note": "Retrievable KB corpus passages/sources are indexed reference texts, separate from labeled QA training samples.",
+            "eval_sharing_kb_passage_count": 40,
+            "eval_sharing_kb_source_count": 40,
+            "eval_with_evidence_denominator": 40,
+            "kb_corpus_passages_count": 51,
+            "kb_corpus_sources_count": 30,
+            "shared_kb_passages_count": 37,
+            "shared_kb_sources_count": 21
+          },
+          "labeled_training_overlap": {
+            "evidence_passages": {
+              "blocked": true,
+              "eval_denominator": 40,
+              "eval_total_denominator": 48,
+              "overlap_count": 40,
+              "overlap_rate": 1.0,
+              "shared_unique_passages_count": 37,
+              "train_denominator": 80
+            },
+            "normalized_question": {
+              "blocked": true,
+              "eval_denominator": 48,
+              "eval_total_denominator": 48,
+              "overlap_count": 40,
+              "overlap_rate": 0.833333,
+              "train_denominator": 80
+            },
+            "sample_id": {
+              "blocked": true,
+              "eval_denominator": 48,
+              "eval_total_denominator": 48,
+              "overlap_count": 40,
+              "overlap_rate": 0.833333,
+              "train_denominator": 80
+            },
+            "source_family": {
+              "blocked": true,
+              "eval_denominator": 40,
+              "eval_total_denominator": 48,
+              "overlap_count": 40,
+              "overlap_rate": 1.0,
+              "shared_unique_source_families_count": 21,
+              "train_denominator": 80
+            },
+            "template": {
+              "blocked": true,
+              "eval_denominator": 48,
+              "eval_total_denominator": 48,
+              "exact_count": 40,
+              "near_duplicate_count": 0,
+              "overlap_count": 40,
+              "overlap_rate": 0.833333,
+              "sample_matches": [
+                {
+                  "eval_id": "D01",
+                  "eval_template": "能介绍一下§吗",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D01"
+                  ],
+                  "train_template": "能介绍一下§吗"
+                },
+                {
+                  "eval_id": "D02",
+                  "eval_template": "什么是经过校正的§",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D02"
+                  ],
+                  "train_template": "什么是经过校正的§"
+                },
+                {
+                  "eval_id": "D03",
+                  "eval_template": "§上st段的起止位置是什么",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D03"
+                  ],
+                  "train_template": "§上st段的起止位置是什么"
+                },
+                {
+                  "eval_id": "D04",
+                  "eval_template": "§中的j点是指什么",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D04"
+                  ],
+                  "train_template": "§中的j点是指什么"
+                },
+                {
+                  "eval_id": "D05",
+                  "eval_template": "§有什么含义",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D05"
+                  ],
+                  "train_template": "§有什么含义"
+                },
+                {
+                  "eval_id": "D06",
+                  "eval_template": "rr间期的定义是什么",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D06"
+                  ],
+                  "train_template": "rr间期的定义是什么"
+                },
+                {
+                  "eval_id": "D07",
+                  "eval_template": "§有何作用",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D07"
+                  ],
+                  "train_template": "§有何作用"
+                },
+                {
+                  "eval_id": "D08",
+                  "eval_template": "§用中文怎么解释",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D08"
+                  ],
+                  "train_template": "§用中文怎么解释"
+                },
+                {
+                  "eval_id": "D09",
+                  "eval_template": "什么是§",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D09"
+                  ],
+                  "train_template": "什么是§"
+                },
+                {
+                  "eval_id": "D10",
+                  "eval_template": "§是从哪个平面观察的",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D10"
+                  ],
+                  "train_template": "§是从哪个平面观察的"
+                }
+              ],
+              "similarity_threshold": 0.8,
+              "train_denominator": 80
+            }
+          },
+          "passed_all_5_dimensions": false
+        },
+        "benchmarks/atlas-holdout.json": {
+          "blocked_dimensions": [
+            "sample_id",
+            "normalized_question",
+            "template",
+            "evidence_passages",
+            "source_family"
+          ],
+          "denominators": {
+            "eval_total": 30,
+            "eval_with_evidence": 24,
+            "train_total": 80,
+            "train_with_evidence": 80
+          },
+          "kb_corpus_overlap": {
+            "distinction_note": "Retrievable KB corpus passages/sources are indexed reference texts, separate from labeled QA training samples.",
+            "eval_sharing_kb_passage_count": 24,
+            "eval_sharing_kb_source_count": 24,
+            "eval_with_evidence_denominator": 24,
+            "kb_corpus_passages_count": 51,
+            "kb_corpus_sources_count": 30,
+            "shared_kb_passages_count": 26,
+            "shared_kb_sources_count": 19
+          },
+          "labeled_training_overlap": {
+            "evidence_passages": {
+              "blocked": true,
+              "eval_denominator": 24,
+              "eval_total_denominator": 30,
+              "overlap_count": 24,
+              "overlap_rate": 1.0,
+              "shared_unique_passages_count": 26,
+              "train_denominator": 80
+            },
+            "normalized_question": {
+              "blocked": true,
+              "eval_denominator": 30,
+              "eval_total_denominator": 30,
+              "overlap_count": 24,
+              "overlap_rate": 0.8,
+              "train_denominator": 80
+            },
+            "sample_id": {
+              "blocked": true,
+              "eval_denominator": 30,
+              "eval_total_denominator": 30,
+              "overlap_count": 24,
+              "overlap_rate": 0.8,
+              "train_denominator": 80
+            },
+            "source_family": {
+              "blocked": true,
+              "eval_denominator": 24,
+              "eval_total_denominator": 30,
+              "overlap_count": 24,
+              "overlap_rate": 1.0,
+              "shared_unique_source_families_count": 19,
+              "train_denominator": 80
+            },
+            "template": {
+              "blocked": true,
+              "eval_denominator": 30,
+              "eval_total_denominator": 30,
+              "exact_count": 24,
+              "near_duplicate_count": 0,
+              "overlap_count": 24,
+              "overlap_rate": 0.8,
+              "sample_matches": [
+                {
+                  "eval_id": "D21",
+                  "eval_template": "体检时说的§是什么检查",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D21"
+                  ],
+                  "train_template": "体检时说的§是什么检查"
+                },
+                {
+                  "eval_id": "D22",
+                  "eval_template": "能告诉我§的§是什么吗",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D22"
+                  ],
+                  "train_template": "能告诉我§的§是什么吗"
+                },
+                {
+                  "eval_id": "D23",
+                  "eval_template": "§是什么",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D23"
+                  ],
+                  "train_template": "§是什么"
+                },
+                {
+                  "eval_id": "D24",
+                  "eval_template": "§里负责起搏的§在哪里",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D24"
+                  ],
+                  "train_template": "§里负责起搏的§在哪里"
+                },
+                {
+                  "eval_id": "D25",
+                  "eval_template": "什么是§里的t波",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D25"
+                  ],
+                  "train_template": "什么是§里的t波"
+                },
+                {
+                  "eval_id": "D26",
+                  "eval_template": "§这个词是什么意思",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D26"
+                  ],
+                  "train_template": "§这个词是什么意思"
+                },
+                {
+                  "eval_id": "D27",
+                  "eval_template": "报告科普里提到的§是指什么",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D27"
+                  ],
+                  "train_template": "报告科普里提到的§是指什么"
+                },
+                {
+                  "eval_id": "D28",
+                  "eval_template": "§中j点在什么位置",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D28"
+                  ],
+                  "train_template": "§中j点在什么位置"
+                },
+                {
+                  "eval_id": "M21",
+                  "eval_template": "能逐一解释一下§和§吗",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "M21"
+                  ],
+                  "train_template": "能逐一解释一下§和§吗"
+                },
+                {
+                  "eval_id": "M22",
+                  "eval_template": "§和§有什么差别",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "M22"
+                  ],
+                  "train_template": "§和§有什么差别"
+                }
+              ],
+              "similarity_threshold": 0.8,
+              "train_denominator": 80
+            }
+          },
+          "passed_all_5_dimensions": false
+        },
+        "benchmarks/cardio-heldout.json": {
+          "blocked_dimensions": [
+            "template"
+          ],
+          "denominators": {
+            "eval_total": 40,
+            "eval_with_evidence": 32,
+            "train_total": 80,
+            "train_with_evidence": 80
+          },
+          "kb_corpus_overlap": {
+            "distinction_note": "Retrievable KB corpus passages/sources are indexed reference texts, separate from labeled QA training samples.",
+            "eval_sharing_kb_passage_count": 0,
+            "eval_sharing_kb_source_count": 0,
+            "eval_with_evidence_denominator": 32,
+            "kb_corpus_passages_count": 51,
+            "kb_corpus_sources_count": 30,
+            "shared_kb_passages_count": 0,
+            "shared_kb_sources_count": 0
+          },
+          "labeled_training_overlap": {
+            "evidence_passages": {
+              "blocked": false,
+              "eval_denominator": 32,
+              "eval_total_denominator": 40,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "shared_unique_passages_count": 0,
+              "train_denominator": 80
+            },
+            "normalized_question": {
+              "blocked": false,
+              "eval_denominator": 40,
+              "eval_total_denominator": 40,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 80
+            },
+            "sample_id": {
+              "blocked": false,
+              "eval_denominator": 40,
+              "eval_total_denominator": 40,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "train_denominator": 80
+            },
+            "source_family": {
+              "blocked": false,
+              "eval_denominator": 32,
+              "eval_total_denominator": 40,
+              "overlap_count": 0,
+              "overlap_rate": 0.0,
+              "shared_unique_source_families_count": 0,
+              "train_denominator": 80
+            },
+            "template": {
+              "blocked": true,
+              "eval_denominator": 40,
+              "eval_total_denominator": 40,
+              "exact_count": 1,
+              "near_duplicate_count": 6,
+              "overlap_count": 7,
+              "overlap_rate": 0.175,
+              "sample_matches": [
+                {
+                  "eval_id": "D49",
+                  "eval_template": "请介绍一下§",
+                  "match_type": "exact",
+                  "similarity": 1.0,
+                  "train_ids": [
+                    "D31"
+                  ],
+                  "train_template": "请介绍一下§"
+                },
+                {
+                  "eval_id": "D42",
+                  "eval_template": "§是做什么的",
+                  "match_type": "near_duplicate",
+                  "similarity": 0.8,
+                  "train_ids": [
+                    "D23"
+                  ],
+                  "train_template": "§是什么"
+                },
+                {
+                  "eval_id": "M43",
+                  "eval_template": "§与§的区别是什么",
+                  "match_type": "near_duplicate",
+                  "similarity": 0.8889,
+                  "train_ids": [
+                    "M02"
+                  ],
+                  "train_template": "§和§的区别是什么"
+                },
+                {
+                  "eval_id": "M45",
+                  "eval_template": "请解释一下§和§",
+                  "match_type": "near_duplicate",
+                  "similarity": 0.8571,
+                  "train_ids": [
+                    "M32"
+                  ],
+                  "train_template": "请解释§和§"
+                },
+                {
+                  "eval_id": "M46",
+                  "eval_template": "§是什么§又是指什么",
+                  "match_type": "near_duplicate",
+                  "similarity": 0.8571,
+                  "train_ids": [
+                    "M34"
+                  ],
+                  "train_template": "§是什么§又是什么意思"
+                },
+                {
+                  "eval_id": "M47",
+                  "eval_template": "请分别解释§和§",
+                  "match_type": "near_duplicate",
+                  "similarity": 0.8571,
+                  "train_ids": [
+                    "M32"
+                  ],
+                  "train_template": "请解释§和§"
+                },
+                {
+                  "eval_id": "M48",
+                  "eval_template": "§和§有何不同",
+                  "match_type": "near_duplicate",
+                  "similarity": 0.8,
+                  "train_ids": [
+                    "M07"
+                  ],
+                  "train_template": "§和§有什么不同"
+                }
+              ],
+              "similarity_threshold": 0.8,
+              "train_denominator": 80
+            }
+          },
+          "passed_all_5_dimensions": false
+        }
+      },
+      "trainer_script": "benchmarks/train_router.py",
+      "unverified_artifacts": [
+        {
+          "artifact": "route-model.observations.json",
+          "reason": "raw_per_arm_observations_not_committed_only_outcomes_digest_present",
+          "recorded_digest": "97209f68bae7164fe281b96a88e1c1796fa241152568aee8da2ef7e8d24e3f56",
+          "status": "unverified"
+        }
+      ],
+      "verification_status": "verified_inputs_observations_unverified"
+    }
+  },
+  "template_similarity_threshold": 0.8
+}

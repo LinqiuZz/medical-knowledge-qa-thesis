@@ -5,17 +5,63 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
-from . import auth, dialogue, store
+from . import auth, dialogue, store, subquestion_result
 
 router = APIRouter(prefix="/api/history", tags=["我的问答"])
+
+
+def _common_selected(values):
+    """Aggregate per-subquestion routes like qa.assemble.common."""
+
+    values = {value for value in values if value not in ("none", None)}
+    if len(values) == 1:
+        return values.pop()
+    return "mixed" if values else None
+
+
+def _selected_method(result):
+    rows = result.get("subanswers") or ()
+    if rows:
+        selected = _common_selected(
+            subquestion_result.view(part).get("selected") for part in rows
+        )
+        # A valid v1 contract is authoritative even when selected is null;
+        # only contract-less legacy responses fall through to the aggregate trace.
+        if selected is not None or any(
+            subquestion_result.get(part) is not None for part in rows
+        ):
+            return selected
+    return subquestion_result.view(result).get("selected")
 
 
 Owner = Annotated[str, Depends(auth.member)]
 Entry = Annotated[int, Path(gt=0, le=2**63 - 1)]
 
 
-def save(actor, question, responses, mode):
-    if not actor or actor.role != "user" or not question.save_history:
+def _check_publication(db, revisions, comparison):
+    if comparison is not None:
+        if store.publication_state(db) != comparison or not revisions <= comparison.revisions:
+            raise HTTPException(409, "对照期间资料发生更新，请重试")
+    elif not store.all_published(db, revisions):
+        raise HTTPException(409, "生成期间来源已更新，请重新提问。")
+
+
+def finalize(actor, question, responses, mode, *, benchmark=False, comparison=None):
+    """Validate the final delivery, atomically with history insertion when enabled."""
+    revisions = set()
+    for result in responses.values():
+        revisions.update(card.get("revision") for card in result.get("citations") or ())
+        for part in result.get("subanswers") or [result]:
+            contract = subquestion_result.get(part)
+            if contract:
+                revisions.update((contract.get("source_revisions") or {}).values())
+    allowed = actor and (
+        actor.role == "user" or (benchmark and actor.role == "admin")
+    )
+    if not allowed or not question.save_history:
+        if revisions or comparison is not None:
+            with store.database() as db:
+                _check_publication(db, revisions, comparison)
         return
     snapshots = []
     for key, result in responses.items():
@@ -29,7 +75,7 @@ def save(actor, question, responses, mode):
                 {
                     "question": part.get("question"),
                     "answer": part["answer"],
-                    "entities": part["trace"]["entities"],
+                    "entities": list(subquestion_result.view(part).get("entities") or ()),
                     "sources": [
                         {
                             "id": pid,
@@ -44,12 +90,13 @@ def save(actor, question, responses, mode):
             )
         snapshots.append(
             {
-                "method": result["trace"].get("selected") or key,
+                "method": _selected_method(result) or key,
                 "status": result["status"],
                 "parts": parts,
             }
         )
     with store.database(True) as db:
+        _check_publication(db, revisions, comparison)
         # A slow retrieval may finish after logout or a password change.
         if question.reply_to:
             # A parent can be deleted or its supporting version withdrawn while retrieving.

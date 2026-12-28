@@ -4,6 +4,8 @@ import re
 import unicodedata
 from functools import cached_property
 
+from . import db_trace
+
 # Published spelling variants that are safe to normalize on the question side.
 # These are terminology aliases, not question-specific mappings: the canonical
 # spelling still has to exist in the current catalogue.
@@ -16,6 +18,73 @@ SPELLING_VARIANTS = {
 
 def norm(text):
     return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text).casefold())
+
+
+_QUESTION_INTRO = re.compile(
+    r"^(?:"
+    r"(?P<learning>我?想(?:请问|请教|咨询|确认|核查|知道|了解|看懂|弄懂|"
+    r"问一问|问问|问)(?:一下|下)?)"
+    r"|(?:麻烦(?:请问|问)?|请问)(?:一下|下)?"
+    r")[,:]?"
+)
+SOURCE_NOUN_PATTERN = (
+    r"字典|词典|说明书|文档|资料|手册|指南|标准|规范|"
+    r"论文|报告|文章|教材|编码|数据集|数据库|知识库"
+)
+_SOURCE_NOUN = re.compile(SOURCE_NOUN_PATTERN)
+_SCOPE_LOCATIVES = "中里内上"
+_SCOPE_PREPOSITIONS = ("按照", "根据", "依据", "按", "据")
+
+
+def leading_scope_source(text):
+    """Return the source named by a whole leading scope clause, or ``None``.
+
+    ``text`` must already be normalized. The accepted forms match the planner's
+    explicit source restrictions: ``在…里/中/内/上``, ``按照/根据…`` and
+    ``《…》``; a bare ``…字典里`` or ``…编码中`` is accepted only when the
+    clause names a source kind, so ordinary locatives are not treated as scopes.
+    """
+    value = text.strip(" ,:")
+    if not value:
+        return None
+    quoted = re.fullmatch(
+        r"(?:在|按照|根据|依据|按|据)?《([^《》,。;?!]{1,80})》(?:[中里内上])?",
+        value,
+    )
+    if quoted:
+        return quoted[1]
+    if value.startswith("在") and value[-1] in _SCOPE_LOCATIVES:
+        return value[1:-1] or None
+    for preposition in _SCOPE_PREPOSITIONS:
+        if not value.startswith(preposition):
+            continue
+        source = value[len(preposition) :]
+        if source and source[-1] in _SCOPE_LOCATIVES:
+            source = source[:-1]
+        if source and (_SOURCE_NOUN.search(source) or source.startswith("《")):
+            return source.strip("《》") or None
+        return None
+    if value[-1] in _SCOPE_LOCATIVES and _SOURCE_NOUN.search(value[:-1]):
+        return value[:-1]
+    return None
+
+
+def has_leading_locative(clause):
+    """Recognize a standalone scope clause, even after a conversational lead-in."""
+    text = _QUESTION_INTRO.sub("", norm(clause), count=1)
+    return leading_scope_source(text) is not None
+
+
+def strip_question_intro(text):
+    """Remove a conversational lead-in from an already normalized question."""
+    intro = _QUESTION_INTRO.match(text)
+    if not intro:
+        return text
+    remainder = text[intro.end() :]
+    first, comma, question = remainder.partition(",")
+    if intro["learning"] and comma and not has_leading_locative(first):
+        return question
+    return remainder
 
 
 EXCLUDED_CLAUSE = re.compile(
@@ -68,6 +137,7 @@ class AliasIndex:
     """Index spellings, never query strings or retrieval results."""
 
     def __init__(self, catalogue):
+        db_trace.count("alias_index_builds")
         names = {}
         self.lengths = {}
         self.spellings = {

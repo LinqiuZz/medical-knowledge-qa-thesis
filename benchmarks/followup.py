@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 import tempfile
-import uuid
 from pathlib import Path
 from time import perf_counter
 from unittest.mock import patch
@@ -13,6 +12,8 @@ from fastapi.testclient import TestClient
 
 from app import store
 from app.main import app
+
+from . import eval_auth
 
 # Fixed probes of context resolution. These are not a blind test of medical accuracy.
 PAIR = "P波和QRS波群分别是什么？"
@@ -46,18 +47,11 @@ EXTRA = [
 
 
 def evaluate(client, questions):
-    user = client.post(
-        "/api/auth/register",
-        json={"username": "testfollow", "password": uuid.uuid4().hex},
-    )
-    user.raise_for_status()
-    headers = {"Authorization": "Bearer " + user.json()["access_token"]}
-
     def ask(text, parent=None, save=False):
         start = perf_counter()
         response = client.post(
             "/api/qa",
-            headers={**headers, "X-HeartQA-Benchmark": "followup"},
+            headers=eval_auth.marker(client, "followup"),
             json={
                 "question": text,
                 "mode": "rag",
@@ -163,6 +157,7 @@ def main():
         ):
             os.environ.pop(key, None)
         with TestClient(app) as client:
+            eval_auth.ensure_disposable_admin(client)
             print(
                 json.dumps(
                     evaluate(client, EXTRA if args.extra else CASES),

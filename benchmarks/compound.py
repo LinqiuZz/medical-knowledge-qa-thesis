@@ -9,6 +9,7 @@ from time import perf_counter
 
 import httpx
 
+from . import eval_auth
 from .run import HERE, ROOT, get, load, snapshot, timing
 
 
@@ -96,6 +97,8 @@ def run(before_url, after_url, out, suite_path=HERE / "compound-v2.json"):
             )
             for k, v in urls.items()
         }
+        for client in clients.values():
+            eval_auth.require_admin(client)
         ids = {k: snapshot(client, corpus) for k, client in clients.items()}
         if ids["before"] != ids["after"]:
             raise RuntimeError("Both processes must use the same published revisions")
@@ -104,7 +107,7 @@ def run(before_url, after_url, out, suite_path=HERE / "compound-v2.json"):
             client = clients[version]
             response = client.post(
                 "/api/qa",
-                headers={"X-HeartQA-Benchmark": "compound"},
+                headers=eval_auth.marker(client, "compound"),
                 json={"question": "Holter 是什么？", "mode": mode}
             )
             response.raise_for_status()
@@ -117,7 +120,7 @@ def run(before_url, after_url, out, suite_path=HERE / "compound-v2.json"):
                 start = perf_counter()
                 r = client.post(
                     "/api/qa",
-                    headers={"X-HeartQA-Benchmark": "compound"},
+                    headers=eval_auth.marker(client, "compound"),
                     json={
                         "question": case["question"],
                         "context_entity": case.get("context_entity"),

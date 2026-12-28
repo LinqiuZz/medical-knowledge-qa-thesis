@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app import auth
 from app.main import app
-from benchmarks import acceptance
+from benchmarks import acceptance, eval_auth
 
 
 @pytest.fixture(scope="module")
@@ -23,7 +23,10 @@ def reader(tmp_path_factory):
             env.setenv("NEO4J_URI", os.environ["ECG_TEST_BOLT"])
         else:
             env.delenv("NEO4J_URI", raising=False)
+        env.setenv("HEARTQA_EVAL_ADMIN_USER", "eval-admin")
+        env.setenv("HEARTQA_EVAL_ADMIN_PASSWORD", "eval-admin-password")
         with TestClient(app) as client:
+            eval_auth.ensure_disposable_admin(client)
             yield client
 
 

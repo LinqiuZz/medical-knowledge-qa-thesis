@@ -1,0 +1,48 @@
+{
+  "holdout": {
+    "suite": "benchmarks/dsh_holdout.json",
+    "suite_sha256": "6921390f0ac9244c3bfcfc555655958a406846f1c28fc188a26f80c4a0492428",
+    "corpus_sha256": "8918eb92cc6c2cc09d388a4922b4453455b88509d56180981594ecb50b7e6e8d",
+    "python": "3.12.7",
+    "provenance": {
+      "commit": "d59aaf4530366b68f374ac541791b83bbeba06ed",
+      "worktree_clean": true,
+      "started_utc": "2026-12-19T07:47:44.280667+00:00",
+      "executor": "Codex",
+      "command": "python -m benchmarks.dsh offline --suite holdout",
+      "dependencies": {
+        "fastapi": "0.138.0",
+        "httpx": "0.28.1",
+        "langgraph": "1.2.10",
+        "pydantic": "2.13.4",
+        "starlette": "1.10.0"
+      },
+      "model": null,
+      "random_seed": null,
+      "index": "temporary SQLite, full seed profile"
+    }
+  },
+  "frozen": {
+    "suite": "benchmarks/dsh_cases.json",
+    "suite_sha256": "8f4e946447fba94ed69c2db405d1d5a205afd850505ccaabc614df69c4332fb4",
+    "corpus_sha256": "8918eb92cc6c2cc09d388a4922b4453455b88509d56180981594ecb50b7e6e8d",
+    "python": "3.12.7",
+    "provenance": {
+      "commit": "d59aaf4530366b68f374ac541791b83bbeba06ed",
+      "worktree_clean": true,
+      "started_utc": "2026-12-19T07:47:46.653741+00:00",
+      "executor": "Codex",
+      "command": "python -m benchmarks.dsh offline --suite frozen",
+      "dependencies": {
+        "fastapi": "0.138.0",
+        "httpx": "0.28.1",
+        "langgraph": "1.2.10",
+        "pydantic": "2.13.4",
+        "starlette": "1.10.0"
+      },
+      "model": null,
+      "random_seed": null,
+      "index": "temporary SQLite, full seed profile"
+    }
+  }
+}

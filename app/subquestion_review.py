@@ -15,13 +15,16 @@ Record contract (keys are optional unless stated):
   ``semantic_conflict`` (or ``needs_review`` / ``reviewable``), and
   ``hard_limits`` or the explicit ``published=False`` /
   ``subject_conflict=True`` / ``excluded=True`` / ``numeric_conflict=True``
-  flags.  A candidate whose primary entity is outside ``target_entities`` is
+  / ``numeric_insufficient=True`` flags.  A candidate whose primary entity is outside ``target_entities`` is
   also a subject conflict.
 * claim: ``text`` and ``citations`` (candidate ids).  Only candidates with
   role ``direct`` may be cited as an assertion's direct evidence.
 
 The hard limits are measured here and can never be overridden by a JEV
-``select``: unpublished, subject_conflict, excluded and numeric_conflict.
+``select``: unpublished, subject_conflict, excluded, numeric_conflict and
+numeric_insufficient. Numeric comparison goes through the shared structured
+semantics module (app.numeric_semantics): a bare/physical unit mismatch or an
+unrecognised unit is a hard insufficient result, never a semantic-review item.
 ``paths`` are edges shaped like ``{"from", "to", "support"}`` where
 ``support`` is a candidate id; ``required_paths`` lists node sequences that
 must have a complete, published support chain.  Support and background
@@ -41,14 +44,26 @@ import copy
 from collections.abc import Mapping
 from typing import Any
 
-from .numeric import (
-    NUMBER_TOKEN as _NUMBER,
-    canonical_number as _canonical_number,
-    numeric_tokens as _numbers,
+from .numeric_semantics import (
+    Outcome as _NumericOutcome,
+    check_claim_text as _check_numeric_claim,
 )
 
 ACTIONS = frozenset({"keep", "select", "abstain"})
-HARD_LIMITS = ("unpublished", "subject_conflict", "excluded", "numeric_conflict")
+HARD_LIMITS = (
+    "unpublished",
+    "subject_conflict",
+    "excluded",
+    "numeric_conflict",
+    "direction_conflict",
+    "negation_conflict",
+    "qualifier_conflict",
+    "ambiguous_relation",
+    "cross_sentence",
+
+
+    "numeric_insufficient",
+)
 DEFAULT_MAX_OPTIONS = 4
 DEFAULT_CITATION_BUDGET = 4
 
@@ -61,9 +76,15 @@ _MIS_CITATION_REASONS = frozenset(
         "non_direct_citation",
         "missing_citation",
         "numeric_conflict",
+        "numeric_insufficient",
         "unpublished",
         "subject_conflict",
         "excluded",
+        "direction_conflict",
+        "negation_conflict",
+        "qualifier_conflict",
+        "ambiguous_relation",
+        "cross_sentence",
     }
 )
 
@@ -80,21 +101,42 @@ def _entities(value: Any) -> tuple[str, ...]:
     return _ids(value)
 
 
+def _numeric_subjects(
+    part: Mapping[str, Any] | None,
+    candidates: Any = (),
+) -> tuple[str, ...]:
+    """Surface names that may anchor subject binding for numeric mentions."""
+
+    values: list[str] = []
+    if part is not None:
+        for key in ("target_entities", "required_entities"):
+            values.extend(_entities(part.get(key) or ()))
+    for candidate in candidates or ():
+        values.extend(_entities(candidate.get("entities")))
+        if candidate.get("subject") is not None:
+            values.append(str(candidate.get("subject")))
+    return tuple(dict.fromkeys(value for value in values if value))
+
+
 def _role(candidate: Mapping[str, Any]) -> str:
     return str(candidate.get("role") or "direct")
 
 
 def _candidate_index(candidates: Any) -> dict[str, Mapping[str, Any]]:
-    """Map candidate ids after rejecting ambiguous duplicate ownership.
+    """Map candidate ids after rejecting missing or duplicate ownership.
 
     Different select/verify paths used to pick opposite twins (first vs last)
-    for the same id.  An id must name exactly one candidate for a pool, a
-    summary or a verified citation to be meaningful.
+    for the same id, or coerce missing ids to ``"None"``/``""``.  Every
+    candidate must carry a unique, non-empty id for a pool, a summary or a
+    verified citation to be meaningful.
     """
 
     by_id: dict[str, Mapping[str, Any]] = {}
     for candidate in candidates or []:
-        cid = str(candidate.get("id"))
+        raw = candidate.get("id") if isinstance(candidate, Mapping) else None
+        if raw is None or not str(raw).strip():
+            raise ValueError("candidate id is required")
+        cid = str(raw)
         if cid in by_id:
             raise ValueError(f"duplicate candidate id: {cid}")
         by_id[cid] = candidate
@@ -103,9 +145,10 @@ def _candidate_index(candidates: Any) -> dict[str, Mapping[str, Any]]:
 
 def _normalise(subquestion: Mapping[str, Any]) -> dict[str, Any]:
     part = copy.deepcopy(dict(subquestion))
-    if part.get("id") is None:
+    raw_sid = part.get("id")
+    if raw_sid is None or not str(raw_sid).strip():
         raise ValueError("subquestion id is required")
-    part["id"] = str(part["id"])
+    part["id"] = str(raw_sid)
     part.setdefault("question", "")
     part.setdefault("required", True)
     part["depends_on"] = list(_ids(part.get("depends_on")))
@@ -164,7 +207,11 @@ def hard_limit_reasons(
         found.add("unpublished")
     if active_ids is not None:
         revision = candidate.get("revision")
-        if revision is None or str(revision) not in {str(v) for v in active_ids}:
+        if (
+            revision is None
+            or not str(revision).strip()
+            or str(revision) not in {str(v) for v in active_ids}
+        ):
             found.add("unpublished")
 
     entities = _entities(candidate.get("entities"))
@@ -187,9 +234,20 @@ def hard_limit_reasons(
 
     if candidate.get("numeric_conflict") is True:
         found.add("numeric_conflict")
-    elif claim_text is not None:
-        if _numbers(claim_text) - _numbers(candidate.get("summary") or ""):
-            found.add("numeric_conflict")
+    if candidate.get("numeric_insufficient") is True:
+        found.add("numeric_insufficient")
+    if claim_text is not None:
+        subjects = _numeric_subjects(subquestion, (candidate,))
+        check = _check_numeric_claim(
+            claim_text,
+            [candidate.get("summary") or ""],
+            subjects=subjects,
+        )
+        if check.mismatches:
+            if check.outcome is _NumericOutcome.CONFLICT:
+                found.add("numeric_conflict")
+            else:
+                found.add("numeric_insufficient")
 
     return tuple(name for name in HARD_LIMITS if name in found)
 
@@ -200,6 +258,60 @@ def _wants_review(candidate: Mapping[str, Any]) -> bool:
         or candidate.get("needs_review")
         or candidate.get("reviewable")
     )
+
+
+def explain_review_pool(
+    subquestion: Mapping[str, Any],
+    *,
+    active_ids: Any = None,
+    max_options: int | None = DEFAULT_MAX_OPTIONS,
+) -> list[dict[str, Any]]:
+    """Explain per-candidate eligibility for the closed-choice review pool.
+
+    Preserves exact original candidate order and never mutates ``subquestion``.
+    The candidates with ``in_review_pool=True`` are identical in order to
+    :func:`reviewable_candidate_ids`.
+    """
+
+    if max_options is not None and (type(max_options) is not int or max_options < 0):
+        raise ValueError("max_options must be a non-negative integer or None")
+    indexed = _candidate_index(subquestion.get("candidates") or [])
+    accepted = 0
+    rows: list[dict[str, Any]] = []
+    for cid, candidate in indexed.items():
+        role = _role(candidate)
+        wants = _wants_review(candidate)
+        limits = hard_limit_reasons(
+            candidate, subquestion=subquestion, active_ids=active_ids
+        )
+        drop_reason: str | None = None
+        in_pool = False
+        if limits:
+            drop_reason = limits[0]
+        elif role == "background":
+            drop_reason = "background_only"
+        elif role == "support":
+            drop_reason = "support_only"
+        elif role != "direct":
+            drop_reason = "non_direct_role"
+        elif not wants:
+            drop_reason = "not_reviewable"
+        elif max_options is not None and accepted >= max_options:
+            drop_reason = "pool_capped"
+        else:
+            in_pool = True
+            accepted += 1
+        rows.append(
+            {
+                "candidate_id": cid,
+                "role": role,
+                "wants_review": wants,
+                "hard_limits": list(limits),
+                "in_review_pool": in_pool,
+                "drop_reason": drop_reason,
+            }
+        )
+    return rows
 
 
 def reviewable_candidate_ids(
@@ -214,21 +326,13 @@ def reviewable_candidate_ids(
     reviewed.  Candidate order is never changed and the pool is capped.
     """
 
-    ordered: list[str] = []
-    for candidate in _candidate_index(subquestion.get("candidates") or []).values():
-        if not _wants_review(candidate):
-            continue
-        if _role(candidate) != "direct":
-            continue
-        if hard_limit_reasons(candidate, subquestion=subquestion, active_ids=active_ids):
-            continue
-        ordered.append(str(candidate.get("id")))
-    unique = tuple(dict.fromkeys(ordered))
-    if max_options is None:
-        return unique
-    if type(max_options) is not int or max_options < 0:
-        raise ValueError("max_options must be a non-negative integer or None")
-    return unique[:max_options]
+    return tuple(
+        row["candidate_id"]
+        for row in explain_review_pool(
+            subquestion, active_ids=active_ids, max_options=max_options
+        )
+        if row["in_review_pool"]
+    )
 
 
 def build_request(
@@ -350,7 +454,17 @@ def _check_paths(
         for start, end in zip(nodes, nodes[1:]):
             options = adjacency.get((start, end), [])
             if not options:
-                failure = _issue(part, None, None, "missing_hop", hop=[start, end])
+                if adjacency.get((end, start)):
+                    failure = _issue(
+                        part,
+                        None,
+                        None,
+                        "direction_conflict",
+                        hop=[start, end],
+                        reversed_hop=[end, start],
+                    )
+                else:
+                    failure = _issue(part, None, None, "missing_hop", hop=[start, end])
                 break
             chosen: Mapping[str, Any] | None = None
             invalid: dict[str, Any] | None = None
@@ -450,6 +564,19 @@ def _verify_subquestion(
                 )
                 issues.append(_issue(part, index, cid, reason))
                 continue
+            # Explicit qualification hard limits are candidate-wide and outrank
+            # role labels.  Report them before support/background handling so a
+            # hard-rejected candidate that the legacy answer still cites fails
+            # with its real reason instead of a generic role reason.
+            declared = candidate.get("hard_limits") or ()
+            if isinstance(declared, str):
+                declared = (declared,)
+            if any(name in HARD_LIMITS for name in declared):
+                for name in hard_limit_reasons(
+                    candidate, subquestion=part, active_ids=active_ids
+                ):
+                    issues.append(_issue(part, index, cid, name, hard_limit=True))
+                continue
             role = _role(candidate)
             if role == "support":
                 issues.append(_issue(part, index, cid, "support_only"))
@@ -466,13 +593,28 @@ def _verify_subquestion(
             ):
                 issues.append(_issue(part, index, cid, name, hard_limit=True))
         if usable:
-            numbers: set[str] = set()
-            for _, candidate in usable:
-                numbers |= _numbers(candidate.get("summary") or "")
-            missing_numbers = sorted(_numbers(text) - numbers)
-            if missing_numbers:
+            numeric_check = _check_numeric_claim(
+                text,
+                [candidate.get("summary") or "" for _, candidate in usable],
+                subjects=_numeric_subjects(
+                    part, [candidate for _, candidate in usable]
+                ),
+            )
+            if numeric_check.mismatches:
+                if numeric_check.outcome is _NumericOutcome.CONFLICT:
+                    numeric_reason = "numeric_conflict"
+                else:
+                    numeric_reason = "numeric_insufficient"
                 issues.append(
-                    _issue(part, index, None, "numeric_conflict", numbers=missing_numbers)
+                    _issue(
+                        part,
+                        index,
+                        None,
+                        numeric_reason,
+                        numbers=list(numeric_check.numbers),
+                        outcome=numeric_check.outcome.value,
+                        codes=list(numeric_check.codes),
+                    )
                 )
 
     if issues:

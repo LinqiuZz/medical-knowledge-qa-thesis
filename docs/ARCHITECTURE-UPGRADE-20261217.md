@@ -5,6 +5,8 @@
 - 性质：只读调研与架构建议；没有提交、推送、部署，没有修改业务代码、冻结题集、论文/任务书或既有报告
 - 研究问题：在当前 A–F 负结果和独立 100 题 post-hoc 85 的背景下，下一阶段的 RAG/Agentic/GraphRAG 与工程架构应该升级什么、先升级什么、什么暂时不要做
 
+> 文中的 2026-12-17 检索优化报告和 A–F 原始结果仅保存在本机。仓库保留当时的路径和段落位置，干净检出可参照[交付手册中的历史证据说明](DELIVERY-ACCEPTANCE-42.md#11-本地历史证据)。
+
 ---
 
 ## 0. 结论先行
@@ -13,10 +15,10 @@
 
 四个直接判断：
 
-1. **当前主要矛盾是证据资格判断，不是候选召回。** 当前独立 100 题 `candidate_recall=1.0`、`eligible_recall=0.8934`、严格整题 85/100；15 个失败中 14 个 gold 已在候选，只有 N05 没有 gold；D 组 12 道失败中有 11 道是 gold 已在候选、却被实体/属性/关系过滤排除，而不是“没检索到”。[当前最终报告](../benchmarks/results/retrieval-optimization/final-20261217/report.md#L18) 因此应优先升级“证据是否足以回答该子问”的判断，而不是继续增加召回通道。
-2. **A–F 真实组件消融没有严格增益。** 六臂严格整题均为 85/100，B–F 没有新增严格通过题；同时 P95 从 0.24 s 升到 4.91 s，C–F 还因 D13 多出错误引用。[A–F 报告](../benchmarks/results/retrieval-optimization/final-20261217/report.md#L130) 这支持 **local-first / model-on-demand**，不支持把 JEV、WeMM、Neo4j、SAG2、Qwen 全部默认化。
+1. **当前主要矛盾是证据资格判断，不是候选召回。** 当前独立 100 题 `candidate_recall=1.0`、`eligible_recall=0.8934`、严格整题 85/100；15 个失败中 14 个 gold 已在候选，只有 N05 没有 gold；D 组 12 道失败中有 11 道是 gold 已在候选、却被实体/属性/关系过滤排除，而不是“没检索到”。当前最终报告（`benchmarks/results/retrieval-optimization/final-20261217/report.md#L18`） 因此应优先升级“证据是否足以回答该子问”的判断，而不是继续增加召回通道。
+2. **A–F 真实组件消融没有严格增益。** 六臂严格整题均为 85/100，B–F 没有新增严格通过题；同时 P95 从 0.24 s 升到 4.91 s，C–F 还因 D13 多出错误引用。A–F 报告（`benchmarks/results/retrieval-optimization/final-20261217/report.md#L130`） 这支持 **local-first / model-on-demand**，不支持把 JEV、WeMM、Neo4j、SAG2、Qwen 全部默认化。
 3. **当前工程架构不需要推倒重来。** 已经是 FastAPI + LangGraph + SQLite + Neo4j 的模块化单体，已有计划 IR、角色/关系、证据图与版本、trace、任务队列式后台任务、模型网关与配额，以及可关闭的复核器。[架构文档](ARCHITECTURE.md) 下一代应做“缝合线”和“可验证的阶段契约”，而不是微服务、消息队列或独立向量库。
-4. **评测基础设施是升级的前置条件，不是附属工作。** 当前 85 是首次盲测 53 后看失败再修复得到的 post-hoc/样本内结果；A–F 每题一次、缺少逐子问 gold、缺少置信区间与预注册。[当前最终报告](../benchmarks/results/retrieval-optimization/final-20261217/report.md#L18) 不先把测量做可信，就无法判断任何架构升级是否真正有效。
+4. **评测基础设施是升级的前置条件，不是附属工作。** 当前 85 是首次盲测 53 后看失败再修复得到的 post-hoc/样本内结果；A–F 每题一次、缺少逐子问 gold、缺少置信区间与预注册。当前最终报告（`benchmarks/results/retrieval-optimization/final-20261217/report.md#L18`） 不先把测量做可信，就无法判断任何架构升级是否真正有效。
 
 **建议立即启动的不是新 Agent，而是 P0 评测协议和 P1 证据资格层。** 一周内可做的最小实验见第 4 节；完整路线图见第 5 节。
 
@@ -26,7 +28,7 @@
 
 ### 1.1 当前逻辑架构
 
-当前工作流是一个固定的 LangGraph 状态机：`screen → plan → prepare → retrieve → retry → collect → assemble`，加可选复核器和若干检索策略。[`app/workflow.py`](../app/workflow.py) 检索侧有本地 BM25、WeMM 向量、Neo4j 图/路径、链式多跳、SAG2 融合扩展、Qwen/JEV 重排门控；[`app/recall.py`](../app/recall.py) 证据侧由 `retrieval.py` 做实体/属性/关系/排除/覆盖过滤，[`app/qa.py`](../app/qa.py) 做生成、引用预算、版本校验和发布。[架构文档](ARCHITECTURE.md) 当前语料为 2073 来源 / 2207 段落 / 2421 实体；独立评测使用真实发布库的副本。[当前最终报告](../benchmarks/results/retrieval-optimization/final-20261217/report.md#L18)
+当前工作流是一个固定的 LangGraph 状态机：`screen → plan → prepare → retrieve → retry → collect → assemble`，加可选复核器和若干检索策略。[`app/workflow.py`](../app/workflow.py) 检索侧有本地 BM25、WeMM 向量、Neo4j 图/路径、链式多跳、SAG2 融合扩展、Qwen/JEV 重排门控；[`app/recall.py`](../app/recall.py) 证据侧由 `retrieval.py` 做实体/属性/关系/排除/覆盖过滤，[`app/qa.py`](../app/qa.py) 做生成、引用预算、版本校验和发布。[架构文档](ARCHITECTURE.md) 当前语料为 2073 来源 / 2207 段落 / 2421 实体；独立评测使用真实发布库的副本。当前最终报告（`benchmarks/results/retrieval-optimization/final-20261217/report.md#L18`）
 
 这已经具备“模块化 RAG”的基本零件，但有一个关键结构问题：**候选生成和证据资格判断没有分成两个可替换、可度量的阶段。** 目前 `recall` 负责生成候选，`retrieval.retrieve` 在同一流程里用规则做硬过滤；过滤失败后，`review` 是可选的，`retry` 主要是换路由，而不是针对“缺什么证据”做修复。这导致“候选内但不合格”的 D 组问题没有清晰的修复接口，也导致模型组件只能在通道层面叠加，难以针对证据缺口做增量。
 
@@ -52,9 +54,9 @@
 
 把问题按“候选—合格—直接—回答—边界”分开看，升级优先级会很清楚：
 
-1. **候选层**：当前独立 100 的 candidate_recall 已满；冻结 100 的 37 条筛选损失也已在当前代码恢复 37/37。[最终报告](../benchmarks/results/retrieval-optimization/final-20261217/report.md#L20) 这不是第一优先，除非新的盲测集显示候选层下降。
+1. **候选层**：当前独立 100 的 candidate_recall 已满；冻结 100 的 37 条筛选损失也已在当前代码恢复 37/37。最终报告（`benchmarks/results/retrieval-optimization/final-20261217/report.md#L20`） 这不是第一优先，除非新的盲测集显示候选层下降。
 2. **证据资格层**：D 组 11 道“候选内但被过滤”是主瓶颈；D13 是“多召回后选错”的反例。这里需要可校准的资格判断、候选保留、角色与冲突处理，而不是更复杂的检索。
-3. **证据协议层**：H22 的支撑卡口径、M11 的多实体覆盖、N05 的临床边界，分别属于引用协议、覆盖契约和范围策略；它们不能靠改 gold 或按题 ID 硬编码解决。[最终报告](../benchmarks/results/retrieval-optimization/final-20261217/report.md#L250)
+3. **证据协议层**：H22 的支撑卡口径、M11 的多实体覆盖、N05 的临床边界，分别属于引用协议、覆盖契约和范围策略；它们不能靠改 gold 或按题 ID 硬编码解决。最终报告（`benchmarks/results/retrieval-optimization/final-20261217/report.md#L250`）
 4. **编排层**：当前只有一次换路重试和最多两轮 SAG2 扩展；没有显式的“验证—修复—再验证”循环。加入 agentic 必须有界、有预算、有停止条件，并且只在证据层稳定后做。
 5. **模型层**：A–F 没有严格增益；当前证据支持把模型保留为可选项，而不是默认路径。未来的模型升级应绑定“高不确定性/需要生成”的窄用途，并做同通道、同预算的对照。
 6. **工程与评测层**：默认策略、trace、版本、成本、预注册和盲测是整个升级的基础设施；不是最后补的“工程化”。
@@ -148,7 +150,7 @@ flowchart TD
 ### 3.3 三个最关键的改造点
 
 1. **候选生成与资格验证解耦。** 检索先保留“候选 + 来源 + 通道”，验证器再判断“是否支持这个子问的某个要求”。不要继续用前置硬过滤把 gold 直接丢弃；D 组 11 道题正是这种损失。可以先做“影子验证”：旧硬过滤结果与候选保留结果都记录，对比可恢复率，再决定是否切换。
-2. **引用协议显式化。** 直接回答证据、关系/路径支撑、上下文分别建模；H22 这种“支撑卡被合并进 direct”应在协议层解决，而不是删支撑或用题 ID 特判。[最终报告](../benchmarks/results/retrieval-optimization/final-20261217/report.md#L250) 这会影响 API schema、评测器和前端展示，但不需要微服务化。
+2. **引用协议显式化。** 直接回答证据、关系/路径支撑、上下文分别建模；H22 这种“支撑卡被合并进 direct”应在协议层解决，而不是删支撑或用题 ID 特判。最终报告（`benchmarks/results/retrieval-optimization/final-20261217/report.md#L250`） 这会影响 API schema、评测器和前端展示，但不需要微服务化。
 3. **有界修复，不开放自治。** `VerificationResult.next_action` 只在有明确 gap 时触发：缺属性→结构化的属性查询；缺关系→路径/图补查；缺多实体覆盖→补齐未覆盖目标；答案歧义→澄清；无足够证据→拒答。每轮必须满足预算和停止条件（无新证据、达到轮数、超时），并把每轮的原因写入 trace。A–F 的 D13 说明“扩大召回但无验证门”会把拒答变成错答；修复必须在验证门内发生。
 
 ### 3.4 工程架构：保留形态，增强缝线
@@ -175,15 +177,15 @@ flowchart TD
 
 - 不新建微服务、消息队列、Kubernetes 或独立向量数据库。当前语料规模、单机部署、已有 SQLite/Neo4j/WeMM 足以支撑；没有性能证据支持新基础设施。
 - 不将 GraphRAG 社区摘要、LightRAG 全量索引或 HippoRAG PPR 作为默认检索层。它们只在新的盲测显示出明确缺口后再试点。
-- 不将 Qwen 重排或 LLM 生成默认化。A–F 的 7 次 Qwen 都落在已通过题上，没有严格增益；生成质量也尚未在当前盲测中单独验收。[最终报告](../benchmarks/results/retrieval-optimization/final-20261217/report.md#L130)
+- 不将 Qwen 重排或 LLM 生成默认化。A–F 的 7 次 Qwen 都落在已通过题上，没有严格增益；生成质量也尚未在当前盲测中单独验收。最终报告（`benchmarks/results/retrieval-optimization/final-20261217/report.md#L130`）
 - 不做开放式多 Agent、网络搜索回退或自动工具调用。医疗闭域问答的主要风险是错误证据和越界回答，不是“工具不够多”；CRAG 的网络扩展只适合作对照，不适合作默认。
 
 ### 3.5 评测架构（升级的前置条件）
 
 建议把评测做成“一等公民”，与线上管线同构：
 
-- **数据分层**：开发/回归集与盲测集分开；盲测集只在运行前冻结，不能看失败后反复改。当前独立 100 的 85 是后验修正，需要在报告和论文中与首次 53 一起呈现。[最终报告](../benchmarks/results/retrieval-optimization/final-20261217/report.md#L18)
-- **标注粒度**：至少对独立 100 补逐子问/逐要求 gold（当前没有逐子问 gold），并标记 direct/support/context。否则 H22 类问题无法被协议正确评分。[最终报告](../benchmarks/results/retrieval-optimization/final-20261217/report.md#L246)
+- **数据分层**：开发/回归集与盲测集分开；盲测集只在运行前冻结，不能看失败后反复改。当前独立 100 的 85 是后验修正，需要在报告和论文中与首次 53 一起呈现。最终报告（`benchmarks/results/retrieval-optimization/final-20261217/report.md#L18`）
+- **标注粒度**：至少对独立 100 补逐子问/逐要求 gold（当前没有逐子问 gold），并标记 direct/support/context。否则 H22 类问题无法被协议正确评分。最终报告（`benchmarks/results/retrieval-optimization/final-20261217/report.md#L246`）
 - **指标**：候选召回、合格证据召回、直接 gold 覆盖、多实体覆盖率、错误引用、错误拒答/过度拒答、严格整题、citation precision、P50/P95、API/token、每轮修复次数。`focus` 触发数只作为诊断量，不作质量指标。
 - **统计**：预注册假设/指标/停止条件；配对比较与 bootstrap 置信区间；每题多次或至少记录 provider 波动。A–F 是每题一次，不足以说明显著性。
 - **失败分类**：候选层、资格层、覆盖层、冲突/选错、拒答边界、引用协议、模型/服务、数据/标注；每类对应一个可执行修复责任。
@@ -219,7 +221,7 @@ flowchart TD
 - 改动：同一通道/预算下比较本地规则、现有训练路由、JEV 路由；不上新模型、不改生产默认。用独立 100 与一个未参与调参的新盲测分片做重复。
 - 指标：严格整题、错误引用、P95、API 调用、token；同时记录“模型只在低置信度触发”的覆盖率。
 - 通过标准：本地/训练路由在严格指标上不劣于 JEV，且成本更低；若 JEV 仅在少数题有稳定增益，才保留为升级路径。
-- 注意：A–F 的 B/C 曾把 graph/hybrid 映射成 BM25 `rag`，[最终报告](../benchmarks/results/retrieval-optimization/final-20261217/report.md#L63) 因此不能把 B 当作干净的“同通道加 JEV”实验；E3 必须避免该混淆。
+- 注意：A–F 的 B/C 曾把 graph/hybrid 映射成 BM25 `rag`，最终报告（`benchmarks/results/retrieval-optimization/final-20261217/report.md#L63`） 因此不能把 B 当作干净的“同通道加 JEV”实验；E3 必须避免该混淆。
 
 ### E4（建议同步启动，周期更长）：新盲测 v2
 
@@ -281,9 +283,9 @@ flowchart TD
 
 **内部证据：**
 
-- [当前最终实验报告](../benchmarks/results/retrieval-optimization/final-20261217/report.md)
-- [A–F 组件报告](../benchmarks/results/retrieval-optimization/final-20261217/model-arms/report.md)
-- [A–F 原始数据](../benchmarks/results/retrieval-optimization/model-arms/af.json)
+- 当前最终实验报告（`benchmarks/results/retrieval-optimization/final-20261217/report.md`）
+- A–F 组件报告（`benchmarks/results/retrieval-optimization/final-20261217/model-arms/report.md`）
+- A–F 原始数据（`benchmarks/results/retrieval-optimization/model-arms/af.json`）
 - [外部技术调研底稿](ARCHITECTURE-UPGRADE-RESEARCH-20261217.md)
 - [架构文档](ARCHITECTURE.md)
 - [检索优化说明](RETRIEVAL_OPTIMIZATION.md)

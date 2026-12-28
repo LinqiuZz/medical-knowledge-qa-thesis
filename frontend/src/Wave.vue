@@ -1,8 +1,8 @@
 <script setup>
 import { computed, ref } from 'vue'
-const props = defineProps({ wave: Object, indices: Array, mini: Boolean, playing: Boolean })
+const props = defineProps({ wave: Object, indices: Array, mini: Boolean, compact: Boolean, playing: Boolean })
 const height = props.mini ? 62 : 112,
-  width = props.mini ? 320 : 820,
+  width = props.mini ? 320 : props.compact ? 390 : 820,
   left = props.mini ? 0 : 54,
   span = width - left - 10,
   count = props.mini ? 360 : 1000
@@ -27,7 +27,7 @@ function inspect(e) {
   const y = ((e.clientY - rect.top) / rect.height) * (height * lines.value.length + 26)
   const index = Math.floor(y / height),
     item = Math.round(((x - left) / span) * count)
-  if (index >= lines.value.length || item < 0 || item >= count) {
+  if (index < 0 || index >= lines.value.length || item < 0 || item >= count) {
     cursor.value = null
     return
   }
@@ -80,7 +80,7 @@ function inspect(e) {
         :points="line.points"
         fill="none"
         stroke="currentColor"
-        stroke-width="1.75"
+        :stroke-width="compact ? 1.15 : 1.75"
         stroke-linejoin="round"
       />
     </g>
@@ -105,7 +105,7 @@ function inspect(e) {
         r="4"
         fill="currentColor"
       />
-      <g :transform="'translate(' + Math.min(cursor.x + 5, 622) + ',' + (cursor.index * height + 3) + ')'">
+      <g :transform="'translate(' + Math.min(cursor.x + 5, width - 198) + ',' + (cursor.index * height + 3) + ')'">
         <rect width="194" height="28" rx="7" fill="var(--ink)" />
         <text x="10" y="19" font-size="14" fill="var(--paper)">
           {{ cursor.lead }}　{{ cursor.t }} s　{{ cursor.v.toFixed(3) }} mV
@@ -119,7 +119,7 @@ function inspect(e) {
   width: 100%;
   display: block;
   color: var(--primary);
-  touch-action: pan-y;
+  touch-action: pan-x pan-y pinch-zoom;
   cursor: crosshair;
 }
 .signal.mini {

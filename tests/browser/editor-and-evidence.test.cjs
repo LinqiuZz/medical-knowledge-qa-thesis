@@ -19,8 +19,11 @@ const env = {
   NEO4J_URI: process.env.ECG_TEST_BOLT || '',
   ECG_GRAPH_SCOPE: 'heartqa-browser-' + randomBytes(16).toString('hex'),
   HEARTQA_BROWSER_PASSWORD: password,
+  HEARTQA_EMAIL_LOCAL_PREVIEW: '1',
 };
 if (!env.NEO4J_URI) delete env.NEO4J_PASSWORD;
+// Keep account tests in the local preview flow even on SMTP-enabled hosts.
+delete env.SMTP_HOST;
 delete env.TYPESAFE_API_KEY;
 delete env.LINGSHU_API_KEY
 delete env.JEV_API_KEY;
@@ -74,7 +77,7 @@ after(async () => {
   } finally {
     server?.kill();
     await exit;
-    rmSync(testDirectory, { recursive: true, force: true });
+    rmSync(testDirectory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
 
@@ -98,7 +101,7 @@ async function hold(page, path) {
   await page.route(host + path, async route => {
     seen();
     await blocked;
-    await route.continue();
+    await route.continue().catch(() => {});
   }, { times: 1 });
   return { requested, release };
 }
@@ -110,6 +113,16 @@ async function settle(page, path, release) {
   await page.evaluate(() => new Promise(resolveFrame => {
     requestAnimationFrame(() => requestAnimationFrame(resolveFrame));
   }));
+}
+
+function abortedRequest(page, path) {
+  return page.waitForEvent('requestfailed', {
+    predicate: request => {
+      const url = new URL(request.url());
+      return url.origin === host && decodeURIComponent(url.pathname) === path;
+    },
+    timeout: 10000,
+  });
 }
 
 async function createDraft(source) {
@@ -175,7 +188,7 @@ async function evidenceLinks(page) {
   return [first, second];
 }
 
-test('a delayed reference response cannot overwrite the last selection', { timeout: 30000 }, async () => {
+test('a delayed reference response is aborted on close and cannot overwrite the last selection', { timeout: 30000 }, async () => {
   const page = await browser.newPage();
   let delayed;
   try {
@@ -184,14 +197,18 @@ test('a delayed reference response cannot overwrite the last selection', { timeo
     const secondPath = '/api/evidence/' + await second.getAttribute('data-ref');
     assert.notEqual(firstPath, secondPath);
     const { excerpt, summary } = await request(secondPath);
+    const aborted = abortedRequest(page, firstPath);
     delayed = await hold(page, firstPath);
     await first.click();
     await delayed.requested;
     await page.getByRole('button', { name: '关闭' }).click();
+    await page.locator('#details').waitFor({ state: 'hidden' });
+    assert.match((await aborted).failure().errorText, /ERR_ABORTED/i);
     await second.click();
     const quote = page.locator('#inside blockquote').filter({ hasText: excerpt });
     await quote.waitFor();
-    await settle(page, firstPath, delayed.release);
+    delayed.release();
+    await page.waitForTimeout(400);
     assert.equal(await page.locator('#inside blockquote').textContent(), excerpt);
     assert((await page.locator('#inside').textContent()).includes(summary));
   } finally {
@@ -200,19 +217,23 @@ test('a delayed reference response cannot overwrite the last selection', { timeo
   }
 });
 
-test('a closed reference dialog stays closed after the response', { timeout: 30000 }, async () => {
+test('a closed reference dialog stays closed after its request is aborted', { timeout: 30000 }, async () => {
   const page = await browser.newPage();
   let delayed;
   try {
     const [first] = await evidenceLinks(page);
     const path = '/api/evidence/' + await first.getAttribute('data-ref');
+    const aborted = abortedRequest(page, path);
     delayed = await hold(page, path);
     await first.click();
     await delayed.requested;
     await page.keyboard.press('Escape');
     await page.locator('#details').waitFor({ state: 'hidden' });
-    await settle(page, path, delayed.release);
+    assert.match((await aborted).failure().errorText, /ERR_ABORTED/i);
+    delayed.release();
+    await page.waitForTimeout(400);
     assert.equal(await page.locator('#details').isVisible(), false);
+    assert.equal(await page.locator('#inside').count(), 0);
   } finally {
     delayed?.release();
     await page.close();
@@ -224,7 +245,8 @@ test('a teaching ECG label leads to its wiki and a cited answer', { timeout: 300
   try {
     await page.goto(host + '/#ask');
     await page.getByRole('link', { name: /从一段心电波形开始/ }).click();
-    await page.locator('#lead').selectOption('all');
+    await page.locator('#lead').click();
+    await page.getByRole('option', { name: '全部 12 导联' }).click();
     assert.equal(await page.locator('#plot polyline').count(), 12);
     await page.locator('#prediction a[href="#wiki/SR"]').click();
     await page.locator('#entry .line p').first().waitFor();
@@ -235,6 +257,56 @@ test('a teaching ECG label leads to its wiki and a cited answer', { timeout: 300
       assert(await part.locator('.answer').textContent());
       assert(await part.locator('.ref').count() > 0);
     }
+  } finally {
+    await page.close();
+  }
+});
+
+test('WebGPU fallback leaves no pointer, theme or motion listeners on the question hero', async () => {
+  const page = await browser.newPage();
+  try {
+    await page.addInitScript(() => {
+      const watched = { attempts: 0, pointers: 0, themes: 0, motion: 0 };
+      window.glassListeners = watched;
+      Object.defineProperty(navigator, 'gpu', {
+        configurable: true,
+        value: {
+          async requestAdapter(options) {
+            // The independent ambient canvas calls requestAdapter() without options.
+            if (options?.powerPreference === 'low-power') watched.attempts += 1;
+            return null;
+          },
+        },
+      });
+      const addListener = EventTarget.prototype.addEventListener;
+      EventTarget.prototype.addEventListener = function (type, ...args) {
+        if (this instanceof HTMLElement && this.querySelector(':scope > canvas.liquid-glass-layer')
+          && (type === 'pointermove' || type === 'pointerleave')) watched.pointers += 1;
+        if (this instanceof MediaQueryList && this.media.includes('prefers-reduced-motion')
+          && type === 'change') watched.motion += 1;
+        return addListener.call(this, type, ...args);
+      };
+      const originalObserve = MutationObserver.prototype.observe;
+      MutationObserver.prototype.observe = function (target, options) {
+        if (target === document.documentElement && options.attributeFilter?.includes('data-theme')) {
+          watched.themes += 1;
+        }
+        return originalObserve.call(this, target, options);
+      };
+    });
+    await page.goto(host + '/#ask');
+    await page.locator('#question').waitFor();
+    // Only the hero requests a low-power adapter. The ambient layer is excluded above.
+    await page.waitForFunction(() => window.glassListeners.attempts > 0);
+    const watched = await page.evaluate(() => window.glassListeners);
+    assert.equal(watched.attempts, 1);
+    assert.equal(watched.pointers, 0);
+    assert.equal(watched.themes, 0);
+    // PR #77's independent WebGL2 ambient canvas may own one motion listener.
+    assert.ok(watched.motion <= 1);
+    assert.equal(await page.locator('.liquid-glass-layer.ready').count(), 0);
+    await page.locator('#question').fill('QT间期是什么？');
+    assert.equal(await page.locator('#question').inputValue(), 'QT间期是什么？');
   } finally {
     await page.close();
   }
@@ -360,7 +432,8 @@ test('narrow screen supports alias search, linked concepts and correct versioned
   const page=await browser.newPage({viewport:{width:390,height:844}});
   try {
     await page.goto(host+'/#wiki');
-    await page.selectOption('#term-kind','波形');
+    await page.locator('#term-kind').click();
+    await page.getByRole('option',{name:'波形',exact:true}).click();
     await page.fill('#filter',' ＱＲＳ  波群');
     assert.equal(await page.locator('#terms button').count(),1);
     await page.locator('[data-wiki=QRS]').click();
@@ -394,7 +467,8 @@ test('an invalid upload preserves the labelled previous wave; the original sampl
     assert.match(await page.locator('#waveSource').textContent(),/study\.json/);
     await upload('invalid.json','bad-json');
     await page.locator('#importStatus').filter({hasText:'有效的 JSON'}).waitFor();
-    await page.selectOption('#record','ptbxl-00009');
+    await page.locator('#record').click();
+    await page.getByRole('option', { name: 'PTBXL-00009' }).click();
     assert(await page.locator('#publicData').isVisible());
     assert.match(await page.locator('#waveSource').textContent(),/00009/);
     assert(await page.locator('#prediction a[href="#wiki/SR"]').isVisible());
@@ -468,7 +542,7 @@ test('answer links carry only the verified path and reveal its current source on
       await page.locator('.route-proof .ref').last().click();
       await page.locator('#inside blockquote').waitFor();
       assert.match(await page.locator('#inside').textContent(),/版本编号/);
-      await page.locator('dialog .close').click();
+      await page.locator('#details .close').click();
       await page.click('[data-depth="1"]');
       await page.getByText(/未覆盖全部引用/).waitFor();
       assert.equal(await page.locator('#atlasSVG .proof').count(),1);
@@ -500,7 +574,7 @@ test('graph supports zoom, drag, node selection, recenter and source fallback',
       assert.equal(await page.locator('#inspector h2').textContent(),'T波');
       await page.getByText('设为中心 →').click();
       await page.waitForSelector('[data-node="TW"].level-0');
-      assert.equal(await page.inputValue('#origin'),'TW');
+      assert.equal(await page.locator('#origin').getAttribute('data-center'),'TW');
       await page.locator('#inspector .ref').first().click();
       await page.locator('#inside blockquote').waitFor();
     } finally {await page.close()}
@@ -611,10 +685,22 @@ test('passage benchmark compares matched reranking, imports locally and opens re
     assert.equal(await page.locator('#questions button').count(),1);
     await page.setViewportSize({width:375,height:812});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    await page.setInputFiles('#file',{name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{}')});
+    const evaluationRequests=[];
+    page.on('request',request=>{
+      const url=new URL(request.url());
+      if(url.origin===host&&url.pathname.startsWith('/api/evaluation/')) evaluationRequests.push(url.pathname);
+    });
+    await page.setInputFiles('#file',{name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{bad')});
     await page.locator('#meta').filter({hasText:'无法读取'}).waitFor();
+    assert.equal(await page.locator('#retry').isHidden(),true,'a malformed local file must not expose the builtin retry');
+    assert.deepEqual(evaluationRequests,[],'a malformed local file must not request the builtin report');
+    await page.setInputFiles('#file',{name:'oversized.json',mimeType:'application/json',buffer:Buffer.alloc(8*1024*1024+1,0x20)});
+    await page.locator('#meta').filter({hasText:'文件超过 8 MB'}).waitFor();
+    assert.equal(await page.locator('#retry').isHidden(),true,'an oversized local file must not expose the builtin retry');
+    assert.deepEqual(evaluationRequests,[],'an oversized local file must not request the builtin report');
     await page.setInputFiles('#file',join(checkout,'benchmarks/results/passages/run.json'));
     await page.locator('#meta').filter({hasText:'本机文件'}).waitFor();
+    assert.equal(await page.locator('#retry').isHidden(),true);
     await page.goto(host+'/#ask');
     await page.locator('#answer .ref').first().waitFor();
     await page.fill('#question','房颤所属的心律问题可能影响的指标是什么？');
@@ -627,7 +713,7 @@ test('passage benchmark compares matched reranking, imports locally and opens re
     assert.match(await page.locator('#answer').innerText(),/模型评分与重排/);
     await page.locator('#answer details details summary').first().click();
     await page.locator('#answer details .textbtn[data-ref]').first().click();
-    await page.locator('dialog[open] a[href^="http"]').first().waitFor();
+    await page.locator('[role=dialog] a[href^="http"]').first().waitFor();
     assert.deepEqual(errors,[]);
   } finally { await page.close(); }
 });
@@ -702,20 +788,24 @@ test('ECG sweep pauses for a measured reading and resumes on pointer exit', asyn
   } finally { await page.close(); }
 });
 
-test('the rescue film ends on the sign-in page and can be replayed or skipped', {timeout: 24000}, async () => {
+test('the rescue film ends on the sign-in page and can be replayed or skipped', {timeout: 60000}, async () => {
   const page = await browser.newPage({viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference'});
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   try {
+    await page.addInitScript(() => {
+      document.addEventListener('ended', e => {
+        if (e.target.matches('.scene video')) window.filmEnded = true;
+      }, true);
+    });
     await page.goto(host + '/');
     await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0.1);
     const film = page.locator('.scene video');
     const [muted, duration, width] = await film.evaluate(v => {
-      v.addEventListener('ended', () => {window.filmEnded = true;});
       return [v.muted, v.duration, v.videoWidth];
     });
     assert(muted && duration > 6.9 && duration < 7.1 && width === 1600);
-    await page.locator('#login').waitFor({timeout: 12000});
+    await page.locator('#login').waitFor({timeout: 27000});
     assert.equal(await page.evaluate(() => window.filmEnded), true);
     await page.getByRole('button', {name: '深色模式'}).click();
     await page.getByRole('button', {name: '重播短片'}).click();
@@ -733,6 +823,47 @@ test('the rescue film ends on the sign-in page and can be replayed or skipped', 
   } finally { await page.close(); }
 });
 
+test('a slow film survives 11 seconds but repeated timestamps cannot renew playback', async () => {
+  const page = await browser.newPage({ reducedMotion: 'no-preference' });
+  try {
+    await page.clock.install();
+    await page.addInitScript(() => {
+      HTMLMediaElement.prototype.play = async () => {};
+    });
+    await page.goto(host + '/');
+    const video = page.locator('.scene video');
+    await video.waitFor();
+    const tick = position => video.evaluate((el, value) => {
+      Object.defineProperty(el, 'currentTime', { configurable: true, value });
+      el.dispatchEvent(new Event('timeupdate'));
+    }, position);
+    for (const position of [1, 2, 3]) {
+      await page.clock.fastForward(3800);
+      assert.equal(await video.isVisible(), true);
+      await tick(position);
+    }
+    await page.clock.fastForward(3000);
+    await tick(3);
+    await page.clock.fastForward(2300);
+    await page.locator('#login').waitFor({timeout: 2000});
+  } finally { await page.close(); }
+});
+
+test('a stalled film cannot keep the login form hidden', async () => {
+  const page = await browser.newPage({ reducedMotion: 'no-preference' });
+  try {
+    await page.clock.install();
+    await page.addInitScript(() => {
+      HTMLMediaElement.prototype.play = async () => {};
+    });
+    await page.goto(host + '/');
+    await page.locator('.scene video').waitFor();
+    await page.clock.fastForward(11500);
+    await page.locator('#login').waitFor({timeout: 3000});
+    assert.equal(await page.locator('.scene video').count(), 0);
+  } finally { await page.close(); }
+});
+
 test('reduced motion skips the video, invalid credentials stay on the login page', async () => {
   const page = await browser.newPage({reducedMotion: 'reduce'});
   let requested = false;
@@ -745,7 +876,7 @@ test('reduced motion skips the video, invalid credentials stay on the login page
     assert.equal(await page.locator('#pwd').getAttribute('type'), 'text');
     await page.getByRole('button', {name: '隐藏密码'}).click();
     await page.locator('#pwd').press('Enter');
-    await page.getByRole('alert').filter({hasText: '用户名或密码有误'}).waitFor();
+    await page.getByRole('alert').filter({hasText: '用户名/邮箱或密码有误'}).waitFor();
     assert.equal(requested, false);
     assert.equal(await page.locator('#find-source').count(), 0);
     await page.fill('#pwd', password);
@@ -767,6 +898,18 @@ test('a missing film does not block sign-in or public access', async () => {
     await page.locator('#question').waitFor();
   } finally { await page.close(); }
 });
+
+async function openRegistration(page) {
+  await page.getByRole('tab', {name: '邮箱注册'}).click();
+  await page.fill('#email', randomBytes(8).toString('hex') + '@example.com');
+  const pending = page.waitForResponse(r => r.url().endsWith('/api/auth/email-code') && r.request().method() === 'POST');
+  await page.getByRole('button', {name: '发送验证码'}).click();
+  const response = await pending;
+  assert.equal(response.status(), 200);
+  const {preview_code} = await response.json();
+  assert.match(preview_code, /^\d{6}$/);
+  await page.locator('#email-otp').fill(preview_code);
+}
 
 test('members manage their own profile, private questions and citations', {timeout:44000}, async()=>{
  const context=await browser.newContext({viewport:{width:1440,height:940},reducedMotion:'reduce'});
@@ -795,7 +938,7 @@ test('members manage their own profile, private questions and citations', {timeo
  };
  try{
   await page.goto(host+'/');
-  await page.click('.register-switch');
+  await openRegistration(page);
   await screenshot('register');
   await enter('小满同学');
   assert.equal(await page.locator('a[href="#admin"]').count(),0);
@@ -844,7 +987,7 @@ test('members manage their own profile, private questions and citations', {timeo
   await page.setViewportSize({width:1440,height:900});
   await nav('个人中心');
   await page.getByRole('button',{name:'退出登录'}).click();
-  await page.click('.register-switch');
+  await openRegistration(page);
   await enter('小雨同学');
   await nav('历史问答');
   await page.getByText('还没有问答记录').waitFor();
@@ -890,7 +1033,7 @@ test('followup uses owned citations, disambiguates and resumes a branch', {timeo
   };
   try {
     await page.goto(host+'/');
-    await page.click('.register-switch');
+    await openRegistration(page);
     await page.fill('#user','续问同学');
     await page.fill('#pwd',password);
     await page.fill('#confirm-pwd',password);

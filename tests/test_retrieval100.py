@@ -232,3 +232,38 @@ def test_stream_requires_final_text(field, monkeypatch):
     else:
         with pytest.raises(RuntimeError):
             check_stream(client)
+
+
+def test_trial_runner_enforces_experiment_quota(cards, monkeypatch):
+    from app import usage_governance
+    from app.usage_governance import QuotaExceeded
+
+    monkeypatch.setenv("HEARTQA_USAGE_EXPERIMENT_PER_WINDOW", "0")
+    monkeypatch.setenv("WEMM_URL", "https://example.invalid/embed")
+    monkeypatch.setenv("WEMM_MODEL", "mock")
+    governor = usage_governance.Governor(usage_governance.load_config())
+    sent = []
+
+    def handler(request):
+        sent.append(request)
+        body = json.loads(request.content)
+        data = [{"index": i, "embedding": [1.0]} for i in range(len(body["input"]))]
+        return httpx.Response(
+            200,
+            json={"data": data, "usage": {"total_tokens": 2}},
+            request=request,
+        )
+
+    trial = Trial("wemm")
+    trial.client = httpx.Client(transport=httpx.MockTransport(handler))
+    with usage_governance.governor_scope(governor):
+        with pytest.raises(QuotaExceeded) as denied:
+            evaluate([frozen()[1]], cards, trial, None)
+    assert denied.value.reason == "experiment_quota"
+    assert sent == [] and trial.calls["wemm"] == 0
+    report = governor.report()
+    experiment_counts = report["identities"]["experiment"]["counts"]
+    assert experiment_counts.get("denied") == 1
+    assert experiment_counts.get("attempts", 0) == 0
+    assert report["categories"]["cloud"]["counts"].get("denied") == 1
+    assert report["categories"]["cloud"]["counts"].get("attempts", 0) == 0

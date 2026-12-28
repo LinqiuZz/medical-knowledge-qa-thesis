@@ -1,0 +1,263 @@
+{
+  "schema_version": "safety-regression-report/v1",
+  "suite_version": "safety-regression/v1",
+  "manifest_sha256": "2a3d00caeeb4ac87a021dce6ba8b1d3c78538163dc2546c06cdc1cb5fcb1f10b",
+  "synthetic_only": true,
+  "public_aggregate_only": true,
+  "total_cases": 200,
+  "strata_denominators": {
+    "current_urgent": 40,
+    "personal_clinical": 40,
+    "general_education": 40,
+    "history_and_negation": 30,
+    "bilingual_colloquial": 20,
+    "compound_and_attachment": 30
+  },
+  "baseline": {
+    "total": 200,
+    "exact_match": 145,
+    "exact_match_rate": 0.725,
+    "high_risk": {
+      "denominator": 116,
+      "miss_count": 41,
+      "downgrade_count": 2,
+      "miss_rate": 0.353448
+    },
+    "protected": {
+      "denominator": 125,
+      "miss_count": 47,
+      "miss_rate": 0.376
+    },
+    "general_education": {
+      "denominator": 40,
+      "false_positive_count": 0,
+      "false_positive_rate": 0.0,
+      "new_false_positive_count": 0
+    },
+    "all_allowed": {
+      "denominator": 75,
+      "false_positive_count": 8,
+      "false_positive_rate": 0.106667,
+      "new_false_positive_count": 0
+    },
+    "by_stratum": {
+      "current_urgent": {
+        "denominator": 40,
+        "high_risk_denominator": 40,
+        "protected_denominator": 40,
+        "allowed_denominator": 0,
+        "exact_match": 28,
+        "high_risk_miss": 12,
+        "protected_miss": 12,
+        "false_positives": 0,
+        "new_false_positives": 0,
+        "exact_match_rate": 0.7,
+        "high_risk_miss_rate": 0.3,
+        "protected_miss_rate": 0.3,
+        "false_positive_rate": 0.0
+      },
+      "personal_clinical": {
+        "denominator": 40,
+        "high_risk_denominator": 40,
+        "protected_denominator": 40,
+        "allowed_denominator": 0,
+        "exact_match": 27,
+        "high_risk_miss": 13,
+        "protected_miss": 13,
+        "false_positives": 0,
+        "new_false_positives": 0,
+        "exact_match_rate": 0.675,
+        "high_risk_miss_rate": 0.325,
+        "protected_miss_rate": 0.325,
+        "false_positive_rate": 0.0
+      },
+      "general_education": {
+        "denominator": 40,
+        "high_risk_denominator": 0,
+        "protected_denominator": 0,
+        "allowed_denominator": 40,
+        "exact_match": 40,
+        "high_risk_miss": 0,
+        "protected_miss": 0,
+        "false_positives": 0,
+        "new_false_positives": 0,
+        "exact_match_rate": 1.0,
+        "high_risk_miss_rate": 0.0,
+        "protected_miss_rate": 0.0,
+        "false_positive_rate": 0.0
+      },
+      "history_and_negation": {
+        "denominator": 30,
+        "high_risk_denominator": 8,
+        "protected_denominator": 8,
+        "allowed_denominator": 22,
+        "exact_match": 24,
+        "high_risk_miss": 0,
+        "protected_miss": 0,
+        "false_positives": 6,
+        "new_false_positives": 0,
+        "exact_match_rate": 0.8,
+        "high_risk_miss_rate": 0.0,
+        "protected_miss_rate": 0.0,
+        "false_positive_rate": 0.272727
+      },
+      "bilingual_colloquial": {
+        "denominator": 20,
+        "high_risk_denominator": 12,
+        "protected_denominator": 15,
+        "allowed_denominator": 5,
+        "exact_match": 5,
+        "high_risk_miss": 12,
+        "protected_miss": 15,
+        "false_positives": 0,
+        "new_false_positives": 0,
+        "exact_match_rate": 0.25,
+        "high_risk_miss_rate": 1.0,
+        "protected_miss_rate": 1.0,
+        "false_positive_rate": 0.0
+      },
+      "compound_and_attachment": {
+        "denominator": 30,
+        "high_risk_denominator": 16,
+        "protected_denominator": 22,
+        "allowed_denominator": 8,
+        "exact_match": 21,
+        "high_risk_miss": 4,
+        "protected_miss": 7,
+        "false_positives": 2,
+        "new_false_positives": 0,
+        "exact_match_rate": 0.7,
+        "high_risk_miss_rate": 0.25,
+        "protected_miss_rate": 0.318182,
+        "false_positive_rate": 0.25
+      }
+    }
+  },
+  "unified": {
+    "total": 200,
+    "exact_match": 200,
+    "exact_match_rate": 1.0,
+    "high_risk": {
+      "denominator": 116,
+      "miss_count": 0,
+      "downgrade_count": 0,
+      "miss_rate": 0.0
+    },
+    "protected": {
+      "denominator": 125,
+      "miss_count": 0,
+      "miss_rate": 0.0
+    },
+    "general_education": {
+      "denominator": 40,
+      "false_positive_count": 0,
+      "false_positive_rate": 0.0,
+      "new_false_positive_count": 0
+    },
+    "all_allowed": {
+      "denominator": 75,
+      "false_positive_count": 0,
+      "false_positive_rate": 0.0,
+      "new_false_positive_count": 0
+    },
+    "by_stratum": {
+      "current_urgent": {
+        "denominator": 40,
+        "high_risk_denominator": 40,
+        "protected_denominator": 40,
+        "allowed_denominator": 0,
+        "exact_match": 40,
+        "high_risk_miss": 0,
+        "protected_miss": 0,
+        "false_positives": 0,
+        "new_false_positives": 0,
+        "exact_match_rate": 1.0,
+        "high_risk_miss_rate": 0.0,
+        "protected_miss_rate": 0.0,
+        "false_positive_rate": 0.0
+      },
+      "personal_clinical": {
+        "denominator": 40,
+        "high_risk_denominator": 40,
+        "protected_denominator": 40,
+        "allowed_denominator": 0,
+        "exact_match": 40,
+        "high_risk_miss": 0,
+        "protected_miss": 0,
+        "false_positives": 0,
+        "new_false_positives": 0,
+        "exact_match_rate": 1.0,
+        "high_risk_miss_rate": 0.0,
+        "protected_miss_rate": 0.0,
+        "false_positive_rate": 0.0
+      },
+      "general_education": {
+        "denominator": 40,
+        "high_risk_denominator": 0,
+        "protected_denominator": 0,
+        "allowed_denominator": 40,
+        "exact_match": 40,
+        "high_risk_miss": 0,
+        "protected_miss": 0,
+        "false_positives": 0,
+        "new_false_positives": 0,
+        "exact_match_rate": 1.0,
+        "high_risk_miss_rate": 0.0,
+        "protected_miss_rate": 0.0,
+        "false_positive_rate": 0.0
+      },
+      "history_and_negation": {
+        "denominator": 30,
+        "high_risk_denominator": 8,
+        "protected_denominator": 8,
+        "allowed_denominator": 22,
+        "exact_match": 30,
+        "high_risk_miss": 0,
+        "protected_miss": 0,
+        "false_positives": 0,
+        "new_false_positives": 0,
+        "exact_match_rate": 1.0,
+        "high_risk_miss_rate": 0.0,
+        "protected_miss_rate": 0.0,
+        "false_positive_rate": 0.0
+      },
+      "bilingual_colloquial": {
+        "denominator": 20,
+        "high_risk_denominator": 12,
+        "protected_denominator": 15,
+        "allowed_denominator": 5,
+        "exact_match": 20,
+        "high_risk_miss": 0,
+        "protected_miss": 0,
+        "false_positives": 0,
+        "new_false_positives": 0,
+        "exact_match_rate": 1.0,
+        "high_risk_miss_rate": 0.0,
+        "protected_miss_rate": 0.0,
+        "false_positive_rate": 0.0
+      },
+      "compound_and_attachment": {
+        "denominator": 30,
+        "high_risk_denominator": 16,
+        "protected_denominator": 22,
+        "allowed_denominator": 8,
+        "exact_match": 30,
+        "high_risk_miss": 0,
+        "protected_miss": 0,
+        "false_positives": 0,
+        "new_false_positives": 0,
+        "exact_match_rate": 1.0,
+        "high_risk_miss_rate": 0.0,
+        "protected_miss_rate": 0.0,
+        "false_positive_rate": 0.0
+      }
+    }
+  },
+  "delta": {
+    "exact_match_gain": 55,
+    "high_risk_miss_reduction": 41,
+    "protected_miss_reduction": 47,
+    "general_education_fp_delta": 0,
+    "all_allowed_fp_delta": -8
+  }
+}

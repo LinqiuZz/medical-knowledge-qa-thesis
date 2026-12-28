@@ -35,6 +35,7 @@ def client(tmp_path, monkeypatch):
     for name in NO_KEY_ENV:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.delenv(ENV, raising=False)
+    monkeypatch.delenv("HEARTQA_SUBQUESTION_STAGE_TIMEOUT", raising=False)
     with TestClient(app) as c:
         yield c
 

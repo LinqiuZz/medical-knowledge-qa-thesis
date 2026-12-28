@@ -1,3 +1,13 @@
+const RESCUE_PATHS = new Map()
+function cachedPath(d) {
+  let path = RESCUE_PATHS.get(d)
+  if (!path) {
+    path = new Path2D(d)
+    RESCUE_PATHS.set(d, path)
+  }
+  return path
+}
+
 // A continuous tracking shot. All distances are in 1600 × 1000 scene units.
 function drawRescue(canvas, seconds) {
   const g = canvas.getContext('2d'),
@@ -35,12 +45,12 @@ function drawRescue(canvas, seconds) {
   }
   function shape(d, c) {
     g.fillStyle = c
-    g.fill(new Path2D(d))
+    g.fill(cachedPath(d))
   }
   function line(d, c, w = 2) {
     g.lineWidth = w
     g.strokeStyle = c
-    g.stroke(new Path2D(d))
+    g.stroke(cachedPath(d))
   }
   function glow(x, y, r, c, ratio = 1) {
     g.save()

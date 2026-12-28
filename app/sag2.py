@@ -91,11 +91,16 @@ def expand(db, question, active, visited, capacity, target, detail, *, shortlist
         return [], []
     # FTS5 contains Han characters followed by bigrams. Match the contiguous
     # character phrase, then rank each term's list with the same OR expression.
-    phrases = []
-    for _, term, _ in active:
-        words = re.findall(r"[a-z0-9]+|[\u3400-\u9fff]", normalize(term))
-        if words:
+    phrases, pivots = [], []
+    for _, term, seed in active:
+        # Preserve ASCII word boundaries. Match indexed bigrams between
+        # runs, but allow the last Han run to continue in the document.
+        runs = re.findall(r"[a-z0-9]+|[\u3400-\u9fff]+", term.casefold())
+        if runs:
+            words = [word for run in runs[:-1] for word in store.tokens(run)]
+            words.extend([runs[-1]] if runs[-1].isascii() else list(runs[-1]))
             phrases.append('"' + " ".join(words) + '"')
+            pivots.append((term, seed))
     joint = " OR ".join(
         phrases + ['"' + w + '"' for w in sorted(tokens(question))[:60]]
     )
@@ -126,7 +131,7 @@ def expand(db, question, active, visited, capacity, target, detail, *, shortlist
             if not pid or pid in added:
                 continue
             added.append(pid)
-            _, term, seed = active[index]
+            term, seed = pivots[index]
             via.append({"term": term, "seed": seed, "passage": pid})
             if len(added) == shortlist:
                 return added, via

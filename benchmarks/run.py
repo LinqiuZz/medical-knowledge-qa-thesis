@@ -15,8 +15,10 @@ from time import perf_counter
 import httpx
 
 if __package__:
+    from . import eval_auth
     from .report import build_report
 else:
+    import eval_auth
     from report import build_report
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -73,7 +75,7 @@ def run_one(client, case, arm, ids, cycle):
     start = perf_counter()
     r = client.post(
         "/api/qa",
-        headers={"X-HeartQA-Benchmark": "run"},
+        headers=eval_auth.marker(client, "run"),
         json=q,
     )
     r.raise_for_status()
@@ -271,6 +273,7 @@ def main():
             + load(ROOT / "data" / "cardio.json")
         )
     with httpx.Client(base_url=opts.url, timeout=40, trust_env=False) as client:
+        eval_auth.require_admin(client)
         health = get(client, "/health")
         if health.get("neo4j") != "ready":
             raise RuntimeError("A ready real Neo4j backend is required")

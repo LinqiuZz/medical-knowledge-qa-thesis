@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from app import decision, rerank, store
 from app.main import app
 
+from . import eval_auth
 from . import independent_eval as ev
 from .run import timing
 
@@ -112,7 +113,7 @@ def run_case(client, q, policy):
                 client.post(
                     "/api/qa",
                     json={**SETTINGS, "question": q["question"], "rerank": policy},
-                    headers={"X-HeartQA-Benchmark": "adaptive-20261216"},
+                    headers=eval_auth.marker(client, "adaptive-20261216"),
                 )
                 .raise_for_status()
                 .json()
@@ -224,6 +225,7 @@ def main():
     ):
         parser.error("select a separate ECG_DB for evaluation")
     with TestClient(app) as client:
+        eval_auth.require_admin(client)
         report = evaluate(client)
     args.out.parent.mkdir(exist_ok=True, parents=True)
     args.out.write_text(

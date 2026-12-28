@@ -78,3 +78,23 @@ def test_background_on_either_side_of_question(text):
 )
 def test_do_not_discard_conditions_or_other_subjects(text):
     assert entity_roles.scope(text, CAT)["query"] == text
+
+
+def test_direct_location_uses_verified_edge_and_bound_value(monkeypatch):
+    from contextlib import nullcontext
+
+    from app import retrieval
+    from app.models import Question
+    from app.recall import Candidates
+
+    c = card()
+    c.update(id="1", kind="definition", terms=[], summary="采集器的安装位置为模块甲。")
+    c["relations"][0]["predicate"] = "安装位置"
+    evidence = Evidence({"1": c})
+    monkeypatch.setattr(retrieval.store, "database", nullcontext)
+    monkeypatch.setattr(retrieval.store, "snapshot", lambda db: ({}, CAT, evidence, CAT))
+    monkeypatch.setattr(retrieval, "collect", lambda *a, **kw: Candidates([c], {}, {}))
+    q = Question(question="采集器的安装位置是什么？", decision="local")
+    assert retrieval.retrieve(q, None, {}).ranked == [c]
+    c["summary"] = "采集器的安装位置不是模块甲。"
+    assert not retrieval.retrieve(q, None, {}).ranked

@@ -176,6 +176,7 @@ const veins = [
   display: grid;
   place-items: center;
   pointer-events: none;
+  z-index: 1;
 }
 .art svg {
   position: absolute;

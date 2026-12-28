@@ -1,17 +1,16 @@
 """Select and order directly supported evidence from bounded candidates."""
 
 import re
-from contextvars import ContextVar
+from .request_context import experiment
 from dataclasses import dataclass
 
-from . import chain, entity_roles, qualification_adapter, store
+from . import chain, db_trace, entity_roles, qualification_adapter, store
 from .focus import FUNCTION_EVIDENCE
 from .planning import Gap, parse
 from .recall import collect
 from .terms import norm
 
 # Only the offline experiment runner sets this. Never selected by request JSON.
-experiment = ContextVar("retrieval_experiment", default=None)
 
 
 @dataclass
@@ -25,6 +24,72 @@ class Retrieval:
     scores: dict
     proof: tuple[str, ...] = ()
     endpoint: str | None = None
+
+
+_SCOPE_NEGATION = re.compile(r"(?:不属于|并非|不是|未收录于|不在|不包括|非)$")
+_SCOPE_PREPOSITION = re.compile(r"^(?:按照|根据|依据|按|据|在)")
+
+
+def _parse_scope(scope):
+    """Return (needle, is_explicit_scope) from a leading scope or modifier."""
+    raw = norm(scope).strip(" ,，。;；")
+    if not raw:
+        return "", False
+    stripped = _SCOPE_PREPOSITION.sub("", raw, count=1)
+    explicit = stripped != raw or raw.endswith(("中", "里", "内", "上"))
+    needle = stripped
+    if needle and needle[-1] in "中里内上":
+        needle = needle[:-1]
+    if needle.startswith("《") and needle.endswith("》"):
+        needle = needle[1:-1]
+    return needle, explicit
+
+
+def _mentions_positively(text, needle):
+    start = 0
+    while True:
+        pos = text.find(needle, start)
+        if pos < 0:
+            return False
+        before = text[max(0, pos - 6) : pos]
+        if not _SCOPE_NEGATION.search(before):
+            return True
+        start = pos + len(needle)
+
+
+def _card_matches_scope(card, scope, articles):
+    """Bind an explicit scope/modifier to this single published citable card.
+
+    Eligibility depends only on this card and its own active published revision
+    metadata; adding, editing or removing any unrelated card (inside or outside
+    the candidate pool) cannot change whether this card qualifies.
+    """
+    needle, explicit = _parse_scope(scope)
+    if not needle:
+        return True
+    revision = card.get("revision")
+    article = articles.get(revision)
+    if (
+        article is None
+        or article.source != card.get("source")
+        or not str(card.get("id", "")).startswith(f"{revision}.")
+    ):
+        return False
+    summary = norm(card.get("summary", ""))
+    if _mentions_positively(summary, needle):
+        return True
+    if not explicit:
+        return False
+    metadata = (
+        norm(article.source),
+        norm(article.title),
+        norm(article.publisher),
+    )
+    return any(
+        needle == value or (len(needle) >= 2 and needle in value)
+        for value in metadata
+        if value
+    )
 
 
 def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, paths):
@@ -69,16 +134,37 @@ def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, p
     }
 
 
-def retrieve(q, recall, trace):
+def retrieve(q, recall, trace, *, shadow=None, contract=None):
     if q._plan:
-        q = q.model_copy(update={"question": q._plan["query"]})
-    with store.database() as db:
-        articles, catalogue, evidence, vocabulary = store.snapshot(db)
+        update = {"question": q._plan["query"]}
+        if q.context_entity in entity_roles.excluded_entities(q._plan):
+            update["context_entity"] = None
+        q = q.model_copy(update=update)
+    shadow_on = qualification_adapter.shadow_enabled()
+    retired: frozenset[str] = frozenset()
+    retired_error = None
+    articles, catalogue, evidence, vocabulary = store.request_snapshot()
+    if shadow_on:
+        try:
+            retired = store.request_withdrawn_ids(qualification_adapter.retired_candidate_ids)
+        except Exception as exc:  # noqa: BLE001 - shadow must not break answer
+            retired_error = qualification_adapter.failure_record(
+                "retired",
+                exc,
+                subquestion_id=q._plan.get("subquestion_id"),
+                question=q.question,
+            )
     query = parse(q, catalogue, evidence, vocabulary)
     if isinstance(query, Gap):
         return query
+    if contract is not None:
+        contract["entities"] = [str(item) for item in query.ids]
+        contract["intent"] = query.intent
     trial = experiment.get()
-    pool = collect(q, recall, query, articles, catalogue, evidence, trace, trial=trial)
+    with db_trace.stage("recall"):
+        pool = collect(
+            q, recall, query, articles, catalogue, evidence, trace, trial=trial
+        )
     if trial and hasattr(trial, "channels"):
         trace["retrieved_by"] = trial.channels
         trace["reranked"] = trial.reranked
@@ -96,27 +182,36 @@ def retrieve(q, recall, trace):
     wanted = set(ids)
     question = norm(q.question)
 
-    # Issue #8: opt-in, diagnostics only.  The adapter reads the candidates
-    # and published snapshot; it cannot filter, reorder or change eligibility.
-    if qualification_adapter.shadow_enabled():
-        try:
-            with store.database() as db:
-                trace["qualification_shadow"] = qualification_adapter.shadow_record(
-                    db,
-                    query,
-                    q.question,
-                    candidates,
-                    articles=articles,
-                    catalogue=catalogue,
-                    evidence=evidence,
-                    budget=budget,
+    # Issue #19: default-off, read-only qualification of the same ordered
+    # candidate snapshot, before the legacy filter starts.  The candidate
+    # list, its order and every legacy decision below stay untouched.
+    if shadow_on:
+        if retired_error is not None:
+            record = retired_error
+        else:
+            try:
+                with db_trace.stage("qualification"):
+                    record = qualification_adapter.shadow_record(
+                        query,
+                        q.question,
+                        candidates,
+                        articles=articles,
+                        catalogue=catalogue,
+                        evidence=evidence,
+                        withdrawn=retired,
+                        subquestion_id=q._plan.get("subquestion_id"),
+                        budget=budget,
+                    )
+            except Exception as exc:  # noqa: BLE001 - must not change the answer
+                record = qualification_adapter.failure_record(
+                    "retrieve",
+                    exc,
+                    subquestion_id=q._plan.get("subquestion_id"),
+                    question=q.question,
                 )
-        except Exception as error:
-            # A diagnostic must never affect the legacy answer path.
-            trace["qualification_shadow"] = {
-                "status": "error",
-                "error": type(error).__name__,
-            }
+        trace["qualification_shadow"] = record
+        if isinstance(shadow, dict):
+            shadow["qualification"] = record
 
     if plan:
         expansion = trace.get("expansion", {})
@@ -159,6 +254,7 @@ def retrieve(q, recall, trace):
             excluded=set(),
             paths=paths,
         )
+        qualification_adapter.note_legacy(trace)
         if not trial:
             trace["evidence_filter"] = {
                 row["id"]: (
@@ -253,22 +349,25 @@ def retrieve(q, recall, trace):
     # Verify the whole predicate first. A matching sentence can be more
     # specific than a broad definition cue inside a named argument.
     check_property = query.property_match
+    scope_modifier = None
     if check_property:
         verdicts = {c["id"]: check_property.check(c) for c in ranked}
         trace["property_checks"] = verdicts
         if (
             intent == "definition"
             and "supported" not in verdicts.values()
-            and not (check_property.modifier or check_property.qualifier)
+            and not check_property.qualifier
             and (not check_property.quantity or required)
         ):
+            scope_modifier = check_property.modifier or None
             check_property = None
         else:
             intent = trace["intent"] = "context"
             required = None
     functional = bool(re.search(r"作用|功能|负责|干什么的|做什么的", question))
     if (
-        not check_property
+        not query.direct
+        and not check_property
         and len(ids) == 1
         and re.search(r"在哪里|位于|在哪个|什么位置|位置是", question)
         and not re.search("起点|终点", question)
@@ -282,7 +381,8 @@ def retrieve(q, recall, trace):
             and re.search("位于|交界|上方|下方", c["summary"])
         ]
     if (
-        not check_property
+        not query.direct
+        and not check_property
         and len(ids) == 1
         and re.search(
             r"干什么的|做什么的|有什么作用|作用是什么|什么功能|负责什么|有何作用|起源于哪|来自哪|哪一面|哪个平面|哪些导联|向上还是向下|哪里开始|到哪里结束|怎么校正",
@@ -305,6 +405,14 @@ def retrieve(q, recall, trace):
         ):
             trace["gap"] = "unsupported_aspect"
     attribute_ids = {c["id"] for c in ranked}
+    active_scope = scope_modifier or (
+        query.scope if not (check_property and check_property.modifier) else None
+    )
+    if active_scope:
+        ranked = [
+            c for c in ranked if _card_matches_scope(c, active_scope, articles)
+        ]
+    scope_ids = {c["id"] for c in ranked}
     if query.direct:
         # Use only the retrieved card containing both the directed edge and
         # its explicit value. Never expand to an unrequested endpoint.
@@ -450,6 +558,8 @@ def retrieve(q, recall, trace):
             if c["id"] not in relevant_ids
             else "ATTRIBUTE_MISMATCH"
             if c["id"] not in attribute_ids
+            else "SCOPE_MISMATCH"
+            if active_scope and c["id"] not in scope_ids
             else "PROPERTY_MISMATCH"
             if check_property
             else "NON_ALIAS_TERM"
@@ -471,6 +581,7 @@ def retrieve(q, recall, trace):
         excluded=excluded,
         paths=paths,
     )
+    qualification_adapter.note_legacy(trace)
     trace["candidates"] = {
         "budget": budget,
         "retrieved": len(candidates),

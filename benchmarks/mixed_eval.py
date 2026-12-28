@@ -10,6 +10,7 @@ import httpx
 from app import store
 from app.terms import norm
 
+from . import eval_auth
 from .hpo_eval import ARMS, run_paired
 from .passage_eval import HERE
 from .run import fingerprint, load
@@ -144,6 +145,7 @@ if __name__ == "__main__":
     p.add_argument("--endpoint-lookup", action="store_true")
     args = p.parse_args()
     with httpx.Client(base_url=args.base, trust_env=False, timeout=60) as c:
+        eval_auth.require_admin(c)
         result = run(c, endpoint_lookup=args.endpoint_lookup)
     args.out.write_bytes(
         (json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n").encode()

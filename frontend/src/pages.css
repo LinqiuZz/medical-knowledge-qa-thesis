@@ -4,21 +4,25 @@
 #options[open] summary {
   margin: 0;
 }
-#notice:not(:empty) {
-  z-index: 90;
-  background: #292c54;
-  box-shadow: 0 10px 30px #191e3c29;
-}
-dialog {
+.reference-modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  overflow: auto;
+  z-index: 1101;
   padding: 0;
   color: var(--ink);
   max-height: 86dvh;
   box-shadow: 0 16px 90px #12132a33;
 }
-dialog[open] {
+.reference-modal[data-state="open"] {
   animation: pop 0.22s ease-out;
 }
-dialog::backdrop {
+.reference-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
   background: #1b1e4259;
   backdrop-filter: blur(4px);
 }
@@ -65,11 +69,6 @@ blockquote {
 }
 .grid.reverse {
   grid-template-columns: minmax(230px, 26%) minmax(0, 1fr);
-}
-.directory {
-  padding: 16px;
-  position: sticky;
-  top: 90px;
 }
 .search-field {
   display: flex;
@@ -150,13 +149,6 @@ blockquote {
 .map-key,
 .zoom {
   background: var(--paper);
-}
-.levels {
-  background: var(--shade);
-}
-.levels button[aria-pressed='true'] {
-  background: var(--primary);
-  color: var(--paper);
 }
 .map-node rect {
   fill: var(--paper);
@@ -368,16 +360,6 @@ blockquote {
 .admin-view .list button {
   gap: 6px;
 }
-.evaluate #summary {
-  background: linear-gradient(116deg, #282952, #46488b);
-  color: #fff;
-}
-.evaluate #summary strong {
-  color: #a3ffe6;
-}
-.evaluate #summary small {
-  color: #e1e1ff;
-}
 .evaluate .duo section:first-child,
 .evaluate #questions button:hover {
   background: var(--shade);
@@ -477,7 +459,7 @@ blockquote {
     background-position: -90% 0;
   }
 }
-@media (min-width: 861px) and (max-width: 1170px) {
+@media (min-width: 961px) and (max-width: 1179px) {
   :root {
     --nav: 195px;
     --pad: 22px;
@@ -530,9 +512,6 @@ blockquote {
   .atlas-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .directory {
-    position: static;
-  }
   #terms {
     max-height: 165px;
   }
@@ -550,7 +529,7 @@ blockquote {
     min-height: 45px;
   }
 }
-@media (max-width: 860px) {
+@media (max-width: 960px) {
   :root {
     --nav: 234px;
     --pad: 20px;
@@ -874,31 +853,11 @@ blockquote {
 .evaluate #questions .tag {
   display: inline-flex;
 }
-.evaluate #summary {
-  background: linear-gradient(115deg, #272f57, #494783) !important;
-}
-.evaluate #summary small {
-  color: #d8ddff !important;
-}
 .evaluate .workspace #detail {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.evaluate td,
-.evaluate th {
-  padding: 11px;
-  border-bottom: 1px solid var(--line);
-}
-.evaluate td {
-  font-variant-numeric: tabular-nums;
-}
-.evaluate progress {
-  width: 94px;
-}
-.evaluate progress::-webkit-progress-value {
-  background: #776de7;
-}
-.evaluate .bar span {
+.evaluate .rate-cell span {
   min-width: 0;
 }
 #find-source {
@@ -913,7 +872,7 @@ blockquote {
   }
 }
 @media (max-width: 640px) {
-  .evaluate .bar progress {
+  .evaluate .rate-cell progress {
     display: none;
   }
   .evaluate .row {

@@ -346,3 +346,26 @@ def test_export_verified_batches_are_separate(monkeypatch):
     assert next(s for s in groups if s["run_id"] == first["run_id"])["avg"] == 1
     assert next(s for s in groups if s["run_id"] == second["run_id"])["avg"] == 0
     assert groups[-1]["group"] == "legacy"
+
+
+@pytest.mark.parametrize("endpoint", ["/api/qa", "/api/qa/stream", "/api/qa/compare"])
+def test_benchmark_metadata_requires_admin(client, monkeypatch, endpoint):
+    from app.api import questions
+
+    seen = []
+
+    @contextmanager
+    def trace(metadata):
+        seen.append(metadata)
+        yield None
+
+    monkeypatch.setattr(questions.observability, "trace", trace)
+    for auth_headers, source in [({}, "online"), (login(client, False), "online"),
+                                 (login(client), "benchmark")]:
+        seen.clear()
+        response = client.post(endpoint, json={
+            "question": "P波是什么", "decision": "local", "mode": "rag",
+            "generator": "extract", "save_history": False,
+        }, headers={**auth_headers, "X-HeartQA-Benchmark": "test"})
+        assert response.status_code in {200, 503}
+        assert seen and all(item["source"] == source for item in seen)
