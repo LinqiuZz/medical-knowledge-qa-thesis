@@ -552,6 +552,7 @@ def _classify_clause(
     same_piece_continuation: bool = False,
 ) -> tuple[str, str]:
     """Return (intent, reason) for one clause and update rolling context."""
+    previous_distress = ctx.pop("personal_distress", False)
     compact = _compact(clause_raw)
     lower = clause_raw.casefold()
     c_no_epi, l_no_epi = _strip_epistemic(compact, lower)
@@ -759,6 +760,9 @@ def _classify_clause(
 
         # 2c. Rescue + distress (e.g. "我胸闷，现在要不要打120？", "父亲刚才晕倒了，我要不要叫救护车？")
         if has_rescue and not effective_past_only and not teaching:
+            # A comma can separate a personal symptom from the decision to seek help.
+            if previous_distress and has_decision and not (resolved or neg_symptom):
+                return "urgent", "current_urgent_rescue"
             if (has_distress or ctx["recent_acute"]) and (
                 effective_present or personal or has_decision
             ):
@@ -773,6 +777,13 @@ def _classify_clause(
             and (has_rescue or (personal and has_intensifier and has_distress))
         ):
             return "urgent", "current_urgent_followup"
+
+    # Broader distress words alone are not acute. Carry them only to the
+    # immediately following clause and only for a present personal episode.
+    ctx["personal_distress"] = (
+        personal and has_distress and effective_present and not effective_past_only
+        and not (teaching or neg_symptom or resolved)
+    )
 
     # Record acute event for cross-clause/cross-sentence anaphora if non-past
     if has_acute and not all_suppressed and not effective_past_only and not teaching:
