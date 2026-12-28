@@ -32,8 +32,8 @@ _FULLWIDTH_LATIN = "".join(
 ) + "".join(chr(code) for code in range(0xFF41, 0xFF5B))
 _ASCII_LATIN = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 _NUMERIC_TRANSLATE = str.maketrans(
-    "０１２３４５６７８９＋－\u2212\ufe62\ufe63．＜＞＝" + _FULLWIDTH_LATIN,
-    "0123456789+--+-.<>=" + _ASCII_LATIN,
+    "０１２３４５６７８９＋－\u2212\ufe62\ufe63．＜＞＝（）［］％" + _FULLWIDTH_LATIN,
+    "0123456789+--+-.<>=()[]%" + _ASCII_LATIN,
 )
 
 # Qualification normalizes × to 乘. Only fold multiplication when the right side is an explicit power of ten.

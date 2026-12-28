@@ -749,7 +749,8 @@ def _numeric_token_value(norm: str, match: re.Match[str]) -> tuple[Decimal, int,
     while pos < len(norm) and norm[pos] in _SUPERSCRIPT_CHARS:
         pos += 1
     if pos == start:
-        return value, match.end(), True
+        # A sign without digits is an incomplete exponent, not a bare number.
+        return value, pos, pos == match.end()
     exponent = sign * int(norm[start:pos].translate(_SUPERSCRIPT_TABLE))
     if abs(exponent) > 99 or (value == 0 and exponent <= 0):
         return value, pos, False
