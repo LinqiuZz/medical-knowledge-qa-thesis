@@ -6,3 +6,8 @@ data/*.dat binary
 *.onnx binary
 *.safetensors binary
 benchmarks/results/multihop-plan-39-20261220-rerun/pip-freeze.txt text eol=lf
+
+# Vue scoped IDs and embedded WGSL strings depend on source line endings.
+frontend/src/** text eol=lf
+app/web/app.js text eol=lf
+app/web/style.css text eol=lf
