@@ -134,6 +134,29 @@ def _filter_trace(candidates, eligible, *, wanted, required, aspect, excluded, p
     }
 
 
+def _comparison_evidence(ranked, ids, catalogue, *, dimension, aspect):
+    """Prefer shared evidence, otherwise require a definition for each target."""
+    if len(ids) < 2 and dimension != "comparison":
+        return Gap("clarify", "想比较哪两个概念？请给出两个名称。")
+    wanted = set(ids)
+    shared = [
+        card for card in ranked
+        if card["kind"] == "comparison" and wanted and wanted <= set(card["entities"])
+    ]
+    if shared:
+        return shared
+    if dimension == "comparison" or aspect or all(catalogue[i]["kind"] == "检查" for i in ids):
+        return []
+    # Keep the highest ranked definition per target, then restore question order.
+    definitions = {}
+    for card in ranked:
+        if card["kind"] == "definition":
+            definitions.setdefault(card["entities"][0], card)
+    if not wanted.issubset(definitions):
+        return []
+    return [definitions[i] for i in ids]
+
+
 def retrieve(q, recall, trace, *, shadow=None, contract=None):
     if q._plan:
         update = {"question": q._plan["query"]}
@@ -463,31 +486,11 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
                 grouped.setdefault(c["source"], []).append(c)
             ranked = next((g[:2] for g in grouped.values() if len(g) >= 2), ranked[:2])
     elif intent == "comparison":
-        if len(ids) < 2 and dimension != "comparison":
-            return Gap("clarify", "想比较哪两个概念？请给出两个名称。")
-        shared = [
-            c
-            for c in ranked
-            if c["kind"] == "comparison" and wanted and wanted <= set(c["entities"])
-        ]
-        if shared:
-            ranked = shared
-        elif (
-            dimension == "comparison"
-            or aspect
-            or all(catalogue[i]["kind"] == "检查" for i in ids)
-        ):
-            ranked = []
-        else:
-            # Only compare independently supported definitions; never infer a missing difference.
-            definitions = {
-                c["entities"][0]: c
-                for c in reversed(ranked)
-                if c["kind"] == "definition"
-            }
-            ranked = [definitions[i] for i in ids if i in definitions]
-            if len(ranked) != len(ids):
-                ranked = []
+        ranked = _comparison_evidence(
+            ranked, ids, catalogue, dimension=dimension, aspect=aspect
+        )
+        if isinstance(ranked, Gap):
+            return ranked
     elif intent == "definition":
         definitions = [
             c
