@@ -2,9 +2,9 @@
 
 import re
 from .request_context import experiment
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from . import chain, db_trace, entity_roles, qualification_adapter, store
+from . import chain, db_trace, entity_roles, qualification_adapter, retrieval_tools, store
 from .focus import FUNCTION_EVIDENCE
 from .planning import Gap, parse
 from .recall import collect
@@ -158,6 +158,7 @@ def _comparison_evidence(ranked, ids, catalogue, *, dimension, aspect):
 
 
 def retrieve(q, recall, trace, *, shadow=None, contract=None):
+    original = q
     if q._plan:
         update = {"question": q._plan["query"]}
         if q.context_entity in entity_roles.excluded_entities(q._plan):
@@ -204,6 +205,21 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
     budget = q.candidate_limit
     wanted = set(ids)
     question = norm(q.question)
+
+    if not trial:
+        alternative = retrieval_tools.inspect(original, query, catalogue, evidence, candidates, trace)
+        if alternative and retrieval_tools.offline_replay.get():
+            plan, candidates = alternative
+            intent = "chain"
+            ids = ids[:1]
+            wanted = set(ids)
+            query = replace(query, ids=ids, path=plan, intent=intent, property_match=None)
+            trace.update(entities=ids)
+            trace.update(steps=len(plan.steps), intent=intent)
+            trace["retrieval_tools"]["initial_count"] = len(pool.cards)
+            trace["final_candidates"] = [c["id"] for c in candidates]
+            if contract is not None:
+                contract.update(intent=intent, entities=ids)
 
     # Issue #19: default-off, read-only qualification of the same ordered
     # candidate snapshot, before the legacy filter starts.  The candidate
