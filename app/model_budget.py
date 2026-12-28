@@ -35,6 +35,9 @@ Failure policy (the ledger never retries by itself):
 * ConnectError / ConnectTimeout -> degrade without a hold (nothing was sent)
 * ReadTimeout or a dropped connection after sending -> ``no_receipt``; stop
   until ``resume()`` because a retry could be charged twice
+* the total deadline expiring before a send or between streamed tokens ->
+  ``deadline_exceeded``; stop without retry or a success receipt (the per-read
+  HTTP timeout is not a total deadline)
 * 5xx, other 4xx, malformed JSON -> degrade (the caller falls back normally)
 
 Enable the optional workflow hook with ``HEARTQA_MODEL_LEDGER=1``.  Its
@@ -43,6 +46,13 @@ limits come from ``HEARTQA_MODEL_MAX_ATTEMPTS`` and
 offline accounting.  :func:`reconcile` is the offline receipt check: it
 derives all six counters from the per-call events and rejects a snapshot
 whose aggregate counters or per-provider buckets disagree.
+
+Successful events with no reported usage carry ``usage_unknown: true`` and
+``snapshot()["usage_unknown"]`` counts them; missing usage is never inferred.
+A closed stream (``GeneratorExit``/cancellation) is one failed attempt named
+``cancelled`` and is not retried.  The API layer advances each streaming step
+inside :func:`ledger_scope` so one ledger spans answer plus ``lingshu.generate``
+even though Starlette copies the context for every threadpool ``next()``.
 """
 
 from __future__ import annotations
@@ -57,6 +67,7 @@ import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
+from concurrent.futures import CancelledError
 from dataclasses import dataclass
 from typing import Any
 
@@ -67,11 +78,27 @@ ACCOUNTS = ("logical", "attempts", "success", "failure", "retry", "reused")
 TRAFFIC = ("online", "offline")
 
 
+class BudgetConfigError(ValueError):
+    """Invalid HEARTQA_MODEL_* budget configuration when the ledger is enabled."""
+
+
+@dataclass(frozen=True, slots=True)
+class BudgetConfig:
+    """Validated runtime configuration for question-scoped model budgets."""
+
+    enabled: bool
+    max_attempts: int | None = None
+    deadline_ms: int | None = None
+    traffic: str = "online"
+    corpus_version: str = "unversioned"
+
+
 class ModelCallStopped(httpx.HTTPError):
-    """The ledger refused a call before it was sent.
+    """The ledger refused a send or stopped a live stream at its deadline.
 
     Subclassing HTTPError lets every existing provider adapter use its normal
-    httpx fallback branch without needing new exception handling.
+    httpx fallback branch without needing new exception handling.  The stable
+    ``reason`` remains the authoritative stop code after such a fallback.
     """
 
     def __init__(self, reason: str):
@@ -239,6 +266,16 @@ def classify_status(status: int, retry_after: float | None = None) -> Failure:
 
 def classify_exception(exc: BaseException) -> Failure:
     """Classify transport exceptions without reading their message text."""
+    if isinstance(exc, CancelledError):
+        # Cooperative stage cancellation is raised before any send; it is
+        # not an unexpected provider failure.
+        return Failure("stage_cancelled", "degrade")
+    if isinstance(exc, GeneratorExit) or type(exc).__name__ == "CancelledError":
+        # A consumer closed the stream or cancelled its task.  The request may
+        # already have been sent, so count the attempt but do not auto-retry.
+        return Failure("cancelled", "degrade")
+    if isinstance(exc, ModelCallStopped) and exc.reason == "deadline_exceeded":
+        return Failure("deadline_exceeded", "stop")
     if isinstance(exc, httpx.HTTPStatusError):
         response = exc.response
         retry_after = None
@@ -252,7 +289,7 @@ def classify_exception(exc: BaseException) -> Failure:
         return Failure("network_error", "degrade")
     if isinstance(exc, httpx.PoolTimeout):
         return Failure("gateway_busy", "degrade")
-    if isinstance(exc, httpx.TimeoutException):
+    if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
         # A read/write timeout may follow a sent request: never auto retry.
         return Failure("no_receipt", "stop")
     if isinstance(exc, httpx.RemoteProtocolError):
@@ -318,6 +355,8 @@ class Ledger:
         if traffic not in TRAFFIC:
             raise ValueError("traffic must be online or offline")
         if deadline is not None:
+            if isinstance(deadline, bool) or not isinstance(deadline, (int, float)):
+                raise ValueError("deadline must be a finite number or None")
             deadline = float(deadline)
             if not math.isfinite(deadline):
                 raise ValueError("deadline must be finite")
@@ -450,6 +489,7 @@ class Ledger:
     def bind(self, **overrides: Any) -> Iterator["Ledger"]:
         """Temporarily override key fields, e.g. one subquestion/candidate set."""
         allowed = {
+            "comparison_arm",
             "model",
             "template",
             "params",
@@ -498,6 +538,9 @@ class Ledger:
         model = self._binding_value("model", body.get("model", provider))
         candidates = self._binding_value("candidates", _infer_candidates(payload))
         params = self._binding_value("params", payload)
+        arm = self._binding_value("comparison_arm", None)
+        if arm is not None:
+            params = {"comparison_arm": arm, "payload": params}
         if stream:
             # A streamed completion and a POST body are not interchangeable.
             params = {"payload": params, "stream": True}
@@ -529,6 +572,7 @@ class Ledger:
         usage: dict[str, int] | None = None,
         cost_cny: float | None = None,
         counts_logical: bool = True,
+        usage_unknown: bool | None = None,
     ) -> None:
         event: dict[str, Any] = {
             "seq": len(self._events) + 1,
@@ -548,8 +592,10 @@ class Ledger:
             event["status"] = status
         if usage is not None:
             event["usage"] = usage
-        if outcome == "success":
+        if outcome == "success" or cost_cny is not None:
             event["cost_cny"] = cost_cny  # None means the provider did not report it
+        if usage_unknown is not None:
+            event["usage_unknown"] = usage_unknown
         if not counts_logical:
             # A transport retry inside one logical call has several outcome events.
             event["counts_logical"] = False
@@ -664,29 +710,70 @@ class Ledger:
         call, so only the reservation is released in that case.
         """
         with self._lock:
+            self._release_locked(admission, reason)
+
+    def _release_locked(self, admission: Admission, reason: str) -> None:
+        """Release an unsent admission once and record its stop reason."""
+        if admission.abandoned:
+            return
+        if admission.reserved:
+            self._reserved = max(0, self._reserved - 1)
+            admission.reserved = False
+        if admission.logical_pending:
+            self._counts["logical"] -= 1
+            if admission.provider is not None:
+                bucket = self._providers.get(admission.provider)
+                if bucket is not None:
+                    bucket["logical"] -= 1
+                    if not any(bucket.values()):
+                        del self._providers[admission.provider]
+            admission.logical_pending = False
+        admission.abandoned = True
+        self._stop_counts[reason] = self._stop_counts.get(reason, 0) + 1
+        self._add_event_locked(
+            outcome="stopped",
+            reason=reason,
+            provider=admission.provider,
+            key=admission.key,
+            model=admission.model,
+        )
+
+    def attempt_cancelled(
+        self, admission: Admission, *, reason: str = "stage_cancelled"
+    ) -> None:
+        """Undo ``attempt_started`` when cancellation wins before the send.
+
+        The gateway records ``attempt_started`` and then re-checks the stage
+        cancellation gate as the final scheduling point before the transport
+        call.  A cancellation observed there means the attempt never left the
+        process: reverse the attempt/retry counters and the per-key attempt
+        count, restore the admission's reservation, then record the same
+        pre-send stop as :meth:`abandon` so the receipt still reconciles.
+        """
+        with self._lock:
             if admission.abandoned:
                 return
-            if admission.reserved:
-                self._reserved = max(0, self._reserved - 1)
-                admission.reserved = False
-            if admission.logical_pending:
-                self._counts["logical"] -= 1
+            if admission.started_at is not None and admission.attempt:
+                self._counts["attempts"] -= 1
                 if admission.provider is not None:
                     bucket = self._providers.get(admission.provider)
                     if bucket is not None:
-                        bucket["logical"] -= 1
-                        if not any(bucket.values()):
-                            del self._providers[admission.provider]
-                admission.logical_pending = False
-            admission.abandoned = True
-            self._stop_counts[reason] = self._stop_counts.get(reason, 0) + 1
-            self._add_event_locked(
-                outcome="stopped",
-                reason=reason,
-                provider=admission.provider,
-                key=admission.key,
-                model=admission.model,
-            )
+                        bucket["attempts"] -= 1
+                if admission.attempt > 1:
+                    self._counts["retry"] -= 1
+                    if admission.provider is not None:
+                        bucket = self._providers.get(admission.provider)
+                        if bucket is not None:
+                            bucket["retry"] -= 1
+                    self._attempts_by_key[admission.key] = admission.attempt - 1
+                else:
+                    self._attempts_by_key.pop(admission.key, None)
+                admission.attempt = 0
+                admission.started_at = None
+                if not admission.reserved:
+                    admission.reserved = True
+                    self._reserved += 1
+            self._release_locked(admission, reason)
 
     def check_send(self) -> float | None:
         """Re-check halt and deadline after a slot wait, before sending.
@@ -707,6 +794,25 @@ class Ledger:
             ):
                 raise ModelCallStopped("deadline_exceeded")
             return remaining
+
+    def check_deadline(self) -> None:
+        """Stop when the total wall-clock deadline has expired.
+
+        A per-read timeout is not a total deadline.  Check this after a
+        buffered response arrives and at every live-stream token boundary
+        (also before recording success).  This method does not consult general
+        halt/cooldown state: another caller's halt retains its own
+        admission-time policy.
+        """
+        if self.deadline is None:
+            return
+        with self._lock:
+            if self.clock() >= self.deadline:
+                raise ModelCallStopped("deadline_exceeded")
+
+    def check_stream_deadline(self) -> None:
+        """Backward-compatible name for the streaming deadline check."""
+        self.check_deadline()
 
     def attempt_started(self, admission: Admission) -> int:
         """Record one real transport attempt; return its one-based attempt no."""
@@ -749,12 +855,23 @@ class Ledger:
                 usage=view,
                 cost_cny=cost,
                 counts_logical=counts_logical,
+                usage_unknown=not view,
             )
             self._cache[admission.key] = copy.deepcopy(body)
 
-    def attempt_failed(self, admission: Admission, exc: BaseException) -> Failure:
-        """Record a failed attempt, classify it and apply stop/cooldown policy."""
+    def attempt_failed(
+        self, admission: Admission, exc: BaseException, usage: Any = None
+    ) -> Failure:
+        """Record a failed attempt, classify it and apply stop/cooldown policy.
+
+        When a provider response already arrived before a post-response stop
+        (such as a total wall-clock deadline expiry), whitelisted billing
+        counters and reported cost are preserved on the failure event without
+        caching or returning the response body.
+        """
         failure = classify_exception(exc)
+        view = _usage_view(usage)
+        cost = _reported_cost(usage)
         with self._lock:
             counts_logical = not admission.recorded
             admission.recorded = True
@@ -769,6 +886,8 @@ class Ledger:
                 attempt=admission.attempt,
                 started_at=admission.started_at,
                 status=failure.status,
+                usage=view or None,
+                cost_cny=cost,
                 counts_logical=counts_logical,
             )
             if failure.action == "stop":
@@ -806,6 +925,9 @@ class Ledger:
                 ),
                 "elapsed_ms": round((self.clock() - self.started_at) * 1000, 2),
                 "cache_entries": len(self._cache),
+                "usage_unknown": sum(
+                    1 for event in self._events if event.get("usage_unknown") is True
+                ),
                 "events": copy.deepcopy(self._events),
             }
 
@@ -835,7 +957,35 @@ def _env_int(name: str) -> int | None:
     try:
         return int(raw)
     except ValueError:
-        return None
+        raise BudgetConfigError(f"{name} must be an integer") from None
+
+
+def load_env_config() -> BudgetConfig:
+    """Parse and validate HEARTQA_MODEL_* budget settings.
+
+    When HEARTQA_MODEL_LEDGER is disabled, other HEARTQA_MODEL_* variables are
+    ignored so the default off-by-default path retains its exact behavior.
+    When enabled, invalid limits or traffic values fail closed with
+    :class:`BudgetConfigError` (a :class:`ValueError` subclass).
+    """
+    if not _env_truthy(os.getenv("HEARTQA_MODEL_LEDGER")):
+        return BudgetConfig(enabled=False)
+    max_attempts = _env_int("HEARTQA_MODEL_MAX_ATTEMPTS")
+    deadline_ms = _env_int("HEARTQA_MODEL_DEADLINE_MS")
+    if max_attempts is not None and max_attempts < 0:
+        raise BudgetConfigError("HEARTQA_MODEL_MAX_ATTEMPTS must be non-negative")
+    if deadline_ms is not None and deadline_ms < 0:
+        raise BudgetConfigError("HEARTQA_MODEL_DEADLINE_MS must be non-negative")
+    traffic = (os.getenv("HEARTQA_MODEL_TRAFFIC") or "").strip().lower() or "online"
+    if traffic not in TRAFFIC:
+        raise BudgetConfigError("HEARTQA_MODEL_TRAFFIC must be online or offline")
+    return BudgetConfig(
+        enabled=True,
+        max_attempts=max_attempts,
+        deadline_ms=deadline_ms,
+        traffic=traffic,
+        corpus_version=os.getenv("HEARTQA_MODEL_CORPUS_VERSION") or "unversioned",
+    )
 
 
 @contextmanager
@@ -854,24 +1004,24 @@ def answer_ledger(q: Any) -> Iterator["Ledger | None"]:
     if active is not None and active._question_token == _digest_or_none(text):
         yield active
         return
-    if not _env_truthy(os.getenv("HEARTQA_MODEL_LEDGER")):
+    config = load_env_config()
+    if not config.enabled:
         yield None
         return
-    max_attempts = _env_int("HEARTQA_MODEL_MAX_ATTEMPTS")
-    deadline_ms = _env_int("HEARTQA_MODEL_DEADLINE_MS")
-    traffic = (os.getenv("HEARTQA_MODEL_TRAFFIC") or "online").strip().lower()
-    if traffic not in TRAFFIC:
-        traffic = "online"
     clock = time.monotonic
-    deadline = clock() + deadline_ms / 1000 if deadline_ms and deadline_ms > 0 else None
+    deadline = (
+        clock() + config.deadline_ms / 1000
+        if config.deadline_ms and config.deadline_ms > 0
+        else None
+    )
     ledger = Ledger(
-        max_attempts=max_attempts,
+        max_attempts=config.max_attempts,
         deadline=deadline,
         clock=clock,
-        traffic=traffic,
+        traffic=config.traffic,
         question=text,
         template="heartqa.workflow",
-        corpus_version=os.getenv("HEARTQA_MODEL_CORPUS_VERSION") or "unversioned",
+        corpus_version=config.corpus_version,
     )
     with ledger_scope(ledger):
         yield ledger
@@ -937,4 +1087,10 @@ def reconcile(snapshot: Mapping[str, Any]) -> dict[str, int]:
         raise ValueError("ledger receipt does not reconcile with providers")
     if stop_counts != (snapshot.get("stop_counts") or {}):
         raise ValueError("ledger receipt does not reconcile with stop_counts")
+    if "usage_unknown" in snapshot:
+        unknown = sum(
+            1 for event in events if event.get("usage_unknown") is True
+        )
+        if snapshot["usage_unknown"] != unknown:
+            raise ValueError("ledger receipt does not reconcile with usage_unknown")
     return dict(derived)

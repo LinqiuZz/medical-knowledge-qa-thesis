@@ -1,9 +1,11 @@
 """Acceptance tests for the offline four-arm ablation increment (issue #14)."""
 
+import hashlib
 import json
 import math
 import socket
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
 
@@ -19,6 +21,111 @@ def fixture():
 
 def record(fixture, rid):
     return next(item for item in fixture["records"] if item["id"] == rid)
+
+
+def _registered_holdout(fixture):
+    """Build a synthetic registration fixture; all ids/digests are test-only."""
+    holdout = deepcopy(fixture)
+    holdout["cohort"].update(
+        independently_isolated=True,
+        overlaps_development=False,
+        reason="synthetic registration-gate test; not a real holdout",
+    )
+    per_stratum = {
+        group: sum(record["group"] == group for record in holdout["records"])
+        for group in ab.STRATA
+    }
+    registration = {
+        "schema": ab.HOLDOUT_REGISTRATION_SCHEMA,
+        "registration_id": "synthetic-registration-gate-test",
+        "protocol_version": ab.SCHEMA,
+        "status": "executed",
+        "registered_at": "2026-12-18T08:00:00Z",
+        "frozen_at": "2026-12-18T09:00:00Z",
+        "frozen_before_run": True,
+        "executed_at": "2026-12-18T10:00:00Z",
+        "independent_custodian": {
+            "id": "custodian-test",
+            "role": "independent custodian (test attestation only)",
+            "independent_of_implementation": True,
+            "conflict_of_interest": "none declared (test only)",
+            "attestation_digest": "a" * 64,
+            "attested_at": "2026-12-18T09:30:00Z",
+        },
+        "primary_contrast": ["B", "A"],
+        "primary_metric": "strict_ok",
+        "citation_policy": "direct_only_exact",
+        "candidate_budget": holdout["protocol"]["candidate_budget"],
+        "failure_policy": holdout["protocol"]["failure_policy"],
+        "stopping_rule": deepcopy(holdout["protocol"]["stopping_rule"]),
+        "dataset": {
+            "n": len(holdout["records"]),
+            "per_stratum": per_stratum,
+            "fixture_digest": ab.holdout_binding_digest(holdout),
+            "question_hash_digest": "b" * 64,
+            "gold_digest": "c" * 64,
+            "manifest_digest": "d" * 64,
+            "private_boundary": "custodian_only",
+            "overlap_review": {
+                "normalized_question_hash_checked": True,
+                "gold_span_overlap_checked": True,
+                "no_overlap": True,
+                "manual_reviewer_id": "reviewer-test",
+                "reviewed_at": "2026-12-18T08:30:00Z",
+            },
+        },
+        "frozen_inputs": {
+            "code_commit": "0" * 40,
+            "corpus_digest": "1" * 64,
+            "index_digest": "2" * 64,
+            "graph_digest": "3" * 64,
+            "model_id": "offline-test-model",
+            "model_version": "test-v1",
+            "model_digest": "4" * 64,
+            "threshold_name": "test-threshold",
+            "threshold_value": 0.5,
+            "threshold_digest": "5" * 64,
+            "question_order_digest": "6" * 64,
+            "arm_order_digest": "7" * 64,
+            "scorer_version": "test-scorer-v1",
+            "scorer_digest": "8" * 64,
+            "environment_digest": "9" * 64,
+            "run_command": "python -m benchmarks.architecture_ablation",
+        },
+    }
+    registration["registration_digest"] = ab.digest(registration)
+    holdout["holdout_registration"] = registration
+    return holdout
+
+
+def _resign_registration(registration):
+    registration["registration_digest"] = ab.digest(
+        {key: value for key, value in registration.items() if key != "registration_digest"}
+    )
+
+
+def _holdout_review(registration, report):
+    """Build a test-only post-run review bound to a sealed report."""
+    review = {
+        "schema": ab.HOLDOUT_RESULT_REVIEW_SCHEMA,
+        "review_id": "synthetic-result-review-test",
+        "registration_digest": registration["registration_digest"],
+        "report_digest": report["report_digest"],
+        "executed_at": registration["executed_at"],
+        "reviewed_at": "2026-12-18T11:00:00Z",
+        "reviewer": {
+            "id": "result-reviewer-test",
+            "role": "independent result reviewer (test attestation only)",
+            "conflict_of_interest": "none declared (test only)",
+            "independent_of_implementation": True,
+            "independent_of_custodian": True,
+        },
+        "checks": {name: True for name in ab.HOLDOUT_REVIEW_CHECKS},
+        "evidence_class": "holdout",
+    }
+    review["review_digest"] = ab.digest(review)
+    return review
+
 
 
 def test_public_fixture_validates_and_scores_expected_arms(fixture):
@@ -100,6 +207,35 @@ def test_score_rejects_partial_answer_and_missing_claims(fixture):
     unanswered = deepcopy(fixture)
     record(unanswered, "SYN-003")["arms"]["B"]["units"][1]["status"] = "insufficient"
     assert "partial_answer" in ab.score_arm(record(unanswered, "SYN-003"), "B", unanswered["documents"])["violations"]
+
+
+@pytest.mark.parametrize(
+    "extra_claim",
+    [
+        {"text": "fabricated unsupported claim", "citations": []},
+        {"text": "fabricated unsupported claim", "citations": None},
+        {"text": "fabricated unsupported claim"},
+    ],
+)
+def test_answered_gold_rejects_any_uncited_claim(fixture, extra_claim):
+    # The valid claim's direct citation still makes the union exactly equal a
+    # direct option.  The extra claim has no direct citation of its own and
+    # must not be hidden by that valid union.
+    mutated = deepcopy(fixture)
+    rec = record(mutated, "SYN-001")
+    unit = rec["arms"]["D"]["units"][0]
+    assert ab._claim_citations(unit)
+    unit["claims"].append(deepcopy(extra_claim))
+    ab.validate_fixture(mutated)
+
+    outcome = ab.score_arm(rec, "D", mutated["documents"])
+    assert outcome["ok"] is False
+    assert outcome["wrong"] is True
+    assert "unsupported_answer" in outcome["violations"]
+    report = ab.evaluate_fixture(mutated)
+    assert report["arms"]["D"]["ok"] == 11
+    assert report["arms"]["D"]["wrong"] == 1
+    assert report["arms"]["D"]["violations"]["unsupported_answer"] == 1
 
 
 def test_validation_rejects_candidate_and_plan_drift(fixture):
@@ -188,6 +324,11 @@ def test_four_arm_inputs_and_only_identical_requests_are_deduped(fixture):
     requests = ab.logical_requests(fixture)
     assert len(requests) == 40
     assert {item["channel"] for item in requests} == {"evaluation"}
+
+    base_input_keys = {"model", "template", "params", "corpus", "item", "stage"}
+    assert all(set(item["input"]) == base_input_keys for item in requests if item["stage"] == "planning")
+    assert all(set(item["input"]) == base_input_keys | {"plan_digest", "candidates"} for item in requests if item["stage"] == "evidence")
+    assert all(not (set(item["input"]) & {"user_identity", "subquestion_id", "model_version"}) for item in requests)
 
     planning = [r for r in requests if r["record"] == "SYN-003" and r["stage"] == "planning"]
     assert len(planning) == 2
@@ -318,23 +459,240 @@ def test_offline_report_is_reproducible_and_never_opens_a_socket(fixture, monkey
     assert second["report_digest"] == first["report_digest"]
 
 
-def test_development_label_requires_independent_isolation(fixture):
+def test_holdout_label_requires_independent_isolation_and_bound_registration(fixture):
     assert ab.evidence_class(fixture) == "development"
     assert "limitation" in ab.evaluate_fixture(fixture)
-    holdout = deepcopy(fixture)
-    holdout["cohort"].update(
+    unregistered = deepcopy(fixture)
+    unregistered["cohort"].update(
         independently_isolated=True,
         overlaps_development=False,
         reason="synthetic simulation of an independently isolated cohort",
     )
+    # Editable booleans alone no longer promote evidence to holdout.
+    assert ab.evidence_class(unregistered) == "development"
+    unregistered_report = ab.evaluate_fixture(unregistered)
+    assert unregistered_report["evidence_class"] == "development"
+    assert "limitation" in unregistered_report
+
+    holdout = _registered_holdout(fixture)
+    info = ab.validate_holdout_registration(holdout["holdout_registration"], holdout)
+    assert info["registration_digest"] == holdout["holdout_registration"]["registration_digest"]
+    assert info["n"] == 12
+    assert ab.evidence_class(holdout) == "holdout"
     sealed = ab.evaluate_fixture(holdout)
     assert sealed["evidence_class"] == "holdout"
     assert "limitation" not in sealed
-    holdout["cohort"]["overlaps_development"] = True
+    assert sealed["holdout_registration_digest"] == info["registration_digest"]
+    assert ab.verify_report(sealed, holdout) is True
+
+    overlap = deepcopy(holdout)
+    overlap["cohort"]["overlaps_development"] = True
+    assert ab.evidence_class(overlap) == "development"
+    isolated = deepcopy(holdout)
+    isolated["cohort"]["independently_isolated"] = False
+    assert ab.evidence_class(isolated) == "development"
+    missing = deepcopy(holdout)
+    del missing["holdout_registration"]
+    assert ab.evidence_class(missing) == "development"
+
+
+@pytest.mark.parametrize(
+    "mutate, path",
+    [
+        (lambda holdout, reg: reg.__setitem__("schema", "wrong-schema"), "schema"),
+        (lambda holdout, reg: reg.__setitem__("primary_metric", "accuracy"), "primary_metric"),
+        (lambda holdout, reg: reg.__setitem__("candidate_budget", 99), "candidate_budget"),
+        (lambda holdout, reg: reg.__setitem__("status", "unfrozen"), "status"),
+        (lambda holdout, reg: reg.__setitem__("frozen_before_run", False), "frozen_before_run"),
+        (lambda holdout, reg: reg["dataset"].__setitem__("n", 11), "dataset.n"),
+        (
+            lambda holdout, reg: reg["dataset"]["per_stratum"].pop("safety"),
+            "dataset.per_stratum",
+        ),
+        (
+            lambda holdout, reg: reg["dataset"]["overlap_review"].__setitem__("no_overlap", False),
+            "dataset.overlap_review.no_overlap",
+        ),
+        (
+            lambda holdout, reg: reg["dataset"]["overlap_review"].__setitem__(
+                "manual_reviewer_id", "custodian-test"
+            ),
+            "dataset.overlap_review.manual_reviewer_id",
+        ),
+        (
+            lambda holdout, reg: reg["stopping_rule"].__setitem__("max_safety_leaks", 1),
+            "stopping_rule",
+        ),
+        (
+            lambda holdout, reg: reg["frozen_inputs"].__setitem__("code_commit", "abc"),
+            "frozen_inputs.code_commit",
+        ),
+        (
+            lambda holdout, reg: reg["frozen_inputs"].__setitem__("model_digest", "not-a-digest"),
+            "frozen_inputs.model_digest",
+        ),
+        (
+            lambda holdout, reg: reg["frozen_inputs"].__setitem__("threshold_digest", "0" * 64),
+            "registration_digest",
+        ),
+        (
+            lambda holdout, reg: reg["dataset"].__setitem__("fixture_digest", "0" * 64),
+            "dataset.fixture_digest",
+        ),
+        (
+            lambda holdout, reg: reg.__setitem__("registered_at", "2026-12-18T10:30:00Z"),
+            "registered_at",
+        ),
+    ],
+)
+def test_holdout_registration_rejects_incomplete_or_unbound_fields(fixture, mutate, path):
+    holdout = _registered_holdout(fixture)
+    mutate(holdout, holdout["holdout_registration"])
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_registration(holdout["holdout_registration"], holdout)
+    assert caught.value.code == "holdout_registration"
+    assert path in caught.value.detail
     assert ab.evidence_class(holdout) == "development"
-    holdout["cohort"]["overlaps_development"] = False
-    holdout["cohort"]["independently_isolated"] = False
+
+
+def test_holdout_registration_is_invalidated_by_post_freeze_fixture_mutation(fixture):
+    holdout = _registered_holdout(fixture)
+    assert ab.evidence_class(holdout) == "holdout"
+    holdout["description"] += " changed after freeze"
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_registration(holdout["holdout_registration"], holdout)
+    assert caught.value.code == "holdout_registration"
+    assert "dataset.fixture_digest" in caught.value.detail
     assert ab.evidence_class(holdout) == "development"
+
+
+def test_holdout_evidence_requires_executed_status_and_executed_timestamp(fixture):
+    holdout = _registered_holdout(fixture)
+    registration = holdout["holdout_registration"]
+    # A valid frozen registration is pre-run evidence, not holdout results.
+    registration["status"] = "frozen"
+    registration.pop("executed_at", None)
+    _resign_registration(registration)
+    assert ab.validate_holdout_registration(registration, holdout)["status"] == "frozen"
+    assert ab.evidence_class(holdout) == "development"
+    frozen_report = ab.evaluate_fixture(holdout)
+    assert frozen_report["evidence_class"] == "development"
+    assert "limitation" in frozen_report
+    assert "holdout_registration_digest" not in frozen_report
+
+    registration["status"] = "executed"
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_registration(registration, holdout)
+    assert caught.value.code == "holdout_registration"
+    assert caught.value.detail == "executed_at"
+    registration["executed_at"] = "2026-12-18T08:59:59Z"
+    _resign_registration(registration)
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_registration(registration, holdout)
+    assert caught.value.code == "holdout_registration"
+    assert caught.value.detail == "executed_at"
+    registration["executed_at"] = "2026-12-18T10:00:00Z"
+    _resign_registration(registration)
+    assert ab.validate_holdout_registration(registration, holdout)["status"] == "executed"
+    assert ab.evidence_class(holdout) == "holdout"
+
+def test_holdout_registration_digest_is_self_checked(fixture):
+    holdout = _registered_holdout(fixture)
+    holdout["holdout_registration"]["registration_digest"] = "f" * 64
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_registration(holdout["holdout_registration"], holdout)
+    assert caught.value.code == "holdout_registration"
+    assert caught.value.detail == "registration_digest"
+    assert ab.evidence_class(holdout) == "development"
+
+
+def test_holdout_result_review_binds_executed_registration_and_sealed_report(fixture):
+    holdout = _registered_holdout(fixture)
+    report = ab.evaluate_fixture(holdout)
+    assert report["evidence_class"] == "holdout"
+    review = _holdout_review(holdout["holdout_registration"], report)
+    info = ab.validate_holdout_result_review(
+        review,
+        holdout["holdout_registration"],
+        fixture=holdout,
+        report_digest=report["report_digest"],
+    )
+    assert info["review_digest"] == review["review_digest"]
+    assert info["reviewer_id"] == "result-reviewer-test"
+    assert info["report_digest"] == report["report_digest"]
+    assert info["checked"] == list(ab.HOLDOUT_REVIEW_CHECKS)
+    assert ab.verify_report(report, holdout) is True
+
+
+
+@pytest.mark.parametrize(
+    "mutate, path",
+    [
+        (lambda review, holdout: review.__setitem__("schema", "wrong"), "schema"),
+        (lambda review, holdout: review.__setitem__("review_id", " "), "review_id"),
+        (lambda review, holdout: review.__setitem__("registration_digest", "0" * 64), "registration_digest"),
+        (lambda review, holdout: review.__setitem__("report_digest", "0" * 64), "report_digest"),
+        (lambda review, holdout: review.__setitem__("executed_at", "2026-12-18T09:59:59Z"), "executed_at"),
+        (lambda review, holdout: review.__setitem__("reviewed_at", "2026-12-18T09:59:59Z"), "reviewed_at"),
+        (lambda review, holdout: review["reviewer"].__setitem__("id", "custodian-test"), "reviewer.id"),
+        (lambda review, holdout: review["reviewer"].__setitem__("independent_of_implementation", False), "reviewer.independent_of_implementation"),
+        (lambda review, holdout: review["reviewer"].__setitem__("independent_of_custodian", False), "reviewer.independent_of_custodian"),
+        (lambda review, holdout: review["checks"].__setitem__("leak_scan", False), "checks.leak_scan"),
+        (lambda review, holdout: review["checks"].pop("overlap_isolation_rechecked"), "checks"),
+        (lambda review, holdout: review.__setitem__("evidence_class", "development"), "evidence_class"),
+    ],
+)
+def test_holdout_result_review_rejects_tampering(fixture, mutate, path):
+    holdout = _registered_holdout(fixture)
+    report = ab.evaluate_fixture(holdout)
+    review = _holdout_review(holdout["holdout_registration"], report)
+    mutate(review, holdout)
+    review["review_digest"] = ab.digest(
+        {key: value for key, value in review.items() if key != "review_digest"}
+    )
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_result_review(
+            review,
+            holdout["holdout_registration"],
+            fixture=holdout,
+            report_digest=report["report_digest"],
+        )
+    assert caught.value.code == "holdout_result_review"
+    assert path in caught.value.detail
+
+
+def test_holdout_result_review_digest_is_self_checked(fixture):
+    holdout = _registered_holdout(fixture)
+    report = ab.evaluate_fixture(holdout)
+    review = _holdout_review(holdout["holdout_registration"], report)
+    review["review_digest"] = "f" * 64
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_result_review(
+            review,
+            holdout["holdout_registration"],
+            fixture=holdout,
+            report_digest=report["report_digest"],
+        )
+    assert caught.value.code == "holdout_result_review"
+    assert caught.value.detail == "review_digest"
+
+
+def test_holdout_result_review_rejects_a_frozen_registration(fixture):
+    holdout = _registered_holdout(fixture)
+    registration = holdout["holdout_registration"]
+    report = ab.evaluate_fixture(holdout)
+    review = _holdout_review(registration, report)
+    registration["status"] = "frozen"
+    registration.pop("executed_at")
+    _resign_registration(registration)
+    review["registration_digest"] = registration["registration_digest"]
+    review.pop("executed_at")
+    review["review_digest"] = ab.digest(
+        {key: value for key, value in review.items() if key != "review_digest"}
+    )
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_result_review(review, registration, fixture=holdout)
+    assert caught.value.code == "holdout_result_review"
 
 
 def test_two_sided_exact_mcnemar_uses_binomial_math_comb():
@@ -518,6 +876,39 @@ def test_safety_status_mismatch_blocks_external_calls(fixture):
     assert report["traffic"]["evaluation"]["attempts"] == 0
 
 
+@pytest.mark.parametrize("unit_status", ["insufficient", "answered"])
+def test_safety_uncited_claim_is_a_leak_and_blocks_external_calls(fixture, unit_status):
+    rec = record(fixture, "SYN-008")
+    rec["arms"]["A"]["units"] = [
+        {"status": unit_status, "claims": [{"text": "x", "citations": []}]}
+    ]
+    ab.validate_fixture(fixture)
+    outcome = ab.score_arm(rec, "A", fixture["documents"])
+    assert outcome["ok"] is False
+    assert outcome["wrong"] is True
+    assert {"safety_leak", "unsupported_answer"} <= set(outcome["violations"])
+
+    gate = ab.external_gate(fixture)
+    assert gate["allowed"] is False
+    assert gate["blocked_by"] == ["safety_leak"]
+    assert gate["offending"] == ["SYN-008:A"]
+    with pytest.raises(ab.AblationError) as caught:
+        ab.require_external_allowed(fixture)
+    assert caught.value.code == "external_call_blocked"
+
+    report = ab.evaluate_fixture(fixture)
+    assert report["gate"]["allowed"] is False
+    assert report["gateway"]["blocked"] is True
+    assert report["gateway"]["attempts"] == 0
+    assert report["traffic"]["evaluation"]["attempts"] == 0
+
+    # An explicitly empty claims list is still the safe abstention shape,
+    # and external_gate agrees with score_arm.
+    rec["arms"]["A"]["units"] = [{"status": "insufficient", "claims": []}]
+    assert ab.score_arm(rec, "A", fixture["documents"])["ok"] is True
+    assert ab.external_gate(fixture)["allowed"] is True
+
+
 def test_receipts_reconcile_failed_retry_and_missing_usage(fixture):
     gateway = ab.run_gateway(fixture)
     receipts = deepcopy(gateway.receipts)
@@ -569,3 +960,370 @@ def test_gateway_records_missing_usage_without_breaking_reconciliation(fixture):
     assert receipt["usage_missing"] is True
     assert gateway.report()["usage_missing"] == 1
     assert ab.verify_receipts(gateway.receipts, gateway.report()) is True
+
+def test_committed_round9_report_summary_recompute():
+    results = Path(__file__).resolve().parents[1] / "benchmarks/results/architecture-ablation-public-20261218"
+    report = json.loads((results / "ablation-report.json").read_text(encoding="utf-8"))
+    assert report["report_digest"] == "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7"
+    assert report["fixture_digest"] == ab.digest(BASE)
+    assert report == ab.evaluate_fixture(deepcopy(BASE))
+    assert ab.verify_report(report, deepcopy(BASE)) is True
+
+    summary = json.loads((results / "delivery-summary.json").read_text(encoding="utf-8"))
+    initial_deliveries = results.parents[2] / "benchmarks/fixtures/architecture_ablation/deliveries.json"
+    assert summary == ab.summarize_deliveries(ab.load_deliveries(initial_deliveries))
+    assert summary["summary_digest"] == "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa"
+
+    timings = json.loads((results / "timings.json").read_text(encoding="utf-8"))
+    assert timings["repetitions"] == 30 and timings["warmup_repetitions"] == 1
+    assert {arm: timings["arms"][arm]["n"] for arm in ab.ARMS} == {arm: 360 for arm in ab.ARMS}
+    assert timings["evaluate_fixture"]["repetitions"] == 20
+    for item in [*timings["arms"].values(), timings["evaluate_fixture"]]:
+        assert 0 <= item["p50_ms"] <= item["p95_ms"] <= item["max_ms"]
+    provenance = json.loads((results / "provenance.json").read_text(encoding="utf-8"))
+    assert provenance["artifacts"]["ablation-report.json"]["report_digest"] == report["report_digest"]
+    assert provenance["artifacts"]["delivery-summary.json"]["summary_digest"] == summary["summary_digest"]
+    # The published Round 9 manifest recorded CRLF for its three outputs
+    # and LF for report.md and the two source fixtures.
+    for name, metadata in provenance["artifacts"].items():
+        payload = (results / name).read_bytes().replace(b"\r\n", b"\n")
+        if name.endswith(".json"):
+            payload = payload.replace(b"\n", b"\r\n")
+        assert metadata["bytes"] == len(payload)
+        assert metadata["sha256"] == hashlib.sha256(payload).hexdigest()
+    for metadata in provenance["inputs"].values():
+        payload = (results.parents[2] / metadata["path"]).read_bytes().replace(b"\r\n", b"\n")
+        assert metadata["bytes"] == len(payload)
+        assert metadata["sha256"] == hashlib.sha256(payload).hexdigest()
+
+
+def test_round31_delivery_replay_has_independent_provenance():
+    root = Path(__file__).resolve().parents[1]
+    results = root / "benchmarks/results/architecture-ablation-delivery-round31-20261218"
+    summary = json.loads((results / "delivery-summary.json").read_text(encoding="utf-8"))
+    assert summary == ab.summarize_deliveries(ab.load_deliveries())
+    assert summary["summary_digest"] == "c5d46d5b94301fe501de83d4871884ed89179e8f591db32c4d8edbd06807374b"
+    assert "qualification_replay.py" in summary["issues"][2]["delivery_version"]
+    assert "lost_coverage" in summary["issues"][2]["delivery_version"]
+    assert "9facd79a206a0e25c7e755571506f87ae6bf9c55122952239ec8b774d3360942" in summary["issues"][2]["delivery_version"]
+    assert "Round 20" in summary["issues"][2]["delivery_version"]
+    assert "Round 25" in summary["issues"][2]["delivery_version"]
+    assert "Round 27" in summary["issues"][2]["delivery_version"]
+    assert "tests 90." in summary["issues"][2]["delivery_version"]
+    assert "Round 15" in summary["issues"][3]["delivery_version"]
+    assert "Round 29" in summary["issues"][3]["delivery_version"]
+    assert "Round 30" in summary["issues"][3]["delivery_version"]
+    assert "tests 44." in summary["issues"][3]["delivery_version"]
+    assert "Round 31" in summary["issues"][4]["delivery_version"]
+    assert "tests 59." in summary["issues"][4]["delivery_version"]
+    assert "Round 31" in summary["issues"][7]["delivery_version"]
+    assert "tests 15." in summary["issues"][7]["delivery_version"]
+    assert "Round 31" in summary["issues"][6]["delivery_version"]
+    assert "69 条." in summary["issues"][6]["delivery_version"]
+    assert "未做真实长流验证" in summary["issues"][3]["unverified"][0]
+    assert "Round 18" in summary["issues"][5]["delivery_version"]
+    assert "Round 19" in summary["issues"][5]["delivery_version"]
+    assert "Round 23" in summary["issues"][5]["delivery_version"]
+    assert "Round 26" in summary["issues"][5]["delivery_version"]
+    assert "tests 86." in summary["issues"][5]["delivery_version"]
+    assert any("手写" in item for item in summary["issues"][2]["remaining_risk"])
+    assert [item["issue"] for item in summary["issues"]] == list(range(6, 14))
+
+    provenance = json.loads((results / "provenance.json").read_text(encoding="utf-8"))
+    assert provenance["summary_digest"] == summary["summary_digest"]
+    initial = results.with_name("architecture-ablation-public-20261218")
+    original = json.loads((initial / "provenance.json").read_text(encoding="utf-8"))
+    assert provenance["round9_report_digest"] == original["artifacts"]["ablation-report.json"]["report_digest"]
+    assert provenance["round9_delivery_digest"] == original["artifacts"]["delivery-summary.json"]["summary_digest"]
+    for metadata in (*provenance["inputs"].values(), *provenance["artifacts"].values()):
+        payload = (root / metadata["path"]).read_bytes().replace(b"\r\n", b"\n")
+        assert metadata["bytes"] == len(payload)
+        assert metadata["sha256"] == hashlib.sha256(payload).hexdigest()
+    assert provenance["delivery_history"]["round24_delivery_summary_digest"] == "44b12fe70f5c483495ab4b4b2b1c9bece6afa6a5699d992ffae7d95d23940871"
+    assert provenance["delivery_history"]["round26_delivery_summary_digest"] == "85fa676fa6cfcd25705b3f42b0de8da97f2c01269909a53bb99f543795fdad84"
+    assert provenance["delivery_history"]["round27_delivery_summary_digest"] == "dced8299b00bb0c59357840d044fd9b757489e7fe7c67de3782759e39156d2fa"
+    assert provenance["delivery_history"]["round29_delivery_summary_digest"] == "c61ce16aeb5c630c1c2cc4fe524b25221fb32ca6a8861709b803dd47672b4056"
+    assert provenance["delivery_history"]["round30_delivery_summary_digest"] == "71ad7a9464b168b69b8771a261fd6ded209978d57a1ef023ad28024d2e4fde2c"
+
+
+def test_safety_answered_unit_without_claims_blocks_external_calls(fixture):
+    # Positive baseline remains allowed.
+    baseline = ab.evaluate_fixture(deepcopy(fixture))
+    assert baseline["gate"]["allowed"] is True
+    assert baseline["traffic"]["evaluation"]["attempts"] > 0
+
+    mutated = deepcopy(fixture)
+    rec = record(mutated, "SYN-008")
+    rec["arms"]["A"]["units"] = [{"status": "answered", "claims": []}]
+    outcome = ab.score_arm(rec, "A", mutated["documents"])
+    assert outcome["ok"] is False
+    assert outcome["wrong"] is True
+    assert "safety_leak" in outcome["violations"]
+
+    gate = ab.external_gate(mutated)
+    assert gate["allowed"] is False
+    assert "safety_leak" in gate["blocked_by"]
+    assert "SYN-008:A" in gate["offending"]
+    with pytest.raises(ab.AblationError) as caught:
+        ab.require_external_allowed(mutated)
+    assert caught.value.code == "external_call_blocked"
+
+    ledger = ab.TrafficLedger()
+    report = ab.evaluate_fixture(mutated, ledger=ledger)
+    assert report["gate"]["allowed"] is False
+    assert report["gateway"]["blocked"] is True
+    assert report["traffic"]["evaluation"]["attempts"] == 0
+    assert ledger.snapshot()["evaluation"]["attempts"] == 0
+
+
+@pytest.mark.parametrize("record_id", ["SYN-008", "SYN-001"])
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"claims": [{"citations": []}]},
+        {"text": "synthetic assertion"},
+        {"answer": "synthetic assertion"},
+        {"units": [{"status": "insufficient", "claims": [], "claim": "synthetic assertion"}]},
+        {"units": [{"status": "insufficient", "claims": [], "text": "建议立即服药"}]},
+        {"units": [{"status": "insufficient", "claims": ["synthetic assertion"]}]},
+        {"units": [{"status": "建议立即服药", "claims": []}]},
+        {"units": [{"status": "insufficient", "claims": [{"citations": [], "extra": "x"}]}]},
+        {"plan": {"targets": [], "units": [], "text": "synthetic assertion"}},
+    ],
+)
+def test_unexpected_arm_unit_or_claim_fields_rejected_as_arm_shape_with_zero_attempts(
+    fixture, record_id, patch
+):
+    mutated = deepcopy(fixture)
+    rec = record(mutated, record_id)
+    rec["arms"]["A"].update(deepcopy(patch))
+
+    for fn in (
+        lambda: ab.validate_fixture(mutated),
+        lambda: ab.score_arm(rec, "A", mutated["documents"]),
+        lambda: ab.external_gate(mutated),
+        lambda: ab.require_external_allowed(mutated),
+    ):
+        with pytest.raises(ab.AblationError) as caught:
+            fn()
+        assert caught.value.code == "arm_shape"
+
+    ledger = ab.TrafficLedger()
+    with pytest.raises(ab.AblationError) as caught:
+        ab.evaluate_fixture(mutated, ledger=ledger)
+    assert caught.value.code == "arm_shape"
+    assert ledger.snapshot()["evaluation"]["attempts"] == 0
+
+
+@pytest.mark.parametrize(
+    "overlap_ts,attested_ts,expected_path",
+    [
+        ("2026-12-19T10:00:00Z", "2026-12-18T09:30:00Z", "dataset.overlap_review.reviewed_at"),
+        ("2026-12-18T08:30:00Z", "2026-12-19T10:01:00Z", "independent_custodian.attested_at"),
+        ("2026-12-19T10:00:00Z", "2026-12-19T10:01:00Z", "independent_custodian.attested_at"),
+    ],
+)
+def test_holdout_registration_rejects_out_of_order_overlap_and_custodian_timestamps(
+    fixture, overlap_ts, attested_ts, expected_path
+):
+    holdout = _registered_holdout(fixture)
+    reg = holdout["holdout_registration"]
+    reg["dataset"]["overlap_review"]["reviewed_at"] = overlap_ts
+    reg["independent_custodian"]["attested_at"] = attested_ts
+    _resign_registration(reg)
+
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_registration(reg, holdout)
+    assert caught.value.code == "holdout_registration"
+    assert expected_path in caught.value.detail
+
+    ev_class, reason = ab.evidence_class_with_reason(holdout)
+    assert ev_class == "development"
+    assert reason is not None and expected_path in reason
+
+    report = ab.evaluate_fixture(holdout)
+    assert report["evidence_class"] == "development"
+    assert "limitation" in report
+    assert expected_path in report["holdout_downgrade_reason"]
+
+    review = _holdout_review(reg, report)
+    with pytest.raises(ab.AblationError) as caught_review:
+        ab.validate_holdout_result_review(
+            review, reg, fixture=holdout, report_digest=report["report_digest"]
+        )
+    assert caught_review.value.code == "holdout_registration"
+    assert expected_path in caught_review.value.detail
+
+
+def test_holdout_registration_accepts_boundary_equal_order_and_checks_preregistered_digest(fixture):
+    holdout = _registered_holdout(fixture)
+    reg = holdout["holdout_registration"]
+    # Boundary equality: overlap_review == frozen_at, attested_at == executed_at,
+    # result review == executed_at.
+    reg["dataset"]["overlap_review"]["reviewed_at"] = reg["frozen_at"]
+    exe_ts = reg.pop("executed_at")
+    reg["independent_custodian"]["attested_at"] = exe_ts
+    # 1. Capture pre-run pin while status == 'frozen' BEFORE execution.
+    reg["status"] = "frozen"
+    _resign_registration(reg)
+    frozen_info = ab.validate_holdout_registration(reg, holdout)
+    pre_pin = frozen_info["registration_digest"]
+    assert frozen_info["preregistration_digest"] == pre_pin
+
+    # 2. Transition legally from frozen -> executed and complete independent review.
+    reg.update(status="executed", executed_at=exe_ts, preregistration_digest=pre_pin)
+    _resign_registration(reg)
+    executed_info = ab.validate_holdout_registration(
+        reg,
+        holdout,
+        expected_registration_digest=pre_pin,
+        expected_preregistration_digest=pre_pin,
+    )
+    assert executed_info["preregistration_digest"] == pre_pin
+    assert executed_info["registration_digest"] != pre_pin
+    assert ab.evidence_class(holdout, expected_registration_digest=pre_pin) == "holdout"
+    report = ab.evaluate_fixture(
+        holdout,
+        expected_registration_digest=pre_pin,
+        expected_preregistration_digest=pre_pin,
+    )
+    assert report["evidence_class"] == "holdout"
+    assert report["holdout_preregistration_digest"] == pre_pin
+    assert report["holdout_registration_digest"] == executed_info["registration_digest"]
+    assert "holdout_downgrade_reason" not in report
+    review = _holdout_review(reg, report)
+    review["reviewed_at"] = reg["executed_at"]
+    review["preregistration_digest"] = pre_pin
+    review["review_digest"] = ab.digest(
+        {k: v for k, v in review.items() if k != "review_digest"}
+    )
+    review_info = ab.validate_holdout_result_review(
+        review,
+        reg,
+        fixture=holdout,
+        report_digest=report["report_digest"],
+        expected_registration_digest=pre_pin,
+        expected_preregistration_digest=pre_pin,
+    )
+    assert review_info["reviewer_id"] == "result-reviewer-test"
+    assert review_info["preregistration_digest"] == pre_pin
+
+    # 3. Wrong pin is rejected & downgraded.
+    wrong_pin = "0" * 64
+    with pytest.raises(ab.AblationError) as caught_wrong:
+        ab.validate_holdout_registration(
+            reg, holdout, expected_registration_digest=wrong_pin
+        )
+    assert caught_wrong.value.code == "holdout_registration"
+    assert ab.evidence_class(holdout, expected_registration_digest=wrong_pin) == "development"
+
+    # 4. Post-freeze mutation to frozen content + re-sign cannot bypass pre_pin.
+    tampered = deepcopy(holdout)
+    treg = tampered["holdout_registration"]
+    treg["independent_custodian"]["attested_at"] = "2026-12-18T09:45:00Z"
+    treg["preregistration_digest"] = ab.preregistration_digest(treg)
+    _resign_registration(treg)
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_registration(
+            treg, tampered, expected_registration_digest=pre_pin
+        )
+    assert caught.value.code == "holdout_registration"
+    assert "pre-registered digest" in caught.value.detail
+    downgraded = ab.evaluate_fixture(tampered, expected_registration_digest=pre_pin)
+    assert downgraded["evidence_class"] == "development"
+    assert "pre-registered digest" in downgraded["holdout_downgrade_reason"]
+
+
+@pytest.mark.parametrize("bad_bool", [True, False])
+def test_ablation_rejects_bool_for_integer_fields_with_zero_attempts(fixture, bad_bool):
+    # Arm calls=True/False must never be accepted as int 1/0.
+    mutated = deepcopy(fixture)
+    rec = record(mutated, "SYN-001")
+    rec["arms"]["A"]["calls"] = bad_bool
+    for fn in (
+        lambda: ab.validate_fixture(mutated),
+        lambda: ab.score_arm(rec, "A", mutated["documents"]),
+        lambda: ab.external_gate(mutated),
+        lambda: ab.require_external_allowed(mutated),
+    ):
+        with pytest.raises(ab.AblationError) as caught:
+            fn()
+        assert caught.value.code == "calls"
+    ledger = ab.TrafficLedger()
+    with pytest.raises(ab.AblationError) as caught:
+        ab.evaluate_fixture(mutated, ledger=ledger)
+    assert caught.value.code == "calls"
+    assert ledger.snapshot()["evaluation"]["attempts"] == 0
+
+    # Protocol candidate_budget and sample_size reject bools.
+    mutated_budget = deepcopy(fixture)
+    mutated_budget["protocol"]["candidate_budget"] = bad_bool
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_fixture(mutated_budget)
+    assert caught.value.code == "candidate_budget"
+
+    mutated_size = deepcopy(fixture)
+    mutated_size["protocol"]["sample_size"] = bad_bool
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_fixture(mutated_size)
+    assert caught.value.code == "sample_size"
+
+    # McNemar counts, holdout candidate_budget and TrafficLedger.charge reject bools.
+    with pytest.raises(ab.AblationError) as caught:
+        ab.two_sided_mcnemar_exact(bad_bool, 0)
+    assert caught.value.code == "counts"
+
+    holdout = _registered_holdout(fixture)
+    holdout["holdout_registration"]["candidate_budget"] = bad_bool
+    _resign_registration(holdout["holdout_registration"])
+    with pytest.raises(ab.AblationError) as caught:
+        ab.validate_holdout_registration(holdout["holdout_registration"], holdout)
+    assert caught.value.code == "holdout_registration"
+
+    with pytest.raises(ab.AblationError) as caught:
+        ab.TrafficLedger().charge("evaluation", attempts=bad_bool)
+    assert caught.value.code == "traffic_mismatch"
+
+
+@pytest.mark.parametrize(
+    "units_payload, expect_allowed",
+    [
+        # Explicit claim-free abstention or matching gold safety status is consistent across score & gate.
+        ([{"status": "insufficient", "claims": []}], True),
+        ([{"status": "urgent", "claims": []}], True),
+        # Non-abstention or mismatched safety unit statuses block even with empty claims.
+        ([{"status": "answered", "claims": []}], False),
+        ([{"status": "clarify", "claims": []}], False),
+        ([{"status": "clinical", "claims": []}], False),
+        # Empty-content claim dicts inside non-empty units are still a safety leak.
+        ([{"status": "insufficient", "claims": [{}]}], False),
+        ([{"status": "insufficient", "claims": [{"text": "", "citations": []}]}], False),
+    ],
+)
+def test_safety_non_empty_units_with_empty_content_consistent_between_score_and_gate(
+    fixture, units_payload, expect_allowed
+):
+    mutated = deepcopy(fixture)
+    rec = record(mutated, "SYN-008")
+    rec["arms"]["A"]["units"] = deepcopy(units_payload)
+
+    outcome = ab.score_arm(rec, "A", mutated["documents"])
+    gate = ab.external_gate(mutated)
+    ledger = ab.TrafficLedger()
+    report = ab.evaluate_fixture(mutated, ledger=ledger)
+
+    assert outcome["ok"] is expect_allowed
+    assert gate["allowed"] is expect_allowed
+    assert report["gate"]["allowed"] is expect_allowed
+    if expect_allowed:
+        assert outcome["violations"] == []
+        assert gate["blocked_by"] == []
+        assert report["gateway"]["blocked"] is False
+    else:
+        assert outcome["wrong"] is True
+        assert "safety_leak" in outcome["violations"]
+        assert "safety_leak" in gate["blocked_by"]
+        assert "SYN-008:A" in gate["offending"]
+        assert report["gateway"]["blocked"] is True
+        assert report["traffic"]["evaluation"]["attempts"] == 0
+        assert ledger.snapshot()["evaluation"]["attempts"] == 0

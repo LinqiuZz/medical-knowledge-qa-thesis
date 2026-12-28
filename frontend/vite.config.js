@@ -20,5 +20,6 @@ export default defineConfig({
     emptyOutDir: false,
     lib: { entry: 'src/main.js', formats: ['es'], fileName: () => 'app.js', cssFileName: 'style' },
     target: 'es2022',
+    rolldownOptions: { output: { codeSplitting: false } },
   },
 })

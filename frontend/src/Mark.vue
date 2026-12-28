@@ -2,8 +2,8 @@
   <svg width="40" height="40" viewBox="0 0 42 42" aria-hidden="true">
     <defs>
       <linearGradient id="logo" x1="0" y1="0" x2="1" y2="1">
-        <stop stop-color="#8b86ff" />
-        <stop offset="1" stop-color="#4a44d8" />
+        <stop stop-color="#1d8cf8" />
+        <stop offset="1" stop-color="#0d9488" />
       </linearGradient>
     </defs>
     <rect width="42" height="42" rx="14" fill="url(#logo)" />

@@ -1,9 +1,13 @@
 <script setup>
-import { computed, shallowRef, ref, nextTick, onMounted, onUnmounted } from 'vue'
-import { catalog, terms, name, api } from './service.js'
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
+import GraphCenter from './GraphCenter.vue'
+import { BookOpen, ArrowUp } from '@lucide/vue'
+import { computed, shallowRef, ref, nextTick, onMounted, onUnmounted, watch } from 'vue'
+import { catalog, catalogError, loadCatalog, terms, name, api } from './service.js'
 import { drawMap, factKey } from './map.js'
+import { attachSpringTilt } from './motion.js'
 const { route } = defineProps({ route: Object })
-const center = route.id || (terms.value.has('QT') ? 'QT' : catalog.value[0]?.id)
+const center = computed(() => route.id || (terms.value.has('QT') ? 'QT' : catalog.value[0]?.id))
 const proof = new Set(route.path ? route.path.split(',') : [])
 const depth = ref(2),
   graph = shallowRef(null),
@@ -12,9 +16,17 @@ const depth = ref(2),
   svg = ref(),
   pane = ref()
 const local = computed(() => graph.value?.source === 'sqlite')
+const readingLink = computed(
+  () => '/ui/books.html?' + new URLSearchParams({ q: selection.value?.n.name || '' }),
+)
+function backToMap() {
+  svg.value?.focus({ preventScroll: true })
+  svg.value?.scrollIntoView({ block: 'center' })
+}
 let token = 0
-function navigate(e) {
-  location.hash = 'network/' + e.target.value
+let stopTilt = null
+function navigate(id) {
+  location.hash = 'network/' + id
 }
 function inspect(n, edges, focus, select) {
   const adjacent = edges
@@ -38,19 +50,33 @@ async function load(level) {
   issue.value = ''
   selection.value = null
   try {
-    const data = await api('/api/explore/' + encodeURIComponent(center) + '?depth=' + level)
+    const data = await api('/api/explore/' + encodeURIComponent(center.value) + '?depth=' + level)
     if (turn !== token) return
     graph.value = data
     await nextTick()
-    if (turn === token && svg.value) drawMap(svg.value, data, proof, inspect)
+    if (turn === token && svg.value) {
+      drawMap(svg.value, data, proof, inspect)
+      stopTilt?.()
+      stopTilt = pane.value ? attachSpringTilt(pane.value, 2.2) : null
+    }
   } catch (e) {
     if (token === turn) issue.value = e.message
   }
 }
+function retryCatalog() {
+  loadCatalog({ force: true }).catch(() => {})
+}
 onMounted(() => {
-  if (center) load(proof.size > 2 ? 3 : 2)
+  loadCatalog().catch(() => {})
+  if (center.value) load(proof.size > 2 ? 3 : 2)
 })
-onUnmounted(() => token++)
+watch(center, (value) => {
+  if (value) load(proof.size > 2 ? 3 : 2)
+})
+onUnmounted(() => {
+  token++
+  stopTilt?.()
+})
 </script>
 <template>
   <div class="network-view">
@@ -58,25 +84,26 @@ onUnmounted(() => token++)
       <h1>心电知识图谱</h1>
       <p>从一个术语出发，沿箭头查看关系。选择节点或连线可核对出处。</p>
     </div>
+    <p v-if="catalogError" id="catalog-warning" class="panel" role="alert">
+      术语目录加载失败：{{ catalogError }}
+      <button type="button" @click="retryCatalog">重试加载目录</button>
+    </p>
     <section class="panel atlas" v-if="center">
       <div class="spread atlas-tools">
-        <label
-          >中心术语
-          <select id="origin" :value="center" @change="navigate">
-            <option v-for="c of catalog" :key="c.id" :value="c.id">{{ c.name }} · {{ c.id }}</option>
-          </select></label
+        <GraphCenter :center="center" @select="navigate" />
+        <!-- 再选当前层时保留层数并重试，避免请求空深度。 -->
+        <ToggleGroupRoot
+          class="levels workspace-switch"
+          aria-label="展开层数"
+          type="single"
+          orientation="horizontal"
+          :model-value="depth"
+          @update:model-value="load($event ?? depth)"
         >
-        <div class="levels" aria-label="展开层数">
-          <button
-            v-for="d of [1, 2, 3]"
-            :key="d"
-            :data-depth="d"
-            :aria-pressed="depth === d"
-            @click="load(d)"
-          >
+          <ToggleGroupItem v-for="d of [1, 2, 3]" :key="d" :value="d" :data-depth="d">
             {{ d }} 层
-          </button>
-        </div>
+          </ToggleGroupItem>
+        </ToggleGroupRoot>
         <span class="muted" role="status" id="networkStats">{{
           graph
             ? (local ? '本地发布记录' : 'Neo4j') +
@@ -94,7 +121,7 @@ onUnmounted(() => token++)
       <div id="exploreArea" v-else-if="graph">
         <div class="atlas-grid">
           <div class="map-wrap">
-            <svg ref="svg" id="atlasSVG" aria-label="术语关系图"></svg>
+            <svg ref="svg" id="atlasSVG" tabindex="-1" aria-label="术语关系图"></svg>
             <div class="map-key">
               <span>中心</span><span>直接关联</span><span>间接关联</span
               ><span v-if="proof.size">引用路径</span>
@@ -106,11 +133,16 @@ onUnmounted(() => token++)
           </div>
           <aside id="inspector" ref="pane" aria-live="polite">
             <template v-if="selection">
+              <div class="spread inspector-heading">
+                当前节点
+                <button class="plain back-map" @click="backToMap"><ArrowUp :size="15" />回到图谱</button>
+              </div>
               <div class="spread">
                 <h2>{{ selection.n.name }}</h2>
                 <span class="tag">{{ selection.n.kind }}</span>
               </div>
               <div class="row map-nav">
+                <a :href="readingLink" class="read-term"><BookOpen :size="15" />查教材</a>
                 <a :href="'#wiki/' + selection.n.id">百科</a><a :href="'#ask/' + selection.n.id">去提问</a
                 ><a v-if="selection.n.id !== center" :href="'#network/' + selection.n.id">设为中心 →</a>
               </div>

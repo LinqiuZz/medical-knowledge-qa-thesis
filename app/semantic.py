@@ -5,6 +5,8 @@ from time import perf_counter
 import httpx
 from fastapi import HTTPException
 
+from .model_budget import ModelCallStopped
+
 from . import decision, store
 
 MIN_CONFIDENCE = 0.80
@@ -76,8 +78,7 @@ def _judge(q, result, client, log):
     if not settings or not decision.adaptive_enabled():
         log.update(status="missing_key")
         return
-    with store.database() as db:
-        _, catalogue, cards, _ = store.snapshot(db)
+    _, catalogue, cards, _ = store.request_snapshot()
     subject = result["trace"]["target_entities"][0]
     if any(pid not in cards or cards[pid]["entities"][0] != subject for pid in pool):
         log.update(status="stale")
@@ -115,10 +116,9 @@ def _judge(q, result, client, log):
     log.update(
         aspect=aspect, aspect_confidence=certainty, confidence=confidence, choice=label
     )
-    with store.database() as db:
-        if not {cards[i]["revision"] for i in pool} <= store.active_ids(db):
-            log.update(status="stale")
-            return
+    if not {cards[i]["revision"] for i in pool} <= store.request_active_ids():
+        log.update(status="stale")
+        return
     if aspect == "unclear" or label == "ambiguous":
         log.update(status="ambiguous")
     elif confidence < MIN_CONFIDENCE:
@@ -134,7 +134,7 @@ def review(q, result, *, client=None):
     log = {"schema": 1, "status": "skipped", "action": "keep", "calls": 0}
     try:
         _judge(q, result, client, log)
-    except (HTTPException, httpx.PoolTimeout):
+    except (HTTPException, httpx.PoolTimeout, ModelCallStopped):
         log.update(status="budget", calls=0)
     except httpx.HTTPError:
         log.update(status="unavailable")

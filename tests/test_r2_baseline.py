@@ -1,6 +1,10 @@
 """Issue #6: synthetic no-key R2 baseline smoke and safety-before-work checks."""
 
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -108,3 +112,32 @@ def test_r2_baseline_snapshot_is_read_from_sqlite(client):
     with store.database() as db:
         snapshot = store.snapshot(db)
     assert len(snapshot) == 4 and snapshot[0] and snapshot[2]
+
+
+def test_service_runs_plain_and_stream_qa_without_benchmarks(tmp_path):
+    """Issue #16: the installed service must not need the benchmarks package."""
+    script = "import json, os, socket, sys\nsys.modules['benchmarks'] = None\n_loopback = (None, '127.0.0.1', '::1', 'localhost')\n_orig_connect = socket.socket.connect\n_orig_create = socket.create_connection\n_orig_gai = socket.getaddrinfo\ndef _guard_connect(self, address):\n    if isinstance(address, tuple) and address and address[0] in _loopback:\n        return _orig_connect(self, address)\n    raise RuntimeError('outbound network blocked')\ndef _guard_create(address, *args, **kwargs):\n    if isinstance(address, tuple) and address and address[0] in _loopback:\n        return _orig_create(address, *args, **kwargs)\n    raise RuntimeError('outbound network blocked')\ndef _guard_gai(host, *args, **kwargs):\n    if host in _loopback:\n        return _orig_gai(host, *args, **kwargs)\n    raise RuntimeError('outbound network blocked')\nsocket.socket.connect = _guard_connect\nsocket.create_connection = _guard_create\nsocket.getaddrinfo = _guard_gai\nfrom fastapi.testclient import TestClient\nfrom app.main import create_app\nfrom app import gateway\ngateway.transport = gateway.Gateway(2)\npayload = {'question': 'P波是什么？', 'decision': 'local', 'generator': 'extract', 'semantic': False, 'save_history': False}\nwith TestClient(create_app()) as client:\n    plain = client.post('/api/qa', json=payload)\n    stream = client.post('/api/qa/stream', json=payload)\n    lines = [line for line in stream.iter_lines() if line]\n    data = json.loads(lines[-1].removeprefix('data: '))['data']\n    report = gateway.transport.report()\n    attempts = sum(int(v.get('attempts', 0)) for v in report['providers'].values())\n    print(json.dumps({'plain_http': plain.status_code, 'stream_http': stream.status_code, 'plain': plain.json()['status'], 'stream': data['status'], 'citations': len(data['citations']), 'nodes': [n['name'] for n in data['trace']['nodes']], 'attempts': attempts}, ensure_ascii=True))"
+    env = os.environ.copy()
+    env["ECG_DB"] = str(tmp_path / "without-benchmarks.sqlite3")
+    env["ECG_SEED_PROFILE"] = "core"
+    env["PYTHONIOENCODING"] = "utf-8"
+    for name in NO_KEY_ENV:
+        env.pop(name, None)
+    env.pop("HEARTQA_MODEL_LEDGER", None)
+    done = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=Path(__file__).resolve().parents[1],
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=120,
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    receipt = json.loads(done.stdout.strip().splitlines()[-1])
+    assert receipt["plain_http"] == receipt["stream_http"] == 200
+    assert receipt["plain"] == receipt["stream"] == "answered"
+    assert receipt["citations"] > 0
+    assert receipt["nodes"][0] == "screen"
+    assert receipt["attempts"] == 0

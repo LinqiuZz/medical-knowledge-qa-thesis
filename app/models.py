@@ -88,10 +88,19 @@ class Review(Model):
     note: Text
 
 
+class AttachmentConsent(Model):
+    status: Literal["local", "granted", "cancelled", "revoked"] = "local"
+    embedding: bool = False
+    multimodal: bool = False
+    attachment_ids: list[AttachmentId] | None = Field(default=None, max_length=5)
+
+
 class Question(Model):
     _plan: dict = PrivateAttr(default_factory=dict)
     # Set only after checking ownership and publications. Never accepted as API input.
     _prior_pair: tuple[str, str] | None = PrivateAttr(default=None)
+    # Cached request-scoped safety triage tuple (question_text, TriageResult).
+    _triage: object | None = PrivateAttr(default=None)
     save_history: bool = True
     reply_to: int | None = Field(default=None, gt=0, le=2**63 - 1, strict=True)
     question: Annotated[
@@ -118,6 +127,25 @@ class Question(Model):
     candidate_limit: int = Field(default=16, ge=1, le=48)
     limit: int = Field(default=4, ge=1, le=12)
     attachments: list[AttachmentId] = Field(default_factory=list, max_length=5)
+    attachment_consent: AttachmentConsent | None = None
+
+
+EmailAddr = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$",
+        max_length=160,
+    ),
+]
+EmailOtp = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^\d{6}$")
+]
+
+
+class EmailCodeRequest(Model):
+    email: EmailAddr
+    purpose: Literal["register", "reset"] = "register"
 
 
 class Login(Model):
@@ -134,6 +162,16 @@ class Register(Login):
     ]
     password: Annotated[str, StringConstraints(min_length=12, max_length=256)] = Field(
         repr=False
+    )
+    email: EmailAddr | None = None
+    email_code: EmailOtp | None = Field(default=None, repr=False)
+
+
+class ResetPassword(Model):
+    email: EmailAddr
+    email_code: EmailOtp = Field(repr=False)
+    new_password: Annotated[str, StringConstraints(min_length=12, max_length=256)] = (
+        Field(repr=False)
     )
 
 

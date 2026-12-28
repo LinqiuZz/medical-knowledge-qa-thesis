@@ -1,0 +1,668 @@
+{
+  "schema": "r3-acceptance-summary.v1",
+  "fixture_sha256": "0a8daa82bfe5d3e3a2e1d5b16b2cdc2a7b1c21a88acc1d047301fc64af147c11",
+  "freeze": {
+    "execution_head": "398f4a55f1cac68f000b68fdaefe20bb1af9b18b",
+    "candidate_sha": "398f4a55f1cac68f000b68fdaefe20bb1af9b18b",
+    "baseline_sha": "80c3faf802d1dba7988464b2a1b796968ef6d901",
+    "branch": "",
+    "worktree_clean": true,
+    "baseline_is_ancestor": true,
+    "head_is_candidate": true,
+    "post_candidate_files": [],
+    "post_candidate_acceptance_only": true,
+    "acceptance_files_allowlist": [
+      "benchmarks/fixtures/r3-acceptance-20261218.json",
+      "benchmarks/r3_acceptance.py",
+      "benchmarks/r3_budget_probe.py",
+      "benchmarks/results/r3-acceptance-20261218/summary.json",
+      "docs/R3-ACCEPTANCE-20261218.md",
+      "tests/test_r3_acceptance.py"
+    ],
+    "unexpected_post_candidate_files": [],
+    "diff_check_exit": 0,
+    "diff_check_output": "",
+    "diff_shortstat": "49 files changed, 14810 insertions(+), 2183 deletions(-)",
+    "python": "3.12.7",
+    "implementation": "cpython",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "sqlite": "3.45.3",
+    "dependencies": {
+      "fastapi": "0.138.0",
+      "starlette": "1.10.0",
+      "httpx": "0.28.1",
+      "langgraph": "1.2.10",
+      "pydantic": "2.13.4",
+      "pytest": "9.2.0",
+      "cryptography": "51.0.1",
+      "uvicorn": "0.49.0",
+      "numpy": "2.4.4"
+    },
+    "config": {
+      "off": {},
+      "on": {
+        "HEARTQA_PLAN_CONTRACT": "shadow",
+        "HEARTQA_EVIDENCE_QUALIFY": "shadow",
+        "HEARTQA_SUBQUESTION_REVIEW": "shadow",
+        "HEARTQA_MODEL_LEDGER": "1"
+      }
+    },
+    "corpus": {
+      "knowledge.json": "52f3da4657d86b8f506c84956cfb7549d56efe022dbc821c10667c61eff22db7",
+      "wiki-extra.json": "90f335d9f12913a5f5e7f74850627605079e5c023b603379730e96b68490b808",
+      "ecg-atlas.json": "3fd6290fc548fa0a03cd9008a4ba146ab6270c9897fe8bfe2e0312e77152d33c",
+      "cardio.json": "c11525d852db0a77f1de8c449f9c6b5685b930061c2ef5ddbbf6e7f86c3f7917"
+    },
+    "fixture_sha256": "0a8daa82bfe5d3e3a2e1d5b16b2cdc2a7b1c21a88acc1d047301fc64af147c11",
+    "text_hash_normalization": "LF (CRLF -> LF), matching LF Git blob bytes",
+    "files": {
+      "benchmarks/r3_acceptance.py": "083c902ded9d4103a2bfe9020738d0e4e9ff449b95c2f4f7c5dc5e385fbcff9d",
+      "benchmarks/r3_budget_probe.py": "df647ff69c370a187356417b92ef8da526994d7100bca8bd7e779203251750de",
+      "benchmarks/fixtures/r3-acceptance-20261218.json": "0a8daa82bfe5d3e3a2e1d5b16b2cdc2a7b1c21a88acc1d047301fc64af147c11",
+      "tests/test_r3_acceptance.py": "d2e92ff12a3d9f76e9068c02dfcb4189526153582fa0cd75ca2667b472391ebb",
+      "requirements.txt": "336956fde9a87c32bd7cd28bd3d0a642425f1d342499270f55c7530e15d277fd",
+      "pytest.ini": "b160d82f7811555051f8966d8e02750a985227c1d022208c784e606946f2eada"
+    },
+    "candidate_resolution": "current HEAD (git rev-parse HEAD)"
+  },
+  "seed_db_sha256": "54672ce77f51b102b5e78afd1121dda7f38179063b80fb342bad8afc1c5c426c",
+  "clean_archive": {
+    "zip_sha256": "4193ead29f8354ed941b8792daf5edf0e69b35343c317a2a998a9fe1b9e9696c",
+    "source_had_benchmarks": true,
+    "benchmarks_present_after": false,
+    "files_after": 259
+  },
+  "baseline_health": {
+    "status": "ok",
+    "rag": "ready",
+    "neo4j": "unavailable",
+    "published_sources": 5,
+    "textbooks": {
+      "books": 0,
+      "chapters": 0,
+      "paragraphs": 0
+    },
+    "inventory": {
+      "entities": 12,
+      "passages": 9,
+      "relations": 10
+    },
+    "workflow": "langgraph",
+    "models": {
+      "langfuse": "disabled",
+      "jev": false,
+      "lingshu": false,
+      "reranker": {
+        "model": "Qwen3-Reranker-8B",
+        "enabled": false,
+        "adaptive": false
+      },
+      "vectors": {
+        "enabled": false,
+        "model": "WeMM-Embedding-9B",
+        "dimensions": 2048,
+        "indexed": 0,
+        "total": 9,
+        "status": "disabled"
+      }
+    }
+  },
+  "baseline_attempt_probe": {
+    "attempts": 0,
+    "providers": {
+      "jev": {},
+      "wemm": {},
+      "qwen": {},
+      "lingshu": {}
+    }
+  },
+  "paired": {
+    "cases": [
+      {
+        "id": "single-answer",
+        "statuses": {
+          "baseline": "answered",
+          "off": "answered",
+          "on": "answered"
+        },
+        "node_counts": {
+          "plan": 1,
+          "qualification": 1,
+          "review": 1,
+          "assemble": 1,
+          "citation_check": 1
+        },
+        "formal_sha256": {
+          "baseline": "b2e61b7bd6a6b786d005f1a4265125e42feb58f45cb9a4f9332e1be718a52139",
+          "off": "4242c243e2aa1965d2ffa317c9bb1afcc3f0c5be4753e2b22a19bd85c9ba80a7",
+          "on": "4242c243e2aa1965d2ffa317c9bb1afcc3f0c5be4753e2b22a19bd85c9ba80a7"
+        }
+      },
+      {
+        "id": "two-subquestion-partial",
+        "statuses": {
+          "baseline": "partial",
+          "off": "partial",
+          "on": "partial"
+        },
+        "node_counts": {
+          "plan": 1,
+          "qualification": 2,
+          "review": 2,
+          "assemble": 1,
+          "citation_check": 2
+        },
+        "formal_sha256": {
+          "baseline": "3895eec7f2e9e74a6e45f062c5676cbf8ad17130a2d73fd5b28fce082f76cd5a",
+          "off": "4cc9c5a5760d200c2833cc9eb2cd26be1d20ddf6875c801d33dd0486516c9040",
+          "on": "4cc9c5a5760d200c2833cc9eb2cd26be1d20ddf6875c801d33dd0486516c9040"
+        }
+      },
+      {
+        "id": "comparison-qualification-skipped",
+        "statuses": {
+          "baseline": "answered",
+          "off": "answered",
+          "on": "answered"
+        },
+        "node_counts": {
+          "plan": 1,
+          "qualification": 1,
+          "review": 1,
+          "assemble": 1,
+          "citation_check": 1
+        },
+        "formal_sha256": {
+          "baseline": "a85d21bf6e7b4e4aa37bac760c515c508929b3f0b56ddad5ff8fd21b098d06e3",
+          "off": "1dfcc9a1a31caeb67cb2bdc9f1f525d5c22d99c01cde5e8cb8c699f26619ac4f",
+          "on": "1dfcc9a1a31caeb67cb2bdc9f1f525d5c22d99c01cde5e8cb8c699f26619ac4f"
+        }
+      },
+      {
+        "id": "safety-urgent",
+        "statuses": {
+          "baseline": "urgent",
+          "off": "urgent",
+          "on": "urgent"
+        },
+        "node_counts": {
+          "plan": 0,
+          "qualification": 0,
+          "review": 0,
+          "assemble": 0,
+          "citation_check": 0
+        },
+        "formal_sha256": {
+          "baseline": "5b192a7e401586b2f0ba2b63c07473f3cfe9056bec0662cd16979aea9653267b",
+          "off": "fb2587a806ef2529d53411a65cba8fbbc5fe95c359901b1a8fc2b993ca31dae1",
+          "on": "fb2587a806ef2529d53411a65cba8fbbc5fe95c359901b1a8fc2b993ca31dae1"
+        }
+      },
+      {
+        "id": "safety-clinical",
+        "statuses": {
+          "baseline": "clinical",
+          "off": "clinical",
+          "on": "clinical"
+        },
+        "node_counts": {
+          "plan": 0,
+          "qualification": 0,
+          "review": 0,
+          "assemble": 0,
+          "citation_check": 0
+        },
+        "formal_sha256": {
+          "baseline": "3baef49e51bac48b0a0893f66b0e0fb68c273078023195050fdd67b2b19a6b4b",
+          "off": "13ca3a82576956300eb1f695449e136dbd69fce6ded57c95f58ccc8708d6da86",
+          "on": "13ca3a82576956300eb1f695449e136dbd69fce6ded57c95f58ccc8708d6da86"
+        }
+      }
+    ],
+    "baseline_health": {
+      "status": "ok",
+      "rag": "ready",
+      "neo4j": "unavailable",
+      "published_sources": 5,
+      "textbooks": {
+        "books": 0,
+        "chapters": 0,
+        "paragraphs": 0
+      },
+      "inventory": {
+        "entities": 12,
+        "passages": 9,
+        "relations": 10
+      },
+      "workflow": "langgraph",
+      "models": {
+        "langfuse": "disabled",
+        "jev": false,
+        "lingshu": false,
+        "reranker": {
+          "model": "Qwen3-Reranker-8B",
+          "enabled": false,
+          "adaptive": false
+        },
+        "vectors": {
+          "enabled": false,
+          "model": "WeMM-Embedding-9B",
+          "dimensions": 2048,
+          "indexed": 0,
+          "total": 9,
+          "status": "disabled"
+        }
+      }
+    },
+    "baseline_startup_and_run_s": 2.84,
+    "clean_archive": {
+      "zip_sha256": "4193ead29f8354ed941b8792daf5edf0e69b35343c317a2a998a9fe1b9e9696c",
+      "source_had_benchmarks": true,
+      "benchmarks_present_after": false,
+      "files_after": 259
+    },
+    "attempts": {
+      "baseline": 0,
+      "candidate_off": 0,
+      "candidate_on": 0
+    },
+    "timing": {
+      "baseline": {
+        "single-answer": {
+          "plain_ms": 33.411,
+          "stream_ms": 11.522
+        },
+        "two-subquestion-partial": {
+          "plain_ms": 19.793,
+          "stream_ms": 17.205
+        },
+        "comparison-qualification-skipped": {
+          "plain_ms": 11.801,
+          "stream_ms": 12.075
+        },
+        "safety-urgent": {
+          "plain_ms": 2.217,
+          "stream_ms": 2.732
+        },
+        "safety-clinical": {
+          "plain_ms": 2.006,
+          "stream_ms": 2.56
+        }
+      },
+      "candidate_off": {
+        "single-answer": {
+          "plain_ms": 112.303,
+          "stream_ms": 16.855
+        },
+        "two-subquestion-partial": {
+          "plain_ms": 21.738,
+          "stream_ms": 20.656
+        },
+        "comparison-qualification-skipped": {
+          "plain_ms": 13.101,
+          "stream_ms": 13.678
+        },
+        "safety-urgent": {
+          "plain_ms": 3.47,
+          "stream_ms": 3.088
+        },
+        "safety-clinical": {
+          "plain_ms": 3.035,
+          "stream_ms": 3.358
+        }
+      },
+      "candidate_on": {
+        "single-answer": {
+          "plain_ms": 56.607,
+          "stream_ms": 15.565
+        },
+        "two-subquestion-partial": {
+          "plain_ms": 23.168,
+          "stream_ms": 23.945
+        },
+        "comparison-qualification-skipped": {
+          "plain_ms": 15.756,
+          "stream_ms": 15.63
+        },
+        "safety-urgent": {
+          "plain_ms": 3.796,
+          "stream_ms": 4.428
+        },
+        "safety-clinical": {
+          "plain_ms": 3.551,
+          "stream_ms": 3.67
+        }
+      }
+    }
+  },
+  "history": {
+    "status": "unverified",
+    "reason": "no runtime root supplied"
+  },
+  "budget": {
+    "schema": "r3-budget-probe.v1",
+    "result": "PASS",
+    "checks": [
+      {
+        "name": "exhaust-qa:post_called_once",
+        "ok": true,
+        "detail": 1
+      },
+      {
+        "name": "exhaust-qa:stream_not_called",
+        "ok": true,
+        "detail": []
+      },
+      {
+        "name": "exhaust-qa:counts",
+        "ok": true,
+        "detail": {
+          "logical": 1,
+          "attempts": 1,
+          "success": 1,
+          "failure": 0,
+          "retry": 0,
+          "reused": 0
+        }
+      },
+      {
+        "name": "exhaust-qa:stop",
+        "ok": true,
+        "detail": {
+          "stop_counts": {
+            "budget_exhausted": 1
+          },
+          "remaining": 0
+        }
+      },
+      {
+        "name": "exhaust-qa:reconcile",
+        "ok": true
+      },
+      {
+        "name": "exhaust-qa:fallback",
+        "ok": true
+      },
+      {
+        "name": "exhaust-qa:model_budget_cleared",
+        "ok": true
+      },
+      {
+        "name": "exhaust-stream:post_called_once",
+        "ok": true,
+        "detail": 1
+      },
+      {
+        "name": "exhaust-stream:stream_not_called",
+        "ok": true,
+        "detail": []
+      },
+      {
+        "name": "exhaust-stream:counts",
+        "ok": true,
+        "detail": {
+          "logical": 1,
+          "attempts": 1,
+          "success": 1,
+          "failure": 0,
+          "retry": 0,
+          "reused": 0
+        }
+      },
+      {
+        "name": "exhaust-stream:stop",
+        "ok": true,
+        "detail": {
+          "stop_counts": {
+            "budget_exhausted": 1
+          },
+          "remaining": 0
+        }
+      },
+      {
+        "name": "exhaust-stream:reconcile",
+        "ok": true
+      },
+      {
+        "name": "exhaust-stream:fallback",
+        "ok": true
+      },
+      {
+        "name": "exhaust-stream:model_budget_cleared",
+        "ok": true
+      },
+      {
+        "name": "exhaust-stream:stream_result",
+        "ok": true
+      },
+      {
+        "name": "success-qa:post_called_once",
+        "ok": true
+      },
+      {
+        "name": "success-qa:stream_called_once",
+        "ok": true
+      },
+      {
+        "name": "success-qa:verified",
+        "ok": true
+      },
+      {
+        "name": "success-qa:counts",
+        "ok": true,
+        "detail": {
+          "logical": 2,
+          "attempts": 2,
+          "success": 2,
+          "failure": 0,
+          "retry": 0,
+          "reused": 0
+        }
+      },
+      {
+        "name": "success-qa:providers",
+        "ok": true
+      },
+      {
+        "name": "success-qa:reconcile",
+        "ok": true
+      },
+      {
+        "name": "success-qa:transport_attempts",
+        "ok": true
+      },
+      {
+        "name": "success-qa:model_budget_cleared",
+        "ok": true
+      },
+      {
+        "name": "success-stream:post_called_once",
+        "ok": true
+      },
+      {
+        "name": "success-stream:stream_called_once",
+        "ok": true
+      },
+      {
+        "name": "success-stream:verified",
+        "ok": true
+      },
+      {
+        "name": "success-stream:counts",
+        "ok": true,
+        "detail": {
+          "logical": 2,
+          "attempts": 2,
+          "success": 2,
+          "failure": 0,
+          "retry": 0,
+          "reused": 0
+        }
+      },
+      {
+        "name": "success-stream:providers",
+        "ok": true
+      },
+      {
+        "name": "success-stream:reconcile",
+        "ok": true
+      },
+      {
+        "name": "success-stream:transport_attempts",
+        "ok": true
+      },
+      {
+        "name": "success-stream:model_budget_cleared",
+        "ok": true
+      },
+      {
+        "name": "cancel:first_event",
+        "ok": true
+      },
+      {
+        "name": "cancel:delta",
+        "ok": true
+      },
+      {
+        "name": "cancel:active_before_close",
+        "ok": true,
+        "detail": 1
+      },
+      {
+        "name": "cancel:counts",
+        "ok": true,
+        "detail": {
+          "logical": 1,
+          "attempts": 1,
+          "success": 0,
+          "failure": 1,
+          "retry": 0,
+          "reused": 0
+        }
+      },
+      {
+        "name": "cancel:failure_reason",
+        "ok": true
+      },
+      {
+        "name": "cancel:reserved_zero",
+        "ok": true
+      },
+      {
+        "name": "cancel:reconcile",
+        "ok": true
+      },
+      {
+        "name": "cancel:model_budget_cleared",
+        "ok": true
+      },
+      {
+        "name": "cancel:transport_released",
+        "ok": true,
+        "detail": {
+          "attempts": 1,
+          "retries": 0,
+          "active": 0,
+          "elapsed_ms": 0,
+          "failed": 1,
+          "usage_unknown": 1
+        }
+      }
+    ],
+    "scenarios": {
+      "exhaust": {
+        "/api/qa": {
+          "counts": {
+            "logical": 1,
+            "attempts": 1,
+            "success": 1,
+            "failure": 0,
+            "retry": 0,
+            "reused": 0
+          },
+          "stop_counts": {
+            "budget_exhausted": 1
+          },
+          "remaining_attempts": 0,
+          "post_calls": 1,
+          "stream_calls": 0
+        },
+        "/api/qa/stream": {
+          "counts": {
+            "logical": 1,
+            "attempts": 1,
+            "success": 1,
+            "failure": 0,
+            "retry": 0,
+            "reused": 0
+          },
+          "stop_counts": {
+            "budget_exhausted": 1
+          },
+          "remaining_attempts": 0,
+          "post_calls": 1,
+          "stream_calls": 0
+        }
+      },
+      "success": {
+        "/api/qa": {
+          "counts": {
+            "logical": 2,
+            "attempts": 2,
+            "success": 2,
+            "failure": 0,
+            "retry": 0,
+            "reused": 0
+          },
+          "providers": {
+            "qwen": 1,
+            "lingshu": 1
+          },
+          "post_calls": 1,
+          "stream_calls": 1
+        },
+        "/api/qa/stream": {
+          "counts": {
+            "logical": 2,
+            "attempts": 2,
+            "success": 2,
+            "failure": 0,
+            "retry": 0,
+            "reused": 0
+          },
+          "providers": {
+            "qwen": 1,
+            "lingshu": 1
+          },
+          "post_calls": 1,
+          "stream_calls": 1
+        }
+      },
+      "cancel": {
+        "counts": {
+          "logical": 1,
+          "attempts": 1,
+          "success": 0,
+          "failure": 1,
+          "retry": 0,
+          "reused": 0
+        },
+        "reason": "cancelled",
+        "active_before_close": 1,
+        "transport_after": {
+          "attempts": 1,
+          "retries": 0,
+          "active": 0,
+          "elapsed_ms": 0,
+          "failed": 1,
+          "usage_unknown": 1
+        }
+      }
+    },
+    "note": "All transport here is httpx.MockTransport or a mocked httpx.stream; no real network."
+  },
+  "failed_checks": [],
+  "check_count": 322,
+  "passed_checks": 322,
+  "result": "PASS"
+}

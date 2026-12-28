@@ -12,6 +12,7 @@ import httpx
 from app import passage_model as model
 from app.terms import norm
 
+from . import eval_auth
 from .atlas import HERE, evaluate, graph_check
 from .cardio import frozen
 from .run import fingerprint, load, snapshot
@@ -131,7 +132,7 @@ def trial(
     start = perf_counter()
     response = client.post(
         "/api/qa",
-        headers={"X-HeartQA-Benchmark": "passage-eval"},
+        headers=eval_auth.marker(client, "passage-eval"),
         json={
             "question": case["question"],
             "mode": mode,
@@ -330,6 +331,7 @@ if __name__ == "__main__":
     parser.add_argument("--repeats", type=int, choices=range(1, 11), default=4)
     args = parser.parse_args()
     with httpx.Client(base_url=args.base, timeout=30, trust_env=False) as client:
+        eval_auth.require_admin(client)
         report = run(client, args.repeats)
     args.out.write_text(
         json.dumps(report, ensure_ascii=False, separators=(",", ":")) + "\n",

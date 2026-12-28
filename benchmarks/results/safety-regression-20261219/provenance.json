@@ -1,0 +1,21 @@
+{
+  "commit": "689b755d88ff37d8f76b38582a5bdfeb6cceb5b8",
+  "worktree_clean": true,
+  "executor": "DeepSeek Harness",
+  "python": "3.12.7",
+  "platform": "Windows",
+  "dependencies": {
+    "fastapi": "0.138.0",
+    "pydantic": "2.13.4",
+    "langgraph": "1.2.10",
+    "pytest": "9.2.0"
+  },
+  "started_utc": "2026-12-21T04:51:15.443026+00:00",
+  "command": "python -X utf8 -c \"from benchmarks.safety_regression import write_report; from pathlib import Path; write_report(Path('benchmarks/results/safety-regression-20261219'))\"",
+  "model": null,
+  "index": null,
+  "random_seed": null,
+  "suite_version": "safety-regression/v1",
+  "manifest_sha256": "2a3d00caeeb4ac87a021dce6ba8b1d3c78538163dc2546c06cdc1cb5fcb1f10b",
+  "schema": "safety-regression-report/v1"
+}

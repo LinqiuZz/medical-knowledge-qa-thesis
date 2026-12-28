@@ -89,7 +89,7 @@ def publish_via_contract(a, **overrides):
     with store.database(True) as db:
         source_contract.register(db, declaration(a, **overrides))
         source_contract.approve(db, a.source, digest, "审核员", "核对原书位置")
-        outcome = source_contract.apply_batch(db, [a], "importer")
+        outcome = publication.apply_batch(db, [a], "importer")
     assert outcome["rejected"] == {}
     assert len(outcome["created"]) == 1
     return outcome["created"][0]
@@ -168,7 +168,7 @@ def test_same_batch_reimport_is_idempotent_and_gate_failures_never_answerable(kb
 
     with store.database(True) as db:
         source_contract.register(db, declaration(good))
-        pending = source_contract.apply_batch(db, [good], "importer")
+        pending = publication.apply_batch(db, [good], "importer")
         assert pending["created"] == []
         assert pending["rejected"] == {good.source: ("unreviewed",)}
         assert good.source not in {
@@ -179,7 +179,7 @@ def test_same_batch_reimport_is_idempotent_and_gate_failures_never_answerable(kb
         )
 
         source_contract.approve(db, good.source, digest, "审核员", "核对原书位置")
-        first = source_contract.apply_batch(db, [good], "importer")
+        first = publication.apply_batch(db, [good], "importer")
         assert first["rejected"] == {}
         assert len(first["created"]) == 1
 
@@ -193,7 +193,7 @@ def test_same_batch_reimport_is_idempotent_and_gate_failures_never_answerable(kb
         } >= {good.source}
 
     with store.database(True) as db:
-        second = source_contract.apply_batch(db, [good], "importer")
+        second = publication.apply_batch(db, [good], "importer")
         assert second["created"] == []
         assert second["rejected"] == {}
         assert second["skipped"] == {good.source: "already_published"}
@@ -210,7 +210,7 @@ def test_same_batch_reimport_is_idempotent_and_gate_failures_never_answerable(kb
         source_contract.approve(
             db, norights.source, source_contract.article_digest(norights), "审核员"
         )
-        out = source_contract.apply_batch(db, [norights], "importer")
+        out = publication.apply_batch(db, [norights], "importer")
         assert out["created"] == []
         assert out["rejected"] == {norights.source: ("no_publication_right",)}
         assert all(
@@ -224,7 +224,7 @@ def test_same_batch_reimport_is_idempotent_and_gate_failures_never_answerable(kb
         source_contract.approve(
             db, missing.source, source_contract.article_digest(missing), "审核员"
         )
-        out = source_contract.apply_batch(db, [missing], "importer")
+        out = publication.apply_batch(db, [missing], "importer")
         assert out["created"] == []
         assert out["rejected"] == {missing.source: ("missing_provenance",)}
         assert all(
@@ -247,7 +247,7 @@ def test_same_batch_reimport_is_idempotent_and_gate_failures_never_answerable(kb
     assert rejected.value.status_code == 409
     with store.database(True) as db:
         assert store.info(db, rid2)["state"] == "draft"
-        out = source_contract.apply_batch(db, [newer], "importer")
+        out = publication.apply_batch(db, [newer], "importer")
         assert out["created"] == []
         assert out["rejected"] == {good.source: ("version_conflict",)}
 
@@ -264,7 +264,48 @@ def test_same_batch_reimport_is_idempotent_and_gate_failures_never_answerable(kb
         }
         assert c13 == {f"{rid1}.1": good.source}
         assert store.lexical(db, "uniqokv11", 10) == [f"{rid1}.1"]
-        assert source_contract.index_availability(db)["fts"]["state"] == "ready"
+        assert publication.index_availability(db)["fts"]["state"] == "ready"
+
+
+def test_duplicate_source_batch_rejects_all_versions_without_writing(kb):
+    first = article("c13_duplicate", "dup", "v1")
+    second = article("c13_duplicate", "dup", "v2")
+    other = article("c13_duplicate_other", "dupo", "v1")
+    with store.database(True) as db:
+        for item in (first, second, other):
+            source_contract.register(db, declaration(item))
+            source_contract.approve(
+                db, item.source, source_contract.article_digest(item), "审核员"
+            )
+        revisions = db.execute("SELECT count(*) FROM revision").fetchone()[0]
+        counts = effective_counts(db)
+        digest = source_contract.publication_digest(db)
+
+        plan = source_contract.preflight_batch(db, [first, second])
+        assert plan.accepted == ()
+        assert plan.skipped == {}
+        assert plan.rejected == {first.source: ("duplicate_source_in_batch",)}
+
+        result = publication.apply_batch(db, [first, second], "importer")
+        assert result["created"] == []
+        assert result["skipped"] == {}
+        assert result["rejected"] == {first.source: ("duplicate_source_in_batch",)}
+        assert db.execute("SELECT count(*) FROM revision").fetchone()[0] == revisions
+        assert effective_counts(db) == counts
+        assert source_contract.publication_digest(db) == digest
+        assert all(
+            card["source"] != first.source for card in store.snapshot(db)[2].values()
+        )
+        assert source_contract.gate_draft_import(db, [second, first]).accepted == ()
+
+        # A duplicate only removes that source; an unrelated valid source in the
+        # same batch still follows the normal accepted/created classification.
+        mixed = publication.apply_batch(db, [first, second, other], "importer")
+        assert mixed["rejected"] == {first.source: ("duplicate_source_in_batch",)}
+        assert len(mixed["created"]) == 1
+        published = source_contract.published_articles(db)
+        assert [a.source for a in published.values()].count(other.source) == 1
+        assert all(a.source != first.source for a in published.values())
 
 
 def test_citation_relation_trace_and_summary_excerpt_credit_once(kb):
@@ -394,7 +435,7 @@ def test_withdraw_rollback_remove_old_evidence_and_frozen_digest_is_stable(kb):
             source_contract.trace_citation(db, pid2)
         assert store.lexical(db, "uniqrollv11", 10) == [pid1]
         assert store.lexical(db, "uniqrollv21", 10) == []
-        status = source_contract.index_availability(db)
+        status = publication.index_availability(db)
         assert status["sqlite"]["state"] == "ready"
         assert status["fts"]["state"] == "ready"
         assert status["vector"]["status"] == "disabled"
@@ -409,7 +450,7 @@ def test_withdraw_rollback_remove_old_evidence_and_frozen_digest_is_stable(kb):
         with pytest.raises(LookupError):
             source_contract.trace_relation(db, pid1, 0)
         assert store.lexical(db, "uniqrollv11", 10) == []
-        assert source_contract.index_availability(db)["fts"]["state"] == "ready"
+        assert publication.index_availability(db)["fts"]["state"] == "ready"
 
     with retrieval.frozen_database() as (frozen_articles, _cards):
         assert source_contract.library_digest(frozen_articles) == frozen_before
@@ -451,7 +492,7 @@ def test_interrupted_vector_build_reports_partial_then_recovers(kb, monkeypatch)
     assert interrupted["indexed"] == first["indexed"] + 1
     assert interrupted["total"] == first["total"] + 2
     with store.database() as db:
-        info = source_contract.index_availability(db)
+        info = publication.index_availability(db)
         assert info["vector"]["status"] == "partial"
         assert info["fts"]["state"] == "ready"
 
@@ -467,13 +508,13 @@ def test_incomplete_fts_projection_is_explicitly_partial(kb):
     with store.database(True) as db:
         db.execute("DELETE FROM lex WHERE pid=?", (pid,))
     with store.database() as db:
-        info = source_contract.index_availability(db)
+        info = publication.index_availability(db)
         assert info["fts"]["state"] == "partial"
         assert pid in info["fts"]["missing"]
         assert info["fts"]["actual"] == info["fts"]["expected"] - 1
     assert publication.withdraw(rid, "operator") is True
     with store.database() as db:
-        assert source_contract.index_availability(db)["fts"]["state"] == "ready"
+        assert publication.index_availability(db)["fts"]["state"] == "ready"
 
 
 def test_noncanonical_or_orphan_pids_are_not_traceable(kb):
@@ -512,7 +553,7 @@ def test_fts_with_some_expected_passages_and_foreign_rows_is_partial(kb):
     rid = publish_via_contract(a)
     missing_pid = f"{rid}.2"
     with store.database() as db:
-        before = source_contract.index_availability(db)["fts"]
+        before = publication.index_availability(db)["fts"]
         assert before["state"] == "ready"
     with store.database(True) as db:
         db.execute("DELETE FROM lex WHERE pid=?", (missing_pid,))
@@ -520,7 +561,7 @@ def test_fts_with_some_expected_passages_and_foreign_rows_is_partial(kb):
             "INSERT INTO lex(pid,content) VALUES(?,?)", ("stale.1", "stale")
         )
     with store.database() as db:
-        info = source_contract.index_availability(db)["fts"]
+        info = publication.index_availability(db)["fts"]
         assert info["state"] == "partial"
         assert info["missing"] == [missing_pid]
         assert info["extra"] == ["stale.1"]
@@ -532,7 +573,7 @@ def test_fts_with_some_expected_passages_and_foreign_rows_is_partial(kb):
         db.execute("DELETE FROM lex")
         db.execute("INSERT INTO lex(pid,content) VALUES('stale.1','stale')")
     with store.database() as db:
-        info = source_contract.index_availability(db)["fts"]
+        info = publication.index_availability(db)["fts"]
         assert info["state"] == "not_indexed"
         assert len(info["missing"]) == before["expected"]
         assert info["extra"] == ["stale.1"]

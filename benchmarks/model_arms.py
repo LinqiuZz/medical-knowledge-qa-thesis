@@ -226,10 +226,16 @@ def isolated_environment(source_db, workdir):
 def isolated_graph(articles, scope):
     graph = KnowledgeGraph()
     graph.scope = scope
+    primary = None
     try:
         graph.sync(articles)
         yield graph
+    except BaseException as exc:
+        primary = exc
+        raise
     finally:
+        cleanup_error = None
+        close_error = None
         try:
             graph.run(
                 lambda tx: tx.run(
@@ -238,8 +244,29 @@ def isolated_graph(articles, scope):
                 ).consume(),
                 True,
             )
+        except Exception as exc:
+            cleanup_error = exc
         finally:
-            graph.close()
+            try:
+                graph.close()
+            except Exception as exc:
+                close_error = exc
+        if primary is not None:
+            for stage, err in (("cleanup", cleanup_error), ("close", close_error)):
+                if err is not None:
+                    primary.add_note(
+                        f"isolated_graph {stage} failed for scope {scope}: "
+                        f"{type(err).__name__}: {err}"
+                    )
+        elif cleanup_error is not None:
+            if close_error is not None:
+                cleanup_error.add_note(
+                    f"isolated_graph close failed for scope {scope}: "
+                    f"{type(close_error).__name__}: {close_error}"
+                )
+            raise cleanup_error
+        elif close_error is not None:
+            raise close_error
 
 
 def mapped_route(mapping):

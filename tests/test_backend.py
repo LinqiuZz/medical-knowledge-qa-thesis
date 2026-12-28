@@ -1,5 +1,6 @@
 import base64
 import os
+import threading
 import uuid
 
 import httpx
@@ -132,6 +133,7 @@ def test_auto_retry_only_for_retrieved_gap(client, monkeypatch):
         item["trace"].update(
             selected=mode, decision={"provider": "local", "mode": "rag"}
         )
+        item["contract"].update(selected=mode, route_provider="local")
         return item
 
     monkeypatch.setattr(qa, "_answer_one", fake)
@@ -151,16 +153,19 @@ def test_review_and_reject(client, admin):
         rid = client.post("/api/revisions", json=payload, headers=admin).json()[
             "revision"
         ]
-        assert any(
-            r["id"] == rid and r["review"] == "pending"
-            for r in client.get("/api/revisions", headers=admin).json()
-        )
+        queue = client.get("/api/revisions", headers=admin)
+        stamp = queue.headers["X-HeartQA-Draft-Version"]
+        assert any(r["id"] == rid and r["review"] == "pending" for r in queue.json())
+        page = client.get("/api/revisions?offset=1", headers=admin)
+        assert page.headers["X-HeartQA-Draft-Version"] == stamp
         note = {"decision": decision, "note": "核对原文定位"}
         assert client.post(f"/api/revisions/{rid}/review", json=note).status_code == 401
         result = client.post(
             f"/api/revisions/{rid}/review", headers=admin, json=note
         ).json()
         assert result["actor"] == "editor" and result["decision"] == decision
+        next_page = client.get("/api/revisions?offset=1", headers=admin)
+        assert next_page.headers["X-HeartQA-Draft-Version"] != stamp
         assert client.get("/api/evidence/" + rid + ".1").status_code == 404
         expected = 409 if decision == "rejected" else 200
         assert (
@@ -245,25 +250,84 @@ def test_missing_label_context_is_not_filled_from_another_part(client):
 
 def test_withdrawal_between_subanswers(client, admin, monkeypatch):
     from app import qa
+    from app.workflow import parallel_enabled
 
     retrieve = qa._answer_one
-    first_revision = []
+    lock = threading.Lock()
+    calls = []
+    withdrawals = []
+    both_retrieved = threading.Barrier(2, timeout=5) if parallel_enabled() else None
 
     def retrieve_then_withdraw(*args, **kwargs):
         item = retrieve(*args, **kwargs)
-        if not first_revision:
-            first_revision.append(item["citations"][0]["revision"])
+        current = args[0]
+        with lock:
+            calls.append(
+                {
+                    "question": current.question,
+                    "citations": [
+                        (citation["id"], citation["revision"])
+                        for citation in item.get("citations", [])
+                    ],
+                    "answer": item.get("answer"),
+                }
+            )
+        # Serial runs withdraw between subquestions. In parallel a withdrawal
+        # can land while the other worker is still in its retrieval; that other
+        # answer may then legitimately fail its own stale-source check. Let both
+        # completed answers reach assembly first, then revoke one citation and
+        # assert that its holder (not a fixed slot) is the one invalidated.
+        if both_retrieved is not None:
+            both_retrieved.wait()
+        with lock:
+            if withdrawals or not item.get("citations"):
+                return item
+            citation = item["citations"][0]
+            withdrawals.append(
+                {
+                    "question": current.question,
+                    "citation": citation["id"],
+                    "revision": citation["revision"],
+                }
+            )
             response = client.post(
-                "/api/revisions/" + first_revision[0] + "/withdraw", headers=admin
+                "/api/revisions/" + citation["revision"] + "/withdraw",
+                headers=admin,
             )
             assert response.status_code == 200
         return item
 
     monkeypatch.setattr(qa, "_answer_one", retrieve_then_withdraw)
     body = ask(client, "Holter 什么意思？SR 什么意思？", mode="rag").json()
+    assert len(withdrawals) == 1
+    revoked = withdrawals[0]
+    holders = {
+        call["question"]
+        for call in calls
+        if revoked["revision"] in {revision for _, revision in call["citations"]}
+    }
+    assert holders == {revoked["question"]}
     assert body["status"] == "partial"
-    assert not body["subanswers"][0]["citation_ids"]
-    assert all(c["revision"] != first_revision[0] for c in body["citations"])
+    assert len(body["subanswers"]) == 2
+    parts = {part["question"]: part for part in body["subanswers"]}
+    holder = parts[revoked["question"]]
+    original_answer = next(
+        call["answer"] for call in calls if call["question"] == revoked["question"]
+    )
+    assert "来源已更新" not in original_answer
+    assert holder["status"] == "insufficient"
+    assert holder["answer"] != original_answer
+    assert "来源已更新" in holder["answer"]
+    assert not holder["citation_ids"] and not holder["claims"]
+    assert revoked["citation"] not in holder["citation_ids"]
+    assert all(
+        revoked["citation"] not in claim["citations"] for claim in body["claims"]
+    )
+    other_question = next(question for question in parts if question != revoked["question"])
+    other = parts[other_question]
+    assert other["status"] == "answered" and other["citation_ids"]
+    assert all(c["revision"] != revoked["revision"] for c in body["citations"])
+    assert revoked["citation"] not in {c["id"] for c in body["citations"]}
 
 
 def test_wiki_and_sample(client):
@@ -558,9 +622,13 @@ def test_snapshot_failure_blocks_withdrawal(client, admin, monkeypatch):
     assert client.get("/api/evidence/" + card["id"]).is_success
 
 
-def test_reader_cases(client):
+def test_reader_cases(client, monkeypatch):
+    from benchmarks import eval_auth
     from benchmarks.acceptance import evaluate
 
+    monkeypatch.setenv(eval_auth.USER_ENV, "eval-admin")
+    monkeypatch.setenv(eval_auth.PASSWORD_ENV, "eval-admin-password")
+    eval_auth.provision_disposable_admin()
     result = evaluate(client)["rag"]
     assert all(row["ok"] for row in result["cases"])
     assert result["summary"]["unsupported"] == 0
@@ -639,21 +707,34 @@ def test_attachment_semantic_ranking_with_wemm(client, monkeypatch):
         ]
 
     monkeypatch.setattr(embeddings, "embed_texts", vectors)
-    first = client.post(
+    default_local = client.post(
         "/api/attachments",
+        files={"file": ("默认本地.txt", "本地默认记录。".encode(), "text/plain")},
+    ).json()
+    assert default_local["embedded"] is False
+    assert default_local["processing_mode"] == "local"
+
+    first = client.post(
+        "/api/attachments?consent_embedding=true",
         files={"file": ("乙.txt", "乙组记录。".encode(), "text/plain")},
     ).json()
     second = client.post(
-        "/api/attachments",
+        "/api/attachments?consent_embedding=true",
         files={"file": ("甲.txt", "甲组记录。".encode(), "text/plain")},
     ).json()
     assert first["embedded"] is True and second["embedded"] is True
 
     result = ask(
         client,
-        "测试问题。",
+        "请根据附件解释测试问题。",
         mode="rag",
         attachments=[first["id"], second["id"]],
+        attachment_consent={
+            "status": "granted",
+            "embedding": True,
+            "multimodal": False,
+            "attachment_ids": [first["id"], second["id"]],
+        },
     ).json()
     trace = result["trace"]["attachments"]
     assert trace["ranking"] == "wemm-embedding"
@@ -676,12 +757,21 @@ def test_image_attachment_embedding_marks_semantic_ranking(client, monkeypatch):
     )
     monkeypatch.setattr(embeddings, "embed_image", lambda raw: [0.0, 1.0])
     meta = client.post(
-        "/api/attachments",
+        "/api/attachments?consent_embedding=true",
         files={"file": ("心电截图.png", PNG, "image/png")},
     ).json()
     assert meta["embedded"] is True
     result = ask(
-        client, "测试问题。", mode="rag", attachments=[meta["id"]]
+        client,
+        "请根据这张截图解释测试问题。",
+        mode="rag",
+        attachments=[meta["id"]],
+        attachment_consent={
+            "status": "granted",
+            "embedding": True,
+            "multimodal": False,
+            "attachment_ids": [meta["id"]],
+        },
     ).json()
     assert result["trace"]["attachments"]["ranking"] == "wemm-embedding"
     assert any(item["url"] == meta["url"] for item in result["references"])
@@ -695,7 +785,7 @@ def test_attachment_embedding_failure_falls_back_locally(client, monkeypatch):
         embeddings, "embed_texts", lambda texts: [[1.0, 0.0] for _ in texts]
     )
     meta = client.post(
-        "/api/attachments",
+        "/api/attachments?consent_embedding=true",
         files={"file": ("记录.txt", "ZLZQ 实验记录。".encode(), "text/plain")},
     ).json()
 
@@ -708,6 +798,12 @@ def test_attachment_embedding_failure_falls_back_locally(client, monkeypatch):
         "ZLZQ 实验记录是什么？",
         mode="rag",
         attachments=[meta["id"]],
+        attachment_consent={
+            "status": "granted",
+            "embedding": True,
+            "multimodal": False,
+            "attachment_ids": [meta["id"]],
+        },
     ).json()
     trace = result["trace"]["attachments"]
     assert trace["ranking"] == "local-text"

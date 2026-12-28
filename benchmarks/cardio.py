@@ -10,6 +10,7 @@ import httpx
 
 from app import router
 
+from . import eval_auth
 from .architecture import probes
 from .atlas import HERE, cases, evaluate, graph_check
 from .run import fingerprint, load, snapshot, timing
@@ -70,7 +71,7 @@ def one(client, case, arm, ids, budget):
     start = perf_counter()
     body = client.post(
         "/api/qa",
-        headers={"X-HeartQA-Benchmark": "cardio"},
+        headers=eval_auth.marker(client, "cardio"),
         json=payload,
     ).raise_for_status().json()
     elapsed = round(1000 * (perf_counter() - start), 3)
@@ -206,6 +207,7 @@ if __name__ == "__main__":
     with httpx.Client(
         base_url=f"http://127.0.0.1:{args.port}", trust_env=False, timeout=30
     ) as client:
+        eval_auth.require_admin(client)
         result = run(client, args.budget, args.rounds)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(

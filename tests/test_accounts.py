@@ -1,7 +1,12 @@
+import smtplib
 import sqlite3
+import ssl
+import time
 import uuid
+from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app import auth, store
@@ -254,6 +259,8 @@ def test_followup_ambiguity_and_order(client):
     assert client.get("/api/history", headers=who).json()["total"] == 1
     for text, kw, key in [
         ("前者反映什么？", {}, "PW"),
+        ("前一项反映什么？", {}, "PW"),
+        ("后一个反映什么？", {}, "QRS"),
         ("后者反映什么？", {}, "QRS"),
         ("它反映什么？", {"context_entity": "QRS"}, "QRS"),
     ]:
@@ -339,6 +346,7 @@ def test_followup_parent_removed_during_retrieval(client, monkeypatch):
     ("question", "expected"),
     [
         ("后者反映什么？前者反映什么？", ["QRS", "PW"]),
+        ("后一项反映什么？前一项反映什么？", ["QRS", "PW"]),
         ("前者反映什么？后者反映什么？", ["PW", "QRS"]),
     ],
 )
@@ -376,3 +384,409 @@ def test_english_alias_phrase_preserves_order_and_escapes_fts():
         assert store.lexical(db, "问", 16, ['mitral "valve"']) == ["a"]
         assert store.lexical(db, "问", 16, ["valve mitral"]) == []
         assert len(store.lexical(db, "mitral valve", 16)) == 3
+
+
+def test_email_code_disabled_by_default_without_smtp(client, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.delenv("HEARTQA_EMAIL_LOCAL_PREVIEW", raising=False)
+    for purpose in ("register", "reset"):
+        res = client.post(
+            "/api/auth/email-code",
+            json={"email": "victim@heartqa.edu.cn", "purpose": purpose},
+        )
+        assert res.status_code == 503
+        assert "preview_code" not in res.json()
+
+
+def test_email_verification_register_login_and_reset(client, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.setenv("HEARTQA_EMAIL_LOCAL_PREVIEW", "1")
+    email = "learner@heartqa.edu.cn"
+    password = uuid.uuid4().hex
+    # Email supplied without code must be rejected
+    assert (
+        client.post(
+            "/api/auth/register",
+            json={"username": "邮箱用户", "password": password, "email": email},
+        ).status_code
+        == 400
+    )
+    # Request code in explicit local preview mode
+    sent = client.post(
+        "/api/auth/email-code", json={"email": email, "purpose": "register"}
+    )
+    assert sent.status_code == 200
+    code = sent.json()["preview_code"]
+    assert len(code) == 6 and code.isdigit()
+    # Immediate resend hits 60s per-email cooldown
+    assert (
+        client.post(
+            "/api/auth/email-code", json={"email": email, "purpose": "register"}
+        ).status_code
+        == 429
+    )
+    # Wrong code fails
+    assert (
+        client.post(
+            "/api/auth/register",
+            json={
+                "username": "邮箱用户",
+                "password": password,
+                "email": email,
+                "email_code": "000000" if code != "000000" else "999999",
+            },
+        ).status_code
+        == 400
+    )
+    # Valid code registers and binds email
+    reg = client.post(
+        "/api/auth/register",
+        json={
+            "username": "邮箱用户",
+            "password": password,
+            "email": email,
+            "email_code": code,
+        },
+    )
+    assert reg.status_code == 201
+    assert reg.json()["account"]["email"] == email
+    # Duplicate email request rejected
+    assert (
+        client.post(
+            "/api/auth/email-code", json={"email": email, "purpose": "register"}
+        ).status_code
+        == 409
+    )
+    # Login via bound email works
+    logged = client.post(
+        "/api/auth/login", json={"username": email, "password": password}
+    )
+    assert logged.status_code == 200
+    token = logged.json()["access_token"]
+    # Password reset via email code invalidates old session
+    reset_req = client.post(
+        "/api/auth/email-code", json={"email": email, "purpose": "reset"}
+    )
+    assert reset_req.status_code == 200
+    reset_code = reset_req.json()["preview_code"]
+    new_pwd = uuid.uuid4().hex
+    assert (
+        client.post(
+            "/api/auth/reset-password",
+            json={"email": email, "email_code": reset_code, "new_password": new_pwd},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get("/api/history", headers={"Authorization": "Bearer " + token}).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/api/auth/login", json={"username": email, "password": new_pwd}
+        ).status_code
+        == 200
+    )
+    # Non-existent email on reset still returns 200 without leaking preview_code
+    ghost = client.post(
+        "/api/auth/email-code",
+        json={"email": "nobody@heartqa.edu.cn", "purpose": "reset"},
+    )
+    assert ghost.status_code == 200
+    assert "preview_code" not in ghost.json()
+
+
+def test_email_code_invalidated_after_max_failed_attempts(client, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.setenv("HEARTQA_EMAIL_LOCAL_PREVIEW", "1")
+    email = "bruteforce@heartqa.edu.cn"
+    password = uuid.uuid4().hex
+    sent = client.post(
+        "/api/auth/email-code", json={"email": email, "purpose": "register"}
+    )
+    assert sent.status_code == 200
+    valid_code = sent.json()["preview_code"]
+    wrong_code = "000000" if valid_code != "000000" else "999999"
+    for _ in range(5):
+        res = client.post(
+            "/api/auth/register",
+            json={
+                "username": "暴力测试",
+                "password": password,
+                "email": email,
+                "email_code": wrong_code,
+            },
+        )
+        assert res.status_code == 400
+    # After 5 wrong attempts the valid code itself must be permanently invalidated.
+    exhausted = client.post(
+        "/api/auth/register",
+        json={
+            "username": "暴力测试",
+            "password": password,
+            "email": email,
+            "email_code": valid_code,
+        },
+    )
+    assert exhausted.status_code == 400
+
+
+def test_smtp_error_does_not_leak_internal_exception_details(client, monkeypatch):
+    import smtplib
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.internal.local")
+    monkeypatch.setenv("SMTP_PORT", "465")
+    monkeypatch.delenv("HEARTQA_EMAIL_LOCAL_PREVIEW", raising=False)
+
+    def boom(*args, **kwargs):
+        raise smtplib.SMTPAuthenticationError(535, b"SECRET_PASSWORD_LEAK")
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", boom)
+    res = client.post(
+        "/api/auth/email-code",
+        json={"email": "smtp-test@heartqa.edu.cn", "purpose": "register"},
+    )
+    assert res.status_code == 502
+    assert "SECRET_PASSWORD_LEAK" not in res.text
+    assert "smtp.internal.local" not in res.text
+
+def test_smtp_ssl_uses_verified_certificate_context(client, monkeypatch):
+    captured = {}
+
+    class FakeSSL:
+        def __init__(self, host, port, timeout=None, context=None):
+            captured["context"] = context
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def login(self, user, password):
+            pass
+
+        def send_message(self, message):
+            pass
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.heartqa.edu.cn")
+    monkeypatch.setenv("SMTP_PORT", "465")
+    monkeypatch.delenv("HEARTQA_EMAIL_LOCAL_PREVIEW", raising=False)
+    monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSSL)
+    res = client.post(
+        "/api/auth/email-code",
+        json={"email": "tls465@heartqa.edu.cn", "purpose": "register"},
+    )
+    assert res.status_code == 200
+    context = captured["context"]
+    assert context is not None
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname is True
+
+
+def test_smtp_starttls_uses_verified_certificate_context(client, monkeypatch):
+    captured = {}
+
+    class FakePlain:
+        def __init__(self, host, port, timeout=None):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def ehlo(self):
+            pass
+
+        def starttls(self, context=None):
+            captured["context"] = context
+
+        def login(self, user, password):
+            pass
+
+        def send_message(self, message):
+            pass
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.heartqa.edu.cn")
+    monkeypatch.setenv("SMTP_PORT", "587")
+    monkeypatch.delenv("HEARTQA_EMAIL_LOCAL_PREVIEW", raising=False)
+    monkeypatch.setattr(smtplib, "SMTP", FakePlain)
+    res = client.post(
+        "/api/auth/email-code",
+        json={"email": "tls587@heartqa.edu.cn", "purpose": "register"},
+    )
+    assert res.status_code == 200
+    context = captured["context"]
+    assert context is not None
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname is True
+
+
+def test_email_code_send_does_not_hold_database_write_lock(client, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.setenv("HEARTQA_EMAIL_LOCAL_PREVIEW", "1")
+    seen = {}
+
+    def probe_send(email, purpose, code):
+        # A second writer must be able to commit while the mail is "in flight".
+        con = sqlite3.connect(store.path(), timeout=1, isolation_level=None)
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            con.execute(
+                "INSERT INTO audit(actor,action,target) VALUES('probe','email_wait','x')"
+            )
+            con.commit()
+            seen["wrote"] = True
+        finally:
+            con.close()
+        return "local"
+
+    monkeypatch.setattr(auth, "send_email_code", probe_send)
+    res = client.post(
+        "/api/auth/email-code",
+        json={"email": "lockprobe@heartqa.edu.cn", "purpose": "register"},
+    )
+    assert res.status_code == 200
+    assert seen == {"wrote": True}
+
+
+def test_email_code_smtp_failure_releases_cooldown(client, monkeypatch):
+    monkeypatch.setenv("SMTP_HOST", "smtp.internal.local")
+    monkeypatch.setenv("SMTP_PORT", "465")
+    monkeypatch.delenv("HEARTQA_EMAIL_LOCAL_PREVIEW", raising=False)
+
+    def boom(*args, **kwargs):
+        raise smtplib.SMTPAuthenticationError(535, b"bad")
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", boom)
+    first = client.post(
+        "/api/auth/email-code",
+        json={"email": "retry@heartqa.edu.cn", "purpose": "register"},
+    )
+    assert first.status_code == 502
+
+    class FakeSSL:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def login(self, *args):
+            pass
+
+        def send_message(self, *args):
+            pass
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSSL)
+    second = client.post(
+        "/api/auth/email-code",
+        json={"email": "retry@heartqa.edu.cn", "purpose": "register"},
+    )
+    assert second.status_code == 200
+
+
+def test_email_code_requests_are_rate_limited_per_client(client, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.setenv("HEARTQA_EMAIL_LOCAL_PREVIEW", "1")
+    monkeypatch.setattr(auth, "_ip_hits", {})
+    monkeypatch.setattr(auth, "EMAIL_CODE_IP_LIMIT", 3)
+    for index in range(3):
+        res = client.post(
+            "/api/auth/email-code",
+            json={"email": f"throttle{index}@heartqa.edu.cn", "purpose": "register"},
+        )
+        assert res.status_code == 200
+    blocked = client.post(
+        "/api/auth/email-code",
+        json={"email": "throttle3@heartqa.edu.cn", "purpose": "register"},
+    )
+    assert blocked.status_code == 429
+
+
+def test_email_code_smtp_failure_restores_previous_valid_code(client, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.setenv("HEARTQA_EMAIL_LOCAL_PREVIEW", "1")
+    email = "resend-keep@heartqa.edu.cn"
+    first = client.post(
+        "/api/auth/email-code", json={"email": email, "purpose": "register"}
+    )
+    assert first.status_code == 200
+    code = first.json()["preview_code"]
+    with store.database(True) as db:
+        db.execute(
+            "UPDATE email_code SET sent_at=sent_at-61"
+            " WHERE email=? AND purpose='register'",
+            (email,),
+        )
+        previous = dict(
+            db.execute(
+                "SELECT code_hash,expires_at,sent_at,used,attempts FROM email_code"
+                " WHERE email=? AND purpose='register'",
+                (email,),
+            ).fetchone()
+        )
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.internal.local")
+    monkeypatch.setenv("SMTP_PORT", "465")
+    monkeypatch.delenv("HEARTQA_EMAIL_LOCAL_PREVIEW", raising=False)
+
+    def boom(*args, **kwargs):
+        raise smtplib.SMTPAuthenticationError(535, b"bad")
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", boom)
+    resent = client.post(
+        "/api/auth/email-code", json={"email": email, "purpose": "register"}
+    )
+    assert resent.status_code == 502
+    with store.database() as db:
+        restored = db.execute(
+            "SELECT code_hash,expires_at,sent_at,used,attempts FROM email_code"
+            " WHERE email=? AND purpose='register'",
+            (email,),
+        ).fetchone()
+    assert restored is not None
+    assert dict(restored) == previous
+
+    registered = client.post(
+        "/api/auth/register",
+        json={
+            "username": "保留旧码",
+            "password": uuid.uuid4().hex,
+            "email": email,
+            "email_code": code,
+        },
+    )
+    assert registered.status_code == 201
+
+
+def test_email_code_ip_buckets_are_bounded(client, monkeypatch):
+    monkeypatch.setattr(auth, "_ip_hits", {})
+    monkeypatch.setattr(auth, "EMAIL_CODE_IP_MAX_BUCKETS", 2, raising=False)
+
+    def request(host):
+        return SimpleNamespace(client=SimpleNamespace(host=host))
+
+    auth._throttle_email_code(request("192.0.2.1"))
+    auth._throttle_email_code(request("192.0.2.2"))
+    with pytest.raises(HTTPException) as refused:
+        auth._throttle_email_code(request("192.0.2.3"))
+    assert refused.value.status_code == 429
+    assert set(auth._ip_hits) == {"192.0.2.1", "192.0.2.2"}
+
+    # An existing client is still admitted while the bucket table is full.
+    auth._throttle_email_code(request("192.0.2.1"))
+    assert set(auth._ip_hits) == {"192.0.2.1", "192.0.2.2"}
+
+    # Once every bucket has fallen out of the window, they are reclaimed and
+    # a new client is admitted again.
+    stale = time.monotonic() - auth.EMAIL_CODE_IP_WINDOW - 1
+    for host in ("192.0.2.1", "192.0.2.2"):
+        auth._ip_hits[host] = [stale]
+    auth._throttle_email_code(request("192.0.2.3"))
+    assert set(auth._ip_hits) == {"192.0.2.3"}

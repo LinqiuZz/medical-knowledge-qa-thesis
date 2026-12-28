@@ -1,0 +1,656 @@
+{
+  "schema": "delivery-acceptance-42-v1",
+  "issue": 42,
+  "target_commit": "80c3faf802d1dba7988464b2a1b796968ef6d901",
+  "verified_at_utc": "2026-12-19T04:09:10Z",
+  "status": "baseline_offline_verified_blocked_on_open_prs",
+  "environment": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.12.7",
+    "powershell_5_1": "5.1.26100.9818",
+    "powershell_7": "not_installed_unverified",
+    "node": "25.6.0",
+    "playwright": "1.62.1",
+    "py_312_launcher_windows": true,
+    "ps51_read_host_mask_input_supported": false,
+    "isolation": "git archive clean export, fresh .venv via offline wheelhouse, secrets/cloud/dev env vars stripped"
+  },
+  "real_offline_execution": {
+    "clean_export_hygiene": {
+      "full": true,
+      "without_benchmarks": true
+    },
+    "offline_wheelhouse_install_seconds": {
+      "standalone_service": 33.49,
+      "full_checkout": 36.04
+    },
+    "standalone_service_without_benchmarks": {
+      "import_with_benchmarks_blocked": true,
+      "init_db_seconds": 1.99,
+      "start_ps1_ps51_health_http": 200,
+      "published_sources": 2073,
+      "passages": 2207
+    },
+    "verify_live_t01_to_t07": {
+      "checked_at_utc": "2026-12-19T04:03:47.036412+00:00",
+      "mode": "real_offline_loopback",
+      "seed_profile": "textbooks",
+      "port": "ephemeral_loopback",
+      "checks": {
+        "init_db": {
+          "passed": true,
+          "elapsed_ms": 1698.45,
+          "stdout": "已发布来源 2073\n全文索引段落 2207\nSQLite ok"
+        },
+        "health_and_offline_guard": {
+          "passed": true,
+          "health": {
+            "status": "ok",
+            "rag": "ready",
+            "neo4j": "unavailable",
+            "published_sources": 2073,
+            "textbooks": {
+              "books": 6,
+              "chapters": 98,
+              "paragraphs": 13575
+            },
+            "inventory": {
+              "entities": 2421,
+              "passages": 2207,
+              "relations": 2506
+            },
+            "workflow": "langgraph",
+            "models": {
+              "langfuse": "disabled",
+              "jev": false,
+              "lingshu": false,
+              "reranker": {
+                "model": "Qwen3-Reranker-8B",
+                "enabled": false,
+                "adaptive": false
+              },
+              "vectors": {
+                "enabled": false,
+                "model": "WeMM-Embedding-9B",
+                "dimensions": 2048,
+                "indexed": 0,
+                "total": 2207,
+                "status": "disabled"
+              }
+            }
+          }
+        },
+        "static_pages_and_local_swagger": {
+          "passed": true,
+          "statuses": {
+            "/": 200,
+            "/docs": 200,
+            "/assets/swagger/swagger-ui-bundle.js": 200,
+            "/assets/swagger/swagger-ui.css": 200,
+            "/ui/books.html": 200,
+            "/ui/eval.html": 200,
+            "/ui/book-study.html": 200
+          }
+        },
+        "auth_and_rbac_boundaries": {
+          "passed": true,
+          "register_status": 201,
+          "anon_admin_audit_status": 401,
+          "normal_user_admin_audit_status": 403,
+          "admin_login_status": 200
+        },
+        "T07_ecg_sample_and_onnx": {
+          "passed": true,
+          "sample_status": 200,
+          "sample_candidates": [
+            "NORM",
+            "SR"
+          ],
+          "analyze_status": 200,
+          "analyze_candidates": [
+            "NORM",
+            "SR"
+          ],
+          "invalid_wave_status": 422
+        },
+        "T03_terminology_wiki": {
+          "passed": true,
+          "index_status": 200,
+          "sr_status": 200,
+          "sr_id": "SR",
+          "fullwidth_qrs_id": "QRS"
+        },
+        "T02_graph_explore_and_sag_unavailable": {
+          "passed": true,
+          "explore_status": 200,
+          "explore_node_count": 16,
+          "explore_source": "sqlite",
+          "manual_sag_without_neo4j_status": 503
+        },
+        "T04_T05_qa_stream_safety_history_attachments": {
+          "passed": true,
+          "compound_status": "answered",
+          "compound_subanswers": 2,
+          "compound_citation_count": 2,
+          "insufficient_status": "insufficient",
+          "urgent_status": "urgent",
+          "clinical_status": "clinical",
+          "trained_router_status": "answered",
+          "compare_without_neo4j_status": 503,
+          "stream_status": 200,
+          "stream_sse_ok": true,
+          "history_count": 1,
+          "followup_status_code": 200,
+          "followup_result_status": "clarify",
+          "attachment_upload_status": 200,
+          "attachment_qa_status": 200,
+          "attachment_delete_status": 200
+        },
+        "T06_evidence_readback_and_textbooks": {
+          "passed": true,
+          "evidence_readbacks": {
+            "9802b6f16e5841f2834081fece3f94b9.2": {
+              "http": 200,
+              "has_excerpt": true,
+              "has_organization": true,
+              "version": 1
+            },
+            "24153a96dd8449f4aaa85c0e32d566ea.1": {
+              "http": 200,
+              "has_excerpt": true,
+              "has_organization": true,
+              "version": 1
+            }
+          },
+          "textbooks_count": 6,
+          "textbook_search_hits": 10
+        },
+        "T01_admin_revision_publish_withdraw": {
+          "passed": true,
+          "draft_status": 201,
+          "pre_publish_evidence_status": 404,
+          "review_status": 200,
+          "publish_status": 200,
+          "post_publish_evidence_status": 200,
+          "withdraw_status": 200,
+          "post_withdraw_evidence_status": 404,
+          "audit_status": 200,
+          "jobs_status": 200,
+          "eval_dashboard_status": 200
+        },
+        "backup_and_restore_drill": {
+          "passed": true,
+          "sessions_after_restore": 0,
+          "published_revisions_after_restore": 2073
+        }
+      },
+      "unverified_optional_backends": [
+        "neo4j_bolt_live",
+        "ollama_dsh_reviewer",
+        "langfuse_live_server",
+        "cloud_models_jev_wemm_lingshu_qwen"
+      ],
+      "all_executed_passed": true
+    },
+    "browser_chromium": {
+      "editor_and_evidence_default": {
+        "passed": 19,
+        "failed": 0,
+        "skipped": 3,
+        "duration_ms": 37595.32
+      },
+      "editor_and_evidence_textbooks_profile": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "duration_ms": 8693.54
+      },
+      "attachments": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "duration_ms": 2996.48
+      },
+      "total_unique": {
+        "passed": 21,
+        "failed": 0,
+        "skipped": 2
+      },
+      "skipped_reasons": [
+        "2 tests require live Neo4j Bolt service"
+      ]
+    },
+    "offline_benchmarks": {
+      "acceptance_rag_full_profile": {
+        "default_14": {
+          "complete": 6,
+          "unsupported": 0,
+          "unscored_gaps": 0,
+          "mixed": 2,
+          "boundary": 2,
+          "p50_ms": 11.865,
+          "max_ms": 30.47
+        },
+        "audit_12": {
+          "complete": 4,
+          "unsupported": 0,
+          "unscored_gaps": 0,
+          "mixed": 2,
+          "boundary": 3,
+          "p50_ms": 12.57,
+          "max_ms": 26.86
+        },
+        "modules_12": {
+          "complete": 6,
+          "unsupported": 0,
+          "unscored_gaps": 0,
+          "mixed": 2,
+          "boundary": 2,
+          "p50_ms": 20.325,
+          "max_ms": 35.38
+        },
+        "challenge_10": {
+          "complete": 5,
+          "unsupported": 0,
+          "unscored_gaps": 0,
+          "mixed": 2,
+          "boundary": 2,
+          "p50_ms": 17.15,
+          "max_ms": 29.6
+        }
+      },
+      "retrieval100_bm25": {
+        "n": 100,
+        "passed": 100,
+        "complete": 1.0,
+        "wrong_answer": 0.0,
+        "p50_ms": 9.21,
+        "p95_ms": 21.74,
+        "api_calls": 0,
+        "tokens": 0
+      },
+      "scale_1000_segments_300_entities": {
+        "c1_30": {
+          "lookup_p50_ms": 1.498,
+          "lookup_p95_ms": 1.916,
+          "full_p50_ms": 31.789,
+          "full_p95_ms": 41.486,
+          "errors": 0
+        },
+        "c5_100": {
+          "lookup_p50_ms": 2.807,
+          "lookup_p95_ms": 16.681,
+          "full_p50_ms": 296.186,
+          "full_p95_ms": 355.572,
+          "errors": 0
+        }
+      },
+      "followup_textbooks_rag": {
+        "default": {
+          "linked_passed": 10,
+          "standalone_passed": 0,
+          "count": 10,
+          "controls_all_passed": true
+        },
+        "extra": {
+          "linked_passed": 10,
+          "standalone_passed": 0,
+          "count": 10,
+          "controls_all_passed": true
+        }
+      },
+      "architecture_ablation_round9_verify_report": {
+        "verified": true,
+        "evidence_class": "development",
+        "report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7",
+        "delivery_summary_digest": "6c9f35b2af3ae79d3eaaae514d753f7a14cf80dbfbe0beed64a55c0ed272e5aa"
+      },
+      "evaluate_py_without_neo4j": {
+        "exit_code": 1,
+        "rag_cases_output": 6,
+        "failure": "HTTP 503 on mode=sag when Neo4j is unavailable (undocumented prerequisite in README.md)"
+      }
+    }
+  },
+  "unit_and_mock_pytest": {
+    "command": ".venv/Scripts/python.exe -m pytest -q -rs",
+    "passed": 958,
+    "failed": 0,
+    "skipped": 24,
+    "duration_seconds": 125.39,
+    "skipped_breakdown": {
+      "requires_live_neo4j": 21,
+      "missing_private_e2_or_v3_artefacts": 3
+    }
+  },
+  "static_delivery_audit": {
+    "checked_at_utc": "2026-12-19T03:58:31.689245+00:00",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "python": "3.12.7",
+    "browser_cdn": {
+      "passed": true,
+      "scanned_files": [
+        "app/web/app.js",
+        "app/web/book-study.html",
+        "app/web/books.html",
+        "app/web/eval.html",
+        "app/web/index.html",
+        "app/web/style.css"
+      ],
+      "remote_cdn_assets": [],
+      "swagger_local_bundle": true
+    },
+    "doc_links": {
+      "checked_docs": 27,
+      "checked_relative_links": 445,
+      "broken_count": 38,
+      "broken_links": [
+        {
+          "doc": "benchmarks/results/seven-modules/report.md",
+          "target": "../../../docs/毕业设计任务书（基本目标与基本任务）.docx"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/report.md#L18"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/report.md#L130"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/report.md#L18"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/report.md#L18"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/report.md#L20"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/report.md#L250"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/report.md#L250"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/report.md#L130"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/report.md#L18"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/report.md#L246"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/report.md#L63"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/report.md"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/model-arms/report.md"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/model-arms/af.json"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-RESEARCH-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/report.md"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-RESEARCH-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/independent100/final-85.json"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-RESEARCH-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/report.md"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-RESEARCH-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/independent100/final-85.json"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-RESEARCH-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/report.md"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-RESEARCH-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/final-20261217/independent100/final-85.json"
+        },
+        {
+          "doc": "docs/ARCHITECTURE-UPGRADE-RESEARCH-20261217.md",
+          "target": "../benchmarks/results/retrieval-optimization/model-arms/af.json"
+        },
+        {
+          "doc": "docs/RETRIEVAL-AUDIT-V3.md",
+          "target": "../benchmarks/results/independent-v3/bm25.json"
+        },
+        {
+          "doc": "docs/RETRIEVAL-AUDIT-V3.md",
+          "target": "../benchmarks/results/independent-v3/bm25.rows.jsonl"
+        },
+        {
+          "doc": "docs/RETRIEVAL-AUDIT-V3.md",
+          "target": "../benchmarks/results/independent-v3/bm25.verification.json"
+        },
+        {
+          "doc": "docs/RETRIEVAL-AUDIT-V3.md",
+          "target": "../benchmarks/results/independent-v3/bm25.first-run.json"
+        },
+        {
+          "doc": "docs/RETRIEVAL-AUDIT-V3.md",
+          "target": "../benchmarks/results/independent-v3/bm25.first-run.rows.jsonl"
+        },
+        {
+          "doc": "docs/RETRIEVAL-AUDIT-V3.md",
+          "target": "../benchmarks/results/independent-v3/code-snapshot.json"
+        },
+        {
+          "doc": "docs/RETRIEVAL-AUDIT-V3.md",
+          "target": "../benchmarks/results/independent-v3/old19-recheck.json"
+        },
+        {
+          "doc": "docs/RETRIEVAL-AUDIT-V3.md",
+          "target": "../benchmarks/independent_v3.jsonl"
+        },
+        {
+          "doc": "docs/RETRIEVAL-AUDIT-V3.md",
+          "target": "../benchmarks/independent_v3.manifest.json"
+        },
+        {
+          "doc": "docs/RETRIEVAL-AUDIT-V3.md",
+          "target": "../benchmarks/independent_v3.jsonl"
+        },
+        {
+          "doc": "docs/RETRIEVAL-AUDIT-V3.md",
+          "target": "../benchmarks/independent_v3.manifest.json"
+        },
+        {
+          "doc": "docs/RETRIEVAL-AUDIT-V3.md",
+          "target": "../benchmarks/results/independent-v3/bm25.json"
+        },
+        {
+          "doc": "docs/RETRIEVAL-AUDIT-V3.md",
+          "target": "../benchmarks/results/independent-v3/bm25.rows.jsonl"
+        },
+        {
+          "doc": "docs/RETRIEVAL-AUDIT-V3.md",
+          "target": "../benchmarks/results/independent-v3/bm25.verification.json"
+        },
+        {
+          "doc": "docs/RETRIEVAL-AUDIT-V3.md",
+          "target": "../benchmarks/results/independent-v3/code-snapshot.json"
+        },
+        {
+          "doc": "docs/RETRIEVAL-AUDIT-V3.md",
+          "target": "../benchmarks/results/independent-v3/old19-recheck.json"
+        }
+      ]
+    },
+    "powershell_compatibility": {
+      "findings": [
+        {
+          "file": "config.example.ps1",
+          "category": "config_template",
+          "issue": "Read-Host -MaskInput requires PowerShell 7+ (unsupported in Windows PowerShell 5.1)"
+        },
+        {
+          "file": "run.bat",
+          "category": "batch_launcher",
+          "issue": "Assumes Windows py launcher with registered 3.12; fails if only python.exe is on PATH"
+        },
+        {
+          "file": "docs/R2-BASELINE.md",
+          "category": "doc_snippet",
+          "issue": "$PSNativeCommandUseErrorActionPreference requires PowerShell 7.3+"
+        },
+        {
+          "file": "docs/R2-BASELINE.md",
+          "category": "doc_snippet",
+          "issue": "Assumes Windows py launcher with registered 3.12; fails if only python.exe is on PATH"
+        },
+        {
+          "file": "README.md",
+          "category": "doc_snippet",
+          "issue": "Read-Host -MaskInput requires PowerShell 7+ (unsupported in Windows PowerShell 5.1)"
+        },
+        {
+          "file": "README.md",
+          "category": "doc_snippet",
+          "issue": "Assumes Windows py launcher with registered 3.12; fails if only python.exe is on PATH"
+        },
+        {
+          "file": "START_HERE.md",
+          "category": "doc_snippet",
+          "issue": "Assumes Windows py launcher with registered 3.12; fails if only python.exe is on PATH"
+        }
+      ]
+    },
+    "delivery_hygiene": {
+      "passed": true,
+      "forbidden_files_present": [],
+      "runtime_dir_present": false,
+      "venv_dir_present": false
+    },
+    "committed_metrics": {
+      "ecg_cnn_eval": {
+        "path": "artifacts/ecg/evaluation.json",
+        "sha256": "8ca3cdb80fa2d14c38687d60c5e41d78582890b6b0d775c14f5d2f64a773d97a",
+        "macro_ap": 0.692,
+        "macro_auroc": 0.917,
+        "macro_f1": 0.648,
+        "recomputed_macro_ap_matches": true
+      },
+      "ecg_resnet_eval": {
+        "path": "artifacts/ecg-resnet/evaluation.json",
+        "sha256": "e80ad29f1e49e42d6fc5a8293bb5e2e8d8314bf5d3ef99b8eec710a39df18b73",
+        "macro_ap": 0.66,
+        "macro_auroc": 0.917,
+        "macro_f1": 0.652,
+        "recomputed_macro_ap_matches": true
+      },
+      "acceptance_scale": {
+        "path": "benchmarks/results/acceptance/scale.json",
+        "sha256": "f41d319f6c90bd36802ef09398bb8a01fd31b8fc4e0bd0b080731db23a542f46",
+        "summary": {
+          "sqlite": "3.45.3",
+          "segments": 1000,
+          "entities": 300,
+          "warmup": 8,
+          "1": {
+            "lookup_ms": {
+              "n": 30,
+              "p50": 2.321,
+              "p95": 2.613
+            },
+            "full_ms": {
+              "n": 30,
+              "p50": 60.257,
+              "p95": 63.398
+            },
+            "errors": 0
+          },
+          "5": {
+            "lookup_ms": {
+              "n": 100,
+              "p50": 46.253,
+              "p95": 65.605
+            },
+            "full_ms": {
+              "n": 100,
+              "p50": 139.827,
+              "p95": 242.204
+            },
+            "errors": 0
+          }
+        }
+      },
+      "public_ablation_round9": {
+        "path": "benchmarks/results/architecture-ablation-public-20261218/ablation-report.json",
+        "sha256": "e074ab6336d57a391074b0b52616e1fb223c374235dae9438074f5c9e18cc899",
+        "evidence_class": "development",
+        "report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7",
+        "arms_strict_ok": {
+          "A": "7/12",
+          "B": "10/12",
+          "C": "9/12",
+          "D": "12/12"
+        }
+      },
+      "acceptance_14_cases": {
+        "path": "benchmarks/acceptance.json",
+        "sha256": "be8cbac9fa88f56ab5a18fdfdc09152c563c3bbcd8a971a42c1df55911faa834",
+        "count": 14
+      }
+    }
+  },
+  "unverified_or_blocked": {
+    "environment_missing": [
+      "powershell_7",
+      "neo4j_bolt_live",
+      "ollama_dsh",
+      "langfuse_live"
+    ],
+    "disabled_by_policy": [
+      "cloud_models_jev_wemm_lingshu_qwen",
+      "production_accounts",
+      "private_medical_data"
+    ],
+    "blocking_open_prs": [
+      2,
+      31,
+      44,
+      45,
+      46,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60
+    ],
+    "blocking_open_issues_without_pr": [
+      32,
+      47
+    ]
+  }
+}

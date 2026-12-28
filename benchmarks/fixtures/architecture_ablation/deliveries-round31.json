@@ -1,0 +1,109 @@
+{
+  "schema": "architecture-ablation-deliveries-v1",
+  "as_of": "2026-12-18",
+  "note": "Refreshed 2026-12-18 after Round 13: #8 delivery text includes the Round 11 public synthetic qualification replay; other ticket status remains from the Round 8 review (head 109db97). Public-safe delivery versions, unverified items, rollback switches and remaining risks for #6-#13. No question text, gold or private receipts.",
+  "tickets": [
+    {
+      "issue": 6,
+      "title": "整理可复现的 R2 基线，固定安全分流和离线回归",
+      "delivery_version": "R2 baseline on main e406126 (PR #22): docs/R2-BASELINE.md, tests/test_r2_baseline.py; PR #23 e74361d carried the architecture delivery.",
+      "unverified": [
+        "E2 96 题四臂评测未重跑（本轮只做 v3 历史回归）",
+        "公开 CI 未运行"
+      ],
+      "rollback_switch": "默认问答路径与安全分流不变；R2 清单只做文档/测试",
+      "remaining_risk": [
+        "R2 基线是本地历史开发集回归，不能外推新题；无远端 CI 结果"
+      ]
+    },
+    {
+      "issue": 7,
+      "title": "统一问题理解与检索目标，保留主语、排除项和指代来源",
+      "delivery_version": "HEARTQA_PLAN_CONTRACT=shadow via app/plan_adapter.py + app/plan_contract.py; PR #23 fixes 7fc4c93 and 0ebc70a; default unchanged.",
+      "unverified": [
+        "未做 enforce，未接默认路径；未在 R2 全量题上做配对回退统计"
+      ],
+      "rollback_switch": "不设 HEARTQA_PLAN_CONTRACT=shadow（或非 shadow）时走原 planning；只写 trace，不改问答结果",
+      "remaining_risk": [
+        "规则式有限中文语法；属性/混合排除按复核边界处理；shadow 不等于端到端收益"
+      ]
+    },
+    {
+      "issue": 8,
+      "title": "拆分候选召回与证据资格，校验主语、属性和限定条件",
+      "delivery_version": "HEARTQA_EVIDENCE_QUALIFY=shadow via app/qualification_adapter.py + app/qualification.py; default unchanged. Round 11 adds read-only benchmarks/qualification_replay.py + public synthetic 11-question/14-candidate fixture/report (report_digest 9facd79a206a0e25c7e755571506f87ae6bf9c55122952239ec8b774d3360942); strict_ok baseline 3/11 -> qualified 10/11, new_wrong=0, lost_coverage=1; offline gate blocked by lost_coverage and qualified_false_negative; Round 20 also blocks any qualified false positive/negative, production_switch_allowed=false. Round 25 uses contrast/coordination boundaries for negation scope instead of an 8-char fixed window; Round 27 evaluates quantity_conflict independently of soft local semantic_uncertain; tests 90.",
+      "unverified": [
+        "未做 on 或 enforce；仅公开合成 11 题开发回放，尚无 R2 真实冻结计划的 paired replay；该合成 gate 被 lost_coverage 与 qualified_false_negative 阻断"
+      ],
+      "rollback_switch": "不设 HEARTQA_EVIDENCE_QUALIFY=shadow（或 legacy）时完全走原路径；不修改 ranked/proof/eligible",
+      "remaining_risk": [
+        "规则偏保守，可能误拒或增至 semantic_uncertain；未接入默认过滤，不能算端到端收益",
+        "合成 fixture 的 baseline 标签为手写，不是生产旧路径实测；new_coverage=2 但同义改写退步 lost_coverage=1，不能当收益证明"
+      ]
+    },
+    {
+      "issue": 9,
+      "title": "统一模型调用预算、去重与脱敏追踪",
+      "delivery_version": "HEARTQA_MODEL_LEDGER=1: app/model_budget.py + gateway.post/stream + API streaming generation; Round 7 50d4619 streaming failure regressions; Round 15 total deadline between tokens and before success; Round 29 buffered gateway.post rechecks total deadline after response JSON before success; Round 30 invalid numeric deadline/attempt and traffic env values fail closed instead of disabling limits or coercing to online; tests 44.",
+      "unverified": [
+        "未覆盖所有 provider、embedding/index（流式 402/429/ConnectTimeout/ReadTimeout 与逐 token 总 deadline 已用注入时钟回归，未做真实长流验证）",
+        "未在真实付费流量验证，无云端端到端结果"
+      ],
+      "rollback_switch": "不设 HEARTQA_MODEL_LEDGER 时 gateway.post/stream/workflow 走原路径；HEARTQA_MODEL_MAX_ATTEMPTS/DEADLINE_MS/TRAFFIC 可配",
+      "remaining_risk": [
+        "逐用户隔离依赖调用方显式绑定 user token；实际计费以 provider 用量/账单为准，未取得金额时留空"
+      ]
+    },
+    {
+      "issue": 10,
+      "title": "离线校准 JEV 角色、澄清和回指置信度",
+      "delivery_version": "benchmarks/jev_calibration.py + jev_calibration_e2.py; 74 条 E2 开发错题、95 unit；evidence_class=development_post_hoc，Round 31 malformed extra answer-key prefixes (unitX/roleX_0/refZ) fall back invalid_structure instead of raising ValueError; tests 59.",
+      "unverified": [
+        "独立留出集未验证；仅 development_post_hoc 的 74 条 E2 开发集",
+        "未切换生产阈值（默认 0.80 未改），未取得下游 candidate actual outcomes"
+      ],
+      "rollback_switch": "默认 0.80 策略未改；switch_decision 无独立留出/完整 outcomes 时返回 blocked",
+      "remaining_risk": [
+        "该 74 条是促成假设的同一开发集，非留出；holdout_validated 仅调用方声明；不能外推净收益"
+      ]
+    },
+    {
+      "issue": 11,
+      "title": "把 JEV 证据复核下放到子问，校验直接引用与支撑路径",
+      "delivery_version": "HEARTQA_SUBQUESTION_REVIEW=shadow via app/subquestion_review.py + qa/workflow; PR #23 7fc4c93 safety-termination fix; Round 18 signed numeric hard-limit fix; Round 19 support-path hard-limit gate; Round 23 duplicate candidate-id hard-limit gate; Round 26 missing-revision active_ids hard-limit gate; tests 86.",
+      "unverified": [
+        "未做 enforce/on 门控替换或模型复核；未做端到端开/关收益"
+      ],
+      "rollback_switch": "不设 HEARTQA_SUBQUESTION_REVIEW=shadow 时不调用；异常只记 status=error，安全终止在读取知识库前跳过 shadow",
+      "remaining_risk": [
+        "reviewable 来自 #8 shadow；schema/候选由调用方提供；仍是影子观察字段，不改变回答"
+      ]
+    },
+    {
+      "issue": 12,
+      "title": "独立优化 RAG、图谱与 SAG2 的多跳候选召回",
+      "delivery_version": "Round 6 ab3b9d9 本地 SnapshotGraph 四臂 + Round 8 8a0a2f2 (#29/#30 修复) + 更正证据; test_multihop_ablation.py Round 31 semantic=True hybrid/fusion 把仅由向量命中的候选归到 vector（不误记 lexical），并让 recall ledger fusion 标 vector 来源；69 条.",
+      "unverified": [
+        "无真实 Neo4j 验证（graph 是 local_snapshot 本地复算，非 live_neo4j）",
+        "未新增冻结多跳题集或独立盲测；旧 Round 6 时延列已作废"
+      ],
+      "rollback_switch": "默认召回路径、预算与阈值不变；显式 graph_backend=snapshot 才启用本地 SnapshotGraph；auto 缺 Neo4j 仍 graph=unverified",
+      "remaining_risk": [
+        "SnapshotGraph 语义复算可能随真实 Neo4j 漂移；25 题只为开发集；时延单次测量，不作性能结论"
+      ]
+    },
+    {
+      "issue": 13,
+      "title": "扩充中文专业证据，统一来源版本、图谱关系与索引发布",
+      "delivery_version": "app/source_contract.py + admin source-contract API (preflight/register/review/import/rollback) + store/publication/vector_index; Round 31 a duplicated source in one batch rejects all its versions before publication; tests 15.",
+      "unverified": [
+        "未新增中文专业语料；无 UI/provenance HTTP；无真实 Neo4j 回滚测试",
+        "旧来源不强制契约（opt-in）；回滚后不自动重建向量索引"
+      ],
+      "rollback_switch": "无契约旧来源保持原逻辑；publication.rollback() 可回退，新来源独立版本",
+      "remaining_risk": [
+        "治理为 opt-in，不追溯已发布来源；跨 SQLite/FTS/Neo4j/向量版本一致性仍需真实环境验证"
+      ]
+    }
+  ]
+}

@@ -1,13 +1,14 @@
-"""E2.1 closed-choice planning. Only an offline caller may consume the proposal."""
+"""E2.1 closed-choice planning. Guarded online use requires explicit opt-in."""
 
 import asyncio
+import math
 from copy import deepcopy
 from time import perf_counter
 
 import httpx
 from fastapi import HTTPException
 
-from . import decision, entity_roles, store, terms
+from . import chain, decision, entity_roles, store, terms
 
 MODEL = "AutoTrust-JEV-27B-v1.1"
 ROLES = {
@@ -127,14 +128,30 @@ def decode(data, request, plans):
     return {"version": "E2.1", "units": units}
 
 
+def _confidence(value):
+    """The public validator enforces the same score contract as decode."""
+    if (
+        type(value) not in (int, float)
+        or not math.isfinite(value)
+        or not 0 <= value <= 1
+    ):
+        raise ValueError("schema")
+    return value
+
+
 def validate(proposal, units, plans, vocabulary, ambiguous):
     updated = deepcopy(plans)
     for i, (u, p, text) in enumerate(
         zip(proposal["units"], updated, units, strict=True)
     ):
-        scores = [u["confidence"], *(r["confidence"] for r in u["roles"])]
+        scores = [
+            _confidence(u["confidence"]),
+            *(_confidence(r["confidence"]) for r in u["roles"]),
+        ]
         if u["antecedent"] is not None:
-            scores.append(u["antecedent_confidence"])
+            scores.append(_confidence(u.get("antecedent_confidence")))
+        elif u.get("antecedent_confidence") is not None:
+            _confidence(u["antecedent_confidence"])
         if min(scores) < 0.8:
             raise ValueError("low_confidence")
         spans = terms.spans(text, vocabulary)
@@ -195,7 +212,47 @@ def validate(proposal, units, plans, vocabulary, ambiguous):
     return updated
 
 
+def eligible(q, units, plans, planner, ambiguous):
+    """One closed-choice review for complex auto questions, never a second planner."""
+    if q.mode != "auto" or planner.get("provider") != "local" or ambiguous:
+        return False
+    if any(
+        p["candidates"] or p["named_term"] or chain.plan(t)
+        for t, p in zip(units, plans, strict=True)
+    ):
+        return False
+    return any(
+        len(p["mentions"]) > 1 or (i > 0 and bool(entity_roles.REF.search(units[i])))
+        for i, p in enumerate(plans)
+    )
+
+
+def guarded_plans(original, proposed, audit):
+    """Adopt the entire validated batch or leave local planning untouched."""
+    audit["applied"] = False
+    if audit["status"] not in {"accepted", "clarify"}:
+        return original
+    for local, item in zip(original, proposed, strict=True):
+        if item["ambiguous"]:
+            continue
+        compared = any(m["role"] == "comparison" for m in item["mentions"])
+        # A role classifier must not silently drop one arm of a comparison.
+        if local["intent"] == "comparison" and len(local["targets"]) == 2 and (
+            not compared or item["targets"] != local["targets"]
+        ):
+            audit.update(status="fallback", reason="protected_pair")
+            return original
+        if compared:
+            item["intent"] = "comparison"
+    for item in proposed:
+        item["_guarded"] = True
+    audit["applied"] = True
+    return proposed
+
+
 def review(q, units, plans, catalogue, ambiguous, *, client=None):
+    from .model_budget import ModelCallStopped
+
     started = perf_counter()
     log = {"version": "E2.1", "status": "skipped", "reason": "out_of_scope", "calls": 0}
     try:
@@ -227,8 +284,7 @@ def review(q, units, plans, catalogue, ambiguous, *, client=None):
         data = decision._ask(settings, request, client or DeadlineClient())
         proposal = decode(data, request, plans)
         log["proposal"] = proposal
-        with store.database() as db:
-            _, current, _, vocabulary = store.snapshot(db)
+        _, current, _, vocabulary = store.request_snapshot()
         if current is not catalogue:
             raise ValueError("stale")
         updated = validate(proposal, units, plans, vocabulary, ambiguous)
@@ -237,7 +293,7 @@ def review(q, units, plans, catalogue, ambiguous, *, client=None):
             reason="ok",
         )
         return updated, log
-    except (HTTPException, httpx.PoolTimeout):
+    except (HTTPException, httpx.PoolTimeout, ModelCallStopped):
         log.update(reason="budget", calls=0)
     except (TimeoutError, httpx.TimeoutException):
         log.update(reason="timeout")

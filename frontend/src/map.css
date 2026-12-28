@@ -13,11 +13,10 @@
   align-items: center;
   max-width: 100%;
 }
-.atlas-tools select {
+.atlas-tools #origin {
   padding: 7px 12px;
   width: 228px;
 }
-.levels,
 .zoom {
   display: flex;
   gap: 3px;
@@ -25,18 +24,11 @@
   border-radius: 11px;
   background: #edf4f3;
 }
-.levels button,
 .zoom button {
   border: 0;
   padding: 5px 14px;
   font-size: 14px;
   background: transparent;
-}
-.levels [aria-pressed='true'] {
-  background: white;
-  color: var(--teal);
-  box-shadow: 0 1px 5px #1e473921;
-  font-weight: bold;
 }
 .atlas-grid {
   display: grid;
@@ -270,7 +262,7 @@
   .atlas-tools label {
     flex: 1 0 100%;
   }
-  .atlas-tools select {
+  .atlas-tools #origin {
     flex: 1;
   }
   #inspector {

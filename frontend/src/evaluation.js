@@ -1,5 +1,10 @@
-export function activate() {
+import { createScope, isAbortError, parseRetryAfter, withRetries } from './request.js'
+import { safeHttpsUrl } from './links.js'
+
+export function activate(updateScores) {
   const $ = (id) => document.getElementById(id)
+  const scope = createScope()
+  const loadChannel = scope.channel()
   const labels = { rules: '原规则', seeds: '仅模型评分', rule_rerank: '规则重排', trained: '模型重排' }
   let report, selected, cases
   function el(name, text, cls) {
@@ -44,38 +49,32 @@ export function activate() {
               ' 题结果不同',
       ),
     )
-    $('scores').replaceChildren()
-    for (const arm of Object.keys(labels).filter((k) => m[k])) {
-      const a = m[arm],
-        tr = el('tr'),
-        rate = el('td'),
-        bar = el('div', undefined, 'bar'),
-        progress = el('progress')
-      progress.max = a.count
-      progress.value = a.complete
-      bar.append(
-        progress,
-        el('span', ((100 * a.complete) / a.count).toFixed(1) + '%　' + fraction(rows, arm)),
-      )
-      rate.append(bar)
-      tr.append(
-        el('td', labels[arm]),
-        rate,
-        ...[2, 3].map((h) =>
-          el(
-            'td',
-            fraction(
-              rows.filter((r) => r.hops === h),
+    updateScores(
+      Object.keys(labels)
+        .filter((arm) => m[arm])
+        .map((arm) => {
+          const { count, complete, map, p50, p95 } = m[arm]
+          return {
+            arm,
+            method: labels[arm],
+            count,
+            complete,
+            rate: complete / count,
+            total: fraction(rows, arm),
+            two: fraction(
+              rows.filter((r) => r.hops === 2),
               arm,
             ),
-          ),
-        ),
-        el('td', a.map.toFixed(4)),
-        el('td', a.p50.toFixed(2) + ' ms'),
-        el('td', a.p95.toFixed(2) + ' ms'),
-      )
-      $('scores').append(tr)
-    }
+            three: fraction(
+              rows.filter((r) => r.hops === 3),
+              arm,
+            ),
+            map,
+            p50,
+            p95,
+          }
+        }),
+    )
     list()
   }
   function label(row, base) {
@@ -115,7 +114,10 @@ export function activate() {
       btn.dataset.id = row.case
       btn.onclick = () => {
         show(row, base)
-        if (matchMedia('(max-width:800px)').matches) $('detail').scrollIntoView()
+        if (matchMedia('(max-width: 960px)').matches) {
+          $('detail').focus({ preventScroll: true })
+          $('detail').scrollIntoView()
+        }
       }
       box.append(btn)
     }
@@ -229,9 +231,10 @@ export function activate() {
       const item = el('li', k + '　' + report.summaries[k]),
         hp = c.path?.[i]
       const ref = report.references?.[k]
-      if (ref && typeof ref.url === 'string' && /^https:\/\//i.test(ref.url)) {
+      const href = safeHttpsUrl(ref?.url)
+      if (ref && href) {
         const a = el('a', ' 查阅《' + ref.title + '》 ↗')
-        a.href = new URL(ref.url).href
+        a.href = href
         a.target = '_blank'
         a.rel = 'noopener noreferrer'
         item.append(a, el('small', '　' + ref.publisher + ' · ' + ref.section))
@@ -296,6 +299,8 @@ export function activate() {
       )
       if (g.rows.length !== data.cases.length) throw Error()
       for (const arm of arms) {
+        const { count, map, p50, p95 } = g.metrics[arm]
+        if (count !== g.rows.length || ![map, p50, p95].every(Number.isFinite)) throw Error()
         if (g.metrics[arm].complete !== g.rows.filter((r) => r[arm].complete).length) throw Error()
         for (const r of g.rows) {
           const v = r[arm]
@@ -368,47 +373,81 @@ export function activate() {
       data.repeats +
       ' 轮'
     $('overview').hidden = $('inspect').hidden = false
+    $('retry').hidden = true
     render()
   }
-  function fail() {
-    $('meta').textContent = '无法读取这份评测报告，请检查导出的报告格式和题目数量。'
+  function fail(error, local = false) {
+    $('meta').textContent =
+      '无法读取这份评测报告，请检查导出的报告格式和题目数量。' +
+      (error?.message ? '（' + error.message + '）' : '')
     $('overview').hidden = $('inspect').hidden = true
+    $('retry').hidden = local
   }
   for (const id of ['mode', 'budget', 'baseline', 'filter', 'lookup'])
-    $(id).onchange = () => {
+    scope.listen($(id), 'change', () => {
       selected = null
       render()
-    }
-  $('import').onclick = () => $('file').click()
-  $('file').onchange = async () => {
+    })
+  scope.listen($('import'), 'click', () => $('file').click())
+  scope.listen($('file'), 'change', async () => {
     const f = $('file').files[0]
     if (!f) return
-    const idx = ++loadNo
+    const turn = loadChannel.start()
+    $('meta').textContent = '正在读取本机文件…'
+    $('retry').hidden = true
     try {
-      if (f.size > 8 * 1024 * 1024) throw Error()
+      if (f.size > 8 * 1024 * 1024) throw Error('文件超过 8 MB')
       const data = JSON.parse(await f.text())
-      if (idx === loadNo) openReport(data, '本机文件 · ' + f.name)
-    } catch {
-      if (idx === loadNo) fail()
+      if (turn.current()) openReport(data, '本机文件 · ' + f.name)
+    } catch (error) {
+      if (turn.current()) fail(error, true)
+    } finally {
+      $('file').value = ''
+      turn.end()
     }
-    $('file').value = ''
-  }
-  let loadNo = 0
+  })
   async function builtin() {
-    const idx = ++loadNo,
-      key = $('dataset').value
-    const url = '/api/evaluation/' + key
+    const turn = loadChannel.start()
+    const key = $('dataset').value
+    const url = '/api/evaluation/' + encodeURIComponent(key)
     $('download').href = url
     $('download').download = key + '.json'
+    $('meta').textContent = '读取本地评测记录…'
+    $('retry').hidden = true
     try {
-      const res = await fetch(url),
-        data = await res.json()
-      if (idx === loadNo) openReport(data, '内置评测')
-    } catch {
-      if (idx === loadNo) fail()
+      const data = await withRetries(
+        async () => {
+          let res
+          try {
+            res = await fetch(url, { signal: turn.signal })
+          } catch (error) {
+            if (!isAbortError(error)) error.network = true
+            throw error
+          }
+          if (!res.ok) {
+            let detail = ''
+            try {
+              detail = (await res.json())?.detail || ''
+            } catch {}
+            const error = Error(typeof detail === 'string' && detail ? detail : 'HTTP ' + res.status)
+            error.status = res.status
+            const wait = parseRetryAfter(res.headers.get('Retry-After'))
+            if (wait != null) error.retryAfterMs = wait
+            throw error
+          }
+          return res.json()
+        },
+        { attempts: 2, signal: turn.signal, base: 300 },
+      )
+      if (turn.current()) openReport(data, '内置评测')
+    } catch (error) {
+      if (turn.current() && !isAbortError(error)) fail(error)
+    } finally {
+      turn.end()
     }
   }
-  $('dataset').onchange = builtin
+  scope.listen($('dataset'), 'change', builtin)
+  scope.listen($('retry'), 'click', builtin)
   const preset = new URLSearchParams(location.search).get('set')
   if (
     [
@@ -427,4 +466,5 @@ export function activate() {
   )
     $('dataset').value = preset
   builtin()
+  return () => scope.dispose()
 }

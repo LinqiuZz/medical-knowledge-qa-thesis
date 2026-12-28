@@ -1,1175 +1,479 @@
-"""Issue #11 opt-in shadow integration: trace-only and default-off equivalence."""
+"""Issue #20 HTTP/workflow integration tests for the review-assembly shadow.
+
+The tests clear cloud keys, use the temporary core SQLite seed, never call a
+real model and never use the network.  The synthetic qualification article is
+test data only.
+"""
 
 from __future__ import annotations
 
 import json
-import os
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import gateway, qa, qualification_adapter, store, workflow
-from app import subquestion_review as review
+from app import gateway, review_assembly, store
 from app.main import create_app
-from app.models import Question
-from app.qualification import (
-    HARD_REASONS,
-    Constraint,
-    PublishedSnapshot,
-    Subquestion,
-    qualify,
+from app.models import Article
+
+NO_KEY_ENV = (
+    "NEO4J_URI",
+    "JEV_API_KEY",
+    "TYPESAFE_API_KEY",
+    "WEMM_API_KEY",
+    "LINGSHU_API_KEY",
+    "QWEN_RERANK_API_KEY",
+    "LANGFUSE_PUBLIC_KEY",
+    "LANGFUSE_SECRET_KEY",
+    "HEARTQA_JEV_PLANNING",
+    "HEARTQA_JEV_EVIDENCE",
+    "HEARTQA_PLAN_CONTRACT",
+    "HEARTQA_MODEL_LEDGER",
+    "HEARTQA_SUBQUESTION_REVIEW",
+    "HEARTQA_EVIDENCE_QUALIFY",
 )
-from app.recall import Recall
 
-SHADOW_ENV = "HEARTQA_SUBQUESTION_REVIEW"
-TIMING = {"elapsed_ms", "started_ms", "retrieval_ms", "decision_ms"}
+ALL_SHADOWS = {
+    "HEARTQA_PLAN_CONTRACT": "shadow",
+    "HEARTQA_EVIDENCE_QUALIFY": "shadow",
+    "HEARTQA_MODEL_LEDGER": "1",
+    "HEARTQA_SUBQUESTION_REVIEW": "shadow",
+}
+QUESTIONS = "P波是什么？P波有什么作用？"
+SYNTHETIC_QUESTION = "甲酶素直接抑制什么？"
+SYNTHETIC_MULTI = "甲酶素直接抑制什么？甲酶素抑制哪两个酶素？"
 
 
-def _without_timing(value):
-    if isinstance(value, dict):
-        return {
-            key: _without_timing(item)
-            for key, item in value.items()
-            if key not in TIMING
+def _article() -> Article:
+    return Article.model_validate(
+        {
+            "source": "r20synthetic",
+            "title": "R20 合成酶学资料",
+            "publisher": "R20 测试",
+            "url": "https://example.org/r20/synthetic",
+            "entities": [
+                {"id": "R20A", "name": "甲酶素", "kind": "蛋白质"},
+                {"id": "R20B", "name": "乙酶素", "kind": "蛋白质"},
+                {"id": "R20C", "name": "丙酶素", "kind": "蛋白质"},
+                {"id": "R20D", "name": "丁酶素", "kind": "蛋白质"},
+            ],
+            "passages": [
+                {
+                    "section": "1",
+                    "excerpt": "甲酶素是一种酶蛋白。",
+                    "summary": "甲酶素是一种酶蛋白。",
+                    "terms": ["甲酶素"],
+                    "entities": ["R20A"],
+                    "kind": "definition",
+                },
+                {
+                    "section": "2",
+                    "excerpt": "甲酶素直接抑制乙酶素。",
+                    "summary": "甲酶素直接抑制乙酶素。",
+                    "terms": ["甲酶素", "乙酶素", "直接抑制"],
+                    "entities": ["R20A", "R20B"],
+                    "relations": [
+                        {"subject": "R20A", "predicate": "直接抑制", "object": "R20B"}
+                    ],
+                    "kind": "context",
+                },
+                {
+                    "section": "3",
+                    "excerpt": "乙酶素直接抑制甲酶素。",
+                    "summary": "乙酶素直接抑制甲酶素。",
+                    "terms": ["甲酶素", "乙酶素", "直接抑制"],
+                    "entities": ["R20A", "R20B"],
+                    "relations": [
+                        {"subject": "R20B", "predicate": "直接抑制", "object": "R20A"}
+                    ],
+                    "kind": "context",
+                },
+                {
+                    "section": "4",
+                    "excerpt": "甲酶素抑制乙酶素、丙酶素和丁酶素。",
+                    "summary": "甲酶素抑制乙酶素、丙酶素和丁酶素。",
+                    "terms": ["甲酶素", "乙酶素", "丙酶素", "丁酶素", "抑制"],
+                    "entities": ["R20A", "R20B", "R20C", "R20D"],
+                    "relations": [
+                        {"subject": "R20A", "predicate": "抑制", "object": "R20B"},
+                        {"subject": "R20A", "predicate": "抑制", "object": "R20C"},
+                        {"subject": "R20A", "predicate": "抑制", "object": "R20D"},
+                    ],
+                    "kind": "context",
+                },
+                {
+                    "section": "5",
+                    "excerpt": "甲酶素可以抑制。这种物质参与代谢。",
+                    "summary": "甲酶素可以抑制。这种物质参与代谢。",
+                    "terms": ["甲酶素", "物质", "抑制"],
+                    "entities": ["R20A"],
+                    "relations": [],
+                    "kind": "context",
+                },
+            ],
         }
-    if isinstance(value, list):
-        return [_without_timing(item) for item in value]
-    return value
-
-
-def _ask(question="P波是什么？", **options):
-    return workflow.answer(
-        Question(
-            question=question,
-            decision="local",
-            semantic=False,
-            rerank=False,
-            generator="extract",
-            save_history=False,
-            candidate_limit=4,
-            **options,
-        ),
-        Recall(None),
-    )
-
-
-def _assert_shadow_only(baseline, result):
-    """Removing the new trace key must leave the whole baseline result."""
-    trace = _without_timing(result["trace"])
-    assert "subquestion_review" in trace
-    trace.pop("subquestion_review")
-    assert trace == _without_timing(baseline["trace"])
-    for key in ("status", "answer", "claims", "citations"):
-        assert result[key] == baseline[key]
-    assert _without_timing(result.get("subanswers")) == _without_timing(
-        baseline.get("subanswers")
     )
 
 
 @pytest.fixture
-def core_store(tmp_path, monkeypatch):
-    for name in list(os.environ):
-        if name.endswith("_API_KEY"):
-            monkeypatch.delenv(name, raising=False)
-    for name in (SHADOW_ENV, "HEARTQA_EVIDENCE_QUALIFY"):
+def client(tmp_path, monkeypatch):
+    for name in NO_KEY_ENV:
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("ECG_DB", str(tmp_path / "subquestion-review.sqlite3"))
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "review-assembly.sqlite3"))
     monkeypatch.setenv("ECG_SEED_PROFILE", "core")
-    store.init()
-
-
-def test_default_and_non_shadow_modes_leave_answer_and_trace_untouched(
-    core_store, monkeypatch
-):
-    question = "P波和QRS波群是什么？"
-    baseline = _ask(question)
-    assert "subquestion_review" not in baseline["trace"]
-
-    def forbidden(*args, **kwargs):
-        raise AssertionError("shadow helper called without the exact shadow switch")
-
-    monkeypatch.setattr(qa, "subquestion_review_shadow", forbidden)
-    for mode in ("", "off", "legacy", "on", "1", "SHADOW", " shadow", "shadowy"):
-        monkeypatch.setenv(SHADOW_ENV, mode)
-        result = _ask(question)
-        assert "subquestion_review" not in result["trace"]
-        assert _without_timing(result) == _without_timing(baseline)
-
-
-def test_shadow_adds_only_trace_and_reports_each_subquestion(core_store, monkeypatch):
-    question = "P波和QRS波群是什么？"
-    baseline = _ask(question)
-    monkeypatch.setenv(SHADOW_ENV, "shadow")
-    result = _ask(question)
-
-    payload = result["trace"]["subquestion_review"]
-    assert payload["mode"] == "shadow"
-    assert payload["status"] == "ok"
-    assert payload["applied"] is False
-    assert payload["citation_budget"] == 4
-    assert payload["actual_status"] == result["status"] == baseline["status"] == "answered"
-    assert payload["projected_status"] == "answered"
-    assert payload["coverage"]["total"] == payload["coverage"]["required_total"] == 2
-    assert payload["coverage"]["complete"] is True
-    assert payload["extra_requests"] == 0
-    assert payload["reviewable_requests"] == 0
-    assert len(payload["subanswers"]) == 2
-
-    for part, original in zip(payload["subanswers"], baseline["subanswers"], strict=True):
-        assert part["review"]["enabled"] is True
-        assert part["review"]["status"] == "skipped"
-        assert part["review"]["reason"] == "no_reviewable_conflict"
-        assert part["review"]["calls"] == 0
-        assert part["status"] == "answered"
-        assert part["direct_citations"] == original["citation_ids"]
-        assert part["support_citations"] == []
-
-    assert payload["terminal_signature"] == review.terminal_signature(payload["review"])
-    assert payload["terminal_signature"]["status"] == "answered"
-    assert payload["terminal_signature"]["citation_count"] == 2
-    _assert_shadow_only(baseline, result)
-
-
-def test_single_subquestion_answer_gets_one_shadow_record(core_store, monkeypatch):
-    question = "P波是什么？"
-    baseline = _ask(question)
-    monkeypatch.setenv(SHADOW_ENV, "shadow")
-    result = _ask(question)
-
-    payload = result["trace"]["subquestion_review"]
-    assert payload["coverage"]["total"] == 1
-    assert len(payload["subanswers"]) == 1
-    part = payload["subanswers"][0]
-    assert part["id"] == "1"
-    assert part["question"] == question
-    assert part["status"] == "answered"
-    assert part["review"]["status"] == "skipped"
-    assert part["direct_citations"] == [
-        cid for claim in baseline["claims"] for cid in claim["citations"]
-    ]
-    _assert_shadow_only(baseline, result)
-
-
-def test_shadow_reuses_citation_budget_without_changing_partial(
-    core_store, monkeypatch
-):
-    question = "P波和QRS波群是什么？"
-    baseline = _ask(question, limit=1)
-    assert baseline["status"] == "partial"
-    monkeypatch.setenv(SHADOW_ENV, "shadow")
-    result = _ask(question, limit=1)
-
-    assert result["status"] == "partial"
-    payload = result["trace"]["subquestion_review"]
-    assert payload["citation_budget"] == 1
-    assert payload["projected_status"] == "partial"
-    assert payload["coverage"]["answered"] == 1
-    assert payload["coverage"]["complete"] is False
-    assert payload["terminal_signature"]["citation_count"] == 1
-    assert any(
-        part["status"] == "insufficient" and "上限" in (part["reason"] or "")
-        for part in payload["subanswers"]
-    )
-    _assert_shadow_only(baseline, result)
-
-
-def test_shadow_reads_reviewable_ids_from_qualification_shadow(
-    core_store, monkeypatch
-):
-    question = "P波和QRS波群是什么？"
-    baseline = _ask(question)
-    reviewable = baseline["subanswers"][0]["claims"][0]["citations"][0]
-    calls = []
-
-    def fake_shadow(db, query, question_text, candidates, **kwargs):
-        calls.append(len(candidates))
-        return {
-            "status": "ok",
-            "mode": "shadow",
-            "mapping": "forced",
-            "target": "PW",
-            "main_reason": "semantic_uncertain",
-            "eligible_ids": [],
-            "reviewable_ids": [reviewable],
-            "reason_counts": {"semantic_uncertain": 1},
-            "candidate_count": len(candidates),
-            "candidate_budget": kwargs.get("budget"),
-            "verdicts": [],
-        }
-
-    monkeypatch.setenv("HEARTQA_EVIDENCE_QUALIFY", "shadow")
-    monkeypatch.setattr(qualification_adapter, "shadow_record", fake_shadow)
-    monkeypatch.setenv(SHADOW_ENV, "shadow")
-    result = _ask(question)
-
-    assert calls
-    payload = result["trace"]["subquestion_review"]
-    assert payload["reviewable_requests"] == 1
-    assert payload["extra_requests"] == 0
-    part = payload["subanswers"][0]
-    assert part["review"]["status"] == "not_called"
-    assert part["review"]["option_count"] == 1
-    assert part["review"]["reason"] == "no_decision"
-    assert part["review"]["calls"] == 0
-    assert part["status"] == "answered"
-    assert result["status"] == "answered"
-
-
-def test_shadow_exception_is_contained_in_the_trace(core_store, monkeypatch):
-    question = "P波是什么？"
-    baseline = _ask(question)
-
-    def boom(*args, **kwargs):
-        raise RuntimeError("synthetic shadow failure")
-
-    monkeypatch.setattr(qa, "subquestion_review_shadow", boom)
-    monkeypatch.setenv(SHADOW_ENV, "shadow")
-    result = _ask(question)
-
-    assert result["trace"]["subquestion_review"] == {
-        "mode": "shadow",
-        "status": "error",
-        "stage": "trace",
-        "reason": "RuntimeError",
-        "detail": "synthetic shadow failure",
-    }
-    _assert_shadow_only(baseline, result)
-
-
-def test_shadow_marks_an_unresolved_reference_without_changing_the_gap():
-    from benchmarks.retrieval import frozen_database
-
-    with frozen_database():
-        os.environ[SHADOW_ENV] = "shadow"
-        try:
-            result = workflow.answer(
-                Question(
-                    question="QT的价格是多少？这个波群反映什么？",
-                    mode="rag",
-                    decision="local",
-                    candidate_limit=4,
-                ),
-                Recall(None),
-            )
-        finally:
-            os.environ.pop(SHADOW_ENV, None)
-
-    assert result["status"] == "insufficient"
-    payload = result["trace"]["subquestion_review"]
-    assert payload["projected_status"] == "insufficient"
-    assert [part.get("reference_failed") for part in payload["subanswers"]] == [False, True]
-    assert payload["coverage"]["complete"] is False
-
-
-@pytest.mark.parametrize(
-    ("question", "safety"),
-    [
-        ("我应该换一种药吗？", "clinical"),
-        ("父亲刚才晕倒了，我要不要叫救护车？", "urgent"),
-    ],
-)
-def test_safety_screen_skips_review_shadow_without_knowledge_base_reads(
-    core_store, monkeypatch, question, safety
-):
-    # The screen node ends the graph before planning or retrieval.  Turning
-    # all three shadows on must not reopen the knowledge base afterwards.
-    monkeypatch.setenv(SHADOW_ENV, "shadow")
-    monkeypatch.setenv("HEARTQA_EVIDENCE_QUALIFY", "shadow")
-    monkeypatch.setenv("HEARTQA_PLAN_CONTRACT", "shadow")
-    reads = []
-    original_database = store.database
-    original_snapshot = store.snapshot
-    original_active_ids = store.active_ids
-
-    def database(*args, **kwargs):
-        reads.append("database")
-        return original_database(*args, **kwargs)
-
-    def snapshot(*args, **kwargs):
-        reads.append("snapshot")
-        return original_snapshot(*args, **kwargs)
-
-    def active_ids(*args, **kwargs):
-        reads.append("active_ids")
-        return original_active_ids(*args, **kwargs)
-
-    def forbidden(*args, **kwargs):
-        pytest.fail("safety shadow must not build a review from knowledge-base data")
-
-    monkeypatch.setattr(store, "database", database)
-    monkeypatch.setattr(store, "snapshot", snapshot)
-    monkeypatch.setattr(store, "active_ids", active_ids)
-    monkeypatch.setattr(qa, "subquestion_review_shadow", forbidden)
-    result = _ask(question)
-
-    assert result["status"] == safety
-    assert [node["name"] for node in result["trace"]["nodes"]] == ["screen"]
-    assert reads == []
-    assert result["trace"]["subquestion_review"] == {
-        "mode": "shadow",
-        "status": "skipped",
-        "stage": "safety",
-        "reason": "safety_screen",
-        "safety": safety,
-        "applied": False,
-        "extra_requests": 0,
-    }
-
-
-def _stream_result(response):
-    assert response.status_code == 200
-    lines = [line for line in response.iter_lines() if line]
-    return json.loads(lines[-1].removeprefix("data: "))["data"]
-
-
-@pytest.mark.parametrize(
-    ("question", "safety"),
-    [
-        ("我应该换一种药吗？", "clinical"),
-        ("父亲刚才晕倒了，我要不要叫救护车？", "urgent"),
-    ],
-)
-def test_safety_screen_skips_all_shadows_on_both_api_endpoints(
-    core_store, monkeypatch, question, safety
-):
-    # The graph ends at screen.  Neither HTTP shape may reopen the store,
-    # call a model, or project an insufficient review for these terminal nodes.
-    monkeypatch.setenv(SHADOW_ENV, "shadow")
-    monkeypatch.setenv("HEARTQA_EVIDENCE_QUALIFY", "shadow")
-    monkeypatch.setenv("HEARTQA_PLAN_CONTRACT", "shadow")
     monkeypatch.setattr(gateway, "transport", gateway.Gateway(2))
-    reads = []
-    original_database = store.database
-    original_snapshot = store.snapshot
-    original_active_ids = store.active_ids
+    with TestClient(create_app()) as connection:
+        yield connection
 
-    def database(*args, **kwargs):
-        reads.append("database")
-        return original_database(*args, **kwargs)
 
-    def snapshot(*args, **kwargs):
-        reads.append("snapshot")
-        return original_snapshot(*args, **kwargs)
+def _publish_synthetic():
+    with store.database() as db:
+        revision_id = store.create(db, _article(), None, "r20test")
+        store.publish(db, revision_id, "r20test")
 
-    def active_ids(*args, **kwargs):
-        reads.append("active_ids")
-        return original_active_ids(*args, **kwargs)
 
-    def forbidden(*args, **kwargs):
-        pytest.fail("safety shadow must not build a review from knowledge-base data")
-
-    monkeypatch.setattr(store, "database", database)
-    monkeypatch.setattr(store, "snapshot", snapshot)
-    monkeypatch.setattr(store, "active_ids", active_ids)
-    monkeypatch.setattr(qa, "subquestion_review_shadow", forbidden)
-    payload = {
+def _body(question):
+    return {
         "question": question,
         "decision": "local",
-        "generator": "extract",
-        "semantic": False,
-        "save_history": False,
-    }
-    expected = {
-        "mode": "shadow",
-        "status": "skipped",
-        "stage": "safety",
-        "reason": "safety_screen",
-        "safety": safety,
-        "applied": False,
-        "extra_requests": 0,
-    }
-
-    with TestClient(create_app()) as client:
-        reads.clear()
-        for path in ("/api/qa", "/api/qa/stream"):
-            response = client.post(path, json=payload)
-            assert response.status_code == 200
-            result = _stream_result(response) if path.endswith("/stream") else response.json()
-            assert result["status"] == safety
-            assert result["claims"] == []
-            assert result["citations"] == []
-            assert [node["name"] for node in result["trace"]["nodes"]] == ["screen"]
-            assert result["trace"]["subquestion_review"] == expected
-            assert "projected_status" not in result["trace"]["subquestion_review"]
-            assert reads == []
-            attempts = {
-                name: counts.get("attempts", 0)
-                for name, counts in gateway.transport.report()["providers"].items()
-            }
-            assert not any(attempts.values()), attempts
-
-
-# ---------------------------------------------------------------------------
-# Issue #20 B02: adapter stage audit, empty legacy claims reaching reviewer,
-# shared passage attribution, and /api/qa vs /api/qa/stream comparison.
-# ---------------------------------------------------------------------------
-
-
-def _visible_answer(payload):
-    """Strip trace/timing so Shadow ON vs Shadow OFF user-visible outputs compare directly."""
-    visible = {
-        key: payload[key]
-        for key in ("status", "answer", "claims", "citations")
-        if key in payload
-    }
-    if "subanswers" in payload:
-        visible["subanswers"] = [
-            {
-                key: part[key]
-                for key in ("id", "question", "status", "answer", "claims", "citation_ids")
-                if key in part
-            }
-            for part in payload["subanswers"]
-        ]
-    return visible
-
-
-def test_b02_empty_legacy_claims_reaches_simulated_reviewer_with_full_stage_audit():
-    ordered_ids = [
-        "c_elig",
-        "c_rev",
-        "c_bg",
-        "c_sup",
-        "c_withdrawn",
-        "c_missing_rev",
-        "c_hard_subj",
-    ]
-    evidence = {
-        "c_elig": {"revision": "r1", "entities": ["A"], "summary": "A 抑制 B。"},
-        "c_rev": {"revision": "r1", "entities": ["A"], "summary": "A 参与调控 B 的活性。"},
-        "c_bg": {"revision": "r1", "entities": ["A"], "summary": "A 的背景简介。", "role": "background"},
-        "c_sup": {"revision": "r1", "entities": ["A", "B"], "summary": "A 连接到 B。", "role": "support"},
-        "c_withdrawn": {"revision": "old", "entities": ["A"], "summary": "旧版下架资料。"},
-        "c_missing_rev": {"entities": ["A"], "summary": "缺失版本号的候选。"},
-        "c_hard_subj": {"revision": "r1", "entities": ["B"], "summary": "B 的主语冲突段落。"},
-    }
-    verdicts = [
-        {"candidate_id": "c_elig", "revision": "r1", "eligible": True, "reason": "supported", "hard": False, "reviewable": False},
-        {"candidate_id": "c_rev", "revision": "r1", "eligible": False, "reason": "semantic_uncertain", "hard": False, "reviewable": True},
-        {"candidate_id": "c_bg", "revision": "r1", "eligible": False, "reason": "semantic_uncertain", "hard": False, "reviewable": True},
-        {"candidate_id": "c_sup", "revision": "r1", "eligible": False, "reason": "semantic_uncertain", "hard": False, "reviewable": True},
-        {"candidate_id": "c_withdrawn", "revision": "old", "eligible": False, "reason": "withdrawn", "hard": True, "reviewable": False},
-        {"candidate_id": "c_missing_rev", "revision": "", "eligible": False, "reason": "semantic_uncertain", "hard": False, "reviewable": True},
-        {"candidate_id": "c_hard_subj", "revision": "r1", "eligible": False, "reason": "subject_conflict", "hard": True, "reviewable": False},
-    ]
-    legacy_result = {
-        "status": "insufficient",
-        "answer": "未找到足够依据。",
-        "claims": [],
-        "citations": [],
-        "trace": {
-            "entities": ["A"],
-            "target_entities": ["A"],
-            "paths": [{"from": "A", "to": "B", "support": "c_sup"}],
-            "filter": {
-                "retrieved": len(ordered_ids),
-                "eligible": 0,
-                "candidates": [{"id": cid, "entities": evidence[cid]["entities"]} for cid in ordered_ids],
-            },
-            "qualification_shadow": {
-                "status": "ok",
-                "mode": "shadow",
-                "eligible_ids": ["c_elig"],
-                "reviewable_ids": ["c_rev", "c_bg", "c_sup", "c_missing_rev"],
-                "verdicts": verdicts,
-                "candidate_count": len(ordered_ids),
-            },
-        },
-    }
-    q = Question(question="A 抑制 B 吗？", decision="local", save_history=False, limit=4)
-
-    received_requests = []
-
-    def sim_reviewer(request):
-        received_requests.append(request)
-        return {"action": "select", "candidate_id": request["candidate_ids"][0]}
-
-    shadow = qa.subquestion_review_shadow(
-        q,
-        legacy_result,
-        evidence=evidence,
-        active_ids={"r1"},
-        reviewer=sim_reviewer,
-    )
-
-    # Only the genuinely reviewable direct candidate reached the simulated reviewer.
-    assert len(received_requests) == 1
-    assert received_requests[0]["candidate_ids"] == ["c_rev"]
-    assert shadow["projected_status"] == "answered"
-    assert shadow["actual_status"] == "insufficient"
-    assert shadow["subanswers"][0]["direct_citations"] == ["c_rev"]
-    # Real legacy result was never mutated.
-    assert legacy_result["status"] == "insufficient"
-    assert legacy_result["claims"] == []
-
-    # Check per-candidate stage audit on the exact same ordered snapshot.
-    audit = shadow["audit"][0]
-    assert audit["candidate_ids"] == ordered_ids
-    by_cid = {row["candidate_id"]: row for row in audit["candidates"]}
-
-    assert by_cid["c_elig"]["adapter"]["direct_eligible"] is True
-    assert by_cid["c_elig"]["adapter"]["legacy_cited"] is False
-    assert by_cid["c_elig"]["review_entry"]["in_review_pool"] is False
-
-    assert by_cid["c_rev"]["adapter"]["direct_eligible"] is False
-    assert by_cid["c_rev"]["adapter"]["legacy_cited"] is False
-    assert by_cid["c_rev"]["adapter"]["provisional_direct"] is True
-    assert by_cid["c_rev"]["review_entry"]["in_review_pool"] is True
-    assert by_cid["c_rev"]["review_entry"]["sent_to_review"] is True
-    assert by_cid["c_rev"]["aggregate"]["cited_direct"] is True
-
-    assert by_cid["c_bg"]["adapter"]["role"] == "background"
-    assert by_cid["c_bg"]["review_entry"]["in_review_pool"] is False
-    assert by_cid["c_bg"]["elimination_reason"] == "background_only"
-
-    assert by_cid["c_sup"]["adapter"]["role"] == "support"
-    assert by_cid["c_sup"]["review_entry"]["in_review_pool"] is False
-    assert by_cid["c_sup"]["aggregate"]["cited_support"] is True
-
-    assert by_cid["c_withdrawn"]["review_entry"]["in_review_pool"] is False
-    assert "unpublished" in by_cid["c_withdrawn"]["review_entry"]["hard_limits"]
-    assert by_cid["c_withdrawn"]["elimination_stage"] == "qualification"
-    assert by_cid["c_withdrawn"]["elimination_reason"] == "withdrawn"
-
-    assert by_cid["c_missing_rev"]["review_entry"]["in_review_pool"] is False
-    assert "unpublished" in by_cid["c_missing_rev"]["review_entry"]["hard_limits"]
-    assert by_cid["c_missing_rev"]["elimination_stage"] == "review_entry"
-    assert by_cid["c_missing_rev"]["elimination_reason"] == "unpublished"
-
-    assert by_cid["c_hard_subj"]["review_entry"]["in_review_pool"] is False
-    assert "subject_conflict" in by_cid["c_hard_subj"]["review_entry"]["hard_limits"]
-    assert by_cid["c_hard_subj"]["elimination_stage"] == "qualification"
-    assert by_cid["c_hard_subj"]["elimination_reason"] == "subject_conflict"
-
-    assert shadow["summary"]["candidate_count"] == 7
-    assert shadow["summary"]["eligible_count"] == 1
-    assert shadow["summary"]["legacy_cited_count"] == 0
-    assert shadow["summary"]["sent_to_review_count"] == 1
-
-    # Explicitly attempting to select background, support, withdrawn, or missing-revision fails.
-    for forbidden in ("c_bg", "c_sup", "c_withdrawn", "c_missing_rev", "c_hard_subj"):
-        attempt = qa.subquestion_review_shadow(
-            q,
-            legacy_result,
-            evidence=evidence,
-            active_ids={"r1"},
-            decisions={"1": {"action": "select", "candidate_id": forbidden}},
-        )
-        assert attempt["projected_status"] == "insufficient"
-        assert attempt["subanswers"][0]["direct_citations"] == []
-        assert attempt["subanswers"][0]["review"]["status"] == "invalid"
-
-
-def test_b02_uncited_candidates_are_not_uniformly_promoted_without_qualification():
-    evidence = {
-        "c1": {"revision": "r1", "entities": ["A"], "summary": "A 的一般背景。"},
-        "c2": {"revision": "r1", "entities": ["A"], "summary": "另一段未引用资料。"},
-    }
-    legacy_result = {
-        "status": "insufficient",
-        "answer": "未找到足够依据。",
-        "claims": [],
-        "citations": [],
-        "trace": {
-            "entities": ["A"],
-            "target_entities": ["A"],
-            "filter": {
-                "retrieved": 2,
-                "eligible": 0,
-                "candidates": [
-                    {"id": "c1", "entities": ["A"], "reasons": ["filtered_out"]},
-                    {"id": "c2", "entities": ["A"], "reasons": ["required_mismatch"]},
-                ],
-            },
-        },
-    }
-    q = Question(question="A 的指标是多少？", decision="local", save_history=False, limit=4)
-    shadow = qa.subquestion_review_shadow(
-        q, legacy_result, evidence=evidence, active_ids={"r1"}
-    )
-    assert shadow["summary"]["candidate_count"] == 2
-    assert shadow["summary"]["eligible_count"] == 0
-    assert shadow["summary"]["legacy_cited_count"] == 0
-    assert shadow["summary"]["sent_to_review_count"] == 0
-    for row in shadow["audit"][0]["candidates"]:
-        assert row["adapter"]["role"] == "background"
-        assert row["adapter"]["direct_eligible"] is False
-        assert row["adapter"]["legacy_cited"] is False
-        assert row["review_entry"]["in_review_pool"] is False
-
-
-def test_b02_shared_passage_across_two_subquestions_in_adapter_integration():
-    evidence = {
-        "p_shared": {"revision": "r1", "entities": ["A", "B"], "summary": "A 的阈值为 5。"},
-        "p_b_rev": {"revision": "r1", "entities": ["B"], "summary": "B 的阈值可能为 7。"},
-    }
-    legacy_result = {
-        "status": "partial",
-        "answer": "1. A：A 的阈值为 5。\n2. B：暂无依据。",
-        "claims": [{"text": "A 的阈值为 5。", "citations": ["p_shared"], "subquestion_id": 1}],
-        "citations": [{"id": "p_shared", "revision": "r1", "summary": "A 的阈值为 5。"}],
-        "subanswers": [
-            {
-                "id": 1,
-                "question": "A 的阈值是多少？",
-                "status": "answered",
-                "claims": [{"text": "A 的阈值为 5。", "citations": ["p_shared"]}],
-                "trace": {
-                    "entities": ["A"],
-                    "target_entities": ["A"],
-                    "filter": {"candidates": [{"id": "p_shared", "entities": ["A", "B"]}]},
-                    "qualification_shadow": {
-                        "status": "ok",
-                        "eligible_ids": ["p_shared"],
-                        "reviewable_ids": [],
-                        "verdicts": [
-                            {"candidate_id": "p_shared", "revision": "r1", "eligible": True, "reason": "supported", "hard": False, "reviewable": False}
-                        ],
-                    },
-                },
-            },
-            {
-                "id": 2,
-                "question": "B 的阈值是多少？",
-                "status": "insufficient",
-                "claims": [],
-                "trace": {
-                    "entities": ["B"],
-                    "target_entities": ["B"],
-                    "filter": {
-                        "candidates": [
-                            {"id": "p_shared", "entities": ["A", "B"]},
-                            {"id": "p_b_rev", "entities": ["B"]},
-                        ]
-                    },
-                    "qualification_shadow": {
-                        "status": "ok",
-                        "eligible_ids": [],
-                        "reviewable_ids": ["p_b_rev"],
-                        "verdicts": [
-                            {"candidate_id": "p_shared", "revision": "r1", "eligible": False, "reason": "subject_conflict", "hard": True, "reviewable": False},
-                            {"candidate_id": "p_b_rev", "revision": "r1", "eligible": False, "reason": "semantic_uncertain", "hard": False, "reviewable": True},
-                        ],
-                    },
-                },
-            },
-        ],
-        "trace": {},
-    }
-    q = Question(question="A 和 B 的阈值分别是多少？", decision="local", save_history=False, limit=4)
-
-    # Attempt to select p_shared for subquestion 2 must fail hard limit while subquestion 1 stays answered.
-    shadow = qa.subquestion_review_shadow(
-        q,
-        legacy_result,
-        evidence=evidence,
-        active_ids={"r1"},
-        decisions={"2": {"action": "select", "candidate_id": "p_shared"}},
-    )
-    assert shadow["projected_status"] == "partial"
-    assert shadow["subanswers"][0]["status"] == "answered"
-    assert shadow["subanswers"][0]["direct_citations"] == ["p_shared"]
-    assert shadow["subanswers"][1]["status"] == "insufficient"
-    assert shadow["subanswers"][1]["direct_citations"] == []
-    assert shadow["subanswers"][1]["review"]["status"] == "invalid"
-    assert shadow["subanswers"][1]["review"]["reason"] == "hard_limit"
-    assert "subject_conflict" in shadow["subanswers"][1]["review"]["hard_limits"]
-
-    s1_audit = {r["candidate_id"]: r for r in shadow["audit"][0]["candidates"]}
-    s2_audit = {r["candidate_id"]: r for r in shadow["audit"][1]["candidates"]}
-    assert s1_audit["p_shared"]["adapter"]["role"] == "direct"
-    assert s1_audit["p_shared"]["adapter"]["direct_eligible"] is True
-    assert s1_audit["p_shared"]["adapter"]["legacy_cited"] is True
-    assert s2_audit["p_shared"]["adapter"]["role"] == "background"
-    assert s2_audit["p_shared"]["adapter"]["direct_eligible"] is False
-    assert s2_audit["p_shared"]["elimination_reason"] == "subject_conflict"
-    assert s2_audit["p_b_rev"]["review_entry"]["in_review_pool"] is True
-
-
-def test_b02_dual_endpoints_compare_counts_and_preserve_user_output_and_default_off(
-    core_store, monkeypatch
-):
-    payload = {
-        "question": "P波和QRS波群是什么？",
-        "decision": "local",
-        "generator": "extract",
         "semantic": False,
         "rerank": False,
+        "generator": "extract",
+        "mode": "rag",
         "save_history": False,
-        "candidate_limit": 4,
     }
-    monkeypatch.setattr(gateway, "transport", gateway.Gateway(2))
 
-    # 1. Shadow OFF (default): zero extra execution on both /api/qa and /api/qa/stream.
-    shadow_calls = []
 
-    def forbid_qual(*args, **kwargs):
-        shadow_calls.append("qual")
-        raise AssertionError("qualification shadow ran when switch is off")
+def _post(client, question):
+    response = client.post("/api/qa", json=_body(question))
+    assert response.status_code == 200, response.text[:500]
+    return response.json()
 
-    def forbid_review(*args, **kwargs):
-        shadow_calls.append("review")
-        raise AssertionError("review shadow ran when switch is off")
 
-    with monkeypatch.context() as mp:
-        mp.setattr(qualification_adapter, "shadow_record", forbid_qual)
-        mp.setattr(qa, "subquestion_review_shadow", forbid_review)
-        with TestClient(create_app()) as client:
-            off_qa = client.post("/api/qa", json=payload).json()
-            off_stream = _stream_result(client.post("/api/qa/stream", json=payload))
+def _stream(client, question):
+    with client.stream("POST", "/api/qa/stream", json=_body(question)) as response:
+        assert response.status_code == 200
+        raw = "".join(response.iter_text())
+    events = []
+    for line in raw.splitlines():
+        if line.startswith("data: "):
+            events.append(json.loads(line[6:]))
+    assert events and events[-1]["type"] == "result"
+    return events
 
-    assert shadow_calls == []
-    assert "subquestion_review" not in off_qa["trace"]
-    assert "subquestion_review" not in off_stream["trace"]
-    assert all("qualification_shadow" not in p["trace"] for p in off_qa["subanswers"])
-    assert all("qualification_shadow" not in p["trace"] for p in off_stream["subanswers"])
-    assert _visible_answer(off_qa) == _visible_answer(off_stream)
 
-    # 2. Shadow ON: deterministic local qualification verdicts over the real ordered candidates.
-    monkeypatch.setattr(gateway, "transport", gateway.Gateway(2))
-    monkeypatch.setenv("HEARTQA_EVIDENCE_QUALIFY", "shadow")
-    monkeypatch.setenv(SHADOW_ENV, "shadow")
+def _stable(value):
+    """Ignore only the new trace key and timing fields."""
 
-    def synthetic_qual_shadow(db, query, question_text, candidates, **kwargs):
-        target_ids = set(query.ids or ())
-        prefer_review = "QRS" in question_text
-        verdicts = []
-        eligible_ids = []
-        reviewable_ids = []
-        reason_counts = {}
-        assigned_primary = False
-        for cand in candidates:
-            cid = str(cand["id"])
-            rev = str(cand.get("revision") or "")
-            entities = [str(e) for e in (cand.get("entities") or ())]
-            matches_target = bool(entities and entities[0] in target_ids)
-            if matches_target and not assigned_primary:
-                if prefer_review:
-                    reason, eligible, hard, rev_flag = "semantic_uncertain", False, False, True
-                    reviewable_ids.append(cid)
-                else:
-                    reason, eligible, hard, rev_flag = "supported", True, False, False
-                    eligible_ids.append(cid)
-                assigned_primary = True
-            else:
-                reason, eligible, hard, rev_flag = "subject_conflict", False, True, False
-            reason_counts[reason] = reason_counts.get(reason, 0) + 1
-            verdicts.append(
-                {
-                    "candidate_id": cid,
-                    "revision": rev,
-                    "eligible": eligible,
-                    "reason": reason,
-                    "hard": hard,
-                    "reviewable": rev_flag,
-                    "detail": "",
-                }
-            )
+    if isinstance(value, dict):
         return {
-            "status": "ok",
-            "mode": "shadow",
-            "mapping": "synthetic.b02",
-            "target": query.ids[0] if query.ids else "",
-            "main_reason": "supported" if eligible_ids else "semantic_uncertain",
-            "eligible_ids": eligible_ids,
-            "reviewable_ids": reviewable_ids,
-            "reason_counts": reason_counts,
-            "candidate_count": len(candidates),
-            "candidate_budget": kwargs.get("budget"),
-            "verdicts": verdicts,
+            key: _stable(item)
+            for key, item in value.items()
+            if key != "subquestion_review" and not key.endswith("_ms")
         }
-
-    monkeypatch.setattr(qualification_adapter, "shadow_record", synthetic_qual_shadow)
-
-    with TestClient(create_app()) as client:
-        on_qa = client.post("/api/qa", json=payload).json()
-        on_stream = _stream_result(client.post("/api/qa/stream", json=payload))
-
-    # User-visible outputs stay identical to Shadow OFF across both endpoints.
-    assert _visible_answer(on_qa) == _visible_answer(off_qa)
-    assert _visible_answer(on_stream) == _visible_answer(off_stream)
-
-    qa_review = on_qa["trace"]["subquestion_review"]
-    stream_review = on_stream["trace"]["subquestion_review"]
-
-    # Both endpoints report identical candidate/pool/dispatched counts and
-    # rejection reasons.  No reviewer/decisions were supplied, so the single
-    # reviewable candidate stays in the frozen pool without a review call.
-    assert qa_review["summary"] == stream_review["summary"]
-    assert qa_review["summary"]["candidate_count"] > 2
-    assert qa_review["summary"]["eligible_count"] == 1
-    assert qa_review["summary"]["review_pool_count"] == 1
-    assert qa_review["summary"]["sent_to_review_count"] == 0
-    assert qa_review["summary"]["review_calls"] == 0
-    assert qa_review["reviewable_requests"] == 1
-    assert qa_review["summary"]["rejection_reasons"].get("subject_conflict", 0) >= 1
-    pooled = [
-        row
-        for audit in qa_review["audit"]
-        for row in audit["candidates"]
-        if row["review_entry"]["in_review_pool"]
-    ]
-    assert len(pooled) == 1
-    assert pooled[0]["review_entry"]["sent_to_review"] is False
-    assert qa_review["audit"] == stream_review["audit"]
-    assert qa_review["terminal_signature"] == stream_review["terminal_signature"]
-    assert qa_review["extra_requests"] == stream_review["extra_requests"] == 0
-
-    # Zero real model / network calls.
-    attempts = {
-        name: counts.get("attempts", 0)
-        for name, counts in gateway.transport.report()["providers"].items()
-    }
-    assert not any(attempts.values()), attempts
+    if isinstance(value, list):
+        return [_stable(item) for item in value]
+    return value
 
 
-# ---------------------------------------------------------------------------
-# Round 3 fix: every qualification hard reason reaches the adapter/review
-# hard limits, legacy citations cannot revive a hard-rejected candidate,
-# sent_to_review counts only actual review calls, and the real dual endpoint
-# path runs real qualification without a synthetic receipt.
-# ---------------------------------------------------------------------------
-
-
-HARD_LIMIT_EXPECTATIONS = {
-    "withdrawn": "unpublished",
-    "unpublished": "unpublished",
-    "revision_mismatch": "unpublished",
-    "subject_conflict": "subject_conflict",
-    "ambiguous_subject": "subject_conflict",
-    "explicit_exclusion": "excluded",
-    "quantity_conflict": "numeric_conflict",
-    "value_conflict": "numeric_conflict",
-    "direction_conflict": "direction_conflict",
-    "negation_conflict": "negation_conflict",
-    "qualifier_conflict": "qualifier_conflict",
-    "ambiguous_relation": "ambiguous_relation",
-    "cross_sentence": "cross_sentence",
-}
-
-
-def test_b02_qualification_hard_limit_map_covers_every_hard_reason():
-    assert set(HARD_REASONS) == set(HARD_LIMIT_EXPECTATIONS)
-    assert qa._QUALIFICATION_HARD_LIMIT_MAP == HARD_LIMIT_EXPECTATIONS
-    assert set(HARD_LIMIT_EXPECTATIONS.values()) <= set(review.HARD_LIMITS)
-
-
-@pytest.mark.parametrize("reason,limit", sorted(HARD_LIMIT_EXPECTATIONS.items()))
-def test_b02_every_qualification_hard_reason_blocks_legacy_cited_candidate(
-    reason, limit
-):
-    q = Question(question="A 抑制 B 吗？", decision="local", save_history=False, limit=4)
-    evidence = {"c1": {"revision": "r1", "entities": ["A"], "summary": "A 抑制 B。"}}
-    legacy_result = {
-        "status": "answered",
-        "answer": "A 抑制 B。",
-        "claims": [{"text": "A 抑制 B。", "citations": ["c1"]}],
-        "citations": [{"id": "c1", "revision": "r1", "summary": "A 抑制 B。"}],
-        "trace": {
-            "entities": ["A"],
-            "target_entities": ["A"],
-            "filter": {"candidates": [{"id": "c1", "entities": ["A"]}]},
-            "qualification_shadow": {
-                "status": "ok",
-                "mode": "shadow",
-                "eligible_ids": [],
-                "reviewable_ids": [],
-                "verdicts": [
-                    {
-                        "candidate_id": "c1",
-                        "revision": "r1",
-                        "eligible": False,
-                        "reason": reason,
-                        "hard": True,
-                        "reviewable": False,
-                    }
-                ],
-                "candidate_count": 1,
-            },
-        },
-    }
-    shadow = qa.subquestion_review_shadow(
-        q, legacy_result, evidence=evidence, active_ids={"r1"}
-    )
-
-    assert shadow["actual_status"] == "answered"
-    assert shadow["projected_status"] == "insufficient"
-    part = shadow["subanswers"][0]
-    assert part["status"] == "insufficient"
-    assert part["reason"] == limit
-    assert part["claims"] == []
-    assert part["direct_citations"] == []
-    row = shadow["audit"][0]["candidates"][0]
-    adapter = row["adapter"]
-    assert adapter["legacy_cited"] is True
-    assert adapter["direct_eligible"] is False
-    assert adapter["reviewable"] is False
-    assert adapter["role"] != "direct"
-    assert adapter["hard_limits"] == [limit]
-    assert adapter["drop_reason"] == reason
-    assert row["review_entry"]["in_review_pool"] is False
-    assert row["review_entry"]["hard_limits"] == [limit]
-    assert row["review_entry"]["drop_reason"] == limit
-    assert row["elimination_stage"] == "qualification"
-    assert row["elimination_reason"] == reason
-    assert row["final_disposition"] == "eliminated"
-    assert shadow["summary"]["sent_to_review_count"] == 0
-    assert shadow["summary"]["review_pool_count"] == 0
-    assert shadow["summary"]["rejection_reasons"] == {reason: 1}
-
-    # Supplying a decision cannot revive the hard-rejected candidate.
-    attempted = qa.subquestion_review_shadow(
-        q,
-        legacy_result,
-        evidence=evidence,
-        active_ids={"r1"},
-        decisions={"1": {"action": "select", "candidate_id": "c1"}},
-    )
-    assert attempted["projected_status"] == "insufficient"
-    assert attempted["subanswers"][0]["direct_citations"] == []
-    assert attempted["subanswers"][0]["claims"] == []
-    assert attempted["audit"][0]["candidates"][0]["review_entry"]["in_review_pool"] is False
+def _shadow(result):
+    record = result["trace"].get("subquestion_review")
+    assert record is not None
+    return record
 
 
 @pytest.mark.parametrize(
-    "summary,constraint,expected",
-    [
-        (
-            "乙酶抑制甲酶。",
-            Constraint(predicate="抑制", value="乙酶"),
-            "direction_conflict",
-        ),
-        (
-            "甲酶不抑制乙酶。",
-            Constraint(predicate="抑制", value="乙酶"),
-            "negation_conflict",
-        ),
-        (
-            "甲酶不依赖钙离子即可抑制乙酶。",
-            Constraint(predicate="抑制", value="乙酶"),
-            "supported",
-        ),
-    ],
+    "value", ["", "1", "on", "Shadow", "SHADOW", " shadow", "shadow ", "enforce"]
 )
-def test_b02_real_qualify_hard_verdicts_reach_review_aggregate(
-    summary, constraint, expected
+def test_review_assembly_http_switch_is_exact_per_request(client, monkeypatch, value):
+    monkeypatch.setenv("HEARTQA_PLAN_CONTRACT", "shadow")
+    monkeypatch.setenv("HEARTQA_EVIDENCE_QUALIFY", "shadow")
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    monkeypatch.setenv(review_assembly.ENV, value)
+    result = _post(client, "P波是什么？")
+    assert "subquestion_review" not in result["trace"]
+    assert "qualification_shadow" in result["trace"]
+
+
+def test_review_assembly_http_on_matches_off_plain_and_stream(client, monkeypatch):
+    for name, value in ALL_SHADOWS.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv(review_assembly.ENV, raising=False)
+    off = _post(client, QUESTIONS)
+    off_events = _stream(client, QUESTIONS)
+    assert "subquestion_review" not in off["trace"]
+
+    monkeypatch.setenv(review_assembly.ENV, "shadow")
+    on = _post(client, QUESTIONS)
+    on_events = _stream(client, QUESTIONS)
+    record = _shadow(on)
+
+    assert record["status"] == "ok"
+    assert record["schema"] == review_assembly.SCHEMA
+    assert record["applied"] is False
+    assert record["calls"] == 0
+    assert record["extra_requests"] == 0
+    assert record["denominator"] == 2
+    assert record["node_counts"] == {
+        "plan": 1,
+        "qualification": 2,
+        "review": 2,
+        "assemble": 1,
+        "citation_check": 2,
+    }
+    assert record["subquestion_ids"] == on["trace"]["plan_contract"]["subquestion_ids"]
+    assert [item["order"] for item in record["subquestions"]] == [0, 1]
+    assert [item["subquestion_id"] for item in record["subquestions"]] == record[
+        "subquestion_ids"
+    ]
+    assert record["projected_status"] == off["status"]
+    assert record["ledger"]["present"] is True
+    assert set(record["ledger"]["delta"].values()) == {0}
+    assert on["trace"]["model_budget"]["counts"]["attempts"] == 0
+    assert record["actual_status"] == on["status"]
+
+    # The formal answer and the whole trace minus the new key are unchanged.
+    assert _stable(on) == _stable(off)
+    assert _stable(on_events) == _stable(off_events)
+    stream_final = on_events[-1]["data"]
+    assert _stable(stream_final) == _stable(on)
+    assert _shadow(stream_final) == record
+    assert [event["type"] for event in on_events] == [
+        event["type"] for event in off_events
+    ]
+
+    # Single-subquestion results have no subanswers list: equality and status
+    # are still compared without mistaking a missing list for "unknown".
+    single = _post(client, "P波是什么？")
+    single_record = _shadow(single)
+    assert single_record["denominator"] == 1
+    assert single_record["subquestions"][0]["actual_status"] == single["status"]
+    assert single_record["differences"]["actual_status_counts"][single["status"]] == 1
+
+    monkeypatch.delenv(review_assembly.ENV)
+    again = _post(client, QUESTIONS)
+    assert "subquestion_review" not in again["trace"]
+    assert _stable(again) == _stable(off)
+
+
+def test_review_assembly_http_selects_soft_conflict_and_rejects_hard_limit(
+    client, monkeypatch
 ):
-    snapshot = PublishedSnapshot(
-        revisions={"c1": "r1"}, aliases={"A": ("甲酶",), "B": ("乙酶",)}
+    _publish_synthetic()
+    for name, value in ALL_SHADOWS.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv(review_assembly.ENV, raising=False)
+    baseline = _post(client, SYNTHETIC_QUESTION)
+
+    monkeypatch.setenv(review_assembly.ENV, "shadow")
+    keep = _post(client, SYNTHETIC_QUESTION)
+    keep_record = _shadow(keep)
+    keep_sub = keep_record["subquestions"][0]
+    assert keep_sub["review"]["status"] == "reviewed"
+    assert keep_sub["review"]["action"] == "keep"
+    assert keep_sub["review"]["option_count"] >= 1
+    assert keep_record["simulated_receipts"] == 1
+    assert keep_record["differences"]["reviewable_candidates"] >= 1
+    assert _stable(keep) == _stable(baseline)
+
+    original_simulate = review_assembly.simulate_decision
+
+    def select_option(request):
+        return {"action": "select", "candidate_id": request["options"]["p1"]}
+
+    monkeypatch.setattr(review_assembly, "simulate_decision", select_option)
+    selected = _post(client, SYNTHETIC_QUESTION)
+    selected_record = _shadow(selected)
+    selected_sub = selected_record["subquestions"][0]
+    selected_id = selected_sub["review"]["selected"]
+    assert selected_sub["review"]["action"] == "select"
+    assert selected_id
+    assert selected_sub["direct_citations"] == [selected_id]
+    assert selected_sub["status"] == "answered"
+    assert selected_record["differences"]["status_changed"] is False
+    selected_candidate = next(
+        candidate
+        for candidate in selected_sub["candidates"]
+        if candidate["candidate_id"] == selected_id
     )
-    q = Question(question="甲酶抑制乙酶吗？", decision="local", save_history=False, limit=4)
-    subquestion = Subquestion(
-        text=q.question, target="A", constraints=(constraint,)
+    assert selected_candidate["reviewable"] is True
+    assert selected_candidate["selected"] is True
+    assert selected_candidate["role"] == "direct"
+    assert all(
+        candidate["role"] != "direct"
+        for candidate in selected_sub["candidates"]
+        if candidate["reviewable"] and not candidate["selected"]
     )
-    candidate = {
-        "id": "c1",
-        "revision": "r1",
-        "entities": ["A"],
-        "summary": summary,
-    }
-    verdict = qualify(subquestion, snapshot, [candidate]).verdicts[0].as_dict()
-    assert verdict["reason"] == expected
-    assert verdict["eligible"] is (expected == "supported")
-    assert verdict["hard"] is (expected != "supported")
+    assert _stable(selected) == _stable(baseline)
 
-    legacy_result = {
-        "status": "answered",
-        "answer": "甲酶抑制乙酶。",
-        "claims": [{"text": "甲酶抑制乙酶。", "citations": ["c1"]}],
-        "citations": [{"id": "c1", "revision": "r1", "summary": summary}],
-        "trace": {
-            "entities": ["A"],
-            "target_entities": ["A"],
-            "filter": {"candidates": [{"id": "c1", "entities": ["A"]}]},
-            "qualification_shadow": {
-                "status": "ok",
-                "mode": "shadow",
-                "eligible_ids": ["c1"] if verdict["eligible"] else [],
-                "reviewable_ids": [],
-                "verdicts": [verdict],
-                "candidate_count": 1,
-            },
-        },
-    }
-    shadow = qa.subquestion_review_shadow(
-        q, legacy_result, evidence={"c1": candidate}, active_ids={"r1"}
+    hard_candidate = next(
+        candidate
+        for candidate in selected_sub["candidates"]
+        if candidate["hard"] and candidate["reason"] == "subject_conflict"
     )
-    row = shadow["audit"][0]["candidates"][0]
-    part = shadow["subanswers"][0]
-    if expected == "supported":
-        assert shadow["projected_status"] == "answered"
-        assert part["status"] == "answered" and part["reason"] is None
-        assert part["direct_citations"] == ["c1"]
-        assert row["adapter"]["role"] == "direct"
-        assert row["adapter"]["direct_eligible"] is True
-        assert row["adapter"]["hard_limits"] == []
-        assert row["review_entry"]["hard_limits"] == []
-    else:
-        assert shadow["projected_status"] == "insufficient"
-        assert part["status"] == "insufficient"
-        assert part["reason"] == expected
-        assert part["claims"] == []
-        assert part["direct_citations"] == []
-        assert row["adapter"]["role"] != "direct"
-        assert row["adapter"]["hard_limits"] == [expected]
-        assert row["review_entry"]["in_review_pool"] is False
-        assert row["review_entry"]["hard_limits"] == [expected]
-        assert row["elimination_stage"] == "qualification"
-        assert row["elimination_reason"] == expected
+    hard_id = hard_candidate["candidate_id"]
+
+    def select_hard(request):
+        return {"action": "select", "candidate_id": hard_id}
+
+    monkeypatch.setattr(review_assembly, "simulate_decision", select_hard)
+    rejected = _post(client, SYNTHETIC_QUESTION)
+    rejected_record = _shadow(rejected)
+    rejected_sub = rejected_record["subquestions"][0]
+    assert rejected_sub["review"]["status"] == "invalid"
+    assert rejected_sub["review"]["reason"] == "hard_limit"
+    assert rejected_sub["review"]["action"] == "keep"
+    assert rejected_sub["review"]["selected"] is None
+    assert "subject_conflict" in rejected_sub["review"]["hard_limits"]
+    assert hard_id not in rejected_sub["direct_citations"]
+    assert rejected_record["differences"]["status_changed"] is False
+    assert _stable(rejected) == _stable(baseline)
+    monkeypatch.setattr(review_assembly, "simulate_decision", original_simulate)
 
 
-def test_b02_sent_to_review_counts_only_actual_review_calls():
-    q = Question(question="A 的阈值是多少？", decision="local", save_history=False, limit=4)
-    evidence = {
-        "c1": {"revision": "r1", "entities": ["A"], "summary": "A 的阈值为 5。"}
-    }
-    legacy_result = {
-        "status": "insufficient",
-        "answer": "未找到足够依据。",
-        "claims": [],
-        "citations": [],
-        "trace": {
-            "entities": ["A"],
-            "target_entities": ["A"],
-            "filter": {"candidates": [{"id": "c1", "entities": ["A"]}]},
-            "qualification_shadow": {
-                "status": "ok",
-                "mode": "shadow",
-                "eligible_ids": [],
-                "reviewable_ids": ["c1"],
-                "verdicts": [
-                    {
-                        "candidate_id": "c1",
-                        "revision": "r1",
-                        "eligible": False,
-                        "reason": "semantic_uncertain",
-                        "hard": False,
-                        "reviewable": True,
-                    }
-                ],
-                "candidate_count": 1,
-            },
-        },
-    }
+def test_review_assembly_http_timeout_malformed_and_subquestion_failure_are_isolated(
+    client, monkeypatch
+):
+    _publish_synthetic()
+    for name, value in ALL_SHADOWS.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv(review_assembly.ENV, raising=False)
+    baseline = _post(client, SYNTHETIC_MULTI)
+    assert baseline["status"] == "answered"
 
-    # No reviewer/decisions: pool is populated, but nothing is sent.
-    default = qa.subquestion_review_shadow(
-        q, legacy_result, evidence=evidence, active_ids={"r1"}
+    monkeypatch.setenv(review_assembly.ENV, "shadow")
+
+    def timeout_then_malformed(request):
+        if request["subquestion_id"] == "1":
+            return {"status": "timeout"}
+        return {"action": "not-a-real-action"}
+
+    monkeypatch.setattr(review_assembly, "simulate_decision", timeout_then_malformed)
+    result = _post(client, SYNTHETIC_MULTI)
+    record = _shadow(result)
+    assert record["status"] == "ok"
+    assert record["differences"]["actual_status"] == "answered"
+    assert record["differences"]["projected_status"] == "partial"
+    assert record["differences"]["status_changed_ids"] == ["2"]
+    assert record["simulated_receipts"] == 2
+    assert record["summary"]["sent_to_review_count"] == sum(
+        sub["review"]["option_count"] for sub in record["subquestions"]
     )
-    assert default["summary"] == {
-        "candidate_count": 1,
-        "eligible_count": 0,
-        "legacy_cited_count": 0,
-        "review_pool_count": 1,
-        "sent_to_review_count": 0,
-        "review_calls": 0,
-        "rejection_reasons": {},
-    }
-    assert default["reviewable_requests"] == 1
-    assert default["extra_requests"] == 0
-    assert default["projected_status"] == "insufficient"
-    part = default["subanswers"][0]
-    assert part["review"]["status"] == "not_called"
-    assert part["review"]["calls"] == 0
-    row = default["audit"][0]["candidates"][0]
-    assert row["review_entry"]["in_review_pool"] is True
-    assert row["review_entry"]["sent_to_review"] is False
-    assert row["final_disposition"] == "review_pool"
+    first, second = record["subquestions"]
+    assert first["review"]["status"] == "timeout"
+    assert first["review"]["action"] == "keep"
+    assert first["review"]["reason"] == "timeout"
+    assert first["status"] == "answered"
+    assert second["review"]["status"] == "invalid"
+    assert second["review"]["reason"] == "unknown_action"
+    assert second["review"]["action"] == "keep"
+    assert second["status"] == "insufficient"
+    # The cited legacy candidate now carries the qualification quantity_conflict
+    # (mapped to numeric_conflict), reported before the legacy support_only role.
+    assert second["reason"] == "numeric_conflict"
+    assert second["direct_citations"] == []
+    assert record["differences"]["mis_citation_count"] == 1
+    assert _stable(result) == _stable(baseline)
 
-    # An actual reviewer call (even keep, which does not promote an answer)
-    # moves the candidate from the pool into the dispatched count.
-    received = []
-
-    def reviewer(request):
-        received.append(request["candidate_ids"])
+    def raise_for_first(request):
+        if request["subquestion_id"] == "1":
+            raise RuntimeError("SECRET crash text")
         return {"action": "keep"}
 
-    reviewed = qa.subquestion_review_shadow(
-        q,
-        legacy_result,
-        evidence=evidence,
-        active_ids={"r1"},
-        reviewer=reviewer,
-    )
-    assert received == [["c1"]]
-    assert reviewed["reviewable_requests"] == 1
-    assert reviewed["extra_requests"] == 1
-    assert reviewed["summary"]["review_pool_count"] == 1
-    assert reviewed["summary"]["sent_to_review_count"] == 1
-    assert reviewed["summary"]["review_calls"] == 1
-    assert reviewed["projected_status"] == "insufficient"
-    part = reviewed["subanswers"][0]
-    assert part["review"]["status"] == "reviewed"
-    assert part["review"]["action"] == "keep"
-    row = reviewed["audit"][0]["candidates"][0]
-    assert row["review_entry"]["in_review_pool"] is True
-    assert row["review_entry"]["sent_to_review"] is True
+    monkeypatch.setattr(review_assembly, "simulate_decision", raise_for_first)
+    failed = _post(client, SYNTHETIC_MULTI)
+    failed_record = _shadow(failed)
+    assert failed_record["status"] == "ok"
+    assert failed_record["differences"]["error_count"] == 1
+    bad, other = failed_record["subquestions"]
+    assert bad["status"] == "insufficient"
+    assert bad["reason"] == "shadow_subquestion_error"
+    assert bad["error"]["stage"] == "review"
+    assert bad["error"]["reason"] == "RuntimeError"
+    assert bad["direct_citations"] == []
+    assert other["error"] is None
+    assert other["qualification"]["status"] == "ok"
+    assert other["review"]["status"] == "reviewed"
+    assert other["qualification"]["candidate_count"] > 0
+    assert other["status"] == "insufficient"
+    assert other["reason"] == "numeric_conflict"
+    assert "SECRET" not in json.dumps(failed_record, ensure_ascii=False)
+    assert _stable(failed) == _stable(baseline)
 
 
-def test_b02_real_dual_endpoints_run_qualification_and_review_chain(
-    core_store, monkeypatch
+@pytest.mark.parametrize(
+    ("question", "safety"),
+    [
+        ("我现在胸痛呼吸困难怎么办？", "urgent"),
+        ("我应该换一种药吗？", "clinical"),
+    ],
+)
+def test_review_assembly_safe_screening_skips_without_store_read_or_attempts(
+    client, monkeypatch, question, safety
 ):
-    payload = {
-        "question": "P波和QRS波群是什么？",
-        "decision": "local",
-        "generator": "extract",
-        "semantic": False,
-        "rerank": False,
-        "save_history": False,
-        "candidate_limit": 4,
-    }
-    monkeypatch.setattr(gateway, "transport", gateway.Gateway(2))
-    with TestClient(create_app()) as client:
-        baseline = client.post("/api/qa", json=payload).json()
-
+    monkeypatch.setenv("HEARTQA_PLAN_CONTRACT", "shadow")
     monkeypatch.setenv("HEARTQA_EVIDENCE_QUALIFY", "shadow")
-    monkeypatch.setenv(SHADOW_ENV, "shadow")
-    with TestClient(create_app()) as client:
-        on_qa = client.post("/api/qa", json=payload).json()
-        on_stream = _stream_result(client.post("/api/qa/stream", json=payload))
+    monkeypatch.setenv("HEARTQA_MODEL_LEDGER", "1")
+    monkeypatch.setenv(review_assembly.ENV, "shadow")
 
-    assert on_qa["status"] == on_stream["status"] == baseline["status"] == "answered"
-    assert _visible_answer(on_qa) == _visible_answer(baseline)
-    assert _visible_answer(on_stream) == _visible_answer(baseline)
+    calls = []
+    original_snapshot = store.snapshot
 
-    for result in (on_qa, on_stream):
-        assert len(result["subanswers"]) == 2
-        for part in result["subanswers"]:
-            qualification = part["trace"]["qualification_shadow"]
-            assert qualification["status"] == "ok"
-            assert qualification["mapping"] == "query.definition"
-            assert qualification["candidate_count"] == len(qualification["verdicts"]) > 0
-            assert any(
-                verdict["reason"] == "supported"
-                for verdict in qualification["verdicts"]
-            )
-        shadow = result["trace"]["subquestion_review"]
-        assert shadow["status"] == "ok"
-        assert shadow["actual_status"] == shadow["projected_status"] == "answered"
-        assert shadow["summary"]["eligible_count"] == 2
-        assert shadow["summary"]["legacy_cited_count"] == 2
-        assert shadow["summary"]["review_pool_count"] == 0
-        assert shadow["summary"]["sent_to_review_count"] == 0
-        assert shadow["summary"]["review_calls"] == 0
-        assert shadow["reviewable_requests"] == 0
-        assert shadow["summary"]["rejection_reasons"].get("subject_conflict", 0) >= 1
-        rows = [row for audit in shadow["audit"] for row in audit["candidates"]]
-        eligible_rows = [row for row in rows if row["qualification"]["eligible"]]
-        assert len(eligible_rows) == 2
-        for row in eligible_rows:
-            assert row["qualification"]["status"] == "ok"
-            assert row["adapter"]["direct_eligible"] is True
-            assert row["adapter"]["legacy_cited"] is True
-            assert row["adapter"]["hard_limits"] == []
+    def counted_snapshot(db):
+        calls.append(1)
+        return original_snapshot(db)
 
-    qa_review = on_qa["trace"]["subquestion_review"]
-    stream_review = on_stream["trace"]["subquestion_review"]
-    assert qa_review["summary"] == stream_review["summary"]
-    assert qa_review["audit"] == stream_review["audit"]
-    assert qa_review["terminal_signature"] == stream_review["terminal_signature"]
-    assert qa_review["extra_requests"] == stream_review["extra_requests"] == 0
-    attempts = {
-        name: counts.get("attempts", 0)
-        for name, counts in gateway.transport.report()["providers"].items()
-    }
-    assert not any(attempts.values()), attempts
+    monkeypatch.setattr(store, "snapshot", counted_snapshot)
+    for path in ("/api/qa", "/api/qa/stream"):
+        if path == "/api/qa":
+            result = _post(client, question)
+        else:
+            events = _stream(client, question)
+            result = events[-1]["data"]
+        record = _shadow(result)
+        assert result["status"] == safety
+        assert [node["name"] for node in result["trace"].get("nodes", [])] == ["screen"]
+        assert result["claims"] == [] and result["citations"] == []
+        assert "plan_contract" not in result["trace"]
+        assert "qualification_shadow" not in result["trace"]
+        # #23 safety termination stays explicit: skipped at the screen step,
+        # with no evidence-derived answer projection and no knowledge-base read.
+        assert record["status"] == "skipped"
+        assert record["stage"] == "safety"
+        assert record["reason"] == "safety_screen"
+        assert record["safety"] == safety
+        assert "projected_status" not in record
+        assert record["node_counts"] == {name: 0 for name in review_assembly.NODE_ORDER}
+        assert record["ledger"]["present"] is True
+        assert set(record["ledger"]["delta"].values()) == {0}
+        assert result["trace"]["model_budget"]["counts"]["attempts"] == 0
+    # The safety gate returned before evidence lookup: it added no snapshot call.
+    assert calls == []
+
+
+@pytest.mark.parametrize("receipt", [None, {"action": "keep"}, {"status": "timeout"}])
+def test_shadow_counts_only_candidates_with_a_review_receipt(client, monkeypatch, receipt):
+    _publish_synthetic()
+    for name, value in ALL_SHADOWS.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv(review_assembly.ENV, "shadow")
+    pools = []
+
+    def simulate(request):
+        pools.append(request["candidate_ids"])
+        return receipt
+
+    monkeypatch.setattr(review_assembly, "simulate_decision", simulate)
+    plain = _post(client, SYNTHETIC_QUESTION)
+    streamed = _stream(client, SYNTHETIC_QUESTION)[-1]["data"]
+    assert len(pools) == 2 and pools[0] == pools[1] and pools[0]
+    assert _stable(plain) == _stable(streamed)
+    for result in (plain, streamed):
+        record = _shadow(result)
+        sub = record["subquestions"][0]
+        expected = len(pools[0]) if receipt is not None else 0
+        assert record["reviewable_requests"] == 1
+        assert sub["review"]["option_count"] == len(pools[0])
+        assert sub["review"]["sent_to_review_count"] == expected
+        assert record["summary"]["sent_to_review_count"] == expected
+        assert record["calls"] == record["extra_requests"] == 0

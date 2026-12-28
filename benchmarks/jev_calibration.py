@@ -269,12 +269,18 @@ def _mention_tuple(mention):
 
 
 def _unit_of_key(key):
-    if key.startswith("role"):
-        return int(key[4:].split("_", 1)[0])
-    if key.startswith("unit"):
-        return int(key[4:])
-    if key.startswith("ref"):
-        return int(key[3:])
+    try:
+        if key.startswith("role"):
+            return int(key[4:].split("_", 1)[0])
+        if key.startswith("unit"):
+            return int(key[4:])
+        if key.startswith("ref"):
+            return int(key[3:])
+    except ValueError:
+        # This value is diagnostic context for an unexpected answer key.  A
+        # malformed prefix must be reported as invalid_structure, not crash the
+        # decoder before err() can record it.
+        return None
     return None
 
 
@@ -343,6 +349,7 @@ def decode_receipt(sample):
             err("invalid_structure", key, i)
         choice = item.get("choice")
         kind_ok = True
+        resolved_antecedent = None
         if kind == "role":
             if not isinstance(choice, str) or choice not in ROLE_OPTIONS:
                 err("unknown_option", key, i)
@@ -352,17 +359,18 @@ def decode_receipt(sample):
                 err("unknown_option", key, i)
                 kind_ok = False
         else:
+            # Map legal unit options once from the known unit range instead of
+            # calling int() on str.isdigit() (which accepts superscripts like
+            # '²' and unbounded digit strings).
+            allowed_prior = {f"unit{idx}": idx for idx in range(i)}
+            cyclic_units = {f"unit{idx}": idx for idx in range(i, len(units))}
             if choice == "none":
-                pass
-            elif (
-                isinstance(choice, str)
-                and choice.startswith("unit")
-                and choice[4:].isdigit()
-            ):
-                index = int(choice[4:])
-                if index >= i:
-                    err("cyclic_reference", key, i)
-                    kind_ok = False
+                resolved_antecedent = None
+            elif isinstance(choice, str) and choice in allowed_prior:
+                resolved_antecedent = allowed_prior[choice]
+            elif isinstance(choice, str) and choice in cyclic_units:
+                err("cyclic_reference", key, i)
+                kind_ok = False
             else:
                 err("unknown_option", key, i)
                 kind_ok = False
@@ -377,7 +385,7 @@ def decode_receipt(sample):
             err("invalid_confidence", key, i)
         if missing or not kind_ok or "confidence" not in item:
             continue
-        parsed.append((kind, i, j, key, choice, score))
+        parsed.append((kind, i, j, key, choice, score, resolved_antecedent))
 
     if errors:
         return {"valid": False, "errors": errors, "units": [], "decisions": []}
@@ -395,7 +403,7 @@ def decode_receipt(sample):
                 "has_reference": False,
             }
         )
-    for kind, i, j, key, choice, score in parsed:
+    for kind, i, j, key, choice, score, resolved_antecedent in parsed:
         target = by_unit[i]
         if kind == "role":
             target["roles"].append(choice)
@@ -414,7 +422,7 @@ def decode_receipt(sample):
         else:
             target["has_reference"] = True
             target["antecedent_score"] = score
-            target["antecedent"] = None if choice == "none" else int(choice[4:])
+            target["antecedent"] = resolved_antecedent
             decisions.append(
                 {"kind": "antecedent", "unit": i, "index": None, "key": key,
                  "choice": target["antecedent"], "raw_choice": choice,

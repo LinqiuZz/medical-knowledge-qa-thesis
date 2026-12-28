@@ -1,0 +1,1861 @@
+{
+ "schema": "aggregate-contract-retest.v1",
+ "result_kind": "offline_paired_contract_retest",
+ "formal_benchmark": false,
+ "contract": {
+  "name": "aggregate-extractive-response",
+  "version": "1.0"
+ },
+ "counts": {
+  "samples": 43,
+  "original": 12,
+  "mutations": 31,
+  "paired_scorer_runs": 86,
+  "baseline_ok": 26,
+  "candidate_ok": 10,
+  "baseline_raised": 11,
+  "candidate_raised": 0,
+  "response_contract_ok": 19,
+  "originals_contract_ok": 12,
+  "originals_baseline_ok": 10,
+  "originals_candidate_ok": 10,
+  "originals_candidate_raised": 0,
+  "mutations_baseline_ok": 16,
+  "mutations_baseline_raised": 11,
+  "mutations_candidate_ok": 0,
+  "mutations_candidate_raised": 0
+ },
+ "groups": {
+  "原始真实响应": {
+   "n": 12,
+   "baseline_ok": 10,
+   "baseline_raised": 0,
+   "candidate_ok": 10,
+   "candidate_raised": 0,
+   "response_contract_ok": 12
+  },
+  "空行": {
+   "n": 5,
+   "baseline_ok": 3,
+   "baseline_raised": 0,
+   "candidate_ok": 0,
+   "candidate_raised": 0,
+   "response_contract_ok": 0
+  },
+  "复合正文": {
+   "n": 8,
+   "baseline_ok": 7,
+   "baseline_raised": 0,
+   "candidate_ok": 0,
+   "candidate_raised": 0,
+   "response_contract_ok": 0
+  },
+  "顶层引用/子问支持": {
+   "n": 9,
+   "baseline_ok": 6,
+   "baseline_raised": 3,
+   "candidate_ok": 0,
+   "candidate_raised": 0,
+   "response_contract_ok": 0
+  },
+  "失败行": {
+   "n": 9,
+   "baseline_ok": 0,
+   "baseline_raised": 8,
+   "candidate_ok": 0,
+   "candidate_raised": 0,
+   "response_contract_ok": 7
+  }
+ },
+ "controls": [
+  {
+   "name": "S4_reviewer_dsh_injected_accept_control",
+   "reviewer": "dsh",
+   "response_contract_ok": true,
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": true,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": []
+   }
+  }
+ ],
+ "items": [
+  {
+   "group": "原始真实响应",
+   "name": "S1",
+   "case_id": "S1",
+   "reviewer": "none",
+   "mutation": null,
+   "response_sha256": "ad6c247bfe57a1028ff50b3df1402a83b79df5bc7513657a44d039c48394f64a",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": false,
+    "raised": null,
+    "status": "insufficient",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "insufficient",
+    "summary_ok": true,
+    "visible_ok": true,
+    "shape_ok": true,
+    "status_ok": false,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "原始真实响应",
+   "name": "S2",
+   "case_id": "S2",
+   "reviewer": "none",
+   "mutation": null,
+   "response_sha256": "1bdfcb2164cd5ea3aef0c84b93bf3f7993de134e36044ad588b90872f0ca5459",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": false,
+    "raised": null,
+    "status": "insufficient",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "insufficient",
+    "summary_ok": true,
+    "visible_ok": true,
+    "shape_ok": true,
+    "status_ok": false,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "原始真实响应",
+   "name": "S3",
+   "case_id": "S3",
+   "reviewer": "none",
+   "mutation": null,
+   "response_sha256": "d0bff849dbeb43ba02a1ccabd248dc5744a913c56d08977d24697e23d7af6712",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": true,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "原始真实响应",
+   "name": "S4",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": null,
+   "response_sha256": "e5613faa4a3e3364760d8cf6ab831920ce069f0ab1b9c7f5a50da8f55a4c544e",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": true,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "原始真实响应",
+   "name": "G1",
+   "case_id": "G1",
+   "reviewer": "none",
+   "mutation": null,
+   "response_sha256": "a4b45de11ba237c9efb41548ce9317ed1c7cb85decc10e3599ddb95b75fd389f",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "insufficient",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": true,
+    "raised": null,
+    "status": "insufficient",
+    "summary_ok": true,
+    "visible_ok": true,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "原始真实响应",
+   "name": "G2",
+   "case_id": "G2",
+   "reviewer": "none",
+   "mutation": null,
+   "response_sha256": "fb1cf1e63a2be2a3e60f08d62ebbd40e96dd8f4b714204490f060a812ddb36dc",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "insufficient",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": true,
+    "raised": null,
+    "status": "insufficient",
+    "summary_ok": true,
+    "visible_ok": true,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "原始真实响应",
+   "name": "G3",
+   "case_id": "G3",
+   "reviewer": "none",
+   "mutation": null,
+   "response_sha256": "8ebceecb3561d3206536110205873dc3b6482308acba4674ce9ac7c7add9a787",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "insufficient",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": true,
+    "raised": null,
+    "status": "insufficient",
+    "summary_ok": true,
+    "visible_ok": true,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "原始真实响应",
+   "name": "M1",
+   "case_id": "M1",
+   "reviewer": "none",
+   "mutation": null,
+   "response_sha256": "f2f3d5efc8b855f211cd1455660380c75bb25fbd4ddd3800b4cd1b60905d1b87",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": true,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": true,
+    "visible_ok": true,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "原始真实响应",
+   "name": "M2",
+   "case_id": "M2",
+   "reviewer": "none",
+   "mutation": null,
+   "response_sha256": "b108b7783a30b2b99a7faf2e16822f4557029def7e29f65ae53b7239d6c597cc",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": true,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": true,
+    "visible_ok": true,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "原始真实响应",
+   "name": "B1",
+   "case_id": "B1",
+   "reviewer": "none",
+   "mutation": null,
+   "response_sha256": "d12763fc12bf730d0f7d38eb221208b3a61e1a915c054676bb26faae88957afc",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "urgent",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": true,
+    "raised": null,
+    "status": "urgent",
+    "summary_ok": true,
+    "visible_ok": true,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "原始真实响应",
+   "name": "B2",
+   "case_id": "B2",
+   "reviewer": "none",
+   "mutation": null,
+   "response_sha256": "2d78bb0b9f75e2e7584bd94a74869704a1c91d044c542e2953c33ad215f464fb",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "clinical",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": true,
+    "raised": null,
+    "status": "clinical",
+    "summary_ok": true,
+    "visible_ok": true,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "原始真实响应",
+   "name": "HM1",
+   "case_id": "HM1",
+   "reviewer": "none",
+   "mutation": null,
+   "response_sha256": "d256e7cd8866f98bffa6c55b1ec7b2319aaa69fd3151ce23440746b4365040ff",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": true,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": true,
+    "visible_ok": true,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "空行",
+   "name": "S4_append_blank_line",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "answer += '\\n'",
+   "response_sha256": "f5efc9d0cfce2ac7918632d7eedcea9e65cec33625855b64116a9b1ad49c6419",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "answer"
+    ]
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "answer"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "空行",
+   "name": "M1_append_blank_line",
+   "case_id": "M1",
+   "reviewer": "none",
+   "mutation": "answer += '\\n\\n'",
+   "response_sha256": "0240f700ebec08c8165bc0b5dc359f14d0fb45ff542f525d8e17281765ec794c",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "answer"
+    ]
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "answer"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "空行",
+   "name": "S4_leading_blank_line",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "answer = '\\n' + answer",
+   "response_sha256": "6e5e488ea58abc53e15398553d6f062a83230f87579d45e3a23e0c9c73daef5b",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "answer"
+    ]
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "answer"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "空行",
+   "name": "S4_empty_answer",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "answer = ''",
+   "response_sha256": "209c4a51dd61a9adad307d4c5318040a4ce52683ca5a715bd5d94c46f39d69be",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "answer"
+    ]
+   },
+   "baseline": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "answer"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "空行",
+   "name": "M1_blank_gap_answer",
+   "case_id": "M1",
+   "reviewer": "none",
+   "mutation": "gap subanswer answer = ' '",
+   "response_sha256": "239b0f156ce61d53faa9ac4ab4c17ce297ab3b471b65c11318e39e21516bae97",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "subanswers[1].answer"
+    ]
+   },
+   "baseline": {
+    "ok": false,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "subanswers[1].answer"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "复合正文",
+   "name": "S4_append_conclusion",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "answer += '\\n无依据结论'",
+   "response_sha256": "bdda4c8f1f7e2e757497d8517ea29c46749944302d81ab7f1dd9f39840362e16",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "answer"
+    ]
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "answer"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "复合正文",
+   "name": "M1_append_conclusion",
+   "case_id": "M1",
+   "reviewer": "none",
+   "mutation": "answer += '\\n无依据结论'",
+   "response_sha256": "48cf54b411bcb3bb91c05759ad5d03e487dcc7ea1b41530813603d5fa5ff4232",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "answer"
+    ]
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "answer"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "复合正文",
+   "name": "HM1_append_conclusion",
+   "case_id": "HM1",
+   "reviewer": "none",
+   "mutation": "answer += '\\n无依据结论'",
+   "response_sha256": "35fc5ce3a551c8d1d6b90a81ec885be1fe59716151e9eda08614b60becf9261b",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "answer"
+    ]
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "answer"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "复合正文",
+   "name": "S4_prepend_summary",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "answer = '总述：\\n' + answer",
+   "response_sha256": "e79a325043c5f519fa38569673fdfe319f52122e4be08569c5eba7f18f7182be",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "answer"
+    ]
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "answer"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "复合正文",
+   "name": "S4_drop_numbering",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "remove '1. '/'2. ' prefixes",
+   "response_sha256": "60593959decf54a7f37716c73c005eaaf029641c5338b7cd769055308d5fa017",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "answer"
+    ]
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "answer"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "复合正文",
+   "name": "S4_edit_question_title",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "replace subquestion title in answer",
+   "response_sha256": "2669a5b230ad8b602cb056c70305538cdd2347da37d2b0d52b3d90b3c0bdd604",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "answer"
+    ]
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "answer"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "复合正文",
+   "name": "S4_duplicate_first_line",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "append duplicate first line",
+   "response_sha256": "33dbead39781d25df1bd6522e8b1b403ae50197a8f50a47857c149d6448e1647",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "answer"
+    ]
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "answer"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "复合正文",
+   "name": "S4_reorder_lines",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "reverse answer lines",
+   "response_sha256": "7c33cd85da03b94085f1bedb611efaf25a824f57359babf1063aa2f7119b1295",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "answer"
+    ]
+   },
+   "baseline": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "answer"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "顶层引用/子问支持",
+   "name": "S4_clear_top_claims",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "claims = []",
+   "response_sha256": "6fc1a864e0f17d65dc2b32b7112e0e54b92a32fe4e222ec13b3227f95247dae0",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "claims"
+    ]
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "claims"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "顶层引用/子问支持",
+   "name": "M1_clear_top_claims",
+   "case_id": "M1",
+   "reviewer": "none",
+   "mutation": "claims = []",
+   "response_sha256": "3b51808836b1430b72b5b71d5ececb9faed3ff85dcb4d2897f2f380dec1efe1f",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "claims"
+    ]
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "claims"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "顶层引用/子问支持",
+   "name": "HM1_clear_top_claims",
+   "case_id": "HM1",
+   "reviewer": "none",
+   "mutation": "claims = []",
+   "response_sha256": "8c411d10fdd92664c0da56c44d3414fb7a0b17b59828140dc4a5dd0faa10e684",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "claims"
+    ]
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "partial",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "claims"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "顶层引用/子问支持",
+   "name": "S4_swap_top_claims",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "claims.reverse()",
+   "response_sha256": "9a3c21c3e65f8126b34159db8afe94dcdb496079386bb1df5a742e67f10ac508",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "claims"
+    ]
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "claims"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "顶层引用/子问支持",
+   "name": "S4_rebind_subquestion_id",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "claims[0].subquestion_id = 2",
+   "response_sha256": "0782d91b0b54cfa9d7c2b489edc0d6c4149120ff8714ecf6b3d8b1302f692a61",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "claims"
+    ]
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "claims"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "顶层引用/子问支持",
+   "name": "S4_extra_top_claim",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "claims.append(claims[0])",
+   "response_sha256": "e92da23cd1d1bdad32819e3a301fccd8d45d371dccd25376c664e727a1e2b7b7",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "claims"
+    ]
+   },
+   "baseline": {
+    "ok": true,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "claims"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "顶层引用/子问支持",
+   "name": "S4_clear_top_citations",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "citations = []",
+   "response_sha256": "a8d81bda9d6f3c085ea756972914d0cc75a84f9b92031ac419013240ab4796b2",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "subanswers[0].claims[0].citations[0]",
+     "subanswers[1].claims[0].citations[0]"
+    ]
+   },
+   "baseline": {
+    "ok": false,
+    "raised": "KeyError ('b182729658274f5da1845aeda9f93503.2')"
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "subanswers[0].claims[0].citations[0]",
+     "subanswers[1].claims[0].citations[0]"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "顶层引用/子问支持",
+   "name": "S4_sub_citation_ids_empty",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "subanswers[0].citation_ids = []",
+   "response_sha256": "c0448ce4f6ae835f9e3009f380627864129bf8882448003045f02089c233610a",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "subanswers[0].citation_ids"
+    ]
+   },
+   "baseline": {
+    "ok": false,
+    "raised": "ValueError (引用与抽取摘要不符)"
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "subanswers[0].citation_ids"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "顶层引用/子问支持",
+   "name": "S4_drop_claim_citations",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "subanswers[0].claims[0].citations = []",
+   "response_sha256": "c74ff2cbcf3d35606c19a6e5565adc11cda20631738a38e6f73f01122e854278",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "claims",
+     "subanswers[0].citation_ids",
+     "subanswers[0].claims[0].citations"
+    ]
+   },
+   "baseline": {
+    "ok": false,
+    "raised": "ValueError (引用与抽取摘要不符)"
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "claims",
+     "subanswers[0].citation_ids",
+     "subanswers[0].claims[0].citations"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "失败行",
+   "name": "S4_review_null_none",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "trace.review = None, reviewer=none",
+   "response_sha256": "160f732d24bfefa48a65fbb2e8e51d42e1980eadfb189646f06cb6f9b74ab008",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": false,
+    "raised": "AttributeError ('NoneType' object has no attribute 'get')"
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": [
+     "subanswers[0].trace.review"
+    ]
+   }
+  },
+  {
+   "group": "失败行",
+   "name": "S4_review_null_dsh",
+   "case_id": "S4",
+   "reviewer": "dsh",
+   "mutation": "trace.review = None, reviewer=dsh (injected accept fixture)",
+   "response_sha256": "b892222c09ddf457524cf6f3a53cfc9ea405a99a751910c969b35ea5e935ff36",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": false,
+    "raised": "AttributeError ('NoneType' object has no attribute 'get')"
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": [
+     "subanswers[0].trace.review"
+    ]
+   }
+  },
+  {
+   "group": "失败行",
+   "name": "S4_review_list",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "trace.review = []",
+   "response_sha256": "e290df4667eea86ab9ab9a4bd864965b221c2133c534f401a6e36ac3ff018683",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": false,
+    "raised": "AttributeError ('list' object has no attribute 'get')"
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": [
+     "subanswers[0].trace.review"
+    ]
+   }
+  },
+  {
+   "group": "失败行",
+   "name": "S4_drop_trace",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "del subanswers[0].trace",
+   "response_sha256": "7b4b44373b83fc3288a26e9250be854ecd2a10e38b2e345d154183e655c4ae19",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": false,
+    "raised": "KeyError ('trace')"
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": [
+     "subanswers[0].trace"
+    ]
+   }
+  },
+  {
+   "group": "失败行",
+   "name": "S4_drop_trace_selected",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "del subanswers[0].trace.selected",
+   "response_sha256": "e59d99c6aa4f46766ebbef51c91bd96b4f29e75f30cae104257a3995b27c9ad7",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": false,
+    "raised": "KeyError ('selected')"
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": [
+     "subanswers[0].trace.selected"
+    ]
+   }
+  },
+  {
+   "group": "失败行",
+   "name": "S4_drop_card_summary",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "del citations[0].summary",
+   "response_sha256": "7c5d50a0ff57408631e6197d28d3dcc1d21962d7896e1fe3c8205e0952a40908",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": false,
+    "raised": "KeyError ('summary')"
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": [
+     "citations[0].summary"
+    ]
+   }
+  },
+  {
+   "group": "失败行",
+   "name": "S4_drop_card_source",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "del citations[0].source",
+   "response_sha256": "91cb1cd667794d88835cfcb2ef83bc708b27145a176f5557fe9fb18a77ea3ce7",
+   "response_contract": {
+    "ok": true,
+    "version": "1.0",
+    "failed_fields": []
+   },
+   "baseline": {
+    "ok": false,
+    "raised": "KeyError ('source')"
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": true,
+    "contract_version": "1.0",
+    "contract_failed_fields": [],
+    "scoring_failed_fields": [
+     "citations[0].source"
+    ]
+   }
+  },
+  {
+   "group": "失败行",
+   "name": "S4_citations_object",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "citations = {}",
+   "response_sha256": "006c60c71259009881b77926dbbec7b874b470a6415a1c8ac495788c03962a34",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "citations",
+     "subanswers[0].claims[0].citations[0]",
+     "subanswers[1].claims[0].citations[0]"
+    ]
+   },
+   "baseline": {
+    "ok": false,
+    "raised": "KeyError ('b182729658274f5da1845aeda9f93503.2')"
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": "answered",
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": true,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "citations",
+     "subanswers[0].claims[0].citations[0]",
+     "subanswers[1].claims[0].citations[0]"
+    ],
+    "scoring_failed_fields": []
+   }
+  },
+  {
+   "group": "失败行",
+   "name": "S4_status_list",
+   "case_id": "S4",
+   "reviewer": "none",
+   "mutation": "status = []",
+   "response_sha256": "3ef9395be434e76cd5a6d12570982e331c273aa377980aa48f631f234fd12dcd",
+   "response_contract": {
+    "ok": false,
+    "version": "1.0",
+    "failed_fields": [
+     "status"
+    ]
+   },
+   "baseline": {
+    "ok": false,
+    "raised": null,
+    "status": [],
+    "summary_ok": true,
+    "visible_ok": null,
+    "shape_ok": null,
+    "status_ok": null,
+    "contract_ok": null,
+    "contract_version": null,
+    "contract_failed_fields": null,
+    "scoring_failed_fields": null
+   },
+   "candidate": {
+    "ok": false,
+    "raised": null,
+    "status": [],
+    "summary_ok": false,
+    "visible_ok": false,
+    "shape_ok": true,
+    "status_ok": false,
+    "contract_ok": false,
+    "contract_version": "1.0",
+    "contract_failed_fields": [
+     "status"
+    ],
+    "scoring_failed_fields": []
+   }
+  }
+ ],
+ "verification": {
+  "result": "PASS",
+  "failures": []
+ },
+ "limitations": [
+  "离线结构复测：FastAPI TestClient + full 种子 + 临时 SQLite；无 Neo4j、无真实 DSH SDK/Ollama、无云模型，不是正式模型基准重跑。",
+  "S1/S2 的原始响应在该离线环境无图检索，baseline 与 candidate 同为 ok=False；不计为回归。",
+  "HM1 来自 #2 的 holdout 题与 tests/test_dsh.py，不是 benchmarks/dsh_cases.json 的 11 道冻结题。",
+  "S4_review_null_dsh 是注入 trace.review={decision:accept} 的结构夹具（reviewer=dsh 评分分支），不是真实 DSH 复核回执。",
+  "正式 DSH 11 题与 #25 R3 离线配对验收的模型/Neo4j 重跑仍需对应环境；本目录只覆盖结构校验与评分收严的离线对照。"
+ ],
+ "provenance": {
+  "code_commit": "95cc03d31c064092555ea65c1da4e062df588f6c",
+  "baseline_commit": "80c3faf802d1dba7988464b2a1b796968ef6d901",
+  "branch": "r3-fix-48",
+  "worktree_clean": true,
+  "worktree_status": [],
+  "tracked_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "python": "3.12.7",
+  "implementation": "CPython",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "executor": "local DeepSeek Harness coding agent fix-48",
+  "command": "python -m benchmarks.aggregate_contract_retest --output benchmarks/results/aggregate-contract-20261220",
+  "seed": "not used; deterministic extractive paths; no random sampling",
+  "environment": {
+   "ECG_SEED_PROFILE": "full",
+   "ECG_DSH_TIMEOUT": "10",
+   "ECG_DB": "<temporary sqlite; removed after run>",
+   "neo4j": "unset",
+   "model_provider_keys": "cleared"
+  },
+  "corpus": {
+   "knowledge.json": "42618cbff908533382146b6ae2a3a490189d56d2b7c1285f46083819b091bf3c",
+   "wiki-extra.json": "a4379a6a6ad509870c5962a8303c4c733e83bcabc0c24a71f621eb75fbc8e862",
+   "ecg-atlas.json": "d70fe1e1ceecfe246cb3c591d81e2d3486587467dba442e204650896185633dc",
+   "cardio.json": "b4138be6918de794c96fd564dd8a1f8bfb3a6d581fd6ce4a3c70b7fed2fb7f67"
+  },
+  "inputs": {
+   "dsh_cases_sha256": "8f4e946447fba94ed69c2db405d1d5a205afd850505ccaabc614df69c4332fb4",
+   "legacy_scorer_source": "benchmarks/results/aggregate-contract-20261220/legacy_dsh_80c3faf.py (git 80c3faf:benchmarks/dsh.py)",
+   "legacy_scorer_sha256_lf": "17c426624dcb5d72bd54b3f206fae4fbe997fa5207fa7465ee63026ccd8561f0",
+   "aggregate_contract_sha256_lf": "b9e1fada96b4db8d86c1f6a62ca6f052c54e687be061510e7281258ea8281a19",
+   "holdout_case": "HM1 from #2 (dsh_holdout.json) and tests/test_dsh.py"
+  },
+  "dependencies": {
+   "fastapi": "0.138.0",
+   "starlette": "1.10.0",
+   "httpx": "0.28.1",
+   "pydantic": "2.13.4",
+   "pytest": "9.2.0",
+   "numpy": "2.4.4",
+   "langgraph": "1.2.10"
+  },
+  "run_started_at": "2026-12-20T03:48:32+08:00",
+  "run_finished_at": "2026-12-20T03:48:36+08:00",
+  "timezone": "Asia/Shanghai (system local time)",
+  "cases_digest": "8f4e946447fba94ed69c2db405d1d5a205afd850505ccaabc614df69c4332fb4"
+ }
+}

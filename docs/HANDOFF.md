@@ -1,6 +1,12 @@
 # 毕业设计交接
 
+默认种子 `textbooks` 含 2,073 个来源、2,207 段问答证据、2,421 个实体和 2,506 条关系。6 本开放教材的 98 个章节另有 13,575 段英文原文。
+
 仓库已公开，克隆与只读浏览无需授权凭据；贡献与仓库治理见 [参与贡献](../CONTRIBUTING.md) 与 [仓库管理规范](REPOSITORY_MANAGEMENT.md)。
+
+## 2026-12-18　#38 实验可信度审计与数据隔离
+
+[审计与纠偏报告](../benchmarks/results/eval-integrity-20261218/report.md) 与 [评测清单](../benchmarks/manifests/eval_manifests.json) 已落盘；旧结果只读保留。路由/段落/JEV/LoRA 四任务按样本 ID、规范题面、模板、证据段落、来源族 5 维审计训练与评测交集；`atlas-cases`、`atlas-holdout`、`architecture-probes`、`cardio-heldout`、`passage-heldout`、`bridge-hard`、`mixed-zh`、`textbook-hard`、`hpo-hard`、`independent-*` 与 LoRA 12 题均登记为 `development_regression`，不得再称独立留出。JEV `jev-calibration-20261218` 的 v1 规划输入曾读取 `gold_unit`（已移除）；74 题为 A 失败错题子集，严禁外推全量净收益，默认策略保持 `baseline-0.80`。`jev_calibration_e2.py` 升级为 v2：规划输入只取非金标运行字段，缺失项显式 `not_replayable`，执行与评分隔离；合成数据验证未读取金标路径可独立跑完。历史原始材料缺失的项已标为未核验，待按来源/模板分组重新冻结新的留出集。
 
 ## 2026-12-18　架构升级工单与派发
 
@@ -30,6 +36,10 @@
 更新：Round 8 的 #29/#30 独立复核阻塞项修复在 `8a0a2f2`。`multihop_runner.py` 只把明确的 `app.graph.GraphUnavailable` 当作 unverified，非零 API 调用、候选超限、评分异常按臂一致传播且 CLI 非零退出、不写成功回执（#29）；`elapsed_ms` 只从秒换算一次，`benchmarks.retrieval.score(..., elapsed_ms)` 按 ms 舍入（#30）。仅旧 Round 6 snapshot-graph 报告的时延列失效（100 个逐题 ms + 16 个 P50/P95/clean 汇总，不能乘 1000），非时延逐题字段不变（116 个差异全为时延；strip ms 后规范 SHA 一致）。新增 22 条公开合成回归，`test_multihop_ablation.py` 68 条，14 个架构测试文件 **410** 条；无临时输入全量 **937 passed, 25 skipped**（98.46s），带 4 份临时输入默认/ledger 均 **939 passed, 23 skipped**（102.01s / 102.28s），已删临时输入。见 [Round 8 更正报告](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/report.md)、[对账](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/reconciliation.json) 与 [故障注入 before/after](../benchmarks/results/v3-architecture-20261218-snapshot-graph-latency-fix/fault-injection-after-review.json)。#12/#14/#29/#30 仍保持 open，待维护者验收。
 更新：Round 9（code `511fd04`）补了 #14 的可复算公开合成验收报告：[report.md](../benchmarks/results/architecture-ablation-public-20261218/report.md)。公开合成 12 题 development：四臂 strict_ok 7/10/9/12；B−A 新增4/退步1、精确 McNemar p=0.375；网关 attempts=23/completed=23、actual_cost=null；本机描述性 P50/P95 见报告。刷新了此前过时的 #6–#13 delivery summary 并为夹具加新鲜度断言；29 条 #14 测试通过，无临时输入全量 **937 passed, 25 skipped**（94.89s）。仍不是独立留出/无真实调用，#14 保持 open。
 
+## 2026-12-18　#39 链式关系跨度与显式步数
+
+`app/chain.py` 改为统一候选解析：候选带起止坐标、关系、方向与显式次数，同一语义片段只解释一次，保留独立连续关系，冲突与超范围显式层数返回 `clarify`；`app/planning.py` 接入澄清原因。旧实现保留在 `ECG_CHAIN_PLAN=legacy`（或 `old`/`v1`、`legacy=True`）。`QT间期起点所在波群是什么` 的跨度由 `(4,6)` 修正为完整 `(4,10)`、锚点为 `QT间期`；`心房颤动向上查两级上位表型是什么` 与去掉后缀的问法均为 2 跳。新增并扩展 `tests/test_chain_plan_parsing.py`（Round 3 后 28 个测试函数、146 个参数化用例），未改冻结题集；[审计脚本](../benchmarks/multihop_plan_audit.py) 在同一逻辑快照（`4a060d2b…`）上复跑公开 v1/v2（各 36 题）与本机 v3 链题（25 题，原题面不落盘）：规划语义变化 0、预期步骤 97/97 命中，跨度变化 v1 16 题 / v2 18 题（均为显式步数重复 span 合并），检索签名变化 0；详见[报告](../benchmarks/results/multihop-plan-39-20261218/report.md)。Round 3 修复（`31b9266`、`defdcf2`）见[修复后验证](../benchmarks/results/multihop-plan-39-20261218/verification-defdcf2.md)与[审查 head 基线](../benchmarks/results/multihop-plan-39-20261218/verification-ae13d0ab.md)。Round 4（2026-12-20）修复校验脚本（`9bf5f20`）后在干净 `9bf5f20` 上独立重跑审计：首次历史证据缺失、部分解决；新增复测完整记录，不替代首次（首次未知项保持未知），见[复测报告](../benchmarks/results/multihop-plan-39-20261220-rerun/report.md)。
+
 ## 2026-12-16　检索优化起点
 
 先看 [37 条证据损失诊断](../benchmarks/results/retrieval100/diagnosis/report.md) 和 [逐题变化](../benchmarks/results/retrieval100/diagnosis/paired.csv)。报告里的“合并版”指固定提交 `3b1486b`，“本地工作区”指本次一并提交的新版实现。两者均使用同一套 9 来源、13 段资料的冻结 BM25 实验。合并版通过 58/100，新版通过 49/100。该对照没有测量线上全库、JEV 或重排效果。
@@ -54,7 +64,7 @@ python -m benchmarks.diagnose_retrieval100
 
 2026-12-15 跨来源检索与独立复测。先读[本轮报告](../benchmarks/results/bridge/report.md)。27ed3f9 解决旧 13 题，59c777a 冻结新题，8f8695b 修复评分器对 B 前缀的误判，538c0b3 保存独立首测。7f4b6a1 修复问法并加入同题回归。主实验组合 8 段两种评分均为 43/48，后续同题 48/48。保留冻结报告和原评分模型。下一轮可用未参与编题的自然问题、存在多目标或缺边的负例及跨文档同义问法检验泛化。
 
-2026-12-15 中文医学资料与混合多跳。先读[最新报告](../benchmarks/results/mixed/report.md)、[来源目录](../benchmarks/results/mixed/SOURCES.md)和[运行手册](../START_HERE.md)。本地分支 fix/audit-12d0043 的 c895e04 冻结资料、题集和评分标准。142abd3 兼容检索计时为空的未解析题。7078e3c 加入报告、看板与 Langfuse 离线导出。日常库默认 zhmix，历史 HPO 实验用独立 extended 库。不要混用图命名空间。
+2026-12-15 中文医学资料与混合多跳。先读[最新报告](../benchmarks/results/mixed/report.md)、[来源目录](../benchmarks/results/mixed/SOURCES.md)和[运行手册](../START_HERE.md)。本地分支 fix/audit-12d0043 的 c895e04 冻结资料、题集和评分标准。142abd3 兼容检索计时为空的未解析题。7078e3c 加入报告、看板与 Langfuse 离线导出。当时的日常库默认 zhmix，历史 HPO 实验用独立 extended 库。不要混用图命名空间。
 
 组合 8 段时规则 27/48、模型 28/48，开启终点补查后均为 35/48。本轮已补齐 13 题。已有 48 题从此用于回归，迭代后换题验证。保留本机密钥、模型和数据库，不随源码分发。
 
@@ -136,7 +146,7 @@ GitHub 在 2026-12-15 有三个打开的 PR，基线均为 12d0043。先看 [#1]
 
 - 按 README 安装 requirements-dsh.txt，先运行 python -m benchmarks.dsh probe。通过后在正式 HTTP 服务运行[冻结题对照和超时验收](../benchmarks/README.md)。切勿把同权重直推成绩记为 SDK 成绩。
 - app/workflow.py 为每次工作流创建复核服务。app/review.py 管理共享时限、提示词和严格编号校验。app/dsh.py 管理一次 SDK 会话和本机消息转发。app/qa.py 保留证据覆盖、生成及版本校验。关闭复核时不需要 SDK。
-- 下一步用独立标注的留出题评估复核增益和误拒。当时 TypeSafe 未配置、真实 Jev 有效样本为 0；现在可用 Moark JEV_API_KEY 重跑评测。LoRA 追加训练暂缓。
+- 已新增另行编写的 [21 道留出题](../benchmarks/dsh_holdout.json) 与 `python -m benchmarks.dsh compare --suite holdout`，并记录离线 RAG 基线（1 个缺证误答）；复核增益与误拒的真实 DSH 组待补跑。题由作者编写，没有外部盲标。见[留出题实验记录](../benchmarks/results/dsh-holdout/report.md)。当时 TypeSafe 未配置、真实 Jev 有效样本为 0；现在可用 Moark JEV_API_KEY 重跑评测。LoRA 追加训练暂缓。
 
 ## Jev 复验
 

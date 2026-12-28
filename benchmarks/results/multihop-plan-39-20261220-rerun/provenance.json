@@ -1,0 +1,571 @@
+{
+  "schema": "multihop-plan-39-audit-rerun-provenance-v1",
+  "result_kind": "formal_independent_rerun_after_verifier_fix",
+  "formal_result": true,
+  "date": "2026-12-20",
+  "timezone": "Asia/Shanghai",
+  "generated_at": "2026-12-21T10:24:26+08:00",
+  "result_dir": "benchmarks/results/multihop-plan-39-20261220-rerun",
+  "historical_evidence": {
+    "statement": "首次历史证据缺失、部分解决；新增复测完整记录，不替代首次。",
+    "detail": "2026-12-18 首次审计的 §9.2 原始元数据（生成时精确提交、工作树状态、Python/依赖精确版本、schema 版本、起止时间、执行人等）仍缺失且不可伪造；本目录 2026-12-20 的独立复测完整记录 §9.2，但它是新增结果，不覆盖、不替代首次，也不回填首次的未知项。首次 report.md 的「未知/未记录」保持原值。",
+    "first_run_result_dir": "benchmarks/results/multihop-plan-39-20261218",
+    "first_run_audit_json_blob_bytes": 196685,
+    "first_run_audit_json_blob_sha256": "43d046a95cf18f43abb275aaece83a00096e25205e4580626652cb2abda250a0",
+    "first_run_audit_json_crlf_bytes": 205283,
+    "first_run_audit_json_crlf_sha256": "aa1f3b02c267a480ee093cb141dc9bba0d27040245e15006340d626ba8a10b12",
+    "first_run_audit_json_unchanged": true,
+    "first_run_unchanged_check": "git diff 2ab1c7c..HEAD -- benchmarks/results/multihop-plan-39-20261218/audit.json 为空；HEAD 上该文件 blob sha256 = 43d046a95cf18f43abb275aaece83a00096e25205e4580626652cb2abda250a0",
+    "first_run_unresolved_fields": [
+      "生成审计时的精确代码提交 SHA",
+      "生成时工作树是否干净",
+      "Python 精确版本",
+      "依赖版本（未保存 pip freeze）",
+      "schema 版本",
+      "执行起止时间与耗时",
+      "执行人",
+      "其他环境变量"
+    ]
+  },
+  "execution": {
+    "execution_head": "9bf5f20b0fe94c17a71122612d59ad79eefd42cc",
+    "branch": "r3-fix-53",
+    "worktree": "E:/毕设/runtime/wt-r2/pr-53",
+    "merge_base_with_80c3faf": "80c3faf802d1dba7988464b2a1b796968ef6d901",
+    "worktree_clean_before": true,
+    "git_status_porcelain_before": [],
+    "git_diff_check_before": "clean: exit 0, no output",
+    "state_captured_before_run_at": "2026-12-20T14:39:14.853+08:00",
+    "git_status_porcelain_after_run": [
+      "?? benchmarks/results/multihop-plan-39-20261220-rerun/audit.json"
+    ],
+    "tracked_changes_after_run": [],
+    "git_diff_check_after_run": "clean: exit 0, no output",
+    "executor": "fix-53-r4（Round 4 修复代理，local DeepSeek Harness coding agent；供 lead 复核）",
+    "started_at": "2026-12-20T14:39:18.864+08:00",
+    "finished_at": "2026-12-20T14:39:31.839+08:00",
+    "duration_seconds": 12.971,
+    "duration_note": "单次运行墙钟耗时（Stopwatch）；不含提交、测试或文档时间。",
+    "exit_code": 0,
+    "command": "python -m benchmarks.multihop_plan_audit --v3-suite E:/毕设/benchmarks/independent_v3.jsonl --v3-manifest E:/毕设/benchmarks/independent_v3.manifest.json --v3-db E:/毕设/runtime/knowledge.sqlite3 --output benchmarks/results/multihop-plan-39-20261220-rerun/audit.json",
+    "command_cwd": "E:/毕设/runtime/wt-r2/pr-53",
+    "python_invocation": "E:/毕设/.venv/Scripts/python.exe -m benchmarks.multihop_plan_audit --v3-suite E:/毕设/benchmarks/independent_v3.jsonl --v3-manifest E:/毕设/benchmarks/independent_v3.manifest.json --v3-db E:/毕设/runtime/knowledge.sqlite3 --output benchmarks/results/multihop-plan-39-20261220-rerun/audit.json",
+    "outer_environment": "$env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'",
+    "single_run": true,
+    "retries": 0,
+    "selection_note": "本轮只执行这一次正式复测，无重试、无多次择优。",
+    "commit_relationship": "受测提交为本目录入库前的 fix commit A（9bf5f20）；其后只新增 docs/data/测试提交，不改代码与 audit.json，因此 execution_head 保持 commit A。"
+  },
+  "python": {
+    "executable": "E:/毕设/.venv/Scripts/python.exe",
+    "version": "3.12.7",
+    "version_full": "3.12.7 (tags/v3.12.7:0b05ead, Oct  1 2024, 03:06:41) [MSC v.1941 64 bit (AMD64)]",
+    "implementation": "cpython",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "machine": "AMD64",
+    "sqlite_version": "3.45.3",
+    "pip_version": "pip 24.2 from E:\\毕设\\.venv\\Lib\\site-packages\\pip (python 3.12)",
+    "git_version": "git version 2.53.0.windows.1"
+  },
+  "dependencies": {
+    "lock_file": "pip-freeze.txt",
+    "lock_file_bytes": 1574,
+    "lock_file_sha256": "b0e141aca20b59845b94791582539264c09658eb5aff41a4b65695868ab91abe",
+    "package_count": 79,
+    "capture_command": "python -m pip freeze",
+    "key_versions": {
+      "pytest": "9.2.0",
+      "fastapi": "0.138.0",
+      "pydantic": "2.13.4",
+      "numpy": "2.4.4",
+      "httpx": "0.28.1",
+      "starlette": "1.10.0",
+      "uvicorn": "0.49.0",
+      "langgraph": "1.2.10",
+      "langfuse": "5.3.0",
+      "neo4j": "6.4.1",
+      "onnxruntime": "1.27.0",
+      "pypdf": "7.4.0",
+      "requests": "2.34.2"
+    },
+    "requirements_files": [
+      {
+        "path": "requirements.txt",
+        "bytes": 227,
+        "sha256": "336956fde9a87c32bd7cd28bd3d0a642425f1d342499270f55c7530e15d277fd",
+        "convention": "committed LF blob at execution_head"
+      },
+      {
+        "path": "requirements-dsh.txt",
+        "bytes": 30,
+        "sha256": "b9b4ded209e92522a73f64b735e4b8c6974c1d6e0b91afdf0e9603badea913db",
+        "convention": "committed LF blob at execution_head"
+      },
+      {
+        "path": "requirements-langfuse.txt",
+        "bytes": 16,
+        "sha256": "4483aa044ce9e815559aef1ec8d771b684a07600741218ed55c6345262142b9c",
+        "convention": "committed LF blob at execution_head"
+      }
+    ]
+  },
+  "source_files": [
+    {
+      "path": "benchmarks/multihop_plan_audit.py",
+      "bytes": 12977,
+      "sha256": "4ae08f7f1a749228e66759d35e52f0e44bc4ecfd0e1f324b43a5664a718d5860",
+      "convention": "committed LF blob at execution_head"
+    },
+    {
+      "path": "benchmarks/multihop_runner.py",
+      "bytes": 18220,
+      "sha256": "ae8c66b82729d362ee37d77ed561fcefbd187fd106b4d48a33df992c984158fc",
+      "convention": "committed LF blob at execution_head"
+    },
+    {
+      "path": "benchmarks/independent_eval.py",
+      "bytes": 27389,
+      "sha256": "0f2b6d50e0f2deb5b78e307ae8934f812d34ef4f9af56983f4969e0bd0e47cc8",
+      "convention": "committed LF blob at execution_head"
+    },
+    {
+      "path": "benchmarks/independent_retrieval.py",
+      "bytes": 6271,
+      "sha256": "61dc186d630995ed06f169cb64fda82b3955508c1457969a3a29e850fdc59a4d",
+      "convention": "committed LF blob at execution_head"
+    },
+    {
+      "path": "app/chain.py",
+      "bytes": 49939,
+      "sha256": "95082e13b2e94cb4af04891adca8d8cdb07c3a6cedf6f6c178d7cdf1ed8fd1fa",
+      "convention": "committed LF blob at execution_head"
+    },
+    {
+      "path": "app/planning.py",
+      "bytes": 16474,
+      "sha256": "93efd2aedead1efd319eb0db929bd29064fcde82d40353dd67f6f3e52611eec2",
+      "convention": "committed LF blob at execution_head"
+    },
+    {
+      "path": "app/workflow.py",
+      "bytes": 30593,
+      "sha256": "1ffe1c2e6905a1ede079ea74bf346168edf7370eeb8effb81490f9115a7648be",
+      "convention": "committed LF blob at execution_head"
+    },
+    {
+      "path": "app/recall.py",
+      "bytes": 15330,
+      "sha256": "b3f3bc43e1d510c37a2ae16b0e961e49e262317574d9ce6496c36eeaa8fcd310",
+      "convention": "committed LF blob at execution_head"
+    },
+    {
+      "path": "app/store.py",
+      "bytes": 19292,
+      "sha256": "704d0ff607c7bf776efc912e89fba438c834c00de4586c5a26de3e6d8038e8d7",
+      "convention": "committed LF blob at execution_head"
+    },
+    {
+      "path": "app/textbooks.py",
+      "bytes": 8872,
+      "sha256": "b5f75fd1fcc8a3172d146b336ed36a1e633e9445c58dd8a764ec61a52b789e64",
+      "convention": "committed LF blob at execution_head"
+    },
+    {
+      "path": "app/source_contract.py",
+      "bytes": 21427,
+      "sha256": "d7e01f3376bf498030bbc96a5f804e6bf5b5e31b28cb6354bcf51e68209da018",
+      "convention": "committed LF blob at execution_head"
+    },
+    {
+      "path": "app/models.py",
+      "bytes": 4548,
+      "sha256": "d96be0702256daf62844ebdfd170cfc0cebebb10e1695e89170390375555c534",
+      "convention": "committed LF blob at execution_head"
+    }
+  ],
+  "model": {
+    "name": null,
+    "version": null,
+    "used": false,
+    "applicable": false,
+    "reason": "不适用：generator=extract、decision=local、semantic=false、rerank=false、reviewer=none；脚本运行期间移除全部 *_API_KEY 与 ECG_CHAIN_PLAN（按旧/新计划切换），未调用任何模型、向量服务、Neo4j 或外部服务。",
+    "network": "no provider keys; decision=local; generator=extract",
+    "generator": "extract",
+    "decision": "local"
+  },
+  "corpus": {
+    "profile": "textbooks",
+    "published_sources": 2073,
+    "published_passages": 2207,
+    "published_entities": 2421,
+    "snapshot_sha256": "4a060d2b6f7b82a2eb0a0e6f9fe01df200581ebd987d2173e1ab5087c0e05f8f",
+    "snapshot_digest": "cards_snapshot_digest(evidence)（写入 audit.json.snapshot.snapshot_sha256）",
+    "public_frozen_suites": [
+      {
+        "name": "independent-20261216 (v1)",
+        "path": "benchmarks/independent-20261216.json",
+        "bytes": 31829,
+        "sha256": "287383c93ee5b82fc18fd3df214df02b7c3ce231a6e41b5005a48d2c93b55b8f",
+        "convention": "committed LF blob at execution_head",
+        "cases": 36,
+        "committed": true
+      },
+      {
+        "name": "independent-v2-20261216",
+        "path": "benchmarks/independent-v2-20261216.json",
+        "bytes": 31176,
+        "sha256": "609329a2665a97dda2b054531bc9e44abd7b075cb78eef0dd7701a198278fcb9",
+        "convention": "committed LF blob at execution_head",
+        "cases": 36,
+        "committed": true
+      }
+    ],
+    "local_v3_snapshot": {
+      "suite": {
+        "path": "E:/毕设/benchmarks/independent_v3.jsonl",
+        "bytes": 70961,
+        "sha256": "4f10f074d36b943310b4f2cb7e793d6b9d36c4822521208772848923af39ff64",
+        "committed": false
+      },
+      "manifest": {
+        "path": "E:/毕设/benchmarks/independent_v3.manifest.json",
+        "bytes": 1648,
+        "sha256": "90a96171d0a6bff4df9f6a945bc61d266693a73df0561bc990b90297cdeb49b6",
+        "committed": false
+      },
+      "snapshot_sha256": "4a060d2b6f7b82a2eb0a0e6f9fe01df200581ebd987d2173e1ab5087c0e05f8f",
+      "suite_sha256": "4f10f074d36b943310b4f2cb7e793d6b9d36c4822521208772848923af39ff64",
+      "manifest_sha256": "90a96171d0a6bff4df9f6a945bc61d266693a73df0561bc990b90297cdeb49b6",
+      "chain_cases": 25,
+      "questions_included_in_audit": false,
+      "source": "local frozen input, not committed to public checkout",
+      "note": "公开仓库只保留题号、计划与统计，不写入原题面；该部分不能从干净公开克隆逐题复算。"
+    },
+    "local_v3_source_db": {
+      "path": "E:/毕设/runtime/knowledge.sqlite3",
+      "bytes": 23212032,
+      "sha256": "ff172f7cdf8d7fbbd63568c16578af8d4175e0e0792207556e72f8fe61b8c8cd",
+      "committed": false
+    },
+    "private_inputs_committed": false,
+    "schema": {
+      "definition": "sha256 over canonical JSON of sqlite_master rows (type,name,sql where sql is not null, ordered by type,name); application fingerprint excludes sqlite_* internal tables and FTS5 shadow tables (lex_*, textbook_fts_*)",
+      "fingerprint_payload": "json.dumps([[type,name,sql],...], ensure_ascii=False, separators=(\",\",\":\")) encoded UTF-8, then sha256",
+      "sqlite_version": "3.45.3",
+      "user_version": 0,
+      "user_version_textbook_seed": 0,
+      "v3_snapshot": {
+        "source": "E:/毕设/runtime/knowledge.sqlite3 (copied to a temp file by the audit script)",
+        "application_schema_sha256": "a2269ff48cc0226fae58e47c37361708abeed12f05611b2304c88b7d507b1859",
+        "application_object_count": 15,
+        "full_schema_sha256": "e0f90ae5249b648a8b2b03406a87c870e30ec8277d9e62ae07aefba32f6667dd",
+        "object_count": 26,
+        "application_objects": [
+          "index:active_source",
+          "index:by_primary_entity",
+          "index:by_revision",
+          "index:history_by_owner",
+          "index:history_children",
+          "table:account",
+          "table:audit",
+          "table:lex",
+          "table:passage",
+          "table:qa_history",
+          "table:review",
+          "table:revision",
+          "table:session",
+          "table:textbook_edition",
+          "table:textbook_fts"
+        ]
+      },
+      "textbook_seed": {
+        "source": "fresh store.init() DB with ECG_SEED_PROFILE=textbooks in the same Python/SQLite environment",
+        "application_schema_sha256": "3e7c5eeb78be39e16d3c13a3e4a318619ef38212ed869be735b0bf69cae20f50",
+        "application_object_count": 18,
+        "full_schema_sha256": "fb2ebc4c1148ca33e41e6c4f07b68f3c6f8686e813bf460b27c19dc877df75dd",
+        "object_count": 29,
+        "application_objects": [
+          "index:active_source",
+          "index:by_primary_entity",
+          "index:by_revision",
+          "index:history_by_owner",
+          "index:history_children",
+          "index:source_contract_by_source",
+          "table:account",
+          "table:audit",
+          "table:lex",
+          "table:passage",
+          "table:qa_history",
+          "table:review",
+          "table:revision",
+          "table:session",
+          "table:source_contract",
+          "table:source_review_log",
+          "table:textbook_edition",
+          "table:textbook_fts"
+        ]
+      },
+      "identical": false,
+      "difference": "v3 snapshot DB 是较早的 app schema：缺少 source_contract 表、source_review_log 表与 index source_contract_by_source（15 vs 18 个非 shadow 对象）；account 表 SQL 仅空白排版不同。两库 user_version 均为 0。公开 v1/v2 在新建 textbook seed DB 上运行，v3 链题在 v3 快照 DB 的临时备份上运行，因此分别记录指纹，不归一化也不遗漏。"
+    }
+  },
+  "config": {
+    "answer_config": {
+      "mode": "rag",
+      "decision": "local",
+      "semantic": false,
+      "rerank": false,
+      "generator": "extract",
+      "reviewer": "none",
+      "candidate_limit": 16,
+      "limit": 4,
+      "endpoint_lookup": true,
+      "relation_lookup": true,
+      "save_history": false
+    },
+    "answer_config_count": 11,
+    "random_seed": "不适用：审计脚本未使用随机源，也没有 seed 参数；固定配置与固定快照决定计划/统计结果。",
+    "random_seed_note": "公开 v1/v2 运行在每次新建的 textbook seed DB 上，app/store.py:108 用 uuid4 生成 revision id，因此 old_citations/new_citations 的 passage 编号每次运行不同；v3 使用快照 DB 的字节备份，引用编号稳定。该随机性不改变状态、计数或计划结果。",
+    "environment_variables": {
+      "outer_shell_python_flags": {
+        "PYTHONUTF8": "1",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "set_by_script": {
+        "ECG_SEED_PROFILE": "textbooks",
+        "ECG_DB": "per-run temp sqlite file; v3 uses a temp backup copy of E:/毕设/runtime/knowledge.sqlite3",
+        "ECG_CHAIN_PLAN": "legacy/new toggled per call by script; popped after each call"
+      },
+      "removed_by_script": {
+        "*_API_KEY": "all variable names ending with _API_KEY are popped before running and restored afterwards"
+      },
+      "other_shell_variables": "未逐项留档；脚本只读取 ECG_DB / ECG_SEED_PROFILE / ECG_CHAIN_PLAN 与本地文件，不读模型凭据，不访问网络。"
+    }
+  },
+  "results": {
+    "denominator": 97,
+    "executed": 97,
+    "skipped": 0,
+    "missing": 0,
+    "pass_criteria": "审计不设通过/不通过门限；分别统计新计划命中预期步骤数、旧/新计划语义变化、span 变化、固定 RAG 臂检索签名变化。",
+    "suites": [
+      {
+        "suite": "independent-20261216 (v1)",
+        "total": 36,
+        "expected_steps_match_new": 36,
+        "plan_semantic_changes": 0,
+        "plan_span_changes": 16,
+        "retrieval_changes": 0,
+        "questions_included": true,
+        "old_status_counts": {
+          "answered": 4,
+          "insufficient": 32
+        },
+        "new_status_counts": {
+          "answered": 4,
+          "insufficient": 32
+        },
+        "answered_old": 4,
+        "answered_new": 4,
+        "citation_count_old": 12,
+        "citation_count_new": 12,
+        "span_changed_old_span_counts": {
+          "2": 8,
+          "3": 8
+        },
+        "span_changed_new_span_counts": {
+          "1": 16
+        },
+        "span_changed_ids": [
+          "N03",
+          "N06",
+          "N08",
+          "N11",
+          "N12",
+          "N13",
+          "N14",
+          "N15",
+          "N25",
+          "N26",
+          "N27",
+          "N28",
+          "N29",
+          "N30",
+          "N31",
+          "N32"
+        ]
+      },
+      {
+        "suite": "independent-v2-20261216",
+        "total": 36,
+        "expected_steps_match_new": 36,
+        "plan_semantic_changes": 0,
+        "plan_span_changes": 18,
+        "retrieval_changes": 0,
+        "questions_included": true,
+        "old_status_counts": {
+          "answered": 8,
+          "insufficient": 28
+        },
+        "new_status_counts": {
+          "answered": 8,
+          "insufficient": 28
+        },
+        "answered_old": 8,
+        "answered_new": 8,
+        "citation_count_old": 25,
+        "citation_count_new": 25,
+        "span_changed_old_span_counts": {
+          "2": 12,
+          "3": 6
+        },
+        "span_changed_new_span_counts": {
+          "1": 18
+        },
+        "span_changed_ids": [
+          "V01",
+          "V02",
+          "V03",
+          "V04",
+          "V05",
+          "V06",
+          "V07",
+          "V08",
+          "V09",
+          "V10",
+          "V11",
+          "V12",
+          "V25",
+          "V26",
+          "V27",
+          "V28",
+          "V29",
+          "V30"
+        ]
+      },
+      {
+        "suite": "independent_v3 chain subset",
+        "total": 25,
+        "expected_steps_match_new": 25,
+        "plan_semantic_changes": 0,
+        "plan_span_changes": 0,
+        "retrieval_changes": 0,
+        "questions_included": false,
+        "old_status_counts": {
+          "answered": 2,
+          "insufficient": 23
+        },
+        "new_status_counts": {
+          "answered": 2,
+          "insufficient": 23
+        },
+        "answered_old": 2,
+        "answered_new": 2,
+        "citation_count_old": 7,
+        "citation_count_new": 7,
+        "span_changed_old_span_counts": {},
+        "span_changed_new_span_counts": {},
+        "span_changed_ids": []
+      }
+    ],
+    "totals": {
+      "total": 97,
+      "expected_steps_match_new": 97,
+      "plan_semantic_changes": 0,
+      "plan_span_changes": 34,
+      "retrieval_changes": 0,
+      "answered_old": 14,
+      "answered_new": 14,
+      "citation_count_old": 44,
+      "citation_count_new": 44,
+      "insufficient_old": 83,
+      "insufficient_new": 83
+    },
+    "first_run_comparison": {
+      "first_audit_dir": "benchmarks/results/multihop-plan-39-20261218",
+      "first_audit_json_blob_sha256": "43d046a95cf18f43abb275aaece83a00096e25205e4580626652cb2abda250a0",
+      "first_audit_json_blob_bytes": 196685,
+      "new_audit_json_lf_bytes": 196685,
+      "new_audit_json_lf_sha256": "b8a0ea69afd213278c0a8671e647a393fdab246d8aa14dc8ee87a670f2923092",
+      "new_audit_json_crlf_bytes": 205283,
+      "new_audit_json_crlf_sha256": "67a0129ba106aed369794d81af72f7f11c4b004a8a76d98e828879040aade234",
+      "parsed_json_equal": false,
+      "equal_after_stripping_citation_ids": true,
+      "rows_differing_only_in_citation_ids": 12,
+      "rows_with_other_changes": 0,
+      "rows_differing_only_in_citation_ids_by_suite": {
+        "independent-20261216 (v1)": [
+          "N16",
+          "N17",
+          "N23",
+          "N24"
+        ],
+        "independent-v2-20261216": [
+          "V01",
+          "V02",
+          "V04",
+          "V12",
+          "V17",
+          "V21",
+          "V23",
+          "V36"
+        ]
+      },
+      "explanation": "v1/v2 run against a freshly seeded temporary textbook DB, whose passage citation ids are random per run; v3 runs on a byte copy of the local snapshot DB with stable ids. All plan/status/retrieval-signature/count fields are identical; only old_citations/new_citations ids in 12 public rows differ."
+    }
+  },
+  "artifacts": {
+    "audit.json": {
+      "path": "benchmarks/results/multihop-plan-39-20261220-rerun/audit.json",
+      "blob_bytes": 196685,
+      "blob_sha256": "b8a0ea69afd213278c0a8671e647a393fdab246d8aa14dc8ee87a670f2923092",
+      "blob_line_endings": "lf",
+      "crlf_bytes": 205283,
+      "crlf_sha256": "67a0129ba106aed369794d81af72f7f11c4b004a8a76d98e828879040aade234",
+      "worktree_bytes": 205283,
+      "worktree_sha256": "67a0129ba106aed369794d81af72f7f11c4b004a8a76d98e828879040aade234",
+      "worktree_line_endings": "crlf",
+      "worktree_note": "Windows 上 Python write_text 默认写出 CRLF；8,598 CRLF、0 个裸 LF。LF→CRLF 换算与工作树逐字节一致。"
+    },
+    "pip-freeze.txt": {
+      "path": "benchmarks/results/multihop-plan-39-20261220-rerun/pip-freeze.txt",
+      "bytes": 1574,
+      "sha256": "b0e141aca20b59845b94791582539264c09658eb5aff41a4b65695868ab91abe",
+      "line_endings": "lf"
+    },
+    "provenance.json": {
+      "path": "benchmarks/results/multihop-plan-39-20261220-rerun/provenance.json",
+      "note": "本文件；自引用哈希无法内嵌，故省略。"
+    },
+    "report.md": {
+      "path": "benchmarks/results/multihop-plan-39-20261220-rerun/report.md",
+      "bytes": 25213,
+      "sha256": "c4a4e75f69cc73d9fef0a121bf76b90a2d90d424892816f354a7ab342d75ce6d",
+      "line_endings": "lf",
+      "convention": "committed LF blob (normalized from worktree bytes)",
+      "worktree_line_endings": "lf"
+    }
+  },
+  "limitations": [
+    "本审计是固定 RAG 臂下的开发集回归证据，不是完整率提升评测或泛化评测：v1 仅 4/36 answered、v2 8/36、v3 2/25，其余为 insufficient。",
+    "本机 v3 题集、manifest 与源数据库不在公开仓库；v3 部分不能从干净公开克隆独立复算，复跑需本机原文件（sha256 已记录）。公开 v1/v2 部分使用仓库内冻结题集与临时 textbook seed 库，可复跑。",
+    "未调用真实模型、向量检索、Neo4j 或外部服务；结果不代表这些路径的表现。",
+    "公开 v1/v2 的引用 passage 编号来自每次新建 seed 库的随机 revision id，因此本次 audit.json 与首次有 12 道公开题的 citation 编号不同；去掉 old_citations/new_citations 后 JSON 完全相同，全部计划/状态/检索签名/计数一致（详见 results.first_run_comparison）。",
+    "v3 快照库的 schema 指纹与当前新建 textbook seed 库不同（缺 2 表 1 索引）；两者均按实际使用记录，未改写或升级任何数据库。",
+    "单次运行，无重复测量或方差分析；耗时 12.971 秒是单机墙钟值，不是性能结论。",
+    "其他 shell 环境变量未逐项留档；已知运行只依赖脚本设置的 ECG_DB/ECG_SEED_PROFILE/ECG_CHAIN_PLAN 与本地文件。",
+    "首次 2026-12-18 审计的历史未知项保持未知；本复测不替首次补记录、不改变首次结论。",
+    "未 push、未改 PR/Issue；CI 由 lead 推送后执行，本文件不含 CI 结果。"
+  ],
+  "section_9_2_checklist": {
+    "code_commit_and_clean_worktree": "execution.execution_head = 9bf5f20b0fe94c17a71122612d59ad79eefd42cc；worktree_clean_before = true；status_porcelain_before = []；diff_check clean；运行后仅新增本目录（untracked），无 tracked 改动。",
+    "python_and_dependencies": "python.version_full（3.12.7 CPython 64-bit / Windows-11-10.0.26200-SP0）+ dependencies（pip-freeze.txt 79 包，sha256 b0e141ac…；关键版本与 requirements 文件摘要见 dependencies）。",
+    "model_name_and_version": "不适用（model.applicable=false）：generator=extract、decision=local，无模型调用、无网络。",
+    "corpus_index_schema": "corpus.snapshot_sha256 = 4a060d2b…；profile=textbooks，2073 来源/2207 段落/2421 实体；schema.v3_snapshot 与 schema.textbook_seed 指纹分别记录，SQLite 3.45.3，user_version 0。",
+    "config_and_random_seed": "config.answer_config（11 项，与 audit.json.answer_config 相同）；random_seed 不适用（无随机源；v1/v2 citation id 随机性已注明）。",
+    "command": "execution.command 及 command_cwd / outer_environment；显式 --output 指向新复测目录，不碰首次 audit.json。",
+    "execution_time_and_executor": "execution.started_at / finished_at / duration_seconds / executor。",
+    "artifacts_readable_and_machine_readable": "report.md（可读报告）+ audit.json（机器可读原始结果）+ provenance.json + pip-freeze.txt。",
+    "first_run_preserved": "historical_evidence：首次 audit.json blob 未改（43d046a9…）；首次未知项保持未知；新增复测独立目录，不替代首次。"
+  }
+}

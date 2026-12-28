@@ -8,6 +8,7 @@ import httpx
 
 from app.terms import norm
 
+from . import eval_auth
 from . import bridge_eval, mixed_eval
 from .hpo_eval import run_paired
 from .passage_eval import HERE
@@ -89,6 +90,7 @@ if __name__ == "__main__":
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args()
     with httpx.Client(base_url=args.base, timeout=60, trust_env=False) as client:
+        eval_auth.require_admin(client)
         report = run(client)
     args.out.write_bytes(
         (json.dumps(report, ensure_ascii=False, separators=(",", ":")) + "\n").encode()

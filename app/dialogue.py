@@ -5,9 +5,8 @@ import re
 
 from fastapi import HTTPException
 
-from . import store
-from .compound import REFERENCE, split_question
-from .decision import boundary
+from . import safety, store
+from .compound import REFERENCE, ordinal_positions, split_question
 from .terms import mentions
 
 IMPLICIT = re.compile(
@@ -53,17 +52,22 @@ def topics(db, turn):
     return [{"id": k, "name": v} for k, v in choices.items()]
 
 
-def resolve(actor, question):
+def resolve(actor, question, *, benchmark=False):
     """A guard result or a new self-contained question must not inherit an old topic."""
+    triage_result = safety.ensure_triage(question)
     if not question.reply_to:
         return question, None
-    if boundary(question.question):
-        return question.model_copy(
+    if triage_result.terminal:
+        cleaned = question.model_copy(
             update={"reply_to": None, "context_entity": None}
-        ), None
+        )
+        return safety.carry_triage(question, cleaned), None
     if not actor:
         raise HTTPException(401, "请登录后继续追问")
-    if actor.role != "user":
+    # An admin signed in for a benchmark-marked request may keep a private
+    # evaluation dialogue (used by benchmarks/followup.py). Without the marker
+    # admins remain excluded from user history, exactly as before.
+    if actor.role != "user" and not (benchmark and actor.role == "admin"):
         raise HTTPException(403, "仅普通用户可以继续自己的问答")
     text = question.question.strip()
     chosen = question.context_entity
@@ -82,14 +86,15 @@ def resolve(actor, question):
                 and not re.search(r"与|和|跟|比", first[: reference.start()])
             )
         ):
-            return question.model_copy(update={"reply_to": None}), None
+            return safety.carry_triage(question, question.model_copy(update={"reply_to": None})), None
         options = topics(db, parent)
     ids = [item["id"] for item in options]
     if not ids or (chosen and chosen not in ids):
         raise HTTPException(
             409, "上一问没有可用的对应出处，请取消追问并重新输入完整问题。"
         )
-    if not chosen and ("前者" in first or "后者" in first):
+    positions = ordinal_positions(first)
+    if not chosen and positions:
         # Comparison arms may rank differently. Only the original text determines order.
         order = list(
             dict.fromkeys(i for _, _, i in mentions(parent["question"], catalogue))
@@ -97,14 +102,14 @@ def resolve(actor, question):
         if (
             len(order) == 2
             and set(order) == set(ids)
-            and ("前者" in first) != ("后者" in first)
+            and len(positions) == 1
         ):
-            if len(units) > 1 and "前者" in text and "后者" in text:
+            if len(units) > 1 and len(ordinal_positions(text)) == 2:
                 # Preserve the original pair for both clauses, even if asked in reverse.
-                linked = question.model_copy()
+                linked = safety.carry_triage(question, question.model_copy())
                 linked._prior_pair = (order[0], order[1])
                 return linked, None
-            chosen = order[0 if "前者" in first else 1]
+            chosen = order[next(iter(positions))]
     elif not chosen and len(ids) == 1:
         parts = [part for result in parent["responses"] for part in result["parts"]]
         incomplete = any(
@@ -116,7 +121,9 @@ def resolve(actor, question):
             chosen = ids[0]
     if not chosen:
         return question, options
-    return question.model_copy(update={"context_entity": chosen}), None
+    return safety.carry_triage(
+        question, question.model_copy(update={"context_entity": chosen})
+    ), None
 
 
 def links(db, owner, turn):

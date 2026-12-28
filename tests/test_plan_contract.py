@@ -219,6 +219,29 @@ def test_blocked_antecedent_never_guesses(state, catalogue, reason):
     assert "antecedent_inherited" not in [o.reason for o in diff.overrides]
 
 
+def test_inconsistent_prior_targets_block_inheritance():
+    _, plan = _followup_plan()
+    wrong = PriorState(
+        index=0, status="answered", targets=["SAN"], direct_evidence=["ev"]
+    )
+    report = validate(plan, CATALOGUE, prior=[wrong])
+    diff = report.diffs[1]
+    assert diff.validated == diff.actual == []
+    assert [item.reason for item in diff.overrides] == ["antecedent_state_mismatch"]
+    assert diff.overrides[0].before == diff.overrides[0].after == []
+    assert "antecedent_inherited" not in report.reason_counts()
+
+
+def test_pointer_cannot_select_from_inconsistent_prior_targets():
+    plan = build("比较房颤和窦房结的区别。前者有什么特点？", CATALOGUE)
+    assert plan.subquestions[0].targets == ["AFIB", "SAN"]
+    wrong = PriorState(
+        index=0, status="answered", targets=["SAN"], direct_evidence=["ev"]
+    )
+    report = validate(plan, CATALOGUE, prior=[wrong])
+    assert report.diffs[1].validated == report.diffs[1].actual == []
+    assert report.diffs[1].overrides[0].reason == "antecedent_state_mismatch"
+
 @pytest.mark.parametrize(("word", "pointer", "expected"), [("前者", "first", "AFIB"), ("后者", "last", "SAN")])
 def test_pointer_can_select_one_of_the_prior_comparison_targets(word, pointer, expected):
     question = f"比较房颤和窦房结的区别。{word}有什么特点？"
@@ -557,3 +580,22 @@ def test_different_with_two_targets_is_still_a_comparison(question):
     assert [m.role for m in sub.mentions] == ["comparison", "comparison"]
     assert sub.targets == ["AFIB", "SAN"]
     check_offsets(plan)
+
+def test_validator_rejects_out_of_range_span_after_build():
+    plan = build("房颤是什么？", CATALOGUE)
+    data = plan.model_dump()
+    question = "房颤是什么？"
+    data["subquestions"][0]["end"] = len(question) + 1
+    corrupted = QuestionPlan.model_validate(data)
+    with pytest.raises(PlanContractError, match="bad span") as error:
+        validate(corrupted, CATALOGUE)
+    assert question not in str(error.value)
+
+
+def test_validator_rejects_cyclic_antecedent_as_must_be_earlier():
+    plan = build("房颤是什么？它有哪些典型表现？", CATALOGUE)
+    data = plan.model_dump()
+    data["subquestions"][0]["antecedent"] = 1
+    corrupted = QuestionPlan.model_validate(data)
+    with pytest.raises(PlanContractError, match="earlier subquestion"):
+        validate(corrupted, CATALOGUE)

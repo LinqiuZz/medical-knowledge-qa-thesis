@@ -874,6 +874,269 @@ def test_trial_rerank_keeps_rrf_ids_separate_from_final_order():
     assert ledger["entries"][-1]["ids"] == final_ids
     assert cards
 
+def test_runtime_and_evaluator_share_one_ledger_implementation():
+    from app import recall_ledger
+
+    assert ab.LEDGER_STAGES is recall_ledger.LEDGER_STAGES
+    assert ab.build_recall_ledger is recall_ledger.build_recall_ledger
+    assert ab.audit_multihop is recall_ledger.audit_multihop
+    assert ab.build_hop_ledger is recall_ledger.build_hop_ledger
+
+
+def test_production_fusion_attributes_vector_only_hits_to_vector(monkeypatch):
+    from app import vector_index, workflow
+    from app.models import Question
+    from app.recall import Recall
+    from benchmarks.retrieval import frozen, frozen_database
+
+    class StubGraph:
+        def retrieve(self, ids, articles, budget):
+            return []
+
+    with frozen_database() as (_articles, cards):
+        cases = frozen()
+        probe = workflow.answer(
+            Question(
+                question=cases[0]["question"],
+                decision="local",
+                mode="rag",
+                generator="extract",
+                semantic=False,
+                rerank=False,
+                save_history=False,
+                candidate_limit=4,
+            ),
+            Recall(None),
+        )
+        bm25 = probe["trace"]["retrieved_by"]["bm25"]
+        vector_id = next(pid for pid in cards if pid not in set(bm25))
+        meta = {"status": "ready", "indexed": len(cards), "total": len(cards)}
+        monkeypatch.setattr(
+            vector_index, "search", lambda text, evidence, budget: ([vector_id], meta)
+        )
+        result = workflow.answer(
+            Question(
+                question=cases[0]["question"],
+                decision="local",
+                mode="fusion",
+                generator="extract",
+                semantic=True,
+                rerank=False,
+                save_history=False,
+                candidate_limit=4,
+            ),
+            Recall(StubGraph()),
+        )
+    trace = result["trace"]
+    fusion = trace["fusion"]
+    assert trace["retrieved_by"]["vector"] == [vector_id]
+    assert vector_id not in trace["retrieved_by"]["bm25"]
+    assert vector_id in trace["final_candidates"]
+    assert fusion["inputs"]["vector"] == [vector_id]
+    assert vector_id not in fusion["inputs"]["lexical"]
+    assert fusion["contributors"][vector_id] == ["vector"]
+    assert fusion["contributor_ids"]["vector"] == [vector_id]
+    assert vector_id not in fusion["contributor_ids"]["lexical"]
+    ledger = trace["recall_ledger"]
+    entry = next(entry for entry in ledger["entries"] if entry["stage"] == "fusion")
+    assert entry["sources"] == ["lexical", "vector", "graph"]
+    assert entry["detail"]["contributor_ids"] == fusion["contributor_ids"]
+    assert entry["detail"]["inputs"] == fusion["inputs"]
+
+
+@pytest.mark.parametrize("mode", ["fusion", "hybrid"])
+def test_round1_truncated_vector_hit_is_not_credited_as_round2_vector_contributor(
+    monkeypatch, mode
+):
+    from app import vector_index, workflow
+    from app.models import Question
+    from app.recall import Recall
+    from benchmarks.retrieval import frozen, frozen_database
+
+    with frozen_database() as (_articles, cards):
+        cases = frozen()
+        probe = workflow.answer(
+            Question(
+                question=cases[0]["question"],
+                decision="local",
+                mode="rag",
+                generator="extract",
+                semantic=False,
+                rerank=False,
+                save_history=False,
+                candidate_limit=4,
+            ),
+            Recall(None),
+        )
+        bm25 = probe["trace"]["retrieved_by"]["bm25"]
+        v_hits = [pid for pid in cards if pid not in set(bm25)][:4]
+        assert len(v_hits) == 4
+        meta = {"status": "ready", "indexed": len(cards), "total": len(cards)}
+        monkeypatch.setattr(
+            vector_index, "search", lambda text, evidence, budget: (list(v_hits), meta)
+        )
+
+        # Case 1: v_hits[-1] is truncated out in round 1 and only re-introduced
+        # by graph in round 2 -> raw vector hits keep all 4, but round-2
+        # contributors for v_hits[-1] must be ["graph"] only.
+        class TruncatedGraph:
+            def retrieve(self, ids, articles, budget):
+                return [{"id": v_hits[-1], "paths": []}]
+
+        res_trunc = workflow.answer(
+            Question(
+                question=cases[0]["question"],
+                decision="local",
+                mode=mode,
+                generator="extract",
+                semantic=True,
+                rerank=False,
+                save_history=False,
+                candidate_limit=4,
+            ),
+            Recall(TruncatedGraph()),
+        )
+        trace_t = res_trunc["trace"]
+        fusion_t = trace_t["fusion"]
+        assert trace_t["retrieved_by"]["vector"] == v_hits
+        assert fusion_t["raw_hits"]["vector"] == v_hits
+        assert v_hits[-1] not in fusion_t["round1_survived"]["vector"]
+        assert v_hits[-1] in fusion_t["round1_truncated"]["vector"]
+        assert v_hits[-1] not in fusion_t["inputs"]["vector"]
+        assert v_hits[-1] in trace_t["final_candidates"]
+        assert len(trace_t["final_candidates"]) <= 4
+        assert fusion_t["contributors"][v_hits[-1]] == ["graph"]
+        ledger_t = trace_t["recall_ledger"]
+        fusion_entry_t = next(e for e in ledger_t["entries"] if e["stage"] == "fusion")
+        assert fusion_entry_t["detail"]["raw_hits"]["vector"] == v_hits
+        assert v_hits[-1] in fusion_entry_t["detail"]["round1_truncated"]["vector"]
+        assert fusion_entry_t["detail"]["contributors"][v_hits[-1]] == ["graph"]
+
+        # Case 2: v_hits[0] survives round 1 AND is returned by graph ->
+        # round-2 contributors include both ["vector", "graph"], and final
+        # candidate budget/order remain preserved.
+        class SurvivingGraph:
+            def retrieve(self, ids, articles, budget):
+                return [{"id": v_hits[0], "paths": []}]
+
+        res_surv = workflow.answer(
+            Question(
+                question=cases[0]["question"],
+                decision="local",
+                mode=mode,
+                generator="extract",
+                semantic=True,
+                rerank=False,
+                save_history=False,
+                candidate_limit=4,
+            ),
+            Recall(SurvivingGraph()),
+        )
+        trace_s = res_surv["trace"]
+        fusion_s = trace_s["fusion"]
+        assert v_hits[0] in fusion_s["round1_survived"]["vector"]
+        assert v_hits[0] in fusion_s["inputs"]["vector"]
+        assert fusion_s["contributors"][v_hits[0]] == ["vector", "graph"]
+        assert len(trace_s["final_candidates"]) <= 4
+
+
+def test_round1_survival_is_frozen_before_focus_definition_rewrites_lexical(
+    monkeypatch,
+):
+    from types import SimpleNamespace
+
+    from app import recall as recall_mod
+    from app.recall import Recall, collect
+
+    class DB:
+        def __enter__(self):
+            return None
+
+        def __exit__(self, *args):
+            return False
+
+    class EmptyGraph:
+        def retrieve(self, ids, articles, budget):
+            return []
+
+    monkeypatch.setattr(recall_mod.store, "database", lambda: DB())
+    monkeypatch.setattr(recall_mod.store, "active_ids", lambda db: {"p1"})
+    monkeypatch.setattr(
+        recall_mod.store,
+        "lexical",
+        lambda *args, **kwargs: ["pB1", "pB2", "pB3", "pB4"],
+    )
+    meta = {"status": "ready", "indexed": 8, "total": 8}
+    monkeypatch.setattr(
+        recall_mod.vector_index,
+        "search",
+        lambda *args, **kwargs: (["v1", "v2", "v3", "v4"], meta),
+    )
+    evidence = {
+        pid: {"id": pid, "entities": ["b"], "kind": "context", "summary": "s"}
+        for pid in ("pB1", "pB2", "pB3", "pB4", "v1", "v2", "v3", "v4")
+    }
+    evidence["pDef"] = {
+        "id": "pDef",
+        "entities": ["a"],
+        "kind": "definition",
+        "summary": "甲酶定义",
+    }
+    catalogue = {"a": {"aliases": ["甲酶"], "name": "甲酶"}}
+    question = SimpleNamespace(
+        question="甲酶是什么",
+        decision="local",
+        mode="fusion",
+        semantic=True,
+        rerank=False,
+        candidate_limit=4,
+        ids=["a"],
+        intent="definition",
+        path=None,
+        context_entity=None,
+        scorer=None,
+        endpoint_lookup=None,
+        relation_lookup=None,
+    )
+    trace = {}
+    collect(
+        question,
+        Recall(EmptyGraph()),
+        SimpleNamespace(ids=["a"], intent="definition", path=None, context=()),
+        {"p1": "r1"},
+        catalogue,
+        evidence,
+        trace,
+    )
+
+    fusion = trace["fusion"]
+    # v2 survives the round-1 top-k cut, then focus_definition pushes it out of
+    # the rewritten lexical pool.  It must count as round-1 survived and as
+    # post-round-1 dropped, never as round-1 truncated.
+    assert fusion["raw_hits"]["vector"] == ["v1", "v2", "v3", "v4"]
+    assert fusion["round1_survived"] == {
+        "pool": ["pB1", "v1", "pB2", "v2"],
+        "lexical": ["pB1", "pB2"],
+        "vector": ["v1", "v2"],
+    }
+    assert fusion["round1_truncated"] == {
+        "lexical": ["pB3", "pB4"],
+        "vector": ["v3", "v4"],
+    }
+    assert fusion["post_round1_dropped"] == {
+        "lexical": ["v2"],
+        "vector": ["v2"],
+    }
+    assert trace["focus_definition"] == ["pDef"]
+    assert fusion["inputs"]["vector"] == ["v1"]
+    assert fusion["inputs"]["lexical"] == ["pDef", "pB1", "pB2"]
+    assert "v2" not in fusion["contributors"]
+    ledger = trace["recall_ledger"]
+    entry = next(e for e in ledger["entries"] if e["stage"] == "fusion")
+    assert entry["detail"]["round1_survived"] == fusion["round1_survived"]
+    assert entry["detail"]["round1_truncated"] == fusion["round1_truncated"]
+    assert entry["detail"]["post_round1_dropped"] == fusion["post_round1_dropped"]
+
 
 def _snapshot_article(source, passages):
     from app.models import Article
@@ -1394,3 +1657,323 @@ def test_retrieval_score_takes_elapsed_ms_without_rescaling():
         result, cards, trial, elapsed_ms=125.0,
     )
     assert row["ms"] == 125.0
+
+
+def test_isolated_graph_preserves_primary_exception_and_closes_on_cleanup_failure(monkeypatch):
+    from app.graph import GraphUnavailable
+    from benchmarks import model_arms
+
+    events = []
+
+    class FakeGraph:
+        def __init__(self):
+            self.scope = None
+
+        def sync(self, articles):
+            events.append(("sync", self.scope))
+
+        def run(self, work, write=False):
+            events.append(("cleanup", self.scope, write))
+            raise GraphUnavailable("simulated cleanup failure")
+
+        def close(self):
+            events.append(("close", self.scope))
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", FakeGraph)
+    with pytest.raises(RuntimeError, match="primary evaluation failure") as exc_info:
+        with model_arms.isolated_graph({}, "scope-primary"):
+            raise RuntimeError("primary evaluation failure")
+    assert ("close", "scope-primary") in events
+    notes = getattr(exc_info.value, "__notes__", [])
+    assert any("simulated cleanup failure" in note and "scope-primary" in note for note in notes)
+
+    events.clear()
+
+    class FailingSyncGraph(FakeGraph):
+        def sync(self, articles):
+            events.append(("sync", self.scope))
+            raise GraphUnavailable("sync failed first")
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", FailingSyncGraph)
+    with pytest.raises(GraphUnavailable, match="sync failed first") as exc_info:
+        with model_arms.isolated_graph({}, "scope-sync"):
+            pass
+    assert ("close", "scope-sync") in events
+    notes = getattr(exc_info.value, "__notes__", [])
+    assert any("simulated cleanup failure" in note for note in notes)
+
+    events.clear()
+
+    class FailingCleanupAndCloseGraph(FakeGraph):
+        def close(self):
+            events.append(("close", self.scope))
+            raise RuntimeError("close failed")
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", FailingCleanupAndCloseGraph)
+    with pytest.raises(GraphUnavailable, match="simulated cleanup failure") as exc_info:
+        with model_arms.isolated_graph({}, "scope-cleanup-only"):
+            pass
+    assert ("close", "scope-cleanup-only") in events
+    notes = getattr(exc_info.value, "__notes__", [])
+    assert any("close failed" in note for note in notes)
+
+
+def test_isolated_graph_attaches_cleanup_and_close_notes_to_base_exception(monkeypatch):
+    from app.graph import GraphUnavailable
+    from benchmarks import model_arms
+
+    events = []
+
+    class FailingCleanupAndCloseGraph:
+        def __init__(self):
+            self.scope = None
+
+        def sync(self, articles):
+            events.append(("sync", self.scope))
+
+        def run(self, work, write=False):
+            events.append(("cleanup", self.scope, write))
+            raise GraphUnavailable("cleanup failed after interrupt")
+
+        def close(self):
+            events.append(("close", self.scope))
+            raise RuntimeError("close failed after interrupt")
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", FailingCleanupAndCloseGraph)
+    with pytest.raises(SystemExit) as exc_info:
+        with model_arms.isolated_graph({}, "scope-base-exception"):
+            raise SystemExit(2)
+
+    assert exc_info.value.code == 2
+    assert events == [
+        ("sync", "scope-base-exception"),
+        ("cleanup", "scope-base-exception", True),
+        ("close", "scope-base-exception"),
+    ]
+    # BaseException.add_note is part of the supported Python 3.12 runtime;
+    # both diagnostics must be attached directly, without a hasattr fallback.
+    notes = exc_info.value.__notes__
+    assert len(notes) == 2
+    assert "isolated_graph cleanup failed" in notes[0]
+    assert "cleanup failed after interrupt" in notes[0]
+    assert "scope-base-exception" in notes[0]
+    assert "isolated_graph close failed" in notes[1]
+    assert "close failed after interrupt" in notes[1]
+    assert "scope-base-exception" in notes[1]
+
+
+@pytest.mark.parametrize("failure", ["calls", "over_budget", "score"])
+def test_simulated_neo4j_double_failure_cli_propagates_and_writes_no_receipt(
+    monkeypatch, tmp_path, failure
+):
+    from app.graph import GraphUnavailable
+    from benchmarks import model_arms, retrieval
+
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    closed = []
+
+    class CleanupFailingGraph:
+        def sync(self, articles):
+            return None
+
+        def run(self, work, write=False):
+            raise GraphUnavailable("simulated cleanup failure")
+
+        def close(self):
+            closed.append(True)
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", CleanupFailingGraph)
+    monkeypatch.setenv("NEO4J_URI", "bolt://synthetic.invalid")
+    monkeypatch.setenv("ECG_BENCH_GRAPH_WRITE", "1")
+    before = os.environ.get("ECG_GRAPH_SCOPE")
+
+    if failure == "calls":
+        monkeypatch.setattr(fixture.runner, "_api_calls", lambda trace: 1)
+        expected = ("S01", "graph", "paid retrieval API call")
+    elif failure == "over_budget":
+        def answer(question, recall):
+            return {
+                "status": "insufficient",
+                "claims": [],
+                "citations": [],
+                "trace": {
+                    "retrieved_by": {"fusion": ["x1", "x2", "x3", "x4", "x5"]},
+                    "evidence_filter": {},
+                },
+            }
+
+        monkeypatch.setattr(fixture.workflow, "answer", answer)
+        expected = ("S01", "graph", "more than budget candidates")
+    else:
+        def boom(*args, **kwargs):
+            raise ValueError("synthetic scoring failure")
+
+        monkeypatch.setattr(retrieval, "score", boom)
+        expected = ("S01", "graph", "scoring failed", "ValueError: synthetic scoring failure")
+
+    output = tmp_path / f"double-failure-{failure}.json"
+    with pytest.raises(RuntimeError) as exc_info:
+        fixture.runner.main(
+            [
+                "--source-db", str(fixture.source_db),
+                "--case-id", "S01",
+                "--arm", "graph",
+                "--graph-backend", "neo4j",
+                "--budget", "4",
+                "--output", str(output),
+            ]
+        )
+
+    message = str(exc_info.value)
+    for token in expected:
+        assert token in message
+    notes = getattr(exc_info.value, "__notes__", [])
+    assert any("simulated cleanup failure" in note for note in notes)
+    assert closed == [True]
+    assert not output.exists()
+    assert os.environ.get("ECG_GRAPH_SCOPE") == before
+
+
+def test_real_isolated_graph_sync_unavailable_with_cleanup_failure_keeps_first_reason(
+    monkeypatch, tmp_path
+):
+    from app.graph import GraphUnavailable
+    from benchmarks import model_arms
+
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    closed = []
+
+    class UnavailableGraph:
+        def sync(self, articles):
+            raise GraphUnavailable("sync unavailable")
+
+        def run(self, work, write=False):
+            raise GraphUnavailable("cleanup unavailable")
+
+        def close(self):
+            closed.append(True)
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", UnavailableGraph)
+    monkeypatch.setenv("NEO4J_URI", "bolt://synthetic.invalid")
+    monkeypatch.setenv("ECG_BENCH_GRAPH_WRITE", "1")
+    before = os.environ.get("ECG_GRAPH_SCOPE")
+
+    report = fixture.runner.run_four_arm_v3(case_ids=["S01"], graph_backend="neo4j")
+
+    assert report["status"] == "partial"
+    assert report["missing_arms"] == ["graph"]
+    assert report["environment"]["graph"]["status"] == "unverified"
+    assert "sync unavailable" in report["environment"]["graph"]["reason"]
+    assert report["arms"]["graph"]["status"] == "unverified"
+    assert closed == [True]
+    assert os.environ.get("ECG_GRAPH_SCOPE") == before
+
+
+def test_real_isolated_graph_graph_unavailable_run_error_with_cleanup_failure_stays_unverified(
+    monkeypatch, tmp_path
+):
+    from app.graph import GraphUnavailable
+    from benchmarks import model_arms
+
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    closed = []
+
+    class CleanupFailingGraph:
+        def sync(self, articles):
+            return None
+
+        def run(self, work, write=False):
+            raise GraphUnavailable("cleanup unavailable")
+
+        def close(self):
+            closed.append(True)
+
+    def unavailable_answer(question, recall):
+        if recall.graph is None:
+            return {
+                "status": "insufficient",
+                "claims": [],
+                "citations": [],
+                "trace": {"retrieved_by": {"fusion": []}, "evidence_filter": {}},
+            }
+        raise GraphUnavailable("graph read unavailable mid-run")
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", CleanupFailingGraph)
+    monkeypatch.setattr(fixture.workflow, "answer", unavailable_answer)
+    monkeypatch.setenv("NEO4J_URI", "bolt://synthetic.invalid")
+    monkeypatch.setenv("ECG_BENCH_GRAPH_WRITE", "1")
+    before = os.environ.get("ECG_GRAPH_SCOPE")
+
+    report = fixture.runner.run_four_arm_v3(case_ids=["S01"], graph_backend="neo4j")
+
+    assert report["status"] == "partial"
+    assert report["missing_arms"] == ["graph"]
+    assert report["environment"]["graph"]["status"] == "unverified"
+    assert "graph read unavailable mid-run" in report["environment"]["graph"]["reason"]
+    assert report["arms"]["graph"]["status"] == "unverified"
+    assert "graph" not in report["records"]
+    assert closed == [True]
+    assert os.environ.get("ECG_GRAPH_SCOPE") == before
+
+
+def test_real_isolated_graph_cleanup_only_failure_marks_graph_unverified(monkeypatch, tmp_path):
+    from app.graph import GraphUnavailable
+    from benchmarks import model_arms
+
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    closed = []
+
+    class CleanupOnlyFailingGraph:
+        def sync(self, articles):
+            return None
+
+        def run(self, work, write=False):
+            raise GraphUnavailable("cleanup-only failure")
+
+        def close(self):
+            closed.append(True)
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", CleanupOnlyFailingGraph)
+    monkeypatch.setenv("NEO4J_URI", "bolt://synthetic.invalid")
+    monkeypatch.setenv("ECG_BENCH_GRAPH_WRITE", "1")
+    before = os.environ.get("ECG_GRAPH_SCOPE")
+
+    report = fixture.runner.run_four_arm_v3(case_ids=["S01"], graph_backend="neo4j")
+
+    assert report["status"] == "partial"
+    assert report["missing_arms"] == ["graph"]
+    assert report["environment"]["graph"]["status"] == "unverified"
+    assert "cleanup-only failure" in report["environment"]["graph"]["reason"]
+    assert report["arms"]["graph"]["status"] == "unverified"
+    assert "graph" not in report["records"]
+    assert closed == [True]
+    assert os.environ.get("ECG_GRAPH_SCOPE") == before
+
+
+def test_real_isolated_graph_close_only_failure_propagates_out_of_runner(monkeypatch, tmp_path):
+    from benchmarks import model_arms
+
+    fixture = _public_runner_fixture(monkeypatch, tmp_path)
+    closed = []
+
+    class CloseOnlyFailingGraph:
+        def sync(self, articles):
+            return None
+
+        def run(self, work, write=False):
+            return None
+
+        def close(self):
+            closed.append(True)
+            raise RuntimeError("close-only failure")
+
+    monkeypatch.setattr(model_arms, "KnowledgeGraph", CloseOnlyFailingGraph)
+    monkeypatch.setenv("NEO4J_URI", "bolt://synthetic.invalid")
+    monkeypatch.setenv("ECG_BENCH_GRAPH_WRITE", "1")
+    before = os.environ.get("ECG_GRAPH_SCOPE")
+
+    with pytest.raises(RuntimeError, match="close-only failure"):
+        fixture.runner.run_four_arm_v3(case_ids=["S01"], graph_backend="neo4j")
+
+    assert closed == [True]
+    assert os.environ.get("ECG_GRAPH_SCOPE") == before

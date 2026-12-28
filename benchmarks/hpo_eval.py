@@ -12,6 +12,7 @@ from app.graph import KnowledgeGraph
 from app.models import Article
 from app.terms import norm
 
+from . import eval_auth
 from .passage_eval import HERE, model, paired, trial
 from .passage_eval import dataset as old_cases
 from .run import fingerprint, load
@@ -237,6 +238,7 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     with httpx.Client(base_url=args.base, timeout=60, trust_env=False) as client:
+        eval_auth.require_admin(client)
         report = run(client, args.repeats, endpoint_lookup=args.endpoint_lookup)
     args.out.write_bytes(
         (json.dumps(report, ensure_ascii=False, separators=(",", ":")) + "\n").encode()

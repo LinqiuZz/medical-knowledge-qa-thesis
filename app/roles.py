@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass
 
 from . import terms
+from .question_syntax import FIRST_ORDINALS
 
 
 @dataclass(frozen=True)
@@ -154,7 +155,7 @@ def analyze(text, spans):
             continue
         chosen = (
             before[0]
-            if match.group(0) in {"前者", "前一个", "前一种", "前一项", "第一个"}
+            if match.group(0) in FIRST_ORDINALS
             else before[-1]
         )
         cued.add(chosen)

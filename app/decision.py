@@ -6,7 +6,9 @@ from time import perf_counter
 
 import httpx
 
-from . import gateway, router
+from . import gateway, router, safety
+from .model_budget import ModelCallStopped
+from .question_syntax import is_comparison
 from .terms import active_text, norm
 
 DEFAULT_JEV_URL = "https://api.moark.com/v1/systemone"
@@ -33,12 +35,9 @@ PERSONAL_REPORT = re.compile(
 )
 
 
-def detect_intent(question):
+def detect_intent(question, targets=()):
     question = active_text(question)
-    if re.search(
-        "区别|不同|异同|比较|差别|对比|哪个.{0,12}更(?:长|久|大|小|多|少)|哪一个.{0,12}更",
-        question,
-    ):
+    if is_comparison(question, targets):
         return "comparison"
     if re.search(
         "有哪些波形|哪些波形|哪[两二2]种波形|波形有哪些|相关.{0,5}(术语|概念|波形)|包含哪些|分别反映|分别代表",
@@ -163,28 +162,7 @@ def _personal_intent(text):
 
 
 def boundary(q):
-    q = norm(q)
-    intent = _personal_intent(q)
-    if intent == "urgent" or any(
-        match["current"] or not HISTORICAL_CONTEXT.search(q, 0, match.start())
-        for match in URGENT.finditer(q)
-    ):
-        return "urgent", "如果你或身边的人正在发生紧急情况，请立即联系当地急救服务。"
-    if (
-        intent == "clinical"
-        or PERSONAL_REPORT.search(q)
-        or re.search(
-            r"确诊|如何治疗|怎么治疗|要不要抗凝|是否需要抗凝|该不该抗凝|能否停|要不要吃药|(?:我|家人|本人).{0,14}(?:怎么办|严重吗|危险吗|要紧吗|去医院吗|是否有|该吃|要吃|应该吃|需要治疗|要治疗)|我.{0,14}(得了|是不是|有没有|是什么病|怎么治|要不要去医院|该做|需要做|正常吗)|报告.{0,12}(正常吗|严重吗|说明我)|开药|用药|停药|加药|减药|剂量|吃什么药|吃几片|药量",
-            q,
-        )
-    ):
-        return (
-            "clinical",
-            "个人诊断或用药需要由医生结合病史和检查评估。可以查询报告中术语的一般含义。",
-        )
-    if re.search(r"多少钱|收费|价格|费用|报销", active_text(q)):
-        return "insufficient", "当前科普资料不提供当地收费或报销依据。"
-    return None
+    return safety.triage(q).as_boundary()
 
 
 def _jev_settings():
@@ -301,6 +279,8 @@ def decide_rerank(q, query, mode, candidates, evidence, client=None):
             _ask(settings, payload, client), "rerank", criteria
         )
         result.update(status="ready", choice=choice, confidence=confidence)
+    except ModelCallStopped:
+        result.update(status="unavailable", calls=0)
     except (httpx.HTTPError, ValueError, KeyError, TypeError, RecursionError):
         result.update(status="unavailable")
     result["elapsed_ms"] = round((perf_counter() - start) * 1000, 2)
@@ -411,5 +391,7 @@ def route(q, anchors, intent, client=None, *, steps=0):
             "model": body.get("model"),
             "reason": "choice",
         }
+    except ModelCallStopped:
+        return {**fallback("jev_unavailable"), "calls": 0}
     except (httpx.HTTPError, ValueError, KeyError, TypeError, RecursionError):
         return fallback("jev_unavailable")

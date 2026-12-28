@@ -7,6 +7,12 @@ import pytest
 from benchmarks.dsh import check
 
 
+@pytest.fixture(autouse=True)
+def admin_env(monkeypatch):
+    monkeypatch.setenv("HEARTQA_EVAL_ADMIN_USER", "eval-admin")
+    monkeypatch.setenv("HEARTQA_EVAL_ADMIN_PASSWORD", "eval-admin-password")
+
+
 class AnswerClient:
     card: ClassVar[dict] = {
         "id": "revision.1",
@@ -17,8 +23,19 @@ class AnswerClient:
     def __init__(self, body):
         self.body = body
 
-    def post(self, path, json, *, headers):
-        assert headers["X-HeartQA-Benchmark"] == "dsh"
+    def post(self, path, json, *, headers=None):
+        if path == "/api/auth/login":
+            return SimpleNamespace(
+                status_code=200,
+                json=lambda: {
+                    "account": {"role": "admin"},
+                    "access_token": "test-admin-token",
+                },
+            )
+        assert headers == {
+            "Authorization": "Bearer test-admin-token",
+            "X-HeartQA-Benchmark": "dsh",
+        }
         return self.response(self.body)
 
     def get(self, path):
@@ -35,17 +52,27 @@ def sample_answer():
     card = AnswerClient.card
     trace = {"selected": "rag", "generator": "extract"}
     supported = {
+        "id": 1,
         "question": "术语是什么？",
         "status": "answered",
         "answer": card["summary"],
-        "claims": [{"text": card["summary"], "citations": [card["id"]]}],
+        "claims": [
+            {
+                "text": card["summary"],
+                "citations": [card["id"]],
+                "subquestion_id": 1,
+            }
+        ],
+        "citation_ids": [card["id"]],
         "trace": trace,
     }
     gap = {
+        "id": 2,
         "question": "规格是多少？",
         "status": "insufficient",
         "answer": "现有资料不足。",
         "claims": [],
+        "citation_ids": [],
         "trace": trace,
     }
     return {
