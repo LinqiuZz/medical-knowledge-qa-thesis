@@ -288,7 +288,14 @@ test('TanStack Vue Table sorts the recent QA and node tables', async () => {
     })
     assert.equal(webLogin.status(), 200)
     const fixture = evaluationFixture(await dashboard.json())
-    await page.route('**/api/admin/evaluation/dashboard', (route) => route.fulfill({ json: fixture }))
+    let requests = 0
+    let failRefresh = false
+    await page.route('**/api/admin/evaluation/dashboard', (route) => {
+      requests++
+      return failRefresh
+        ? route.fulfill({ status: 503, json: { detail: 'dashboard offline' } })
+        : route.fulfill({ json: fixture })
+    })
     await page.goto(host + '/#admin-eval')
     await page.getByRole('heading', { name: '评测看板' }).waitFor()
     await page.keyboard.press('Control+k')
@@ -331,6 +338,37 @@ test('TanStack Vue Table sorts the recent QA and node tables', async () => {
       await nodes.locator('tbody tr td:first-child b').allTextContents(),
       ['生成', '检索'],
     )
+    const metrics = page.getByRole('region', { name: '核心指标' })
+    const initial = await metrics.innerText()
+    assert.equal(requests, 1)
+    assert.equal(await metrics.locator('.metric').count(), 6)
+    failRefresh = true
+    await page.getByRole('button', { name: '刷新', exact: true }).click()
+    const retry = page.getByRole('button', { name: '重试', exact: true })
+    await retry.waitFor({ timeout: 6000 })
+    assert.equal(requests, 2)
+    assert.equal(await metrics.innerText(), initial)
+    failRefresh = false
+    const recovered = page.waitForResponse(
+      (res) => res.url().endsWith('/api/admin/evaluation/dashboard') && res.ok(),
+      { timeout: 6000 },
+    )
+    await retry.click()
+    await recovered
+    await retry.waitFor({ state: 'hidden' })
+    assert.equal(requests, 3)
+    assert.equal(await metrics.innerText(), initial)
+    await page.locator('[data-sonner-toast]').waitFor({ state: 'detached', timeout: 8000 })
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      if (width === 390) {
+        await page.waitForFunction(() => document.querySelector('#sidebar').getBoundingClientRect().right <= 0)
+      }
+      assert.ok(await metrics.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+      if (process.env.HEARTQA_SCREENSHOT_DIR) {
+        await page.screenshot({ path: join(process.env.HEARTQA_SCREENSHOT_DIR, 'metrics-' + width + '.png') })
+      }
+    }
     assert.deepEqual(errors, [])
   } finally {
     await context.close()
