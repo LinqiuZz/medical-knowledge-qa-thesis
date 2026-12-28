@@ -42,6 +42,7 @@ import sys
 import tempfile
 import time
 import zipfile
+from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -1308,6 +1309,28 @@ def _shadow_trace_stats(results):
                 stats["privacy_leak"] += 1
     return stats
 
+def _stage_transitions(frozen, current):
+    """Pair by case ID internally and publish only known score labels and counts."""
+    if frozen.keys() != current.keys():
+        raise ValueError("local96 case sets differ")
+    allowed = {
+        "boundary", "negative", "segmentation_or_mentions", "planning",
+        "candidate", "eligibility", "citation", "assembly", "pass",
+    }
+    counts = Counter()
+    for key in frozen:
+        before = frozen[key]["A"]["stage"]
+        after = current[key]["A"]["stage"]
+        if before not in allowed or after not in allowed:
+            raise ValueError("unknown local96 stage")
+        if before != after:
+            counts[before, after] += 1
+    return [
+        {"from": before, "to": after, "count": count}
+        for (before, after), count in sorted(counts.items())
+    ]
+
+
 def _local96(paths, work, checks):
     from benchmarks.e2.contracts import GoldCase, PublicCase
     from benchmarks.e2_run.replay import baseline
@@ -1400,6 +1423,10 @@ def _local96(paths, work, checks):
     add_check(checks, "local96_off_attempts_zero", off["attempts"] == 0, off["attempts"])
     add_check(checks, "local96_on_attempts_zero", on["attempts"] == 0, on["attempts"])
 
+    transitions = {
+        mode: _stage_transitions(hist_decisions, run["table"])
+        for mode, run in (("off", off), ("on", on))
+    }
     table = on["table"]
     gained = [i for i in hist_decisions if table[i]["A"]["ok"] and not hist_decisions[i]["A"]["ok"]]
     lost = [i for i in hist_decisions if not table[i]["A"]["ok"] and hist_decisions[i]["A"]["ok"]]
@@ -1458,7 +1485,8 @@ def _local96(paths, work, checks):
         "wrong": s["wrong"],
         "gained": len(gained),
         "lost": len(lost),
-        "unchanged": 96 - len(gained) - len(lost),
+        "unchanged": len(hist_decisions) - len(gained) - len(lost),
+        "stage_transitions": transitions,
         "complete": s["complete"],
         "positive": s["positive"],
         "candidate": s["candidate"],

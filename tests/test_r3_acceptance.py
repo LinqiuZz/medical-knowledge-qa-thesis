@@ -6,6 +6,8 @@ import copy
 import json
 from pathlib import Path
 
+import pytest
+
 from benchmarks import r3_acceptance as acc
 
 
@@ -509,3 +511,26 @@ def test_compare_gate_checks_success_shape_and_candidate_parity():
         "compare:urgent:expanded:shadow_parity",
         "compare:urgent:candidate_on:shared_modes",
     }
+
+
+def test_stage_transitions_pair_by_id_and_exclude_unchanged():
+    def row(stage):
+        return {"A": {"stage": stage}}
+
+    frozen = {"x": row("citation"), "y": row("negative"), "z": row("negative"),
+              "w": row("pass")}
+    current = {"w": row("pass"), "z": row("pass"), "y": row("pass"),
+               "x": row("eligibility")}
+    assert acc._stage_transitions(frozen, current) == [
+        {"from": "citation", "to": "eligibility", "count": 1},
+        {"from": "negative", "to": "pass", "count": 2},
+    ]
+    assert acc._stage_transitions(frozen, frozen) == []
+
+
+def test_stage_transitions_reject_mismatched_or_private_labels():
+    row = {"A": {"stage": "private text"}}
+    with pytest.raises(ValueError, match="^local96 case sets differ$"):
+        acc._stage_transitions({"x": row}, {"y": row})
+    with pytest.raises(ValueError, match="^unknown local96 stage$"):
+        acc._stage_transitions({"x": row}, {"x": row})
