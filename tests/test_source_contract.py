@@ -577,3 +577,26 @@ def test_fts_with_some_expected_passages_and_foreign_rows_is_partial(kb):
         assert info["state"] == "not_indexed"
         assert len(info["missing"]) == before["expected"]
         assert info["extra"] == ["stale.1"]
+
+
+def test_source_coverage_separates_legacy_deduplicates_and_excludes_withdrawn(kb):
+    from benchmarks.source_coverage import audit
+
+    with store.database() as db:
+        baseline = audit(db)
+    sample = article("zh_fixture", "fixture", passages=2)
+    loc = source_contract.PassageLocation(1, "章", "页", "https://example.org/original")
+    rid = publish_via_contract(sample, locations=[loc, replace(loc, passage=2)])
+    with store.database() as db:
+        result = audit(db)
+        assert result == audit(db)
+    assert result["groups"]["zh"] == {
+        "sources": 1, "published_passages": 2, "published_relations": 2,
+        "approved_units": 1, "approved_relation_units": 1,
+    }
+    assert result["contract_gaps"] == baseline["contract_gaps"]
+    assert result["content_sha256"] != baseline["content_sha256"]
+    assert sample.passages[0].excerpt not in str(result)
+    publication.withdraw(rid, "editor")
+    with store.database() as db:
+        assert audit(db) == baseline
