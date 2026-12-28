@@ -122,3 +122,36 @@ def test_same_proof_for_all_development_phrasings(corpus):
             assert [c["source"] for c in result["citations"]] == ["zh_gas", "zh_heart"]
     finally:
         tools.offline_replay.reset(token)
+
+
+@pytest.mark.parametrize("path", ["/api/qa", "/api/qa/stream"])
+def test_web_demo_and_normal_service_are_isolated(corpus, path):
+    import json
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    from benchmarks.retrieval_tools_demo import demo_app
+
+    def request(client, text):
+        response = client.post(path, json={
+            "question": text, "decision": "local", "mode": "auto",
+            "generator": "extract", "semantic": False, "rerank": False,
+            "save_history": False,
+        })
+        assert response.status_code == 200
+        if path.endswith("/stream"):
+            frames = [json.loads(s.removeprefix("data: ")) for s in response.iter_lines() if s]
+            assert frames[-1]["type"] == "result"
+            return frames[-1]["data"]
+        return response.json()
+
+    with TestClient(demo_app(create_app())) as preview:
+        result = request(preview, REWRITE)
+        assert result["status"] == "answered"
+        assert result["trace"]["retrieval_tools"]["outcome"] == "proven"
+        assert len(result["citations"]) == 2
+        stop = request(preview, "我现在胸痛、呼吸困难，怎么办？")
+        assert stop["status"] == "urgent"
+        assert not stop["citations"] and "retrieval_tools" not in stop["trace"]
+    assert not tools.offline_replay.get()
+    with TestClient(create_app()) as normal:
+        assert "retrieval_tools" not in request(normal, REWRITE)["trace"]

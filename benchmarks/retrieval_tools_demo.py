@@ -8,15 +8,48 @@ from pathlib import Path
 from time import perf_counter
 
 
+def demo_app(app):
+    """Limit alternative answers to the local demo's QA and stream requests."""
+    from app.retrieval_tools import offline_replay
+
+    async def wrapped(scope, receive, send):
+        active = scope["type"] == "http" and scope["path"] in {"/api/qa", "/api/qa/stream"}
+        token = offline_replay.set(active)
+        try:
+            await app(scope, receive, send)
+        finally:
+            offline_replay.reset(token)
+
+    return wrapped
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--interactive", action="store_true", help="在本地逐题体验工具补查")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--web", action="store_true", help="在临时库中启动本地 Vue 问答演示")
+    modes.add_argument("--interactive", action="store_true", help="在本地逐题体验工具补查")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
         for key in list(os.environ):
-            if key.endswith("_API_KEY") or key.startswith(("NEO4J_", "LANGFUSE_", "HEARTQA_")):
+            if key.endswith("_API_KEY") or key.startswith(("NEO4J_", "LANGFUSE_", "HEARTQA_", "SMTP_", "ECG_")):
                 os.environ.pop(key)
         os.environ.update(ECG_DB=str(Path(folder) / "demo.db"), ECG_SEED_PROFILE="textbooks")
+        if args.web:
+            import sys
+            import uvicorn
+
+            def deny_outbound(event, args):
+                if event == "socket.connect" and isinstance(args[1], tuple):
+                    raise PermissionError("Network disabled in the offline demo")
+
+            os.environ["ECG_ATTACHMENT_DIR"] = str(Path(folder) / "uploads")
+            sys.addaudithook(deny_outbound)
+            from app.main import create_app
+
+            print("本地工具实验 · 临时数据将在退出时清除 · http://127.0.0.1:8765/#ask", flush=True)
+            uvicorn.run(demo_app(create_app()), host="127.0.0.1", port=8765,
+                        access_log=False, proxy_headers=False)
+            return
         from app import retrieval_tools, store, workflow
         from app.models import Question
         from app.recall import Recall
