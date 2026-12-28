@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import chain, planning
+from app import chain, planning, recall
 
 
 @pytest.mark.parametrize(
@@ -35,3 +35,21 @@ def test_clarification_takes_precedence_over_followup(monkeypatch):
     monkeypatch.setattr(chain, "inspect_plan", inspect)
     q = SimpleNamespace(question="上十一级", _plan={}, context_entity="x")
     assert planning._chain_plan(q, {}) == planning.Gap("clarify", chain.CLARIFY_MESSAGES[reason])
+
+
+@pytest.mark.parametrize(
+    "intent, expansion, phrases",
+    [
+        ("definition", "二尖瓣 MV", ("mitral valve",)),
+        ("comparison", "二尖瓣 mitral valve MV", ()),
+    ],
+)
+def test_lexical_input_keeps_context_after_target(intent, expansion, phrases):
+    catalogue = {
+        "a": {"aliases": ["二尖瓣", "mitral valve", "MV"]},
+        "b": {"aliases": ["心脏", "heart"]},
+    }
+    query = SimpleNamespace(ids=["a"], intent=intent, context=("b",))
+    assert recall._lexical_input("二尖瓣是什么", query, catalogue) == (
+        f"二尖瓣是什么 {expansion} 心脏 heart", phrases
+    )

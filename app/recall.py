@@ -33,6 +33,31 @@ class Candidates:
     paths: dict
 
 
+def _lexical_input(question, query, catalogue):
+    """Expand aliases in source order and keep definition phrases intact."""
+    ids, intent = query.ids, query.intent
+    search_text = question
+    phrases = ()
+    for ident in ids:
+        aliases = catalogue[ident]["aliases"]
+        # In Chinese lookups the English expansion is a term, not a bag
+        # of independent words (e.g. "mitral valve" vs all kinds of valves).
+        if (
+            len(ids) == 1
+            and intent == "definition"
+            and any(
+                re.fullmatch(r"[\u3400-\u9fff]{3,}", alias)
+                and norm(question).rstrip("?。!") == norm(alias) + "是什么"
+                for alias in aliases
+            )
+        ):
+            phrases = tuple(a for a in aliases if a.isascii() and " " in a)
+        search_text += " " + " ".join(a for a in aliases if a not in phrases)
+    for ident in query.context:
+        search_text += " " + " ".join(catalogue[ident]["aliases"])
+    return search_text, phrases
+
+
 def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=None):
     ids, intent, plan = query.ids, query.intent, query.path
     steps = len(plan.steps) if plan else 0
@@ -47,25 +72,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
         selected=mode, decision=decision, entities=ids, intent=intent, steps=steps
     )
     budget = q.candidate_limit
-    search_text = q.question
-    phrases = ()
-    for ident in ids:
-        aliases = catalogue[ident]["aliases"]
-        # In Chinese lookups the English expansion is a term, not a bag
-        # of independent words (e.g. "mitral valve" vs all kinds of valves).
-        if (
-            len(ids) == 1
-            and intent == "definition"
-            and any(
-                re.fullmatch(r"[\u3400-\u9fff]{3,}", alias)
-                and norm(q.question).rstrip("?。!") == norm(alias) + "是什么"
-                for alias in aliases
-            )
-        ):
-            phrases = tuple(a for a in aliases if a.isascii() and " " in a)
-        search_text += " " + " ".join(a for a in aliases if a not in phrases)
-    for ident in query.context:
-        search_text += " " + " ".join(catalogue[ident]["aliases"])
+    search_text, phrases = _lexical_input(q.question, query, catalogue)
     retrieval_start = perf_counter()
     reused = trace["reused"] = []
     revisions = frozenset(articles)
