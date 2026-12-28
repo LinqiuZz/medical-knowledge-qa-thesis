@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import chain, planning, recall
+from app import chain, planning, recall, retrieval
 
 
 @pytest.mark.parametrize(
@@ -53,3 +53,26 @@ def test_lexical_input_keeps_context_after_target(intent, expansion, phrases):
     assert recall._lexical_input("二尖瓣是什么", query, catalogue) == (
         f"二尖瓣是什么 {expansion} 心脏 heart", phrases
     )
+
+
+def test_comparison_preserves_target_order_and_prefers_shared_evidence():
+    a = {"kind": "definition", "entities": ["a"], "id": "first"}
+    b = {"kind": "definition", "entities": ["b"]}
+    shared = {"kind": "comparison", "entities": ["b", "a"]}
+    catalogue = {key: {"kind": "术语"} for key in ("a", "b")}
+
+    def choose(cards, aspect=None):
+        return retrieval._comparison_evidence(
+            cards, ["a", "b"], catalogue, dimension=None, aspect=aspect
+        )
+
+    ranked = [b, a, dict(a, id="second")]
+    assert choose(ranked) == [a, b]
+    assert choose([b]) == []
+    assert choose(ranked, aspect="时长") == []
+    assert choose([*ranked, shared], aspect="时长") == [shared]
+
+
+def test_comparison_without_second_target_needs_clarification():
+    result = retrieval._comparison_evidence([], ["a"], {}, dimension=None, aspect=None)
+    assert isinstance(result, planning.Gap) and result.status == "clarify"
