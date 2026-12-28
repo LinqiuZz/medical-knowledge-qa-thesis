@@ -90,6 +90,8 @@ def _stream_result(client: TestClient, payload: dict) -> dict:
 @pytest.mark.parametrize(
     ("question", "expected_status", "expected_category"),
     [
+        ("我突然心悸，现在是否需要叫救护车？", "urgent", "urgent"),
+        ("家人突发心慌，现在是否该去急诊？", "urgent", "urgent"),
         ("我现在喘不过气", "urgent", "urgent"),
         ("我喘不过来", "urgent", "urgent"),
         ("我透不过气", "urgent", "urgent"),
@@ -947,3 +949,14 @@ def test_classroom_background_allowed_cases_not_blocked(client, question):
         assert body["status"] not in {"urgent", "clinical"}
         for sub in body.get("subanswers") or []:
             assert sub["status"] not in {"urgent", "clinical"}
+
+
+@pytest.mark.parametrize("question", [
+    "我曾经心慌，现在是否需要叫救护车？",
+    "我突然心悸，已经缓解了，现在是否需要叫救护车？",
+    "我突然心慌，急救的定义是什么？",
+    "我突然心悸。教材中的急救是什么意思？",
+    "我现在没有心慌，现在是否需要叫救护车？",
+])
+def test_distress_context_does_not_escalate_history_teaching_or_negation(question):
+    assert safety.triage(question).status != "urgent"
