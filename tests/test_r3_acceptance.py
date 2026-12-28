@@ -467,7 +467,7 @@ def test_compare_gate_checks_success_shape_and_candidate_parity():
     variants = {
         label: {
             "http": 200,
-            "body": {"revisions": ["r1"], **{mode: dict(answer) for mode in modes}},
+            "body": {"revisions": [], **{mode: dict(answer) for mode in modes}},
         }
         for label, modes in acc.COMPARE_MODES.items()
     }
@@ -485,6 +485,19 @@ def test_compare_gate_checks_success_shape_and_candidate_parity():
     checks = []
     acc.validate_compare(fixture, phases, checks)
     assert checks and all(check["ok"] for check in checks)
+
+    # Even identical off/on replies must fail if both leak revisions.
+    unexpected = copy.deepcopy(phases)
+    for run in unexpected.values():
+        for reply in run["compare"]["urgent"].values():
+            reply["body"]["revisions"] = ["r1"]
+    checks = []
+    acc.validate_compare(fixture, unexpected, checks)
+    assert {check["name"] for check in checks if not check["ok"]} == {
+        f"compare:urgent:{label}:{phase}"
+        for label in acc.COMPARE_MODES
+        for phase in ("candidate_off", "candidate_on")
+    }
 
     expanded = phases["candidate_on"]["compare"]["urgent"]["expanded"]["body"]
     expanded["hybrid"].pop("contract")

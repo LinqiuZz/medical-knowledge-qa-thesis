@@ -466,7 +466,10 @@ def validate_compare(fixture, phases, checks):
                     valid = (
                         set(body) == {"revisions", *modes}
                         and isinstance(body["revisions"], list)
-                        and bool(body["revisions"])
+                        # Terminal triage returns before knowledge lookup.
+                        # Only historical baselines may carry revision IDs.
+                        and (phase == "baseline" or body["revisions"] == [])
+                        and all(isinstance(rev, str) for rev in body["revisions"])
                         and body["revisions"] == sorted(set(body["revisions"]))
                         and all(
                             body[mode].get("status") == status
