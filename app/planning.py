@@ -131,42 +131,33 @@ def _explicit_scope(question, ids, catalogue):
     return f"在{source}中"
 
 
+def _chain_plan(q, vocabulary) -> chain.Plan | Gap | None:
+    """Only try a leading relation after an inconclusive standalone query."""
+    if q._plan.get("linked"):
+        return None
+    allow_leading = q.context_entity and not q._plan.get("reference")
+    for leading in ((False, True) if allow_leading else (False,)):
+        plan = chain.inspect_plan(q.question, leading=leading, catalogue=vocabulary)
+        if plan.reason in chain.CLARIFY_REASONS:
+            return Gap("clarify", chain.CLARIFY_MESSAGES[plan.reason])
+        if plan.reason is not None or not plan.steps:
+            continue
+        # A measurement boundary is a direct attribute, not a second definition.
+        if len(plan.steps) == 1 and re.search(
+            r"(?:起点|终点)(?:在哪[里儿]?|在哪里)[?？。]*$", q.question
+        ):
+            return None
+        return plan
+    return None
+
+
 def parse(q, catalogue, evidence, vocabulary):
     roles = q._plan
     if q.context_entity in entity_roles.excluded_entities(roles):
         q = q.model_copy(update={"context_entity": None})
-    inspected = None
-    if not roles.get("linked"):
-        inspected = chain.inspect_plan(q.question, catalogue=vocabulary)
-        if inspected.reason in chain.CLARIFY_REASONS:
-            return Gap("clarify", chain.CLARIFY_MESSAGES[inspected.reason])
-    plan = (
-        inspected
-        if inspected and inspected.reason is None and inspected.steps
-        else None
-    )
-    if (
-        plan is None
-        and q.context_entity
-        and not (roles.get("linked") or roles.get("reference"))
-    ):
-        inspected = chain.inspect_plan(
-            q.question, leading=True, catalogue=vocabulary
-        )
-        if inspected.reason in chain.CLARIFY_REASONS:
-            return Gap("clarify", chain.CLARIFY_MESSAGES[inspected.reason])
-        plan = (
-            inspected
-            if inspected and inspected.reason is None and inspected.steps
-            else None
-        )
-    if (
-        plan
-        and len(plan.steps) == 1
-        and re.search(r"(?:起点|终点)(?:在哪[里儿]?|在哪里)[?？。]*$", q.question)
-    ):
-        # A measurement boundary is a direct attribute, not a second definition.
-        plan = None
+    plan = _chain_plan(q, vocabulary)
+    if isinstance(plan, Gap):
+        return plan
     lookup = q.question
     setting = SETTING.match(lookup)
     if plan and setting and plan.spans:
