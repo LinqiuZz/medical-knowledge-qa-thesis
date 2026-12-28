@@ -8,6 +8,7 @@ from contextlib import contextmanager
 
 import httpx
 
+from app import gateway, usage_governance
 from app.decision import route
 from app.graph import KnowledgeGraph
 from app.jev import validated_choices
@@ -143,12 +144,28 @@ class Trial:
 
     def post(self, provider, url, key, payload):
         headers = auth_headers(url, key)
+        outer = self
+
+        class Counted:
+            """Expose the trial client while counting only admitted, sent attempts."""
+
+            def post(self, target, **options):
+                outer.calls[provider] += 1
+                return outer.client.post(target, **options)
+
         for attempt in range(2):
-            self.calls[provider] += 1
             try:
-                response = self.client.post(url, json=payload, headers=headers)
-                response.raise_for_status()
-                body = response.json()
+                # Offline trials are always `experiment` traffic, including calls
+                # made after evaluate() reset the retrieval experiment context.
+                with usage_governance.identity_scope("experiment", "retrieval"):
+                    body = gateway.post(
+                        provider,
+                        url,
+                        client=Counted(),
+                        json=payload,
+                        headers=headers,
+                        timeout=20,
+                    )
                 usage = body.get("usage") or {}
                 if usage:
                     self.usage[provider] += usage.get("total_tokens") or sum(

@@ -24,9 +24,21 @@ import {
   History,
   LogIn,
 } from '@lucide/vue'
+import { useMediaQuery } from '@vueuse/core'
 import Login from './Login.vue'
 import Mark from './Mark.vue'
-import { health, refresh, message, api, fail, account, restore } from './service.js'
+import LiquidCanvas from './webgpu/LiquidCanvas.vue'
+import { Toaster } from 'vue-sonner'
+import NumberFlow from '@number-flow/vue'
+import {
+  DialogClose, DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle, TooltipProvider,
+} from 'reka-ui'
+import PagePalette from './PagePalette.vue'
+import Tip from './Tip.vue'
+import { startSpecularTracking } from './motion.js'
+import { health, refresh, api, fail, account, restore } from './service.js'
+import { createScope, isAbortError } from './request.js'
+import { safeHttpsUrl, safeAppPath } from './links.js'
 import Ask from './Ask.vue'
 import Wiki from './Wiki.vue'
 import Books from './Books.vue'
@@ -98,19 +110,27 @@ function href(key) {
   return ['books', 'eval'].includes(key) ? '/ui/' + key + '.html' : (staticPage ? '/' : '') + '#' + key
 }
 const atLogin = computed(() => route.value.page === 'login')
+const shaderMode = computed(() => {
+  if (route.value.page === 'ecg') return 'biopulse'
+  if (route.value.page === 'network') return 'prism'
+  return 'clinical'
+})
+const gpuRenderer = ref('')
+let stopSpecular = null
 const section = computed(() =>
   groups.value.find(([, rows]) => rows.some(([key]) => key === route.value.page)),
 )
 const label = computed(() => section.value[1].find(([key]) => key === route.value.page)[1])
 const restored = ref(false)
-const small = window.matchMedia('(max-width: 860px)')
-const narrow = ref(small.matches),
-  compact = ref(false),
-  menu = ref(false)
-function resize() {
-  narrow.value = small.matches
-  menu.value = false
-}
+const narrow = useMediaQuery('(max-width: 960px)')
+const tablet = useMediaQuery('(min-width: 961px) and (max-width: 1179px)')
+const compact = ref(tablet.value)
+const menu = ref(false)
+watch(tablet, (value) => { compact.value = value })
+watch(narrow, () => { menu.value = false })
+const sidebarHint = computed(() =>
+  narrow.value ? (menu.value ? '关闭导航' : '打开导航') : compact.value ? '展开侧栏' : '收起侧栏',
+)
 const quiet = ref(localStorage.getItem('heartqa.motion') === 'off')
 watch(
   quiet,
@@ -131,24 +151,43 @@ watch(
 )
 const ready = ref(false),
   problem = ref(''),
-  dialog = ref(),
+  detailsOpen = ref(false),
   evidence = shallowRef(null),
   docError = ref(''),
   help = ref(false)
+const sourceHref = computed(() => safeHttpsUrl(evidence.value?.url))
+const readingHref = computed(() => safeAppPath(evidence.value?.reading_url))
+const unsafeLink = computed(
+  () => (!!evidence.value?.url && !sourceHref.value) || (!!evidence.value?.reading_url && !readingHref.value),
+)
+const evidenceScope = createScope()
+const evidenceChannel = evidenceScope.channel()
 let selection = 0
 async function show(id) {
-  const turn = ++selection
+  const turn = evidenceChannel.start()
+  const mine = ++selection
   evidence.value = null
   docError.value = ''
   help.value = !id
-  if (!dialog.value.open) dialog.value.showModal()
-  if (!id) return
-  try {
-    const result = await api('/api/evidence/' + encodeURIComponent(id))
-    if (turn === selection && dialog.value?.open) evidence.value = result
-  } catch (e) {
-    if (turn === selection) docError.value = e.message
+  detailsOpen.value = true
+  if (!id) {
+    turn.end()
+    return
   }
+  try {
+    const result = await api('/api/evidence/' + encodeURIComponent(id), undefined, undefined, {
+      signal: turn.signal,
+    })
+    if (turn.current() && mine === selection && detailsOpen.value) evidence.value = result
+  } catch (e) {
+    if (turn.current() && mine === selection && detailsOpen.value && !isAbortError(e))
+      docError.value = e.message
+  }
+}
+function closeEvidence() {
+  detailsOpen.value = false
+  selection++
+  evidenceChannel.cancel()
 }
 function click(e) {
   const id = e.target.closest('[data-ref]')?.dataset.ref
@@ -165,7 +204,7 @@ async function init() {
 }
 function change() {
   menu.value = false
-  dialog.value?.close()
+  closeEvidence()
   hash.value = location.hash
   window.scrollTo({ top: 0, behavior: 'instant' })
   if (ready.value) refresh().catch(fail)
@@ -177,7 +216,7 @@ watch(label, (v) => (document.title = v + ' · 心知'), { immediate: true })
 onMounted(() => {
   window.addEventListener('hashchange', change)
   window.addEventListener('keydown', escape)
-  small.addEventListener('change', resize)
+  stopSpecular = startSpecularTracking()
   restore()
     .catch(fail)
     .finally(() => {
@@ -186,12 +225,20 @@ onMounted(() => {
     })
 })
 onUnmounted(() => {
+  evidenceScope.dispose()
   window.removeEventListener('hashchange', change)
   window.removeEventListener('keydown', escape)
-  small.removeEventListener('change', resize)
+  stopSpecular?.()
 })
 </script>
 <template>
+  <TooltipProvider :delay-duration="350" :skip-delay-duration="600">
+  <LiquidCanvas
+    :dark="dark"
+    :quiet="quiet"
+    :mode="shaderMode"
+    @renderer="(kind) => (gpuRenderer = kind)"
+  />
   <div v-if="!restored" class="loading">正在连接心知…</div>
   <Login v-else-if="atLogin" :quiet="quiet" :dark="dark" @theme="dark = !dark" />
   <div v-else class="shell" :class="{ collapsed: compact && !narrow, drawer: menu }" @click="click">
@@ -228,7 +275,13 @@ onUnmounted(() => {
             :key="label"
           >
             <span>{{ label }}</span
-            ><b>{{ count.toLocaleString('en-US') }}</b>
+            ><b
+              ><NumberFlow
+                :value="count"
+                locales="en-US"
+                :animated="!quiet"
+                :aria-label="count.toLocaleString('en-US')"
+            /></b>
           </p>
         </section>
         <a href="/docs" class="doclink" title="接口文档" target="_blank" rel="noopener"
@@ -238,20 +291,23 @@ onUnmounted(() => {
     </aside>
     <div class="surface">
       <header class="bar">
-        <button
-          class="plain"
-          aria-label="切换侧栏"
-          aria-controls="sidebar"
-          :aria-expanded="narrow ? menu : !compact"
-          @click="narrow ? (menu = !menu) : (compact = !compact)"
-        >
-          <PanelLeft :size="19" />
-        </button>
+        <Tip :text="sidebarHint">
+          <button
+            class="plain"
+            aria-label="切换侧栏"
+            aria-controls="sidebar"
+            :aria-expanded="narrow ? menu : !compact"
+            @click="narrow ? (menu = !menu) : (compact = !compact)"
+          >
+            <PanelLeft :size="19" />
+          </button>
+        </Tip>
         <div class="crumb">
           <span>{{ section[0] }}</span
           ><ChevronRight :size="15" /><strong>{{ label }}</strong>
         </div>
         <div class="bar-actions">
+          <PagePalette :groups="groups" :href="href" />
           <a
             class="account-link"
             :href="href(account ? 'profile' : 'login')"
@@ -259,20 +315,30 @@ onUnmounted(() => {
           >
             <UserRound :size="16" /><span>{{ account?.nickname || '登录' }}</span>
           </a>
+          <span
+            v-if="gpuRenderer && gpuRenderer !== 'css'"
+            class="gpu-pill"
+            :title="'液态玻璃着色器后端：' + gpuRenderer.toUpperCase()"
+          >
+            <i></i>{{ quiet ? '静谧' : gpuRenderer === 'webgpu' ? 'WebGPU' : 'WebGL2' }}
+          </span>
           <span class="online" :class="{ offline: health.neo4j !== 'ready' }"
             ><i></i>{{ health.neo4j === 'ready' ? '图谱在线' : ready ? '文档模式' : '连接中' }}</span
           >
-          <button
-            class="plain"
-            @click="dark = !dark"
-            :aria-label="dark ? '浅色模式' : '深色模式'"
-            :title="dark ? '浅色模式' : '深色模式'"
-          >
-            <component :is="dark ? Sun : Moon" :size="19" />
-          </button>
-          <button class="plain" aria-label="使用说明" title="使用说明" @click="show()">
-            <CircleHelp :size="20" />
-          </button>
+          <Tip :text="dark ? '浅色模式' : '深色模式'">
+            <button
+              class="plain"
+              @click="dark = !dark"
+              :aria-label="dark ? '浅色模式' : '深色模式'"
+            >
+              <component :is="dark ? Sun : Moon" :size="19" />
+            </button>
+          </Tip>
+          <Tip text="使用说明">
+            <button class="plain" aria-label="使用说明" @click="show()">
+              <CircleHelp :size="20" />
+            </button>
+          </Tip>
         </div>
       </header>
       <main id="main">
@@ -282,7 +348,7 @@ onUnmounted(() => {
         </section>
         <div v-else-if="!ready" class="loading"><Activity class="breath" /> 正在连接本地知识库…</div>
         <Transition name="page" mode="out-in"
-          ><component v-if="ready" :is="components[route.page]" :key="staticPage || hash" :route="route"
+          ><component v-if="ready" :is="components[route.page]" class="workspace-page" :key="staticPage || hash" :route="route"
         /></Transition>
       </main>
       <footer class="disclaimer">
@@ -294,49 +360,73 @@ onUnmounted(() => {
         >
       </footer>
     </div>
-    <dialog id="details" ref="dialog" @close="selection++" @click.self="dialog.close()">
-      <div id="inside">
-        <button class="plain close" aria-label="关闭" @click="dialog.close()"><X :size="20" /></button>
-        <template v-if="help"
-          ><h2>使用心知</h2>
-          <label><input type="checkbox" v-model="quiet" /> 减少动画效果</label>
-          <p>在问答页输入医学术语，按 Enter 提问，Shift + Enter 换行。选择带编号的来源可查看原文和版本。</p>
-          <p>切换检索方式可以比较文档与图谱的结果。在知识图谱中拖拽节点或选择连线，核对对应的出处。</p>
-          <p>心电样例仅用于教学，请勿导入个人病历或含身份信息的记录。</p>
-          <p class="muted">
-            本机已发布 {{ health.published_sources }} 条来源记录，包含
-            {{ health.textbooks?.paragraphs || 0 }} 个可检索教材原段。
-          </p></template
-        >
-        <template v-else-if="evidence"
-          ><span class="tag">{{ evidence.review_status === 'teaching_seed' ? '教学资料' : '已发布' }}</span>
-          <h2>{{ evidence.title }}</h2>
-          <p class="muted">{{ evidence.publisher }} / {{ evidence.section }}</p>
-          <h3 class="line">知识摘要</h3>
-          <p>{{ evidence.summary }}</p>
-          <h3>原文短摘</h3>
-          <blockquote>{{ evidence.excerpt }}</blockquote>
-          <p v-if="evidence.source.startsWith('hpo_')" class="muted">
-            HPO 原始定义与分类，未经临床复核，在线版本可能更新。
-          </p>
-          <p class="muted">
-            资料版本 v{{ evidence.version }} · 第 {{ evidence.id.split('.').pop() }} 段<br />版本编号　{{
-              evidence.revision
-            }}
-          </p>
-          <div class="row">
-            <a v-if="evidence.reading_url" class="btn" :href="evidence.reading_url">对照教材原段</a
-            ><a class="primary btn" target="_blank" rel="noreferrer" :href="evidence.url"
-              >访问来源网站 <ExternalLink :size="15"
-            /></a></div
-        ></template>
-        <p v-else>{{ docError || '正在回读当前发布版本…' }}</p>
-      </div>
-    </dialog>
-    <Transition name="page"
-      ><div v-if="message" id="notice" role="status">{{ message }}</div></Transition
-    >
+    <DialogRoot :open="detailsOpen" @update:open="!$event && closeEvidence()">
+      <DialogPortal>
+        <DialogOverlay class="reference-overlay" />
+        <DialogContent id="details" class="reference-modal" :aria-describedby="undefined">
+          <div id="inside">
+            <DialogClose class="plain close" aria-label="关闭"><X :size="20" /></DialogClose>
+            <template v-if="help"
+              ><DialogTitle>使用心知</DialogTitle>
+              <label><input type="checkbox" v-model="quiet" /> 减少动画效果</label>
+              <p>在问答页输入医学术语，按 Enter 提问，Shift + Enter 换行。选择带编号的来源可查看原文和版本。</p>
+              <p>切换检索方式可以比较文档与图谱的结果。在知识图谱中拖拽节点或选择连线，核对对应的出处。</p>
+              <p>心电样例仅用于教学，请勿导入个人病历或含身份信息的记录。</p>
+              <p class="muted">
+                本机已发布 {{ health.published_sources }} 条来源记录，包含
+                {{ health.textbooks?.paragraphs || 0 }} 个可检索教材原段。
+              </p></template
+            >
+            <template v-else-if="evidence"
+              ><span class="tag">{{ evidence.review_status === 'teaching_seed' ? '教学资料' : '已发布' }}</span>
+              <DialogTitle>{{ evidence.title }}</DialogTitle>
+              <p class="muted">{{ evidence.publisher }} / {{ evidence.section }}</p>
+              <h3 class="line">知识摘要</h3>
+              <p>{{ evidence.summary }}</p>
+              <h3>原文短摘</h3>
+              <blockquote>{{ evidence.excerpt }}</blockquote>
+              <p v-if="evidence.source.startsWith('hpo_')" class="muted">
+                HPO 原始定义与分类，未经临床复核，在线版本可能更新。
+              </p>
+              <p class="muted">
+                资料版本 v{{ evidence.version }} · 第 {{ evidence.id.split('.').pop() }} 段<br />版本编号　{{
+                  evidence.revision
+                }}
+              </p>
+              <div class="row">
+                <a v-if="readingHref" class="btn" :href="readingHref">对照教材原段</a
+                ><a
+                  v-if="sourceHref"
+                  class="primary btn"
+                  target="_blank"
+                  rel="noreferrer"
+                  :href="sourceHref"
+                  >访问来源网站 <ExternalLink :size="15"
+                /></a>
+                <span v-if="unsafeLink" class="muted">来源链接不符合 HTTPS 安全规则，未显示。</span></div
+            ></template>
+            <template v-else>
+              <DialogTitle>引用详情</DialogTitle>
+              <p role="status">{{ docError || '正在回读当前发布版本…' }}</p>
+            </template>
+          </div>
+        </DialogContent>
+      </DialogPortal>
+    </DialogRoot>
   </div>
+  <Toaster
+    class="heartqa-toaster"
+    :theme="dark ? 'dark' : 'light'"
+    position="bottom-center"
+    :duration="4700"
+    :gap="8"
+    :visible-toasts="3"
+    rich-colors
+    close-button
+    :toast-options="{ closeButtonAriaLabel: '关闭通知' }"
+    container-aria-label="操作通知"
+  />
+  </TooltipProvider>
 </template>
 
 <style scoped>

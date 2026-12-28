@@ -54,6 +54,24 @@ def test_count_must_bind_the_object_and_the_exact_modifier(value):
         assert not check(passage(text))
 
 
+@pytest.mark.parametrize("slot", ["多少次", "几次"])
+def test_event_count_requires_value_for_the_same_action_and_interval(slot):
+    check = property_filter(
+        f"记录仪每小时发送{slot}校验信号？", {"a"}, CATALOGUE
+    )
+    assert check is not None
+    assert check(passage("记录仪每小时发送3次校验信号。"))
+    assert check(passage("记录仪每小时发送三次校验信号。"))
+    for text in (
+        "记录仪是发送校验信号的装置。",
+        "记录仪每小时发送多次校验信号。",
+        "记录仪每分钟发送3次校验信号。",
+        "记录仪每小时发送3次温度信号。",
+        "记录仪每小时发送校验信号，传感器每小时发送3次校验信号。",
+    ):
+        assert not check(passage(text))
+
+
 def test_paired_noun_is_not_an_unrelated_conjunction():
     check = property_filter("记录仪监测哪两个心腔的信号？", {"a"}, CATALOGUE)
     assert check(passage("记录仪监测左右心房的信号。"))

@@ -562,3 +562,32 @@ def test_identifier_digits_are_never_extracted_as_numeric_mentions():
         check_claim_text("A 为 7mg。", ["A 为 5mg-7mg。"], subjects=("A",)).outcome
         is Outcome.EQUIVALENT
     )
+
+
+def test_scientific_coefficients_keep_precision_and_do_not_support_partial_values():
+    evidence = "2.00×10^-3 mg"
+    assert q(evidence).low.as_tuple() == Decimal("0.00200").as_tuple()
+    assert assess_value_text("0.002 mg", evidence).outcome is Outcome.EQUIVALENT
+    for claim in ("0.001 mg", "-3 mg", "2 mg"):
+        assert assess_value_text(claim, evidence).outcome is Outcome.CONFLICT
+    assert not q("10^1001 mg").well_formed
+
+
+@pytest.mark.parametrize("sign", ["⁺", "⁻"])
+def test_superscript_sign_without_digits_is_not_a_value(sign):
+    assert not q("10" + sign).well_formed
+    assert outcome("10" + sign + " mg", "10 mg") is Outcome.INSUFFICIENT
+    assert outcome("10", "10" + sign) is Outcome.INSUFFICIENT
+
+
+def test_fullwidth_interval_and_percentage_preserve_boundaries_and_offsets():
+    text = "甲为（５，７］ｍｇ，乙为５％。"
+    first, second = parse_mentions(text)
+    assert text[first.start:first.end] == "（５，７］ｍｇ"
+    assert text[second.start:second.end] == "５％"
+    assert first.quantity.low_inclusive is False
+    assert first.quantity.high_inclusive is True
+    assert second.quantity.unit.symbol == "%"
+    assert outcome("（５，７）ｍｇ", "(5,7)mg") is Outcome.EQUIVALENT
+    assert outcome("５％", "50‰") is Outcome.EQUIVALENT
+    assert outcome("５％", "5‰") is Outcome.CONFLICT

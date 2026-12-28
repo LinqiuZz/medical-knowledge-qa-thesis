@@ -1,17 +1,27 @@
 """Match an open property question against one published sentence at a time."""
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 
 from .compound import REFERENCE
-from .terms import norm
+from .terms import norm, strip_question_intro
 
 # Interrogative syntax is independent of the subject and of the corpus.
 _SLOT = re.compile(
-    r"什么时候|什么样的|什么|哪些|哪儿|哪里|何处|怎样|(?P<quantity>几[个种项条类])|哪一侧|哪(?:[一几][个种项条类]|(?P<count>[两二三四234])?[种项个条类]?)"
+    r"什么时候|什么样的|什么|哪些|哪儿|哪里|何处|怎样"
+    r"|(?P<quantity>几[个种项条类次]|多少次)"
+    r"|哪一侧|哪(?:[一几][个种项条类]|(?P<count>[两二三四234])?[种项个条类]?)"
 )
 _COORD = re.compile(r"、|(?<!参)与|或|和|及|左右|乘")
 _NEGATIVE = re.compile(r"不(?!同|适|足)|无法|并非|无需|未|禁止")
+# A parenthetical note after the subject can name a term that itself contains
+# a negative character (e.g. "甲（不良反应）"). Only an explicit denial in the
+# note negates the relation; otherwise the note is an annotation, not a denial.
+_NOTE_NEGATION = re.compile(
+    r"不是|并非|而非|而不是|不属于|不为|不在|不含|不包括|不包含|没有|"
+    r"未见|未发现|未包含|未包括|未出现|未提及|排除|除外|禁止"
+)
 # Normalize lexical variants on BOTH sides. Never fill in the requested value.
 _EQUIVALENTS = (
     ("构成", "组成"),
@@ -64,6 +74,97 @@ def _normalize(text):
     return _FILLERS.sub("", text)
 
 
+def _modifier_key(text):
+    """Compare a leading scope such as '在X中' and '在X里' equally."""
+    value = _normalize(text)
+    return value[:-1] if value.endswith(("中", "里", "内", "上")) else value
+
+
+def _norm_with_spans(text):
+    if not text:
+        return "", []
+    chars = []
+    spans = []
+
+    def emit(nfkc_chunk, start, end):
+        for char in nfkc_chunk.casefold():
+            if not char.isspace():
+                chars.append(char)
+                spans.append((start, end))
+
+    chunk_start = 0
+    chunk = text[0]
+    chunk_nfkc = unicodedata.normalize("NFKC", chunk)
+    for index in range(1, len(text)):
+        raw = text[index]
+        raw_nfkc = unicodedata.normalize("NFKC", raw)
+        combined_nfkc = unicodedata.normalize("NFKC", chunk + raw)
+        continues_cluster = (
+            combined_nfkc != chunk_nfkc + raw_nfkc
+            or unicodedata.combining(raw) != 0
+            or (raw_nfkc and unicodedata.combining(raw_nfkc[0]) != 0)
+            or 0x1160 <= ord(raw) <= 0x11FF
+        )
+        if continues_cluster:
+            chunk += raw
+            chunk_nfkc = combined_nfkc
+        else:
+            emit(chunk_nfkc, chunk_start, index)
+            chunk_start = index
+            chunk = raw
+            chunk_nfkc = raw_nfkc
+    emit(chunk_nfkc, chunk_start, len(text))
+    compact = "".join(chars)
+    if compact != norm(text):
+        return norm(text), None
+    return compact, spans
+
+
+def _normalize_with_spans(text, spans):
+    if spans is None:
+        return _normalize(text), None
+    cur_text = text
+    cur_spans = list(spans)
+    for before, after in _EQUIVALENTS:
+        if before not in cur_text:
+            continue
+        next_chars = []
+        next_spans = []
+        pos = 0
+        step = len(before)
+        while True:
+            idx = cur_text.find(before, pos)
+            if idx < 0:
+                next_chars.append(cur_text[pos:])
+                next_spans.extend(cur_spans[pos:])
+                break
+            next_chars.append(cur_text[pos:idx])
+            next_spans.extend(cur_spans[pos:idx])
+            merged = (cur_spans[idx][0], cur_spans[idx + step - 1][1])
+            next_chars.append(after)
+            next_spans.extend([merged] * len(after))
+            pos = idx + step
+        cur_text = "".join(next_chars)
+        cur_spans = next_spans
+    out_chars = []
+    out_spans = []
+    pos = 0
+    for match in _FILLERS.finditer(cur_text):
+        out_chars.append(cur_text[pos : match.start()])
+        out_spans.extend(cur_spans[pos : match.start()])
+        pos = match.end()
+    out_chars.append(cur_text[pos:])
+    out_spans.extend(cur_spans[pos:])
+    return "".join(out_chars), out_spans
+
+
+def _strip_prefix(text, spans, prefix):
+    if not text.startswith(prefix):
+        return text, spans
+    cut = len(prefix)
+    return text[cut:], None if spans is None else spans[cut:]
+
+
 def _consume(text, fragment):
     """Require ordered, contiguous word fragments, not scattered characters."""
     offset = 0
@@ -95,6 +196,7 @@ class PropertyMatch:
     modifier: str
     quantity: str
     qualifier: str
+    right_span: tuple[int, int] | None = None
 
     def _answer_aliases(self, card):
         """A passage indexed under the answer must also link both entities."""
@@ -142,7 +244,11 @@ class PropertyMatch:
                 before, _, tail = min(mentions, key=lambda m: (len(m[0]), -len(m[1])))
                 # A literal modifier must bind the same mention. For an inverted
                 # index entry require an explicit grammatical subject as well.
-                if (self.modifier or answers) and before != self.modifier:
+                modifier_matches = before == self.modifier or (
+                    bool(self.modifier)
+                    and _modifier_key(before) == _modifier_key(self.modifier)
+                )
+                if (self.modifier or answers) and not modifier_matches:
                     reason = "subject"
                     continue
                 if self.qualifier:
@@ -281,11 +387,22 @@ class DirectProperty:
             return False
         for sentence in re.split(r"[。;!?]", norm(card["summary"])):
             before, found, value = sentence.partition(norm(self.predicate))
-            if not found or _NEGATIVE.search(before + value):
+            if not found:
+                continue
+            # The exact subject and object checks below consume full aliases.
+            # A negative character within an alias is not a negated relation.
+            # Keep checking any subsequent clause for an explicit denial.
+            if _NEGATIVE.search(value.partition(",")[2]):
                 continue
             head = before.removesuffix("的")
-            if head.endswith(")") and "(" in head:
-                head = head.rpartition("(")[0]
+            if (
+                head not in self.subject_names
+                and head.endswith(")")
+                and "(" in head
+            ):
+                head, _, note = head.rpartition("(")
+                if _NOTE_NEGATION.search(note):
+                    continue
             # Do not bind a different subject or pick up a value in a later clause.
             answer = value.removeprefix("为").removeprefix("是").lstrip(":")
             if head in self.subject_names and answer.partition(",")[0] in self.names:
@@ -344,7 +461,11 @@ def direct_property(question, subject, catalogue, evidence):
 
 def property_filter(question, wanted, catalogue, *, context=()):
     """Build one subject + two literal constraints around the unknown value."""
-    text = re.sub(r"^(?:请问|想知道)", "", norm(question)).rstrip("?!。呢")
+    compact, spans = _norm_with_spans(question)
+    stripped = strip_question_intro(compact)
+    text_start = len(compact) - len(stripped) if compact.endswith(stripped) else 0
+    text = stripped.rstrip("?!。呢")
+    text_end = text_start + len(text)
     aliases = {
         ident: tuple(norm(a) for a in catalogue[ident]["aliases"] if a)
         for ident in set(context) | wanted
@@ -358,6 +479,7 @@ def property_filter(question, wanted, catalogue, *, context=()):
         prefix, found, tail = text.partition(name)
         if not found:
             continue
+        tail_start = text_start + len(prefix) + len(name)
         setting = ()
         setting_id = None
         modifier = ""
@@ -396,11 +518,16 @@ def property_filter(question, wanted, catalogue, *, context=()):
         ):
             qualifier = _normalize(statement)
             tail = followup.removeprefix("它")
+            tail_start += len(statement) + len(comma) + 1
         slot = _SLOT.search(tail)
         if not slot or _SLOT.search(tail, slot.end()):
             continue
         left = _normalize(tail[: slot.start()]).lstrip("是能可").rstrip("能可")
-        right = _normalize(tail[slot.end() :])
+        right_start = tail_start + slot.end()
+        right, right_spans = _normalize_with_spans(
+            tail[slot.end() :],
+            None if spans is None else spans[right_start:text_end],
+        )
         if slot["quantity"] and (not left or left.endswith(("这", "那"))):
             # Demonstratives such as “这几个字母” name something rather than
             # asking for a count. Bare quantities use the existing focus plan.
@@ -409,23 +536,31 @@ def property_filter(question, wanted, catalogue, *, context=()):
         for label, words in _CATEGORY.items():
             if right.startswith(label):
                 category = words
-                right = right[len(label) :].removeprefix("之间")
+                right, right_spans = _strip_prefix(right, right_spans, label)
+                right, right_spans = _strip_prefix(right, right_spans, "之间")
                 break
         if left.startswith("时") and len(left) > 4:
             left = left[1:]
         if not slot["quantity"]:
             if right in _TYPES:
                 right = ""
+                right_spans = [] if right_spans is not None else None
             else:
-                right = right.removeprefix("类型").removeprefix("过程")
+                right, right_spans = _strip_prefix(right, right_spans, "类型")
+                right, right_spans = _strip_prefix(right, right_spans, "过程")
         number = slot["count"]
         count = {"两": 2, "二": 2, "三": 3, "四": 4}.get(
             number, int(number) if number and number.isascii() else 0
         )
         if count:
-            right = right.removeprefix("量")
+            right, right_spans = _strip_prefix(right, right_spans, "量")
         if len(left) + len(right) < 2 and not (count and right == "乘"):
             continue
+        right_span = (
+            (right_spans[0][0], right_spans[-1][1])
+            if right and right_spans
+            else None
+        )
         return PropertyMatch(
             ident,
             aliases[ident],
@@ -437,7 +572,8 @@ def property_filter(question, wanted, catalogue, *, context=()):
             setting_id,
             catalogue,
             modifier,
-            (slot["quantity"] or "")[1:],
+            (slot["quantity"] or "")[-1:],
             qualifier,
+            right_span=right_span,
         )
     return None

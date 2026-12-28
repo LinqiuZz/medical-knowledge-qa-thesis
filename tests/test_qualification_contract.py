@@ -1,4 +1,4 @@
-"""Contract tests for the issue #8 evidence-qualification seam.
+﻿"""Contract tests for the issue #8 evidence-qualification seam.
 
 All data here is synthetic: no frozen benchmark question, gold answer or
 private receipt is read.  Tests assert both positive and negative bindings and
@@ -211,31 +211,6 @@ def test_quantity_must_match_the_same_clause_exactly(summary, quantity, expected
         assert verdict.hard and not verdict.reviewable
 
 
-@pytest.mark.parametrize(
-    ("summary", "expected"),
-    [
-        ("甲酶抑制丙酶。", "quantity_conflict"),
-        ("甲酶抑制丙酶、丁酶和戊酶。", "quantity_conflict"),
-        ("甲酶抑制丙酶和丁酶。", "semantic_uncertain"),
-    ],
-)
-def test_quantity_conflict_cannot_be_hidden_by_a_soft_value_mismatch(summary, expected):
-    # Asking for value 乙酶 makes value absent -> semantic_uncertain.  That soft
-    # failure must not suppress an independent hard count mismatch; only the
-    # row whose actual count equals the requested quantity stays reviewable.
-    verdict, _ = reason_of(
-        summary, Constraint(predicate="抑制", value="乙酶", quantity=2)
-    )
-    assert verdict.reason == expected
-    assert verdict.eligible is False
-    if expected == "quantity_conflict":
-        assert verdict.hard and not verdict.reviewable
-        assert not may_override_with_semantic_review(verdict.reason)
-    else:
-        assert not verdict.hard and verdict.reviewable
-        assert may_override_with_semantic_review(verdict.reason)
-
-
 def test_negation_conflict_and_requested_negation():
     positive = question(Constraint(predicate="抑制", value="乙酶"))
     negative = question(Constraint(predicate="抑制", value="乙酶", negated=True))
@@ -248,46 +223,6 @@ def test_negation_conflict_and_requested_negation():
 
     negative_bad, _ = reason_of("甲酶抑制乙酶。", negative.constraints[0], q=negative)
     assert negative_bad.reason == "negation_conflict" and negative_bad.hard
-
-
-def test_negation_scope_is_not_truncated_by_a_character_window():
-    positive = Constraint(predicate="抑制", value="乙酶")
-    negative = Constraint(predicate="抑制", value="乙酶", negated=True)
-    for summary in (
-        "甲酶并不会在正常生理状态下抑制乙酶。",
-        "甲酶并未在正常生理状态下抑制乙酶。",
-        "甲酶无法在正常生理状态下抑制乙酶。",
-    ):
-        verdict, _ = reason_of(summary, positive)
-        assert verdict.reason == "negation_conflict", summary
-        assert verdict.hard and not verdict.eligible
-        accepted, _ = reason_of(summary, negative)
-        assert accepted.eligible, summary
-
-
-def test_negation_scope_stops_at_contrast_or_coordination():
-    positive = Constraint(predicate="抑制", value="乙酶")
-    negative = Constraint(predicate="抑制", value="乙酶", negated=True)
-    for summary in (
-        "甲酶不含铁但抑制乙酶。",
-        "甲酶不结合铁并抑制乙酶。",
-        "甲酶不结合铁而且抑制乙酶。",
-    ):
-        verdict, _ = reason_of(summary, positive)
-        assert verdict.eligible, summary
-        opposite, _ = reason_of(summary, negative)
-        assert opposite.reason == "negation_conflict", summary
-        assert opposite.hard
-
-
-def test_negation_scope_does_not_split_the_negation_token_itself():
-    positive = Constraint(predicate="抑制", value="乙酶")
-    negative = Constraint(predicate="抑制", value="乙酶", negated=True)
-    # 并非 contains 并: the coordination boundary must not strip it.
-    verdict, _ = reason_of("甲酶并非抑制乙酶。", positive)
-    assert verdict.reason == "negation_conflict" and verdict.hard
-    accepted, _ = reason_of("甲酶并非抑制乙酶。", negative)
-    assert accepted.eligible
 
 
 def test_modifier_and_qualifier_are_bound_in_the_same_clause():
@@ -310,24 +245,107 @@ def test_numeric_value_conflict_is_hard_not_semantic_uncertainty():
     assert verdict.hard and not verdict.reviewable
 
 
-def test_numeric_value_is_not_a_substring_of_another_number():
-    constraint = Constraint(predicate="有", value="4")
-    for summary in (
-        "甲酶有14个亚基。",
-        "甲酶有40个亚基。",
-        "甲酶有4.5个亚基。",
-        "14被甲酶有9个亚基。",
-        "4.5被甲酶有9个亚基。",
-    ):
-        verdict, _ = reason_of(summary, constraint)
-        assert verdict.reason == "value_conflict", summary
-        assert verdict.hard and not verdict.reviewable
+# ---------------------------------------------------------------------------
+# Homonyms, unique relations and multi-parent relations
+# ---------------------------------------------------------------------------
 
 
-def test_equivalent_numeric_value_forms_are_supported():
-    for summary in ("甲酶有4个亚基。", "甲酶有4.0个亚基。", "甲酶有04个亚基。"):
-        verdict, _ = reason_of(summary, Constraint(predicate="有", value="4"))
-        assert verdict.eligible and verdict.reason == "supported", summary
+@pytest.mark.parametrize(
+    ("registered_id", "input_value"),
+    [
+        ("ABC", "ABC"),
+        ("ABC", "abc"),
+        ("abc", "ABC"),
+        ("abc", "ＡＢＣ"),
+        ("abc", "abc"),
+    ],
+)
+def test_object_id_case_and_width_matching_keeps_structured_conflict(
+    registered_id, input_value
+):
+    verdict, _ = reason_of(
+        f"甲酶抑制{input_value}。",
+        Constraint(predicate="抑制", value=input_value),
+        snap=snapshot(aliases={**ALIASES, registered_id: ("别名",)}),
+        relations=[{"subject": "a", "predicate": "抑制", "object": "b"}],
+    )
+    assert verdict.reason == "value_conflict"
+    assert verdict.hard and not verdict.reviewable
+
+
+def test_ambiguous_case_colliding_object_ids_are_never_guessed():
+    snap = snapshot(aliases={**ALIASES, "ABC": ("丙酶",), "abc": ("丁酶",)})
+    # Exact raw ID resolves unambiguously to ABC.
+    exact_conflict, _ = reason_of(
+        "甲酶抑制ABC。",
+        Constraint(predicate="抑制", value="ABC"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "abc"}],
+    )
+    assert exact_conflict.reason == "value_conflict"
+
+    exact_match, _ = reason_of(
+        "甲酶抑制ABC。",
+        Constraint(predicate="抑制", value="ABC"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "ABC"}],
+    )
+    assert exact_match.eligible
+
+    # Fullwidth/mixed-case input cannot pick between ABC and abc.
+    ambiguous_matching_one, _ = reason_of(
+        "甲酶抑制ＡＢＣ。",
+        Constraint(predicate="抑制", value="ＡＢＣ"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "ABC"}],
+    )
+    assert not ambiguous_matching_one.eligible
+    assert ambiguous_matching_one.reason == "ambiguous_relation"
+
+    ambiguous_conflict, _ = reason_of(
+        "甲酶抑制ＡＢＣ。",
+        Constraint(predicate="抑制", value="ＡＢＣ"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "b"}],
+    )
+    assert not ambiguous_conflict.eligible
+    assert ambiguous_conflict.reason == "value_conflict"
+
+
+def test_exact_id_match_is_isolated_from_other_entities_normalized_aliases():
+    snap = snapshot(
+        aliases={**ALIASES, "ABC": ("丙酶",), "abc": ("丁酶", "abc")}
+    )
+    conflict, _ = reason_of(
+        "甲酶抑制ABC。",
+        Constraint(predicate="抑制", value="ABC"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "abc"}],
+    )
+    assert not conflict.eligible
+    assert conflict.reason == "value_conflict"
+    assert conflict.hard and not conflict.reviewable
+
+    exact, _ = reason_of(
+        "甲酶抑制ABC。",
+        Constraint(predicate="抑制", value="ABC"),
+        snap=snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "ABC"}],
+    )
+    assert exact.eligible
+
+    # A folded ID colliding with another entity's alias is ambiguous, not guessed.
+    folded_alias_snap = snapshot(
+        aliases={**ALIASES, "ABC": ("丙酶",), "d": ("丁酶", "abc")}
+    )
+    ambiguous, _ = reason_of(
+        "甲酶抑制abc。",
+        Constraint(predicate="抑制", value="abc"),
+        snap=folded_alias_snap,
+        relations=[{"subject": "a", "predicate": "抑制", "object": "ABC"}],
+    )
+    assert not ambiguous.eligible
+    assert ambiguous.reason == "ambiguous_relation"
 
 
 @pytest.mark.parametrize(
@@ -634,6 +652,283 @@ def test_earlier_hard_failure_suppresses_later_predicate_success():
     assert verdict.hard and not verdict.reviewable
 
 
+def test_real_hard_verdict_is_never_semantic_reviewable():
+    hard, _ = reason_of(
+        "乙酶抑制甲酶。", Constraint(predicate="抑制", value="乙酶")
+    )
+    assert hard.reason == "direction_conflict" and hard.hard
+    assert not hard.reviewable and hard.span is None
+    assert not may_override_with_semantic_review(hard.reason)
+
+    soft, result = reason_of(
+        "甲酶属于转移酶。", Constraint(predicate="抑制", value="乙酶")
+    )
+    assert soft.reason == "semantic_uncertain" and soft.reviewable
+    assert may_override_with_semantic_review(soft.reason)
+    assert result.reviewable_ids == ("p1",)
+
+
+def test_same_published_candidate_differs_by_subquestion_constraint():
+    # One passage, one snapshot: eligibility belongs to the subquestion, not
+    # to the candidate alone.  #19 relies on this to qualify each subquestion
+    # over the same ordered candidate pool independently.
+    candidates = [candidate("甲酶抑制乙酶。")]
+    snap = snapshot()
+    yes = qualify(
+        question(Constraint(predicate="抑制", value="乙酶")), snap, candidates
+    )
+    no = qualify(
+        question(Constraint(predicate="抑制", quantity=2)), snap, candidates
+    )
+    assert yes.verdicts[0].eligible
+    assert not no.verdicts[0].eligible
+    assert no.verdicts[0].reason == "quantity_conflict"
+    assert no.verdicts[0].hard and not no.verdicts[0].reviewable
+
+
+# Issue #20 B02: clause-order invariance, same-target direct conflict,
+# clause-local vs structured hard separation, and #31 negation/numeric rules.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("constraint", "expected_eligible", "expected_reason"),
+    [
+        (Constraint(predicate="抑制", value="乙酶"), True, "supported"),
+        (Constraint(predicate="抑制", value="丙酶", negated=True), True, "supported"),
+        (Constraint(predicate="抑制", value="丙酶", negated=False), False, "negation_conflict"),
+        (Constraint(predicate="抑制"), True, "supported"),
+    ],
+)
+def test_b02_clause_order_invariance_on_mixed_polarity_targets(
+    constraint, expected_eligible, expected_reason
+):
+    forward_text = "甲酶抑制乙酶，甲酶不抑制丙酶。"
+    reverse_text = "甲酶不抑制丙酶，甲酶抑制乙酶。"
+
+    forward, _ = reason_of(forward_text, constraint)
+    reverse, _ = reason_of(reverse_text, constraint)
+
+    assert forward.eligible is reverse.eligible is expected_eligible
+    assert forward.reason == reverse.reason == expected_reason
+    assert forward.hard is reverse.hard is (not expected_eligible)
+    assert forward.reviewable is reverse.reviewable is False
+
+
+@pytest.mark.parametrize(
+    ("forward_text", "reverse_text", "constraint", "expected_reason"),
+    [
+        (
+            "甲酶抑制乙酶，甲酶不抑制乙酶。",
+            "甲酶不抑制乙酶，甲酶抑制乙酶。",
+            Constraint(predicate="抑制", value="乙酶"),
+            "negation_conflict",
+        ),
+        (
+            "甲酶抑制乙酶，甲酶不抑制乙酶。",
+            "甲酶不抑制乙酶，甲酶抑制乙酶。",
+            Constraint(predicate="抑制", value="乙酶", negated=True),
+            "negation_conflict",
+        ),
+        (
+            "甲酶抑制乙酶，甲酶不抑制乙酶。",
+            "甲酶不抑制乙酶，甲酶抑制乙酶。",
+            Constraint(predicate="抑制"),
+            "negation_conflict",
+        ),
+        (
+            "甲酶抑制乙酶，乙酶抑制甲酶。",
+            "乙酶抑制甲酶，甲酶抑制乙酶。",
+            Constraint(predicate="抑制", value="乙酶"),
+            "direction_conflict",
+        ),
+        (
+            "甲酶抑制乙酶，甲酶被乙酶抑制。",
+            "甲酶被乙酶抑制，甲酶抑制乙酶。",
+            Constraint(predicate="抑制", value="乙酶"),
+            "direction_conflict",
+        ),
+        (
+            "甲酶有4个亚基，甲酶有3个亚基。",
+            "甲酶有3个亚基，甲酶有4个亚基。",
+            Constraint(predicate="有", value="4"),
+            "value_conflict",
+        ),
+        (
+            "甲酶抑制乙酶和丙酶，甲酶抑制乙酶。",
+            "甲酶抑制乙酶，甲酶抑制乙酶和丙酶。",
+            Constraint(predicate="抑制", quantity=2),
+            "quantity_conflict",
+        ),
+    ],
+)
+def test_b02_same_target_direct_conflict_is_hard_in_both_clause_orders(
+    forward_text, reverse_text, constraint, expected_reason
+):
+    forward, _ = reason_of(forward_text, constraint)
+    reverse, _ = reason_of(reverse_text, constraint)
+
+    assert forward.eligible is False and reverse.eligible is False
+    assert forward.reason == reverse.reason == expected_reason
+    assert forward.hard is True and reverse.hard is True
+    assert forward.reviewable is False and reverse.reviewable is False
+    assert not may_override_with_semantic_review(forward.reason)
+
+
+def test_b02_structured_relation_hard_limit_stays_separate_from_clause_local_reasons():
+    constraint = Constraint(predicate="抑制", value="乙酶")
+    reverse_edge = [{"subject": "b", "predicate": "抑制", "object": "a"}]
+    wrong_value_edge = [{"subject": "a", "predicate": "抑制", "object": "c"}]
+
+    for text in ("甲酶抑制乙酶，甲酶不抑制丙酶。", "甲酶不抑制丙酶，甲酶抑制乙酶。"):
+        clean, _ = reason_of(text, constraint)
+        assert clean.eligible and clean.reason == "supported"
+
+        dir_bad, _ = reason_of(text, constraint, relations=reverse_edge)
+        assert not dir_bad.eligible
+        assert dir_bad.reason == "direction_conflict"
+        assert dir_bad.hard and not dir_bad.reviewable
+        assert dir_bad.detail == "structured relation check failed"
+
+        val_bad, _ = reason_of(text, constraint, relations=wrong_value_edge)
+        assert not val_bad.eligible
+        assert val_bad.reason == "value_conflict"
+        assert val_bad.hard and not val_bad.reviewable
+        assert val_bad.detail == "structured relation check failed"
+
+
+def test_b02_pr31_negation_scope_and_numeric_hard_limits_hold():
+    positive = Constraint(predicate="抑制", value="乙酶")
+    negative = Constraint(predicate="抑制", value="乙酶", negated=True)
+
+    # Long negation is not truncated by a fixed window; contrast/coordination stops scope.
+    for text in (
+        "甲酶并不会在正常生理状态下抑制乙酶。",
+        "甲酶并未在正常生理状态下抑制乙酶。",
+        "甲酶并非抑制乙酶。",
+    ):
+        v, _ = reason_of(text, positive)
+        assert v.reason == "negation_conflict" and v.hard and not v.reviewable
+        assert reason_of(text, negative)[0].eligible
+
+    for text in ("甲酶不含铁但抑制乙酶。", "甲酶不结合铁并抑制乙酶。"):
+        assert reason_of(text, positive)[0].eligible
+        v, _ = reason_of(text, negative)
+        assert v.reason == "negation_conflict" and v.hard
+
+    # Whole-token numeric boundaries, ranges, thousands, and signed numbers.
+    for text, value, expected in (
+        ("甲酶有14个亚基。", "4", "value_conflict"),
+        ("甲酶有4.5个亚基。", "4", "value_conflict"),
+        ("甲酶有1,000个亚基。", "1000", "supported"),
+        ("甲酶有5mg-7mg。", "7mg", "supported"),
+        ("甲酶有5mg-7mg。", "-7mg", "value_conflict"),
+        ("甲酶有-7个亚基。", "7", "value_conflict"),
+        ("甲酶有－７个亚基。", "-7", "supported"),
+    ):
+        v, _ = reason_of(text, Constraint(predicate="有", value=value))
+        assert v.reason == expected, (text, value)
+        assert v.eligible is (expected == "supported")
+
+    # Quantity hard conflict is not masked by a soft missing-value mismatch.
+    qty_bad, _ = reason_of(
+        "甲酶抑制丙酶。", Constraint(predicate="抑制", value="乙酶", quantity=2)
+    )
+    assert qty_bad.reason == "quantity_conflict" and qty_bad.hard and not qty_bad.reviewable
+
+
+@pytest.mark.parametrize("value", ["0.002", "0.001", "2", "-3", "10"])
+def test_scientific_dose_only_supports_the_complete_value(value):
+    verdict, _ = reason_of("甲酶有2×10^-3 mg。", Constraint(predicate="有", value=value + " mg"))
+    assert verdict.eligible is (value == "0.002")
+    assert (verdict.reason == "supported") is (value == "0.002")
+
+
+@pytest.mark.parametrize(
+    ("summary", "expected"),
+    [
+        ("甲酶抑制丙酶。", "quantity_conflict"),
+        ("甲酶抑制丙酶、丁酶和戊酶。", "quantity_conflict"),
+        ("甲酶抑制丙酶和丁酶。", "semantic_uncertain"),
+    ],
+)
+def test_quantity_conflict_cannot_be_hidden_by_a_soft_value_mismatch(summary, expected):
+    # Asking for value 乙酶 makes value absent -> semantic_uncertain.  That soft
+    # failure must not suppress an independent hard count mismatch; only the
+    # row whose actual count equals the requested quantity stays reviewable.
+    verdict, _ = reason_of(
+        summary, Constraint(predicate="抑制", value="乙酶", quantity=2)
+    )
+    assert verdict.reason == expected
+    assert verdict.eligible is False
+    if expected == "quantity_conflict":
+        assert verdict.hard and not verdict.reviewable
+        assert not may_override_with_semantic_review(verdict.reason)
+    else:
+        assert not verdict.hard and verdict.reviewable
+        assert may_override_with_semantic_review(verdict.reason)
+
+
+def test_negation_scope_is_not_truncated_by_a_character_window():
+    positive = Constraint(predicate="抑制", value="乙酶")
+    negative = Constraint(predicate="抑制", value="乙酶", negated=True)
+    for summary in (
+        "甲酶并不会在正常生理状态下抑制乙酶。",
+        "甲酶并未在正常生理状态下抑制乙酶。",
+        "甲酶无法在正常生理状态下抑制乙酶。",
+    ):
+        verdict, _ = reason_of(summary, positive)
+        assert verdict.reason == "negation_conflict", summary
+        assert verdict.hard and not verdict.eligible
+        accepted, _ = reason_of(summary, negative)
+        assert accepted.eligible, summary
+
+
+def test_negation_scope_stops_at_contrast_or_coordination():
+    positive = Constraint(predicate="抑制", value="乙酶")
+    negative = Constraint(predicate="抑制", value="乙酶", negated=True)
+    for summary in (
+        "甲酶不含铁但抑制乙酶。",
+        "甲酶不结合铁并抑制乙酶。",
+        "甲酶不结合铁而且抑制乙酶。",
+    ):
+        verdict, _ = reason_of(summary, positive)
+        assert verdict.eligible, summary
+        opposite, _ = reason_of(summary, negative)
+        assert opposite.reason == "negation_conflict", summary
+        assert opposite.hard
+
+
+def test_negation_scope_does_not_split_the_negation_token_itself():
+    positive = Constraint(predicate="抑制", value="乙酶")
+    negative = Constraint(predicate="抑制", value="乙酶", negated=True)
+    # 并非 contains 并: the coordination boundary must not strip it.
+    verdict, _ = reason_of("甲酶并非抑制乙酶。", positive)
+    assert verdict.reason == "negation_conflict" and verdict.hard
+    accepted, _ = reason_of("甲酶并非抑制乙酶。", negative)
+    assert accepted.eligible
+
+
+def test_numeric_value_is_not_a_substring_of_another_number():
+    constraint = Constraint(predicate="有", value="4")
+    for summary in (
+        "甲酶有14个亚基。",
+        "甲酶有40个亚基。",
+        "甲酶有4.5个亚基。",
+        "14被甲酶有9个亚基。",
+        "4.5被甲酶有9个亚基。",
+    ):
+        verdict, _ = reason_of(summary, constraint)
+        assert verdict.reason == "value_conflict", summary
+        assert verdict.hard and not verdict.reviewable
+
+
+def test_equivalent_numeric_value_forms_are_supported():
+    for summary in ("甲酶有4个亚基。", "甲酶有4.0个亚基。", "甲酶有04个亚基。"):
+        verdict, _ = reason_of(summary, Constraint(predicate="有", value="4"))
+        assert verdict.eligible and verdict.reason == "supported", summary
+
+
 @pytest.mark.parametrize(
     "raw,value,expected_reason,expected_eligible",
     [
@@ -726,7 +1021,8 @@ def test_earlier_hard_failure_suppresses_later_predicate_success():
         ("13:20", "3:2", "value_conflict", False),
         ("1.5%", "1.5%", "supported", True),
         ("1.5%", "5%", "value_conflict", False),
-        ("4×10^9/L-10×10^9/L", "10^9/L", "supported", True),
+        ("4×10^9/L-10×10^9/L", "10^9/L", "value_conflict", False),
+        ("4×10^9/L-10×10^9/L", "4e9/L", "supported", True),
         ("5mm²-7mm²", "7mm²", "supported", True),
         ("5mm²-7mm²", "-7mm²", "value_conflict", False),
         ("5m²-7m²", "7m²", "supported", True),

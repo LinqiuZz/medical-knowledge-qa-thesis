@@ -1,8 +1,12 @@
 <script setup>
-import { ref, shallowRef, computed, onMounted } from 'vue'
+import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger } from 'reka-ui'
+import WorkspaceSelect from './WorkspaceSelect.vue'
+import { ref, shallowRef, computed, onMounted, nextTick } from 'vue'
+import LearningIndex from './LearningIndex.vue'
 import {
   Search,
   ArrowRight,
+  ChevronDown,
   ChevronRight,
   ChevronLeft,
   HeartPulse,
@@ -25,9 +29,23 @@ const offset = Number(params.get('offset') || 0),
   data = shallowRef(),
   error = ref('')
 const chapters = computed(() => books.value[book.value]?.chapters || {})
+const indexOpen = ref(false)
+const active = ref(null)
+async function readPassage(index) {
+  active.value = index
+  indexOpen.value = false
+  await nextTick()
+  const passage = document.getElementById('passage-' + index)
+  passage?.focus({ preventScroll: true })
+  passage?.scrollIntoView({ block: 'start' })
+}
 const icons = [HeartPulse, Stethoscope, BookText, Activity, Brain, ShieldPlus]
 function url(p = {}) {
   return '/ui/books.html?' + new URLSearchParams(p)
+}
+function selectBook(key) {
+  book.value = key
+  chapter.value = ''
 }
 function search() {
   location.href = url({
@@ -72,19 +90,25 @@ function searchExample(word) {
     </div>
     <form id="lookup" class="panel stack" @submit.prevent="search">
       <div class="picker">
-        <label
-          >教材<select id="book" v-model="book" @change="chapter = ''">
-            <option value="">全部教材</option>
-            <option v-for="(b, k) of books" :value="k" :key="k">{{ b.name }}</option>
-          </select></label
+        <WorkspaceSelect
+          id="book"
+          label="教材"
+          all="全部教材"
+          :options="books"
+          :model-value="book"
+          @update:model-value="selectBook"
+          v-slot="{ item }"
+          >{{ item.name }}</WorkspaceSelect
         >
-        <label
-          >章节<select id="chapter" v-model="chapter" :disabled="!book">
-            <option value="">全部章节</option>
-            <option v-for="(ch, k) of chapters" :key="k" :value="k">
-              第 {{ ch.number }} 章 · {{ ch.name }}
-            </option>
-          </select></label
+        <WorkspaceSelect
+          id="chapter"
+          label="章节"
+          all="全部章节"
+          :options="chapters"
+          v-model="chapter"
+          :disabled="!book"
+          v-slot="{ item }"
+          >第 {{ item.number }} 章 · {{ item.name }}</WorkspaceSelect
         >
         <label
           >正文检索<input v-model="q" id="q" type="search" maxlength="100" placeholder="输入中文或英文关键词"
@@ -129,28 +153,57 @@ function searchExample(word) {
       <p v-if="data.vectors?.status === 'partial'" class="muted">
         索引仍在构建，以下结果只覆盖已完成的段落。
       </p>
-      <div class="stack" id="blocks">
-        <article v-for="r of data.items" :key="[r.book, r.chapter, r.seq].join('/')" class="panel">
-          <div class="spread">
-            <h3>
-              {{ books[r.book].name }} · 第 {{ books[r.book].chapters[r.chapter].number }} 章
-              {{ books[r.book].chapters[r.chapter].name }}
-            </h3>
-            <span class="tag">本地段号 {{ r.seq }}</span>
-          </div>
-          <small>{{ r.part }}　{{ r.heading }}</small>
-          <blockquote v-if="r.summary">中文摘要　{{ r.summary }}</blockquote>
-          <p lang="en">{{ r.body }}</p>
-          <div class="spread line">
-            <small>{{ books[r.book].title }} · Open RN · {{ books[r.book].year }} · CC BY 4.0</small>
-            <div class="row">
-              <a :href="url({ book: r.book, chapter: r.chapter, seq: r.seq })">本地原段</a
-              ><a :href="url({ book: r.book, chapter: r.chapter })">阅读本章</a
-              ><a :href="r.url" target="_blank" rel="noreferrer">在线原文 ↗</a>
+      <div class="reading-layout" :class="{ indexed: data.items.length > 1 }">
+        <LearningIndex
+          v-if="data.items.length > 1"
+          v-model="indexOpen"
+          class="passage-index"
+          title="本页目录"
+          :summary="data.items.length + ' 段'"
+        >
+          <button
+            v-for="(r, i) in data.items"
+            :key="i"
+            :aria-current="active === i ? 'location' : undefined"
+            :aria-controls="'passage-' + i"
+            @click="readPassage(i)"
+          >
+            <b>{{ offset + i + 1 }}</b>
+            <span
+              >{{ books[r.book].name }} · 第 {{ books[r.book].chapters[r.chapter].number }} 章
+              <small>{{ r.heading || books[r.book].chapters[r.chapter].name }} · 段 {{ r.seq }}</small>
+            </span>
+          </button>
+        </LearningIndex>
+        <div class="stack" id="blocks">
+          <article
+            v-for="(r, i) of data.items"
+            :key="[r.book, r.chapter, r.seq].join('/')"
+            class="panel"
+            :id="'passage-' + i"
+            tabindex="-1"
+          >
+            <div class="spread">
+              <h3>
+                {{ books[r.book].name }} · 第 {{ books[r.book].chapters[r.chapter].number }} 章
+                {{ books[r.book].chapters[r.chapter].name }}
+              </h3>
+              <span class="tag">本地段号 {{ r.seq }}</span>
             </div>
-          </div>
-        </article>
-        <p v-if="!data.items.length">可清空章节筛选，或换用英文术语。中文检索覆盖部分常用词。</p>
+            <small>{{ r.part }}　{{ r.heading }}</small>
+            <blockquote v-if="r.summary">中文摘要　{{ r.summary }}</blockquote>
+            <p lang="en">{{ r.body }}</p>
+            <div class="spread line">
+              <small>{{ books[r.book].title }} · Open RN · {{ books[r.book].year }} · CC BY 4.0</small>
+              <div class="row">
+                <a :href="url({ book: r.book, chapter: r.chapter, seq: r.seq })">本地原段</a
+                ><a :href="url({ book: r.book, chapter: r.chapter })">阅读本章</a
+                ><a :href="r.url" target="_blank" rel="noreferrer">在线原文 ↗</a>
+              </div>
+            </div>
+          </article>
+          <p v-if="!data.items.length">可清空章节筛选，或换用英文术语。中文检索覆盖部分常用词。</p>
+        </div>
       </div>
       <div class="row pager" v-if="data.total > pageSize || offset">
         <button id="prev" :disabled="offset < pageSize" @click="page(-pageSize)">
@@ -188,23 +241,38 @@ function searchExample(word) {
     <div class="spread">
       <a href="/ui/book-study.html">教材多跳题验收 ↗</a><small>教材节选仅供学习，未逐段临床审校。</small>
     </div>
-    <details class="panel">
-      <summary>来源、授权与加工说明</summary>
-      <p>
-        教材由 Open RN 编写，Chippewa Valley Technical College 出版，采用
-        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a
-        >。本站从美国国家医学图书馆开放档案节选正文，统一空白、筛选、去重，补充中文标题、术语和部分科普摘要。本地段号与原书页码无关，图表与部分练习未收录。
-      </p>
-      <p v-for="b in books" :key="b.url">
-        <a :href="b.url" target="_blank" rel="noreferrer">{{ b.title }}</a> · {{ b.year }} ·
-        {{ b.editors.join(' & ') }} (eds.) ·
-        <a :href="b.archive" target="_blank" rel="noreferrer">原始档案</a>
-      </p>
-    </details>
+    <CollapsibleRoot class="panel">
+      <CollapsibleTrigger class="source-toggle">
+        来源、授权与加工说明 <ChevronDown :size="17" />
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <p>
+          教材由 Open RN 编写，Chippewa Valley Technical College 出版，采用
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a
+          >。本站从美国国家医学图书馆开放档案节选正文，统一空白、筛选、去重，补充中文标题、术语和部分科普摘要。本地段号与原书页码无关，图表与部分练习未收录。
+        </p>
+        <p v-for="b in books" :key="b.url">
+          <a :href="b.url" target="_blank" rel="noreferrer">{{ b.title }}</a> · {{ b.year }} ·
+          {{ b.editors.join(' & ') }} (eds.) ·
+          <a :href="b.archive" target="_blank" rel="noreferrer">原始档案</a>
+        </p>
+      </CollapsibleContent>
+    </CollapsibleRoot>
   </div>
 </template>
 
 <style scoped>
+.source-toggle {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 40px;
+  justify-content: space-between;
+}
+.source-toggle[data-state='open'] svg {
+  transform: rotate(180deg);
+}
 .semantic-options {
   flex-wrap: wrap;
   color: var(--muted);

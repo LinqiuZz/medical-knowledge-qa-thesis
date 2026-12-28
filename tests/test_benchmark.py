@@ -15,13 +15,34 @@ CASE = {
 }
 
 
+@pytest.fixture(autouse=True)
+def admin_env(monkeypatch):
+    monkeypatch.setenv("HEARTQA_EVAL_ADMIN_USER", "eval-admin")
+    monkeypatch.setenv("HEARTQA_EVAL_ADMIN_PASSWORD", "eval-admin-password")
+
+
 class Client:
     def __init__(self, decision, subanswers=None):
         self.decision = decision
         self.subanswers = subanswers
 
-    def post(self, path, json, *, headers):
-        assert headers["X-HeartQA-Benchmark"] == "run"
+    def post(self, path, json, *, headers=None):
+        if path == "/api/auth/login":
+            assert json == {
+                "username": "eval-admin",
+                "password": "eval-admin-password",
+            }
+            return SimpleNamespace(
+                status_code=200,
+                json=lambda: {
+                    "account": {"role": "admin"},
+                    "access_token": "test-admin-token",
+                },
+            )
+        assert headers == {
+            "Authorization": "Bearer test-admin-token",
+            "X-HeartQA-Benchmark": "run",
+        }
         data = {
             "status": "answered",
             "answer": "两个维度只回答一个",

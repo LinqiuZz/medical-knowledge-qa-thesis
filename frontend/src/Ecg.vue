@@ -1,11 +1,22 @@
 <script setup>
 import { ref, computed, onMounted, shallowRef } from 'vue'
-import { Download, Upload, Play, Pause, Activity, ScanHeart } from '@lucide/vue'
-import { api, name } from './service.js'
+import { Download, Upload, Play, Pause, Activity, ScanHeart, ChevronDown } from '@lucide/vue'
+import { api, name, loadCatalog } from './service.js'
+import { triggerWaterRipple } from './webgpu/engine.js'
+import {
+  CollapsibleRoot,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  ToggleGroupRoot,
+  ToggleGroupItem,
+} from 'reka-ui'
+import { useElementSize } from '@vueuse/core'
+import WorkspaceSelect from './WorkspaceSelect.vue'
+import './analysis-pages.css'
 import Wave from './Wave.vue'
 const props = defineProps({ route: Object }),
   id = props.route.id || 'ptbxl-00009'
-const lead = ref('0,1,2'),
+const lead = ref('limb'),
   record = ref(id),
   samples = ref([]),
   model = ref({}),
@@ -15,10 +26,28 @@ const lead = ref('0,1,2'),
   busy = ref(false),
   status = ref(''),
   issue = ref(''),
-  playing = ref(false)
-const indices = computed(() =>
-  lead.value === 'all' ? current.value.wave.leads.map((_, i) => i) : lead.value.split(',').map(Number),
-)
+  playing = ref(false),
+  view = ref('fit')
+const plot = ref(null)
+const { width: plotWidth } = useElementSize(plot)
+const compact = computed(() => view.value === 'fit' && plotWidth.value > 0 && plotWidth.value < 560)
+const sampleOptions = computed(() => {
+  const options = Object.fromEntries(samples.value.map(({ id }) => [id, id.toUpperCase()]))
+  if (record.value === 'file') options.file = '已导入教学波形'
+  return options
+})
+const leadOptions = computed(() => ({
+  limb: '肢体导联 I、II、III',
+  augmented: '加压导联',
+  chest: '胸前导联',
+  all: '全部 12 导联',
+  ...Object.fromEntries(current.value.wave.leads.map((name, i) => ['single-' + i, name])),
+}))
+const groups = { limb: [0, 1, 2], augmented: [3, 4, 5], chest: [6, 7, 8, 9, 10, 11] }
+const indices = computed(() => {
+  if (lead.value === 'all') return current.value.wave.leads.map((_, i) => i)
+  return groups[lead.value] ?? [Number(lead.value.slice(7))]
+})
 async function load() {
   issue.value = ''
   try {
@@ -32,14 +61,16 @@ async function load() {
     issue.value = e.message
   }
 }
-function change() {
+function change(value) {
+  record.value = value
   if (record.value !== id) {
     location.hash = 'ecg/' + record.value
     return
   }
   current.value = original.value
   status.value = ''
-  lead.value = '0,1,2'
+  lead.value = 'limb'
+  triggerWaterRipple(window.innerWidth * 0.45, window.innerHeight * 0.42, 0.8)
 }
 function save() {
   const a = document.createElement('a')
@@ -59,7 +90,7 @@ async function upload(e) {
     const inference = await api('/api/ecg/analyze', wave)
     current.value = { wave, inference, filename: selected.name }
     record.value = 'file'
-    lead.value = '0,1,2'
+    lead.value = 'limb'
     status.value = '已完成导入分析。导出示例仅提供公开样例的格式。'
   } catch (err) {
     status.value =
@@ -70,31 +101,35 @@ async function upload(e) {
     e.target.value = ''
   }
 }
-onMounted(load)
+onMounted(() => {
+  loadCatalog().catch(() => {})
+  load()
+})
 </script>
 <template>
-  <div>
+  <div class="analysis-page">
     <div class="heading">
       <h1>十二导联心电样例</h1>
       <p>查看公开记录的电信号。移动指针读取时间与电压，点击候选标签查看相关知识。</p>
     </div>
     <section v-if="issue" class="panel">{{ issue }} <button @click="load">重试</button></section>
-    <div class="grid ecg-view" v-else-if="current">
+    <div class="ecg-view" v-else-if="current">
       <section class="panel">
-        <div class="spread">
-          <div class="row">
-            <select id="record" aria-label="样例编号" :disabled="busy" v-model="record" @change="change">
-              <option v-for="x of samples" :value="x.id" :key="x.id">{{ x.id.toUpperCase() }}</option>
-              <option v-if="record === 'file'" value="file" disabled>已导入教学波形</option>
-            </select>
-            <select id="lead" aria-label="选择导联" v-model="lead">
-              <option value="0,1,2">肢体导联 I、II、III</option>
-              <option value="3,4,5">加压导联</option>
-              <option value="6,7,8,9,10,11">胸前导联</option>
-              <option value="all">全部 12 导联</option>
-              <option v-for="(l, i) in current.wave.leads" :key="i" :value="String(i)">{{ l }}</option>
-            </select>
-          </div>
+        <div class="wave-tools">
+          <WorkspaceSelect
+            id="record"
+            label="样例编号"
+            :model-value="record"
+            :disabled="busy"
+            disabled-key="file"
+            :options="sampleOptions"
+            @update:model-value="change"
+            v-slot="{ item }"
+            >{{ item }}</WorkspaceSelect
+          >
+          <WorkspaceSelect id="lead" label="选择导联" v-model="lead" :options="leadOptions" v-slot="{ item }">{{
+            item
+          }}</WorkspaceSelect>
           <button class="btn" @click="playing = !playing">
             <component :is="playing ? Pause : Play" :size="15" />{{ playing ? '停止扫描' : '扫描波形' }}
           </button>
@@ -106,8 +141,27 @@ onMounted(load)
               : '当前显示公开样例 ' + id.toUpperCase()
           }}
         </p>
-        <div class="wave" id="plot">
-          <Wave :key="lead + record" :wave="current.wave" :indices="indices" :playing="playing" />
+        <div class="spread">
+          <ToggleGroupRoot
+            class="workspace-switch"
+            type="single"
+            aria-label="波形视图"
+            :model-value="view"
+            @update:model-value="view = $event || view"
+          >
+            <ToggleGroupItem value="fit">全览</ToggleGroupItem>
+            <ToggleGroupItem value="zoom">放大</ToggleGroupItem>
+          </ToggleGroupRoot>
+          <small>{{ view === 'zoom' ? '横向滚动查看波形' : '10 秒全览' }}</small>
+        </div>
+        <div class="wave" id="plot" ref="plot" :data-view="view" :tabindex="view === 'zoom' ? 0 : undefined">
+          <Wave
+            :key="lead + record + compact"
+            :compact="compact"
+            :wave="current.wave"
+            :indices="indices"
+            :playing="playing"
+          />
         </div>
         <div class="spread line">
           <small>10 秒　/　100 Hz　/　mV</small
@@ -144,10 +198,14 @@ onMounted(load)
                   : '证据不足，暂无达到阈值的标签。'
               }}
             </p>
-            <details v-if="current.dataset_annotations" class="line">
-              <summary>数据集原始标注</summary>
-              <pre>{{ JSON.stringify(current.dataset_annotations, null, 2) }}</pre>
-            </details>
+            <CollapsibleRoot v-if="current.dataset_annotations" class="line">
+              <CollapsibleTrigger class="method-toggle"
+                >数据集原始标注<ChevronDown :size="16"
+              /></CollapsibleTrigger>
+              <CollapsibleContent>
+                <pre>{{ JSON.stringify(current.dataset_annotations, null, 2) }}</pre>
+              </CollapsibleContent>
+            </CollapsibleRoot>
           </div>
         </section>
         <section class="panel">

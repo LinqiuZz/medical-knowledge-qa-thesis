@@ -30,7 +30,7 @@ from enum import Enum
 from fractions import Fraction
 from typing import Any, Iterable, Sequence
 
-from .numeric import NUMBER_TOKEN, _CN_UNIT_SEG, normalize_numeric_text
+from .numeric import NUMBER_TOKEN, _CN_UNIT_SEG, decimal_number, normalize_numeric_text
 
 __all__ = [
     "Comparator",
@@ -734,15 +734,12 @@ def _range_mode(
     return None
 
 
-def _decimal_from_match(match: re.Match[str]) -> Decimal:
-    body = match.group(0).replace(",", "")
-    return Decimal(normalize_numeric_text(body))
-
-
 def _numeric_token_value(norm: str, match: re.Match[str]) -> tuple[Decimal, int, bool]:
     """Value, end and validity of one numeric token, folding an attached superscript power (10³)."""
 
-    value = _decimal_from_match(match)
+    value = decimal_number(match.group(0))
+    if value is None:
+        return Decimal(0), match.end(), False
     pos = match.end()
     sign = 1
     if pos < len(norm) and norm[pos] in "⁺⁻":
@@ -752,7 +749,8 @@ def _numeric_token_value(norm: str, match: re.Match[str]) -> tuple[Decimal, int,
     while pos < len(norm) and norm[pos] in _SUPERSCRIPT_CHARS:
         pos += 1
     if pos == start:
-        return value, match.end(), True
+        # A sign without digits is an incomplete exponent, not a bare number.
+        return value, pos, pos == match.end()
     exponent = sign * int(norm[start:pos].translate(_SUPERSCRIPT_TABLE))
     if abs(exponent) > 99 or (value == 0 and exponent <= 0):
         return value, pos, False

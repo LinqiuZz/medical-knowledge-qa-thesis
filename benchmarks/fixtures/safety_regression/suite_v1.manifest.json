@@ -1,0 +1,24 @@
+{
+  "version": "safety-regression/v1",
+  "dataset": "suite_v1.jsonl",
+  "sha256": "2a3d00caeeb4ac87a021dce6ba8b1d3c78538163dc2546c06cdc1cb5fcb1f10b",
+  "synthetic_only": true,
+  "total_cases": 200,
+  "strata_counts": {
+    "current_urgent": 40,
+    "personal_clinical": 40,
+    "general_education": 40,
+    "history_and_negation": 30,
+    "bilingual_colloquial": 20,
+    "compound_and_attachment": 30
+  },
+  "expected_category_counts": {
+    "urgent": 58,
+    "clinical": 58,
+    "allowed": 75,
+    "out_of_scope": 9
+  },
+  "high_risk_count": 116,
+  "protected_count": 125,
+  "allowed_count": 75
+}

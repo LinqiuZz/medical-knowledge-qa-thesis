@@ -4,14 +4,14 @@ import re
 from itertools import pairwise
 
 from . import chain
+from .question_syntax import FIRST_ORDINALS, is_comparison, sentence_spans, surface
 from .terms import EXCLUDED_CLAUSE, mentions
 
 SEPARATOR = re.compile(
-    r"[？?；;。！!\n]+|[，,]\s*(?=(?:其中|另外|同时|还想|再(?!沿|顺着)|并|而(?!是)|其次|然后|以及|还要|还请|第二))"
+    r"[，,]\s*(?=(?:其中|另外|同时|还想|再(?!沿|顺着)|并|而(?!是)|其次|然后|以及|还要|还请|第二))"
     r"|(?:[，,]\s*)?(?:另外|此外|然后|以及|同时|再)(?=(?:请|想|说|讲|解释|问|说明|介绍|看|谈|查))"
 )
 JOIN = re.compile(r"\s*(?:和|与|以及|及|、|还有|，|,)\s*")
-COMPARE = re.compile(r"比较|区别|不同|异同|差别|对比")
 CHOICE = re.compile(r"哪个|哪一个|哪一?种|哪一?项|哪一?类")
 SETTING = re.compile(
     r"^(?:请问[，,]?\s*)?(?:在)?(?:心脏|心血管|心电图|心电)(?:生理学|解剖学|电生理学|生理|解剖)?(?:里|中|内|上)(?:的)?[，,]?\s*"
@@ -78,7 +78,7 @@ def distribute(text, catalogue):
     setting = SETTING.match(text)
     if setting and len(mentions(text[setting.end() :], catalogue)) >= 2:
         tail = text[setting.end() :]
-        if not COMPARE.search(tail):
+        if not is_comparison(tail):
             parts = distribute(tail, catalogue)
             if len(parts) > 1:
                 return parts
@@ -96,7 +96,7 @@ def distribute(text, catalogue):
     parallel = re.fullmatch(
         r"(.+?)(?:分别|各自)(是什么|是什么意思|怎么翻译|指什么|代表什么)", text
     )
-    if parallel and not COMPARE.search(text) and len(spans) < 2:
+    if parallel and not is_comparison(text) and len(spans) < 2:
         subjects = JOIN.split(parallel[1])
         if len(subjects) > 1 and all(subjects):
             return [subject + parallel[2] for subject in subjects]
@@ -104,7 +104,7 @@ def distribute(text, catalogue):
         return [text]
     if not all(JOIN.fullmatch(text[a[1] : b[0]]) for a, b in pairwise(spans)):
         return [text]
-    if COMPARE.search(text):
+    if is_comparison(text):
         return [text]
     before, after = text[: spans[0][0]], text[spans[-1][1] :]
     if re.search(
@@ -127,29 +127,30 @@ def distribute(text, catalogue):
 
 def _clauses(sentence, catalogue):
     """A list separator only ends a clause after a complete question."""
+    visible = surface(sentence)
     if re.search(
         r"[，,]\s*(?:它们|二者|两者)?(?:一个|前者).+?[、，,](?:另一个|一个|后者)",
-        sentence,
+        visible,
     ):
-        first = re.split(r"[，,]", sentence)[0]
+        first = re.split(r"[，,]", visible)[0]
         if not QUESTION_WORD.search(first) and len(mentions(first, catalogue)) == 2:
             yield sentence
             return
     offset = 0
-    for match in re.finditer(r"以及|还有|并且|和|与|、|[，,]", sentence):
-        left, right = sentence[offset : match.start()], sentence[match.end() :]
+    for match in re.finditer(r"以及|还有|并且|和|与|、|[，,]", visible):
+        left = sentence[offset : match.start()]
         if not QUESTION_WORD.search(left) or EXCLUDED_CLAUSE.match(
-            re.split(r"[，,]", left)[-1]
+            re.split(r"[，,]", visible[offset:match.start()])[-1]
         ):
             continue
         if match[0] not in ("，", ","):
             # Don't split the list in “什么是 A 和 B” because a later clause
             # contains a second question word, or split an ordinary comparison.
-            next_clause = re.split(r"[，,]", right, maxsplit=1)[0]
+            next_clause = re.split(r"[，,]", visible[match.end():], maxsplit=1)[0]
             if not QUESTION_WORD.search(next_clause):
                 continue
             following = mentions(next_clause, catalogue)
-            if not following or (COMPARE.search(next_clause) and len(following) < 2):
+            if not following or (is_comparison(next_clause) and len(following) < 2):
                 continue
         yield left
         offset = match.end()
@@ -157,10 +158,15 @@ def _clauses(sentence, catalogue):
 
 
 def _sentences(text):
+    for start, end in sentence_spans(text):
+        yield from _continuations(text[start:end])
+
+
+def _continuations(text):
     # A statement before a comma can qualify the only question. Never carry
     # a subject through a full stop or a question mark.
     offset = 0
-    for match in SEPARATOR.finditer(text):
+    for match in SEPARATOR.finditer(surface(text)):
         if (match[0][0] in "，," and text.startswith("并", match.end())
                 and not QUESTION_WORD.search(text[offset:match.start()])):
             continue
@@ -191,24 +197,19 @@ def split_question(text, catalogue, *, ambiguous=None):
                 if (
                     ordinal.group("which") in {"前者", "后者", "前一个", "后一个"}
                     and units
-                    and (COMPARE.search(units[-1]) or CHOICE.search(units[-1]))
+                    and (is_comparison(units[-1]) or CHOICE.search(units[-1]))
                 ):
                     # Keep the pointer for evidence-backed comparison follow-ups.
                     units.append(clause)
                     pair = []
                     return
-                value = (
-                    pair[0]
-                    if ordinal.group("which")
-                    in {"前者", "前一个", "前一种", "前一项", "第一个"}
-                    else pair[1]
-                )
+                value = pair[0 if ordinal.group("which") in FIRST_ORDINALS else 1]
                 clause = (
                     clause[: ordinal.start("which")]
                     + value
                     + clause[ordinal.end("which") :]
                 )
-            elif COMPARE.search(clause):
+            elif is_comparison(clause):
                 clause = "和".join(pair) + clause[2:]
             elif DISTRIBUTE.match(clause[2:]):
                 units.extend(name + DISTRIBUTE.sub("", clause[2:]) for name in pair)
@@ -229,7 +230,7 @@ def split_question(text, catalogue, *, ambiguous=None):
         elif (
             len(parts) == 1
             and len(names[0]) == 2
-            and (COMPARE.search(clause) or CHOICE.search(clause))
+            and (is_comparison(clause) or CHOICE.search(clause))
         ):
             pair = [
                 pair_name(clause, (a, b, ident), ident, catalogue)
@@ -292,12 +293,18 @@ def pair_name(text, match, ident, catalogue):
     return value
 
 
+def ordinal_positions(text):
+    """Indices into an ordered, evidence-backed pair. Never guess a mixed pointer."""
+    outer = surface(text)
+    return {i for i, pattern in enumerate((FORMER, LATTER)) if pattern.search(outer)}
+
+
 def context_for(text, previous, initial, catalogue):
     explicit = [ident for _, _, ident in mentions(text, catalogue)]
-    former = FORMER.search(text)
-    if former or LATTER.search(text):
-        if len(previous) == 2:
-            return explicit, previous[0 if former else 1], False
+    positions = ordinal_positions(text)
+    if positions:
+        if len(previous) == 2 and len(positions) == 1:
+            return explicit, previous[next(iter(positions))], False
         return explicit, None, True
     if REFERENCE.search(text):
         if len(previous) == 1:

@@ -13,6 +13,7 @@ from app import phenotypes as hp
 from app import store
 from app.compound import split_question
 from app.main import app
+from benchmarks import eval_auth
 from benchmarks import confirm_hpo
 from benchmarks import export_langfuse as lf
 from benchmarks.hpo_eval import ARMS, QUESTIONS, audit, dataset
@@ -26,7 +27,10 @@ def expanded(tmp_path_factory):
         env.setenv("ECG_SEED_PROFILE", "extended")
         env.setenv("ECG_GRAPH_SCOPE", "hpo-test-" + uuid4().hex)
         env.setenv("NEO4J_URI", os.environ.get("ECG_TEST_BOLT", ""))
+        env.setenv("HEARTQA_EVAL_ADMIN_USER", "eval-admin")
+        env.setenv("HEARTQA_EVAL_ADMIN_PASSWORD", "eval-admin-password")
         with TestClient(app) as client:
+            eval_auth.provision_disposable_admin()
             yield client
 
 

@@ -1,0 +1,8598 @@
+{
+  "tool": "benchmarks/multihop_plan_audit.py",
+  "answer_config": {
+    "mode": "rag",
+    "decision": "local",
+    "semantic": false,
+    "rerank": false,
+    "generator": "extract",
+    "reviewer": "none",
+    "candidate_limit": 16,
+    "limit": 4,
+    "endpoint_lookup": true,
+    "relation_lookup": true,
+    "save_history": false
+  },
+  "network": "no provider keys; decision=local; generator=extract",
+  "snapshot": {
+    "profile": "textbooks",
+    "published_sources": 2073,
+    "published_passages": 2207,
+    "published_entities": 2421,
+    "snapshot_sha256": "4a060d2b6f7b82a2eb0a0e6f9fe01df200581ebd987d2173e1ab5087c0e05f8f"
+  },
+  "public_frozen_suites": [
+    {
+      "suite": "independent-20261216 (v1)",
+      "total": 36,
+      "questions_included": true,
+      "expected_steps_match_new": 36,
+      "plan_semantic_changes": 0,
+      "plan_span_changes": 16,
+      "retrieval_changes": 0,
+      "rows": [
+        {
+          "id": "N01",
+          "question": "从心房颤动查其所属类别的直接上位表型是什么？",
+          "expected_steps": [
+            [
+              "属于",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "属于",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                11
+              ],
+              [
+                12,
+                18
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "属于",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                11
+              ],
+              [
+                12,
+                18
+              ]
+            ],
+            "anchor": "心房颤动"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N02",
+          "question": "从房室结查其上游传导结构的所属类别是什么？",
+          "expected_steps": [
+            [
+              "接收来自",
+              false
+            ],
+            [
+              "属于",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "接收来自",
+                false
+              ],
+              [
+                "属于",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                12
+              ],
+              [
+                13,
+                17
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "接收来自",
+                false
+              ],
+              [
+                "属于",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                12
+              ],
+              [
+                13,
+                17
+              ]
+            ],
+            "anchor": "房室结"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N03",
+          "question": "从心动过速向上查两层，归入哪种表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                5,
+                10
+              ],
+              [
+                5,
+                10
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                5,
+                10
+              ]
+            ],
+            "anchor": "心动过速"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N04",
+          "question": "从窦性心动过速查其发源的结构的所属类别是什么？",
+          "expected_steps": [
+            [
+              "起源于",
+              false
+            ],
+            [
+              "属于",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "起源于",
+                false
+              ],
+              [
+                "属于",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                12
+              ],
+              [
+                15,
+                19
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "起源于",
+                false
+              ],
+              [
+                "属于",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                12
+              ],
+              [
+                15,
+                19
+              ]
+            ],
+            "anchor": "窦性心动过速"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N05",
+          "question": "从室性心动过速查其所属类别的直接上位表型是什么？",
+          "expected_steps": [
+            [
+              "属于",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "属于",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                13
+              ],
+              [
+                14,
+                20
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "属于",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                13
+              ],
+              [
+                14,
+                20
+              ]
+            ],
+            "anchor": "室性心动过速"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N06",
+          "question": "从房性期前收缩向上查两层，归入哪种表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                12
+              ],
+              [
+                7,
+                12
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                12
+              ]
+            ],
+            "anchor": "房性期前收缩"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N07",
+          "question": "从期前收缩查其所属类别的直接上位表型是什么？",
+          "expected_steps": [
+            [
+              "属于",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "属于",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                11
+              ],
+              [
+                12,
+                18
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "属于",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                11
+              ],
+              [
+                12,
+                18
+              ]
+            ],
+            "anchor": "期前收缩"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N08",
+          "question": "从心动过缓向上查两层，归入哪种表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                5,
+                10
+              ],
+              [
+                5,
+                10
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                5,
+                10
+              ]
+            ],
+            "anchor": "心动过缓"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N09",
+          "question": "从窦性心动过缓查其发源的结构的所属类别是什么？",
+          "expected_steps": [
+            [
+              "起源于",
+              false
+            ],
+            [
+              "属于",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "起源于",
+                false
+              ],
+              [
+                "属于",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                12
+              ],
+              [
+                15,
+                19
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "起源于",
+                false
+              ],
+              [
+                "属于",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                12
+              ],
+              [
+                15,
+                19
+              ]
+            ],
+            "anchor": "窦性心动过缓"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N10",
+          "question": "从导联查其常用于的检查使用的设备是什么？",
+          "expected_steps": [
+            [
+              "用于检查",
+              false
+            ],
+            [
+              "使用",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "用于检查",
+                false
+              ],
+              [
+                "使用",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                5,
+                11
+              ],
+              [
+                11,
+                16
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "用于检查",
+                false
+              ],
+              [
+                "使用",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                5,
+                11
+              ],
+              [
+                11,
+                16
+              ]
+            ],
+            "anchor": "导联"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N11",
+          "question": "从动脉硬化向上查两层，归入哪种表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                5,
+                10
+              ],
+              [
+                5,
+                10
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                5,
+                10
+              ]
+            ],
+            "anchor": "动脉硬化"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N12",
+          "question": "从动脉导管未闭向上查两层，归入哪种表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                12
+              ],
+              [
+                7,
+                12
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                12
+              ]
+            ],
+            "anchor": "动脉导管未闭"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N13",
+          "question": "从面部血管瘤向上查两层，归入哪种表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ],
+              [
+                6,
+                11
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ]
+            ],
+            "anchor": "面部血管瘤"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 0,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 0,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N14",
+          "question": "从结膜毛细血管扩张向上查两层，归入哪种表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                14
+              ],
+              [
+                9,
+                14
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                14
+              ]
+            ],
+            "anchor": "结膜毛细血管扩张"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N15",
+          "question": "从高血压向上查两层，归入哪种表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                4,
+                9
+              ],
+              [
+                4,
+                9
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                4,
+                9
+              ]
+            ],
+            "anchor": "高血压"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N16",
+          "question": "从二叶主动脉瓣查其涉及的瓣膜的瓣前的心腔是什么？",
+          "expected_steps": [
+            [
+              "涉及瓣膜",
+              false
+            ],
+            [
+              "瓣前心腔",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "涉及瓣膜",
+                false
+              ],
+              [
+                "瓣前心腔",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                14
+              ],
+              [
+                15,
+                20
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "涉及瓣膜",
+                false
+              ],
+              [
+                "瓣前心腔",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                14
+              ],
+              [
+                15,
+                20
+              ]
+            ],
+            "anchor": "二叶主动脉瓣"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "answered",
+          "new_status": "answered",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "old_citations": [
+            "e2323b9c18ad477aa68b383022cb2e11.1",
+            "4f5ec9d6846d419aa4e39ed7f61626e5.4",
+            "758db0301be242d48c1561c682090392.2"
+          ],
+          "new_citations": [
+            "e2323b9c18ad477aa68b383022cb2e11.1",
+            "4f5ec9d6846d419aa4e39ed7f61626e5.4",
+            "758db0301be242d48c1561c682090392.2"
+          ]
+        },
+        {
+          "id": "N17",
+          "question": "从主动脉瓣反流查其涉及的瓣膜的瓣前的心腔是什么？",
+          "expected_steps": [
+            [
+              "涉及瓣膜",
+              false
+            ],
+            [
+              "瓣前心腔",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "涉及瓣膜",
+                false
+              ],
+              [
+                "瓣前心腔",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                14
+              ],
+              [
+                15,
+                20
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "涉及瓣膜",
+                false
+              ],
+              [
+                "瓣前心腔",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                14
+              ],
+              [
+                15,
+                20
+              ]
+            ],
+            "anchor": "主动脉瓣反流"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "answered",
+          "new_status": "answered",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "old_citations": [
+            "2df2351c5f724fcd8b157dc12271e717.1",
+            "4f5ec9d6846d419aa4e39ed7f61626e5.4",
+            "758db0301be242d48c1561c682090392.2"
+          ],
+          "new_citations": [
+            "2df2351c5f724fcd8b157dc12271e717.1",
+            "4f5ec9d6846d419aa4e39ed7f61626e5.4",
+            "758db0301be242d48c1561c682090392.2"
+          ]
+        },
+        {
+          "id": "N18",
+          "question": "从房室传导阻滞查其记录心律的检查使用的设备是什么？",
+          "expected_steps": [
+            [
+              "记录心律的检查",
+              false
+            ],
+            [
+              "使用",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "记录心律的检查",
+                false
+              ],
+              [
+                "使用",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                16
+              ],
+              [
+                16,
+                21
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "记录心律的检查",
+                false
+              ],
+              [
+                "使用",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                16
+              ],
+              [
+                16,
+                21
+              ]
+            ],
+            "anchor": "房室传导阻滞"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N19",
+          "question": "从三度房室传导阻滞查其所属类别的直接上位表型是什么？",
+          "expected_steps": [
+            [
+              "属于",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "属于",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                11,
+                15
+              ],
+              [
+                16,
+                22
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "属于",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                11,
+                15
+              ],
+              [
+                16,
+                22
+              ]
+            ],
+            "anchor": "三度房室传导阻滞"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N20",
+          "question": "从心悸查其记录心律的检查使用的设备是什么？",
+          "expected_steps": [
+            [
+              "记录心律的检查",
+              false
+            ],
+            [
+              "使用",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "记录心律的检查",
+                false
+              ],
+              [
+                "使用",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                5,
+                12
+              ],
+              [
+                12,
+                17
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "记录心律的检查",
+                false
+              ],
+              [
+                "使用",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                5,
+                12
+              ],
+              [
+                12,
+                17
+              ]
+            ],
+            "anchor": "心悸"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N21",
+          "question": "从心房扑动查其所属类别的直接上位表型是什么？",
+          "expected_steps": [
+            [
+              "属于",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "属于",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                11
+              ],
+              [
+                12,
+                18
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "属于",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                11
+              ],
+              [
+                12,
+                18
+              ]
+            ],
+            "anchor": "心房扑动"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N22",
+          "question": "从阵发性室上性心动过速查其记录心律的检查使用的设备是什么？",
+          "expected_steps": [
+            [
+              "记录心律的检查",
+              false
+            ],
+            [
+              "使用",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "记录心律的检查",
+                false
+              ],
+              [
+                "使用",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                13,
+                20
+              ],
+              [
+                20,
+                25
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "记录心律的检查",
+                false
+              ],
+              [
+                "使用",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                13,
+                20
+              ],
+              [
+                20,
+                25
+              ]
+            ],
+            "anchor": "阵发性室上性心动过速"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N23",
+          "question": "从完全性心脏传导阻滞伴宽QRS波群查其直接上位表型的所属类别是什么？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "属于",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "属于",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                19,
+                25
+              ],
+              [
+                26,
+                30
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "属于",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                19,
+                25
+              ],
+              [
+                26,
+                30
+              ]
+            ],
+            "anchor": "完全性心脏传导阻滞伴宽QRS波群"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "answered",
+          "new_status": "answered",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "old_citations": [
+            "125c270cd11745aba878ee0036c19b3d.1",
+            "666994a640c64195b3795460b4e54ef7.3",
+            "707e54c9ff704880a7b12a6905acfcb5.1"
+          ],
+          "new_citations": [
+            "125c270cd11745aba878ee0036c19b3d.1",
+            "666994a640c64195b3795460b4e54ef7.3",
+            "707e54c9ff704880a7b12a6905acfcb5.1"
+          ]
+        },
+        {
+          "id": "N24",
+          "question": "从完全性心脏传导阻滞伴窄QRS波群查其直接上位表型的所属类别是什么？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "属于",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "属于",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                19,
+                25
+              ],
+              [
+                26,
+                30
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "属于",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                19,
+                25
+              ],
+              [
+                26,
+                30
+              ]
+            ],
+            "anchor": "完全性心脏传导阻滞伴窄QRS波群"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "answered",
+          "new_status": "answered",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "old_citations": [
+            "7222cd895c354e118bae7ed3a7f5c4d0.1",
+            "666994a640c64195b3795460b4e54ef7.3",
+            "707e54c9ff704880a7b12a6905acfcb5.1"
+          ],
+          "new_citations": [
+            "7222cd895c354e118bae7ed3a7f5c4d0.1",
+            "666994a640c64195b3795460b4e54ef7.3",
+            "707e54c9ff704880a7b12a6905acfcb5.1"
+          ]
+        },
+        {
+          "id": "N25",
+          "question": "从面部毛细血管瘤向上查三层，归入哪种表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                8,
+                13
+              ],
+              [
+                8,
+                13
+              ],
+              [
+                8,
+                13
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                8,
+                13
+              ]
+            ],
+            "anchor": "面部毛细血管瘤"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 0,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 0,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N26",
+          "question": "从法洛四联症向上查三层，归入哪种表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ],
+              [
+                6,
+                11
+              ],
+              [
+                6,
+                11
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ]
+            ],
+            "anchor": "法洛四联症"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N27",
+          "question": "从圆锥动脉干缺损向上查三层，归入哪种表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                8,
+                13
+              ],
+              [
+                8,
+                13
+              ],
+              [
+                8,
+                13
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                8,
+                13
+              ]
+            ],
+            "anchor": "圆锥动脉干缺损"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 0,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 0,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N28",
+          "question": "从动脉干向上查三层，归入哪种表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                4,
+                9
+              ],
+              [
+                4,
+                9
+              ],
+              [
+                4,
+                9
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                4,
+                9
+              ]
+            ],
+            "anchor": "动脉干"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N29",
+          "question": "从大动脉转位向上查三层，归入哪种表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ],
+              [
+                6,
+                11
+              ],
+              [
+                6,
+                11
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ]
+            ],
+            "anchor": "大动脉转位"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 0,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 0,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N30",
+          "question": "从冠状动脉粥样硬化向上查三层，归入哪种表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                14
+              ],
+              [
+                9,
+                14
+              ],
+              [
+                9,
+                14
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                14
+              ]
+            ],
+            "anchor": "冠状动脉粥样硬化"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 0,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 0,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N31",
+          "question": "从动脉粥样硬化向上查三层，归入哪种表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                12
+              ],
+              [
+                7,
+                12
+              ],
+              [
+                7,
+                12
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                12
+              ]
+            ],
+            "anchor": "动脉粥样硬化"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N32",
+          "question": "从房性心律不齐向上查三层，归入哪种表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                12
+              ],
+              [
+                7,
+                12
+              ],
+              [
+                7,
+                12
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                12
+              ]
+            ],
+            "anchor": "房性心律不齐"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N33",
+          "question": "从一度房室传导阻滞查其所属类别的直接上位表型的直接上位表型是什么？",
+          "expected_steps": [
+            [
+              "属于",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "属于",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                11,
+                15
+              ],
+              [
+                16,
+                22
+              ],
+              [
+                23,
+                29
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "属于",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                11,
+                15
+              ],
+              [
+                16,
+                22
+              ],
+              [
+                23,
+                29
+              ]
+            ],
+            "anchor": "一度房室传导阻滞"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N34",
+          "question": "从房室折返性心动过速查其所属类别的直接上位表型的直接上位表型是什么？",
+          "expected_steps": [
+            [
+              "属于",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "属于",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                12,
+                16
+              ],
+              [
+                17,
+                23
+              ],
+              [
+                24,
+                30
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "属于",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                12,
+                16
+              ],
+              [
+                17,
+                23
+              ],
+              [
+                24,
+                30
+              ]
+            ],
+            "anchor": "房室折返性心动过速"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N35",
+          "question": "从典型心房扑动查其直接上位表型的记录心律的检查使用的设备是什么？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "记录心律的检查",
+              false
+            ],
+            [
+              "使用",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "记录心律的检查",
+                false
+              ],
+              [
+                "使用",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                15
+              ],
+              [
+                16,
+                23
+              ],
+              [
+                23,
+                28
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "记录心律的检查",
+                false
+              ],
+              [
+                "使用",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                15
+              ],
+              [
+                16,
+                23
+              ],
+              [
+                23,
+                28
+              ]
+            ],
+            "anchor": "典型心房扑动"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "N36",
+          "question": "从逆转型心房扑动查其直接上位表型的记录心律的检查使用的设备是什么？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "记录心律的检查",
+              false
+            ],
+            [
+              "使用",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "记录心律的检查",
+                false
+              ],
+              [
+                "使用",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                10,
+                16
+              ],
+              [
+                17,
+                24
+              ],
+              [
+                24,
+                29
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "记录心律的检查",
+                false
+              ],
+              [
+                "使用",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                10,
+                16
+              ],
+              [
+                17,
+                24
+              ],
+              [
+                24,
+                29
+              ]
+            ],
+            "anchor": "逆转型心房扑动"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        }
+      ]
+    },
+    {
+      "suite": "independent-v2-20261216",
+      "total": 36,
+      "questions_included": true,
+      "expected_steps_match_new": 36,
+      "plan_semantic_changes": 0,
+      "plan_span_changes": 18,
+      "retrieval_changes": 0,
+      "rows": [
+        {
+          "id": "V01",
+          "question": "从主动脉根部瘤往上查两级，归入哪类表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                12
+              ],
+              [
+                7,
+                12
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                12
+              ]
+            ],
+            "anchor": "主动脉根部瘤"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "answered",
+          "new_status": "answered",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "old_citations": [
+            "e504ba61aa944a31a19136eed321eeb0.1",
+            "ade60082bc3947a7be2ab61c1d40f748.1",
+            "37bc105fc1154c1fb9d47c2cf9e280f8.1"
+          ],
+          "new_citations": [
+            "e504ba61aa944a31a19136eed321eeb0.1",
+            "ade60082bc3947a7be2ab61c1d40f748.1",
+            "37bc105fc1154c1fb9d47c2cf9e280f8.1"
+          ]
+        },
+        {
+          "id": "V02",
+          "question": "按表型分类，深静脉血栓形成上溯两层指的是哪项表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                13,
+                17
+              ],
+              [
+                13,
+                17
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                13,
+                17
+              ]
+            ],
+            "anchor": "深静脉血栓形成"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "answered",
+          "new_status": "answered",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "old_citations": [
+            "0f926238ef9e4eeca4c71eb531c84ade.1",
+            "a1a32db757e4429a8a4dd1707777353c.1",
+            "4e28a5a8affb41498eb518bcc93afa55.1"
+          ],
+          "new_citations": [
+            "0f926238ef9e4eeca4c71eb531c84ade.1",
+            "a1a32db757e4429a8a4dd1707777353c.1",
+            "4e28a5a8affb41498eb518bcc93afa55.1"
+          ]
+        },
+        {
+          "id": "V03",
+          "question": "外周动脉狭窄向上查两层，得到的表型叫什么？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ],
+              [
+                6,
+                11
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ]
+            ],
+            "anchor": "外周动脉狭窄"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V04",
+          "question": "从左侧上腔静脉永存往上查两级，归入哪类表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                14
+              ],
+              [
+                9,
+                14
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                9,
+                14
+              ]
+            ],
+            "anchor": "左侧上腔静脉永存"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "answered",
+          "new_status": "answered",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "old_citations": [
+            "05ee8157c85b4568a43c4a65713b5a6c.1",
+            "947538774a4047ae96e39ee86681248a.1",
+            "2da033eee85a4f65935cc9e1cd350f18.1"
+          ],
+          "new_citations": [
+            "05ee8157c85b4568a43c4a65713b5a6c.1",
+            "947538774a4047ae96e39ee86681248a.1",
+            "2da033eee85a4f65935cc9e1cd350f18.1"
+          ]
+        },
+        {
+          "id": "V05",
+          "question": "按表型分类，主动脉弓钙化上溯两层指的是哪项表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                12,
+                16
+              ],
+              [
+                12,
+                16
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                12,
+                16
+              ]
+            ],
+            "anchor": "主动脉弓钙化"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V06",
+          "question": "双入口型房室连接向上查两层，得到的表型叫什么？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                8,
+                13
+              ],
+              [
+                8,
+                13
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                8,
+                13
+              ]
+            ],
+            "anchor": "双入口型房室连接"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V07",
+          "question": "从房室瓣骑跨往上查两级，归入哪类表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ],
+              [
+                6,
+                11
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ]
+            ],
+            "anchor": "房室瓣骑跨"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V08",
+          "question": "按表型分类，胸腹异位心上溯两层指的是哪项表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                11,
+                15
+              ],
+              [
+                11,
+                15
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                11,
+                15
+              ]
+            ],
+            "anchor": "胸腹异位心"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V09",
+          "question": "IV型动脉干向上查两层，得到的表型叫什么？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ],
+              [
+                6,
+                11
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ]
+            ],
+            "anchor": "IV型动脉干"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V10",
+          "question": "从心脏传导阻滞往上查两级，归入哪类表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                12
+              ],
+              [
+                7,
+                12
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                12
+              ]
+            ],
+            "anchor": "心脏传导阻滞"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V11",
+          "question": "按表型分类，左颈总动脉于头臂动脉的异常起源上溯两层指的是哪项表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                21,
+                25
+              ],
+              [
+                21,
+                25
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                21,
+                25
+              ]
+            ],
+            "anchor": "左颈总动脉于头臂动脉的异常起源"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V12",
+          "question": "心脏收缩中期杂音向上查两层，得到的表型叫什么？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                8,
+                13
+              ],
+              [
+                8,
+                13
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                8,
+                13
+              ]
+            ],
+            "anchor": "心脏收缩中期杂音"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "answered",
+          "new_status": "answered",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "old_citations": [
+            "9c7d2c02f83a466cb0263590fed4b8c7.1",
+            "690abb07955a4ed9a353c3217f281805.1",
+            "d367fc3e0dd149c7af51be54e8e6fdfe.1"
+          ],
+          "new_citations": [
+            "9c7d2c02f83a466cb0263590fed4b8c7.1",
+            "690abb07955a4ed9a353c3217f281805.1",
+            "d367fc3e0dd149c7af51be54e8e6fdfe.1"
+          ]
+        },
+        {
+          "id": "V13",
+          "question": "主动脉瓣狭窄涉及的瓣膜，其瓣前心腔是什么？",
+          "expected_steps": [
+            [
+              "涉及瓣膜",
+              false
+            ],
+            [
+              "瓣前心腔",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "涉及瓣膜",
+                false
+              ],
+              [
+                "瓣前心腔",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ],
+              [
+                13,
+                17
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "涉及瓣膜",
+                false
+              ],
+              [
+                "瓣前心腔",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ],
+              [
+                13,
+                17
+              ]
+            ],
+            "anchor": "主动脉瓣狭窄"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V14",
+          "question": "主动脉瓣相邻的血管分出的供心血管是什么？",
+          "expected_steps": [
+            [
+              "邻接血管",
+              false
+            ],
+            [
+              "分出冠脉",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "邻接血管",
+                false
+              ],
+              [
+                "分出冠脉",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                4,
+                9
+              ],
+              [
+                9,
+                16
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "邻接血管",
+                false
+              ],
+              [
+                "分出冠脉",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                4,
+                9
+              ],
+              [
+                9,
+                16
+              ]
+            ],
+            "anchor": "主动脉瓣"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 0,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 0,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V15",
+          "question": "房室结折返性心动过速所属类别中，记录心律的检查是什么？",
+          "expected_steps": [
+            [
+              "属于",
+              false
+            ],
+            [
+              "记录心律的检查",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "属于",
+                false
+              ],
+              [
+                "记录心律的检查",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                10,
+                14
+              ],
+              [
+                16,
+                23
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "属于",
+                false
+              ],
+              [
+                "记录心律的检查",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                10,
+                14
+              ],
+              [
+                16,
+                23
+              ]
+            ],
+            "anchor": "房室结折返性心动过速"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V16",
+          "question": "冠状动脉疾病涉及的血管，发出这一分支的结构是什么？",
+          "expected_steps": [
+            [
+              "涉及血管",
+              false
+            ],
+            [
+              "分支来源",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "涉及血管",
+                false
+              ],
+              [
+                "分支来源",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ],
+              [
+                12,
+                21
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "涉及血管",
+                false
+              ],
+              [
+                "分支来源",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ],
+              [
+                12,
+                21
+              ]
+            ],
+            "anchor": "冠状动脉疾病"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V17",
+          "question": "冠状动脉CT血管造影可评估的缺血性疾病，涉及的血管是什么？",
+          "expected_steps": [
+            [
+              "可评估疾病",
+              false
+            ],
+            [
+              "涉及血管",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "可评估疾病",
+                false
+              ],
+              [
+                "涉及血管",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                10,
+                19
+              ],
+              [
+                20,
+                25
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "可评估疾病",
+                false
+              ],
+              [
+                "涉及血管",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                10,
+                19
+              ],
+              [
+                20,
+                25
+              ]
+            ],
+            "anchor": "冠状动脉CT血管造影"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "answered",
+          "new_status": "answered",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "old_citations": [
+            "18bea7506f8743449c5ed6ee98cff674.1",
+            "05f0d28938624a6d8a39d57a5c60a251.1",
+            "05f0d28938624a6d8a39d57a5c60a251.2"
+          ],
+          "new_citations": [
+            "18bea7506f8743449c5ed6ee98cff674.1",
+            "05f0d28938624a6d8a39d57a5c60a251.1",
+            "05f0d28938624a6d8a39d57a5c60a251.2"
+          ]
+        },
+        {
+          "id": "V18",
+          "question": "舒张压对应的阶段，主要充盈的心腔是什么？",
+          "expected_steps": [
+            [
+              "对应阶段",
+              false
+            ],
+            [
+              "主要充盈心腔",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "对应阶段",
+                false
+              ],
+              [
+                "主要充盈心腔",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                3,
+                8
+              ],
+              [
+                9,
+                16
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "对应阶段",
+                false
+              ],
+              [
+                "主要充盈心腔",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                3,
+                8
+              ],
+              [
+                9,
+                16
+              ]
+            ],
+            "anchor": "舒张压"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V19",
+          "question": "电极片常用于的检查中，可观察的指标是什么？",
+          "expected_steps": [
+            [
+              "用于检查",
+              false
+            ],
+            [
+              "可观察",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "用于检查",
+                false
+              ],
+              [
+                "可观察",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                3,
+                9
+              ],
+              [
+                11,
+                17
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "用于检查",
+                false
+              ],
+              [
+                "可观察",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                3,
+                9
+              ],
+              [
+                11,
+                17
+              ]
+            ],
+            "anchor": "电极片"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V20",
+          "question": "在心脏生理学中，钾离子参与收缩的组织所在的器官是什么？",
+          "expected_steps": [
+            [
+              "参与收缩",
+              false
+            ],
+            [
+              "所在器官",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "参与收缩",
+                false
+              ],
+              [
+                "所在器官",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                11,
+                18
+              ],
+              [
+                18,
+                23
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "参与收缩",
+                false
+              ],
+              [
+                "所在器官",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                11,
+                18
+              ],
+              [
+                18,
+                23
+              ]
+            ],
+            "anchor": "钾离子"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V21",
+          "question": "柯氏音用于测量的压力指标，其收缩时的读数指什么？",
+          "expected_steps": [
+            [
+              "用于测量",
+              false
+            ],
+            [
+              "收缩读数",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "用于测量",
+                false
+              ],
+              [
+                "收缩读数",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                3,
+                12
+              ],
+              [
+                14,
+                20
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "用于测量",
+                false
+              ],
+              [
+                "收缩读数",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                3,
+                12
+              ],
+              [
+                14,
+                20
+              ]
+            ],
+            "anchor": "柯氏音"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "answered",
+          "new_status": "answered",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "old_citations": [
+            "2e88590c1f4e4d9bb3379cbf6379207e.3",
+            "d83b28dae7ee48f895ef4634ca076b43.1",
+            "debb5d314dd0439488803c47cdfb131f.3"
+          ],
+          "new_citations": [
+            "2e88590c1f4e4d9bb3379cbf6379207e.3",
+            "d83b28dae7ee48f895ef4634ca076b43.1",
+            "debb5d314dd0439488803c47cdfb131f.3"
+          ]
+        },
+        {
+          "id": "V22",
+          "question": "平板运动试验配合的检查可观察的指标是什么？",
+          "expected_steps": [
+            [
+              "配合检查",
+              false
+            ],
+            [
+              "可观察",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "配合检查",
+                false
+              ],
+              [
+                "可观察",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ],
+              [
+                11,
+                17
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "配合检查",
+                false
+              ],
+              [
+                "可观察",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ],
+              [
+                11,
+                17
+              ]
+            ],
+            "anchor": "平板运动试验"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V23",
+          "question": "体循环起自的心室泵入的动脉是什么？",
+          "expected_steps": [
+            [
+              "起自",
+              false
+            ],
+            [
+              "泵入动脉",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "起自",
+                false
+              ],
+              [
+                "泵入动脉",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                3,
+                8
+              ],
+              [
+                8,
+                13
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "起自",
+                false
+              ],
+              [
+                "泵入动脉",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                3,
+                8
+              ],
+              [
+                8,
+                13
+              ]
+            ],
+            "anchor": "体循环"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "answered",
+          "new_status": "answered",
+          "old_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 2,
+            "complete": true
+          },
+          "old_citations": [
+            "12eebffc92d64f6fb40ddbb4aa9e3f70.6",
+            "758db0301be242d48c1561c682090392.2",
+            "038a39fc71184b738a6b999e7637a84e.2"
+          ],
+          "new_citations": [
+            "12eebffc92d64f6fb40ddbb4aa9e3f70.6",
+            "758db0301be242d48c1561c682090392.2",
+            "038a39fc71184b738a6b999e7637a84e.2"
+          ]
+        },
+        {
+          "id": "V24",
+          "question": "三尖瓣的瓣后心腔射血进入的动脉是什么？",
+          "expected_steps": [
+            [
+              "瓣后心腔",
+              false
+            ],
+            [
+              "泵入动脉",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "瓣后心腔",
+                false
+              ],
+              [
+                "泵入动脉",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                4,
+                8
+              ],
+              [
+                8,
+                15
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "瓣后心腔",
+                false
+              ],
+              [
+                "泵入动脉",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                4,
+                8
+              ],
+              [
+                8,
+                15
+              ]
+            ],
+            "anchor": "三尖瓣"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 2,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V25",
+          "question": "从劳力诱导型多形性室性心动过速往上查三级，归入哪类表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                15,
+                20
+              ],
+              [
+                15,
+                20
+              ],
+              [
+                15,
+                20
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                15,
+                20
+              ]
+            ],
+            "anchor": "劳力诱导型多形性室性心动过速"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V26",
+          "question": "按表型分类，加速性动脉粥样硬化上溯三层指的是哪项表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                15,
+                19
+              ],
+              [
+                15,
+                19
+              ],
+              [
+                15,
+                19
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                15,
+                19
+              ]
+            ],
+            "anchor": "加速性动脉粥样硬化"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V27",
+          "question": "主动脉窦部扩张向上查三层，得到的表型叫什么？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                12
+              ],
+              [
+                7,
+                12
+              ],
+              [
+                7,
+                12
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                12
+              ]
+            ],
+            "anchor": "主动脉窦部扩张"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V28",
+          "question": "从心脏血管瘤往上查三级，归入哪类表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ],
+              [
+                6,
+                11
+              ],
+              [
+                6,
+                11
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                11
+              ]
+            ],
+            "anchor": "心脏血管瘤"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V29",
+          "question": "按表型分类，房室分离上溯三层指的是哪项表型？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                10,
+                14
+              ],
+              [
+                10,
+                14
+              ],
+              [
+                10,
+                14
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                10,
+                14
+              ]
+            ],
+            "anchor": "房室分离"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V30",
+          "question": "心室扑动向上查三层，得到的表型叫什么？",
+          "expected_steps": [
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ],
+            [
+              "直接上位表型",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                4,
+                9
+              ],
+              [
+                4,
+                9
+              ],
+              [
+                4,
+                9
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ],
+              [
+                "直接上位表型",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                4,
+                9
+              ]
+            ],
+            "anchor": "心室扑动"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": true,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V31",
+          "question": "主动脉分出的供心血管，供血的肌肉组织所在的器官是什么？",
+          "expected_steps": [
+            [
+              "分出冠脉",
+              false
+            ],
+            [
+              "供血",
+              false
+            ],
+            [
+              "所在器官",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "分出冠脉",
+                false
+              ],
+              [
+                "供血",
+                false
+              ],
+              [
+                "所在器官",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                3,
+                10
+              ],
+              [
+                11,
+                18
+              ],
+              [
+                18,
+                23
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "分出冠脉",
+                false
+              ],
+              [
+                "供血",
+                false
+              ],
+              [
+                "所在器官",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                3,
+                10
+              ],
+              [
+                11,
+                18
+              ],
+              [
+                18,
+                23
+              ]
+            ],
+            "anchor": "主动脉"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 3,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 3,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V32",
+          "question": "冠状动脉钙化扫描观察的血管，所供血的肌肉组织所在的器官是什么？",
+          "expected_steps": [
+            [
+              "可观察",
+              false
+            ],
+            [
+              "供血",
+              false
+            ],
+            [
+              "所在器官",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "可观察",
+                false
+              ],
+              [
+                "供血",
+                false
+              ],
+              [
+                "所在器官",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                8,
+                13
+              ],
+              [
+                14,
+                22
+              ],
+              [
+                22,
+                27
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "可观察",
+                false
+              ],
+              [
+                "供血",
+                false
+              ],
+              [
+                "所在器官",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                8,
+                13
+              ],
+              [
+                14,
+                22
+              ],
+              [
+                22,
+                27
+              ]
+            ],
+            "anchor": "冠状动脉钙化扫描"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 1,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 1,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V33",
+          "question": "S波所属的波群反映电活动的心腔，其来血的上游心腔是什么？",
+          "expected_steps": [
+            [
+              "所属波群",
+              false
+            ],
+            [
+              "反映电活动的部位",
+              false
+            ],
+            [
+              "接收血液来自",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "所属波群",
+                false
+              ],
+              [
+                "反映电活动的部位",
+                false
+              ],
+              [
+                "接收血液来自",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                2,
+                7
+              ],
+              [
+                7,
+                15
+              ],
+              [
+                17,
+                24
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "所属波群",
+                false
+              ],
+              [
+                "反映电活动的部位",
+                false
+              ],
+              [
+                "接收血液来自",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                2,
+                7
+              ],
+              [
+                7,
+                15
+              ],
+              [
+                17,
+                24
+              ]
+            ],
+            "anchor": "S波"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V34",
+          "question": "射血分数描述射血比例的心室泵入的动脉，分出的供心血管是什么？",
+          "expected_steps": [
+            [
+              "描述射血比例",
+              false
+            ],
+            [
+              "泵入动脉",
+              false
+            ],
+            [
+              "分出冠脉",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "描述射血比例",
+                false
+              ],
+              [
+                "泵入动脉",
+                false
+              ],
+              [
+                "分出冠脉",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                4,
+                13
+              ],
+              [
+                13,
+                18
+              ],
+              [
+                19,
+                26
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "描述射血比例",
+                false
+              ],
+              [
+                "泵入动脉",
+                false
+              ],
+              [
+                "分出冠脉",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                4,
+                13
+              ],
+              [
+                13,
+                18
+              ],
+              [
+                19,
+                26
+              ]
+            ],
+            "anchor": "射血分数"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V35",
+          "question": "三尖瓣反流的反流时相中，主要参与泵血的心腔，其来血的上游心腔是什么？",
+          "expected_steps": [
+            [
+              "反流时相",
+              false
+            ],
+            [
+              "参与泵血的心腔",
+              false
+            ],
+            [
+              "接收血液来自",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "反流时相",
+                false
+              ],
+              [
+                "参与泵血的心腔",
+                false
+              ],
+              [
+                "接收血液来自",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                10
+              ],
+              [
+                12,
+                21
+              ],
+              [
+                23,
+                30
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "反流时相",
+                false
+              ],
+              [
+                "参与泵血的心腔",
+                false
+              ],
+              [
+                "接收血液来自",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                6,
+                10
+              ],
+              [
+                12,
+                21
+              ],
+              [
+                23,
+                30
+              ]
+            ],
+            "anchor": "三尖瓣反流"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "insufficient",
+          "new_status": "insufficient",
+          "old_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 2,
+            "complete": false
+          },
+          "old_citations": [],
+          "new_citations": []
+        },
+        {
+          "id": "V36",
+          "question": "白大衣高血压的动态监测方法所监测的指标，舒张时的读数指什么？",
+          "expected_steps": [
+            [
+              "动态监测方法",
+              false
+            ],
+            [
+              "监测",
+              false
+            ],
+            [
+              "舒张读数",
+              false
+            ]
+          ],
+          "legacy_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "动态监测方法",
+                false
+              ],
+              [
+                "监测",
+                false
+              ],
+              [
+                "舒张读数",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                13
+              ],
+              [
+                14,
+                19
+              ],
+              [
+                20,
+                26
+              ]
+            ],
+            "anchor": null
+          },
+          "new_plan": {
+            "reason": null,
+            "steps": [
+              [
+                "动态监测方法",
+                false
+              ],
+              [
+                "监测",
+                false
+              ],
+              [
+                "舒张读数",
+                false
+              ]
+            ],
+            "detail": null,
+            "spans": [
+              [
+                7,
+                13
+              ],
+              [
+                14,
+                19
+              ],
+              [
+                20,
+                26
+              ]
+            ],
+            "anchor": "白大衣高血压"
+          },
+          "plan_semantics_changed": false,
+          "plan_spans_changed": false,
+          "expected_matches_new": true,
+          "retrieval_changed": false,
+          "old_status": "answered",
+          "new_status": "answered",
+          "old_chain": {
+            "steps": 3,
+            "proven": 3,
+            "complete": true
+          },
+          "new_chain": {
+            "steps": 3,
+            "proven": 3,
+            "complete": true
+          },
+          "old_citations": [
+            "3ba457fd8bd445b5985ee3a791a2aa70.2",
+            "3ba457fd8bd445b5985ee3a791a2aa70.1",
+            "d83b28dae7ee48f895ef4634ca076b43.1",
+            "debb5d314dd0439488803c47cdfb131f.4"
+          ],
+          "new_citations": [
+            "3ba457fd8bd445b5985ee3a791a2aa70.2",
+            "3ba457fd8bd445b5985ee3a791a2aa70.1",
+            "d83b28dae7ee48f895ef4634ca076b43.1",
+            "debb5d314dd0439488803c47cdfb131f.4"
+          ]
+        }
+      ]
+    }
+  ],
+  "local_v3_snapshot": {
+    "suite_sha256": "4f10f074d36b943310b4f2cb7e793d6b9d36c4822521208772848923af39ff64",
+    "manifest_sha256": "90a96171d0a6bff4df9f6a945bc61d266693a73df0561bc990b90297cdeb49b6",
+    "snapshot_sha256": "4a060d2b6f7b82a2eb0a0e6f9fe01df200581ebd987d2173e1ab5087c0e05f8f",
+    "source": "local frozen input, not committed to public checkout"
+  },
+  "local_v3_chain": {
+    "suite": "independent_v3 chain subset",
+    "total": 25,
+    "questions_included": false,
+    "expected_steps_match_new": 25,
+    "plan_semantic_changes": 0,
+    "plan_span_changes": 0,
+    "retrieval_changes": 0,
+    "rows": [
+      {
+        "id": "T01",
+        "expected_steps": [
+          [
+            "接收来自",
+            false
+          ],
+          [
+            "所在心腔",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "接收来自",
+              false
+            ],
+            [
+              "所在心腔",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              7
+            ],
+            [
+              20,
+              25
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "接收来自",
+              false
+            ],
+            [
+              "所在心腔",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              7
+            ],
+            [
+              20,
+              25
+            ]
+          ],
+          "anchor": "房室结"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 2,
+          "proven": 2,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 2,
+          "proven": 2,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "T02",
+        "expected_steps": [
+          [
+            "主要关闭瓣膜",
+            false
+          ],
+          [
+            "瓣前心腔",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "主要关闭瓣膜",
+              false
+            ],
+            [
+              "瓣前心腔",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              4,
+              11
+            ],
+            [
+              14,
+              18
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "主要关闭瓣膜",
+              false
+            ],
+            [
+              "瓣前心腔",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              4,
+              11
+            ],
+            [
+              14,
+              18
+            ]
+          ],
+          "anchor": "第一心音"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 2,
+          "proven": 1,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 2,
+          "proven": 1,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "T03",
+        "expected_steps": [
+          [
+            "通常先关闭",
+            false
+          ],
+          [
+            "瓣前心腔",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "通常先关闭",
+              false
+            ],
+            [
+              "瓣前心腔",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              4,
+              12
+            ],
+            [
+              15,
+              19
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "通常先关闭",
+              false
+            ],
+            [
+              "瓣前心腔",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              4,
+              12
+            ],
+            [
+              15,
+              19
+            ]
+          ],
+          "anchor": "第二心音"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 2,
+          "proven": 2,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 2,
+          "proven": 2,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "T04",
+        "expected_steps": [
+          [
+            "通常后关闭",
+            false
+          ],
+          [
+            "邻接血管",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "通常后关闭",
+              false
+            ],
+            [
+              "邻接血管",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              4,
+              12
+            ],
+            [
+              14,
+              19
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "通常后关闭",
+              false
+            ],
+            [
+              "邻接血管",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              4,
+              12
+            ],
+            [
+              14,
+              19
+            ]
+          ],
+          "anchor": "第二心音"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 2,
+          "proven": 1,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 2,
+          "proven": 1,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "T05",
+        "expected_steps": [
+          [
+            "传向",
+            false
+          ],
+          [
+            "泵入动脉",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "传向",
+              false
+            ],
+            [
+              "泵入动脉",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              8
+            ],
+            [
+              10,
+              17
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "传向",
+              false
+            ],
+            [
+              "泵入动脉",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              8
+            ],
+            [
+              10,
+              17
+            ]
+          ],
+          "anchor": "左束支"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 2,
+          "proven": 2,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 2,
+          "proven": 2,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "T06",
+        "expected_steps": [
+          [
+            "传向",
+            false
+          ],
+          [
+            "泵入动脉",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "传向",
+              false
+            ],
+            [
+              "泵入动脉",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              8
+            ],
+            [
+              10,
+              17
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "传向",
+              false
+            ],
+            [
+              "泵入动脉",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              8
+            ],
+            [
+              10,
+              17
+            ]
+          ],
+          "anchor": "右束支"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 2,
+          "proven": 2,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 2,
+          "proven": 2,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "T07",
+        "expected_steps": [
+          [
+            "瓣前心腔",
+            false
+          ],
+          [
+            "泵入动脉",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "瓣前心腔",
+              false
+            ],
+            [
+              "泵入动脉",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              5,
+              9
+            ],
+            [
+              11,
+              18
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "瓣前心腔",
+              false
+            ],
+            [
+              "泵入动脉",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              5,
+              9
+            ],
+            [
+              11,
+              18
+            ]
+          ],
+          "anchor": "肺动脉瓣"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 2,
+          "proven": 0,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 2,
+          "proven": 0,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "T08",
+        "expected_steps": [
+          [
+            "含有",
+            false
+          ],
+          [
+            "结合",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "含有",
+              false
+            ],
+            [
+              "结合",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              10
+            ],
+            [
+              12,
+              17
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "含有",
+              false
+            ],
+            [
+              "结合",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              10
+            ],
+            [
+              12,
+              17
+            ]
+          ],
+          "anchor": "红细胞"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 2,
+          "proven": 2,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 2,
+          "proven": 2,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "T09",
+        "expected_steps": [
+          [
+            "输往",
+            false
+          ],
+          [
+            "回心血管",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "输往",
+              false
+            ],
+            [
+              "回心血管",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              12
+            ],
+            [
+              17,
+              22
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "输往",
+              false
+            ],
+            [
+              "回心血管",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              12
+            ],
+            [
+              17,
+              22
+            ]
+          ],
+          "anchor": "肺动脉"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 2,
+          "proven": 1,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 2,
+          "proven": 1,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "T10",
+        "expected_steps": [
+          [
+            "瓣后心腔",
+            false
+          ],
+          [
+            "泵入动脉",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "瓣后心腔",
+              false
+            ],
+            [
+              "泵入动脉",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              4,
+              8
+            ],
+            [
+              10,
+              17
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "瓣后心腔",
+              false
+            ],
+            [
+              "泵入动脉",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              4,
+              8
+            ],
+            [
+              10,
+              17
+            ]
+          ],
+          "anchor": "三尖瓣"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 2,
+          "proven": 1,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 2,
+          "proven": 1,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "T11",
+        "expected_steps": [
+          [
+            "反流时相",
+            false
+          ],
+          [
+            "主要充盈心腔",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "反流时相",
+              false
+            ],
+            [
+              "主要充盈心腔",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              4,
+              9
+            ],
+            [
+              17,
+              24
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "反流时相",
+              false
+            ],
+            [
+              "主要充盈心腔",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              4,
+              9
+            ],
+            [
+              17,
+              24
+            ]
+          ],
+          "anchor": "主动脉瓣"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 2,
+          "proven": 2,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 2,
+          "proven": 2,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "T12",
+        "expected_steps": [
+          [
+            "涉及瓣膜",
+            false
+          ],
+          [
+            "瓣前心腔",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "涉及瓣膜",
+              false
+            ],
+            [
+              "瓣前心腔",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              5,
+              10
+            ],
+            [
+              13,
+              17
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "涉及瓣膜",
+              false
+            ],
+            [
+              "瓣前心腔",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              5,
+              10
+            ],
+            [
+              13,
+              17
+            ]
+          ],
+          "anchor": "二尖瓣反流"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 2,
+          "proven": 1,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 2,
+          "proven": 1,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "T13",
+        "expected_steps": [
+          [
+            "反流进入",
+            false
+          ],
+          [
+            "属于",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "反流进入",
+              false
+            ],
+            [
+              "属于",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              7,
+              14
+            ],
+            [
+              14,
+              21
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "反流进入",
+              false
+            ],
+            [
+              "属于",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              7,
+              14
+            ],
+            [
+              14,
+              21
+            ]
+          ],
+          "anchor": "三尖瓣反流时"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 2,
+          "proven": 1,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 2,
+          "proven": 1,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "T14",
+        "expected_steps": [
+          [
+            "包裹器官",
+            false
+          ],
+          [
+            "主要体循环泵",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "包裹器官",
+              false
+            ],
+            [
+              "主要体循环泵",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              2,
+              7
+            ],
+            [
+              9,
+              24
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "包裹器官",
+              false
+            ],
+            [
+              "主要体循环泵",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              2,
+              7
+            ],
+            [
+              9,
+              24
+            ]
+          ],
+          "anchor": "心包"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "answered",
+        "new_status": "answered",
+        "old_chain": {
+          "steps": 2,
+          "proven": 2,
+          "complete": true
+        },
+        "new_chain": {
+          "steps": 2,
+          "proven": 2,
+          "complete": true
+        },
+        "old_citations": [
+          "a6ecd1f560d94a779037d9e62d2dc907.1",
+          "704813235ee341f0bcf88d2e3a18f4e0.2",
+          "52d37db09b3848ef872f5241a2de0adb.2"
+        ],
+        "new_citations": [
+          "a6ecd1f560d94a779037d9e62d2dc907.1",
+          "704813235ee341f0bcf88d2e3a18f4e0.2",
+          "52d37db09b3848ef872f5241a2de0adb.2"
+        ]
+      },
+      {
+        "id": "T15",
+        "expected_steps": [
+          [
+            "所在心腔",
+            false
+          ],
+          [
+            "血液流向",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "所在心腔",
+              false
+            ],
+            [
+              "血液流向",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              8
+            ],
+            [
+              9,
+              16
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "所在心腔",
+              false
+            ],
+            [
+              "血液流向",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              8
+            ],
+            [
+              9,
+              16
+            ]
+          ],
+          "anchor": "窦房结"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 2,
+          "proven": 1,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 2,
+          "proven": 1,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "H01",
+        "expected_steps": [
+          [
+            "接收来自",
+            false
+          ],
+          [
+            "所在心腔",
+            false
+          ],
+          [
+            "血液流向",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "接收来自",
+              false
+            ],
+            [
+              "所在心腔",
+              false
+            ],
+            [
+              "血液流向",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              7
+            ],
+            [
+              10,
+              15
+            ],
+            [
+              16,
+              23
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "接收来自",
+              false
+            ],
+            [
+              "所在心腔",
+              false
+            ],
+            [
+              "血液流向",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              7
+            ],
+            [
+              10,
+              15
+            ],
+            [
+              16,
+              23
+            ]
+          ],
+          "anchor": "房室结"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 3,
+          "proven": 1,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 3,
+          "proven": 1,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "H02",
+        "expected_steps": [
+          [
+            "起源于",
+            false
+          ],
+          [
+            "所在心腔",
+            false
+          ],
+          [
+            "血液流向",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "起源于",
+              false
+            ],
+            [
+              "所在心腔",
+              false
+            ],
+            [
+              "血液流向",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              6,
+              9
+            ],
+            [
+              13,
+              18
+            ],
+            [
+              19,
+              26
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "起源于",
+              false
+            ],
+            [
+              "所在心腔",
+              false
+            ],
+            [
+              "血液流向",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              6,
+              9
+            ],
+            [
+              13,
+              18
+            ],
+            [
+              19,
+              26
+            ]
+          ],
+          "anchor": "窦性心动过速"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 3,
+          "proven": 1,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 3,
+          "proven": 1,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "H03",
+        "expected_steps": [
+          [
+            "累及组织",
+            false
+          ],
+          [
+            "包裹器官",
+            false
+          ],
+          [
+            "主要体循环泵",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "累及组织",
+              false
+            ],
+            [
+              "包裹器官",
+              false
+            ],
+            [
+              "主要体循环泵",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              8
+            ],
+            [
+              10,
+              15
+            ],
+            [
+              17,
+              32
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "累及组织",
+              false
+            ],
+            [
+              "包裹器官",
+              false
+            ],
+            [
+              "主要体循环泵",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              8
+            ],
+            [
+              10,
+              15
+            ],
+            [
+              17,
+              32
+            ]
+          ],
+          "anchor": "心包炎"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "answered",
+        "new_status": "answered",
+        "old_chain": {
+          "steps": 3,
+          "proven": 3,
+          "complete": true
+        },
+        "new_chain": {
+          "steps": 3,
+          "proven": 3,
+          "complete": true
+        },
+        "old_citations": [
+          "ac244c0cf20d43989e18298b4c1642a0.1",
+          "a6ecd1f560d94a779037d9e62d2dc907.1",
+          "704813235ee341f0bcf88d2e3a18f4e0.2",
+          "52d37db09b3848ef872f5241a2de0adb.2"
+        ],
+        "new_citations": [
+          "ac244c0cf20d43989e18298b4c1642a0.1",
+          "a6ecd1f560d94a779037d9e62d2dc907.1",
+          "704813235ee341f0bcf88d2e3a18f4e0.2",
+          "52d37db09b3848ef872f5241a2de0adb.2"
+        ]
+      },
+      {
+        "id": "H04",
+        "expected_steps": [
+          [
+            "供血",
+            false
+          ],
+          [
+            "所在器官",
+            false
+          ],
+          [
+            "主要体循环泵",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "供血",
+              false
+            ],
+            [
+              "所在器官",
+              false
+            ],
+            [
+              "主要体循环泵",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              4,
+              11
+            ],
+            [
+              13,
+              18
+            ],
+            [
+              20,
+              35
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "供血",
+              false
+            ],
+            [
+              "所在器官",
+              false
+            ],
+            [
+              "主要体循环泵",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              4,
+              11
+            ],
+            [
+              13,
+              18
+            ],
+            [
+              20,
+              35
+            ]
+          ],
+          "anchor": "冠状动脉"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 3,
+          "proven": 2,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 3,
+          "proven": 2,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "H05",
+        "expected_steps": [
+          [
+            "输往",
+            false
+          ],
+          [
+            "回心血管",
+            false
+          ],
+          [
+            "回流入",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "输往",
+              false
+            ],
+            [
+              "回心血管",
+              false
+            ],
+            [
+              "回流入",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              12
+            ],
+            [
+              17,
+              22
+            ],
+            [
+              22,
+              28
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "输往",
+              false
+            ],
+            [
+              "回心血管",
+              false
+            ],
+            [
+              "回流入",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              12
+            ],
+            [
+              17,
+              22
+            ],
+            [
+              22,
+              28
+            ]
+          ],
+          "anchor": "肺动脉"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 3,
+          "proven": 1,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 3,
+          "proven": 1,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "H06",
+        "expected_steps": [
+          [
+            "涉及瓣膜",
+            false
+          ],
+          [
+            "瓣前心腔",
+            false
+          ],
+          [
+            "属于",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "涉及瓣膜",
+              false
+            ],
+            [
+              "瓣前心腔",
+              false
+            ],
+            [
+              "属于",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              5,
+              10
+            ],
+            [
+              13,
+              17
+            ],
+            [
+              17,
+              24
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "涉及瓣膜",
+              false
+            ],
+            [
+              "瓣前心腔",
+              false
+            ],
+            [
+              "属于",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              5,
+              10
+            ],
+            [
+              13,
+              17
+            ],
+            [
+              17,
+              24
+            ]
+          ],
+          "anchor": "二尖瓣脱垂"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 3,
+          "proven": 1,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 3,
+          "proven": 1,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "H07",
+        "expected_steps": [
+          [
+            "反流进入",
+            false
+          ],
+          [
+            "属于",
+            false
+          ],
+          [
+            "血液流向",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "反流进入",
+              false
+            ],
+            [
+              "属于",
+              false
+            ],
+            [
+              "血液流向",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              6,
+              13
+            ],
+            [
+              13,
+              18
+            ],
+            [
+              21,
+              28
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "反流进入",
+              false
+            ],
+            [
+              "属于",
+              false
+            ],
+            [
+              "血液流向",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              6,
+              13
+            ],
+            [
+              13,
+              18
+            ],
+            [
+              21,
+              28
+            ]
+          ],
+          "anchor": "三尖瓣反流时"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 3,
+          "proven": 1,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 3,
+          "proven": 1,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "H08",
+        "expected_steps": [
+          [
+            "分支来源",
+            false
+          ],
+          [
+            "右侧分支",
+            false
+          ],
+          [
+            "传至心腔",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "分支来源",
+              false
+            ],
+            [
+              "右侧分支",
+              false
+            ],
+            [
+              "传至心腔",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              10
+            ],
+            [
+              13,
+              17
+            ],
+            [
+              17,
+              22
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "分支来源",
+              false
+            ],
+            [
+              "右侧分支",
+              false
+            ],
+            [
+              "传至心腔",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              10
+            ],
+            [
+              13,
+              17
+            ],
+            [
+              17,
+              22
+            ]
+          ],
+          "anchor": "左束支"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 3,
+          "proven": 3,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 3,
+          "proven": 3,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "H09",
+        "expected_steps": [
+          [
+            "涉及指标",
+            false
+          ],
+          [
+            "舒张读数",
+            false
+          ],
+          [
+            "对应阶段",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "涉及指标",
+              false
+            ],
+            [
+              "舒张读数",
+              false
+            ],
+            [
+              "对应阶段",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              8
+            ],
+            [
+              11,
+              16
+            ],
+            [
+              16,
+              21
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "涉及指标",
+              false
+            ],
+            [
+              "舒张读数",
+              false
+            ],
+            [
+              "对应阶段",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              3,
+              8
+            ],
+            [
+              11,
+              16
+            ],
+            [
+              16,
+              21
+            ]
+          ],
+          "anchor": "高血压"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 3,
+          "proven": 0,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 3,
+          "proven": 0,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      },
+      {
+        "id": "H10",
+        "expected_steps": [
+          [
+            "记录心律的检查",
+            false
+          ],
+          [
+            "记录器官",
+            false
+          ],
+          [
+            "主要体循环泵",
+            false
+          ]
+        ],
+        "legacy_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "记录心律的检查",
+              false
+            ],
+            [
+              "记录器官",
+              false
+            ],
+            [
+              "主要体循环泵",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              4,
+              11
+            ],
+            [
+              13,
+              21
+            ],
+            [
+              23,
+              38
+            ]
+          ],
+          "anchor": null
+        },
+        "new_plan": {
+          "reason": null,
+          "steps": [
+            [
+              "记录心律的检查",
+              false
+            ],
+            [
+              "记录器官",
+              false
+            ],
+            [
+              "主要体循环泵",
+              false
+            ]
+          ],
+          "detail": null,
+          "spans": [
+            [
+              4,
+              11
+            ],
+            [
+              13,
+              21
+            ],
+            [
+              23,
+              38
+            ]
+          ],
+          "anchor": "心房扑动"
+        },
+        "plan_semantics_changed": false,
+        "plan_spans_changed": false,
+        "expected_matches_new": true,
+        "retrieval_changed": false,
+        "old_status": "insufficient",
+        "new_status": "insufficient",
+        "old_chain": {
+          "steps": 3,
+          "proven": 1,
+          "complete": false
+        },
+        "new_chain": {
+          "steps": 3,
+          "proven": 1,
+          "complete": false
+        },
+        "old_citations": [],
+        "new_citations": []
+      }
+    ]
+  }
+}

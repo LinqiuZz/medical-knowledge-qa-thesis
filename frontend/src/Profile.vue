@@ -1,8 +1,10 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { ArrowRight, History, UserRound, ShieldCheck, KeyRound, LogOut } from '@lucide/vue'
+import { CollapsibleRoot, CollapsibleTrigger, CollapsibleContent } from 'reka-ui'
+import { ChevronDown, ArrowRight, History, UserRound, ShieldCheck, KeyRound, LogOut } from '@lucide/vue'
 import { account, api, authorize, fail, notice, signOut } from './service.js'
 import './personal.css'
+import './learning.css'
 const person = account.value
 const nickname = ref(person.nickname),
   current = ref(''),
@@ -39,7 +41,10 @@ async function update(action) {
       return
     }
     if (password.value !== confirm.value) throw Error('两次输入的新密码不一致')
-    await api('/api/auth/password', { current_password: current.value, new_password: password.value })
+    await api('/api/auth/password', {
+      current_password: current.value,
+      new_password: password.value,
+    })
     authorize(null)
     location.replace('/#login')
   } catch (e) {
@@ -51,8 +56,8 @@ async function update(action) {
 }
 </script>
 <template>
-  <div class="personal stack" v-if="account">
-    <div class="profile-head">
+  <div class="learning-page personal stack" v-if="account">
+    <div class="profile-head panel">
       <div class="avatar">{{ Array.from(account.nickname)[0] }}</div>
       <div class="who">
         <h1>{{ account.nickname }}</h1>
@@ -94,41 +99,47 @@ async function update(action) {
         </section>
         <a v-else class="panel spread" href="#admin">进入资料维护<ArrowRight /></a>
       </div>
-      <form class="panel" @submit.prevent="update('password')">
-        <h2><KeyRound />修改密码</h2>
-        <label
-          >当前密码<input
-            type="password"
-            id="old-password"
-            autocomplete="current-password"
-            v-model="current"
-            maxlength="256"
-            required
-        /></label>
-        <label
-          >新密码<input
-            type="password"
-            id="new-password"
-            autocomplete="new-password"
-            v-model="password"
-            placeholder="至少 12 个字符"
-            minlength="12"
-            maxlength="256"
-            required
-        /></label>
-        <label
-          >确认新密码<input
-            type="password"
-            id="repeat-password"
-            autocomplete="new-password"
-            v-model="confirm"
-            maxlength="256"
-            required
-        /></label>
-        <p class="muted">修改成功后，所有设备都需要重新登录。</p>
-        <p role="alert" v-if="issue">{{ issue }}</p>
-        <button class="primary" :disabled="busy">更新密码并退出</button>
-      </form>
+      <CollapsibleRoot class="panel security" default-open>
+        <h2>
+          <CollapsibleTrigger class="learning-toggle"><KeyRound />修改密码<ChevronDown /></CollapsibleTrigger>
+        </h2>
+        <CollapsibleContent as-child>
+          <form @submit.prevent="update('password')">
+            <label
+              >当前密码<input
+                type="password"
+                id="old-password"
+                autocomplete="current-password"
+                v-model="current"
+                maxlength="256"
+                required
+            /></label>
+            <label
+              >新密码<input
+                type="password"
+                id="new-password"
+                autocomplete="new-password"
+                v-model="password"
+                placeholder="至少 12 个字符"
+                minlength="12"
+                maxlength="256"
+                required
+            /></label>
+            <label
+              >确认新密码<input
+                type="password"
+                id="repeat-password"
+                autocomplete="new-password"
+                v-model="confirm"
+                maxlength="256"
+                required
+            /></label>
+            <p class="muted">修改成功后，所有设备都需要重新登录。</p>
+            <button class="primary" :disabled="busy">更新密码并退出</button>
+          </form>
+        </CollapsibleContent>
+      </CollapsibleRoot>
     </div>
+    <p role="alert" v-if="issue">{{ issue }}</p>
   </div>
 </template>

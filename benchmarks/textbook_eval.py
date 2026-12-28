@@ -8,6 +8,7 @@ import httpx
 
 from app import store, textbooks
 
+from . import eval_auth
 from . import bridge_eval, mixed_eval
 from .atlas import evaluate
 from .cardio import cases, frozen, probes
@@ -58,7 +59,7 @@ def legacy(client):
         result = (
             client.post(
                 "/api/qa",
-                headers={"X-HeartQA-Benchmark": "textbook-eval"},
+                headers=eval_auth.marker(client, "textbook-eval"),
                 json={
                     "question": case[1],
                     "endpoint_lookup": True,
@@ -90,6 +91,7 @@ if __name__ == "__main__":
     args.out.mkdir(parents=True, exist_ok=True)
     verify()
     with httpx.Client(base_url=args.base, timeout=60, trust_env=False) as client:
+        eval_auth.require_admin(client)
         for group, suite in (("mixed", mixed_eval), ("bridge", bridge_eval)):
             result = replay(client, suite)
             (args.out / (group + ".json")).write_bytes(

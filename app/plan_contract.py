@@ -23,6 +23,13 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .question_syntax import (
+    background_groups,
+    clauses,
+    is_comparison,
+    sentence_spans,
+    without_quotes,
+)
 from .roles import ATTRIBUTE_TAIL
 from .terms import norm as normalize_text
 from .terms import spans as catalogue_spans
@@ -115,9 +122,7 @@ class PriorState(_Model):
     """What validation accepts as evidence about one earlier subquestion.
 
     A caller passes only ids and states; no question text, answer or gold is
-    required by this contract.  An eligible prior's ``targets`` must repeat
-    that same subquestion's ``validated`` targets exactly; a mismatch is
-    blocked with ``antecedent_state_mismatch`` instead of being inherited.
+    required by this contract.
     """
 
     index: int = Field(ge=0)
@@ -174,17 +179,9 @@ class ValidationReport(_Model):
 
 # --- deterministic, text-only cues ----------------------------------------
 
-_SUPER_SEPARATOR = re.compile(r"[？?。!！；;\n]+")
-_CLAUSE_SEPARATOR = re.compile(r"[，,]")
 _QUESTION_WORD = re.compile(
     r"什么|啥|为何|为什么|哪|多久|多长|多少|几(?:项|种|个|次|秒|天|小时)|"
     r"何时|吗|如何|怎么|含义|意思|请解释|请说明|是否|有无"
-)
-_COMPARISON = re.compile(r"比较|相比|对比|区别|异同|差别|差异")
-_DIFFERENT = re.compile(r"不同")
-_DIFFERENT_ATTRIBUTIVE = re.compile(r"不同(?:的)?(?:类型|种类|情况)")
-_CONTRAST_STRUCTURE = re.compile(
-    r"和|与|跟|比(?!如|例|较)|相比|区别|对比|比较"
 )
 _DEFINITION = re.compile(r"是什么|什么意思|含义|定义|指什么|代表什么")
 
@@ -205,119 +202,34 @@ _BACKGROUND_SPAN = re.compile(
     r"|(?:已知|提到|谈到|说到|学过|看过|顺便(?:提一下|说下)?)[^，,。!！?？；;\n]{0,40}"
 )
 _ANAPHOR = re.compile(
-    r"它们|它|前者|后者|前一个|后一个|前一种|后一种|前一项|后一项|"
+    r"它们|它|前者|后者|前一个|后一个|前一种|后一种|前一项|后一项|第[一二12]个|"
     r"该(?:疾病|病|检查|术语|结构|指标|实体|波形)|"
     r"这(?:个|种)(?:疾病|病|检查|术语|结构|指标|实体|波形)"
 )
 
 
-_BOUNDARY_WRAPPERS = "\"'“”‘’「」『』《》〈〉（）()【】〔〕[]{}｛｝"
-_BOUNDARY_PUNCTUATION = "，,、"
-_BRACKET_PAIRS = {
-    "（": "）",
-    "(": ")",
-    "【": "】",
-    "[": "]",
-    "《": "》",
-    "〈": "〉",
-    "「": "」",
-    "『": "』",
-    "〔": "〕",
-    "{": "}",
-    "｛": "｝",
-}
-
-
-def _trimmed(
-    question: str, start: int, end: int, *, wrappers: bool = True
-) -> tuple[int, int]:
-    while start < end and (
-        question[start].isspace()
-        or question[start] in _BOUNDARY_PUNCTUATION
-        or (wrappers and question[start] in _BOUNDARY_WRAPPERS)
-    ):
-        start += 1
-    while end > start and (
-        question[end - 1].isspace()
-        or question[end - 1] in _BOUNDARY_PUNCTUATION
-        or (wrappers and question[end - 1] in _BOUNDARY_WRAPPERS)
-    ):
-        end -= 1
-    return start, end
-
-
-def _has_text(text: str) -> bool:
-    return any(char.isalnum() for char in text)
-
-
-def _is_fully_bracketed(text: str) -> bool:
-    """True when one bracket pair encloses the whole slice (not “(a)(b)”)."""
-    if len(text) < 2:
-        return False
-    opener = text[0]
-    closer = _BRACKET_PAIRS.get(opener)
-    if closer is None or text[-1] != closer:
-        return False
-    depth = 0
-    for position, char in enumerate(text):
-        if char == opener:
-            depth += 1
-        elif char == closer:
-            depth -= 1
-            if depth == 0 and position != len(text) - 1:
-                return False
-    return depth == 0
-
-
 def _subquestion_spans(question: str) -> list[tuple[int, int]]:
-    spans: list[tuple[int, int]] = []
+    spans = []
 
-    def add(start: int, end: int) -> None:
-        start, end = _trimmed(question, start, end, wrappers=False)
-        if start >= end or not _has_text(question[start:end]):
-            return
-        # A parenthetical after a completed question is an instruction or
-        # aside (“请简要回答”), not another subquestion.  A parenthetical
-        # that itself asks something (“（房颤是什么）”) is still kept.
-        if (
-            spans
-            and _is_fully_bracketed(question[start:end])
-            and not _QUESTION_WORD.search(question[start:end])
-        ):
-            return
-        start, end = _trimmed(question, start, end)
-        if start < end and _has_text(question[start:end]):
-            spans.append((start, end))
+    def skip_aside(group):
+        return bool(spans) and group[0] in "（(【[《〈「『〔{｛" and not _QUESTION_WORD.search(group)
 
-    cursor = 0
-    for match in _SUPER_SEPARATOR.finditer(question):
-        add(cursor, match.start())
-        cursor = match.end()
-    add(cursor, len(question))
+    for span in sentence_spans(question, skip_aside=skip_aside):
+        spans.append(span)
     return spans
 
 
 def _clause_spans(question: str, start: int, end: int) -> list[Clause]:
-    clauses: list[Clause] = []
-    cursor = start
-    for match in _CLAUSE_SEPARATOR.finditer(question, start, end):
-        a = cursor
-        while a < match.start() and question[a].isspace():
+    result = []
+    for left, right in clauses(question[start:end]):
+        a, b = start + left, start + right
+        while a < b and question[a].isspace():
             a += 1
-        b = match.start()
         while b > a and question[b - 1].isspace():
             b -= 1
         if a < b:
-            clauses.append(Clause(index=len(clauses), start=a, end=b, text=question[a:b]))
-        cursor = match.end()
-    a, b = cursor, end
-    while a < b and question[a].isspace():
-        a += 1
-    while b > a and question[b - 1].isspace():
-        b -= 1
-    if a < b:
-        clauses.append(Clause(index=len(clauses), start=a, end=b, text=question[a:b]))
-    return clauses
+            result.append(Clause(index=len(result), start=a, end=b, text=question[a:b]))
+    return result
 
 
 def _clause_kind(text: str) -> str:
@@ -339,25 +251,10 @@ def _exclusion_start(text: str) -> int | None:
     return None
 
 
-def _is_comparison(
-    text: str, hits: Sequence[tuple[int, int, Sequence[str]]]
-) -> bool:
-    """Only an explicit contrast or two resolved targets make a comparison."""
-    if _COMPARISON.search(text):
-        return True
-    non_attributive = _DIFFERENT_ATTRIBUTIVE.sub("", text)
-    if not _DIFFERENT.search(non_attributive):
-        return False
-    resolved = {ids[0] for _, _, ids in hits if len(ids) == 1}
-    if len(resolved) >= 2:
-        return True
-    return bool(_CONTRAST_STRUCTURE.search(non_attributive))
-
-
 def _pointer(text: str) -> Pointer | None:
-    if re.search(r"前者|前一个|前一种|前一项|第一个", text):
+    if re.search(r"前者|前一个|前一种|前一项|第[一1]个", text):
         return "first"
-    if re.search(r"后者|后一个|后一种|后一项|第二个", text):
+    if re.search(r"后者|后一个|后一种|后一项|第[二2]个", text):
         return "last"
     return None
 
@@ -385,7 +282,7 @@ def _build_subquestion(
     clauses = _clause_spans(question, start, end)
     if not clauses:
         raise PlanContractError(f"subquestion {index} has no clause: {text!r}")
-    kinds = [_clause_kind(clause.text) for clause in clauses]
+    kinds = [_clause_kind(without_quotes(clause.text)) for clause in clauses]
     hits = list(catalogue_spans(text, catalogue))
     raw_mentions: list[tuple[int, int, list[str], Clause, int, int]] = []
     for a, b, ids in hits:
@@ -410,7 +307,7 @@ def _build_subquestion(
     # mention is not an exclusion at all.
     exclusion_ranges: dict[int, tuple[int, int]] = {}
     for clause in clauses:
-        cue = _exclusion_start(clause.text)
+        cue = _exclusion_start(without_quotes(clause.text))
         if cue is None:
             continue
         q_start = clause.start + cue
@@ -421,7 +318,7 @@ def _build_subquestion(
             exclusion_ranges[clause.index] = (q_start, clause.end)
             kinds[clause.index] = "exclusion"
 
-    comparison = _is_comparison(text, hits)
+    comparison = is_comparison(text, [ids[0] for _, _, ids in hits if len(ids) == 1])
     if comparison:
         intent: Intent = "comparison"
     elif _DEFINITION.search(text):
@@ -498,6 +395,20 @@ def _build_subquestion(
                 clause=clause.index,
             )
         )
+
+    # Background examples in balanced groups keep their offsets but cannot
+    # become targets; an explicit exclusion role already assigned wins.
+    balanced = [
+        (start + a, start + b)
+        for a, b in background_groups(
+            text, [(a, b) for a, b, *_ in raw_mentions]
+        )
+    ]
+    for mention in mentions:
+        if mention.role in {"target", "comparison"} and any(
+            a <= mention.start and mention.end <= b for a, b in balanced
+        ):
+            mention.role = "context"
 
     qualifiers: list[Qualifier] = []
     for clause, kind in zip(clauses, kinds, strict=True):
@@ -757,6 +668,143 @@ def _prior_index(prior: Sequence[PriorState | Mapping[str, Any]]) -> dict[int, P
     return states
 
 
+def _validate_subquestion(
+    sub: Subquestion,
+    catalogue: Mapping[str, Mapping[str, Any]],
+    states: Mapping[int, PriorState],
+    actual_map: Mapping[int, Sequence[str]],
+    reasons: Mapping[int, str],
+    diffs: Sequence[StageDiff],
+) -> StageDiff:
+    overrides: list[Override] = []
+    raw = list(sub.targets)
+    current = list(raw)
+
+    excluded = {
+        m.entity_id
+        for m in sub.mentions
+        if m.role == "excluded" and m.entity_id is not None
+    }
+
+    missing = [target for target in current if target not in catalogue]
+    if missing:
+        before = list(current)
+        current = [target for target in current if target in catalogue]
+        overrides.append(
+            Override(
+                index=sub.index,
+                stage="validated",
+                before=before,
+                after=list(current),
+                reason="entity_not_published",
+            )
+        )
+
+    if sub.antecedent is not None:
+        state = states.get(sub.antecedent)
+        reason: str | None = None
+        candidates: list[str] = []
+        if state is None or state.status != "answered":
+            reason = "antecedent_not_answered"
+        elif not state.direct_evidence:
+            reason = "antecedent_without_direct_evidence"
+        else:
+            candidates = list(state.targets)
+            if sub.pointer == "first":
+                candidates = candidates[:1]
+            elif sub.pointer == "last":
+                candidates = candidates[-1:]
+            if len(candidates) != 1:
+                reason = "antecedent_ambiguous"
+            elif candidates[0] not in catalogue:
+                reason = "antecedent_not_published"
+            elif candidates[0] in excluded:
+                reason = "antecedent_excluded"
+            elif list(state.targets) != list(diffs[sub.antecedent].validated):
+                reason = "antecedent_state_mismatch"
+        if reason is not None:
+            overrides.append(
+                Override(
+                    index=sub.index,
+                    stage="validated",
+                    before=list(current),
+                    after=list(current),
+                    reason=reason,
+                )
+            )
+        elif candidates[0] not in current:
+            before = list(current)
+            inherited = candidates[0]
+            # Place an inherited target at its anaphor's first occurrence
+            # relative to already accepted explicit targets.
+            match = _first_anaphor(sub.text)
+            anchor = sub.start + (match.start() if match else 0)
+            anchors = {}
+            for target in current:
+                anchors[target] = min(
+                    (
+                        m.start
+                        for m in sub.mentions
+                        if m.role in ("target", "comparison")
+                        and m.entity_id == target
+                    ),
+                    default=sub.end,
+                )
+            position = next(
+                (i for i, target in enumerate(current) if anchors[target] > anchor),
+                len(current),
+            )
+            current.insert(position, inherited)
+            overrides.append(
+                Override(
+                    index=sub.index,
+                    stage="validated",
+                    before=before,
+                    after=list(current),
+                    reason="antecedent_inherited",
+                )
+            )
+
+    if sub.index in actual_map:
+        real = list(actual_map[sub.index])
+    else:
+        real = list(current)
+    if real != current:
+        reason = reasons.get(sub.index, "").strip()
+        if not reason:
+            raise PlanContractError(
+                f"subquestion {sub.index}: actual target override requires a reason"
+            )
+        if len(set(real)) != len(real):
+            raise PlanContractError(
+                f"subquestion {sub.index}: duplicate actual targets"
+            )
+        if any(target not in catalogue for target in real):
+            raise PlanContractError(
+                f"subquestion {sub.index}: actual target is not published"
+            )
+        if set(real) & excluded:
+            raise PlanContractError(
+                f"subquestion {sub.index}: actual target is explicitly excluded"
+            )
+        overrides.append(
+            Override(
+                index=sub.index,
+                stage="actual",
+                before=list(current),
+                after=list(real),
+                reason=reason,
+            )
+        )
+    return StageDiff(
+        index=sub.index,
+        raw=raw,
+        validated=list(current),
+        actual=real,
+        overrides=overrides,
+    )
+
+
 def validate(
     plan: QuestionPlan | Mapping[str, Any],
     catalogue: Mapping[str, Mapping[str, Any]],
@@ -770,11 +818,7 @@ def validate(
     ``actual`` may supply targets the downstream resolver really used.  Any
     difference from ``validated`` requires a non-empty ``actual_reasons[i]``;
     absent or empty reasons raise ``PlanContractError`` (no silent overrides).
-    An omitted index defaults to the validated targets.  When an eligible prior
-    state is about to lend targets to an anaphor, its ``targets`` must equal the
-    earlier subquestion's computed ``validated`` list; otherwise the inheritance
-    is blocked with ``antecedent_state_mismatch`` (a caller cannot substitute
-    its own prior targets for the stage diff).
+    An omitted index defaults to the validated targets.
     """
     if not isinstance(plan, QuestionPlan):
         plan = QuestionPlan.model_validate(plan)
@@ -789,136 +833,42 @@ def validate(
 
     diffs: list[StageDiff] = []
     for sub in plan.subquestions:
-        overrides: list[Override] = []
-        raw = list(sub.targets)
-        current = list(raw)
-
-        excluded = {
-            m.entity_id
-            for m in sub.mentions
-            if m.role == "excluded" and m.entity_id is not None
-        }
-
-        missing = [target for target in current if target not in catalogue]
-        if missing:
-            before = list(current)
-            current = [target for target in current if target in catalogue]
-            overrides.append(
-                Override(
-                    index=sub.index,
-                    stage="validated",
-                    before=before,
-                    after=list(current),
-                    reason="entity_not_published",
-                )
-            )
-
-        if sub.antecedent is not None:
-            state = states.get(sub.antecedent)
-            reason: str | None = None
-            candidates: list[str] = []
-            if state is None or state.status != "answered":
-                reason = "antecedent_not_answered"
-            elif not state.direct_evidence:
-                reason = "antecedent_without_direct_evidence"
-            else:
-                candidates = list(state.targets)
-                if sub.pointer == "first":
-                    candidates = candidates[:1]
-                elif sub.pointer == "last":
-                    candidates = candidates[-1:]
-                if len(candidates) != 1:
-                    reason = "antecedent_ambiguous"
-                elif candidates[0] not in catalogue:
-                    reason = "antecedent_not_published"
-                elif candidates[0] in excluded:
-                    reason = "antecedent_excluded"
-                elif list(state.targets) != list(diffs[sub.antecedent].validated):
-                    reason = "antecedent_state_mismatch"
-            if reason is not None:
-                overrides.append(
-                    Override(
-                        index=sub.index,
-                        stage="validated",
-                        before=list(current),
-                        after=list(current),
-                        reason=reason,
-                    )
-                )
-            elif candidates[0] not in current:
-                before = list(current)
-                inherited = candidates[0]
-                # Place an inherited target at its anaphor's first occurrence
-                # relative to already accepted explicit targets.
-                match = _first_anaphor(sub.text)
-                anchor = sub.start + (match.start() if match else 0)
-                anchors = {}
-                for target in current:
-                    anchors[target] = min(
-                        (
-                            m.start
-                            for m in sub.mentions
-                            if m.role in ("target", "comparison")
-                            and m.entity_id == target
-                        ),
-                        default=sub.end,
-                    )
-                position = next(
-                    (i for i, target in enumerate(current) if anchors[target] > anchor),
-                    len(current),
-                )
-                current.insert(position, inherited)
-                overrides.append(
-                    Override(
-                        index=sub.index,
-                        stage="validated",
-                        before=before,
-                        after=list(current),
-                        reason="antecedent_inherited",
-                    )
-                )
-
-        if sub.index in actual_map:
-            real = list(actual_map[sub.index])
-        else:
-            real = list(current)
-        if real != current:
-            reason = reasons.get(sub.index, "").strip()
-            if not reason:
-                raise PlanContractError(
-                    f"subquestion {sub.index}: actual target override requires a reason"
-                )
-            if len(set(real)) != len(real):
-                raise PlanContractError(
-                    f"subquestion {sub.index}: duplicate actual targets"
-                )
-            if any(target not in catalogue for target in real):
-                raise PlanContractError(
-                    f"subquestion {sub.index}: actual target is not published"
-                )
-            if set(real) & excluded:
-                raise PlanContractError(
-                    f"subquestion {sub.index}: actual target is explicitly excluded"
-                )
-            overrides.append(
-                Override(
-                    index=sub.index,
-                    stage="actual",
-                    before=list(current),
-                    after=list(real),
-                    reason=reason,
-                )
-            )
-        diffs.append(
-            StageDiff(
-                index=sub.index,
-                raw=raw,
-                validated=list(current),
-                actual=real,
-                overrides=overrides,
-            )
-        )
+        diffs.append(_validate_subquestion(sub, catalogue, states, actual_map, reasons, diffs))
     return ValidationReport(diffs=diffs)
+
+
+def validate_sequential(
+    plan: QuestionPlan | Mapping[str, Any],
+    catalogue: Mapping[str, Mapping[str, Any]],
+    *,
+    prior_builder: Any,
+    actual: Mapping[int, Sequence[str]] | None = None,
+    actual_reasons: Mapping[int, str] | None = None,
+) -> tuple[ValidationReport, list[dict[str, Any]]]:
+    """Validate every subquestion in one pass while feeding earlier prior states."""
+    if not isinstance(plan, QuestionPlan):
+        plan = QuestionPlan.model_validate(plan)
+    _check_structure(plan)
+    actual_map = dict(actual or {})
+    reasons = dict(actual_reasons or {})
+    known_indices = {item.index for item in plan.subquestions}
+    unknown = set(actual_map) - known_indices
+    if unknown:
+        raise PlanContractError(f"actual targets for unknown subquestions: {sorted(unknown)}")
+
+    states: dict[int, PriorState] = {}
+    prior_records: list[dict[str, Any]] = []
+    diffs: list[StageDiff] = []
+    for sub in plan.subquestions:
+        diff = _validate_subquestion(sub, catalogue, states, actual_map, reasons, diffs)
+        diffs.append(diff)
+        record = prior_builder(sub.index, diff)
+        prior_records.append(record)
+        state = PriorState.model_validate(record)
+        if state.index in states:
+            raise PlanContractError(f"duplicate prior state for subquestion {state.index}")
+        states[state.index] = state
+    return ValidationReport(diffs=diffs), prior_records
 
 
 __all__ = [

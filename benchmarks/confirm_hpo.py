@@ -9,6 +9,7 @@ import httpx
 
 from app import phenotypes as hp
 
+from . import eval_auth
 from .hpo_eval import ARMS, audit, dataset
 from .passage_eval import model, paired, trial
 from .run import fingerprint
@@ -158,6 +159,7 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     with httpx.Client(base_url=args.base, timeout=60, trust_env=False) as client:
+        eval_auth.require_admin(client)
         report = run(client)
     args.out.write_bytes(
         (json.dumps(report, ensure_ascii=False, separators=(",", ":")) + "\n").encode()

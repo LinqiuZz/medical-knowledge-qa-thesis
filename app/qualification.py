@@ -612,16 +612,42 @@ def _entity_aliases(subquestion: Subquestion, snapshot: PublishedSnapshot) -> li
     return list(dict.fromkeys(normalized))
 
 
+def _resolve_value_owner_ids(
+    value: str, snapshot: PublishedSnapshot, owners: Mapping[str, frozenset[str]]
+) -> tuple[frozenset[str], bool]:
+    """Resolve a constraint value to registered entity IDs without guessing.
+
+    1. Prefer an exact raw ID match against registered snapshot entities,
+       returning only that ID so normalized aliases on other entities cannot
+       bleed into the match.
+    2. Otherwise fall back to normalized alias owners and case/width-folded
+       registered IDs. When folded IDs exist and more than one distinct
+       entity matches (e.g. ``ABC`` and ``abc``, or a folded ID colliding
+       with another entity's alias), mark the match ambiguous.
+    """
+    if not value:
+        return frozenset(), False
+    raw = str(value).strip()
+    registered = set(snapshot.aliases) | set(snapshot.revisions)
+    if raw in registered:
+        return frozenset({raw}), False
+    normalized = _text(value)
+    ids = set(owners.get(normalized, ()))
+    if normalized:
+        folded = {
+            entity_id for entity_id in registered if _text(entity_id) == normalized
+        }
+        if folded:
+            ids.update(folded)
+            return frozenset(ids), len(ids) > 1
+    return frozenset(ids), False
+
+
 def _value_owner_ids(
     value: str, snapshot: PublishedSnapshot, owners: Mapping[str, frozenset[str]]
 ) -> frozenset[str]:
-    if not value:
-        return frozenset()
-    normalized = _text(value)
-    ids = set(owners.get(normalized, ()))
-    if str(value) in snapshot.aliases or str(value) in snapshot.revisions:
-        ids.add(str(value))
-    return frozenset(ids)
+    ids, _ = _resolve_value_owner_ids(value, snapshot, owners)
+    return ids
 
 
 def _relation_tuple(edge: object) -> tuple[str, str, str] | None:
@@ -693,14 +719,40 @@ def _relation_direction_reason(
     return None
 
 
-def _count_enumerated(after: str) -> int:
+def _enumerated_items(after: str) -> tuple[str, ...]:
     body = after.strip()
     body = body.removeprefix("是").removeprefix("为").removeprefix("有")
     body = body.strip(" ，,。；;：:")
     if not body:
-        return 0
-    pieces = [piece.strip() for piece in _ENUMERATION_STOP.split(body)]
-    return sum(1 for piece in pieces if piece)
+        return ()
+    return tuple(piece.strip() for piece in _ENUMERATION_STOP.split(body) if piece.strip())
+
+
+def _count_enumerated(after: str) -> int:
+    return len(_enumerated_items(after))
+
+
+def _clause_predicate_objects(
+    clause: str,
+    constraint: Constraint,
+    *,
+    aliases: Sequence[str],
+) -> set[str]:
+    """Return enumerated object strings bound after predicate for target in one clause."""
+
+    predicate = _text(constraint.predicate)
+    if not predicate:
+        return set()
+    hits = _mentions(clause, aliases)
+    if not hits:
+        return set()
+    objects: set[str] = set()
+    for position in _find_all(clause, predicate):
+        if not any(hit[1] <= position for hit in hits):
+            continue
+        after = clause[position + len(predicate) :]
+        objects.update(_enumerated_items(after))
+    return objects
 
 
 def _clause_reasons(
@@ -1110,9 +1162,11 @@ def _evaluate_candidate(
         return reject("semantic_uncertain", "candidate has no summary text")
 
     constraints = subquestion.constraints or (Constraint(),)
-    gathered: set[str] = set()
+    structured_hard: set[str] = set()
     for constraint in constraints:
-        value_ids = _value_owner_ids(_text(constraint.value), snapshot, owners)
+        value_ids, ambiguous_value = _resolve_value_owner_ids(
+            constraint.value, snapshot, owners
+        )
         direction_reason = _relation_direction_reason(
             candidate,
             subquestion.target,
@@ -1120,38 +1174,42 @@ def _evaluate_candidate(
             value_ids,
         )
         if direction_reason:
-            gathered.add(direction_reason)
+            structured_hard.add(direction_reason)
+        elif ambiguous_value:
+            structured_hard.add("ambiguous_relation")
         if constraint.unique and constraint.predicate:
             objects = _snapshot_relation_objects(
                 snapshot, candidate, subquestion.target, _text(constraint.predicate)
             )
             if len(objects) > 1:
-                gathered.add("ambiguous_relation")
+                structured_hard.add("ambiguous_relation")
+
+    clause_reasons: set[str] = set()
+    supporting_span: EvidenceSpan | None = None
+    clause_records: list[tuple[str, list[set[str]]]] = []
+    supported_objects: dict[int, set[str]] = {}
 
     sentences = list(_iter_sentences(summary))
     for sentence_index, (sentence, sentence_start, sentence_end) in enumerate(sentences):
         for clause, _, _ in _iter_clauses(sentence, 0):
             normalized_clause = _text(clause)
             numeric_clause = _text_cased(clause)
-            outcomes = []
-            for constraint in constraints:
-                outcomes.append(
-                    _clause_reasons(
-                        normalized_clause,
-                        constraint,
-                        target=subquestion.target,
-                        aliases=aliases,
-                        ambiguous_aliases=ambiguous,
-                        owners=owners,
-                        numeric_clause=numeric_clause,
-                    )
+            outcomes = [
+                _clause_reasons(
+                    normalized_clause,
+                    constraint,
+                    target=subquestion.target,
+                    aliases=aliases,
+                    ambiguous_aliases=ambiguous,
+                    owners=owners,
+                    numeric_clause=numeric_clause,
                 )
+                for constraint in constraints
+            ]
+            clause_records.append((normalized_clause, outcomes))
             if all(not reasons for reasons in outcomes):
-                # Soft failures from other clauses never block a fully bound
-                # clause. Only a structured HARD contradiction survives here.
-                hard = {reason for reason in gathered if reason in HARD_REASONS}
-                if not hard:
-                    span = EvidenceSpan(
+                if supporting_span is None:
+                    supporting_span = EvidenceSpan(
                         candidate_id=candidate_id,
                         revision=revision,
                         sentence_index=sentence_index,
@@ -1159,17 +1217,73 @@ def _evaluate_candidate(
                         end=sentence_end,
                         quote=summary[sentence_start:sentence_end],
                     )
-                    return _make_verdict(
-                        candidate_id,
-                        revision,
-                        SUPPORTED,
-                        span=span,
-                        detail="all constraints bound in one clause",
-                    )
-                return reject(_best_reason(hard), "structured relation check failed", seen=hard)
-            for reasons in outcomes:
-                gathered.update(reasons)
+                for idx, constraint in enumerate(constraints):
+                    if not _text(constraint.value):
+                        supported_objects.setdefault(idx, set()).update(
+                            _clause_predicate_objects(
+                                normalized_clause, constraint, aliases=aliases
+                            )
+                        )
+            else:
+                for reasons in outcomes:
+                    clause_reasons.update(reasons)
 
+    if supporting_span is not None:
+        # Structured relation hard limits are candidate-wide and always block
+        # eligibility regardless of clause ordering.
+        if structured_hard:
+            return reject(
+                _best_reason(structured_hard),
+                "structured relation check failed",
+                seen=structured_hard,
+            )
+
+        # Clause-local mismatches from unrelated clauses (e.g. "甲酶不抑制丙酶"
+        # when checking "甲酶抑制乙酶") do NOT override a clean supporting
+        # clause.  However, a direct contradiction on the SAME target and bound
+        # constraint in another clause MUST still hard-reject in either order.
+        direct_conflicts: set[str] = set()
+        for normalized_clause, outcomes in clause_records:
+            for idx, (constraint, reasons) in enumerate(zip(constraints, outcomes)):
+                if not reasons:
+                    continue
+                if "qualifier_conflict" in reasons or "subject_conflict" in reasons:
+                    continue
+                if "direction_conflict" in reasons and "semantic_uncertain" not in reasons:
+                    direct_conflicts.add("direction_conflict")
+                if "value_conflict" in reasons and "semantic_uncertain" not in reasons:
+                    direct_conflicts.add("value_conflict")
+                if (
+                    "quantity_conflict" in reasons
+                    and "semantic_uncertain" not in reasons
+                    and "negation_conflict" not in reasons
+                ):
+                    direct_conflicts.add("quantity_conflict")
+                if "negation_conflict" in reasons and "semantic_uncertain" not in reasons:
+                    if _text(constraint.value):
+                        direct_conflicts.add("negation_conflict")
+                    else:
+                        negated_objects = _clause_predicate_objects(
+                            normalized_clause, constraint, aliases=aliases
+                        )
+                        if negated_objects & supported_objects.get(idx, set()):
+                            direct_conflicts.add("negation_conflict")
+
+        if direct_conflicts:
+            return reject(
+                _best_reason(direct_conflicts),
+                "direct conflict for the same target across clauses",
+                seen=direct_conflicts,
+            )
+        return _make_verdict(
+            candidate_id,
+            revision,
+            SUPPORTED,
+            span=supporting_span,
+            detail="all constraints bound in one clause",
+        )
+
+    gathered = structured_hard | clause_reasons
     if not gathered:
         gathered.add("semantic_uncertain")
 

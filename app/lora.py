@@ -7,6 +7,7 @@ from threading import Lock
 
 from fastapi import HTTPException
 
+from . import usage_governance
 from .store import ROOT
 
 BASE_ID = "Qwen/Qwen2.5-0.5B-Instruct"
@@ -93,8 +94,9 @@ def grounded(question, cards):
     summaries = [c["summary"] for c in cards]
     with LOCK:
         try:
-            tok, model = load()
-            text = generate(tok, model, question, summaries)
+            with usage_governance.guard("local_generation"):
+                tok, model = load()
+                text = generate(tok, model, question, summaries)
         except (ImportError, OSError, RuntimeError, ValueError) as exc:
             raise HTTPException(503, "本地 LoRA 运行依赖、基座或适配器不可用") from exc
     status, indices = parse(text, summaries)

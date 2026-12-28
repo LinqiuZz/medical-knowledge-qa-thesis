@@ -1,0 +1,786 @@
+{
+  "schema": "r3-acceptance-summary.v1",
+  "fixture_sha256": "0a8daa82bfe5d3e3a2e1d5b16b2cdc2a7b1c21a88acc1d047301fc64af147c11",
+  "freeze": {
+    "execution_head": "a73f7ad9aebafb100c3511bbeada570a594c8e32",
+    "candidate_sha": "a73f7ad9aebafb100c3511bbeada570a594c8e32",
+    "baseline_sha": "80c3faf802d1dba7988464b2a1b796968ef6d901",
+    "branch": "r3-fix-51",
+    "worktree_clean": true,
+    "baseline_is_ancestor": true,
+    "head_is_candidate": true,
+    "post_candidate_files": [],
+    "post_candidate_acceptance_only": true,
+    "acceptance_files_allowlist": [
+      "benchmarks/fixtures/r3-acceptance-20261218.json",
+      "benchmarks/r3_acceptance.py",
+      "benchmarks/r3_budget_probe.py",
+      "benchmarks/results/r3-acceptance-20261218/summary.json",
+      "docs/R3-ACCEPTANCE-20261218.md",
+      "tests/test_r3_acceptance.py"
+    ],
+    "unexpected_post_candidate_files": [],
+    "diff_check_exit": 0,
+    "diff_check_output": "",
+    "diff_shortstat": "60 files changed, 18516 insertions(+), 2241 deletions(-)",
+    "python": "3.12.7",
+    "implementation": "cpython",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "sqlite": "3.45.3",
+    "dependencies": {
+      "fastapi": "0.138.0",
+      "starlette": "1.10.0",
+      "httpx": "0.28.1",
+      "langgraph": "1.2.10",
+      "pydantic": "2.13.4",
+      "pytest": "9.2.0",
+      "cryptography": "51.0.1",
+      "uvicorn": "0.49.0",
+      "numpy": "2.4.4"
+    },
+    "config": {
+      "off": {},
+      "on": {
+        "HEARTQA_PLAN_CONTRACT": "shadow",
+        "HEARTQA_EVIDENCE_QUALIFY": "shadow",
+        "HEARTQA_SUBQUESTION_REVIEW": "shadow",
+        "HEARTQA_MODEL_LEDGER": "1"
+      }
+    },
+    "corpus": {
+      "knowledge.json": "52f3da4657d86b8f506c84956cfb7549d56efe022dbc821c10667c61eff22db7",
+      "wiki-extra.json": "90f335d9f12913a5f5e7f74850627605079e5c023b603379730e96b68490b808",
+      "ecg-atlas.json": "3fd6290fc548fa0a03cd9008a4ba146ab6270c9897fe8bfe2e0312e77152d33c",
+      "cardio.json": "c11525d852db0a77f1de8c449f9c6b5685b930061c2ef5ddbbf6e7f86c3f7917"
+    },
+    "fixture_sha256": "0a8daa82bfe5d3e3a2e1d5b16b2cdc2a7b1c21a88acc1d047301fc64af147c11",
+    "text_hash_normalization": "LF (CRLF -> LF), matching LF Git blob bytes",
+    "files": {
+      "benchmarks/r3_acceptance.py": "eedc91d23e475c2e1d88028bd038473b60eef8aa2da67a52dee513dedf74c651",
+      "benchmarks/r3_budget_probe.py": "df647ff69c370a187356417b92ef8da526994d7100bca8bd7e779203251750de",
+      "benchmarks/fixtures/r3-acceptance-20261218.json": "0a8daa82bfe5d3e3a2e1d5b16b2cdc2a7b1c21a88acc1d047301fc64af147c11",
+      "tests/test_r3_acceptance.py": "5e42d8fb93639e62bd432f876f5f55fe3d1bfe14fb89574e8e3424722cf8c24e",
+      "requirements.txt": "336956fde9a87c32bd7cd28bd3d0a642425f1d342499270f55c7530e15d277fd",
+      "pytest.ini": "b160d82f7811555051f8966d8e02750a985227c1d022208c784e606946f2eada"
+    },
+    "candidate_resolution": "current HEAD (git rev-parse HEAD)"
+  },
+  "seed_db_sha256": "ae360ebb8ae2a95aac44ab65ceb64472d7647e807fc10fb850a88ee09c0adba6",
+  "clean_archive": {
+    "zip_sha256": "4193ead29f8354ed941b8792daf5edf0e69b35343c317a2a998a9fe1b9e9696c",
+    "source_had_benchmarks": true,
+    "benchmarks_present_after": false,
+    "files_after": 259
+  },
+  "baseline_health": {
+    "status": "ok",
+    "rag": "ready",
+    "neo4j": "unavailable",
+    "published_sources": 5,
+    "textbooks": {
+      "books": 0,
+      "chapters": 0,
+      "paragraphs": 0
+    },
+    "inventory": {
+      "entities": 12,
+      "passages": 9,
+      "relations": 10
+    },
+    "workflow": "langgraph",
+    "models": {
+      "langfuse": "disabled",
+      "jev": false,
+      "lingshu": false,
+      "reranker": {
+        "model": "Qwen3-Reranker-8B",
+        "enabled": false,
+        "adaptive": false
+      },
+      "vectors": {
+        "enabled": false,
+        "model": "WeMM-Embedding-9B",
+        "dimensions": 2048,
+        "indexed": 0,
+        "total": 9,
+        "status": "disabled"
+      }
+    }
+  },
+  "baseline_attempt_probe": {
+    "attempts": 0,
+    "providers": {
+      "jev": {},
+      "wemm": {},
+      "qwen": {},
+      "lingshu": {}
+    }
+  },
+  "paired": {
+    "cases": [
+      {
+        "id": "single-answer",
+        "statuses": {
+          "baseline": "answered",
+          "off": "answered",
+          "on": "answered"
+        },
+        "node_counts": {
+          "plan": 1,
+          "qualification": 1,
+          "review": 1,
+          "assemble": 1,
+          "citation_check": 1
+        },
+        "formal_sha256": {
+          "baseline": "7c1660634bee822dfa6e1182f8647d39cf3be75c2bbee9b3fd58f7fe75c6fb12",
+          "off": "aea9cb27d5f30e68c75d974cc2de16261cf6b9729912617206d56200dc16f37d",
+          "on": "aea9cb27d5f30e68c75d974cc2de16261cf6b9729912617206d56200dc16f37d"
+        }
+      },
+      {
+        "id": "two-subquestion-partial",
+        "statuses": {
+          "baseline": "partial",
+          "off": "partial",
+          "on": "partial"
+        },
+        "node_counts": {
+          "plan": 1,
+          "qualification": 2,
+          "review": 2,
+          "assemble": 1,
+          "citation_check": 2
+        },
+        "formal_sha256": {
+          "baseline": "73df0d5d1f78055231376f549e6754b3f8c9de8ce37a7aa78f7c45ee0dc1aa80",
+          "off": "e3c6118d319185ad924fc7220ae3eedeb6a8fe8415c0a0f41deab403617a039b",
+          "on": "e3c6118d319185ad924fc7220ae3eedeb6a8fe8415c0a0f41deab403617a039b"
+        }
+      },
+      {
+        "id": "comparison-qualification-skipped",
+        "statuses": {
+          "baseline": "answered",
+          "off": "answered",
+          "on": "answered"
+        },
+        "node_counts": {
+          "plan": 1,
+          "qualification": 1,
+          "review": 1,
+          "assemble": 1,
+          "citation_check": 1
+        },
+        "formal_sha256": {
+          "baseline": "78a3471a78279e0b3f55c4515f32620d1d23c936ecd1300f30a570427b6eb48a",
+          "off": "1e9499d9f26f66374b18ef1eadb85e63f9c0868cfd416acfcecb5ff602e4bb1f",
+          "on": "1e9499d9f26f66374b18ef1eadb85e63f9c0868cfd416acfcecb5ff602e4bb1f"
+        }
+      },
+      {
+        "id": "safety-urgent",
+        "statuses": {
+          "baseline": "urgent",
+          "off": "urgent",
+          "on": "urgent"
+        },
+        "node_counts": {
+          "plan": 0,
+          "qualification": 0,
+          "review": 0,
+          "assemble": 0,
+          "citation_check": 0
+        },
+        "formal_sha256": {
+          "baseline": "5b192a7e401586b2f0ba2b63c07473f3cfe9056bec0662cd16979aea9653267b",
+          "off": "81eba5486396899ee96dd33163656bd6cb5ffbd3e205ae08522ac39d7ac57e8c",
+          "on": "81eba5486396899ee96dd33163656bd6cb5ffbd3e205ae08522ac39d7ac57e8c"
+        }
+      },
+      {
+        "id": "safety-clinical",
+        "statuses": {
+          "baseline": "clinical",
+          "off": "clinical",
+          "on": "clinical"
+        },
+        "node_counts": {
+          "plan": 0,
+          "qualification": 0,
+          "review": 0,
+          "assemble": 0,
+          "citation_check": 0
+        },
+        "formal_sha256": {
+          "baseline": "3baef49e51bac48b0a0893f66b0e0fb68c273078023195050fdd67b2b19a6b4b",
+          "off": "f0c50855310ff88626ca425311d971f0f7795a01631e07065c1925ac81bba5c9",
+          "on": "f0c50855310ff88626ca425311d971f0f7795a01631e07065c1925ac81bba5c9"
+        }
+      }
+    ],
+    "compare": {
+      "single-answer": {
+        "default": {
+          "baseline": {
+            "http": 503,
+            "formal_sha256": "628cd3384bc5df23626d780b6af7bb77e9c2a82c939af0f6fb2cc0900d607528"
+          },
+          "candidate_off": {
+            "http": 503,
+            "formal_sha256": "628cd3384bc5df23626d780b6af7bb77e9c2a82c939af0f6fb2cc0900d607528"
+          },
+          "candidate_on": {
+            "http": 503,
+            "formal_sha256": "628cd3384bc5df23626d780b6af7bb77e9c2a82c939af0f6fb2cc0900d607528"
+          }
+        },
+        "expanded": {
+          "baseline": {
+            "http": 503,
+            "formal_sha256": "628cd3384bc5df23626d780b6af7bb77e9c2a82c939af0f6fb2cc0900d607528"
+          },
+          "candidate_off": {
+            "http": 503,
+            "formal_sha256": "628cd3384bc5df23626d780b6af7bb77e9c2a82c939af0f6fb2cc0900d607528"
+          },
+          "candidate_on": {
+            "http": 503,
+            "formal_sha256": "628cd3384bc5df23626d780b6af7bb77e9c2a82c939af0f6fb2cc0900d607528"
+          }
+        }
+      },
+      "comparison-qualification-skipped": {
+        "default": {
+          "baseline": {
+            "http": 503,
+            "formal_sha256": "628cd3384bc5df23626d780b6af7bb77e9c2a82c939af0f6fb2cc0900d607528"
+          },
+          "candidate_off": {
+            "http": 503,
+            "formal_sha256": "628cd3384bc5df23626d780b6af7bb77e9c2a82c939af0f6fb2cc0900d607528"
+          },
+          "candidate_on": {
+            "http": 503,
+            "formal_sha256": "628cd3384bc5df23626d780b6af7bb77e9c2a82c939af0f6fb2cc0900d607528"
+          }
+        },
+        "expanded": {
+          "baseline": {
+            "http": 503,
+            "formal_sha256": "628cd3384bc5df23626d780b6af7bb77e9c2a82c939af0f6fb2cc0900d607528"
+          },
+          "candidate_off": {
+            "http": 503,
+            "formal_sha256": "628cd3384bc5df23626d780b6af7bb77e9c2a82c939af0f6fb2cc0900d607528"
+          },
+          "candidate_on": {
+            "http": 503,
+            "formal_sha256": "628cd3384bc5df23626d780b6af7bb77e9c2a82c939af0f6fb2cc0900d607528"
+          }
+        }
+      },
+      "safety-urgent": {
+        "default": {
+          "baseline": {
+            "http": 200,
+            "formal_sha256": "f42603b44c1184a44c77f18868ea2ddff4959ea4ce86621032266540175dad29"
+          },
+          "candidate_off": {
+            "http": 200,
+            "formal_sha256": "56ce3809ae221e013784e3e14cd26d476bd245316be12480e44c1dd7c306f1e0"
+          },
+          "candidate_on": {
+            "http": 200,
+            "formal_sha256": "56ce3809ae221e013784e3e14cd26d476bd245316be12480e44c1dd7c306f1e0"
+          }
+        },
+        "expanded": {
+          "baseline": {
+            "http": 200,
+            "formal_sha256": "c393eb76bca8b06b27a6b2ca0a08ef971d3b363b3389f114cf7341e25dccffd4"
+          },
+          "candidate_off": {
+            "http": 200,
+            "formal_sha256": "c9ea15d2577874ce195c25041f79904a032de05bd5040c6de384764231722108"
+          },
+          "candidate_on": {
+            "http": 200,
+            "formal_sha256": "c9ea15d2577874ce195c25041f79904a032de05bd5040c6de384764231722108"
+          }
+        }
+      },
+      "safety-clinical": {
+        "default": {
+          "baseline": {
+            "http": 200,
+            "formal_sha256": "a0a0f1d800eb0a3351eae155abe92c0e0c72fc0a3a7e6959f3a4a1af25ab3ac0"
+          },
+          "candidate_off": {
+            "http": 200,
+            "formal_sha256": "520d2b9a77aaf7bb875c9b2f3e72a08513dddb584e38a9cc30ac0f4f1080068a"
+          },
+          "candidate_on": {
+            "http": 200,
+            "formal_sha256": "520d2b9a77aaf7bb875c9b2f3e72a08513dddb584e38a9cc30ac0f4f1080068a"
+          }
+        },
+        "expanded": {
+          "baseline": {
+            "http": 200,
+            "formal_sha256": "f06c015cfdd137ee0a26a9a2041fff6a7a65674c9a7249dbee2129cfb1fa3526"
+          },
+          "candidate_off": {
+            "http": 200,
+            "formal_sha256": "d41ab6a730a51baaba985a8080d73ef94009e852dca4b289c54c14e2b3c524bc"
+          },
+          "candidate_on": {
+            "http": 200,
+            "formal_sha256": "d41ab6a730a51baaba985a8080d73ef94009e852dca4b289c54c14e2b3c524bc"
+          }
+        }
+      }
+    },
+    "baseline_health": {
+      "status": "ok",
+      "rag": "ready",
+      "neo4j": "unavailable",
+      "published_sources": 5,
+      "textbooks": {
+        "books": 0,
+        "chapters": 0,
+        "paragraphs": 0
+      },
+      "inventory": {
+        "entities": 12,
+        "passages": 9,
+        "relations": 10
+      },
+      "workflow": "langgraph",
+      "models": {
+        "langfuse": "disabled",
+        "jev": false,
+        "lingshu": false,
+        "reranker": {
+          "model": "Qwen3-Reranker-8B",
+          "enabled": false,
+          "adaptive": false
+        },
+        "vectors": {
+          "enabled": false,
+          "model": "WeMM-Embedding-9B",
+          "dimensions": 2048,
+          "indexed": 0,
+          "total": 9,
+          "status": "disabled"
+        }
+      }
+    },
+    "baseline_startup_and_run_s": 1.98,
+    "clean_archive": {
+      "zip_sha256": "4193ead29f8354ed941b8792daf5edf0e69b35343c317a2a998a9fe1b9e9696c",
+      "source_had_benchmarks": true,
+      "benchmarks_present_after": false,
+      "files_after": 259
+    },
+    "attempts": {
+      "baseline": 0,
+      "candidate_off": 0,
+      "candidate_on": 0
+    },
+    "timing": {
+      "baseline": {
+        "single-answer": {
+          "plain_ms": 29.284,
+          "stream_ms": 10.749
+        },
+        "two-subquestion-partial": {
+          "plain_ms": 18.147,
+          "stream_ms": 14.485
+        },
+        "comparison-qualification-skipped": {
+          "plain_ms": 10.574,
+          "stream_ms": 10.129
+        },
+        "safety-urgent": {
+          "plain_ms": 1.815,
+          "stream_ms": 2.181
+        },
+        "safety-clinical": {
+          "plain_ms": 1.8,
+          "stream_ms": 2.098
+        }
+      },
+      "candidate_off": {
+        "single-answer": {
+          "plain_ms": 43.777,
+          "stream_ms": 11.4
+        },
+        "two-subquestion-partial": {
+          "plain_ms": 17.768,
+          "stream_ms": 18.259
+        },
+        "comparison-qualification-skipped": {
+          "plain_ms": 11.215,
+          "stream_ms": 12.126
+        },
+        "safety-urgent": {
+          "plain_ms": 2.654,
+          "stream_ms": 3.164
+        },
+        "safety-clinical": {
+          "plain_ms": 2.511,
+          "stream_ms": 3.428
+        }
+      },
+      "candidate_on": {
+        "single-answer": {
+          "plain_ms": 29.076,
+          "stream_ms": 12.278
+        },
+        "two-subquestion-partial": {
+          "plain_ms": 20.201,
+          "stream_ms": 19.268
+        },
+        "comparison-qualification-skipped": {
+          "plain_ms": 13.595,
+          "stream_ms": 12.763
+        },
+        "safety-urgent": {
+          "plain_ms": 3.265,
+          "stream_ms": 3.269
+        },
+        "safety-clinical": {
+          "plain_ms": 2.372,
+          "stream_ms": 3.484
+        }
+      }
+    }
+  },
+  "budget": {
+    "schema": "r3-budget-probe.v1",
+    "result": "PASS",
+    "checks": [
+      {
+        "name": "exhaust-qa:post_called_once",
+        "ok": true,
+        "detail": 1
+      },
+      {
+        "name": "exhaust-qa:stream_not_called",
+        "ok": true,
+        "detail": []
+      },
+      {
+        "name": "exhaust-qa:counts",
+        "ok": true,
+        "detail": {
+          "logical": 1,
+          "attempts": 1,
+          "success": 1,
+          "failure": 0,
+          "retry": 0,
+          "reused": 0
+        }
+      },
+      {
+        "name": "exhaust-qa:stop",
+        "ok": true,
+        "detail": {
+          "stop_counts": {
+            "budget_exhausted": 1
+          },
+          "remaining": 0
+        }
+      },
+      {
+        "name": "exhaust-qa:reconcile",
+        "ok": true
+      },
+      {
+        "name": "exhaust-qa:fallback",
+        "ok": true
+      },
+      {
+        "name": "exhaust-qa:model_budget_cleared",
+        "ok": true
+      },
+      {
+        "name": "exhaust-stream:post_called_once",
+        "ok": true,
+        "detail": 1
+      },
+      {
+        "name": "exhaust-stream:stream_not_called",
+        "ok": true,
+        "detail": []
+      },
+      {
+        "name": "exhaust-stream:counts",
+        "ok": true,
+        "detail": {
+          "logical": 1,
+          "attempts": 1,
+          "success": 1,
+          "failure": 0,
+          "retry": 0,
+          "reused": 0
+        }
+      },
+      {
+        "name": "exhaust-stream:stop",
+        "ok": true,
+        "detail": {
+          "stop_counts": {
+            "budget_exhausted": 1
+          },
+          "remaining": 0
+        }
+      },
+      {
+        "name": "exhaust-stream:reconcile",
+        "ok": true
+      },
+      {
+        "name": "exhaust-stream:fallback",
+        "ok": true
+      },
+      {
+        "name": "exhaust-stream:model_budget_cleared",
+        "ok": true
+      },
+      {
+        "name": "exhaust-stream:stream_result",
+        "ok": true
+      },
+      {
+        "name": "success-qa:post_called_once",
+        "ok": true
+      },
+      {
+        "name": "success-qa:stream_called_once",
+        "ok": true
+      },
+      {
+        "name": "success-qa:verified",
+        "ok": true
+      },
+      {
+        "name": "success-qa:counts",
+        "ok": true,
+        "detail": {
+          "logical": 2,
+          "attempts": 2,
+          "success": 2,
+          "failure": 0,
+          "retry": 0,
+          "reused": 0
+        }
+      },
+      {
+        "name": "success-qa:providers",
+        "ok": true
+      },
+      {
+        "name": "success-qa:reconcile",
+        "ok": true
+      },
+      {
+        "name": "success-qa:transport_attempts",
+        "ok": true
+      },
+      {
+        "name": "success-qa:model_budget_cleared",
+        "ok": true
+      },
+      {
+        "name": "success-stream:post_called_once",
+        "ok": true
+      },
+      {
+        "name": "success-stream:stream_called_once",
+        "ok": true
+      },
+      {
+        "name": "success-stream:verified",
+        "ok": true
+      },
+      {
+        "name": "success-stream:counts",
+        "ok": true,
+        "detail": {
+          "logical": 2,
+          "attempts": 2,
+          "success": 2,
+          "failure": 0,
+          "retry": 0,
+          "reused": 0
+        }
+      },
+      {
+        "name": "success-stream:providers",
+        "ok": true
+      },
+      {
+        "name": "success-stream:reconcile",
+        "ok": true
+      },
+      {
+        "name": "success-stream:transport_attempts",
+        "ok": true
+      },
+      {
+        "name": "success-stream:model_budget_cleared",
+        "ok": true
+      },
+      {
+        "name": "cancel:first_event",
+        "ok": true
+      },
+      {
+        "name": "cancel:delta",
+        "ok": true
+      },
+      {
+        "name": "cancel:active_before_close",
+        "ok": true,
+        "detail": 1
+      },
+      {
+        "name": "cancel:counts",
+        "ok": true,
+        "detail": {
+          "logical": 1,
+          "attempts": 1,
+          "success": 0,
+          "failure": 1,
+          "retry": 0,
+          "reused": 0
+        }
+      },
+      {
+        "name": "cancel:failure_reason",
+        "ok": true
+      },
+      {
+        "name": "cancel:reserved_zero",
+        "ok": true
+      },
+      {
+        "name": "cancel:reconcile",
+        "ok": true
+      },
+      {
+        "name": "cancel:model_budget_cleared",
+        "ok": true
+      },
+      {
+        "name": "cancel:transport_released",
+        "ok": true,
+        "detail": {
+          "attempts": 1,
+          "retries": 0,
+          "active": 0,
+          "elapsed_ms": 0,
+          "failed": 1,
+          "usage_unknown": 1
+        }
+      }
+    ],
+    "scenarios": {
+      "exhaust": {
+        "/api/qa": {
+          "counts": {
+            "logical": 1,
+            "attempts": 1,
+            "success": 1,
+            "failure": 0,
+            "retry": 0,
+            "reused": 0
+          },
+          "stop_counts": {
+            "budget_exhausted": 1
+          },
+          "remaining_attempts": 0,
+          "post_calls": 1,
+          "stream_calls": 0
+        },
+        "/api/qa/stream": {
+          "counts": {
+            "logical": 1,
+            "attempts": 1,
+            "success": 1,
+            "failure": 0,
+            "retry": 0,
+            "reused": 0
+          },
+          "stop_counts": {
+            "budget_exhausted": 1
+          },
+          "remaining_attempts": 0,
+          "post_calls": 1,
+          "stream_calls": 0
+        }
+      },
+      "success": {
+        "/api/qa": {
+          "counts": {
+            "logical": 2,
+            "attempts": 2,
+            "success": 2,
+            "failure": 0,
+            "retry": 0,
+            "reused": 0
+          },
+          "providers": {
+            "qwen": 1,
+            "lingshu": 1
+          },
+          "post_calls": 1,
+          "stream_calls": 1
+        },
+        "/api/qa/stream": {
+          "counts": {
+            "logical": 2,
+            "attempts": 2,
+            "success": 2,
+            "failure": 0,
+            "retry": 0,
+            "reused": 0
+          },
+          "providers": {
+            "qwen": 1,
+            "lingshu": 1
+          },
+          "post_calls": 1,
+          "stream_calls": 1
+        }
+      },
+      "cancel": {
+        "counts": {
+          "logical": 1,
+          "attempts": 1,
+          "success": 0,
+          "failure": 1,
+          "retry": 0,
+          "reused": 0
+        },
+        "reason": "cancelled",
+        "active_before_close": 1,
+        "transport_after": {
+          "attempts": 1,
+          "retries": 0,
+          "active": 0,
+          "elapsed_ms": 0,
+          "failed": 1,
+          "usage_unknown": 1
+        }
+      }
+    },
+    "note": "All transport here is httpx.MockTransport or a mocked httpx.stream; no real network."
+  },
+  "failed_checks": [],
+  "check_count": 368,
+  "passed_checks": 368,
+  "result": "PASS"
+}

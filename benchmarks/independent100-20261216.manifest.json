@@ -1,0 +1,26 @@
+{
+  "suite": "independent100-20261216",
+  "frozen_at": "2026-12-16",
+  "questions": 100,
+  "groups": {
+    "A": 10,
+    "C": 20,
+    "D": 20,
+    "H": 25,
+    "M": 15,
+    "N": 10
+  },
+  "statuses": {
+    "answered": 80,
+    "clarify": 10,
+    "insufficient": 10
+  },
+  "sha256": "f2fdb5dc9ad14501bf0f4ff0c6a62c2820afff191d3b23d8f07955a8a6e2393c",
+  "snapshot_sha256": "4a060d2b6f7b82a2eb0a0e6f9fe01df200581ebd987d2173e1ab5087c0e05f8f",
+  "corpus": {
+    "published_sources": 2073,
+    "published_passages": 2207,
+    "published_entities": 2421
+  },
+  "gold_policy": "Gold is the primary published paragraph(s) supporting each sub-question. The suite was checked for valid card keys before its first evaluation; gold was not changed after seeing system output."
+}

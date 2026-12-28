@@ -1,0 +1,119 @@
+{
+  "checked_at_utc": "2026-12-19T22:54:34.772661+00:00",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "python": "3.12.7",
+  "browser_cdn": {
+    "passed": true,
+    "scanned_files": [
+      "app/web/app.js",
+      "app/web/book-study.html",
+      "app/web/books.html",
+      "app/web/eval.html",
+      "app/web/index.html",
+      "app/web/style.css"
+    ],
+    "remote_cdn_assets": [],
+    "swagger_local_bundle": true
+  },
+  "doc_links": {
+    "checked_docs": 30,
+    "checked_relative_links": 467,
+    "broken_count": 0,
+    "broken_links": []
+  },
+  "powershell_compatibility": {
+    "passed": true,
+    "findings": []
+  },
+  "delivery_hygiene": {
+    "passed": true,
+    "forbidden_files_present": [],
+    "forbidden_reasons": {},
+    "runtime_dir_present": false,
+    "venv_dir_present": false,
+    "scanned_text_files": 513
+  },
+  "committed_metrics": {
+    "ecg_cnn_eval": {
+      "path": "artifacts/ecg/evaluation.json",
+      "sha256": "8ca3cdb80fa2d14c38687d60c5e41d78582890b6b0d775c14f5d2f64a773d97a",
+      "macro_ap": 0.692,
+      "macro_auroc": 0.917,
+      "macro_f1": 0.648,
+      "recomputed_macro_ap": 0.691515,
+      "recomputed_macro_auroc": 0.916648,
+      "recomputed_macro_f1": 0.64846,
+      "recomputed_macro_ap_matches": true,
+      "recomputed_macro_auroc_matches": true,
+      "recomputed_macro_f1_matches": true,
+      "recomputed_macro_metrics_match": true
+    },
+    "ecg_resnet_eval": {
+      "path": "artifacts/ecg-resnet/evaluation.json",
+      "sha256": "e80ad29f1e49e42d6fc5a8293bb5e2e8d8314bf5d3ef99b8eec710a39df18b73",
+      "macro_ap": 0.66,
+      "macro_auroc": 0.917,
+      "macro_f1": 0.652,
+      "recomputed_macro_ap": 0.659745,
+      "recomputed_macro_auroc": 0.917494,
+      "recomputed_macro_f1": 0.652236,
+      "recomputed_macro_ap_matches": true,
+      "recomputed_macro_auroc_matches": true,
+      "recomputed_macro_f1_matches": true,
+      "recomputed_macro_metrics_match": true
+    },
+    "acceptance_scale": {
+      "path": "benchmarks/results/acceptance/scale.json",
+      "sha256": "f41d319f6c90bd36802ef09398bb8a01fd31b8fc4e0bd0b080731db23a542f46",
+      "summary": {
+        "sqlite": "3.45.3",
+        "segments": 1000,
+        "entities": 300,
+        "warmup": 8,
+        "1": {
+          "lookup_ms": {
+            "n": 30,
+            "p50": 2.321,
+            "p95": 2.613
+          },
+          "full_ms": {
+            "n": 30,
+            "p50": 60.257,
+            "p95": 63.398
+          },
+          "errors": 0
+        },
+        "5": {
+          "lookup_ms": {
+            "n": 100,
+            "p50": 46.253,
+            "p95": 65.605
+          },
+          "full_ms": {
+            "n": 100,
+            "p50": 139.827,
+            "p95": 242.204
+          },
+          "errors": 0
+        }
+      }
+    },
+    "public_ablation_round9": {
+      "path": "benchmarks/results/architecture-ablation-public-20261218/ablation-report.json",
+      "sha256": "e074ab6336d57a391074b0b52616e1fb223c374235dae9438074f5c9e18cc899",
+      "evidence_class": "development",
+      "report_digest": "cdb1bf3d95790db70d4f1f09fd42eebb38bfb54991cc31b063528ab9b0fa00d7",
+      "arms_strict_ok": {
+        "A": "7/12",
+        "B": "10/12",
+        "C": "9/12",
+        "D": "12/12"
+      }
+    },
+    "acceptance_14_cases": {
+      "path": "benchmarks/acceptance.json",
+      "sha256": "be8cbac9fa88f56ab5a18fdfdc09152c563c3bbcd8a971a42c1df55911faa834",
+      "count": 14
+    }
+  }
+}
