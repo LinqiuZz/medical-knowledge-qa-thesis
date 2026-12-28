@@ -667,6 +667,9 @@ def _subquestion_view(
             "action": review_record.get("action"),
             "reason": review_record.get("reason"),
             "option_count": review_record.get("option_count"),
+            "sent_to_review_count": (
+                review_record["option_count"] if review_record.get("calls") else 0
+            ),
             "selected": review_record.get("selected"),
             "hard_limits": list(review_record.get("hard_limits") or ()),
             "simulated": bool(entry.get("simulated")),
@@ -1030,6 +1033,11 @@ def run_shadow(
         citation_budget=getattr(q, "limit", None),
         coverage=agg.get("coverage"),
         subquestions=subquestions,
+        summary={
+            "sent_to_review_count": sum(
+                item["review"]["sent_to_review_count"] for item in subquestions
+            ),
+        },
         differences=_differences(q, result, agg, entries),
         reviewable_requests=sum(
             1 for item in subquestions if (item.get("review") or {}).get("option_count")

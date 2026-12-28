@@ -101,13 +101,21 @@ review_assembly.run_shadow(
 `aggregate` 使用 #11 的既有规则（拓扑依赖、citation budget、direct-only 引用、数字/实体/路径
 义务）。`q.limit` 作为 `citation_budget`。
 
+### 候选计数（#65）
+
+`reviewable_requests` 统计有备选项的子问数。每个子问的 `review.option_count` 是冻结候选数。
+仅当复核层消费了本地模拟回执时，`review.sent_to_review_count` 才计入这批候选。
+例如有 3 项备选但未提供决策时计 0，收到模拟超时回执时计 3。
+`summary.sent_to_review_count` 按子问累加，同一段落参与两次复核会分别计数。
+真实外调仍由 `calls` 与账本记录。
+
 ## trace 字段（只新增 `trace.subquestion_review`）
 
 根级：
 `schema, mode, source, applied, calls, extra_requests, simulated_receipts, question_sha256,
 status, stage/reason（skipped/error 时）, denominator, subquestion_ids, actual_status,
 projected_status, strict_pass, partial, citation_budget, coverage,
-subquestions[], differences, reviewable_requests, terminal_signature,
+subquestions[], differences, summary, reviewable_requests, terminal_signature,
 terminal_signature_sha256, ledger, node_counts`。
 
 `subquestions[]` 每项：

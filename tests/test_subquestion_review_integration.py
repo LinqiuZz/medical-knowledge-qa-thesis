@@ -356,6 +356,9 @@ def test_review_assembly_http_timeout_malformed_and_subquestion_failure_are_isol
     assert record["differences"]["projected_status"] == "partial"
     assert record["differences"]["status_changed_ids"] == ["2"]
     assert record["simulated_receipts"] == 2
+    assert record["summary"]["sent_to_review_count"] == sum(
+        sub["review"]["option_count"] for sub in record["subquestions"]
+    )
     first, second = record["subquestions"]
     assert first["review"]["status"] == "timeout"
     assert first["review"]["action"] == "keep"
@@ -446,3 +449,31 @@ def test_review_assembly_safe_screening_skips_without_store_read_or_attempts(
         assert result["trace"]["model_budget"]["counts"]["attempts"] == 0
     # The safety gate returned before evidence lookup: it added no snapshot call.
     assert calls == []
+
+
+@pytest.mark.parametrize("receipt", [None, {"action": "keep"}, {"status": "timeout"}])
+def test_shadow_counts_only_candidates_with_a_review_receipt(client, monkeypatch, receipt):
+    _publish_synthetic()
+    for name, value in ALL_SHADOWS.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv(review_assembly.ENV, "shadow")
+    pools = []
+
+    def simulate(request):
+        pools.append(request["candidate_ids"])
+        return receipt
+
+    monkeypatch.setattr(review_assembly, "simulate_decision", simulate)
+    plain = _post(client, SYNTHETIC_QUESTION)
+    streamed = _stream(client, SYNTHETIC_QUESTION)[-1]["data"]
+    assert len(pools) == 2 and pools[0] == pools[1] and pools[0]
+    assert _stable(plain) == _stable(streamed)
+    for result in (plain, streamed):
+        record = _shadow(result)
+        sub = record["subquestions"][0]
+        expected = len(pools[0]) if receipt is not None else 0
+        assert record["reviewable_requests"] == 1
+        assert sub["review"]["option_count"] == len(pools[0])
+        assert sub["review"]["sent_to_review_count"] == expected
+        assert record["summary"]["sent_to_review_count"] == expected
+        assert record["calls"] == record["extra_requests"] == 0
