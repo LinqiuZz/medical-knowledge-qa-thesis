@@ -1,6 +1,7 @@
 """Exact cosine search over published passages, keyed by content and encoder."""
 
 import hashlib
+import weakref
 import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -151,14 +152,63 @@ def text(card):
     )
 
 
+def _prefix(encoder):
+    url, model, dim = encoder
+    return f"{url}\0{model}\0{dim}\0".encode()
+
+
+def _digest(prefix, body):
+    return hashlib.sha256(prefix + body.encode()).digest()
+
+
 def key(body):
-    namespace = (
-        embeddings.base_url(),
-        embeddings.model(),
-        str(embeddings.dimensions()),
-        body,
-    )
-    return hashlib.sha256("\0".join(namespace).encode()).digest()
+    return _digest(_prefix(_encoder_key()), body)
+
+
+_digest_lock = Lock()
+_qa_cache = None
+
+
+@lru_cache(maxsize=2)
+def _reading_items(prefix, rows):
+    # FTS rowids can survive edits. Bind both scope and exact text in order.
+    db_trace.count("vector_digest_hashes", len(rows))
+    return tuple((pid, _digest(prefix, heading + "\n" + body))
+                 for pid, heading, body in rows)
+
+
+def _items(cards, reading, encoder):
+    global _qa_cache
+    prefix = _prefix(encoder)
+    if reading:
+        rows = tuple((pid, c["heading"], c["body"]) for pid, c in cards.items())
+        return _reading_items(prefix, rows)
+
+    def compute():
+        db_trace.count("vector_digest_hashes", len(cards))
+        return tuple((pid, _digest(prefix, text(c))) for pid, c in cards.items())
+
+    # Only store.Evidence has the immutable publication snapshot contract.
+    # A new publication creates a new instance, even at unchanged row count.
+    if not isinstance(cards, store.Evidence):
+        return compute()
+    with _digest_lock:
+        if _qa_cache and _qa_cache[0]() is cards and _qa_cache[1] == prefix:
+            return _qa_cache[2]
+        items = compute()
+        _qa_cache = (weakref.ref(cards), prefix, items)
+        return items
+
+
+def _stable_top(scores, limit):
+    n = len(scores)
+    if not 0 < limit < n // 4 or n < 512 or not np.isfinite(scores).all():
+        return np.argsort(-scores, kind="stable")[:limit]
+    cutoff = np.partition(scores, n - limit)[n - limit]
+    better = np.flatnonzero(scores > cutoff)
+    # Partition does not preserve the original order of boundary ties.
+    ties = np.flatnonzero(scores == cutoff)[:limit - len(better)]
+    return np.concatenate((better[np.argsort(-scores[better], kind="stable")], ties))
 
 
 def connect(reading=False):
@@ -226,7 +276,8 @@ def _compute_coverage_stats(cards, reading=False, *, version=None):
     except (sqlite3.Error, OSError):
         return 0, len(cards), 0, False
 
-    count = sum(key(text(c)) in available for c in cards.values())
+    prefix = _prefix(encoder_key)
+    count = sum(_digest(prefix, text(c)) in available for c in cards.values())
     total = len(cards)
     if (
         cache_key is not None
@@ -449,7 +500,8 @@ def build(progress=None, reading=False, workers=1):
             cards = reading_cards(db)
     else:
         cards = active()
-    bodies = {key(body): body for body in map(text, cards.values())}
+    prefix = _prefix(_encoder_key())
+    bodies = {_digest(prefix, body): body for body in map(text, cards.values())}
     _bump_gen()
     try:
         with closing(connect(reading)) as con:
@@ -522,8 +574,8 @@ def search(question, cards, limit, reading=False):
     if not filename.exists():
         return [], {**info, "status": "not_indexed"}
     try:
-        items = tuple((pid, key(text(card))) for pid, card in cards.items())
-        db_trace.count("vector_digest_hashes", len(items))
+        encoder = _encoder_key()
+        items = _items(cards, reading, encoder)
         gen = _current_gen()
         stat = filename.stat()
         ids, matrix = _matrix(filename, stat.st_mtime_ns, stat.st_size, gen, items)
@@ -534,8 +586,10 @@ def search(question, cards, limit, reading=False):
         vec = embeddings.unit(embeddings.embed_texts([question])[0])
         if vec is None or vec.size != matrix.shape[1]:
             raise embeddings.EmbeddingError("invalid_query")
+        if encoder != _encoder_key():
+            raise embeddings.EmbeddingError("encoder_changed")
         scores = matrix @ vec.astype("<f4")
-        hits = [ids[i] for i in np.argsort(-scores, kind="stable")[:limit]]
+        hits = [ids[i] for i in _stable_top(scores, limit)]
         return hits, {
             **info,
             "status": "ready" if len(ids) == len(cards) else "partial",
