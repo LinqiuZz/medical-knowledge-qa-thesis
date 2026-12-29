@@ -212,6 +212,49 @@ test('Ask: first auto-sample failure can be retried with the sample preserved', 
   }
 });
 
+for (const [mode, endpoint] of [
+  ['compare', '/api/qa/compare'],
+  ['compare3', '/api/qa/compare?expanded=true'],
+  ['stream', '/api/qa/stream'],
+]) {
+  test('Ask: ' + mode + ' submits once on repeated Enter', { timeout: 30000 }, async () => {
+    const page = await browser.newPage();
+    const errors = pageErrors(page);
+    const gate = makeGate();
+    const posts = [];
+    try {
+      await readyAsk(page);
+      if (mode === 'stream') {
+        await page.locator('#options summary').click();
+        await page.selectOption('#generator', 'lingshu');
+      } else {
+        await page.selectOption('#mode', mode);
+      }
+      await page.route('**/api/qa**', async (route) => {
+        if (route.request().method() !== 'POST') return route.continue();
+        posts.push(route.request().url());
+        gate.hit();
+        await gate.waiting;
+        await route.fulfill({ status: 503, json: { detail: 'test unavailable' } });
+      });
+      await page.fill('#question', 'P波是什么？');
+      await page.locator('#go').click();
+      await page.locator('#go:disabled').waitFor({ timeout: 5000 });
+      await page.locator('#question').press('Enter');
+      await page.locator('#question').press('Enter');
+      await gate.started;
+      gate.release();
+      await page.locator('#go:enabled').waitFor({ timeout: 5000 });
+      assert.deepEqual(posts, [host + endpoint]);
+      assert.equal(await page.inputValue('#question'), 'P波是什么？');
+      assert.deepEqual(errors, []);
+    } finally {
+      gate.release();
+      await page.close();
+    }
+  });
+}
+
 test('Ask: duplicate Enter sends one request, stop clears state, and the next answer is not overwritten', { timeout: 90000 }, async () => {
   const page = await browser.newPage();
   const errors = pageErrors(page);

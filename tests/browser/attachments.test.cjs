@@ -169,12 +169,25 @@ test('上传文本和图片后显示附件参考，提交后清空待发送附�
   assert.match(await page.locator('.attachment-error').innerText(), /损坏|无法解析/)
 
   await page.fill('#question', 'ZLZQ 实验记录是什么？')
+  const failed = page.waitForResponse((response) =>
+    response.url().endsWith('/api/qa') && response.status() === 503,
+  )
+  await page.route('**/api/qa', (route) =>
+    route.fulfill({ status: 503, json: { detail: 'temporary failure' } }), { times: 1 })
+  await page.click('#go')
+  const retained = (await failed).request().postDataJSON().attachments
+  assert.equal(retained.length, 1)
+  await ready(page)
+  assert.equal(await textCard.isVisible(), true)
+  assert.equal(await page.inputValue('#question'), 'ZLZQ 实验记录是什么？')
+
   const qa = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/qa') && response.request().method() === 'POST',
   )
   await page.click('#go')
   assert.equal((await qa).status(), 200)
+  assert.deepEqual((await qa).request().postDataJSON().attachments, retained)
   await page.locator('.attachment-panel').waitFor()
   assert.match(await page.locator('.attachment-panel').innerText(), /ZLZQ/)
   assert.equal(await page.locator('.attachments .attachment').count(), 0)

@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const { spawn } = require('node:child_process')
 const { randomBytes } = require('node:crypto')
-const { mkdtempSync, rmSync, writeFileSync } = require('node:fs')
+const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
 const { createInterface } = require('node:readline')
@@ -266,6 +266,75 @@ function evaluationFixture(base) {
     },
   }
 }
+
+test('evaluation dashboard denies anonymous reads and exports only available reports', async () => {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  page.setDefaultTimeout(6000)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  try {
+    const base = '/api/admin/evaluation/'
+    for (const path of ['dashboard', 'report', 'export.csv']) {
+      const denied = await context.request.get(host + base + path)
+      assert.ok([401, 403].includes(denied.status()), path + ': ' + denied.status())
+    }
+    const login = await context.request.post(host + '/api/auth/login?web=true', {
+      headers: { 'X-HeartQA': 'guest' },
+      data: { username: 'browser-test', password },
+    })
+    assert.equal(login.status(), 200)
+    let requests = 0
+    let fixture
+    await page.route('**' + base + 'dashboard', async (route) => {
+      requests++
+      if (!fixture) {
+        const response = await route.fetch()
+        if (!response.ok()) return route.fulfill({ response })
+        fixture = evaluationFixture(await response.json())
+        fixture.online.recent = []
+        fixture.offline = { ...fixture.offline, report: { available: false, latest: null, history: [] } }
+      }
+      return route.fulfill({ json: fixture })
+    })
+    await page.goto(host + '/#admin-eval')
+    for (const text of ['暂无在线问答记录', '暂无报告', '暂无历史记录。']) {
+      await page.getByText(text, { exact: true }).waitFor()
+    }
+    const formats = [
+      ['JSON', 'report', 'heartqa-independent-report.json', '{"cases":[]}'],
+      ['CSV', 'export.csv', 'heartqa-independent-cases.csv', 'id,status\n'],
+    ]
+    for (const [format] of formats) {
+      assert.ok(await page.getByRole('button', { name: '导出 ' + format }).isDisabled())
+    }
+    assert.equal(requests, 1)
+    fixture.offline.report.available = true
+    fixture.offline.report.latest = {
+      dataset: { label: '测试报告', digest: 'a'.repeat(64), question_count: 0 },
+      rounds: 1, settings: {}, arms: {}, missing: [],
+    }
+    await page.getByRole('button', { name: '刷新', exact: true }).click()
+    await page.getByText('测试报告', { exact: true }).first().waitFor()
+    const calls = []
+    for (const [format, path, filename, body] of formats) {
+      await page.route('**' + base + path, (route) => {
+        calls.push(path)
+        return route.fulfill({ body })
+      })
+      const pending = page.waitForEvent('download')
+      await page.getByRole('button', { name: '导出 ' + format }).click()
+      const download = await pending
+      assert.equal(download.suggestedFilename(), filename)
+      assert.equal(readFileSync(await download.path(), 'utf8'), body)
+    }
+    assert.deepEqual(calls, ['report', 'export.csv'])
+    assert.equal(requests, 2)
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
 
 test('TanStack Vue Table sorts the recent QA and node tables', async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
