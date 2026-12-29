@@ -197,29 +197,19 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
         }
     if isinstance(pool, Gap):
         return pool
-    ids, intent, plan = query.ids, query.intent, query.path
-    local_exclusions = set(query.excluded)
-    excluded = local_exclusions.copy()
-    dimension, required, aspect = query.dimension, query.required, query.aspect
-    candidates, ranking, paths = pool.cards, pool.ranking, pool.paths
-    budget = q.candidate_limit
-    wanted = set(ids)
-    question = norm(q.question)
-
+    candidates = pool.cards
     if not trial:
         alternative = retrieval_tools.inspect(original, query, catalogue, evidence, candidates, trace)
         if alternative and retrieval_tools.offline_replay.get():
             plan, candidates = alternative
-            intent = "chain"
-            ids = ids[:1]
-            wanted = set(ids)
-            query = replace(query, ids=ids, path=plan, intent=intent, property_match=None)
-            trace.update(entities=ids)
-            trace.update(steps=len(plan.steps), intent=intent)
+            query = replace(
+                query, ids=query.ids[:1], path=plan, intent="chain", property_match=None
+            )
+            trace.update(entities=query.ids, steps=len(plan.steps), intent=query.intent)
             trace["retrieval_tools"]["initial_count"] = len(pool.cards)
             trace["final_candidates"] = [c["id"] for c in candidates]
             if contract is not None:
-                contract.update(intent=intent, entities=ids)
+                contract.update(intent=query.intent, entities=query.ids)
 
     # Issue #19: default-off, read-only qualification of the same ordered
     # candidate snapshot, before the legacy filter starts.  The candidate
@@ -239,7 +229,7 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
                         evidence=evidence,
                         withdrawn=retired,
                         subquestion_id=q._plan.get("subquestion_id"),
-                        budget=budget,
+                        budget=q.candidate_limit,
                     )
             except Exception as exc:  # noqa: BLE001 - must not change the answer
                 record = qualification_adapter.failure_record(
@@ -252,86 +242,108 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
         if isinstance(shadow, dict):
             shadow["qualification"] = record
 
-    if plan:
-        expansion = trace.get("expansion", {})
-        if expansion.get("ambiguous_step"):
-            options = expansion.get("branch_choices", [])
-            if options:
-                names = "、".join(catalogue[i]["name"] for i in options[:5])
-                return Gap(
-                    "clarify",
-                    f"第{expansion['ambiguous_step']}步有多条可继续的路径，请指定要沿哪个分支查询（{names}）。",
-                )
+    if query.path:
+        return _chain_evidence(
+            q, query, candidates, pool.paths, catalogue, evidence, trace, trial=trial
+        )
+    return _rank_evidence(
+        q, query, pool, articles, catalogue, evidence, trace, trial=trial
+    )
+
+
+def _chain_evidence(q, query, candidates, paths, catalogue, evidence, trace, *, trial):
+    """Resolve a single path using only the active candidates, including offline replay."""
+    plan, ids = query.path, query.ids
+    expansion = trace.get("expansion", {})
+    if expansion.get("ambiguous_step"):
+        options = expansion.get("branch_choices", [])
+        if options:
+            names = "、".join(catalogue[i]["name"] for i in options[:5])
             return Gap(
-                "clarify", "这一步关系有多个可能的目标，请补充要查询的具体术语。"
+                "clarify",
+                f"第{expansion['ambiguous_step']}步有多条可继续的路径，请指定要沿哪个分支查询（{names}）。",
             )
-        proof, edges, missing = chain.follow(plan, ids[0], candidates)
-        prior = q._plan.get("context_sources")
-        if prior and missing is None:
-            alternative = chain.reuse_bridge(
-                plan, ids[0], candidates, edges, prior, catalogue
+        return Gap(
+            "clarify", "这一步关系有多个可能的目标，请补充要查询的具体术语。"
+        )
+    proof, edges, missing = chain.follow(plan, ids[0], candidates)
+    prior = q._plan.get("context_sources")
+    if prior and missing is None:
+        alternative = chain.reuse_bridge(
+            plan, ids[0], candidates, edges, prior, catalogue
+        )
+        if alternative:
+            plan, proof, edges = alternative
+            trace["reused_bridge"] = edges[0]["support"]
+    trace["candidates"] = {
+        "budget": q.candidate_limit,
+        "retrieved": len(candidates),
+        "eligible": len(proof),
+    }
+    trace["chain"] = {
+        "steps": len(plan.steps),
+        "proven": len(edges),
+        "complete": missing is None,
+    }
+    trace["filter"] = _filter_trace(
+        candidates,
+        proof,
+        wanted=set(ids),
+        required=query.required,
+        aspect=query.aspect,
+        excluded=set(),
+        paths=paths,
+    )
+    qualification_adapter.note_legacy(trace)
+    if not trial:
+        trace["evidence_filter"] = {
+            row["id"]: (
+                "eligible"
+                if row["eligible"]
+                else (row["reasons"][0] if row["reasons"] else "filtered_out")
             )
-            if alternative:
-                plan, proof, edges = alternative
-                trace["reused_bridge"] = edges[0]["support"]
-        trace["candidates"] = {
-            "budget": budget,
-            "retrieved": len(candidates),
-            "eligible": len(proof),
+            for row in trace["filter"]["candidates"]
         }
-        trace["chain"] = {
-            "steps": len(plan.steps),
-            "proven": len(edges),
-            "complete": missing is None,
-        }
-        trace["filter"] = _filter_trace(
-            candidates,
-            [c for c in proof],
-            wanted=wanted,
-            required=required,
-            aspect=aspect,
-            excluded=set(),
-            paths=paths,
+    if missing:
+        return Gap(
+            "insufficient", "缺少中间关系或目标术语的直接出处，无法完整回答。"
         )
-        qualification_adapter.note_legacy(trace)
-        if not trial:
-            trace["evidence_filter"] = {
-                row["id"]: (
-                    "eligible"
-                    if row["eligible"]
-                    else (row["reasons"][0] if row["reasons"] else "filtered_out")
-                )
-                for row in trace["filter"]["candidates"]
-            }
-        if missing:
-            return Gap(
-                "insufficient", "缺少中间关系或目标术语的直接出处，无法完整回答。"
-            )
-        if len(proof) > q.limit:
-            return Gap("insufficient", "完整解释需要更多直接引用，请调高引用上限。")
-        # A trace edge is retained only if its own cited passage is in the proof.
-        links = {c["id"]: [p for p in edges if p["support"] == c["id"]] for c in proof}
-        if trial:
-            trial.eligible.update(links)
-            trace.setdefault("evidence_filter", {}).update(
-                {pid: "eligible" for pid in links}
-            )
-        endpoint = (
-            edges[-1]["from"]
-            if plan.steps and plan.steps[-1].reverse
-            else edges[-1]["to"]
+    if len(proof) > q.limit:
+        return Gap("insufficient", "完整解释需要更多直接引用，请调高引用上限。")
+    # A trace edge is retained only if its own cited passage is in the proof.
+    links = {c["id"]: [p for p in edges if p["support"] == c["id"]] for c in proof}
+    if trial:
+        trial.eligible.update(links)
+        trace.setdefault("evidence_filter", {}).update(
+            {pid: "eligible" for pid in links}
         )
-        return Retrieval(
-            intent,
-            ids,
-            catalogue,
-            evidence,
-            links,
-            proof,
-            {},
-            tuple(links),
-            endpoint,
-        )
+    endpoint = (
+        edges[-1]["from"]
+        if plan.steps and plan.steps[-1].reverse
+        else edges[-1]["to"]
+    )
+    return Retrieval(
+        query.intent,
+        ids,
+        catalogue,
+        evidence,
+        links,
+        proof,
+        {},
+        tuple(links),
+        endpoint,
+    )
+
+
+def _rank_evidence(q, query, pool, articles, catalogue, evidence, trace, *, trial):
+    """Rank non-chain evidence and record why candidates were filtered."""
+    ids, intent = query.ids, query.intent
+    local_exclusions = set(query.excluded)
+    excluded = local_exclusions.copy()
+    dimension, required, aspect = query.dimension, query.required, query.aspect
+    candidates, ranking, paths = pool.cards, pool.ranking, pool.paths
+    wanted = set(ids)
+    question = norm(q.question)
 
     def matches_terms(c):
         generic = {"含义", "名称", "标签", "区别", "比较", "用途", "时间点"}
@@ -602,7 +614,7 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
     )
     qualification_adapter.note_legacy(trace)
     trace["candidates"] = {
-        "budget": budget,
+        "budget": q.candidate_limit,
         "retrieved": len(candidates),
         "eligible": len(ranked),
     }

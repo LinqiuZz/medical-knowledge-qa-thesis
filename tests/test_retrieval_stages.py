@@ -76,3 +76,50 @@ def test_comparison_preserves_target_order_and_prefers_shared_evidence():
 def test_comparison_without_second_target_needs_clarification():
     result = retrieval._comparison_evidence([], ["a"], {}, dimension=None, aspect=None)
     assert isinstance(result, planning.Gap) and result.status == "clarify"
+
+
+def _reverse_chain(*, terminal=True, limit=2, trial=None, expansion=None):
+    """The relation is published B -> A, but the question starts at A."""
+    path = chain.Plan((chain.Step("R", reverse=True),), None)
+    query = planning.QueryPlan(["A"], "chain", None, None, None, path)
+    q = SimpleNamespace(candidate_limit=4, limit=limit, _plan={})
+    edge = {
+        "id": "r.1", "source": "r", "kind": "context", "summary": "A",
+        "entities": ["A", "B"],
+        "relations": [{"subject": "B", "predicate": "R", "object": "A"}],
+    }
+    target = dict(edge, id="r.2", entities=["B"], summary="B", relations=[], kind="definition")
+    cards = [target, edge] if terminal else [edge]
+    trace = {"expansion": expansion or {}}
+    result = retrieval._chain_evidence(
+        q, query, cards, {}, {"B": {"name": "乙"}}, {}, trace, trial=trial
+    )
+    return result, trace
+
+
+def test_chain_proof_order_is_independent_of_candidate_order():
+    result, trace = _reverse_chain()
+    assert result.endpoint == "B"
+    assert result.proof == ("r.1", "r.2")
+    assert result.paths == {
+        "r.1": [{"from": "B", "to": "A", "predicate": "R", "support": "r.1"}],
+        "r.2": [],
+    }
+    assert [row["id"] for row in trace["filter"]["candidates"]] == ["r.2", "r.1"]
+    assert trace["evidence_filter"] == {"r.2": "eligible", "r.1": "eligible"}
+
+
+@pytest.mark.parametrize("terminal, limit", [(False, 2), (True, 1)])
+def test_incomplete_or_oversized_proof_does_not_credit_trial(terminal, limit):
+    trial = SimpleNamespace(eligible=set())
+    result, trace = _reverse_chain(terminal=terminal, limit=limit, trial=trial)
+    assert result.status == "insufficient"
+    assert trace["chain"] == {"steps": 1, "proven": 1, "complete": terminal}
+    assert not trial.eligible
+
+
+def test_ambiguous_chain_stops_before_filtering():
+    result, trace = _reverse_chain(expansion={"ambiguous_step": 1, "branch_choices": ["B"]})
+    assert result.status == "clarify"
+    assert "乙" in result.reason
+    assert "filter" not in trace
