@@ -3,12 +3,25 @@
 | 项目 | 内容 |
 |---|---|
 | 关联工单 | [#42](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/issues/42)（B06；关联 #16、#21、#25、#12、#14、#38） |
-| 当前实测主线提交 | `80c3faf802d1dba7988464b2a1b796968ef6d901`（`origin/main`，2026-12-18） |
-| 当前交付状态 | **Draft（阶段性工程复现与基线验收）** —— 受多个未合入 PR 阻塞，**尚未宣称最终毕业验收完成** |
+| 本轮实测主线 | `0101d5747bda58f2e2d363b2e3281bbddb3e9384`（2026-12-29），见下方复验记录。后文 `80c3faf` 等版本仅描述对应历史基线。 |
+| 当前交付状态 | 七模块离线复验通过。现有 Windows 工作站新建虚拟环境，尚未在全新系统独立复验。历史私有材料及独立留出结论仍须分别核实。 |
 | 配套文档 | [论文图表与实验证据对齐](THESIS-EVIDENCE-ALIGNMENT-42.md) · [干净 Windows 实测回执与最终集成复验清单](CLEAN-ENV-VERIFICATION-42.md) · [脱敏实测结果](../benchmarks/results/delivery-acceptance-42/README.md) |
 | 自动化复现工具 | [benchmarks/repro_acceptance.py](../benchmarks/repro_acceptance.py) · [tests/test_repro_acceptance.py](../tests/test_repro_acceptance.py) |
 | Round 3 修复复验 | 受测代码提交 `93332f0adb4f410a2f3609be74b58293d3d19e79`；**本机现有 Windows 11 环境（复用既有 `.venv`，非全新 Windows）**；`verify-live` **11/11**、`audit` 通过。见 [Round 3 回执](../benchmarks/results/delivery-acceptance-42/round3-head-93332f0.md) 与 [原始 verify-live JSON](../benchmarks/results/delivery-acceptance-42/round3-head-93332f0-verify-live.json) |
 | Round 4 主线适配 | 受测修复提交 `4923d7c`（合入当前 main `11d9d79` 后）；**本机现有 Windows 11 环境**；仅静态 `audit` exit 0 与定向 pytest（`test_repro_acceptance.py` **37 passed**、`test_eval_admin.py` **10 passed**），**未重跑** `verify-live`/全量；见 [Round 4 回执](../benchmarks/results/delivery-acceptance-42/round4-head-4923d7c.md) |
+
+### 2026-12-29 复验记录
+
+本轮在现有 Windows 工作站使用 Python 3.12.7，先准备 65 个 wheel，再用仓库外新虚拟环境和 `pip install --no-index --find-links` 安装 requirements.txt、pytest 9.2.0 和 onnx 1.24.0。pip check 通过。未复用旧虚拟环境、个人配置或旧库。
+
+| 独立验证 | 观测结果 |
+| --- | --- |
+| 完整导出与服务导出 | 分别 900 和 131 个文件，交付卫生通过。完整包审计 46 份文档、665 个相对链接，断链 0，6 个浏览器资源未发现远程 CDN 加载。计数对应本轮受测提交。 |
+| 服务启动 | 无 benchmarks 的服务包在 Windows PowerShell 5.1 和 PowerShell 7.7 分别用临时 SQLite 启动，健康检查均为 HTTP 200、ok，Neo4j 为 unavailable。 |
+| 七模块 | verify-live 11/11 通过，含注册与权限、普通与 SSE 问答、心电样例推理、发布与撤回。恢复后会话为 0，已发布版本为 2073。 |
+| Git 工作树全量回归 | 2967 通过、0 失败、0 错误、26 跳过（Neo4j 22、Torch 1、本地实验材料 3），耗时 210.51 秒。 |
+| 浏览器 | 使用本机已有 Chromium 与 Playwright，六组串行 70 通过、0 失败、3 跳过。双语教材用 textbooks 单跑通过。两项真实图谱对照见[独立实测](PUBLICATION-NEO4J-36.md)，受测版本与本轮仅差该文档。 |
+| 可选服务 | 本轮离线环境未运行 Neo4j、Ollama DSH、Langfuse 或云模型，不能据此报告这些后端通过。 |
 
 > **医学与合规声明**：本系统为公开资料教学与毕业设计项目，未经过独立临床医学审稿或临床验证，不构成诊疗、用药或急救建议。验收全过程禁用真实生产账号、私有医疗数据、真实患者波形与付费云模型。
 
@@ -172,12 +185,25 @@ $py = ".\.venv\Scripts\python.exe"
 
 ### 5.3 测试与离线评测入口总表
 
-| 验收层级 | 命令（在干净根目录执行，`$py = ".\.venv\Scripts\python.exe"`） | 前置条件 | 覆盖范围 |
+**分开准备三个目录。** 先在未启动的完整导出包运行 audit，再执行 verify-live。浏览器测试使用另一份副本，避免运行生成的 runtime 目录影响交付卫生检查。全量 pytest 使用同一提交的独立 Git 工作树，保留 Git 对象和历史。虚拟环境放在三者之外，下面的命令从原仓库根目录执行，假定已在同级目录准备好独立虚拟环境。
+
+```powershell
+$sha = git rev-parse HEAD
+$py = (Resolve-Path ..\venv\Scripts\python.exe).Path
+git worktree add --detach ..\qa-checkout $sha
+if ($LASTEXITCODE -ne 0) { throw '创建验收工作树失败' }
+Push-Location ..\qa-checkout
+try { & $py -m pytest -q -rs } finally { Pop-Location }
+```
+
+在无 .git 的完整导出包与浏览器共用目录时，实测 6 失败、17 错误。20 项依赖 git show，2 项依赖 git rev-parse，另 1 项因 runtime 残留未通过卫生检查。不要跳过这些断言或删除用户数据来获得通过结果。
+
+| 验收层级 | 命令（在对应目录执行，`$py` 指向外部虚拟环境） | 前置条件 | 覆盖范围 |
 |---|---|---|---|
 | **1. 交付静态体检** | `& $py benchmarks/repro_acceptance.py audit --root .` | 仅 Python 3.12 | 浏览器零 CDN、Swagger 本地化、文档相对链接扫描、PS 5.1 兼容性、交付卫生（密钥/金标/运行残留）与核心指标 AP/AUROC/F1 同分母复算；任一硬门禁失败返回非零 |
 | **2. 断网七模块端到端验收** | `& $py benchmarks/repro_acceptance.py verify-live --workdir . --python $py`；可加 `--source-commit <sha> --source-clean-export --operator <name> --environment-class existing-workstation --environment-note "<说明>"` 写入 9.2 溯源字段 | 仅需 `requirements.txt`（零外网、零 Neo4j） | 自动启停隔离回环服务，覆盖 T01–T07、注册/登录/401/403、普通与流式 SSE 问答、安全分流、附件离线上传、备份恢复；T04/T05 还验证历史包含刚保存的会话、`clarify` 后选定主题并得到 `answered`；结果带 `provenance`（提交、工作树/导出状态、Python 与包版本、脚本/输入哈希、语料/模型版本、配置、命令、时间与执行人） |
 | **3. 离线全量单元测试** | `& $py -m pytest -q -rs` | `requirements.txt` + `pytest` + `onnx` | 全量单元与集成回归；无 Neo4j 与私密输入时自动标注 skip 项及原因（绝不将 skip 计为通过） |
-| **4. 真实 Neo4j 集成测试** | 设置 `ECG_TEST_BOLT`、`NEO4J_USER`、`NEO4J_PASSWORD` 后运行 `& $py -m pytest -q -rs` | 独立测试 Neo4j 实例 | 补跑被跳过的 21 项真实 Bolt 图数据库测试 |
+| **4. 真实 Neo4j 集成测试** | 设置 `ECG_TEST_BOLT`、`NEO4J_USER`、`NEO4J_PASSWORD` 后运行 `& $py -m pytest -q -rs` | 独立测试 Neo4j 实例 | 补跑被跳过的 22 项真实 Bolt 图数据库测试 |
 | **5. 浏览器端到端回归** | 配置 `NODE_PATH` 与 `HEARTQA_PYTHON` 后运行 `node --test tests/browser/editor-and-evidence.test.cjs tests/browser/attachments.test.cjs`；再设 `HEARTQA_TEST_PROFILE=textbooks` 补跑教材用例 | Node.js + Playwright Chromium | 桌面与 390px 窄屏 UI、登录短片、波形扫描与异常导入、修订审批下架、连续追问、附件上传（共 23 项；无 Neo4j 跳过 2 项） |
 | **6. 离线评测与性能回归** | `& $py -m benchmarks.retrieval`、`& $py -m benchmarks.scale`、`& $py -m benchmarks.followup`、`& $py -m benchmarks.followup --extra`、启动 `ECG_SEED_PROFILE=full` 服务后运行 `& $py -m benchmarks.acceptance --port <PORT>`（及 `--audit`/`--modules`/`--challenge`） | 纯本地离线（无需云密钥/Neo4j；加 `--sag` 与运行 `evaluate.py` 需 Neo4j） | retrieval100 BM25、1,000 段 5 并发压力、连续追问回归、七模块 48 道冻结题（14+12+12+10） |
 | **7. 公开四臂摘要复算** | `& $py -c "import json; from benchmarks.architecture_ablation import load_fixture, verify_report; assert verify_report(json.load(open('benchmarks/results/architecture-ablation-public-20261218/ablation-report.json', encoding='utf-8')), load_fixture())"` | 仅 `requirements.txt` | 校验 Round 9 公开合成 12 题四臂报告 `report_digest` 与输入一致 |
