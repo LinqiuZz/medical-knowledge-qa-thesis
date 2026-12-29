@@ -1,7 +1,19 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    {
+      // Existing Windows checkouts may retain CRLF after .gitattributes changes.
+      name: 'normalize-source-eol',
+      enforce: 'pre',
+      transform(code, id) {
+        if (id.endsWith('.vue')) return code.replace(/\r\n/g, '\n')
+        // Vite has already serialized raw imports as JavaScript strings.
+        if (id.endsWith('.wgsl?raw')) return code.replaceAll('\\r\\n', '\\n')
+      },
+    },
+    vue(),
+  ],
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },
   server: {
     proxy: {
