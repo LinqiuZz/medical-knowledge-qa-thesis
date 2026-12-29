@@ -9,7 +9,7 @@
 | 来源合同、发布一致性、问答审计、后端四个测试文件 | 145 | 0 | 0 |
 | Chromium 真实两路和三路对照 | 2 | 0 | 0 |
 
-四个文件覆盖原先依赖 Bolt 的 22 项（问答审计 20、后端 1、批量发布 1）。这 22 项已包含在 145 项内。浏览器另查图谱健康状态、分路子答、引用、耗时及三路对照的混合链路。全量回归与 CI 见 [PR #130](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/130)。
+四个文件覆盖原先依赖 Bolt 的 22 项（问答审计 20、后端 1、批量发布 1）。这 22 项已包含在 145 项内。浏览器另查图谱健康状态、分路子答、引用、耗时及三路对照的混合链路。全量回归 2988 通过、0 失败、5 跳过，耗时 248.06 秒。跳过项为 Torch、ONNX 缺失各一项，以及本地 JEV、v3 评测材料缺失三项。专项结果不与全量相加。CI 见 [PR #130](https://github.com/LinqiuZz/medical-knowledge-qa-thesis/pull/130)。
 
 ## 复测步骤
 
@@ -27,6 +27,6 @@ python -m pytest -q -rs
 
 ## 版本与恢复边界
 
-- [真实发布测试](../tests/test_publication_consistency.py#L1876) 先同步已发布文章，审批并批量发布一个合成来源。新建数为 1，Neo4j 状态为 ready，expected 与 synced 相等，missing 为空。[可用性计算](../app/publication.py#L351) 从 SQLite 当前发布集取版本 ID，[图谱查询](../app/graph.py#L150) 按命名空间和这些 ID 读取实际版本，再求集合差。该结果只证明当前版本齐备，不能据此推断历史节点已物理删除。
+- [真实发布测试](../tests/test_publication_consistency.py#L1876) 先同步已发布文章，审批并批量发布一个合成来源。新建数为 1，Neo4j 状态为 ready，expected 与 synced 相等，missing 为空。[可用性计算](../app/publication.py#L353) 从 SQLite 当前发布集取版本 ID，[图谱查询](../app/graph.py#L150) 按命名空间和这些 ID 读取实际版本，再求集合差。该结果只证明当前版本齐备，不能据此推断历史节点已物理删除。
 - [故障注入](../tests/test_publication_consistency.py#L632) 使用模拟图谱和合成向量。备份、图同步、图版本核验或 SQLite 提交失败时检查旧版本可读。向量刷新失败时新版本已提交，向量状态为 partial 或 stale，重建后恢复 ready。未在真实图数据库制造宕机，也未调用付费向量服务。
 - [管理员接口测试](../tests/test_publication_consistency.py#L1530) 检查单篇与批量发布、重放幂等、并发读写及撤回后引用失效。上述结果仅覆盖测试夹具，不代表正式库已迁移或完成生产恢复演练。
