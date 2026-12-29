@@ -534,3 +534,38 @@ def test_stage_transitions_reject_mismatched_or_private_labels():
         acc._stage_transitions({"x": row}, {"y": row})
     with pytest.raises(ValueError, match="^unknown local96 stage$"):
         acc._stage_transitions({"x": row}, {"x": row})
+
+
+def test_target_diagnostics_pair_by_id_without_changing_frozen_scores():
+    from types import SimpleNamespace
+    from benchmarks.e2_run.replay import digest
+
+    golds, decisions, rows = {}, {}, []
+    for key, planned, executed in (
+        ("both", ["a", "b"], ["a", "b"]),
+        ("loss", ["a", "b"], ["b", "a"]),
+        ("gain", [], ["a", "b"]),
+        ("miss", ["b"], ["b"]),
+        ("split", [], []),
+        ("negative", [], []),
+    ):
+        unit = SimpleNamespace(text="question", mentions=[], targets=["a", "b"])
+        golds[key] = SimpleNamespace(
+            status="clarify" if key == "negative" else "answered", units=[unit]
+        )
+        decisions[key] = {"A": {"clarify": key in ("negative", "miss")}}
+        rows.append({
+            "id": key,
+            "local": [{"text_hash": digest("other" if key == "split" else unit.text), "mentions": []}],
+            "arms": {"A": {"units": [{"planned": planned, "targets": executed}]}},
+        })
+    original = copy.deepcopy(rows)
+    result = acc._local_target_diagnostics(rows[::-1], golds, decisions)
+    assert result == {
+        "positive": 5, "aligned": 4, "unaligned": 1, "empty_plan": 1, "changed": 2,
+        "both_correct": 1, "planned_only": 1, "executed_only": 1, "neither_correct": 1,
+        "clarified": 1,
+    }
+    assert rows == original
+    with pytest.raises(ValueError, match="case sets differ"):
+        acc._local_target_diagnostics(rows[:-1] + rows[:1], golds, decisions)

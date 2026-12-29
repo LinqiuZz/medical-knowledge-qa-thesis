@@ -1331,6 +1331,50 @@ def _stage_transitions(frozen, current):
     ]
 
 
+def _local_target_diagnostics(rows, golds, decisions):
+    """Count ordered trace targets on aligned positive questions, without rescoring."""
+    from benchmarks.e2_run.replay import digest
+
+    if (
+        len(rows) != len(golds)
+        or {r["id"] for r in rows} != golds.keys()
+        or decisions.keys() != golds.keys()
+    ):
+        raise ValueError("local96 planning case sets differ")
+    counts = dict.fromkeys((
+        "positive", "clarified", "unaligned", "aligned", "empty_plan",
+        "changed", "both_correct", "planned_only", "executed_only", "neither_correct",
+    ), 0)
+    for row in rows:
+        gold = golds[row["id"]]
+        if gold.status != "answered":
+            continue
+        counts["positive"] += 1
+        counts["clarified"] += int(decisions[row["id"]]["A"]["clarify"])
+        local = row["local"]
+        units = row["arms"]["A"]["units"]
+        if not (len(local) == len(units) == len(gold.units)) or any(
+            plan["text_hash"] != digest(expected.text)
+            or [m[:3] for m in plan["mentions"]]
+            != [[m.start, m.end, m.entity] for m in expected.mentions]
+            for plan, expected in zip(local, gold.units)
+        ):
+            counts["unaligned"] += 1
+            continue
+        counts["aligned"] += 1
+        planned = [u["planned"] for u in units]
+        executed = [u["targets"] for u in units]
+        expected = [u.targets for u in gold.units]
+        counts["empty_plan"] += int(any(not ids for ids in planned))
+        counts["changed"] += int(planned != executed)
+        if planned == expected:
+            key = "both_correct" if executed == expected else "planned_only"
+        else:
+            key = "executed_only" if executed == expected else "neither_correct"
+        counts[key] += 1
+    return counts
+
+
 def _local96(paths, work, checks):
     from benchmarks.e2.contracts import GoldCase, PublicCase
     from benchmarks.e2_run.replay import baseline
@@ -1487,6 +1531,11 @@ def _local96(paths, work, checks):
         "lost": len(lost),
         "unchanged": len(hist_decisions) - len(gained) - len(lost),
         "stage_transitions": transitions,
+        "target_diagnostics": {
+            "frozen": _local_target_diagnostics(hist_rows, golds, hist_decisions),
+            "off": _local_target_diagnostics(off["rows"], golds, off["table"]),
+            "on": _local_target_diagnostics(on["rows"], golds, on["table"]),
+        },
         "complete": s["complete"],
         "positive": s["positive"],
         "candidate": s["candidate"],
