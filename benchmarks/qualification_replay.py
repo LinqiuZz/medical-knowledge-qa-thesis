@@ -67,8 +67,12 @@ def digest(value: Any) -> str:
 
 
 def _candidate_ids(record: Mapping[str, Any]) -> list[str]:
-    ids = [str(item.get("id", "")) for item in record["candidates"]]
-    _check(all(ids), "candidate_id_missing", record.get("id", ""))
+    ids = []
+    for item in record["candidates"]:
+        _check(isinstance(item, Mapping), "candidate_type", record.get("id", ""))
+        cid = item.get("id")
+        _check(isinstance(cid, str) and cid.strip(), "candidate_id_missing", record.get("id", ""))
+        ids.append(cid)
     _check(len(ids) == len(set(ids)), "duplicate_candidate_id", record.get("id", ""))
     return ids
 
@@ -82,8 +86,9 @@ def validate_fixture(fixture: Mapping[str, Any]) -> None:
     seen: set[str] = set()
     for record in records:
         _check(isinstance(record, Mapping), "record_type")
-        rid = str(record.get("id", ""))
-        _check(bool(rid) and rid not in seen, "duplicate_record_id", rid)
+        rid = record.get("id")
+        _check(isinstance(rid, str) and rid.strip(), "record_id_missing")
+        _check(rid not in seen, "duplicate_record_id", rid)
         seen.add(rid)
         _check(bool(record.get("group")), "group_missing", rid)
         candidates = record.get("candidates")
@@ -169,6 +174,11 @@ def replay_record(record: Mapping[str, Any]) -> dict[str, Any]:
         "candidate_budget_changed",
         record["id"],
     )
+    _check(
+        result.eligible_ids == tuple(v.candidate_id for v in result.verdicts if v.eligible),
+        "eligible_ids_changed",
+        record["id"],
+    )
     qualified = set(result.eligible_ids)
     rows: list[dict[str, Any]] = []
     all_eligible_traceable = True
@@ -179,9 +189,18 @@ def replay_record(record: Mapping[str, Any]) -> dict[str, Any]:
         row["gold_eligible"] = cid in gold
         row["new_coverage"] = cid in qualified and cid in gold and cid not in baseline
         row["new_wrong"] = cid in qualified and cid not in gold and cid not in baseline
-        exact = False
-        if verdict.span is not None and isinstance(candidate.get("summary"), str):
-            exact = candidate["summary"][verdict.span.start : verdict.span.end] == verdict.span.quote
+        span = verdict.span
+        summary = candidate["summary"]
+        # Python slices silently clamp out-of-range offsets and accept negative indices.
+        exact = (
+            span is not None
+            and span.candidate_id == cid
+            and span.revision == verdict.revision == candidate.get("revision")
+            and type(span.start) is int
+            and type(span.end) is int
+            and 0 <= span.start < span.end <= len(summary)
+            and summary[span.start:span.end] == span.quote
+        )
         row["span_matches_summary"] = exact
         if verdict.eligible:
             all_eligible_traceable = all_eligible_traceable and exact
