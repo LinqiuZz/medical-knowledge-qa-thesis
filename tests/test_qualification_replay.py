@@ -217,3 +217,56 @@ def test_cli_writes_a_verifiable_sealed_report(tmp_path):
     report = json.loads(out.read_text(encoding="utf-8"))
     assert report["report_digest"] == "9facd79a206a0e25c7e755571506f87ae6bf9c55122952239ec8b774d3360942"
     assert replay.verify_report(report, _base()) is True
+
+
+@pytest.mark.parametrize("invalid", [None, "  ", False, 7])
+@pytest.mark.parametrize("kind", ["record", "candidate"])
+def test_replay_requires_nonblank_string_ids(kind, invalid):
+    fixture = _base()
+    record = fixture["records"][0]
+    item = record if kind == "record" else record["candidates"][1]
+    item["id"] = invalid
+    with pytest.raises(replay.ReplayError) as caught:
+        replay.validate_fixture(fixture)
+    assert caught.value.code == f"{kind}_id_missing"
+
+
+@pytest.mark.parametrize("ids", [(), ("p2",), ("p1", "p1")])
+def test_eligible_list_must_match_ordered_verdicts(monkeypatch, ids):
+    original = replay.qualify
+
+    def altered(*args, **kwargs):
+        return replace(original(*args, **kwargs), eligible_ids=ids)
+
+    monkeypatch.setattr(replay, "qualify", altered)
+    with pytest.raises(replay.ReplayError) as caught:
+        replay.replay_record(_base()["records"][0])
+    assert caught.value.code == "eligible_ids_changed"
+
+
+@pytest.mark.parametrize("change", [
+    {"candidate_id": "p2"},
+    {"revision": "other"},
+    {"start": 0, "end": 0, "quote": ""},
+    {"start": True},
+    {"start": -7},
+    {"end": 999},
+])
+def test_invalid_span_does_not_count_as_traceable(monkeypatch, change):
+    original = replay.qualify
+
+    def altered(*args, **kwargs):
+        result = original(*args, **kwargs)
+        first, *rest = result.verdicts
+        if first.span is None:
+            return result
+        span = replace(first.span, **change)
+        if "start" in change or "end" in change:
+            summary = args[2][0]["summary"]
+            span = replace(span, quote=summary[span.start:span.end])
+        return replace(result, verdicts=(replace(first, span=span), *rest))
+
+    monkeypatch.setattr(replay, "qualify", altered)
+    report = replay.evaluate_fixture(_base())
+    assert not report["records"][0]["all_eligible_traceable"]
+    assert "untraceable_eligible_span" in report["summary"]["offline_gate"]["blocked_by"]
