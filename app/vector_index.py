@@ -1,6 +1,7 @@
 """Exact cosine search over published passages, keyed by content and encoder."""
 
 import hashlib
+import logging
 import weakref
 import sqlite3
 import time
@@ -12,7 +13,7 @@ from threading import Lock
 
 import numpy as np
 
-from . import db_trace, embeddings, gateway, store, textbooks
+from . import hnsw_index, db_trace, embeddings, gateway, store, textbooks
 
 _gen_lock = Lock()
 _build_gen = 0
@@ -542,6 +543,25 @@ def build(progress=None, reading=False, workers=1):
     finally:
         _bump_gen()
         _matrix.cache_clear()
+    if hnsw_index.enabled(reading):
+        try:
+            prepare_hnsw(reading)
+        except Exception as exc:
+            logging.getLogger(__name__).warning("HNSW build skipped: %s", type(exc).__name__)
+
+
+def prepare_hnsw(reading=False):
+    if reading:
+        with store.database() as db:
+            cards = reading_cards(db)
+    else:
+        cards = active()
+    encoder = _encoder_key()
+    filename = path(reading)
+    stat = filename.stat()
+    ids, matrix = _matrix(filename, stat.st_mtime_ns, stat.st_size, _current_gen(),
+                          _items(cards, reading, encoder))
+    return hnsw_index.publish(filename, encoder, ids, matrix)
 
 
 @lru_cache(maxsize=2)
@@ -588,8 +608,13 @@ def search(question, cards, limit, reading=False):
             raise embeddings.EmbeddingError("invalid_query")
         if encoder != _encoder_key():
             raise embeddings.EmbeddingError("encoder_changed")
-        scores = matrix @ vec.astype("<f4")
-        hits = [ids[i] for i in _stable_top(scores, limit)]
+        hits = None
+        if hnsw_index.enabled(reading):
+            hits = hnsw_index.search(filename, encoder, ids, matrix, vec, limit, reading=reading)
+            info["backend"] = "hnsw" if hits is not None else "flat_fallback"
+        if hits is None:
+            scores = matrix @ vec.astype("<f4")
+            hits = [ids[i] for i in _stable_top(scores, limit)]
         return hits, {
             **info,
             "status": "ready" if len(ids) == len(cards) else "partial",
