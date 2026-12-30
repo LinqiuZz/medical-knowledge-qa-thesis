@@ -5,6 +5,7 @@ evidence priorities, never a probability or medical confidence.
 """
 
 import math
+import os
 import re
 from collections import Counter
 from functools import lru_cache
@@ -256,6 +257,24 @@ def complete_endpoint(db, plan, anchor, ranked, evidence, budget, record):
     return ranked
 
 
+def initial_proof_complete(plan, anchor, candidates, evidence):
+    """A bounded prefix cannot by itself establish uniqueness outside the pool."""
+    if not plan or not plan.steps or not hasattr(evidence, "targets"):
+        return False
+    cards = [evidence[pid] for pid in candidates]
+    _, edges, missing = chain.follow(plan, anchor, cards)
+    if missing is not None or len(edges) != len(plan.steps):
+        return False
+    current = anchor
+    for i, (step, edge) in enumerate(zip(plan.steps, edges)):
+        choices = chain.branches(evidence, current, plan.steps[i:])
+        target = edge["from"] if step.reverse else edge["to"]
+        if len(choices) != 1 or target not in choices:
+            return False
+        current = target
+    return True
+
+
 def search(
     db,
     question,
@@ -281,6 +300,11 @@ def search(
 
     record = {"judge": "local_rules", "initial": list(pool), "rounds": []}
     trace["expansion"] = record
+    if os.getenv("HEARTQA_SAG2_EARLY_STOP") == "1" and plan and ids:
+        bounded = list(dict.fromkeys(initial))[:budget]
+        if initial_proof_complete(plan, ids[0], bounded, evidence):
+            pool = bounded
+            record.update(initial=list(pool), early_stop="unique_initial_proof")
     weights = None
     if scorer == "rule_rerank" and plan:
         record["judge"] = scorer
@@ -323,7 +347,7 @@ def search(
         return {c["id"]: score(c) for c in cards}, missing
 
     for hop in range(2):
-        if not pool or len(pool) >= budget:
+        if record.get("early_stop") or not pool or len(pool) >= budget:
             break
         scores, missing = judge(pool)
         if plan and missing is None:
