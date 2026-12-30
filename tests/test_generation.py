@@ -70,3 +70,39 @@ def test_adapter_returns_only_reviewable_claims(monkeypatch, transcript, provide
     monkeypatch.setattr(lora, "generate", lambda *args: transcript)
     cards, actual = lora.grounded("心电图记录什么？", [CARD])
     assert actual == provider and cards == [CARD]
+
+
+@pytest.mark.parametrize("claims", [
+    [],
+    [{"text": CARD["summary"], "citations": ["other"]}],
+    [{"text": "心电图不记录心脏活动产生的电信号。", "citations": ["rev.1"]}],
+    [{"text": CARD["summary"], "citations": ["rev.1", "other"]}],
+])
+def test_reject_unbound_summary(claims):
+    assert not qa.verified_claims(claims, [CARD])
+
+
+def test_summary_coverage():
+    second = {"id": "rev.2", "summary": "第二段摘要"}
+    first = {"text": CARD["summary"], "citations": [CARD["id"]]}
+    other = {"text": second["summary"], "citations": [second["id"]]}
+    assert qa.verified_claims([other, first], [CARD, second])
+    assert not qa.verified_claims([first], [CARD, second])
+    assert not qa.verified_claims([first, first], [CARD, second])
+
+
+def test_empty_generation_keeps_reviewed_summary(tmp_path, monkeypatch):
+    from app import store
+    from app.models import Question
+    from app.recall import Recall
+
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "empty.sqlite3"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "full")
+    store.init()
+    monkeypatch.setattr(qa, "local_generate", lambda *_: ([], [], "ollama_grounded"))
+    q = Question(question="心电图是什么？", mode="rag", generator="ollama",
+                 decision="local", semantic=False, rerank=False, save_history=False)
+    result = qa._answer_one(q, Recall(None), reviewer=None)
+    assert result["status"] == "answered"
+    assert result["trace"]["generator"] == "extract_verified_summary"
+    assert qa.verified_claims(result["claims"], result["citations"])

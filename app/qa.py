@@ -32,6 +32,21 @@ def public_card(c):
     return result
 
 
+def verified_claims(claims, cards):
+    """Require exactly one full summary per selected passage, excluding path support."""
+    expected = {card["id"]: card["summary"] for card in cards}
+    if not claims or len(claims) != len(expected) or len(cards) != len(expected):
+        return False
+    for claim in claims:
+        refs = claim.get("citations")
+        if not isinstance(refs, list) or len(refs) != 1 or not isinstance(refs[0], str):
+            return False
+        summary = expected.pop(refs[0], None)
+        if not summary or not summary.strip() or claim.get("text") != summary:
+            return False
+    return not expected
+
+
 def local_generate(question, cards):
     lookup = {c["id"]: c for c in cards}
     schema = {
@@ -245,16 +260,7 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
         picked, generated_claims, trace["generator"] = local_generate(
             q.question, inputs
         )
-        if (compound and not generated_claims) or (
-            generated_claims
-            and (
-                any(
-                    claim["text"] != evidence[claim["citations"][0]]["summary"]
-                    for claim in generated_claims
-                )
-                or {c["id"] for c in picked} != {c["id"] for c in inputs}
-            )
-        ):
+        if not picked or (generated_claims and not verified_claims(generated_claims, inputs)):
             picked, generated_claims = inputs, []
             trace["generator"] = "extract_verified_summary"
         if generated_claims and intent == "comparison":
@@ -306,6 +312,8 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
     claims = generated_claims or [
         {"text": c["summary"], "citations": [c["id"]]} for c in picked
     ]
+    if not verified_claims(claims, [evidence[c["id"]] for c in picked]):
+        return done("insufficient", "回答与已发布摘要不一致，请重新查询。")
     cited = {c["id"]: c for c in picked}
     for pid in support_ids:
         if pid in evidence:
