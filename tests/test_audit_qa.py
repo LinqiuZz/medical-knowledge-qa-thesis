@@ -66,6 +66,16 @@ def test_boundary_precedes_all_retrieval(ask, monkeypatch, question, state):
     assert answer["trace"]["selected"] is None and not answer["citations"]
 
 
+def test_unpossessed_missing_attribute_is_not_answered_by_definition(ask):
+    for question in ("Holter 固件版本号是什么？", "Holter 设备编号是什么？"):
+        result = ask(question)
+        assert result["status"] == "insufficient"
+        assert not result["citations"]
+    definition = ask("Holter 是什么？")
+    assert definition["status"] == "answered"
+    assert definition["citations"]
+
+
 def test_teaching_question_and_past_symptoms_still_use_evidence(ask):
     for question in (
         "Holter 是什么检查？",
