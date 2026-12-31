@@ -503,17 +503,30 @@ def note_legacy(trace: Mapping[str, Any]) -> None:
             "denominator": len(verdicts),
         }
         return
-    legacy = {str(row.get("id")): bool(row.get("eligible")) for row in rows}
-    shadow = {
-        str(item.get("candidate_id")): bool(item.get("eligible")) for item in verdicts
-    }
-    if set(legacy) != set(shadow):
+    legacy_ids = [str(row.get("id")) for row in rows]
+    shadow_ids = [str(item.get("candidate_id")) for item in verdicts]
+    if len(set(legacy_ids)) != len(legacy_ids) or len(set(shadow_ids)) != len(shadow_ids):
+        record["comparison"] = {
+            "status": "unavailable",
+            "reason": "duplicate_candidate_id",
+            "denominator": len(verdicts),
+        }
+        return
+    if set(legacy_ids) != set(shadow_ids):
         record["comparison"] = {
             "status": "unavailable",
             "reason": "candidate_id_mismatch",
             "denominator": len(verdicts),
         }
         return
+    if legacy_ids != shadow_ids:
+        record["comparison"] = {
+            "status": "unavailable",
+            "reason": "candidate_order_mismatch",
+            "denominator": len(verdicts),
+        }
+        return
+    legacy = {str(row.get("id")): bool(row.get("eligible")) for row in rows}
     newly_eligible = [
         item["candidate_id"]
         for item in verdicts

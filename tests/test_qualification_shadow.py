@@ -1106,3 +1106,85 @@ def test_property_match_right_span_preserves_combining_marks_in_object(form):
     ).subquestion
     assert subquestion is not None
     assert subquestion.constraints[0].value == obj
+
+
+@pytest.mark.parametrize(
+    ("legacy_rows", "verdict_rows", "expected_reason"),
+    [
+        (
+            [{"id": "p2", "eligible": False}, {"id": "p1", "eligible": True}],
+            [
+                {"candidate_id": "p1", "eligible": True},
+                {"candidate_id": "p2", "eligible": False},
+            ],
+            "candidate_order_mismatch",
+        ),
+        (
+            [{"id": "p1", "eligible": True}, {"id": "p1", "eligible": False}],
+            [
+                {"candidate_id": "p1", "eligible": True},
+                {"candidate_id": "p1", "eligible": False},
+            ],
+            "duplicate_candidate_id",
+        ),
+        (
+            [{"id": "p1", "eligible": True}, {"id": "p2", "eligible": False}],
+            [
+                {"candidate_id": "p1", "eligible": True},
+                {"candidate_id": "p3", "eligible": False},
+            ],
+            "candidate_id_mismatch",
+        ),
+        (
+            [{"id": "p1", "eligible": True}],
+            [
+                {"candidate_id": "p1", "eligible": True},
+                {"candidate_id": "p2", "eligible": False},
+            ],
+            "candidate_count_mismatch",
+        ),
+    ],
+)
+def test_note_legacy_rejects_mismatched_order_duplicates_or_ids(
+    legacy_rows, verdict_rows, expected_reason
+):
+    trace = {
+        "filter": {"candidates": legacy_rows},
+        "qualification_shadow": {"status": "ok", "verdicts": verdict_rows},
+    }
+    adapter.note_legacy(trace)
+    assert trace["qualification_shadow"]["comparison"] == {
+        "status": "unavailable",
+        "reason": expected_reason,
+        "denominator": len(verdict_rows),
+    }
+
+
+def test_note_legacy_accepts_same_ordered_unique_snapshot():
+    trace = {
+        "filter": {
+            "candidates": [
+                {"id": "p1", "eligible": True},
+                {"id": "p2", "eligible": False},
+            ]
+        },
+        "qualification_shadow": {
+            "status": "ok",
+            "verdicts": [
+                {"candidate_id": "p1", "eligible": True},
+                {"candidate_id": "p2", "eligible": True},
+            ],
+        },
+    }
+    adapter.note_legacy(trace)
+    assert trace["qualification_shadow"]["comparison"] == {
+        "status": "ok",
+        "denominator": 2,
+        "legacy_eligible": 1,
+        "shadow_eligible": 2,
+        "both_eligible": 1,
+        "newly_eligible": ["p2"],
+        "newly_rejected": [],
+        "changed": 1,
+        "unchanged": 1,
+    }
