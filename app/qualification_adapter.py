@@ -702,7 +702,7 @@ def aggregate(result: Mapping[str, Any]) -> dict[str, Any] | None:
         target_unchanged += int((comparison or {}).get("unchanged", 0))
 
         eligible_ids = [
-            item.get("candidate_id")
+            str(item.get("candidate_id"))
             for item in record.get("verdicts") or ()
             if item.get("eligible")
         ]
