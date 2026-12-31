@@ -73,6 +73,7 @@ def test_requested_detail_after_subject_without_possessive():
     assert requested_detail_after_subject("植入式循环记录仪固件版本号是什么？", aliases) == "固件版本号"
     assert requested_detail_after_subject("植入式循环记录仪的固件版本号是什么？", aliases) == "固件版本号"
     assert requested_detail_after_subject("植入式循环记录仪设备编号是什么？", aliases) == "设备编号"
+    assert requested_detail_after_subject("植入式循环记录仪生产批号是哪一串？", aliases) == "生产批号"
     assert requested_detail_after_subject("植入式循环记录仪是什么？", aliases) is None
     assert requested_detail_after_subject("植入式循环记录仪是什么检查？", aliases) is None
     assert requested_detail_after_subject("植入式循环记录仪检查是什么？", aliases) is None
