@@ -592,6 +592,7 @@ def test_source_coverage_separates_legacy_deduplicates_and_excludes_withdrawn(kb
         assert result == audit(db)
     assert result["groups"]["zh"] == {
         "sources": 1, "published_passages": 2, "published_relations": 2,
+        "approved_passages": 2, "unapproved_passages": 0,
         "approved_units": 1, "approved_relation_units": 1,
     }
     assert result["contract_gaps"] == baseline["contract_gaps"]
@@ -600,3 +601,22 @@ def test_source_coverage_separates_legacy_deduplicates_and_excludes_withdrawn(kb
     publication.withdraw(rid, "editor")
     with store.database() as db:
         assert audit(db) == baseline
+
+
+def test_source_coverage_counts_unreviewed_passages_without_edges(kb, monkeypatch):
+    from benchmarks.source_coverage import audit
+
+    sample = article("zh_missing", "gap", passages=2)
+    sample.passages[0].relations.clear()
+    monkeypatch.setattr(store, "published", lambda db: {"r1": sample})
+    with store.database() as db:
+        result = audit(db)
+    stats = result["groups"]["zh"]
+    assert stats["published_passages"] == stats["unapproved_passages"] == 2
+    assert stats["approved_passages"] == stats["approved_units"] == 0
+    assert result["contract_gaps"] == [
+        {"source": sample.source, "ordinal": i, "count": count, "reasons": ["no_contract"]}
+        for i, count in [(1, 0), (2, 1)]
+    ]
+    assert sum(item["count"] for item in result["contract_gaps"]) == stats["published_relations"]
+    assert sample.passages[0].excerpt not in str(result)

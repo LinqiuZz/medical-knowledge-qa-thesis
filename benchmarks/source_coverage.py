@@ -27,10 +27,11 @@ def audit(db):
             stats["published_passages"] += 1
             stats["published_relations"] += len(passage.relations)
             if reasons:
-                if passage.relations:
-                    missing.append({"source": source, "ordinal": index,
-                                    "count": len(passage.relations), "reasons": list(reasons)})
+                # A passage can lack a contract even when it asserts no edges.
+                missing.append({"source": source, "ordinal": index,
+                                "count": len(passage.relations), "reasons": list(reasons)})
                 continue
+            stats["approved_passages"] += 1
             pid = f"{rid}.{index}"
             tr = contract.trace_citation(db, pid)
             key = tr["unit_key"]
@@ -45,8 +46,16 @@ def audit(db):
     return {
         "schema": "seed-source-coverage.v1",
         "content_sha256": contract.library_digest({a.source: a for a in articles.values()}),
-        "groups": {k: {**v, "approved_units": len(units[k]),
-                       "approved_relation_units": len(edges[k])} for k, v in sorted(groups.items())},
+        "groups": {
+            k: {
+                **v,
+                "approved_passages": v["approved_passages"],
+                "unapproved_passages": v["published_passages"] - v["approved_passages"],
+                "approved_units": len(units[k]),
+                "approved_relation_units": len(edges[k]),
+            }
+            for k, v in sorted(groups.items())
+        },
         "multi_source_edges": sum(len(s) > 1 for s in sources.values()),
         "contract_gaps": sorted(missing, key=lambda x: (x["source"], x["ordinal"])),
     }
