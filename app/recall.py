@@ -78,6 +78,7 @@ def _three_way_rrf(lexical, vector, graphrows, budget):
     return selected, {
         "strategy": "three_way_rrf",
         "bm25": len(lexical),
+        "vector": len(vector),
         "graph": len(graphrows),
         "shared": len(set(lexical) & set(raw["graph"])),
         "raw_hits": {key: list(ids) for key, ids in raw.items()},
@@ -147,6 +148,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
                 os.getenv("HEARTQA_THREE_WAY_RRF") == "1"
                 and mode in {"fusion", "hybrid"}
                 and trial is None and not plan and bool(lexical)
+                and intent != "chain"
                 and not comparison
                 and not (len(ids) == 1 and intent == "definition")
             )

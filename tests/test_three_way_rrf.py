@@ -40,6 +40,7 @@ def test_one_pass_uses_original_ranks_and_ledger(monkeypatch, mode):
     after = run(monkeypatch, mode)
     assert after["final_candidates"] == ["v", "a", "x", "z"]
     assert after["fusion"]["contributors"]["v"] == ["vector", "graph"]
+    assert after["fusion"]["vector"] == len(after["fusion"]["raw_hits"]["vector"])
     assert "round1_survived" not in after["fusion"]
     entry = next(e for e in after["recall_ledger"]["entries"] if e["stage"] == "fusion")
     assert entry["detail"]["strategy"] == "three_way_rrf"
@@ -47,7 +48,8 @@ def test_one_pass_uses_original_ranks_and_ledger(monkeypatch, mode):
 
 
 @pytest.mark.parametrize("options", [
-    {"graph": ()}, {"mode": "auto", "graph": None}, {"intent": "definition"}, {"vector": ()},
+    {"graph": ()}, {"mode": "auto", "graph": None}, {"intent": "definition"},
+    {"intent": "chain"}, {"vector": ()},
 ])
 def test_other_paths_preserve_order_and_provenance(monkeypatch, options):
     monkeypatch.delenv("HEARTQA_THREE_WAY_RRF", raising=False)
