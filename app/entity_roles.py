@@ -289,6 +289,53 @@ def scope(text, catalogue):
     }
 
 
+def _resolve_waveform(plan, catalogue, evidence):
+    """Use the chamber as a constraint on a cited examination's waveform."""
+    ref = plan["reference"]
+    if (
+        plan.get("_e2") or plan.get("planner", {}).get("provider") == "jev"
+        or plan["intent"] != "definition" or len(plan["targets"]) != 1
+        or catalogue.get(ref, {}).get("kind") != "检查"
+    ):
+        return
+    chamber = plan["targets"][0]
+    if catalogue.get(chamber, {}).get("kind") != "心脏结构":
+        return
+    text = plan["query"]
+    match = re.search(r"哪一?(?:个|种|段)?波(群|形)?(?:反映|对应|代表)的?", text)
+    if not match or re.search(r"不|非|否|排除|除了|而是|分别|还是|或者", text):
+        return
+    mentions = [m for m in plan["mentions"] if m["entity_id"] == chamber]
+    if len(mentions) != 1 or mentions[0]["role"] != "target":
+        return
+    mention = mentions[0]
+    if mention["start"] != match.end() or not re.fullmatch(
+        r"(?:的)?(?:电?活动)?[呢吗？?。]*", text[mention["end"]:]
+    ):
+        return
+    excluded = excluded_entities(plan)
+    matches = set()
+    for card in evidence.values():
+        wave = card["entities"][0]
+        entry = catalogue.get(wave, {})
+        if card["kind"] != "definition" or entry.get("kind") != "波形" or wave in excluded:
+            continue
+        if match[1] == "群" and "波群" not in entry["name"]:
+            continue
+        edges = {(r["subject"], r["predicate"], r["object"]) for r in card["relations"]}
+        if (ref, "包含波形", wave) in edges and (wave, "反映电活动的部位", chamber) in edges:
+            matches.add(wave)
+    if not matches:
+        plan["missing_context"] = True
+    elif len(matches) > 1:
+        plan["ambiguous"] = True
+    else:
+        plan["mentions"] = [
+            dict(m, role="context") if m is mention else m for m in plan["mentions"]
+        ]
+        plan.update(targets=sorted(matches), linked=True, target_reason="waveform_relation")
+
+
 def follow(plan, parts, catalogue, evidence):
     """Resolve a dependency only from previous direct evidence and published relations."""
     text = plan["query"]
@@ -393,7 +440,9 @@ def follow(plan, parts, catalogue, evidence):
     plan.update(reference=ref, context_sources=sources, depends_on=prior["id"])
     if plan["intent"] == "comparison":
         plan["targets"] = list(dict.fromkeys([ref, *explicit]))
-    elif not explicit:
+    elif explicit:
+        _resolve_waveform(plan, catalogue, evidence)
+    else:
         plan["targets"] = [ref]
         if continuation:
             plan["query"] = catalogue[ref]["name"] + text.removeprefix("并")
