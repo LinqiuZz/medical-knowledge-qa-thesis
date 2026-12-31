@@ -183,6 +183,7 @@ def build_recall_ledger(trace, *, requested=None, budget=None, settings=None):
         }
         for key in (
             "vector",
+            "strategy",
             "contributors",
             "contributor_ids",
             "inputs",
