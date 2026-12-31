@@ -87,9 +87,16 @@ def _keys(cards, ids):
     return sorted(key(cards[pid]) for pid in ids if pid in cards)
 
 
-def _score(case, result, cards, elapsed_ms):
-    gold = set(case.get("gold") or [])
-    trace = result.get("trace") or {}
+def _parts(result):
+    """Return retrieval parts: subanswers for compound questions, else the result."""
+    subanswers = result.get("subanswers")
+    if isinstance(subanswers, list) and subanswers:
+        return subanswers
+    return [result]
+
+
+def _unit_stats(part, cards, index):
+    trace = part.get("trace") or {}
     channels = trace.get("retrieved_by") or {}
     fusion = trace.get("fusion") or {}
     raw_union = set()
@@ -101,6 +108,50 @@ def _score(case, result, cards, elapsed_ms):
         for pid, reason in (trace.get("evidence_filter") or {}).items()
         if reason == "eligible"
     }
+    return {
+        "index": index,
+        "status": part.get("status"),
+        "raw_union": _keys(cards, raw_union),
+        "final": _keys(cards, final_ids),
+        "eligible": _keys(cards, eligible),
+        "triggered": fusion.get("strategy") == "three_way_rrf",
+        "raw_hits": {
+            name: _keys(cards, channels.get(name) or [])
+            for name in ("bm25", "vector", "graph")
+        },
+        "fused": _keys(cards, fusion.get("ids") or []),
+        "api_calls": sum((trace.get("retrieval_api_calls") or {}).values()),
+    }
+
+
+def _score(case, result, cards, elapsed_ms):
+    gold = set(case.get("gold") or [])
+    units = [
+        _unit_stats(part, cards, index)
+        for index, part in enumerate(_parts(result), 1)
+    ]
+    if len(units) == 1:
+        primary = units[0]
+        raw_union = primary["raw_union"]
+        final = primary["final"]
+        eligible = primary["eligible"]
+        triggered = primary["triggered"]
+        raw_hits = primary["raw_hits"]
+        fused = primary["fused"]
+        api_calls = primary["api_calls"]
+    else:
+        raw_union = sorted(set().union(*(set(unit["raw_union"]) for unit in units)))
+        final = sorted(set().union(*(set(unit["final"]) for unit in units)))
+        eligible = sorted(set().union(*(set(unit["eligible"]) for unit in units)))
+        triggered = sum(unit["triggered"] for unit in units)
+        raw_hits = {
+            name: sorted(
+                set().union(*(set(unit["raw_hits"][name]) for unit in units))
+            )
+            for name in ("bm25", "vector", "graph")
+        }
+        fused = sorted(set().union(*(set(unit["fused"]) for unit in units)))
+        api_calls = sum(unit["api_calls"] for unit in units)
     citations = result.get("citations") or []
     cited = {citation.get("id") for citation in citations}
     direct = {
@@ -122,27 +173,51 @@ def _score(case, result, cards, elapsed_ms):
     correct = {key(cards[pid]) for pid in valid}
     wrong = bool(direct - valid)
     ok = result.get("status") == case.get("status") and correct == gold and not wrong
-    api_calls = sum((trace.get("retrieval_api_calls") or {}).values())
     return {
         "id": case["id"],
         "status": result.get("status"),
         "gold": sorted(gold),
-        "raw_union": _keys(cards, raw_union),
-        "final": _keys(cards, final_ids),
-        "eligible": _keys(cards, eligible),
+        "raw_union": raw_union,
+        "final": final,
+        "eligible": eligible,
         "direct": _keys(cards, direct),
-        "triggered": fusion.get("strategy") == "three_way_rrf",
-        "raw_hits": {
-            name: _keys(cards, channels.get(name) or [])
-            for name in ("bm25", "vector", "graph")
-        },
-        "fused": _keys(cards, fusion.get("ids") or []),
+        "triggered": triggered,
+        "raw_hits": raw_hits,
+        "fused": fused,
         "ok": bool(ok),
         "wrong": wrong,
         "api_calls": api_calls,
         "ms": round(elapsed_ms, 3),
+        "subquestions": units,
     }
 
+
+def _same_input_units(old, new):
+    old_units = old.get("subquestions") or []
+    new_units = new.get("subquestions") or []
+    if len(old_units) != len(new_units):
+        return [False] * max(len(old_units), len(new_units))
+    return [
+        old_unit["raw_hits"] == new_unit["raw_hits"]
+        for old_unit, new_unit in zip(old_units, new_units)
+    ]
+
+
+def _changed_subquestions(old, new, case_id):
+    old_units = old.get("subquestions") or []
+    new_units = new.get("subquestions") or []
+    if len(old_units) != len(new_units):
+        return [{"case": case_id, "subquestion": None, "old": None, "new": None}]
+    return [
+        {
+            "case": case_id,
+            "subquestion": old_unit.get("index", index),
+            "old": old_unit["final"],
+            "new": new_unit["final"],
+        }
+        for index, (old_unit, new_unit) in enumerate(zip(old_units, new_units), 1)
+        if old_unit["final"] != new_unit["final"]
+    ]
 
 def _ratio(numerator, denominator):
     return round(numerator / denominator, 4) if denominator else None
@@ -156,6 +231,7 @@ def _summarize(rows):
     return {
         "n": len(rows),
         "positive": len(positive),
+        "subquestions": sum(len(row.get("subquestions") or []) for row in rows),
         "triggered": sum(row["triggered"] for row in rows),
         "passed": sum(row["ok"] for row in rows),
         "positive_passed": sum(row["ok"] for row in positive),
@@ -223,22 +299,27 @@ def evaluate(cases, cards, modes, budgets):
                     first = _run_arm(case, cards, mode, budget, enabled_first)
                     second = _run_arm(case, cards, mode, budget, not enabled_first)
                     old, new = (second, first) if enabled_first else (first, second)
+                    same_units = _same_input_units(old, new)
+                    changed_units = _changed_subquestions(old, new, case["id"])
                     pairs.append(
                         {
                             "id": case["id"],
                             "active": new["triggered"],
-                            "same_input": old["raw_hits"] == new["raw_hits"],
+                            "same_input": all(same_units),
+                            "same_input_units": same_units,
+                            "final_changed_subquestions": changed_units,
                             "old": old,
                             "new": new,
                         }
                     )
                 old_rows = [pair["old"] for pair in pairs]
                 new_rows = [pair["new"] for pair in pairs]
-                changes = [
-                    pair["id"]
+                changed_units = [
+                    change
                     for pair in pairs
-                    if pair["old"]["final"] != pair["new"]["final"]
+                    for change in pair["final_changed_subquestions"]
                 ]
+                changes = list(dict.fromkeys(change["case"] for change in changed_units))
                 out[label] = {
                     "mode": mode,
                     "candidate_limit": budget,
@@ -247,8 +328,11 @@ def evaluate(cases, cards, modes, budgets):
                     "paired": {
                         "active": sum(pair["active"] for pair in pairs),
                         "same_input": all(pair["same_input"] for pair in pairs),
-                        "final_changed": len(changes),
+                        "same_input_units": sum(pair["same_input_units"].count(True) for pair in pairs),
+                        "subquestion_units": sum(len(pair["same_input_units"]) for pair in pairs),
+                        "final_changed": len(changed_units),
                         "final_changed_ids": changes,
+                        "final_changed_subquestions": changed_units,
                         "added": sorted(
                             {
                                 item

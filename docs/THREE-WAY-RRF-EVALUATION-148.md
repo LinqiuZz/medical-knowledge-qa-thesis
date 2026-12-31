@@ -44,10 +44,10 @@
 
 ## 公开冻结集离线回归
 
-执行 `python -m benchmarks.one_pass_rrf --limit 100 --budgets 16 8 4`。脚本复用 `benchmarks/retrieval.py` 的冻结 retrieval100 题集与临时 SQLite 种子，向量与图谱使用相同的确定性 mock 通道，不调用外部模型或网络，输出 100 题在 fusion/hybrid、预算 16/8 及机制敏感性预算 4 下的配对结果。
+执行 `python -m benchmarks.one_pass_rrf --limit 100 --budgets 16 8 4`。脚本复用 `benchmarks/retrieval.py` 的冻结 retrieval100 题集与临时 SQLite 种子，向量与图谱使用相同的确定性 mock 通道，不调用外部模型或网络。100 题展开为 148 个子问；统计按子问记录三路原始候选、融合触发、最终候选、合格证据及逐子问配对输入（含复合适配），单问仍保持单条统计。
 
-- 预算 16/8 的 fusion 与 hybrid：10 题触发一次融合，严格通过均为 100 → 100，最终候选改变 0 题，所有题三路输入一致，检索外调为 0。
-- 预算 4：fusion 有 2 题最终候选改变（新增 `medline.2, medline.3`，失去 `borders.1, ptbxl.1`），严格通过仍为 100 → 100；hybrid 仍为 0 题改变。
+- 预算 16/8：fusion 与 hybrid 均有 19 个子问触发一次融合，严格通过均为 100 → 100；预算 16 最终候选改变 0 个子问，预算 8 为 1 个子问（H08#2 新增 `medline_rhythm.1`）；148/148 逐子问输入一致，检索外调为 0。
+- 预算 4：fusion 有 5 个子问最终候选改变（A09#1、H08#2、H15#1、H25#2、N03#1；新增 `medline.1, medline.2, medline.3, medline_rhythm.1, ptbxl.3`，失去 `borders.1, ptbxl.1`），hybrid 有 3 个子问改变（H08#2、H15#1、H25#2；新增 `medline.1, medline_rhythm.1, ptbxl.3`）；严格通过仍均为 100 → 100，148/148 逐子问输入一致，检索外调为 0。
 - 该离线脚本用于验证选择、去重、预算、账本与零外调回归，不代替上文的真实 Neo4j/WeMM/私有新题测量；私有题集和模型响应未入库。
 
 ## 续测与判定
