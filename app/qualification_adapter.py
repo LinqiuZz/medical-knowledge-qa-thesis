@@ -503,8 +503,15 @@ def note_legacy(trace: Mapping[str, Any]) -> None:
             "denominator": len(verdicts),
         }
         return
-    legacy_ids = [str(row.get("id")) for row in rows]
-    shadow_ids = [str(item.get("candidate_id")) for item in verdicts]
+    legacy_ids = [row.get("id") for row in rows]
+    shadow_ids = [item.get("candidate_id") for item in verdicts]
+    if any(not isinstance(key, str) or not key.strip() for key in legacy_ids + shadow_ids):
+        record["comparison"] = {
+            "status": "unavailable",
+            "reason": "invalid_candidate_id",
+            "denominator": len(verdicts),
+        }
+        return
     if len(set(legacy_ids)) != len(legacy_ids) or len(set(shadow_ids)) != len(shadow_ids):
         record["comparison"] = {
             "status": "unavailable",
@@ -526,19 +533,19 @@ def note_legacy(trace: Mapping[str, Any]) -> None:
             "denominator": len(verdicts),
         }
         return
-    legacy = {str(row.get("id")): bool(row.get("eligible")) for row in rows}
+    legacy = {row["id"]: bool(row.get("eligible")) for row in rows}
     newly_eligible = [
         item["candidate_id"]
         for item in verdicts
-        if item.get("eligible") and not legacy.get(str(item.get("candidate_id")), False)
+        if item.get("eligible") and not legacy[item["candidate_id"]]
     ]
     newly_rejected = [
         item["candidate_id"]
         for item in verdicts
-        if not item.get("eligible") and legacy.get(str(item.get("candidate_id")), False)
+        if not item.get("eligible") and legacy[item["candidate_id"]]
     ]
     both = sum(
-        bool(item.get("eligible")) and legacy.get(str(item.get("candidate_id")), False)
+        bool(item.get("eligible")) and legacy[item["candidate_id"]]
         for item in verdicts
     )
     legacy_count = sum(1 for value in legacy.values() if value)
@@ -695,7 +702,7 @@ def aggregate(result: Mapping[str, Any]) -> dict[str, Any] | None:
         target_unchanged += int((comparison or {}).get("unchanged", 0))
 
         eligible_ids = [
-            str(item.get("candidate_id"))
+            item.get("candidate_id")
             for item in record.get("verdicts") or ()
             if item.get("eligible")
         ]

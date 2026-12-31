@@ -1143,6 +1143,10 @@ def test_property_match_right_span_preserves_combining_marks_in_object(form):
             ],
             "candidate_count_mismatch",
         ),
+        ([{}], [{"candidate_id": "None"}], "invalid_candidate_id"),
+        ([{"id": 7}], [{"candidate_id": "7"}], "invalid_candidate_id"),
+        ([{"id": "7"}], [{"candidate_id": 7}], "invalid_candidate_id"),
+        ([{"id": " "}], [{"candidate_id": " "}], "invalid_candidate_id"),
     ],
 )
 def test_note_legacy_rejects_mismatched_order_duplicates_or_ids(
