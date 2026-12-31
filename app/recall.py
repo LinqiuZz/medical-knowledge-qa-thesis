@@ -4,7 +4,9 @@ Keep route-specific filtering, scores, retries, and evidence review independent.
 No database transaction spans the graph read or a remote call.
 """
 
+import os
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from time import perf_counter
 
@@ -58,6 +60,31 @@ def _lexical_input(question, query, catalogue):
     return search_text, phrases
 
 
+def _first_round(lexical, vector, budget):
+    pool = sag2.combine(lexical, [{"id": pid} for pid in vector])[:budget]
+    kept = set(pool)
+    return pool, [pid for pid in vector if pid in kept]
+
+
+def _three_way_rrf(lexical, vector, graphrows, budget):
+    """Each channel votes once per ID. Ties retain channel and first-hit order."""
+    raw = {"lexical": lexical, "vector": vector, "graph": [r["id"] for r in graphrows]}
+    inputs = {name: list(dict.fromkeys(ids)) for name, ids in raw.items()}
+    scores = Counter()
+    for ids in inputs.values():
+        for rank, pid in enumerate(ids, 1):
+            scores[pid] += 1 / (60 + rank)
+    selected = sorted(scores, key=scores.get, reverse=True)[:budget]
+    return selected, {
+        "strategy": "three_way_rrf",
+        "bm25": len(lexical),
+        "graph": len(graphrows),
+        "shared": len(set(lexical) & set(raw["graph"])),
+        "raw_hits": {key: list(ids) for key, ids in raw.items()},
+        **fusion_provenance(inputs, selected),
+    }
+
+
 def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=None):
     ids, intent, plan = query.ids, query.intent, query.path
     steps = len(plan.steps) if plan else 0
@@ -91,6 +118,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             lexical = recall.lexical[key]
     original_lexical = lexical
     round1_lexical = list(lexical)
+    defer_fusion = False
     vector_hits = []
     round1_vector_survived = []
     semantic = (
@@ -114,10 +142,17 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             with store.database() as db:
                 if set(articles) != store.request_active_ids(db):
                     return Gap("insufficient", "向量检索期间资料发生变化，请重新查询。")
-            lexical = sag2.combine(lexical, [{"id": pid} for pid in hits])[:budget]
-            round1_lexical = list(lexical)
-            surviving_round1 = set(round1_lexical)
-            round1_vector_survived = [pid for pid in vector_hits if pid in surviving_round1]
+            # Keep the original first round wherever a later rewrite depends on it.
+            defer_fusion = (
+                os.getenv("HEARTQA_THREE_WAY_RRF") == "1"
+                and mode in {"fusion", "hybrid"}
+                and trial is None and not plan and bool(lexical)
+                and not comparison
+                and not (len(ids) == 1 and intent == "definition")
+            )
+            if not defer_fusion:
+                lexical, round1_vector_survived = _first_round(lexical, vector_hits, budget)
+                round1_lexical = list(lexical)
     # A follow-up chain starts from the entity just discussed.  Resolve the
     # next entity from the already-published relations, then do a second
     # bounded lexical lookup restricted to that endpoint's own passages.  The
@@ -254,6 +289,12 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
                 raise HTTPException(503, str(error)) from error
             mode = "sag2" if mode == "hybrid" else "rag"
             trace.update(selected=mode, fallback="graph_unavailable")
+    if defer_fusion and not graphrows:
+        # A missing graph must reproduce the original two-channel order and trace.
+        lexical, round1_vector_survived = _first_round(original_lexical, vector_hits, budget)
+        ranking = {pid: i for i, pid in enumerate(lexical)}
+        round1_lexical = list(lexical)
+        defer_fusion = False
     if trial:
         candidates, paths = trial.search(
             q, ids, intent, evidence, lexical, graphrows, recall.graph
@@ -301,7 +342,9 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             paths,
         )
     candidates = [r["id"] for r in graphrows] if mode == "sag" else lexical
-    if mode in {"fusion", "hybrid"}:
+    if defer_fusion:
+        candidates, trace["fusion"] = _three_way_rrf(original_lexical, vector_hits, graphrows, budget)
+    elif mode in {"fusion", "hybrid"}:
         candidates = sag2.combine(lexical, graphrows)[:budget]
         graph_ids = [r["id"] for r in graphrows]
         # Round-1 survival is frozen before context_chain / focus_definition
