@@ -8,11 +8,17 @@ import math
 import os
 import re
 from collections import Counter
+from contextvars import ContextVar
 from functools import lru_cache
 from itertools import zip_longest
 
 from . import chain, passage_model, store
 from .terms import norm as normalize
+
+
+# Only the offline benchmark can select this. The API contract is unchanged.
+wide_initial = ContextVar("sag2_wide_initial", default=False)
+INITIAL_LIMIT = 100
 
 
 def tokens(text):
@@ -290,8 +296,13 @@ def search(
     scorer="rules",
     endpoint_lookup=False,
     relation_lookup=False,
+    prescreen=False,
 ):
     """Split the final unique passage budget between the first pool and two hops."""
+    if prescreen:
+        if not plan or not plan.steps or len(ids) != 1 or scorer != "rules":
+            raise ValueError("wide prescreen needs one local rule-scored chain")
+        initial = list(dict.fromkeys(initial[:INITIAL_LIMIT]))
     initial = [pid for pid in initial if pid in evidence]
     pool = initial[: (budget + 1) // 2]
     used = set()
@@ -345,6 +356,42 @@ def search(
             )
 
         return {c["id"]: score(c) for c in cards}, missing
+
+    if prescreen:
+        screen = record["prescreen"] = dict(limit=INITIAL_LIMIT, lexical=list(initial),
+                                             final_limit=budget)
+        current = ids[0]
+        # A single BM25 hit does not settle a fork in the published graph.
+        # Keep the exact original prefix where wider ranking would be unsafe.
+        if not hasattr(evidence, "targets"):
+            screen["fallback"] = "missing_projection"
+        elif record.get("early_stop"):
+            screen["fallback"] = "unique_initial_proof"
+        else:
+            for i in range(len(plan.steps)):
+                choices = chain.branches(evidence, current, plan.steps[i:])
+                if len(choices) != 1:
+                    screen["fallback"] = "ambiguous_or_missing_edge"
+                    break
+                current = next(iter(choices))
+        if "fallback" not in screen:
+            priorities, _ = judge(initial)
+            # Stable ties preserve BM25 order. Do not spend the expansion
+            # slots or change the scorer, maximum depth or repair budgets.
+            initial = sorted(initial, key=priorities.get, reverse=True)
+            pool = initial[: (budget + 1) // 2]
+            # Reserving half of K for expansion can evict a complete proof
+            # already in the shortlist. Keep just its verified supports if
+            # every step is unique in the published projection and fits K.
+            if initial_proof_complete(plan, ids[0], initial, evidence):
+                proof, _, _ = chain.follow(plan, ids[0], [evidence[p] for p in initial])
+                if len(pool) < len(proof) <= budget:
+                    pool = [c["id"] for c in proof]
+                    screen["protected"] = list(pool)
+            record["initial"] = list(pool)
+        else:
+            initial = initial[:budget]
+        screen["seed_pool"] = list(pool)
 
     for hop in range(2):
         if record.get("early_stop") or not pool or len(pool) >= budget:
@@ -428,6 +475,20 @@ def search(
         if repaired != ranked:
             scores, _ = judge(repaired)
             ranked = sorted(repaired, key=scores.get, reverse=True)
+    if prescreen:
+        screen["round_additions"] = [
+            [edge["passage"] for edge in stage["added"]] for stage in record["rounds"]
+        ]
+        screen["final"] = list(ranked)
+        considered = dict.fromkeys(screen["lexical"] + [
+            pid for stage in record["rounds"] for pid in stage["offered"]
+        ])
+        screen["dropped"] = {
+            pid: ("displaced_by_repair" if pid in pool else
+                  "outside_control_prefix" if "fallback" in screen and pid not in initial else
+                  "below_seed_cutoff" if pid in screen["lexical"] else "round_capacity")
+            for pid in considered if pid not in ranked
+        }
     record["final"] = ranked
     record["scores"] = {pid: scores[pid] for pid in ranked}
     return ranked
