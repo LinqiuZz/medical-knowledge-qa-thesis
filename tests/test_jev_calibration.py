@@ -866,3 +866,83 @@ def test_malformed_antecedent_choice_falls_back_without_aborting_batch(
     assert by_id["good-role-sample"]["status"] == "accepted"
     assert by_id["bad-ref-sample"]["status"] == "fallback"
     assert by_id["bad-ref-sample"]["reason"] == expected_reason
+
+
+def test_proposal_stage_deduplicates_repeated_target_mentions_in_order():
+    sample = {
+        "id": "dup-target-order",
+        "units": [
+            {
+                "mentions": [
+                    {"start": 0, "end": 2, "entity_id": "E_A", "role": "target"},
+                    {"start": 3, "end": 5, "entity_id": "E_B", "role": "target"},
+                    {"start": 6, "end": 8, "entity_id": "E_A", "role": "target"},
+                ],
+                "targets": ["E_A", "E_B"],
+                "ambiguous": False,
+                "antecedent": None,
+                "has_reference": False,
+                "direct_evidence": True,
+            },
+            {
+                "mentions": [
+                    {"start": 0, "end": 2, "entity_id": "E_C", "role": "target"},
+                    {"start": 3, "end": 5, "entity_id": "E_C", "role": "target"},
+                ],
+                "targets": ["E_C"],
+                "ambiguous": False,
+                "antecedent": None,
+                "has_reference": False,
+                "direct_evidence": True,
+            },
+        ],
+        "gold": {
+            "units": [
+                {
+                    "roles": ["target", "target", "target"],
+                    "clarify": False,
+                    "antecedent": None,
+                    "targets": ["E_A", "E_B"],
+                },
+                {
+                    "roles": ["target", "target"],
+                    "clarify": False,
+                    "antecedent": None,
+                    "targets": ["E_C"],
+                },
+            ]
+        },
+        "receipt": {
+            "model": cal.MODEL,
+            "answers": {
+                "role0_0": {"type": "choice", "choice": "target", "confidence": 0.99},
+                "role0_1": {"type": "choice", "choice": "target", "confidence": 0.99},
+                "role0_2": {"type": "choice", "choice": "target", "confidence": 0.99},
+                "unit0": {"type": "choice", "choice": "resolve", "confidence": 0.99},
+                "role1_0": {"type": "choice", "choice": "target", "confidence": 0.99},
+                "role1_1": {"type": "choice", "choice": "target", "confidence": 0.99},
+                "unit1": {"type": "choice", "choice": "resolve", "confidence": 0.99},
+            },
+        },
+    }
+
+    run = cal.replay(sample, cal.BASELINE_POLICY)
+    assert [u["targets"] for u in run["stages"]["proposal"]["units"]] == [
+        ["E_A", "E_B"],
+        ["E_C"],
+    ]
+    assert [u["targets"] for u in run["stages"]["validated"]["units"]] == [
+        ["E_A", "E_B"],
+        ["E_C"],
+    ]
+    report = cal.evaluate([sample], cal.BASELINE_POLICY)
+    assert report["stages"]["proposal"]["target_accuracy"] == {
+        "hits": 1,
+        "denominator": 1,
+        "value": 1.0,
+    }
+    assert report["stages"]["validated"]["target_accuracy"] == {
+        "hits": 1,
+        "denominator": 1,
+        "value": 1.0,
+    }

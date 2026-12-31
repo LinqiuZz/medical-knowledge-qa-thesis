@@ -460,11 +460,11 @@ def _proposal_stage(decoded, units):
         if clarify:
             targets = []
         else:
-            targets = [
+            targets = _dedupe([
                 m["entity_id"]
                 for m, role in zip(units[i]["mentions"], roles)
                 if role in {"target", "comparison"}
-            ]
+            ])
             if antecedent is not None and antecedent < i:
                 # raw proposal follows the same order-sensitive inheritance rule
                 targets = _dedupe(targets + out[antecedent]["targets"])
