@@ -6,7 +6,7 @@ from time import perf_counter
 import httpx
 
 from . import usage_governance, safety, store, subquestion_result, textbooks
-from .focus import requested_detail
+from .focus import requested_detail, requested_detail_after_subject
 from .planning import Gap
 from .recall import Recall
 from .retrieval import retrieve
@@ -205,6 +205,16 @@ def _answer_one(q, recall: Recall, *, reviewer, compound=False):
         if not picked and trace["review"]["decision"] != "reject":
             return done("insufficient", "本次证据复核未完成，请稍后重试。")
     detail = None if result.proof else requested_detail(q._plan.get("query",q.question))
+    if (
+        detail is None
+        and not result.proof
+        and intent == "definition"
+        and len(ids) == 1
+    ):
+        aliases = catalogue.get(ids[0], {}).get("aliases") or ()
+        detail = requested_detail_after_subject(
+            q._plan.get("query", q.question), aliases
+        )
     # In “提到的 X 是什么” X itself may be an alias. Only exempt an
     # exact match for the single resolved definition, never a partial name.
     if (

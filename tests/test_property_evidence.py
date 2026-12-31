@@ -5,7 +5,7 @@ import pytest
 from app import chain, entity_roles
 from app.compound import split_question
 from app.decision import boundary
-from app.focus import requested_detail
+from app.focus import requested_detail, requested_detail_after_subject
 from app.properties import property_filter
 
 
@@ -66,6 +66,20 @@ def test_typo_requires_confirmation_and_detail_still_checked():
     assert typo["ambiguous"] and typo["candidates"] == ["w"] and not typo["targets"]
     assert requested_detail("它所属的检查里某术语是什么意思") is None
     assert requested_detail("它所属的检查里某术语的直径是多少") == "直径"
+
+
+def test_requested_detail_after_subject_without_possessive():
+    aliases = ("植入式循环记录仪", "ILR", "循环记录仪")
+    assert requested_detail_after_subject("植入式循环记录仪固件版本号是什么？", aliases) == "固件版本号"
+    assert requested_detail_after_subject("植入式循环记录仪的固件版本号是什么？", aliases) == "固件版本号"
+    assert requested_detail_after_subject("植入式循环记录仪设备编号是什么？", aliases) == "设备编号"
+    assert requested_detail_after_subject("植入式循环记录仪是什么？", aliases) is None
+    assert requested_detail_after_subject("植入式循环记录仪是什么检查？", aliases) is None
+    assert requested_detail_after_subject("植入式循环记录仪检查是什么？", aliases) is None
+    assert requested_detail_after_subject("植入式循环记录仪有几个电极？", aliases) is None
+    assert requested_detail_after_subject("NORM 怎么翻译？", ("NORM",)) is None
+    assert requested_detail_after_subject("解释一下 QRS 这个术语", ("QRS",)) is None
+    assert requested_detail_after_subject("QRS 是什么意思？", ("QRS",)) is None
 
 
 def test_bridge_reuse_preserves_real_direction_and_requires_explicit_text():

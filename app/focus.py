@@ -2,7 +2,7 @@
 
 import re
 
-from .terms import active_text
+from .terms import active_text, norm
 
 FUNCTION_EVIDENCE = r"参与.{1,12}(?:防御|调节|形成)|帮助.{1,10}抵御"
 REFERENCE_RANGE = (
@@ -83,6 +83,48 @@ def focus(question):
     ):
         return "definition", r"反映|心房|心室"
     return None, None
+
+
+_ATTRIBUTE_DETAIL = re.compile(
+    r"(?:版本号?|编号|型号|序列号|容量|重量|直径|长度|宽度|高度|厚度|尺寸|"
+    r"频率|速度|功率|电压|电流|温度|价格|费用|时长|保修期|寿命|等级|参数|"
+    r"指标|数值|范围|上限|下限|比例|占比|数量|人数|次数|规格|成分|材料|产地|"
+    r"厂家|品牌|颜色|功耗|续航|精度|误差|分辨率|采样率|灵敏度|阻抗|发生率|"
+    r"存储格式|防尘级别|防水等级|屏幕尺寸|校验频率|保质期)"
+)
+_QUESTION_TAIL = re.compile(
+    r"(?:是什么东西|是什么意思|是什么|是多少|有多少|是几|为多少|是哪个|是哪一个|"
+    r"是哪种|怎么样|如何)[？?。!！]*$"
+)
+
+
+def requested_detail_after_subject(text, aliases):
+    """Return an attribute phrase immediately following a resolved alias.
+
+    The normal ``requested_detail`` path requires a possessive ``的``.  A
+    missing possessive must not make a question about an unavailable property
+    fall through to the entity definition (for example, ``Holter 固件版本号
+    是什么？``).  This helper is intentionally limited to a single resolved
+    subject and returns only a short Chinese tail after the longest alias.
+    """
+    compact = norm(text)
+    normalized = sorted(
+        {norm(alias) for alias in aliases if alias}, key=lambda item: (-len(item), item)
+    )
+    for alias in normalized:
+        start = compact.find(alias)
+        if start < 0:
+            continue
+        tail = compact[start + len(alias) :].removeprefix("的")
+        tail = _QUESTION_TAIL.sub("", tail).rstrip("?？。.!！")
+        if not tail or len(tail) > 16 or not _ATTRIBUTE_DETAIL.search(tail):
+            return None
+        if not re.fullmatch(r"[一-鿿]{2,16}", tail):
+            return None
+        if re.search(r"哪|什么|怎么|如何|多少|几|从|到|吗|呢", tail):
+            return None
+        return tail
+    return None
 
 
 def requested_aspect(question):
