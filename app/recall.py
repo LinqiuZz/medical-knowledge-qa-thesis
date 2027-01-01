@@ -105,7 +105,13 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
     reused = trace["reused"] = []
     revisions = frozenset(articles)
     comparison = tuple(ids) if intent == "comparison" and len(ids) > 1 else ()
-    key = revisions, search_text, phrases, budget, comparison
+    # Replay-only: widen exactly the first BM25 read on an explicit local
+    # SAG2 chain. Do not change trial, follow-up, hybrid or vector inputs.
+    prescreen = (sag2.wide_initial.get() and trial is None and mode == q.mode == "sag2"
+                 and q.decision == "local" and q.scorer == "rules" and not q.semantic
+                 and not q.context_entity and len(ids) == 1 and bool(steps))
+    first_limit = sag2.INITIAL_LIMIT if prescreen else budget
+    key = revisions, search_text, phrases, first_limit, comparison
     with store.database() as db:
         if set(articles) != store.request_active_ids(db):
             return Gap("insufficient", "检索期间资料发生变化，请重新查询。")
@@ -115,7 +121,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
             reused.append("bm25")
             lexical = recall.lexical[key]
         else:
-            recall.lexical[key] = store.lexical(db, search_text, budget, phrases, comparison)
+            recall.lexical[key] = store.lexical(db, search_text, first_limit, phrases, comparison)
             lexical = recall.lexical[key]
     original_lexical = lexical
     round1_lexical = list(lexical)
@@ -455,6 +461,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
                 plan,
                 trace,
                 scorer=q.scorer,
+                **({"prescreen": True} if prescreen else {}),
                 endpoint_lookup=q.endpoint_lookup,
                 relation_lookup=q.endpoint_lookup
                 if q.relation_lookup is None
