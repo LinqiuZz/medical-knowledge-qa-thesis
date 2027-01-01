@@ -277,6 +277,12 @@ def _text_cased(value: object) -> str:
     )
 
 
+def _has_negation(masked_scope: str) -> bool:
+    # Include the predicate itself: 有 can be the second character of 没有.
+    # Restrict this extension to qualification's alias-masked scope.
+    return "没有" in masked_scope or bool(_NEGATIVE.search(masked_scope))
+
+
 def _value_present(
     value: str,
     text: str,
@@ -841,7 +847,7 @@ def _clause_reasons(
             qualifier = _text(constraint.qualifier)
             if not qualifier or qualifier not in clause:
                 local.add("qualifier_conflict")
-        if bool(_NEGATIVE.search(masked_clause)) != bool(constraint.negated):
+        if _has_negation(masked_clause) != bool(constraint.negated):
             local.add("negation_conflict")
         if local:
             return local
@@ -911,9 +917,7 @@ def _clause_reasons(
         scope_start = 0
         for boundary in _NEGATION_SCOPE_STOP.finditer(masked_clause, 0, position):
             scope_start = boundary.end()
-        negated = bool(
-            _NEGATIVE.search(masked_clause[scope_start : position + len(predicate)])
-        )
+        negated = _has_negation(masked_clause[scope_start : position + len(predicate)])
         if negated != bool(constraint.negated):
             local.add("negation_conflict")
 
