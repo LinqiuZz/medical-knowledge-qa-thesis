@@ -128,13 +128,13 @@ def certificate(text, ids, card, catalogue, vocabulary, context=()):
     return None
 
 
-def rank(native, q, query, pool, articles, catalogue, evidence, trace, *, trial, policy, lookup, text):
+def rank(native, q, query, pool, articles, catalogue, evidence, trace, *, trial, policy, lookup, text, wide=False):
     result = native(q, query, pool, articles, catalogue, evidence, trace, trial=trial)
     if (trial is not None or not isinstance(result, retrieval.Retrieval) or result.ranked
             or result.intent not in {"definition", "context"} or query.excluded
             or query.path or query.scope or query.aspect or query.required or q.context_entity
             or q.reply_to or q.attachments or q.generator != "extract" or q.reviewer != "none"
-            or q.decision != "local" or len(pool.cards) > min(q.candidate_limit, 4)
+            or q.decision != "local" or len(pool.cards) > min(q.candidate_limit, 16 if wide and policy == 'local' else 4)
             or [*query.context, *result.ids] != q._plan.get("targets") or q._plan.get("query") != q.question
             or any(q._plan.get(k) for k in ("ambiguous", "candidates", "reference", "linked",
                                              "missing_context", "depends_on", "context_sources"))
@@ -178,8 +178,8 @@ def rank(native, q, query, pool, articles, catalogue, evidence, trace, *, trial,
                                {pid: (1,)}, proof=(pid,))
 
 
-def experiment(text, policy, lookup):
+def experiment(text, policy, lookup, *, wide=False):
     if policy not in {"local", "proposal", "confirmed"}:
         raise ValueError("unknown policy")
     return patch.object(retrieval, "_rank_evidence", partial(rank, retrieval._rank_evidence,
-                                                            text=text, policy=policy, lookup=lookup))
+                                                            text=text, policy=policy, lookup=lookup, wide=wide))
