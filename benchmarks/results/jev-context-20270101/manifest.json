@@ -1,0 +1,22 @@
+{
+  "date": "2027-01-01",
+  "base": "310766113142d385446079e497378c190409e11a",
+  "sha256_lf": {
+    "app/context_proof.py": "2d9ed1e8af8b6429b34b0ac9dd92456ad0039b2dfd6943e0d0bb775ef855c785",
+    "app/entity_roles.py": "5441cc510b3dab687b9b01cc31cd40b107469667234e0c4b5d6d9d3937fcbb06",
+    "app/hierarchy.py": "73f7be7fdf3ea3cf1a71dbd07b33b8e24bd545d938f4246b06db5becd827703b",
+    "app/qualification.py": "4e27c07bad22fa978e3452c7009a8b7b8f2f19a422618fadadff46f42b37cf52",
+    "app/qualification_adapter.py": "ba68643a149580ec7202586738bc287a5189052d09df769b45414e5ffd9358f9",
+    "app/retrieval.py": "a52c3ded689e6a660272c6662d75cc2d5237ea32b4b0ea4af79a7881592b2496",
+    "benchmarks/context_replay.py": "cc7192d0fe5ccb32b281f9c17751f63ca53a9596af5d21e78210fc9c37bf8d53",
+    "benchmarks/hierarchy_replay.py": "2fb9ba8f2be8cdeac6b5a2ddebbb7db21f0989310aeb5b20b812e9ea31a6c819",
+    "tests/test_context_replay.py": "bca703ae63ff5d4d579a9c7b6e1ee05aceeeb7a0023b95c3b6d0fb8be4428923",
+    "tests/test_hierarchy_replay.py": "0af608461e896ba1ef608cfc8ce48a79de6634b22f747b708ddb27b6eb97723d",
+    "tests/test_qualification_shadow.py": "9a7e8e821b2fbe0c4173dffc5b48e90550b4d35f4ced542133b28bc4539d9641",
+    "benchmarks/e2/design.json": "2e50fa441a579d1a206d81fb46d1151b33a025bc3a354b64cab504c5a6ba428b",
+    "benchmarks/e2_run/score.py": "54c3ea5b205dd63b2551388500d2ff4317e54d9f4ed07bdc91115acb7b344299",
+    "benchmarks/e2_run/replay.py": "08e63dc925f79ab9e07b0f6fd54003d461e9daae28f07859f77a5adef9cd46a7",
+    "benchmarks/results/jev-context-20270101/metrics.json": "5434d21dec5039301fa00dce59689d7cdc6743578000357e4d4603c9d8b382c9",
+    "benchmarks/results/jev-context-20270101/README.md": "ca5706de31ff7970b39906530ea45ba0a6126604d02d82ba391a83240f269df0"
+  }
+}

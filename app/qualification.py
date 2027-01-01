@@ -316,6 +316,8 @@ class Constraint:
     qualifier  optional condition phrase required in the same clause.
     unique     when True, a relation with several published targets is
                ambiguous_relation instead of an arbitrary pick.
+    enumerate_objects requires a complete, explicitly named list of the
+               published forward objects on this very passage.
     """
 
     predicate: str = ""
@@ -325,6 +327,7 @@ class Constraint:
     modifier: str = ""
     qualifier: str = ""
     unique: bool = False
+    enumerate_objects: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -471,7 +474,9 @@ def _iter_sentences(text: str) -> Iterable[tuple[str, int, int]]:
         yield piece
 
 
-def _iter_clauses(sentence: str, base: int) -> Iterable[tuple[str, int, int]]:
+def _iter_clauses(
+    sentence: str, base: int, *, list_heading: bool = False
+) -> Iterable[tuple[str, int, int]]:
     # Preserve valid ASCII thousands separators inside numeric tokens (e.g.
     # 1,000 or 1,234,567.5) and numeric ratios (e.g. 3:2) while still splitting
     # on ordinary clause commas and colons.
@@ -481,6 +486,12 @@ def _iter_clauses(sentence: str, base: int) -> Iterable[tuple[str, int, int]]:
     protected = _numeric_expression_spans(sentence)
     start = 0
     for match in _CLAUSE_STOP.finditer(sentence):
+        # A registered HPO identifier is part of the subject. Its owner is
+        # checked again when validating the complete list, never inferred.
+        if (list_heading and match.group() == ":"
+                and sentence[:match.start()].endswith(("（HP", "(HP"))
+                and re.match(r"[0-9]{7}[）)]", sentence[match.end():])):
+            continue
         if match.group() in {",", "，"} and any(
             span_start < match.start() < span_end for span_start, span_end in protected
         ):
@@ -1052,6 +1063,7 @@ def _coerce_constraint(value: Constraint | Mapping[str, Any]) -> Constraint:
             "modifier",
             "qualifier",
             "unique",
+            "enumerate_objects",
         }
         return Constraint(**{key: value[key] for key in allowed if key in value})
     raise TypeError("constraint must be a Constraint or mapping")
@@ -1119,6 +1131,43 @@ def _make_verdict(
 def _best_reason(reasons: Iterable[str]) -> str:
     values = set(reasons) or {"semantic_uncertain"}
     return max(values, key=lambda value: _REASON_RANK.get(value, 0))
+
+
+def _complete_object_list(snapshot, card, target, predicate, clause, owners):
+    """Check a list assertion against both the cited edges and the full projection."""
+    objects = {obj for src, label, obj in snapshot.relations
+               if src == target and label == predicate}
+    edges = _candidate_relations(card)
+    local = {obj for src, label, obj in edges if src == target and label == predicate}
+    if (not predicate or not objects or target in objects or local != objects
+            or not objects.issubset(card.get("entities", ()))
+            or any(dst == target and label == predicate for _, label, dst in edges)):
+        return False
+    subject, sep, values = norm(clause).partition(norm(predicate))
+    if not sep or not values.startswith(("为", "是")):
+        return False
+    # HPO headings may include the stable identifier after the display name.
+    labels = {norm(name) for name in snapshot.aliases.get(target, ()) if name}
+    subject = subject.removesuffix("的")
+    if subject.endswith(")") and "(" in subject:
+        subject, _, identifier = subject[:-1].rpartition("(")
+        if identifier not in labels or owners.get(_text(identifier)) != {target}:
+            return False
+    if subject not in labels or owners.get(_text(subject)) != {target}:
+        return False
+    names = values[1:].split("、")
+    if len(names) != len(objects):
+        return False
+    bound = set()
+    for name in names:
+        ids = owners.get(_text(name), ())
+        if not name or len(ids) != 1:
+            return False
+        entity = next(iter(ids))
+        if name not in {norm(x) for x in snapshot.aliases.get(entity, ())}:
+            return False
+        bound.add(entity)
+    return bound == objects
 
 
 def _evaluate_candidate(
@@ -1190,8 +1239,9 @@ def _evaluate_candidate(
     supported_objects: dict[int, set[str]] = {}
 
     sentences = list(_iter_sentences(summary))
+    listing = any(c.enumerate_objects for c in constraints)
     for sentence_index, (sentence, sentence_start, sentence_end) in enumerate(sentences):
-        for clause, _, _ in _iter_clauses(sentence, 0):
+        for clause, _, _ in _iter_clauses(sentence, 0, list_heading=listing):
             normalized_clause = _text(clause)
             numeric_clause = _text_cased(clause)
             outcomes = [
@@ -1206,6 +1256,11 @@ def _evaluate_candidate(
                 )
                 for constraint in constraints
             ]
+            for constraint, reasons in zip(constraints, outcomes, strict=True):
+                if constraint.enumerate_objects and not reasons and not _complete_object_list(
+                    snapshot, candidate, subquestion.target, constraint.predicate, clause, owners
+                ):
+                    reasons.add("value_conflict")
             clause_records.append((normalized_clause, outcomes))
             if all(not reasons for reasons in outcomes):
                 if supporting_span is None:

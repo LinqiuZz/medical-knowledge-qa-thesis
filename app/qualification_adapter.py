@@ -15,10 +15,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping, Sequence
 
+from .phenotypes import UP
 from .properties import _NEGATIVE, _normalize
 from .qualification import Constraint, PublishedSnapshot, Subquestion, qualify
 from .terms import norm
@@ -140,11 +142,14 @@ def published_snapshot(
             dict.fromkeys(str(name) for name in names if name)
         )
 
+    retired = frozenset(str(item) for item in withdrawn)
     subjects = None if relation_subjects is None else set(relation_subjects)
     relations: list[tuple[str, str, str]] = []
     seen: set[tuple[str, str, str]] = set()
     for candidate_id, card in (evidence or {}).items():
-        if candidate_id not in revisions:
+        if candidate_id not in revisions or candidate_id in retired:
+            continue
+        if card.get("revision", revisions[candidate_id]) != revisions[candidate_id]:
             continue
         for edge in card.get("relations") or ():
             try:
@@ -163,7 +168,7 @@ def published_snapshot(
 
     return PublishedSnapshot(
         revisions=revisions,
-        withdrawn=frozenset(str(item) for item in withdrawn),
+        withdrawn=retired,
         aliases=aliases,
         relations=tuple(relations),
     )
@@ -220,6 +225,8 @@ def map_query(
     query: Any,
     question: str,
     subquestion_id: Any,
+    *,
+    reference: str | None = None,
 ) -> MappingResult:
     """Map one local QueryPlan to the issue #8 structure, or give a reason.
 
@@ -247,6 +254,8 @@ def map_query(
         # #23 main regression: a dimension restriction has no Subquestion
         # field, so mapping the same query would silently widen its scope.
         return MappingResult(None, "invalid_plan", "unsupported_dimension")
+    if getattr(query, "scope", None):
+        return MappingResult(None, "invalid_plan", "unsupported_source_scope")
     if getattr(query, "context", ()):
         return MappingResult(None, "invalid_plan", "unsupported_context")
 
@@ -313,6 +322,21 @@ def map_query(
     intent = str(getattr(query, "intent", "") or "")
     if intent not in {"definition", "context"}:
         return MappingResult(None, "invalid_plan", "unsupported_intent")
+    # The referent of a follow-up can be the object of an inverse
+    # relation. Its own definition proves neither the inverse nor an
+    # arbitrary requested attribute. Only map a complete forward list.
+    text = norm(question).rstrip("?。")
+    if reference == target and re.fullmatch(
+        rf"(?:它|其|该表型|这个表型)的?{UP}(?:有|是|包括)?哪些(?:表型)?", text
+    ):
+        return MappingResult(Subquestion(
+            text=question, target=target, excluded=excluded, id=str(subquestion_id),
+            constraints=(Constraint(predicate=UP, enumerate_objects=True),),
+        ), "direct_parents")
+    if re.search(r"[上下]位表型|[父子]级表型|直接[父子]类", text):
+        return MappingResult(None, "invalid_plan", "unbound_relation")
+    if intent == "context":
+        return MappingResult(None, "invalid_plan", "unbound_context")
     subquestion = Subquestion(
         text=question,
         target=target,
@@ -382,6 +406,7 @@ def shadow_record(
     withdrawn: Iterable[str] = (),
     subquestion_id: Any = "",
     budget: int | None = None,
+    reference: str | None = None,
 ) -> dict[str, Any]:
     """Qualify the same ordered candidate snapshot for one subquestion."""
 
@@ -395,7 +420,7 @@ def shadow_record(
         }
 
     try:
-        mapped = map_query(query, question, subquestion_id)
+        mapped = map_query(query, question, subquestion_id, reference=reference)
     except Exception as exc:  # noqa: BLE001 - a shadow must not break an answer
         return failure_record(
             "mapping", exc, subquestion_id=subquestion_id, question=question
