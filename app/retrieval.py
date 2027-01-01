@@ -4,9 +4,9 @@ import re
 from .request_context import experiment
 from dataclasses import dataclass, replace
 
-from . import chain, db_trace, entity_roles, qualification_adapter, retrieval_tools, store
+from . import chain, context_proof, db_trace, entity_roles, hierarchy, qualification_adapter, retrieval_tools, store
 from .focus import FUNCTION_EVIDENCE
-from .planning import Gap, parse
+from .planning import Gap, QueryPlan, parse
 from .recall import collect
 from .terms import norm
 
@@ -179,6 +179,17 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
                 question=q.question,
             )
     query = parse(q, catalogue, evidence, vocabulary)
+    protected = original._plan.get("_context_target")
+    if protected and (isinstance(query, Gap) or query.ids != [protected]):
+        return Gap("clarify", "排除条件与解析出的查询对象不一致，请明确目标。")
+    proof = original._plan.get("_context_proof")
+    if isinstance(proof, context_proof.Proof):
+        if (experiment.get() is not None or q.decision != "local" or q.generator != "extract"
+                or q.reviewer != "none" or q.mode != "sag2" or q.semantic or q.rerank
+                or q.attachments or q.reply_to or proof.target not in catalogue
+                or not context_proof.verified(original._plan, proof, evidence, store.request_active_ids())):
+            return Gap("insufficient", "当前无法核对问题所需的出处。")
+        query = QueryPlan([proof.target], "definition", None, None, None, None)
     if isinstance(query, Gap):
         return query
     if contract is not None:
@@ -198,6 +209,20 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
     if isinstance(pool, Gap):
         return pool
     candidates = pool.cards
+    if isinstance(proof, context_proof.Proof):
+        # A matched graph edge is a proposal. Only the bounded pool may supply proof.
+        picked = [c for c in candidates if c["id"] == proof.passage]
+        if (len(candidates) > q.candidate_limit or len(picked) != 1
+                or picked[0] != evidence[proof.passage]):
+            return Gap("insufficient", "候选中缺少完整的直接依据。")
+        card = picked[0]
+        trace["context_proof"] = dict(reason=proof.reason)
+        trace["filter"] = _filter_trace(
+            candidates, [card], wanted={proof.target}, required=None, aspect=None, excluded=set(), paths={}
+        )
+        trace["candidates"] = dict(budget=q.candidate_limit, retrieved=len(candidates), eligible=1)
+        return Retrieval(query.intent, query.ids, catalogue, evidence, {}, [card],
+                         {proof.passage: (1,)}, proof=(proof.passage,))
     if not trial:
         alternative = retrieval_tools.inspect(original, query, catalogue, evidence, candidates, trace)
         if alternative and retrieval_tools.offline_replay.get():
@@ -229,6 +254,7 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
                         evidence=evidence,
                         withdrawn=retired,
                         subquestion_id=q._plan.get("subquestion_id"),
+                        reference=q._plan.get("reference") if q._plan.get("context_sources") else None,
                         budget=q.candidate_limit,
                     )
             except Exception as exc:  # noqa: BLE001 - must not change the answer
@@ -242,13 +268,53 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
         if isinstance(shadow, dict):
             shadow["qualification"] = record
 
+    if (hierarchy.offline_comparison.get() and not trial and q.generator == "extract"
+            and q.reviewer == "none" and q.decision == "local" and not q.context_entity
+            and hierarchy.match(original.question, q._plan, query, vocabulary)):
+        if retired_error:
+            return Gap("insufficient", "无法核对版本。")
+        if not shadow_on:
+            retired = store.request_withdrawn_ids(qualification_adapter.retired_candidate_ids)
+        decision = hierarchy.prove(original.question, query.ids, candidates, articles,
+                                   catalogue, evidence, retired, q.candidate_limit)
+        return _hierarchy_evidence(query, candidates, decision, trace, q.candidate_limit, catalogue, evidence)
+
     if query.path:
         return _chain_evidence(
             q, query, candidates, pool.paths, catalogue, evidence, trace, trial=trial
         )
-    return _rank_evidence(
+    result = _rank_evidence(
         q, query, pool, articles, catalogue, evidence, trace, trial=trial
     )
+    if original._plan.get("_require_test") and not isinstance(result, Gap):
+        if not any(any(catalogue[e]["kind"] == "检查" for e in card["entities"])
+                   for card in result.ranked):
+            return Gap("insufficient", "现有定义没有直接说明所问的检查。")
+    return result
+
+
+def _hierarchy_evidence(query, candidates, decision, trace, budget, catalogue, evidence):
+    """Keep a single verified relationship and let QA recheck its citation."""
+    ids = query.ids
+    picked = [c for c in candidates if decision.passage and c["id"] == decision.passage]
+    trace["hierarchy"] = dict(reason=decision.reason, reasons=list(decision.reasons))
+    trace["intent"] = "comparison"
+    trace["filter"] = _filter_trace(
+        candidates, picked, wanted=set(ids), required=None, aspect=None, excluded=set(), paths={}
+    )
+    trace["candidates"] = dict(budget=budget, retrieved=len(candidates), eligible=len(picked))
+    trace["evidence_filter"] = {c["id"]: "eligible" if c in picked else "UNPROVEN_RELATION"
+                                for c in candidates}
+    qualification_adapter.note_legacy(trace)
+    if decision.reason == "conflicting_direction":
+        return Gap("clarify", "资料中的层级方向相互冲突，请核对所指的分类。")
+    if len(picked) != 1:
+        return Gap("insufficient", "未找到能直接证明这两个表型层级关系的段落。")
+    pid = decision.passage
+    edge = {"from": decision.child, "to": decision.parent,
+            "predicate": hierarchy.UP, "support": pid}
+    return Retrieval("comparison", ids, catalogue, evidence, {pid: [edge]}, picked,
+                     {pid: (1,)}, proof=(pid,))
 
 
 def _chain_evidence(q, query, candidates, paths, catalogue, evidence, trace, *, trial):

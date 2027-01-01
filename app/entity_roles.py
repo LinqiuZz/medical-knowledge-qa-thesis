@@ -31,6 +31,26 @@ REF = re.compile(f"(?:{REFERENCE.pattern})|(?:{DEICTIC.pattern})|(?:{POINTER.pat
 TERM_SUFFIX = re.compile(r"这(?:个|一)(?:缩写|术语)\s*[。？！?!]*$")
 
 
+def ambiguous_pair_reference(text, plan):
+    """Offline guard for a singular possessive following two active subjects."""
+    mentions = plan.get("mentions", ())
+    if (len(mentions) != 2 or plan.get("reference") or plan.get("antecedent") is not None
+            or plan.get("ambiguous") or POINTER.search(text)
+            or any(m["role"] not in {"target", "comparison"} for m in mentions)):
+        return False
+    subjects = [m["entity_id"] for m in mentions]
+    if subjects != plan.get("targets") or subjects[0] == subjects[1]:
+        return False
+    a, b = mentions
+    if not 0 <= a["start"] < a["end"] < b["start"] < b["end"] <= len(text):
+        return False
+    join = text[a["end"]:b["start"]].strip()
+    tail = text[b["end"]:].lstrip()
+    return bool(re.fullmatch(r"和|与|跟|、|或|以及", join) and re.match(
+        r"(?:相比|比较|对比|这两个(?:概念|术语|表型))?(?:时|中|之间)?[，,：:]\s*它的", tail
+    ))
+
+
 def excluded_entities(plan):
     """Only an explicit positive mention can override an exclusion, never history."""
     mentions = plan.get("mentions", [])

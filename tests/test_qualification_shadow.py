@@ -381,13 +381,18 @@ def test_published_snapshot_projects_only_loaded_publication_data():
                 {"subject": "X", "predicate": "无关", "object": "B"},
             ]
         },
-        "rA.2": {"relations": []},
+        "rA.2": {"revision": "old", "relations": [
+            {"subject": "A", "predicate": "已过期", "object": "B"}
+        ]},
+        "rB.1": {"revision": "rB", "relations": [
+            {"subject": "A", "predicate": "已撤稿", "object": "B"}
+        ]},
         "rZ.1": {
             "relations": [{"subject": "A", "predicate": "已撤稿", "object": "B"}]
         },
     }
     snapshot = adapter.published_snapshot(
-        articles, catalogue, evidence, ["rB.1"], relation_subjects=("A",)
+        articles, catalogue, evidence, iter(["rB.1"]), relation_subjects=("A",)
     )
     assert snapshot.revisions == {"rA.1": "rA", "rA.2": "rA", "rB.1": "rB"}
     assert snapshot.withdrawn == frozenset({"rB.1"})
@@ -1192,3 +1197,70 @@ def test_note_legacy_accepts_same_ordered_unique_snapshot():
         "changed": 1,
         "unchanged": 1,
     }
+
+
+@pytest.mark.parametrize("change, text, reason", [
+    ({"scope": "教材乙"}, "仅按教材乙，甲是什么？", "unsupported_source_scope"),
+    ({"scope": "教材乙", "property_match": _pm()}, "根据教材乙，甲抑制什么？", "unsupported_source_scope"),
+    ({"intent": "context"}, "哪种表型以它作为直接上位表型？", "unbound_relation"),
+    ({"intent": "definition"}, "它的直接下位表型之一是什么？", "unbound_relation"),
+    ({"intent": "context"}, "它的一个下位表型具有什么特征？", "unbound_relation"),
+    ({"intent": "context"}, "它的直接上位表型有哪些？", "unbound_relation"),
+    ({"intent": "context"}, "它支持哪些功能？", "unbound_context"),
+])
+def test_unrepresented_conditions_cannot_become_target_only(change, text, reason):
+    query = _plan(**change)
+    mapping = adapter.map_query(query, text, "2")
+    assert mapping.subquestion is None and mapping.reason == reason
+
+
+def test_parent_followup_needs_bound_reference_and_complete_forward_edges():
+    query = _plan(ids=["child"], intent="context")
+    text = "该表型的直接上位表型有哪些？"
+    edges = [dict(subject="child", predicate="直接上位表型", object=p) for p in ("x", "y")]
+    card = dict(id="r.1", revision="r", summary="甲型的直接上位表型为乙型、丙型。",
+                entities=["child", "x", "y"], relations=edges)
+    catalogue = {k: dict(name=v, aliases=[v]) for k, v in
+                 (("child", "甲型"), ("x", "乙型"), ("y", "丙型"))}
+
+    def check(candidate, reference="child", pool=None, question=text, withdrawn=()):
+        return adapter.shadow_record(
+            query, question, [candidate], articles={"r": {"passages": [candidate]}},
+            catalogue=catalogue, evidence=pool or {"r.1": candidate},
+            reference=reference, subquestion_id="2", budget=4, withdrawn=withdrawn,
+        )
+
+    record = check(card)
+    assert record["status"] == "ok" and record["mapping"] == "direct_parents"
+    assert record["verdicts"][0]["eligible"]
+    assert record["verdicts"][0]["span"]["revision"] == "r"
+    catalogue["child"]["aliases"].append("HP:9999999")
+    heading = dict(card, summary="甲型（HP:9999999）的直接上位表型为乙型、丙型。另有说明。")
+    assert check(heading)["verdicts"][0]["eligible"]
+    assert not check(dict(heading, summary="甲型（HP:1234567）的直接上位表型为乙型、丙型。"))["verdicts"][0]["eligible"]
+    assert check(card, "other")["status"] == "skipped"
+    assert check(card, question="它的直接上位表型是哪个？")["status"] == "skipped"
+    assert check(card, question="它的直接上位表型有哪些特征？")["status"] == "skipped"
+    assert check(card, withdrawn=["r.1"])["verdicts"][0]["reason"] == "withdrawn"
+    other = dict(card, id="r.2", relations=edges + [
+        dict(subject="child", predicate="直接上位表型", object="z")
+    ])
+    extended = adapter.shadow_record(
+        query, text, [card], articles={"r": {"passages": [card, other]}},
+        catalogue=catalogue, evidence={"r.1": card, "r.2": other}, reference="child", subquestion_id="2", budget=4,
+    )
+    assert not extended["verdicts"][0]["eligible"]
+    for changed in (
+        dict(card, summary=card["summary"] + "甲型的直接上位表型不是乙型。"),
+        dict(card, summary="甲型的直接上位表型不是丙型。" + card["summary"]),
+        dict(card, summary="甲型的直接上位表型为乙型、乙型。"),
+        dict(card, summary="甲型的直接上位表型为乙型。"),
+        dict(card, summary="甲型的直接上位表型为乙型、丙型、丁型。"),
+        dict(card, summary="甲型的直接上位表型不是乙型、丙型。"),
+        dict(card, summary="甲型的直接上位表型为乙型。丙型另列。"),
+        dict(card, relations=[]),
+        dict(card, relations=[dict(subject="x", predicate="直接上位表型", object="child")]),
+    ):
+        tested = check(changed, pool={"r.1": card})
+        assert tested["status"] == "ok"
+        assert not tested["verdicts"][0]["eligible"]
