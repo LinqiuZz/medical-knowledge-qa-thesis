@@ -620,3 +620,43 @@ def test_source_coverage_counts_unreviewed_passages_without_edges(kb, monkeypatc
     ]
     assert sum(item["count"] for item in result["contract_gaps"]) == stats["published_relations"]
     assert sample.passages[0].excerpt not in str(result)
+
+
+def test_inventory_screens_excerpts_without_granting_approval(kb, monkeypatch):
+    from benchmarks.source_review_inventory import inventory
+
+    sample = article("other_fixture", "mixed", passages=3)
+    sample.passages[1].excerpt = "English excerpt"
+    sample.passages[2].excerpt = sample.passages[2].summary = "No Han"
+    sample.passages[2].relations.clear()
+    hpo = article("hpo_fixture", "ignore")
+    monkeypatch.setattr(store, "published", lambda db: {"r": sample, "h": hpo})
+    with store.database() as db:
+        report = inventory(db)
+    assert report["signals"] == {"excerpt_han": 1, "summary_only_han": 1, "no_han": 1}
+    assert report["missing_contract_or_review"] == 3
+    assert report["approved_excerpt_han_units"] == 0
+    assert report["rows"][0]["edges"] == [sample.passages[0].relations[0].model_dump()]
+    assert all(row["unit"] is None for row in report["rows"])
+    assert all(p.excerpt not in str(report) and p.summary not in str(report) for p in sample.passages)
+
+
+def test_inventory_deduplicates_and_tracks_withdrawal(kb):
+    from benchmarks.source_review_inventory import inventory
+
+    with store.database() as db:
+        before = inventory(db)
+    a = article("book_fixture", "invent", passages=2)
+    loc = source_contract.PassageLocation(1, "章", "页", "https://example.org/original")
+    rid = publish_via_contract(a, locations=[loc, replace(loc, passage=2)])
+    with store.database() as db:
+        current = inventory(db)
+        assert current == inventory(db)
+    rows = [r for r in current["rows"] if r["source"] == a.source]
+    assert len(rows) == 2 and rows[0]["unit"] == rows[1]["unit"]
+    assert all(not r["gaps"] and r["revision"] == rid for r in rows)
+    for field in ("approved_excerpt_han_units", "approved_excerpt_han_relation_units"):
+        assert current[field] == before[field] + 1
+    publication.withdraw(rid, "editor")
+    with store.database() as db:
+        assert inventory(db) == before
