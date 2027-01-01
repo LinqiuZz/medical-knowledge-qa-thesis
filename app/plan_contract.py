@@ -26,8 +26,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from .question_syntax import (
     background_groups,
     clauses,
+    exclusion_span,
     is_comparison,
     sentence_spans,
+    surface,
     without_quotes,
 )
 from .roles import ATTRIBUTE_TAIL
@@ -301,27 +303,34 @@ def _build_subquestion(
             )
         raw_mentions.append((a, b, list(ids), clause, abs_start, abs_end))
 
-    # An exclusion cue only excludes a following object.  A bare cue (for
-    # example “除此之外” or a treatment statement with “无需”) must not turn
-    # every entity in its clause excluded.  A cue without an explicit object
-    # mention is not an exclusion at all.
+    # Only qualify a span that contains a catalogue mention. An explicit
+    # dismissal can follow the mention, e.g. “甲不必解释”.
+    visible = surface(text)
     exclusion_ranges: dict[int, tuple[int, int]] = {}
     for clause in clauses:
-        cue = _exclusion_start(without_quotes(clause.text))
-        if cue is None:
-            continue
-        q_start = clause.start + cue
+        if bounds := exclusion_span(visible, clause.start - start, clause.end - start):
+            q_start, q_end = start + bounds[0], start + bounds[1]
+        else:
+            cue = _exclusion_start(without_quotes(clause.text))
+            if cue is None:
+                continue
+            q_start, q_end = clause.start + cue, clause.end
         if any(
-            q_start <= m_start and m_end <= clause.end
+            q_start <= m_start and m_end <= q_end
             for _, _, _, _, m_start, m_end in raw_mentions
         ):
-            exclusion_ranges[clause.index] = (q_start, clause.end)
+            exclusion_ranges[clause.index] = (q_start, q_end)
             kinds[clause.index] = "exclusion"
 
-    comparison = is_comparison(text, [ids[0] for _, _, ids in hits if len(ids) == 1])
+    # An excluded comparison/definition must not set the positive intent.
+    active = list(text)
+    for left, right in exclusion_ranges.values():
+        active[left - start:right - start] = " " * (right - left)
+    request = "".join(active)
+    comparison = is_comparison(request, [ids[0] for _, _, ids in hits if len(ids) == 1])
     if comparison:
         intent: Intent = "comparison"
-    elif _DEFINITION.search(text):
+    elif _DEFINITION.search(request):
         intent = "definition"
     else:
         intent = "ask"

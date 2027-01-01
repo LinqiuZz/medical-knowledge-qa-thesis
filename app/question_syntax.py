@@ -160,6 +160,44 @@ def clauses(text, separator=COMMA):
         yield start, len(text)
 
 
+# Direct instructions about what to ask, distinct from a negative predicate
+# such as “甲不是乙吗”. Inputs have balanced groups masked by surface().
+_DISMISS = re.compile(
+    r"(?:我)?(?:暂时|暂且|先)?(?:不问|不是(?:要)?问|没问|不想(?:知道|了解|问)|"
+    r"(?:别|不要|不必|无需|不用)(?:问|解释|说明|介绍|讲|谈|提|说|回答)|"
+    r"不(?:讨论|解释|讲|谈|考虑)|别管|撇开|略过|排除)|先放下"
+    r"|(?:我)?(?:想)?(?:问|说|了解|知道)的不是"
+)
+_RESUME = re.compile(r"(?:只|仅|单)(?:想|要)?(?:问|解释|说|讲|介绍|了解|知道|比较)|而是(?:问)?")
+_TRAILING = re.compile(r"(?:先)?(?:不必|无需|不用|别|不要)(?:解释|介绍|回答|说明|讲|提|说)\s*$")
+
+
+def exclusion_span(visible, start, end):
+    """Return a dismissed interval within one outer clause, in input offsets."""
+    clause = visible[start:end]
+    prefix = clause.lstrip()
+    if match := _DISMISS.match(prefix):
+        reopen = _RESUME.search(prefix, match.end())
+        if reopen and prefix[match.end():reopen.start()].strip():
+            return start, end - len(prefix) + reopen.start()
+        return start, end
+    if _TRAILING.search(clause):
+        return start, end
+    # “除了甲，还问乙” is additive. Only an explicit exclusive request
+    # in the next clause establishes a contrast here.
+    if prefix.startswith(("除了", "除去")) and _RESUME.match(visible[end:].lstrip("，, ")):
+        return start, end
+    # A correction may follow the question across a comma. A contrast
+    # within a factual question (“为什么是甲而不是乙”) is not a dismissal.
+    if match := re.search(r"而不是|而非|不问|不要解释", clause):
+        pos = start + match.start()
+        left = re.split(r"[,，]", visible[:pos].rstrip("，, "))[-1].strip()
+        if (left.endswith(("是什么", "什么意思", "的含义", "的定义"))
+                or left.startswith(("只问", "请解释", "我问的是", "我想问的是"))):
+            return pos, end
+    return None
+
+
 _EXPLICIT = re.compile(r"区别|异同|差别|差异|对比|相比|哪一?个.{0,12}更")
 _ATTRIBUTIVE = re.compile(r"不同的?(?:类型|种类|情况)")
 _DEGREE = re.compile(
