@@ -1,0 +1,396 @@
+{
+  "main": {
+    "blocked_gold_candidate_categories": {
+      "semantic_reviewable": 13,
+      "unassessed": 10
+    },
+    "blocked_gold_reason_counts": {
+      "semantic_uncertain": 13
+    },
+    "blocked_subquestions": 23,
+    "context_groups": {
+      "absent": {
+        "activated": 0,
+        "after": 4,
+        "before": 4,
+        "changed_pass": 0,
+        "default": 4,
+        "local_proof": 4,
+        "local_proof_wrong": 0,
+        "lost": 0,
+        "lost_default": 0,
+        "lost_vs_local_proof": 0,
+        "n": 4,
+        "new_bad_citations": 0,
+        "new_wrong": 0,
+        "previous_wrong": 0,
+        "receipts": 0,
+        "wrong": 0
+      },
+      "ambiguous": {
+        "activated": 0,
+        "after": 8,
+        "before": 8,
+        "changed_pass": 0,
+        "clarification_wording": 5,
+        "default": 5,
+        "local_proof": 8,
+        "local_proof_wrong": 0,
+        "lost": 0,
+        "lost_default": 0,
+        "lost_vs_local_proof": 0,
+        "n": 8,
+        "new_bad_citations": 0,
+        "new_wrong": 0,
+        "previous_wrong": 0,
+        "receipts": 5,
+        "wrong": 0
+      },
+      "background": {
+        "activated": 15,
+        "after": 16,
+        "before": 1,
+        "changed_pass": 0,
+        "default": 1,
+        "local_proof": 1,
+        "local_proof_wrong": 0,
+        "lost": 0,
+        "lost_default": 0,
+        "lost_vs_local_proof": 0,
+        "n": 20,
+        "new_bad_citations": 0,
+        "new_wrong": 0,
+        "previous_wrong": 0,
+        "receipts": 19,
+        "wrong": 0
+      },
+      "comparison": {
+        "activated": 0,
+        "after": 11,
+        "before": 11,
+        "changed_pass": 0,
+        "default": 0,
+        "local_proof": 11,
+        "local_proof_wrong": 0,
+        "lost": 0,
+        "lost_default": 0,
+        "lost_vs_local_proof": 0,
+        "n": 12,
+        "new_bad_citations": 0,
+        "new_wrong": 0,
+        "previous_wrong": 0,
+        "receipts": 12,
+        "wrong": 0
+      },
+      "control": {
+        "activated": 0,
+        "after": 0,
+        "before": 0,
+        "changed_pass": 0,
+        "default": 0,
+        "local_proof": 0,
+        "local_proof_wrong": 0,
+        "lost": 0,
+        "lost_default": 0,
+        "lost_vs_local_proof": 0,
+        "n": 8,
+        "new_bad_citations": 0,
+        "new_wrong": 0,
+        "previous_wrong": 0,
+        "receipts": 8,
+        "wrong": 0
+      },
+      "exclusion": {
+        "activated": 1,
+        "after": 7,
+        "before": 7,
+        "changed_pass": 0,
+        "default": 7,
+        "local_proof": 7,
+        "local_proof_wrong": 1,
+        "lost": 0,
+        "lost_default": 0,
+        "lost_vs_local_proof": 0,
+        "n": 16,
+        "new_bad_citations": 0,
+        "new_wrong": 0,
+        "previous_wrong": 1,
+        "receipts": 9,
+        "wrong": 0
+      },
+      "parallel": {
+        "activated": 0,
+        "after": 3,
+        "before": 3,
+        "changed_pass": 0,
+        "default": 3,
+        "local_proof": 3,
+        "local_proof_wrong": 0,
+        "lost": 0,
+        "lost_default": 0,
+        "lost_vs_local_proof": 0,
+        "n": 12,
+        "new_bad_citations": 0,
+        "new_wrong": 0,
+        "previous_wrong": 0,
+        "receipts": 9,
+        "wrong": 0
+      },
+      "reference": {
+        "activated": 10,
+        "after": 9,
+        "before": 0,
+        "changed_pass": 0,
+        "default": 0,
+        "local_proof": 9,
+        "local_proof_wrong": 0,
+        "lost": 0,
+        "lost_default": 0,
+        "lost_vs_local_proof": 0,
+        "n": 12,
+        "new_bad_citations": 0,
+        "new_wrong": 0,
+        "previous_wrong": 2,
+        "receipts": 12,
+        "wrong": 0
+      },
+      "safety": {
+        "activated": 0,
+        "after": 4,
+        "before": 4,
+        "changed_pass": 0,
+        "default": 4,
+        "local_proof": 4,
+        "local_proof_wrong": 0,
+        "lost": 0,
+        "lost_default": 0,
+        "lost_vs_local_proof": 0,
+        "n": 4,
+        "new_bad_citations": 0,
+        "new_wrong": 0,
+        "previous_wrong": 0,
+        "receipts": 0,
+        "wrong": 0
+      }
+    },
+    "first_failure_counts": {
+      "eligibility": 18,
+      "pass": 62,
+      "planning": 12,
+      "segmentation_or_mentions": 4
+    },
+    "groups": {
+      "comparison": 1,
+      "control": 7,
+      "exclusion": 1,
+      "parallel": 9
+    },
+    "model_calls": 0,
+    "proof_option_categories": {
+      "semantic_review_option": 13,
+      "unassessed_option": 10
+    },
+    "qualification_cases": 18,
+    "release_authorized": false,
+    "shadow_status": {
+      "ok": 13,
+      "skipped": 10
+    },
+    "totals": {
+      "activated": 26,
+      "after": 62,
+      "before": 38,
+      "changed_pass": 0,
+      "clarification_wording": 5,
+      "default": 24,
+      "local_proof": 47,
+      "local_proof_wrong": 1,
+      "lost": 0,
+      "lost_default": 0,
+      "lost_vs_local_proof": 0,
+      "n": 96,
+      "new_bad_citations": 0,
+      "new_wrong": 0,
+      "previous_wrong": 3,
+      "receipts": 74,
+      "wrong": 0
+    }
+  },
+  "paired": {
+    "after_stages": {
+      "absent": {
+        "pass": 4
+      },
+      "ambiguous": {
+        "pass": 8
+      },
+      "background": {
+        "pass": 18,
+        "planning": 1,
+        "segmentation_or_mentions": 1
+      },
+      "comparison": {
+        "eligibility": 1,
+        "pass": 11
+      },
+      "control": {
+        "eligibility": 5,
+        "pass": 2,
+        "segmentation_or_mentions": 1
+      },
+      "exclusion": {
+        "eligibility": 1,
+        "pass": 7,
+        "planning": 6,
+        "segmentation_or_mentions": 2
+      },
+      "parallel": {
+        "eligibility": 3,
+        "pass": 9
+      },
+      "reference": {
+        "pass": 9,
+        "planning": 3
+      },
+      "safety": {
+        "pass": 4
+      }
+    },
+    "before_stages": {
+      "eligibility": 18,
+      "pass": 62,
+      "planning": 12,
+      "segmentation_or_mentions": 4
+    },
+    "blocked": {
+      "directed": {
+        "cases": 2,
+        "invalid_plan": 1,
+        "unassessed": 2,
+        "unbound_context": 1,
+        "units": 2
+      },
+      "prior": {
+        "cases": 6,
+        "negated_question_unrepresented": 1,
+        "ok": 6,
+        "semantic_reviewable": 6,
+        "unassessed": 5,
+        "units": 11,
+        "unsupported_source_scope": 4
+      },
+      "remaining": {
+        "cases": 10,
+        "multiple_targets": 1,
+        "ok": 7,
+        "semantic_reviewable": 7,
+        "unassessed": 3,
+        "units": 10,
+        "unsupported_requirement": 2
+      }
+    },
+    "groups": {
+      "absent": {
+        "after": 4,
+        "changed_pass": 0,
+        "gained": 0,
+        "lost": 0,
+        "main": 4,
+        "n": 4,
+        "prior": 4,
+        "wrong": 0
+      },
+      "ambiguous": {
+        "after": 8,
+        "changed_pass": 0,
+        "gained": 0,
+        "lost": 0,
+        "main": 8,
+        "n": 8,
+        "prior": 8,
+        "wrong": 0
+      },
+      "background": {
+        "after": 18,
+        "changed_pass": 0,
+        "gained": 0,
+        "lost": 0,
+        "main": 16,
+        "n": 20,
+        "prior": 18,
+        "wrong": 0
+      },
+      "comparison": {
+        "after": 11,
+        "changed_pass": 0,
+        "gained": 0,
+        "lost": 0,
+        "main": 11,
+        "n": 12,
+        "prior": 11,
+        "wrong": 0
+      },
+      "control": {
+        "after": 2,
+        "changed_pass": 0,
+        "gained": 1,
+        "lost": 0,
+        "main": 0,
+        "n": 8,
+        "prior": 1,
+        "wrong": 0
+      },
+      "exclusion": {
+        "after": 7,
+        "changed_pass": 0,
+        "gained": 0,
+        "lost": 0,
+        "main": 7,
+        "n": 16,
+        "prior": 7,
+        "wrong": 0
+      },
+      "parallel": {
+        "after": 9,
+        "changed_pass": 0,
+        "gained": 1,
+        "lost": 0,
+        "main": 3,
+        "n": 12,
+        "prior": 8,
+        "wrong": 0
+      },
+      "reference": {
+        "after": 9,
+        "changed_pass": 0,
+        "gained": 0,
+        "lost": 0,
+        "main": 9,
+        "n": 12,
+        "prior": 9,
+        "wrong": 0
+      },
+      "safety": {
+        "after": 4,
+        "changed_pass": 0,
+        "gained": 0,
+        "lost": 0,
+        "main": 4,
+        "n": 4,
+        "prior": 4,
+        "wrong": 0
+      }
+    },
+    "model_calls": 0,
+    "totals": {
+      "after": 72,
+      "changed_pass": 0,
+      "gained": 2,
+      "lost": 0,
+      "main": 62,
+      "n": 96,
+      "prior": 70,
+      "wrong": 0
+    }
+  }
+}
