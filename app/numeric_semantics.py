@@ -141,6 +141,7 @@ class QuantityMention:
     attribute: str | None = None
     subject_ambiguous: bool = False
     attribute_ambiguous: bool = False
+    negated_phrase: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -997,6 +998,9 @@ def _extract_binding(
     if not text:
         return None, False, None, False
     text = _strip_leading_connectors(text).strip(" ，,、；;：:。")
+    if text in {"但有", "但是有", "却有"}:
+        # An omitted subject can inherit within this sentence only.
+        return None, False, None, False
     text = _strip_trailing_cues(text).strip(" ，,、；;：:。")
     if not text:
         return None, False, None, False
@@ -1158,6 +1162,17 @@ def _filter_identifier_tokens(
     return kept
 
 
+def _negated_phrase(context: str, known: Sequence[str]) -> str:
+    """Keep explicit 没有 local to one numeric assertion, excluding subject names."""
+    if "没有" not in context:
+        return ""
+    for start, end, _ in _subject_hits(context, known):
+        context = context[:start] + " " * (end - start) + context[end:]
+    local = re.split(r"但是|但|然而|并且|而是|却", context)[-1]
+    index = local.find("没有")
+    return local[index:].strip() if index >= 0 else ""
+
+
 def parse_mentions(
     text: Any, *, subjects: Iterable[str] = ()
 ) -> tuple[QuantityMention, ...]:
@@ -1253,6 +1268,7 @@ def parse_mentions(
                     attribute=attribute,
                     subject_ambiguous=subject_ambiguous,
                     attribute_ambiguous=attribute_ambiguous,
+                    negated_phrase=_negated_phrase(context, known),
                 )
                 mentions.append(mention)
                 previous_in_clause = mention
@@ -1733,6 +1749,14 @@ def _compare_claim_mention(
                     f"证据中没有属性 {claim.attribute} 的数值",
                     claim=claim.quantity,
                 )
+    # Attribute fallback must not erase polarity. For explicit negation
+    # require the same phrase and literal before normal quantity checks:
+    # positive interval containment cannot establish a negated assertion.
+    pool = [
+        item for item in pool
+        if item.negated_phrase == claim.negated_phrase
+        and (not claim.negated_phrase or item.text == claim.text)
+    ]
     if not pool:
         return Comparison(
             Outcome.INSUFFICIENT,
