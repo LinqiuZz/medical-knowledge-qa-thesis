@@ -356,6 +356,22 @@ def _resolve_waveform(plan, catalogue, evidence):
         plan.update(targets=sorted(matches), linked=True, target_reason="waveform_relation")
 
 
+def _current_sources(part, evidence):
+    """Validate the selected antecedent, including an older focus after comparison."""
+    sources = sorted({
+        pid for claim in part.get("claims") or [] for pid in claim.get("citations") or []
+    })
+    revisions = subquestion_result.view(part).get("source_revisions") or {}
+    for pid in sources:
+        if pid not in evidence:
+            return []
+        # Legacy answers may record only passage IDs.
+        revision = revisions.get(pid)
+        if revision is not None and revision != evidence[pid].get("revision"):
+            return []
+    return sources
+
+
 def follow(plan, parts, catalogue, evidence):
     """Resolve a dependency only from previous direct evidence and published relations."""
     text = plan["query"]
@@ -382,8 +398,8 @@ def follow(plan, parts, catalogue, evidence):
     if prior["status"] != "answered":
         plan["missing_context"] = True
         return
-    sources = sorted({p for c in prior["claims"] for p in c["citations"]})
-    if not sources or not all(p in evidence for p in sources):
+    sources = _current_sources(prior, evidence)
+    if not sources:
         plan["missing_context"] = True
         return
     previous = subquestion_result.view(prior).get("entities") or []
@@ -411,13 +427,16 @@ def follow(plan, parts, catalogue, evidence):
             if edge["predicate"] == "用于检查" and src in previous and dst in parents:
                 candidates.add(dst)
     elif re.search(r"(?:起点所在|起始|这个|该|那个)波群", text):
+        if any(e["subject"] in previous and e["object"] not in catalogue for e in edges):
+            plan["missing_context"] = True
+            return
         candidates = {
             e["object"]
             for e in edges
             if e["subject"] in previous and catalogue[e["object"]]["kind"] == "波形"
         }
         if not candidates:
-            candidates = {i for i in previous if catalogue[i]["kind"] == "波形"}
+            candidates = {i for i in previous if catalogue.get(i, {}).get("kind") == "波形"}
     elif re.search(r"动态检查|对应的检查|该检查|这项检查|这种检查", text):
         candidates = parents
         if "动态检查" in text:
@@ -447,9 +466,10 @@ def follow(plan, parts, catalogue, evidence):
             if old["status"] == "answered" and len(old_entities) == 1:
                 candidates = set(old_entities) & set(previous)
                 if candidates:
-                    sources = sorted(
-                        {pid for c in old["claims"] for pid in c["citations"]}
-                    )
+                    sources = _current_sources(old, evidence)
+                    if not sources:
+                        plan["missing_context"] = True
+                        return
                     prior = old
                 break
     candidates -= excluded_entities(plan)
@@ -457,6 +477,9 @@ def follow(plan, parts, catalogue, evidence):
         plan["ambiguous"] = True
         return
     ref = next(iter(candidates))
+    if ref not in catalogue:
+        plan["missing_context"] = True
+        return
     plan.update(reference=ref, context_sources=sources, depends_on=prior["id"])
     if plan["intent"] == "comparison":
         plan["targets"] = list(dict.fromkeys([ref, *explicit]))
