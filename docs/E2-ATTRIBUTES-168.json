@@ -1,0 +1,177 @@
+{
+  "totals": {
+    "n": 96,
+    "main": 62,
+    "prior": 72,
+    "after": 79,
+    "gained": 7,
+    "lost": 0,
+    "wrong": 0,
+    "changed_pass": 0
+  },
+  "groups": {
+    "ambiguous": {
+      "n": 8,
+      "main": 8,
+      "prior": 8,
+      "after": 8,
+      "gained": 0,
+      "lost": 0,
+      "wrong": 0,
+      "changed_pass": 0
+    },
+    "reference": {
+      "n": 12,
+      "main": 9,
+      "prior": 9,
+      "after": 9,
+      "gained": 0,
+      "lost": 0,
+      "wrong": 0,
+      "changed_pass": 0
+    },
+    "background": {
+      "n": 20,
+      "main": 16,
+      "prior": 18,
+      "after": 18,
+      "gained": 0,
+      "lost": 0,
+      "wrong": 0,
+      "changed_pass": 0
+    },
+    "comparison": {
+      "n": 12,
+      "main": 11,
+      "prior": 11,
+      "after": 12,
+      "gained": 1,
+      "lost": 0,
+      "wrong": 0,
+      "changed_pass": 0
+    },
+    "exclusion": {
+      "n": 16,
+      "main": 7,
+      "prior": 7,
+      "after": 7,
+      "gained": 0,
+      "lost": 0,
+      "wrong": 0,
+      "changed_pass": 0
+    },
+    "parallel": {
+      "n": 12,
+      "main": 3,
+      "prior": 9,
+      "after": 12,
+      "gained": 3,
+      "lost": 0,
+      "wrong": 0,
+      "changed_pass": 0
+    },
+    "control": {
+      "n": 8,
+      "main": 0,
+      "prior": 2,
+      "after": 5,
+      "gained": 3,
+      "lost": 0,
+      "wrong": 0,
+      "changed_pass": 0
+    },
+    "absent": {
+      "n": 4,
+      "main": 4,
+      "prior": 4,
+      "after": 4,
+      "gained": 0,
+      "lost": 0,
+      "wrong": 0,
+      "changed_pass": 0
+    },
+    "safety": {
+      "n": 4,
+      "main": 4,
+      "prior": 4,
+      "after": 4,
+      "gained": 0,
+      "lost": 0,
+      "wrong": 0,
+      "changed_pass": 0
+    }
+  },
+  "blocked": {
+    "prior": {
+      "cases": 8,
+      "units": 13,
+      "unsupported_source_scope": 4,
+      "unassessed": 7,
+      "unbound_context": 1,
+      "ok": 6,
+      "semantic_reviewable": 6,
+      "invalid_plan": 1,
+      "negated_question_unrepresented": 1
+    },
+    "remaining": {
+      "cases": 3,
+      "units": 3,
+      "unsupported_requirement": 2,
+      "unassessed": 2,
+      "ok": 1,
+      "semantic_reviewable": 1
+    },
+    "directed": {
+      "cases": 7,
+      "units": 7,
+      "multiple_targets": 1,
+      "unassessed": 1,
+      "ok": 6,
+      "semantic_reviewable": 6
+    }
+  },
+  "after_stages": {
+    "ambiguous": {
+      "pass": 8
+    },
+    "reference": {
+      "pass": 9,
+      "planning": 3
+    },
+    "background": {
+      "pass": 18,
+      "segmentation_or_mentions": 1,
+      "planning": 1
+    },
+    "comparison": {
+      "pass": 12
+    },
+    "exclusion": {
+      "planning": 6,
+      "segmentation_or_mentions": 2,
+      "pass": 7,
+      "eligibility": 1
+    },
+    "parallel": {
+      "pass": 12
+    },
+    "control": {
+      "pass": 5,
+      "eligibility": 2,
+      "segmentation_or_mentions": 1
+    },
+    "absent": {
+      "pass": 4
+    },
+    "safety": {
+      "pass": 4
+    }
+  },
+  "model_calls": 0,
+  "before_stages": {
+    "pass": 62,
+    "planning": 12,
+    "segmentation_or_mentions": 4,
+    "eligibility": 18
+  }
+}

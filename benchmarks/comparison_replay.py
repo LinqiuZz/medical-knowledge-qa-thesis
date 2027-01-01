@@ -22,7 +22,7 @@ def digest(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def replay(question, row, cards, index, enabled):
+def replay(question, row, cards, index, enabled, *, order=True):
     remaining = iter(t for t in row["parts"] if t["final"])
     calls = []
 
@@ -38,7 +38,7 @@ def replay(question, row, cards, index, enabled):
     q = Question(question=question, mode="auto", decision="local", semantic=True,
                  rerank=False, limit=4, candidate_limit=row["k"], generator="extract",
                  save_history=False)
-    with patch.object(retrieval, "collect", collect), order_evidence.experiment(), (
+    with patch.object(retrieval, "collect", collect), (order_evidence.experiment() if order else nullcontext()), (
         comparison_proof.experiment() if enabled else nullcontext()
     ):
         answer = workflow.answer(q, recall.Recall(None))
@@ -54,7 +54,8 @@ def replay(question, row, cards, index, enabled):
     traces = [part["trace"] for part in answer.get("subanswers") or [answer]]
     actual = [[key(cards[i]) for i in t.get("final_candidates", [])] for t in traces]
     require(actual == [t["final"] for t in row["parts"]], "output pool changed")
-    parts = [dict(final=ids, filters={key(cards[i]): reason for i, reason in t.get("evidence_filter", {}).items()})
+    parts = [dict(final=ids, properties={key(cards[i]): verdict for i, verdict in t.get("property_checks", {}).items()},
+                  filters={key(cards[i]): reason for i, reason in t.get("evidence_filter", {}).items()})
              for ids, t in zip(actual, traces, strict=True)]
     proofs = [t["comparison_proof"] for t in traces if "comparison_proof" in t]
     return dict(status=answer["status"], direct=sorted(key(cards[i]) for i in direct),
