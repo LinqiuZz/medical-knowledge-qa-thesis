@@ -7,23 +7,10 @@ from app.compound import split_question
 from app.models import Question
 from app.recall import Recall
 from benchmarks.e2_run import replay
+from benchmarks.exclusion_probe import FORMS
 from benchmarks.retrieval import frozen_database
 
 CAT = {s: dict(name=s, aliases=[s], kind="术语") for s in ("甲项", "乙项", "丙项")}
-FORMS = (
-    "不用解释{no}是什么意思，{yes}是什么",
-    "{yes}是什么，不用解释{no}是什么意思",
-    "不问{no}只问{yes}是什么",
-    "不是问{no}而是问{yes}是什么",
-    "我问的不是{no}，而是{yes}是什么",
-    "{yes}是什么而不是{no}",
-    "{yes}是什么，不是问{no}是什么",
-    "请解释{yes}，而不是{no}的定义",
-    "先别解释{no}，{yes}是什么",
-    "{yes}是什么，{no}不必解释",
-    "我不想知道{no}是什么，{yes}是什么",
-    "先放下{no}，{yes}是什么",
-)
 
 
 @pytest.mark.parametrize("form", FORMS)
@@ -145,3 +132,18 @@ def test_model_proposal_cannot_promote_a_dismissed_mention():
     with pytest.raises(ValueError, match="protected"):
         semantic_planning.validate(proposal, [text], [original], CAT, [])
     assert original["targets"] == ["乙项"]
+
+
+def test_probe_keeps_empty_rows_and_rejects_misaligned_spans():
+    from benchmarks import exclusion_probe as probe, uie_probe
+
+    texts = probe.questions()
+    rows = [dict.fromkeys(("anchor", *uie_probe.EXPANDED, "negation"), []) |
+            {"text_sha256": uie_probe.identity(t)} for t in texts]
+    start = texts[0].index("QRS波群")
+    rows[0]["anchor"] = [dict(start=start, end=start + 5, value="QRS波群", probability=.8)]
+    stats = probe.spans(texts, rows)
+    assert stats["n"] == 24 and stats["empty"] == 23
+    assert stats["confident"] == stats["contains"] == stats["unique"] == 1
+    with pytest.raises(ValueError, match="wrong question"):
+        probe.spans(texts, rows[::-1])

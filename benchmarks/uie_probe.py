@@ -161,12 +161,11 @@ def score(rows, cases):
     return stats
 
 
-def run(folder):
+def verified_rows(folder, questions):
     import shutil
     from tempfile import TemporaryDirectory
 
     files = verify(folder)
-    questions = [row[0] for row in fixture()] + list(oral().values()) + ["张三将于明天到达上海。"]
     with TemporaryDirectory() as tmp:
         verify_assets = Path(tmp) / folder.name
         verify_assets.mkdir()
@@ -178,9 +177,15 @@ def run(folder):
             verify_assets, questions, {**PROMPTS, **EXPANDED, "person": "人名", "time": "时间"}
         )
         elapsed = perf_counter() - start
-    control = rows.pop()
-    for row, text in zip(rows, questions[:-1], strict=True):
+    for row, text in zip(rows, questions, strict=True):
         row["text_sha256"] = identity(text)
+    return rows, elapsed
+
+
+def run(folder):
+    questions = [row[0] for row in fixture()] + list(oral().values()) + ["张三将于明天到达上海。"]
+    rows, elapsed = verified_rows(folder, questions)
+    control = rows.pop()
     main_rows = rows[: len(fixture())]
     union = []
     for row in main_rows:

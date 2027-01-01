@@ -13,19 +13,9 @@ from benchmarks import path_shortlist, sag2_paired
 from benchmarks.uie_probe import EXPANDED, MODELS, PIN, fixture, identity, oral
 
 
-def bind(text, plan, row):
+def anchor_spans(text, row):
     if row["text_sha256"] != identity(text):
         raise ValueError("wrong question")
-    excluded = entity_roles.excluded_entities(plan)
-    matches = {
-        (m["start"], m["end"]): m["entity_id"]
-        for m in plan["mentions"]
-        if m["entity_id"] not in excluded
-        and m["role"] == "target"
-        and m["entity_id"] in plan["targets"]
-    }
-    candidates = set(matches.values())
-    hits = set()
     for field in ("anchor", *EXPANDED):
         for item in row[field]:
             a, b, p = item["start"], item["end"], item["probability"]
@@ -38,8 +28,20 @@ def bind(text, plan, row):
                 or not 0 <= p <= 1
             ):
                 raise ValueError("invalid model span")
-            if p >= 0.80 and (a, b) in matches:
-                hits.add(matches[a, b])
+            yield a, b, p
+
+
+def bind(text, plan, row):
+    excluded = entity_roles.excluded_entities(plan)
+    matches = {
+        (m["start"], m["end"]): m["entity_id"]
+        for m in plan["mentions"]
+        if m["entity_id"] not in excluded
+        and m["role"] == "target"
+        and m["entity_id"] in plan["targets"]
+    }
+    candidates = set(matches.values())
+    hits = {matches[a, b] for a, b, p in anchor_spans(text, row) if p >= .80 and (a, b) in matches}
     if plan["ambiguous"] or candidates != set(plan["targets"]):
         return None, None
     baseline = next(iter(candidates)) if len(candidates) == 1 else None
