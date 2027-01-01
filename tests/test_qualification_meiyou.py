@@ -32,3 +32,33 @@ def test_local_polarity(summary, predicate, value, negated, supported):
     if not supported:
         assert verdict.reason == "negation_conflict"
         assert verdict.hard and not verdict.reviewable
+
+
+@pytest.mark.parametrize(
+    "evidence,claim,supported",
+    [
+        ("没有5mg", "有5mg", False),
+        ("有5mg", "没有5mg", False),
+        ("没有达到5mg", "达到5mg", False),
+        ("没有5mg", "没有5mg", True),
+        ("没有5-7mg", "没有6mg", False),
+        ("没有5mg，但甲酶有7mg", "有7mg", True),
+        ("没有5mg，但有7mg", "有7mg", True),
+        ("没有5mg，但乙酶有7mg", "有7mg", False),
+        ("有5mg", "有5mg", True),
+    ],
+)
+def test_numeric_review_polarity(evidence, claim, supported):
+    from app.subquestion_review import aggregate
+
+    part = {
+        "id": "s",
+        "target_entities": ["甲酶"],
+        "candidates": [
+            dict(id="p", summary=f"甲酶{evidence}。", entities=["甲酶"], revision="r")
+        ],
+        "claims": [dict(text=f"甲酶{claim}。", citations=["p"])],
+    }
+    result = aggregate([part], citation_budget=4)
+    assert result["status"] == ("answered" if supported else "insufficient")
+    assert result["citations"] == (["p"] if supported else [])
