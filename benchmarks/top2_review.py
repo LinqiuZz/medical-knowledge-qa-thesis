@@ -1,0 +1,96 @@
+"""Offline Top2 review. No transport, answer endpoint or production feature flag."""
+
+from dataclasses import dataclass
+
+from app import chain, terms
+from benchmarks import path_dictionary_review as ranking
+from benchmarks import path_shortlist as base
+
+
+@dataclass(frozen=True)
+class Proposal:
+    anchor: str
+    paths: tuple
+    nodes: tuple
+    selection: dict
+    confirmations: tuple
+
+
+def prepare(text, vocab, graph):
+    """Bind both stages to ordered paths, destinations and supporting revisions."""
+    anchor, menus = ranking.rank(text, vocab, graph)
+    paths = tuple(menus[-1][:2])
+    if not anchor or not paths:
+        return None
+    nodes, binding = [], []
+    for path in paths:
+        walk = [anchor]
+        edges = []
+        for label in path:
+            targets = graph.targets(walk[-1], chain.Step(label))
+            if len(targets) != 1:
+                return None
+            (dest,) = targets
+            if not targets[dest] or dest in walk:
+                return None
+            support = []
+            for pid in sorted(targets[dest]):
+                card = graph[pid]
+                support.append([pid, card["revision"], card["source"], card["summary"]])
+            edges.append([walk[-1], label, dest, support])
+            walk.append(dest)
+        nodes.append(tuple(walk))
+        binding.append(edges)
+    a, b, _ = terms.spans(text, vocab)[0]
+    state = dict(question=text, start=text[a:b], projection=base.digest(binding))
+    choices = {f"p{i}": " → ".join(p) for i, p in enumerate(paths)}
+    choices["reject"] = "Neither path is uniquely justified."
+    instruction = (
+        "Select the complete forward path only if all constraints are satisfied. "
+        "Reject negation, source restrictions, counts, extra attributes, "
+        "unresolved references and ambiguous alternatives."
+    )
+    selection = dict(
+        model=base.decision.DEFAULT_JEV_MODEL,
+        state=state,
+        questions={"path": dict(type="choice", criteria=choices, instructions=instruction)},
+    )
+    confirmations = []
+    for i, path in enumerate(paths):
+        # Keep the original verifier's scope, end and per-hop checks.
+        check = base.build_request(text, vocab, graph, path)
+        if check is None:
+            return None
+        check["state"].update(
+            projection=state["projection"], selection=base.digest(selection), option=f"p{i}"
+        )
+        confirmations.append(check)
+    return Proposal(anchor, paths, tuple(nodes), selection, tuple(confirmations))
+
+
+def review(text, vocab, graph, selection, confirmation):
+    """Validate receipts locally. A failure never causes a retry with option two."""
+    proposal = prepare(text, vocab, graph)
+    if proposal is None:
+        return None
+    try:
+        choice = base.checked(proposal.selection, selection)["path"]
+        i = int(choice[1:])
+        base.checked(proposal.confirmations[i], confirmation)
+    except (KeyError, TypeError, IndexError, ValueError, AttributeError):
+        return None
+    return proposal.anchor, proposal.paths[i]
+
+
+def eligible(text, proposal, choice, vocabulary):
+    """Conservative shadow filter. Known characters do not prove semantic equivalence."""
+    if not proposal or not choice or proposal.anchor != choice[0] or choice[1] not in proposal.paths:
+        return False
+    if len(set(proposal.nodes)) != len(proposal.paths):
+        return False
+    known = set(vocabulary)
+    for label in choice[1]:
+        known.update(label)
+        for form in ranking.REFINED.get(label, ()):
+            known.update(form)
+    return all(ch in known or ch in "，,。？? " for ch in text)
