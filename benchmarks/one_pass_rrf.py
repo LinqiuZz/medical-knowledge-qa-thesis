@@ -10,6 +10,7 @@ evaluation report records the real Neo4j/WeMM measurement.
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 import hashlib
 import json
 import math
@@ -87,6 +88,14 @@ def _keys(cards, ids):
     return sorted(key(cards[pid]) for pid in ids if pid in cards)
 
 
+def _identity(cards, pid):
+    # Missing citations must not disappear from paired comparisons. Never
+    # publish an unrecognized raw value in an aggregate report.
+    if pid in cards:
+        return key(cards[pid])
+    return "unpublished:" + hashlib.sha256(repr(pid).encode()).hexdigest()
+
+
 def _parts(result):
     """Return retrieval parts: subanswers for compound questions, else the result."""
     subanswers = result.get("subanswers")
@@ -116,7 +125,7 @@ def _unit_stats(part, cards, index):
         "eligible": _keys(cards, eligible),
         "triggered": fusion.get("strategy") == "three_way_rrf",
         "raw_hits": {
-            name: _keys(cards, channels.get(name) or [])
+            name: [_identity(cards, pid) for pid in channels.get(name) or []]
             for name in ("bm25", "vector", "graph")
         },
         "fused": _keys(cards, fusion.get("ids") or []),
@@ -181,6 +190,7 @@ def _score(case, result, cards, elapsed_ms):
         "final": final,
         "eligible": eligible,
         "direct": _keys(cards, direct),
+        "invalid_direct": sorted(_identity(cards, pid) for pid in direct - valid),
         "triggered": triggered,
         "raw_hits": raw_hits,
         "fused": fused,
@@ -189,6 +199,26 @@ def _score(case, result, cards, elapsed_ms):
         "api_calls": api_calls,
         "ms": round(elapsed_ms, 3),
         "subquestions": units,
+    }
+
+
+def _citation_delta(old, new):
+    """Count per-case evidence keys, even when both answers already failed."""
+    if old["id"] != new["id"] or old["gold"] != new["gold"]:
+        raise ValueError("citation comparison requires an identical question and gold")
+    before, after = set(old["invalid_direct"]), set(new["invalid_direct"])
+    return {"added": sorted(after - before), "removed": sorted(before - after)}
+
+
+def _regressions(pairs):
+    return {
+        "lost_pass": sum(p["old"]["ok"] and not p["new"]["ok"] for p in pairs),
+        "new_wrong_cases": sum(not p["old"]["wrong"] and p["new"]["wrong"] for p in pairs),
+        "added_invalid_direct": sum(len(p["citation_delta"]["added"]) for p in pairs),
+        "removed_invalid_direct": sum(len(p["citation_delta"]["removed"]) for p in pairs),
+        "added_invalid_direct_ids": [
+            p["id"] for p in pairs if p["citation_delta"]["added"]
+        ],
     }
 
 
@@ -308,6 +338,7 @@ def evaluate(cases, cards, modes, budgets):
                             "same_input": all(same_units),
                             "same_input_units": same_units,
                             "final_changed_subquestions": changed_units,
+                            "citation_delta": _citation_delta(old, new),
                             "old": old,
                             "new": new,
                         }
@@ -326,6 +357,7 @@ def evaluate(cases, cards, modes, budgets):
                     "old": _summarize(old_rows),
                     "new": _summarize(new_rows),
                     "paired": {
+                        **_regressions(pairs),
                         "active": sum(pair["active"] for pair in pairs),
                         "same_input": all(pair["same_input"] for pair in pairs),
                         "same_input_units": sum(pair["same_input_units"].count(True) for pair in pairs),
@@ -360,17 +392,26 @@ def main(argv=None):
     parser.add_argument("--modes", nargs="+", choices=DEFAULT_MODES, default=list(DEFAULT_MODES))
     parser.add_argument("--budgets", nargs="+", type=int, default=list(DEFAULT_BUDGETS))
     parser.add_argument("--limit", type=int, default=None, help="run only the first N cases")
+    parser.add_argument("--order-proof", action="store_true",
+                        help="apply the offline order evidence check identically to both arms")
+    parser.add_argument("--fail-on-regression", action="store_true",
+                        help="exit nonzero on input drift, lost passes or new invalid direct citations")
     parser.add_argument("--output", type=Path, default=ROOT / "runtime" / "one-pass-rrf")
     args = parser.parse_args(argv)
     cases = frozen()
     if args.limit is not None:
         cases = cases[: args.limit]
     args.output.mkdir(parents=True, exist_ok=True)
-    with frozen_database() as (_, cards):
+    from benchmarks import order_evidence
+
+    with frozen_database() as (_, cards), (
+        order_evidence.experiment() if args.order_proof else nullcontext()
+    ):
         report = evaluate(cases, cards, args.modes, args.budgets)
     payload = {
         "issue": 148,
         "kind": "deterministic-offline-paired",
+        "order_proof": args.order_proof,
         "cases": len(cases),
         "inputs": dict(FILES),
         "channels": {
@@ -388,9 +429,15 @@ def main(argv=None):
             f"{label}: n={old['n']} active={paired['active']} "
             f"passed {old['passed']}->{new['passed']} "
             f"changed={paired['final_changed']} same_input={paired['same_input']} "
+            f"lost_pass={paired['lost_pass']} added_invalid={paired['added_invalid_direct']} "
             f"api_calls={old['api_calls']}->{new['api_calls']}"
         )
     print(f"wrote {path}")
+    if args.fail_on_regression and (not cases or any(
+        not p["same_input"] or p["lost_pass"] or p["new_wrong_cases"] or p["added_invalid_direct"]
+        for p in (item["paired"] for item in report.values())
+    )):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
