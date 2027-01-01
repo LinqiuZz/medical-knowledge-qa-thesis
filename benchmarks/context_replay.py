@@ -94,7 +94,7 @@ def local_proposal(units, plans):
                 planning=dict(proposal=dict(version="E2.1", units=suggestions)))
 
 
-def observe(case, cards, receipt, *, prior=True, local_only=False):
+def observe(case, cards, receipt, *, prior=True, local_only=False, diagnostic=False):
     capture = replay.Capture(None)
     events = []
 
@@ -123,12 +123,16 @@ def observe(case, cards, receipt, *, prior=True, local_only=False):
     for unit in compact["units"]:
         if not set(unit["direct"]) <= set(unit["candidate"]):
             raise ValueError("direct citation outside the original candidate budget")
-    return dict(local=capture.local, arms={"A": compact}, events=events,
-                digest=replay.digest([answer["answer"], answer["claims"], answer["citations"]]),
-                ms=replay.ms(start))
+    result = dict(local=capture.local, arms={"A": compact}, events=events,
+                  digest=replay.digest([answer["answer"], answer["claims"], answer["citations"]]),
+                  ms=replay.ms(start))
+    if diagnostic:
+        from benchmarks.context_qualification_audit import capture as capture_qualification
+        result["qualification"] = capture_qualification(answer, cards)
+    return result
 
 
-def run(paths, work):
+def run(paths, work, *, qualification_audit=False):
     blind = paths["blind"]
     manifest = json.loads((blind / "public" / "manifest.json").read_text("utf8"))
 
@@ -154,7 +158,7 @@ def run(paths, work):
         raise ValueError("unknown receipt")
     db = work / "development.db"
     shutil.copyfile(paths["prep"] / "teaching.sqlite3", db)
-    pairs = {}
+    pairs, diagnostics = {}, {}
     with acceptance.env_patch({"ECG_DB": str(db), "ECG_SEED_PROFILE": "core"},
                               clear_prefixes=("HEARTQA_",)):
         with store.database() as con:
@@ -165,12 +169,20 @@ def run(paths, work):
             default = observe(case, cards, None, prior=False)
             local = observe(case, cards, None, local_only=True)
             pairs[key] = default, local, arms[False], arms[True]
+            if qualification_audit:
+                with acceptance.env_patch({"HEARTQA_EVIDENCE_QUALIFY": "shadow"}):
+                    diagnostic = observe(case, cards, receipts.get(key), diagnostic=True)
+                for field in ("local", "arms", "events", "digest"):
+                    if diagnostic[field] != arms[True][field]:
+                        raise ValueError("shadow changed the replay: " + field)
+                diagnostics[key] = diagnostic["qualification"]
     if acceptance.attempt_total(gateway.transport.report()):
         raise RuntimeError("unexpected model call")
     gold = load("gold", GoldCase)
     if gold.keys() != pairs.keys():
         raise ValueError("unpaired cases")
     groups, counts = {}, Counter()
+    audit_stages, audit_rows = Counter(), []
     for key, (default, local, a, b) in pairs.items():
         g = gold[key]
         group = groups.setdefault(g.group, Counter())
@@ -180,6 +192,10 @@ def run(paths, work):
         if a["local"] != b["local"] or not b["events"] and a["digest"] != b["digest"]:
             raise ValueError("unexplained drift")
         before, after = [score.measure(x, "A", g) for x in (a, b)]
+        if qualification_audit:
+            from benchmarks.context_qualification_audit import audit_case
+            audit_stages[after["stage"]] += 1
+            audit_rows.append(audit_case(g, after, diagnostics[key]))
         original = score.measure(default, "A", g)
         ablation = score.measure(local, "A", g)
         group["local_proof"] += int(ablation["ok"])
@@ -212,13 +228,19 @@ def run(paths, work):
                 group["new_bad_citations"] += 1
     for group in groups.values():
         counts.update(group)
-    return dict(groups=groups, totals=counts, calls=0, receipts=seal["rows"],
-                database=e2.sha256_file(paths["prep"] / "teaching.sqlite3"))
+    result = dict(groups=groups, totals=counts, calls=0, receipts=seal["rows"],
+                  database=e2.sha256_file(paths["prep"] / "teaching.sqlite3"))
+    if qualification_audit:
+        from benchmarks.context_qualification_audit import summarize
+        result["qualification_audit"] = summarize(audit_stages, audit_rows)
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime", required=True, type=Path)
+    parser.add_argument("--qualification-audit", action="store_true",
+                        help="compare shadow on the exact same replay; output local review leads")
     args = parser.parse_args()
     acceptance.sanitize_environment()
 
@@ -228,7 +250,8 @@ def main():
 
     sys.addaudithook(offline)
     with tempfile.TemporaryDirectory() as tmp:
-        result = run(acceptance._runtime_paths(args.runtime.resolve()), Path(tmp))
+        result = run(acceptance._runtime_paths(args.runtime.resolve()), Path(tmp),
+                     qualification_audit=args.qualification_audit)
     print(json.dumps(result, indent=2))
     if (any(result["totals"][k] for k in ("lost", "changed_pass", "lost_default", "changed_default_answer",
                                           "lost_vs_local_proof", "new_wrong", "new_bad_citations"))

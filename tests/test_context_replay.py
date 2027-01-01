@@ -112,3 +112,23 @@ def test_offline_workflow_uses_same_snapshot_and_no_model(tmp_path, monkeypatch)
         assert [unit["direct"] for unit in result["arms"]["A"]["units"]] == [
             [f"test_context.{i+1}"] for i in range(len(units))]
         assert bench.observe(query, evidence, None)["digest"] == before["digest"]
+
+
+def test_qualification_diagnostic_does_not_change_answer(tmp_path, monkeypatch):
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "qa.db"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "core")
+    monkeypatch.delenv("HEARTQA_EVIDENCE_QUALIFY", raising=False)
+    monkeypatch.delenv("NEO4J_URI", raising=False)
+    monkeypatch.setattr(gateway, "post", lambda *a, **kw: pytest.fail("network"))
+    store.init()
+    with store.database() as db:
+        _, _, evidence, _ = store.snapshot(db)
+    query = type("Case", (), {"question": "P波是什么？"})
+    before = bench.observe(query, evidence, None)
+    monkeypatch.setenv("HEARTQA_EVIDENCE_QUALIFY", "shadow")
+    after = bench.observe(query, evidence, None, diagnostic=True)
+    for field in ("local", "arms", "events", "digest"):
+        assert before[field] == after[field]
+    unit, = after["qualification"]
+    assert unit["status"] == "ok"
+    assert any(c["category"] == "shadow_eligible" for c in unit["candidates"])
