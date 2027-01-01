@@ -68,6 +68,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping, Sequence
 
@@ -1137,6 +1138,11 @@ def _best_reason(reasons: Iterable[str]) -> str:
     return max(values, key=lambda value: _REASON_RANK.get(value, 0))
 
 
+# Offline verification of canonical labels backed by published source IDs.
+# No request or environment variable supplies these bindings.
+offline_object_labels = ContextVar("offline_object_labels", default=None)
+
+
 def _complete_object_list(snapshot, card, target, predicate, clause, owners):
     """Check a list assertion against both the cited edges and the full projection."""
     objects = {obj for src, label, obj in snapshot.relations
@@ -1163,8 +1169,15 @@ def _complete_object_list(snapshot, card, target, predicate, clause, owners):
     if len(names) != len(objects):
         return False
     bound = set()
+    bindings = offline_object_labels.get()
+    verified = bindings.get(card.get("id")) if bindings else None
     for name in names:
         ids = owners.get(_text(name), ())
+        if verified and verified[0] == card and len(ids) > 1:
+            # Do not choose between two possible parents of this subject.
+            local_ids = objects.intersection(ids)
+            if local_ids == {verified[1].get(name)}:
+                ids = local_ids
         if not name or len(ids) != 1:
             return False
         entity = next(iter(ids))
