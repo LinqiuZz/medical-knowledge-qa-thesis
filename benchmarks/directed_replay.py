@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter, defaultdict
 from functools import partial
+from contextlib import nullcontext
 import json
 from pathlib import Path
 import sys
@@ -17,11 +18,15 @@ def require(value, message):
         raise ValueError(message)
 
 
-def run(runtime):
+def run(runtime, *, attributes=False):
     parent = partial(parent_qualification.recover, retrieval._rank_evidence)
     prior = partial(scoped_child.recover, parent)
     candidate = partial(directed_proof.recover, prior)
     bind = partial(parent_qualification.bind_original, c.bind)
+    if attributes:
+        from benchmarks import attribute_evidence
+        prior = candidate
+        candidate = partial(attribute_evidence.recover, prior)
     stats = defaultdict(Counter)
     outcomes = {}
     stages = defaultdict(Counter)
@@ -29,7 +34,9 @@ def run(runtime):
     def challenger(case, cards, receipt):
         predictions = []
         for rank in (prior, candidate):
-            with patch.object(c, "bind", bind), patch.object(retrieval, "_rank_evidence", rank):
+            pair = (patch.object(c.hierarchy, "prove", partial(attribute_evidence.named_pair, c.hierarchy.prove))
+                    if attributes and rank is candidate else nullcontext())
+            with pair, patch.object(c, "bind", bind), patch.object(retrieval, "_rank_evidence", rank):
                 predictions.append(c.observe(case, cards, receipt))
         return predictions
 
@@ -71,7 +78,7 @@ def run(runtime):
     totals = Counter()
     for row in stats.values():
         totals.update(row)
-    require(totals["n"] == len(outcomes) == 96 and totals["prior"] == 70, "prior drift")
+    require(totals["n"] == len(outcomes) == 96 and totals["prior"] == (72 if attributes else 70), "prior drift")
     require(sum(v["units"] for v in attribution.values()) == audit["blocked_subquestions"],
             "incomplete attribution")
     return dict(totals=totals, groups=stats, blocked=attribution, after_stages=stages,
@@ -81,10 +88,11 @@ def run(runtime):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime", required=True, type=Path)
+    parser.add_argument("--attributes", action="store_true")
     args = parser.parse_args()
     c.acceptance.sanitize_environment()
     def offline(event, args):
         if event == "socket.connect":
             raise PermissionError("offline")
     sys.addaudithook(offline)
-    print(json.dumps(run(args.runtime), indent=2))
+    print(json.dumps(run(args.runtime, attributes=args.attributes), indent=2))

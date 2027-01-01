@@ -68,3 +68,17 @@ def test_fallback_and_unknown_qualifier(example):
 def test_safety_and_freeze():
     assert review.prepare("我现在胸痛、呼吸困难，怎么办？", None, None) is None
     assert [len(v) for v in inputs().values()] == [12, 12, 4, 12]
+
+
+def test_guard_attributes_first_refusal_without_gold(example):
+    from types import SimpleNamespace
+    args, p = example
+    choice = ("A", p.paths[0])
+    reason = review.guard_reason
+    assert reason(args[0], None, None, set()) == "no_proposal"
+    assert reason(args[0], p, None, set()) == "no_choice"
+    assert reason(args[0], p, ("X", p.paths[0]), set()) == "unbound_path"
+    tie = SimpleNamespace(anchor="A", paths=[p.paths[0]] * 2, nodes=[p.nodes[0]] * 2)
+    assert reason(args[0] + "颜色", tie, choice, set()) == "same_nodes"
+    assert reason(args[0] + "颜色", p, choice, {"甲"}) == "uncovered_character"
+    assert reason(args[0], p, choice, {"甲"}) == "accepted"
