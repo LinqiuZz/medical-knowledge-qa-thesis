@@ -6,6 +6,13 @@ from app import context_proof, properties, qualification_adapter, retrieval, sto
 
 # Consume the complete attribute request. A keyword alone is not a certificate.
 _RULES = (
+    ("supplement", r"在补充(?:哪一类|哪种|什么)物质后(?:病情|症状)(?:会|能)?(?:有所)?改善",
+     r"^A (?:type|form) of [a-z-]+(?: [a-z-]+){0,3} that improves (?:upon|after) "
+     r"administration of [a-z-]+ supplements?(?: such as [a-z -]+)?$"),
+    ("response", r"(?:主要)?表现为气道对吸入性收缩激动剂产生(?:怎样的|何种)反应变化",
+     r"^An? (?:increased|decreased) sensitivity of the airways to an inhaled constrictor agonist"
+     r"(?:, a (?:steeper|shallower) slope of the dose-response curve, and a "
+     r"(?:greater|smaller) maximal response to the agonist)?$"),
     ("sound", r"(?:是|为)(?:一种)?(?:怎样|什么样|何种)的?声音",
      r"\b(?:is|produces) an? [a-z ,-]{3,50} sound\b"),
     ("morphology", r"(?:在)?形态(?:学)?上(?:有|呈现)?(?:什么|哪些|何种)(?:特征|特点)",
@@ -49,7 +56,7 @@ def facet(request, body):
     return None
 
 
-def recover(native, q, query, pool, articles, catalogue, evidence, trace, *, trial):
+def recover(native, q, query, pool, articles, catalogue, evidence, trace, *, trial, responses=True):
     result = native(q, query, pool, articles, catalogue, evidence, trace, trial=trial)
     if (trial is not None or not isinstance(result, retrieval.Retrieval) or result.ranked
             or result.intent != "context" or len(query.ids) != 1 or query.path or query.excluded
@@ -91,7 +98,7 @@ def recover(native, q, query, pool, articles, catalogue, evidence, trace, *, tri
             prop.left not in normalized[:-len(prop.right)]):
         return result
     kind = facet(request, body)
-    if not kind:
+    if not kind or (not responses and kind in {"response", "supplement"}):
         return result
     trace["attribute_proof"] = dict(kind=kind, target=subject, support=pid)
     trace["filter"] = retrieval._filter_trace(
