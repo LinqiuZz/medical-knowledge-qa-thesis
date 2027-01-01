@@ -61,6 +61,7 @@ def predict(case, cards, mode, k, lookup, wide, public=False):
     return dict(case=case["id"] if public else case["case"], status=result["status"],
                 ok=valid and actual == expected and result["status"] == case.get("status", "answered"),
                 wrong=not valid or not actual <= expected, direct=sorted(actual), ms=ms,
+                citation_count=len(result["citations"]),
                 lexical=keys(lexical), final=keys(final),
                 lexical_full=bool(expected) and expected <= set(map(name, set().union(*lexical))),
                 final_full=bool(expected) and expected <= set(map(name, set().union(*final))),

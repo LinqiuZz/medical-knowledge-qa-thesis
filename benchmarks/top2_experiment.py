@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from app import chain, gateway, retrieval, store, terms
-from app.planning import QueryPlan
+from app.planning import Gap, QueryPlan
 from benchmarks import jev_path_probe as probe
 from benchmarks import path_shortlist as base
 from benchmarks import sag2_pool
@@ -46,6 +46,37 @@ def scripted(request, choice):
     return dict(id=base.digest(request), response=dict(model=request["model"], answers=answers))
 
 
+def describe(proposal, graph):
+    """Public fixture only. Keep alternative proofs separate even with identical nodes."""
+    if not proposal:
+        return []
+    paths = []
+    for labels, nodes in zip(proposal.paths, proposal.nodes, strict=True):
+        hops = []
+        for src, label, dst in zip(nodes[:-1], labels, nodes[1:], strict=True):
+            ids = graph.targets(src, chain.Step(label))[dst]
+            refs = [dict(key=graph[pid]["source"] + ":" + pid.split(".")[-1],
+                         revision=graph[pid]["revision"]) for pid in sorted(ids)]
+            hops.append(dict(subject=src, predicate=label, object=dst, sources=refs))
+        paths.append(hops)
+    return paths
+
+
+class SinglePool:
+    """Enforce the per-arm budget even if local planning splits the question."""
+
+    def __init__(self, collect):
+        self.collect = collect
+        self.calls = self.blocked = 0
+
+    def __call__(self, *args, **kwargs):
+        if self.calls:
+            self.blocked += 1
+            return Gap("insufficient", "本次离线取证预算已用完。")
+        self.calls += 1
+        return self.collect(*args, **kwargs)
+
+
 def execute(text, cards, decision, all_refs):
     """Use the actual local K4 workflow. Never join or override multiple subquestions."""
     native = retrieval.parse
@@ -63,11 +94,16 @@ def execute(text, cards, decision, all_refs):
         return QueryPlan([anchor], "chain", None, None, None, plan)
 
     # Scoring is deferred. The pool helper validates revisions and K before returning.
-    with patch.object(retrieval, "parse", parse):
+    pool = SinglePool(retrieval.collect)
+    with (patch.object(retrieval, "parse", parse), patch.object(retrieval, "collect", pool),
+          patch.dict(os.environ, ECG_PARALLEL_SUBQUESTIONS="0")):
         outcome = sag2_pool.predict(
             dict(case="blind", question=text, expected=all_refs), cards, "sag2", 4, True, False
         )
-    return dict(used=used, status=outcome["status"], direct=outcome["direct"], valid=not outcome["wrong"])
+    if outcome["citation_count"] > 4 or sum(map(len, outcome["final"])) > 4:
+        raise ValueError("combined K4 or citation budget exceeded")
+    return dict(used=used, pools=pool.calls, blocked=pool.blocked,
+                citations=outcome["citation_count"], status=outcome["status"], direct=outcome["direct"], valid=not outcome["wrong"])
 
 
 def measure(groups, graph, vocab):
@@ -92,7 +128,16 @@ def measure(groups, graph, vocab):
             reason = review.guard_reason(text, p, chosen, vocabulary)
             default = execute(text, graph, None, all_refs)
             forced = execute(text, graph, chosen, all_refs) if chosen else default
-            predictions[group][key] = p, default, forced, reason
+            # Separate stress arm, never a retry or a source of fallback answers.
+            alternate = None
+            if reason == "same_nodes":
+                other = review.review(
+                    text, vocab, graph, scripted(p.selection, "p1"), scripted(p.confirmations[1], "yes")
+                )
+                if other != (p.anchor, p.paths[1]):
+                    raise ValueError("unreplayable alternate")
+                alternate = execute(text, graph, other, all_refs)
+            predictions[group][key] = p, default, forced, reason, describe(p, graph), alternate
     return predictions
 
 
@@ -100,8 +145,8 @@ def score(predictions):
     gold = {c["case"]: c for c in probe.sag2_paired.cases()}
     result = {}
     for group, items in predictions.items():
-        totals, rows = Counter(), {}
-        for key, (proposal, old, new, reason) in items.items():
+        totals, rows, audit = Counter(), {}, {}
+        for key, (proposal, old, new, reason, paths, alternate) in items.items():
             allow = reason == "accepted"
             selected = new if allow else old
             metrics = dict(menu=bool(proposal), used=bool(new["used"]))
@@ -111,6 +156,13 @@ def score(predictions):
             metrics["guard_accepted_not_executed"] = bool(allow and not new["used"])
             metrics["guard_status_" + selected["status"]] = True
             arms = (("local", old), ("forced", new), ("guard", selected))
+            audit[key] = dict(paths=paths, reason=reason,
+                              arms={name: dict(**arm, selected="p0" if arm["used"] else None)
+                                    for name, arm in arms})
+            if alternate is not None:
+                audit[key]["arms"]["alternate"] = dict(
+                    **alternate, selected="p1" if alternate["used"] else None)
+                arms += (("alternate", alternate),)
             if key in gold:
                 case = gold[key]
                 labels = tuple(x[1] for x in case["links"])
@@ -139,7 +191,7 @@ def score(predictions):
                     metrics[name + "_leak"] = bool(arm["direct"]) or arm["status"] == "answered"
             totals.update({k: int(v) for k, v in metrics.items()})
             rows[key] = metrics
-        result[group] = dict(n=len(rows), totals=totals, rows=rows)
+        result[group] = dict(n=len(rows), totals=totals, rows=rows, audit=audit)
     return result
 
 
