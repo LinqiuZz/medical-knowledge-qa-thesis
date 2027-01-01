@@ -84,13 +84,24 @@ def review(text, vocab, graph, selection, confirmation):
 
 def eligible(text, proposal, choice, vocabulary):
     """Conservative shadow filter. Known characters do not prove semantic equivalence."""
-    if not proposal or not choice or proposal.anchor != choice[0] or choice[1] not in proposal.paths:
-        return False
+    return guard_reason(text, proposal, choice, vocabulary) == "accepted"
+
+
+def guard_reason(text, proposal, choice, vocabulary):
+    """First failed check after receipt verification; never use scoring labels."""
+    if not proposal:
+        return "no_proposal"
+    if not choice:
+        return "no_choice"
+    if proposal.anchor != choice[0] or choice[1] not in proposal.paths:
+        return "unbound_path"
     if len(set(proposal.nodes)) != len(proposal.paths):
-        return False
+        return "same_nodes"
     known = set(vocabulary)
     for label in choice[1]:
         known.update(label)
         for form in ranking.REFINED.get(label, ()):
             known.update(form)
-    return all(ch in known or ch in "，,。？? " for ch in text)
+    if any(ch not in known and ch not in "，,。？? " for ch in text):
+        return "uncovered_character"
+    return "accepted"
