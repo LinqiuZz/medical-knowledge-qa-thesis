@@ -89,10 +89,10 @@ def measure(groups, graph, vocab):
                 )
                 if chosen != (p.anchor, p.paths[0]):
                     raise ValueError("unreplayable proposal")
-            allow = review.eligible(text, p, chosen, vocabulary)
+            reason = review.guard_reason(text, p, chosen, vocabulary)
             default = execute(text, graph, None, all_refs)
             forced = execute(text, graph, chosen, all_refs) if chosen else default
-            predictions[group][key] = p, default, forced, allow
+            predictions[group][key] = p, default, forced, reason
     return predictions
 
 
@@ -101,10 +101,16 @@ def score(predictions):
     result = {}
     for group, items in predictions.items():
         totals, rows = Counter(), {}
-        for key, (proposal, old, new, allow) in items.items():
+        for key, (proposal, old, new, reason) in items.items():
+            allow = reason == "accepted"
+            selected = new if allow else old
             metrics = dict(menu=bool(proposal), used=bool(new["used"]))
             metrics["guard_used"] = bool(allow and new["used"])
-            arms = (("local", old), ("forced", new), ("guard", new if allow else old))
+            metrics["guard_reason_" + reason] = True
+            metrics["guard_local_fallback"] = not allow
+            metrics["guard_accepted_not_executed"] = bool(allow and not new["used"])
+            metrics["guard_status_" + selected["status"]] = True
+            arms = (("local", old), ("forced", new), ("guard", selected))
             if key in gold:
                 case = gold[key]
                 labels = tuple(x[1] for x in case["links"])
@@ -131,7 +137,7 @@ def score(predictions):
             else:
                 for name, arm in arms:
                     metrics[name + "_leak"] = bool(arm["direct"]) or arm["status"] == "answered"
-            totals.update(metrics)
+            totals.update({k: int(v) for k, v in metrics.items()})
             rows[key] = metrics
         result[group] = dict(n=len(rows), totals=totals, rows=rows)
     return result
