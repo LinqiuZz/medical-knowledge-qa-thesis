@@ -163,12 +163,14 @@ def clauses(text, separator=COMMA):
 # Direct instructions about what to ask, distinct from a negative predicate
 # such as “甲不是乙吗”. Inputs have balanced groups masked by surface().
 _DISMISS = re.compile(
-    r"(?:我)?(?:暂时|暂且|先)?(?:不问|不是(?:要)?问|没问|不想(?:知道|了解|问)|"
+    r"(?:我)?(?:暂时|暂且|先)?(?:不问|不是(?:要|想)?问|没问|不想(?:知道|了解|问)|"
     r"(?:别|不要|不必|无需|不用)(?:问|解释|说明|介绍|讲|谈|提|说|回答)|"
     r"不(?:讨论|解释|讲|谈|考虑)|别管|撇开|略过|排除)|先放下"
     r"|(?:我)?(?:想)?(?:问|说|了解|知道)的不是"
 )
-_RESUME = re.compile(r"(?:只|仅|单)(?:想|要)?(?:问|解释|说|讲|介绍|了解|知道|比较)|而是(?:问)?")
+_RESUME = re.compile(
+    r"(?:只|仅|单)(?:想|需要|要)?(?:问|看|解释|说|讲|介绍|了解|知道|比较|谈|翻译)|而是"
+)
 _TRAILING = re.compile(r"(?:先)?(?:不必|无需|不用|别|不要)(?:解释|介绍|回答|说明|讲|提|说)\s*$")
 
 
@@ -192,8 +194,13 @@ def exclusion_span(visible, start, end):
     if match := re.search(r"而不是|而非|不问|不要解释", clause):
         pos = start + match.start()
         left = re.split(r"[,，]", visible[:pos].rstrip("，, "))[-1].strip()
-        if (left.endswith(("是什么", "什么意思", "的含义", "的定义"))
-                or left.startswith(("只问", "请解释", "我问的是", "我想问的是"))):
+        lead = re.match(r"只问|请解释|我(?:想)?问的是", left)
+        if match[0].startswith("而") and lead:
+            # Keep both sides of a proposition inside “请解释为什么…” or
+            # “请解释甲是乙而非丙的原因”, even after a request verb.
+            if re.search(r"为什么|为何|怎么|如何|是否|能否|是(?!什么)", left[lead.end():]):
+                return None
+        if lead or left.endswith(("是什么", "什么意思", "的含义", "的定义")):
             return pos, end
     return None
 

@@ -86,6 +86,29 @@ def test_no_instruction_from_negated_fact_or_quote(text):
 
 
 @pytest.mark.parametrize("text", [
+    "请解释为什么是甲项，而不是乙项", "只问为何是甲项而非乙项",
+    "请解释甲项是乙项而不是丙项的原因", "请解释甲项是否是乙项而非丙项",
+])
+def test_explanation_of_a_contrast_keeps_both_alternatives(text):
+    assert split_question(text, CAT) == [text]
+    p = entity_roles.scope(text, CAT)
+    sub = plan_contract.build(text, CAT).subquestions[0]
+    assert not entity_roles.excluded_entities(p) and not sub.exclusions
+    assert p["query"] == text and p["targets"] == sub.targets == [s for s in CAT if s in text]
+
+
+@pytest.mark.parametrize("text", [
+    "不问甲项只看乙项是什么", "不问甲项只需要知道乙项是什么",
+    "我不是想问甲项而是想问乙项是什么",
+])
+def test_explicit_reopening_after_rejected_subject(text):
+    p = entity_roles.scope(text, CAT)
+    sub = plan_contract.build(text, CAT).subquestions[0]
+    assert p["targets"] == sub.targets == ["乙项"]
+    assert entity_roles.excluded_entities(p) == set(sub.exclusions[0].entity_ids) == {"甲项"}
+
+
+@pytest.mark.parametrize("text", [
     "甲项是什么，不用解释乙项和丙项是什么",
     "不问乙项与丙项的区别，只问甲项是什么",
     "不要解释乙项，无需说明丙项，只问甲项是什么",
