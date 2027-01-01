@@ -81,13 +81,17 @@ def audit(before, after):
     return result
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("before", type=Path)
     parser.add_argument("after", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     report = audit(args.before, args.after)
     print(json.dumps(report, indent=2))
-    if any(v[k] for group in report.values() for label, v in group.items() if label != "rrf_before"
+    if any(v[k] for group in report.values() for v in group.values()
            for k in ("prior_changed", "lost", "added_off_gold", "new_invalid_group")):
         raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
