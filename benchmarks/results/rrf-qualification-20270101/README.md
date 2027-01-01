@@ -52,3 +52,7 @@ python -m benchmarks.slot_challenge "$root"
 ```
 
 [metrics.json](metrics.json) 的 before/order 为真实图两轮汇总，paired 对照四臂，comparison 复算比较校验，slot 与 controls 对应 JEV 和近似反例。回退时不启用实验入口即可。#14 独立留出、正式成本和默认启用仍待验证。
+
+### 审计退出码（#166）
+
+四组对照均检查原通过题变化、丢失通过、新增金标外引用及新增无效证据组合。命令先输出完整 JSON，再以退出码 1 报告退步。本批冻结回放中 Hybrid16 的 rrf_before 新增 1 条金标外直接引用，预期退出码为 1。Fusion4 减少的 1 条不能抵消它。该结果阻止默认启用三路融合。

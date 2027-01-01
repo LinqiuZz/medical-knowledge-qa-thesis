@@ -39,3 +39,20 @@ def test_alternative_gold_cannot_be_spliced():
 def test_reject_permutation_for_evidence_only_comparison(change):
     with pytest.raises(ValueError):
         compare(CASE, ROW, dict(ROW, parts=[{**PART, **change}]), fixed=True)
+
+@pytest.mark.parametrize("label", ["rrf_before", "rrf_after", "proof_off_rrf", "proof_on_rrf"])
+def test_cli_blocks_new_off_gold_even_on_failed_case(label, monkeypatch, capsys):
+    import json
+    from benchmarks import rrf_replay_audit as audit
+
+    old = dict(ROW, direct=["x"], cited=["x"], ok=False)
+    new = dict(old, direct=["x", "y"], cited=["x", "y"])
+    report = {"hybrid16": {label: compare(CASE, old, new, fixed=False)},
+              "fusion4": {label: compare(CASE, new, old, fixed=False)}}
+    monkeypatch.setattr(audit, "audit", lambda *_: report)
+    with pytest.raises(SystemExit) as exc:
+        audit.main(["before", "after"])
+    assert exc.value.code == 1
+    assert json.loads(capsys.readouterr().out) == report
+    del report["hybrid16"]
+    audit.main(["before", "after"])
