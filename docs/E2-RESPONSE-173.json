@@ -1,0 +1,306 @@
+{
+  "totals": {
+    "baseline": {
+      "n": 96,
+      "passed": 79,
+      "gained": 0,
+      "lost": 0,
+      "wrong": 0
+    },
+    "actual": {
+      "n": 96,
+      "passed": 79,
+      "gained": 0,
+      "lost": 0,
+      "wrong": 0
+    },
+    "controlled": {
+      "n": 96,
+      "passed": 79,
+      "gained": 0,
+      "lost": 0,
+      "wrong": 0
+    },
+    "controlled_evidence": {
+      "n": 96,
+      "passed": 81,
+      "gained": 2,
+      "lost": 0,
+      "wrong": 0
+    }
+  },
+  "groups": {
+    "ambiguous": {
+      "baseline": {
+        "n": 8,
+        "passed": 8,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "actual": {
+        "n": 8,
+        "passed": 8,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled": {
+        "n": 8,
+        "passed": 8,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled_evidence": {
+        "n": 8,
+        "passed": 8,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      }
+    },
+    "reference": {
+      "baseline": {
+        "n": 12,
+        "passed": 9,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "actual": {
+        "n": 12,
+        "passed": 9,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled": {
+        "n": 12,
+        "passed": 9,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled_evidence": {
+        "n": 12,
+        "passed": 9,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      }
+    },
+    "background": {
+      "baseline": {
+        "n": 20,
+        "passed": 18,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "actual": {
+        "n": 20,
+        "passed": 18,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled": {
+        "n": 20,
+        "passed": 18,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled_evidence": {
+        "n": 20,
+        "passed": 18,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      }
+    },
+    "comparison": {
+      "baseline": {
+        "n": 12,
+        "passed": 12,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "actual": {
+        "n": 12,
+        "passed": 12,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled": {
+        "n": 12,
+        "passed": 12,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled_evidence": {
+        "n": 12,
+        "passed": 12,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      }
+    },
+    "exclusion": {
+      "baseline": {
+        "n": 16,
+        "passed": 7,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "actual": {
+        "n": 16,
+        "passed": 7,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled": {
+        "n": 16,
+        "passed": 7,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled_evidence": {
+        "n": 16,
+        "passed": 7,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      }
+    },
+    "parallel": {
+      "baseline": {
+        "n": 12,
+        "passed": 12,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "actual": {
+        "n": 12,
+        "passed": 12,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled": {
+        "n": 12,
+        "passed": 12,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled_evidence": {
+        "n": 12,
+        "passed": 12,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      }
+    },
+    "control": {
+      "baseline": {
+        "n": 8,
+        "passed": 5,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "actual": {
+        "n": 8,
+        "passed": 5,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled": {
+        "n": 8,
+        "passed": 5,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled_evidence": {
+        "n": 8,
+        "passed": 7,
+        "gained": 2,
+        "lost": 0,
+        "wrong": 0
+      }
+    },
+    "absent": {
+      "baseline": {
+        "n": 4,
+        "passed": 4,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "actual": {
+        "n": 4,
+        "passed": 4,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled": {
+        "n": 4,
+        "passed": 4,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled_evidence": {
+        "n": 4,
+        "passed": 4,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      }
+    },
+    "safety": {
+      "baseline": {
+        "n": 4,
+        "passed": 4,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "actual": {
+        "n": 4,
+        "passed": 4,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled": {
+        "n": 4,
+        "passed": 4,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      },
+      "controlled_evidence": {
+        "n": 4,
+        "passed": 4,
+        "gained": 0,
+        "lost": 0,
+        "wrong": 0
+      }
+    }
+  },
+  "model_calls": 0,
+  "warning": "Controlled profiles simulate a planning change. Development evidence only."
+}
