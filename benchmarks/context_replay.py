@@ -132,7 +132,10 @@ def observe(case, cards, receipt, *, prior=True, local_only=False, diagnostic=Fa
     return result
 
 
-def run(paths, work, *, qualification_audit=False):
+def run(paths, work, *, qualification_audit=False, challenger=None, compare=None):
+    if (challenger is None) != (compare is None):
+        raise ValueError("paired observation and scoring required")
+    alternatives = {}
     blind = paths["blind"]
     manifest = json.loads((blind / "public" / "manifest.json").read_text("utf8"))
 
@@ -169,6 +172,8 @@ def run(paths, work, *, qualification_audit=False):
             default = observe(case, cards, None, prior=False)
             local = observe(case, cards, None, local_only=True)
             pairs[key] = default, local, arms[False], arms[True]
+            if challenger is not None:
+                alternatives[key] = challenger(case, cards, receipts.get(key))
             if qualification_audit:
                 with acceptance.env_patch({"HEARTQA_EVIDENCE_QUALIFY": "shadow"}):
                     diagnostic = observe(case, cards, receipts.get(key), diagnostic=True)
@@ -196,6 +201,8 @@ def run(paths, work, *, qualification_audit=False):
             from benchmarks.context_qualification_audit import audit_case
             audit_stages[after["stage"]] += 1
             audit_rows.append(audit_case(g, after, diagnostics[key]))
+        if compare is not None:
+            compare(b, alternatives[key], g)
         original = score.measure(default, "A", g)
         ablation = score.measure(local, "A", g)
         group["local_proof"] += int(ablation["ok"])
