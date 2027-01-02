@@ -573,3 +573,63 @@ def test_duplicate_source_import_rejects_without_partial_publication(client, adm
             for a in source_contract.published_articles(db).values()
         )
     assert client.get("/api/revisions", headers=admin).json() == []
+
+
+def test_active_contract_rejection_requires_withdrawal(client, admin, monkeypatch):
+    item = article("c13review", "gate")
+    rid = publish_through_http(client, admin, item)
+    pid = f"{rid}.1"
+    digest = source_contract.article_digest(item)
+    url = f"/api/admin/source-contracts/{item.source}/{digest}"
+    reject = {"decision": "rejected", "note": "来源授权需要复核"}
+    before = client.get(url, headers=admin).json()
+    calls = []
+    monkeypatch.setattr(client.app.state.jobs, "refresh", lambda: calls.append(1))
+
+    refused = client.post(url + "/review", headers=admin, json=reject)
+    assert refused.status_code == 409 and "下架" in refused.text
+    assert client.get(url, headers=admin).json() == before
+    assert not calls
+    with store.database() as db:
+        assert source_contract.trace_citation(db, pid)["review_status"] == "approved"
+        assert pid in store.snapshot(db)[2]
+        assert store.lexical(db, "uniqgatev1", 10) == [pid]
+
+    assert client.post(f"/api/revisions/{rid}/withdraw", headers=admin).status_code == 200
+    assert calls == [1]
+    result = client.post(url + "/review", headers=admin, json=reject)
+    assert result.status_code == 200 and result.json()["review_status"] == "rejected"
+    detail = client.get(url, headers=admin).json()
+    assert [r["decision"] for r in detail["review_log"]] == ["rejected", "approved"]
+    assert client.post(f"/api/revisions/{rid}/rollback", headers=admin).status_code == 409
+    assert calls == [1]
+    with store.database() as db:
+        assert pid not in store.snapshot(db)[2]
+        assert store.lexical(db, "uniqgatev1", 10) == []
+        with pytest.raises(LookupError):
+            source_contract.trace_relation(db, pid, 0)
+        with pytest.raises(LookupError):
+            source_contract.trace_citation(db, pid)
+
+    approval = {"decision": "approved", "note": "已重新核实"}
+    assert client.post(url + "/review", headers=admin, json=approval).status_code == 200
+    assert client.post(f"/api/revisions/{rid}/rollback", headers=admin).status_code == 200
+    assert calls == [1, 1]
+    with store.database() as db:
+        assert store.lexical(db, "uniqgatev1", 10) == [pid]
+
+
+def test_review_of_older_digest_does_not_affect_current_version(client, admin):
+    old = article(version="v1")
+    current = article(version="v2")
+    previous = publish_through_http(client, admin, old)
+    rid = publish_through_http(client, admin, current)
+    digest = source_contract.article_digest(old)
+    result = client.post(
+        f"/api/admin/source-contracts/{old.source}/{digest}/review",
+        headers=admin, json={"decision": "rejected", "note": "仅旧版本退回"},
+    )
+    assert result.status_code == 200
+    assert client.post(f"/api/revisions/{previous}/rollback", headers=admin).status_code == 409
+    with store.database() as db:
+        assert source_contract.trace_citation(db, f"{rid}.1")["review_status"] == "approved"
