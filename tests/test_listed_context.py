@@ -154,3 +154,21 @@ def test_shortening_the_request_keeps_the_subjects_definition_in_k4(tmp_path, mo
             assert row["valid"] and row["status"] == "answered", question
             assert unit["targets"] == [target] and unit["direct"] == [key]
             assert key in unit["candidate"] and len(unit["candidate"]) <= 4
+
+        for text in (
+            "只依据《不存在的图谱》解释冠状动脉供血的肌肉属于哪个器官？",
+            "仅根据资料甲，心脏向全身供血的腔室是什么？",
+        ):
+            result = workflow.answer(Question(question=text, **replay.DESIGN["query"]), Recall(None))
+            assert result["status"] == "insufficient"
+            assert not result["claims"] and not result["citations"]
+
+
+@pytest.mark.parametrize("text", [
+    "按《资料》解释甲项", "甲项和乙项是什么", "甲项的作用是什么", "不问甲项是什么",
+    "如果合并乙项，甲项是什么", "甲项的时间范围是多少", "没有甲项时怎么办", "甲项是什么时候",
+])
+def test_definition_reservation_does_not_discard_modifiers(text):
+    from app.recall import _plain_definition
+
+    assert not _plain_definition(text, ["甲项"])

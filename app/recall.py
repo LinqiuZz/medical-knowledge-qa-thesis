@@ -60,6 +60,24 @@ def _lexical_input(question, query, catalogue):
     return search_text, phrases
 
 
+def _plain_definition(question, aliases):
+    """A predicted definition intent alone cannot rule out extra constraints."""
+    text = norm(question).rstrip("?。!")
+    for alias in aliases:
+        term = norm(alias)
+        if not term:
+            continue
+        if text in ("请解释" + term, "请说明" + term, "请介绍" + term, "什么是" + term):
+            return True
+        if re.fullmatch(
+            rf"(?:我?想(?:了解|问|知道)|请问)?{re.escape(term)}"
+            r"(?:是什么(?:意思)?|指什么|的?(?:含义|定义)(?:是什么)?)呢?",
+            text,
+        ):
+            return True
+    return False
+
+
 def _first_round(lexical, vector, budget):
     pool = sag2.combine(lexical, [{"id": pid} for pid in vector])[:budget]
     kept = set(pool)
@@ -466,6 +484,7 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
                     and not (plan or query.required or query.aspect or query.scope
                              or query.direct or query.property_match or query.excluded
                              or query.context)
+                    and _plain_definition(q.question, catalogue[ids[0]]["aliases"])
                 ),
                 **({"prescreen": True} if prescreen else {}),
                 endpoint_lookup=q.endpoint_lookup,
