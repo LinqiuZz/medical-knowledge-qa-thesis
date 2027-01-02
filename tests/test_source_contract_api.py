@@ -633,3 +633,98 @@ def test_review_of_older_digest_does_not_affect_current_version(client, admin):
     assert client.post(f"/api/revisions/{previous}/rollback", headers=admin).status_code == 409
     with store.database() as db:
         assert source_contract.trace_citation(db, f"{rid}.1")["review_status"] == "approved"
+
+
+@pytest.fixture(
+    params=[
+        ("publication_allowed", False),
+        ("page", "p.99"),
+        ("chapter", "第2章 第3节"),
+        ("locator", "https://example.org/c13/c13apipre#p99"),
+        ("edition", "2025 第2版"),
+        ("responsible", "另一位来源维护员"),
+        ("license_scope", "CC BY 4.0；仅摘要可发布"),
+        ("source_type", "guideline"),
+    ],
+    ids=[
+        "publication_allowed",
+        "page",
+        "chapter",
+        "locator",
+        "edition",
+        "responsible",
+        "license_scope",
+        "source_type",
+    ],
+)
+def changed_contract(request):
+    field, value = request.param
+    item = article("c13apipre", "pre")
+    body = contract_body(item)
+    target = (
+        body["declaration"]["locations"][0]
+        if field in {"page", "chapter", "locator"}
+        else body["declaration"]
+    )
+    target[field] = value
+    return body, field
+
+
+def test_preflight_rejects_changed_declaration_after_same_article_approved(
+    client, admin, changed_contract
+):
+    item = article("c13apipre", "pre")
+    publish_through_http(client, admin, item)
+    good = contract_body(item)
+    changed, field = changed_contract
+
+    unchanged = client.post(
+        "/api/admin/source-contracts/preflight", headers=admin, json=good
+    )
+    assert unchanged.status_code == 200
+    assert unchanged.json()["ready"] is True
+    assert unchanged.json()["reasons"] == []
+
+    preview = client.post(
+        "/api/admin/source-contracts/preflight", headers=admin, json=changed
+    )
+    assert preview.status_code == 200
+    payload = preview.json()
+    assert payload["ready"] is False
+    assert "unreviewed" in payload["reasons"]
+    if field == "publication_allowed":
+        assert "no_publication_right" in payload["reasons"]
+
+
+def test_register_changed_declaration_after_approval_conflicts_and_preserves_review(
+    client, admin, changed_contract
+):
+    item = article("c13apipre", "pre")
+    rid = publish_through_http(client, admin, item)
+    digest = source_contract.article_digest(item)
+    detail_url = f"/api/admin/source-contracts/{item.source}/{digest}"
+    before = client.get(detail_url, headers=admin)
+    assert before.status_code == 200
+    before_payload = before.json()
+    assert before_payload["review_status"] == "approved"
+    assert len(before_payload["review_log"]) == 1
+
+    changed, _ = changed_contract
+    refused = client.post(
+        "/api/admin/source-contracts", headers=admin, json=changed
+    )
+    assert refused.status_code == 409
+
+    after = client.get(detail_url, headers=admin)
+    assert after.status_code == 200
+    assert after.json() == before_payload
+    with store.database() as db:
+        trace = source_contract.trace_citation(db, f"{rid}.1")
+        assert trace["locator"]["page"] == "p.11"
+        assert trace["review_status"] == "approved"
+
+    unchanged = client.post(
+        "/api/admin/source-contracts", headers=admin, json=contract_body(item)
+    )
+    assert unchanged.status_code == 201
+    assert unchanged.json()["review_status"] == "approved"
