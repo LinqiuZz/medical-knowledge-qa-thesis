@@ -2,6 +2,7 @@
 
 import re
 
+from .question_syntax import SITE_KIND
 from .terms import active_text, norm, spans
 
 FUNCTION_EVIDENCE = r"参与.{1,12}(?:防御|调节|形成)|帮助.{1,10}抵御"
@@ -97,7 +98,7 @@ def focus(question, *, catalogue=None):
         return "definition", r"信号|心率|心律"
     if re.search(
         r"反映|哪个部位|哪部分|心脏哪|说的是哪|哪一块|哪块|哪儿|对应(?:哪里|哪|心脏)|心房|心室",
-        question,
+        SITE_KIND.sub("", question),
     ) or _reaction_is_mapping(question, catalogue):
         return "definition", r"反映|心房|心室"
     return None, None

@@ -5,14 +5,16 @@ import unicodedata
 from dataclasses import dataclass, field
 
 from .compound import REFERENCE
+from .question_syntax import SITE_KIND
 from .terms import norm, strip_question_intro
 
 # Interrogative syntax is independent of the subject and of the corpus.
 _SLOT = re.compile(
-    r"什么时候|什么样的|什么|哪些|哪儿|哪里|何处|怎样|(?<!任)何种"
+    r"什么时候|什么样的|什么|哪些|哪儿|哪里|何处|怎样"
     r"|(?P<quantity>几[个种项条类次]|多少次)"
     r"|哪一侧|哪(?:[一几][个种项条类]|(?P<count>[两二三四234])?[种项个条类]?)"
 )
+_PROPERTY_SLOT = re.compile(_SLOT.pattern + r"|(?<!任)何种")
 _COORD = re.compile(r"、|(?<!参)与|或|和|及|左右|乘")
 _NEGATIVE = re.compile(r"不(?!同|适|足)|无法|并非|无需|未|禁止")
 # A parenthetical note after the subject can name a term that itself contains
@@ -519,8 +521,13 @@ def property_filter(question, wanted, catalogue, *, context=()):
             qualifier = _normalize(statement)
             tail = followup.removeprefix("它")
             tail_start += len(statement) + len(comma) + 1
-        slot = _SLOT.search(tail)
-        if not slot or _SLOT.search(tail, slot.end()):
+        slot = _PROPERTY_SLOT.search(tail)
+        if not slot:
+            continue
+        # Only skip the nested interrogative while looking for a second
+        # request. Its literal text must still be present in the right side.
+        site = SITE_KIND.match(tail, slot.start())
+        if _PROPERTY_SLOT.search(tail, site.end() if site else slot.end()):
             continue
         left = _normalize(tail[: slot.start()]).lstrip("是能可").rstrip("能可")
         right_start = tail_start + slot.end()

@@ -9,6 +9,9 @@ CLOSERS = set(PAIRS.values())
 QUOTE_OPENERS = set("“‘「『\"'")
 SENTENCE_END = re.compile(r"[？?。!！；;\n]+")
 COMMA = re.compile("[，,]")
+# A single noun phrase can request both site and kind. Keep the entire
+# qualifier for the evidence check, including the second interrogative.
+SITE_KIND = re.compile(r"哪(?:一?个|一)?(?:部位|位置|区域|部分)的何种")
 _ASK = re.compile(
     r"什么|啥|为何|为什么|哪|多久|多长|多少|几(?:项|种|个|次|秒|天|小时)|"
     r"何时|吗|如何|怎么|含义|意思|请解释|请说明"
