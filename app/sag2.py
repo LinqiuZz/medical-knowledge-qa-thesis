@@ -297,6 +297,7 @@ def search(
     endpoint_lookup=False,
     relation_lookup=False,
     prescreen=False,
+    plain_definition=False,
 ):
     """Split the final unique passage budget between the first pool and two hops."""
     if prescreen:
@@ -311,6 +312,16 @@ def search(
 
     record = {"judge": "local_rules", "initial": list(pool), "rounds": []}
     trace["expansion"] = record
+    # Expansion can evict a primary definition already retrieved within K.
+    # Reserve one seed for it without looking beyond K or adding any passage.
+    if plain_definition and pool and not plan and intent == "definition" and len(ids) == 1:
+        primary = next((
+            pid for pid in initial[:budget]
+            if evidence[pid]["kind"] == "definition" and evidence[pid]["entities"][0] == ids[0]
+        ), None)
+        if primary is not None and primary not in pool:
+            pool[-1] = primary
+            record.update(initial=list(pool), protected_definition=primary)
     if os.getenv("HEARTQA_SAG2_EARLY_STOP") == "1" and plan and ids:
         bounded = list(dict.fromkeys(initial))[:budget]
         if initial_proof_complete(plan, ids[0], bounded, evidence):

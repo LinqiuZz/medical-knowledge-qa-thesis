@@ -128,3 +128,29 @@ def test_missing_second_term_cannot_authorize_an_unconditional_definition():
             result = workflow.answer(Question(question=text, **replay.DESIGN["query"]), Recall(None))
             assert result["status"] == "insufficient"
             assert not result["claims"] and not result["citations"]
+
+
+def test_shortening_the_request_keeps_the_subjects_definition_in_k4(tmp_path, monkeypatch):
+    from app import store, workflow
+    from app.models import Question
+    from app.recall import Recall
+    from benchmarks.e2_run import replay
+
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "teaching.db"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "textbooks")
+    monkeypatch.delenv("NEO4J_URI", raising=False)
+    store.init()
+    with store.request_scope():
+        _, _, cards, _ = store.request_snapshot()
+        for question, target, key in (
+            ("QT和P波都出现了，想了解QT是什么", "QT", "liberty.1"),
+            ("请解释QT，QT与P波均提过", "QT", "liberty.1"),
+            ("QT是什么", "QT", "liberty.1"),
+            ("P波和QRS波群同时出现，请解释P波", "PW", "medline.2"),
+        ):
+            result = workflow.answer(Question(question=question, **replay.DESIGN["query"]), Recall(None))
+            row = replay.compact(result, cards)
+            unit, = row["units"]
+            assert row["valid"] and row["status"] == "answered", question
+            assert unit["targets"] == [target] and unit["direct"] == [key]
+            assert key in unit["candidate"] and len(unit["candidate"]) <= 4

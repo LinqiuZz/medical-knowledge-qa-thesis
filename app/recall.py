@@ -461,6 +461,12 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
                 plan,
                 trace,
                 scorer=q.scorer,
+                plain_definition=(
+                    mode == "sag2" and intent == "definition" and len(ids) == 1
+                    and not (plan or query.required or query.aspect or query.scope
+                             or query.direct or query.property_match or query.excluded
+                             or query.context)
+                ),
                 **({"prescreen": True} if prescreen else {}),
                 endpoint_lookup=q.endpoint_lookup,
                 relation_lookup=q.endpoint_lookup
