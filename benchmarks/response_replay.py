@@ -26,6 +26,41 @@ def controlled_input(text, query):
     return query
 
 
+# The fourth comparison closes the square without conflating a planning
+# intervention with turning the evidence rule off.
+_PAIRS = {
+    "baseline": ("baseline", "baseline"),
+    "actual": ("baseline", "actual"),
+    "controlled": ("baseline", "controlled"),
+    "controlled_evidence": ("controlled", "controlled_evidence"),
+    "plan_with_evidence": ("actual", "controlled_evidence"),
+}
+
+
+def _paired_metrics(main, predictions, gold):
+    scores = {}
+    for name, prediction in predictions.items():
+        arm = prediction["arms"]["A"]
+        if arm["ordered_pool"] != main["arms"]["A"]["ordered_pool"]:
+            raise ValueError("ordered pool changed")
+        result = c.score.measure(prediction, "A", gold)
+        if result["wrong"] or (result["ok"] and not arm["valid"]):
+            raise ValueError("invalid answer")
+        scores[name] = result
+
+    metrics = {}
+    for name, (left, right) in _PAIRS.items():
+        before, after = predictions[left], predictions[right]
+        old, new = scores[left]["ok"], scores[right]["ok"]
+        changed = before["digest"] != after["digest"]
+        if (old and (not new or changed)) or (
+                not new and (changed or after["arms"]["A"] != before["arms"]["A"])):
+            raise ValueError(f"prior pass or unresolved answer changed: {left} -> {right}")
+        metrics[name] = dict(n=1, passed=int(new), gained=int(new and not old),
+                             lost=int(old and not new), wrong=int(scores[right]["wrong"]))
+    return metrics
+
+
 def run(runtime):
     parent = partial(parent_qualification.recover, retrieval._rank_evidence)
     scoped = partial(scoped_child.recover, parent)
@@ -56,33 +91,17 @@ def run(runtime):
         return outputs
 
     def compare(main, outputs, gold):
-        previous = None
-        for name, (prediction, _) in zip(stages, outputs, strict=True):
-            arm = prediction["arms"]["A"]
-            if arm["ordered_pool"] != main["arms"]["A"]["ordered_pool"]:
-                raise ValueError("ordered pool changed")
-            result = c.score.measure(prediction, "A", gold)
-            if result["wrong"] or (result["ok"] and not arm["valid"]):
-                raise ValueError("invalid answer")
-            if previous is None:
-                previous = prediction, result
-            before, old = previous
-            changed = before["digest"] != prediction["digest"]
-            if (old["ok"] and (not result["ok"] or changed)) or (
-                    not result["ok"] and (changed or arm != before["arms"]["A"])):
-                raise ValueError("prior pass or unresolved answer changed")
-            metrics = dict(n=1, passed=int(result["ok"]), gained=int(result["ok"] and not old["ok"]),
-                           lost=int(old["ok"] and not result["ok"]), wrong=int(result["wrong"]))
+        predictions = {name: item[0] for name, item in zip(stages, outputs, strict=True)}
+        for name, metrics in _paired_metrics(main, predictions, gold).items():
             groups[gold.group][name].update(metrics)
             totals[name].update(metrics)
-            previous = prediction, result
 
     with tempfile.TemporaryDirectory() as tmp:
         reference = c.run(c.acceptance._runtime_paths(runtime.resolve()), Path(tmp),
                           challenger=predict, compare=compare)
     if totals["actual"]["n"] != 96 or reference["calls"]:
         raise ValueError("unexpected population or model calls")
-    return dict(totals=totals, groups=groups, model_calls=reference["calls"],
+    return dict(totals=totals, groups=groups, pairs=_PAIRS, model_calls=reference["calls"],
                 warning="Controlled profiles simulate a planning change. Development evidence only.")
 
 
