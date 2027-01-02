@@ -1,10 +1,14 @@
 """Offline Top2 review. No transport, answer endpoint or production feature flag."""
 
 from dataclasses import dataclass
+import re
 
 from app import chain, terms
 from benchmarks import path_dictionary_review as ranking
 from benchmarks import path_shortlist as base
+
+
+_WH_TYPE = re.compile(r"哪(?:一)?(?:个|侧的?|条|种|类|处|座|项|块|扇)?$")
 
 
 @dataclass(frozen=True)
@@ -68,6 +72,14 @@ def prepare(text, vocab, graph):
     return Proposal(anchor, paths, tuple(nodes), selection, tuple(confirmations))
 
 
+def repeats_requested_type(text, vocab, terminal):
+    """Veto a category echoed as its own instance. Not proof of membership."""
+    for start, _, ids in terms.spans(text, vocab):
+        if terminal in ids and _WH_TYPE.search(terms.norm(text[:start])):
+            return True
+    return False
+
+
 def review(text, vocab, graph, selection, confirmation):
     """Validate receipts locally. A failure never causes a retry with option two."""
     proposal = prepare(text, vocab, graph)
@@ -78,6 +90,8 @@ def review(text, vocab, graph, selection, confirmation):
         i = int(choice[1:])
         base.checked(proposal.confirmations[i], confirmation)
     except (KeyError, TypeError, IndexError, ValueError, AttributeError):
+        return None
+    if repeats_requested_type(text, vocab, proposal.nodes[i][-1]):
         return None
     return proposal.anchor, proposal.paths[i]
 

@@ -150,3 +150,49 @@ def test_public_single_pool_and_source_swap():
         assert stats["scope_gained"] > 0
         assert stats["scope_lost"] == stats["scope_new_wrong"] == 0
         assert stats["scope_wrong"] == 0
+
+
+@pytest.mark.parametrize("surface", ["哪个甲类", "哪一个甲类", "哪一侧的甲类", "哪 条 甲类", "哪种甲类"])
+def test_category_is_not_an_instance(monkeypatch, surface):
+    text = "乙位于" + surface + "内？"
+    monkeypatch.setattr(review.terms, "spans", lambda *_: [
+        (0, 1, ("B",)), (text.index("甲类"), text.index("甲类") + 2, ("A", "alias"))
+    ])
+    assert review.repeats_requested_type(text, {}, "A")
+    assert review.repeats_requested_type(text, {}, "alias")
+    assert not review.repeats_requested_type(text, {}, "child")
+    assert not review.repeats_requested_type(text, {}, "B")
+
+
+def test_which_clause_does_not_capture_a_later_named_subject(monkeypatch):
+    text = "哪个结构在甲类内？"
+    monkeypatch.setattr(review.terms, "spans", lambda *_: [(text.index("甲类"), 7, ("A",))])
+    assert not review.repeats_requested_type(text, {}, "A")
+
+
+def test_verified_paths_must_answer_which_instance(tmp_path, monkeypatch):
+    from benchmarks import top2_constraints as constraints
+    from benchmarks import top2_experiment as experiment
+
+    monkeypatch.setenv("ECG_DB", str(tmp_path / "db"))
+    monkeypatch.setenv("ECG_SEED_PROFILE", "textbooks")
+    monkeypatch.setenv("ECG_ATTACHMENT_DIR", str(tmp_path / "files"))
+    store.init()
+    with store.request_scope():
+        _, _, graph, vocab = store.request_snapshot()
+        assert experiment.cards_snapshot_digest(graph) == experiment.SNAPSHOT
+        groups = constraints.inputs()
+        for group in ("original", "transfer", "tuned0", "tuned1", "frozen0", "frozen1"):
+            text = groups[group]["B09"]
+            p = review.prepare(text, vocab, graph)
+            assert [path[-1] for path in p.nodes] == ["RA", "ATRIA"]
+            for i in (0, 1):
+                selection = scripted(p.selection, f"p{i}")
+                confirmation = scripted(p.confirmations[i], "yes")
+                # The broad endpoint has a complete graph proof and valid receipts.
+                assert review.base.checked(p.confirmations[i], confirmation)["end"] == "yes"
+                choice = review.review(text, vocab, graph, selection, confirmation)
+                if i == 1:
+                    assert choice is None
+                else:
+                    assert choice == (p.anchor, p.paths[i])
