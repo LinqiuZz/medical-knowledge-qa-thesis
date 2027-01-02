@@ -228,10 +228,29 @@ def preflight(article: Article, declaration: SourceDeclaration) -> tuple[str, ..
     return tuple(reasons)
 
 
+def _check_active_contract(con: sqlite3.Connection, declaration: SourceDeclaration) -> None:
+    """Run in the caller's write transaction before either contract mutation."""
+    active = _active(con, declaration.source)
+    if active is None:
+        return
+    article = Article.model_validate_json(active["article"])
+    reasons = preflight(article, declaration)
+    if not reasons or "version_conflict" in reasons:
+        return
+    # Legacy publications can opt into review after publication. This must
+    # never turn an existing approval back into a pending declaration.
+    if declaration.review_status == "pending" and reasons == ("unreviewed",):
+        current = contract(con, declaration.source, declaration.content_digest)
+        if current is None or current.review_status == "pending":
+            return
+    raise HTTPException(409, "该版本仍在发布，请先下架对应修订，再退回或重新登记来源契约")
+
+
 def register(
     con: sqlite3.Connection, declaration: SourceDeclaration
 ) -> SourceDeclaration:
     """Insert or replace the contract for (source, content digest)."""
+    _check_active_contract(con, declaration)
     con.execute(
         """INSERT INTO source_contract(
            source,digest,document,review_status,reviewer,updated)
@@ -304,6 +323,7 @@ def review(
         reviewer=reviewer.strip(),
         updated_at=_now(),
     )
+    _check_active_contract(con, updated)
     con.execute(
         """UPDATE source_contract SET document=?,review_status=?,reviewer=?,
            updated=CURRENT_TIMESTAMP WHERE source=? AND digest=?""",

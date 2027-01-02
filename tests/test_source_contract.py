@@ -660,3 +660,33 @@ def test_inventory_deduplicates_and_tracks_withdrawal(kb):
     publication.withdraw(rid, "editor")
     with store.database() as db:
         assert inventory(db) == before
+
+
+def test_register_cannot_replace_live_approval_with_unusable_metadata(kb):
+    item = article()
+    rid = publish_via_contract(item)
+    for invalid in (
+        declaration(item),
+        declaration(item, review_status="approved", reviewer="审核员", publication_allowed=False),
+    ):
+        with store.database(True) as db:
+            with pytest.raises(HTTPException) as conflict:
+                source_contract.register(db, invalid)
+            assert conflict.value.status_code == 409
+            source_contract.enforce_publication(db, rid, item)
+
+
+def test_late_contract_can_be_completed_but_not_rejected_while_live(kb):
+    item = article()
+    pending = declaration(item)
+    with store.database(True) as db:
+        rid = store.create(db, item, None, "editor")
+        store.publish(db, rid, "editor")
+        for _ in range(2):
+            source_contract.register(db, pending)
+        with pytest.raises(HTTPException) as conflict:
+            source_contract.review(db, item.source, pending.content_digest, "rejected", "editor")
+        assert conflict.value.status_code == 409
+        assert source_contract.contract(db, item.source, pending.content_digest).review_status == "pending"
+        source_contract.approve(db, item.source, pending.content_digest, "editor")
+        assert source_contract.trace_citation(db, f"{rid}.1")["review_status"] == "approved"
