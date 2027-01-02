@@ -5,7 +5,7 @@ import re
 import unicodedata
 
 from . import subquestion_result
-from .compound import DISTRIBUTE, QUESTION_WORD, REFERENCE, mentions
+from .compound import DISTRIBUTE, QUESTION_WORD, REFERENCE, collapsed_comparison, mentions
 from .decision import detect_intent
 from .focus import focus
 from .question_syntax import (
@@ -304,6 +304,10 @@ def scope(text, catalogue):
         "candidates": near,
         "ambiguous": bool(near)
         or not query
+        or (
+            collapsed_comparison(text, spans)
+            and all(m["role"] in {"target", "comparison"} for m in roles)
+        )
         or bool(re.search(r"这两个.{0,6}那个|哪个是那个", query))
         or (term_suffix and len(targets) != 1),
     }
