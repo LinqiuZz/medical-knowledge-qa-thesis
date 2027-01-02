@@ -9,7 +9,7 @@ from .terms import norm, strip_question_intro
 
 # Interrogative syntax is independent of the subject and of the corpus.
 _SLOT = re.compile(
-    r"什么时候|什么样的|什么|哪些|哪儿|哪里|何处|怎样"
+    r"什么时候|什么样的|什么|哪些|哪儿|哪里|何处|怎样|(?<!任)何种"
     r"|(?P<quantity>几[个种项条类次]|多少次)"
     r"|哪一侧|哪(?:[一几][个种项条类]|(?P<count>[两二三四234])?[种项个条类]?)"
 )
