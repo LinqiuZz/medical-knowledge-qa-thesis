@@ -106,7 +106,7 @@ def execute(text, cards, decision, all_refs):
                 citations=outcome["citation_count"], status=outcome["status"], direct=outcome["direct"], valid=not outcome["wrong"])
 
 
-def measure(groups, graph, vocab):
+def measure(groups, graph, vocab, *, strict_scope=False):
     # Only public wording, never gold paths, forms this development vocabulary.
     vocabulary = frozenset(
         "".join(c["question"] for c in probe.sag2_paired.cases())
@@ -133,7 +133,9 @@ def measure(groups, graph, vocab):
                                      scripted(p.confirmations[index], "yes"))
 
             # Decide before retrieval. No result, score, or gold path is available.
-            option, scope_reason = top2_scope.resolve(text, p, reason, confirm)
+            option, scope_reason = top2_scope.resolve(
+                text, p, reason, confirm, strict=strict_scope
+            )
             default = execute(text, graph, None, all_refs)
             forced = execute(text, graph, chosen, all_refs) if chosen else default
             # Separate stress arm, never a retry or a source of fallback answers.
@@ -216,7 +218,7 @@ def score(predictions):
     return result
 
 
-def run():
+def run(*, question_groups=None, strict_scope=False):
     with (
         TemporaryDirectory() as d,
         patch.dict(
@@ -233,13 +235,16 @@ def run():
             _, _, graph, vocab = store.request_snapshot()
             if cards_snapshot_digest(graph) != SNAPSHOT:
                 raise ValueError("unexpected library")
-            report = score(measure(inputs(), graph, vocab))
+            groups = inputs() if question_groups is None else question_groups
+            report = score(measure(groups, graph, vocab, strict_scope=strict_scope))
         net.assert_not_called()
         return dict(
             mode="forced top1, all checks scripted yes; never enable",
             calls=0,
             snapshot=SNAPSHOT,
-            transfer_sha256=PIN,
+            transfer_sha256=PIN if question_groups is None else None,
+            questions_sha256=base.digest(groups),
+            strict_scope=strict_scope,
             groups=report,
         )
 

@@ -60,3 +60,19 @@ def test_predicate_and_direction(word, label, opposite):
     assert scope.covers(text, "测量器", ("用于测量", label))
     assert not scope.covers(text, "测量器", ("用于测量", opposite))
     assert not scope.covers(text, "测量器", (label, "用于测量"))
+
+
+def test_strict_rechecks_accepted_without_switching_to_another_option():
+    def unexpected(_):
+        pytest.fail("no confirmation or retry for unbound scope")
+
+    assert scope.resolve(TEXT, proposal(), "accepted", unexpected, strict=True) == (
+        None, "different_path"
+    )
+    first = proposal(paths=(PATH,), nodes=(("x", "z", "w"),))
+    assert scope.resolve("按图三，" + TEXT, first, "accepted", unexpected, strict=True) == (
+        None, "unresolved_scope"
+    )
+    assert scope.resolve(TEXT, first, "accepted", lambda _: None, strict=True) == (
+        None, "unverified"
+    )
