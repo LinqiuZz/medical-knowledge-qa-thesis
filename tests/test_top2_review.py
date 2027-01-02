@@ -144,3 +144,9 @@ def test_public_single_pool_and_source_swap():
         assert row["nodes1"] and row["forced_wrong"] and row["alternate_exact"]
     for name in ("negative", "transfer_negative"):
         assert not groups[name]["totals"]["guard_leak"]
+        assert not groups[name]["totals"]["scope_leak"]
+    for name in ("original", "transfer"):
+        stats = groups[name]["totals"]
+        assert stats["scope_gained"] > 0
+        assert stats["scope_lost"] == stats["scope_new_wrong"] == 0
+        assert stats["scope_wrong"] == 0

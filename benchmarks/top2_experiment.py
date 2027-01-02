@@ -13,7 +13,7 @@ from app import chain, gateway, retrieval, store, terms
 from app.planning import Gap, QueryPlan
 from benchmarks import jev_path_probe as probe
 from benchmarks import path_shortlist as base
-from benchmarks import sag2_pool
+from benchmarks import sag2_pool, top2_scope
 from benchmarks import top2_review as review
 from benchmarks.independent_v3_eval import cards_snapshot_digest
 
@@ -126,6 +126,14 @@ def measure(groups, graph, vocab):
                 if chosen != (p.anchor, p.paths[0]):
                     raise ValueError("unreplayable proposal")
             reason = review.guard_reason(text, p, chosen, vocabulary)
+            def confirm(index):
+                if index == 0:
+                    return chosen
+                return review.review(text, vocab, graph, scripted(p.selection, f"p{index}"),
+                                     scripted(p.confirmations[index], "yes"))
+
+            # Decide before retrieval. No result, score, or gold path is available.
+            option, scope_reason = top2_scope.resolve(text, p, reason, confirm)
             default = execute(text, graph, None, all_refs)
             forced = execute(text, graph, chosen, all_refs) if chosen else default
             # Separate stress arm, never a retry or a source of fallback answers.
@@ -137,7 +145,11 @@ def measure(groups, graph, vocab):
                 if other != (p.anchor, p.paths[1]):
                     raise ValueError("unreplayable alternate")
                 alternate = execute(text, graph, other, all_refs)
-            predictions[group][key] = p, default, forced, reason, describe(p, graph), alternate
+            scoped = default if option is None else forced
+            if option == 1:
+                scoped = execute(text, graph, (p.anchor, p.paths[option]), all_refs)
+            predictions[group][key] = (p, default, forced, reason, describe(p, graph),
+                                       alternate, option, scope_reason, scoped)
     return predictions
 
 
@@ -146,7 +158,8 @@ def score(predictions):
     result = {}
     for group, items in predictions.items():
         totals, rows, audit = Counter(), {}, {}
-        for key, (proposal, old, new, reason, paths, alternate) in items.items():
+        for key, prediction in items.items():
+            proposal, old, new, reason, paths, alternate, option, scope_reason, scoped = prediction
             allow = reason == "accepted"
             selected = new if allow else old
             metrics = dict(menu=bool(proposal), used=bool(new["used"]))
@@ -159,6 +172,11 @@ def score(predictions):
             audit[key] = dict(paths=paths, reason=reason,
                               arms={name: dict(**arm, selected="p0" if arm["used"] else None)
                                     for name, arm in arms})
+            arms += (("scope", scoped),)
+            metrics["scope_used"] = bool(option is not None and scoped["used"])
+            metrics["scope_reason_" + scope_reason] = True
+            audit[key]["arms"]["scope"] = dict(
+                **scoped, selected=f"p{option}" if metrics["scope_used"] else None, reason=scope_reason)
             if alternate is not None:
                 audit[key]["arms"]["alternate"] = dict(
                     **alternate, selected="p1" if alternate["used"] else None)
@@ -179,6 +197,9 @@ def score(predictions):
                     )
                     metrics[name + "_wrong"] = bool(set(arm["direct"]) - set(expected)) or not arm["valid"]
                 metrics.update(
+                    scope_gained=metrics["scope_exact"] and not metrics["guard_exact"],
+                    scope_lost=metrics["guard_exact"] and not metrics["scope_exact"],
+                    scope_new_wrong=metrics["scope_wrong"] and not metrics["guard_wrong"],
                     guard_lost=metrics["local_exact"] and not metrics["guard_exact"],
                     guard_new_wrong=not metrics["local_wrong"] and metrics["guard_wrong"],
                 )
