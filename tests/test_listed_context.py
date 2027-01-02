@@ -147,6 +147,7 @@ def test_shortening_the_request_keeps_the_subjects_definition_in_k4(tmp_path, mo
             ("请解释QT，QT与P波均提过", "QT", "liberty.1"),
             ("QT是什么", "QT", "liberty.1"),
             ("P波和QRS波群同时出现，请解释P波", "PW", "medline.2"),
+            ("不问窦房结，只问心电图是什么", "ECG", "medline.1"),
         ):
             result = workflow.answer(Question(question=question, **replay.DESIGN["query"]), Recall(None))
             row = replay.compact(result, cards)
@@ -158,6 +159,7 @@ def test_shortening_the_request_keeps_the_subjects_definition_in_k4(tmp_path, mo
         for text in (
             "只依据《不存在的图谱》解释冠状动脉供血的肌肉属于哪个器官？",
             "仅根据资料甲，心脏向全身供血的腔室是什么？",
+            "不问窦房结，只问心电图的历史是什么",
         ):
             result = workflow.answer(Question(question=text, **replay.DESIGN["query"]), Recall(None))
             assert result["status"] == "insufficient"
@@ -172,3 +174,13 @@ def test_definition_reservation_does_not_discard_modifiers(text):
     from app.recall import _plain_definition
 
     assert not _plain_definition(text, ["甲项"])
+
+
+@pytest.mark.parametrize("prefix", ["只问", "仅想问", "而是问", "而是"])
+def test_resumption_needs_an_exclusion_and_a_complete_definition_request(prefix):
+    from app.recall import _plain_definition
+
+    assert not _plain_definition(prefix + "甲项是什么", ["甲项"])
+    assert _plain_definition(prefix + "甲项是什么", ["甲项"], resumed=True)
+    for text in ("甲项的剂量是什么", "仅依据文献甲，甲项是什么", "甲项和乙项是什么", "甲项不是什么"):
+        assert not _plain_definition(prefix + text, ["甲项"], resumed=True)

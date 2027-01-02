@@ -12,7 +12,7 @@ from time import perf_counter
 
 from fastapi import HTTPException
 
-from . import chain, rerank, sag2, store, vector_index
+from . import chain, entity_roles, rerank, sag2, store, vector_index
 from .decision import decide_rerank, route
 from .graph import GraphUnavailable, KnowledgeGraph
 from .planning import Gap
@@ -60,9 +60,13 @@ def _lexical_input(question, query, catalogue):
     return search_text, phrases
 
 
-def _plain_definition(question, aliases):
+def _plain_definition(question, aliases, *, resumed=False):
     """A predicted definition intent alone cannot rule out extra constraints."""
     text = norm(question).rstrip("?。!")
+    # After excluding a different topic the planner keeps the resumption
+    # marker in the positive clause. The remainder must still match in full.
+    if resumed:
+        text = re.sub(r"^(?:(?:只|仅|单)(?:想|需要|要)?问|而是(?:问)?)", "", text, count=1)
     for alias in aliases:
         term = norm(alias)
         if not term:
@@ -484,7 +488,10 @@ def collect(q, recall, query, articles, catalogue, evidence, trace, *, trial=Non
                     and not (plan or query.required or query.aspect or query.scope
                              or query.direct or query.property_match or query.excluded
                              or query.context)
-                    and _plain_definition(q.question, catalogue[ids[0]]["aliases"])
+                    and _plain_definition(
+                        q.question, catalogue[ids[0]]["aliases"],
+                        resumed=bool(entity_roles.excluded_entities(q._plan) - set(ids)),
+                    )
                 ),
                 **({"prescreen": True} if prescreen else {}),
                 endpoint_lookup=q.endpoint_lookup,
