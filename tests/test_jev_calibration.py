@@ -265,7 +265,10 @@ def test_score_bins_report_n_reliability_reason_and_changed_targets():
     assert cand_band["changed_targets"] == 1
     assert candidate["changed_targets"] == {"records": 3, "denominator": 3, "units": 3}
     # Every denominator is present and nonzero wherever a rate is reported.
-    for stage in ("proposal", "validated", "actual"):
+    assert candidate["stages"]["actual"]["target_accuracy"] == {
+        "hits": 0, "denominator": 0, "value": None,
+    }
+    for stage in ("proposal", "validated"):
         block = candidate["stages"][stage]
         assert block["denominator"] == 3 and block["labeled"] == 3
         assert block["target_accuracy"]["denominator"] == 3
@@ -374,13 +377,14 @@ def test_three_stage_report_and_measured_actual_targets():
     for arm in ("baseline", "candidate"):
         report = comparison[arm]
         assert set(report["stages"]) == {"proposal", "validated", "actual"}
-        assert all(report["stages"][s]["denominator"] == 3 for s in report["stages"])
+        assert all(report["stages"][s]["denominator"] == 3 for s in ("proposal", "validated"))
+        assert report["stages"]["actual"]["denominator"] == 0
     assert comparison["baseline"]["stages"]["proposal"]["target_accuracy"]["hits"] == 3
     assert comparison["baseline"]["stages"]["validated"]["target_accuracy"]["hits"] == 0
     assert comparison["candidate"]["stages"]["validated"]["target_accuracy"]["hits"] == 3
 
     sample = clean_single()
-    assert cal.evaluate([sample], cal.BASELINE_POLICY)["stages"]["actual"]["target_accuracy"]["hits"] == 1
+    assert cal.evaluate([sample], cal.BASELINE_POLICY)["stages"]["actual"]["target_accuracy"]["value"] is None
     sample = deepcopy(sample)
     sample["actual_targets"] = [["WRONG"]]
     report = cal.evaluate([sample], cal.BASELINE_POLICY)
@@ -946,3 +950,34 @@ def test_proposal_stage_deduplicates_repeated_target_mentions_in_order():
         "denominator": 1,
         "value": 1.0,
     }
+
+
+def test_policy_measurements_never_borrow_validated_or_baseline_targets():
+    sample = role_sample()
+    proposal = cal.candidate_policy(role=.60)
+    for baseline in (False, True):
+        if baseline:
+            sample["actual_targets"] = [["CA"]]
+        result = cal.compare([sample], proposal)
+        assert result["paired"]["validated"]["gained"] == 1
+        assert result["baseline"]["stages"]["actual"]["measured"] == int(baseline)
+        assert result["candidate"]["stages"]["actual"]["measured"] == 0
+        assert result["paired"]["actual"] == {"denominator": 0, "same": 0, "gained": 0, "lost": 0}
+    sample["actual_targets_by_policy"] = {proposal.fingerprint: [["AF"]]}
+    result = cal.compare([sample], proposal)
+    assert result["paired"]["actual"] == {"denominator": 1, "same": 0, "gained": 1, "lost": 0}
+    assert result["candidate"]["stages"]["actual"]["measured_target_accuracy"]["hits"] == 1
+    assert cal.compare([sample], cal.candidate_policy(role=.61))["paired"]["actual"]["denominator"] == 0
+    sample.pop("gold")
+    assert all(v["denominator"] == 0 for k, v in cal.compare([sample], proposal)["paired"].items()
+               if k in {"proposal", "validated", "actual"})
+
+
+@pytest.mark.parametrize("bad", [None, False, {}, "AF", [["AF"], ["CA"]], [[1]]])
+def test_invalid_policy_observation_does_not_fall_back_to_shared_measurement(bad):
+    proposal = cal.candidate_policy(role=.60)
+    sample = dict(role_sample(), actual_targets=[["AF"]],
+                  actual_targets_by_policy={proposal.fingerprint: bad})
+    result = cal.compare([sample], proposal)
+    assert result["candidate"]["stages"]["actual"]["invalid_targets"] == 1
+    assert result["paired"]["actual"]["denominator"] == 0

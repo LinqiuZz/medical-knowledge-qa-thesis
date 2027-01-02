@@ -636,3 +636,37 @@ def test_jev_calibration_e2_main_refuses_historical_output_dir(tmp_path):
             ]
         )
     assert sentinel.read_text("utf-8") == "KEEP_HISTORICAL"
+
+
+def test_archived_arm_b_is_not_a_candidate_retrieval_observation():
+    row, gold = one_unit_case()
+    scored = e2.build_sample(row, gold)
+    clean = {key: value for key, value in scored.items() if key != "gold"}
+    candidate = cal.candidate_policy(role=.60)
+    run = e2.execute_replay_only([clean], candidate)
+    base, trial = run["baseline_runs"], run["candidate_runs"]
+    report = e2._build_comparison_from_runs([scored], base, trial, candidate)
+    assert report["baseline"]["stages"]["actual"]["measured_denominator"] == 1
+    assert report["candidate"]["stages"]["actual"]["denominator"] == 0
+    assert report["paired"]["actual"]["denominator"] == 0
+    compat = e2.e2_score_compatible([scored], trial, {row["id"]: True}, [gold])
+    assert compat["stages"]["actual"] == dict(denominator=0, aligned_answered=0, targets=0, roles=0)
+
+
+def test_isolated_score_refuses_mixed_policy_or_legacy_execution():
+    row, gold = one_unit_case()
+    sample = e2.build_sample(row, gold)
+    del sample["gold"]
+    execution = e2.execute_replay_only([sample], cal.candidate_policy(role=.6))
+
+    def score(data):
+        return e2._score_replay_payload(dict(execution=data, gold_cases=[gold]))
+
+    with pytest.raises(ValueError, match="re-execute"):
+        score(dict(execution, script_version="jev-calibration-e2/v2"))
+    with pytest.raises(ValueError, match="unpaired"):
+        score(dict(execution, candidate_runs=execution["baseline_runs"]))
+    mixed = deepcopy(execution)
+    mixed["candidate_runs"][0]["stages"]["actual"] = execution["baseline_runs"][0]["stages"]["actual"]
+    with pytest.raises(ValueError, match="actual measurement"):
+        score(mixed)

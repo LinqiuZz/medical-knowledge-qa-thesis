@@ -53,12 +53,11 @@ Optional fields:
 * `unit["detected_mentions"]` is a fresh vocabulary scan as
   `(start, end, entity_id)` tuples.  A mismatch with the frozen `mentions`
   is rejected as `cross_position_entity` (the hard span check).
-* `sample["actual_targets"]` is the recorded per-unit retrieval target list;
-  it is only measured when it is a list with exactly one string-target list
-  per unit.  Without it (or when it is malformed) the `actual` stage copies
-  `validated` and is marked `measured=False`; malformed explicit measurements
-  are also flagged `invalid_targets=True` and are excluded from the actual
-  denominator.  This module never runs retrieval.
+* `sample["actual_targets"]` records legacy baseline retrieval targets only.
+  Use `sample["actual_targets_by_policy"][policy.fingerprint]` for a measured
+  per-unit list under a particular frozen policy. An explicit keyed value
+  takes precedence. Missing or invalid measurements retain the validated
+  copy for diagnostics, but never contribute to retrieval accuracy or pairs.
 * `sample["outcomes"]` is keyed by arm ("baseline" / "candidate") and may
   carry `strict_pass`, `wrong_citation` and `safety_violation` (bool or
   non-negative integer count).  Every arm/sample pair must carry all three
@@ -499,7 +498,7 @@ def _replay_decoded(sample, decoded, policy):
         "stages": {
             "proposal": {"available": False, "units": None},
             "validated": {"available": True, "units": deepcopy(local)},
-            "actual": _actual_stage(sample, local),
+            "actual": _actual_stage(sample, local, policy),
         },
         "decisions": [],
         "changed_targets": False,
@@ -719,7 +718,7 @@ def _replay_decoded(sample, decoded, policy):
         unit_results=unit_results,
     )
     base_result["stages"]["validated"] = {"available": True, "units": deepcopy(final)}
-    base_result["stages"]["actual"] = _actual_stage(sample, final)
+    base_result["stages"]["actual"] = _actual_stage(sample, final, policy)
     base_result["changed_units"] = [
         final[i]["targets"] != local[i]["targets"] for i in range(n)
     ]
@@ -727,10 +726,9 @@ def _replay_decoded(sample, decoded, policy):
     return base_result
 
 
-def _valid_actual_targets(sample, count):
+def _valid_actual_targets(raw, count):
     """Return normalized actual targets only for a complete typed list."""
 
-    raw = sample.get("actual_targets")
     if not isinstance(raw, (list, tuple)) or len(raw) != count:
         return None
     out = []
@@ -750,17 +748,24 @@ def _valid_actual_targets(sample, count):
     return out
 
 
-def _actual_stage(sample, fallback):
+def _actual_stage(sample, fallback, policy):
     """Build the actual stage; malformed measurements are missing, not free hits."""
 
-    if "actual_targets" not in sample:
+    records = sample.get("actual_targets_by_policy", {})
+    if not isinstance(records, dict):
+        raw = None
+    elif policy.fingerprint in records:
+        raw = records[policy.fingerprint]
+    elif policy == BASELINE_POLICY and "actual_targets" in sample:
+        raw = sample["actual_targets"]
+    else:
         return {
             "available": True,
             "units": deepcopy(fallback),
             "measured": False,
             "missing": True,
         }
-    targets = _valid_actual_targets(sample, len(fallback))
+    targets = _valid_actual_targets(raw, len(fallback))
     if targets is None:
         return {
             "available": True,
@@ -809,7 +814,7 @@ def _gold_units(sample):
 
 def _stage_list(run, stage):
     item = run["stages"].get(stage) or {}
-    if item.get("invalid_targets"):
+    if stage == "actual" and item.get("measured") is not True:
         return None
     return item.get("units") if item.get("available") else None
 
@@ -1167,6 +1172,25 @@ def evaluate(samples, policy=BASELINE_POLICY, *, arm=None):
     return _summarize(samples, runs, policy, arm=arm)
 
 
+def _paired_targets(samples, baseline, candidate, base_runs, cand_runs):
+    """Use only labeled rows, with both retrieval observations for actual."""
+    paired = {}
+    for stage in ("proposal", "validated", "actual"):
+        counts = Counter(gained=0, lost=0, same=0, denominator=0)
+        for sample, first, second, old, new in zip(
+            samples, baseline["records"], candidate["records"], base_runs, cand_runs, strict=True
+        ):
+            if _gold_units(sample) is None:
+                continue
+            if stage == "actual" and any(_stage_list(run, stage) is None for run in (old, new)):
+                continue
+            before, after = first["target_exact"][stage], second["target_exact"][stage]
+            counts["denominator"] += 1
+            counts["same" if before == after else "gained" if after else "lost"] += 1
+        paired[stage] = dict(counts)
+    return paired
+
+
 def compare(samples, candidate):
     """Replay the same receipts under baseline and candidate policies.
 
@@ -1188,26 +1212,8 @@ def compare(samples, candidate):
     baseline = _summarize(samples, base_runs, BASELINE_POLICY, arm="baseline")
     cand = _summarize(samples, cand_runs, candidate, arm="candidate")
 
-    paired = {}
-    for stage in ("proposal", "validated", "actual"):
-        before = [row["target_exact"][stage] for row in baseline["records"]]
-        after = [row["target_exact"][stage] for row in cand["records"]]
-        if stage == "actual":
-            # Malformed explicit measurements are missing and do not enter
-            # the paired actual denominator either.
-            keep = [
-                i for i in range(len(samples))
-                if not base_runs[i]["stages"]["actual"].get("invalid_targets")
-                and not cand_runs[i]["stages"]["actual"].get("invalid_targets")
-            ]
-            before = [before[i] for i in keep]
-            after = [after[i] for i in keep]
-        paired[stage] = {
-            "gained": sum((not a) and b for a, b in zip(before, after)),
-            "lost": sum(a and (not b) for a, b in zip(before, after)),
-            "same": sum(a == b for a, b in zip(before, after)),
-            "denominator": len(before),
-        }
+    paired = _paired_targets(samples, baseline, cand, base_runs, cand_runs)
+
     def _both_outcomes(sample):
         outcomes = sample.get("outcomes")
         if not isinstance(outcomes, dict):

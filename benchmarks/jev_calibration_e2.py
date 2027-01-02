@@ -42,7 +42,7 @@ from pathlib import Path
 from benchmarks import jev_calibration as cal
 
 SCHEMA = "jev-calibration-e2/v2"
-SCRIPT_VERSION = "jev-calibration-e2/v2"
+SCRIPT_VERSION = "jev-calibration-e2/v2.1"
 AS_OF = "2026-12-18"
 EVIDENCE_CLASS = "development_post_hoc"
 IS_HOLDOUT = False
@@ -628,25 +628,9 @@ def _build_comparison_from_runs(
         scored_samples, candidate_runs, candidate, arm="candidate"
     )
 
-    paired = {}
-    for stage in ("proposal", "validated", "actual"):
-        before = [row["target_exact"][stage] for row in baseline_eval["records"]]
-        after = [row["target_exact"][stage] for row in candidate_eval["records"]]
-        if stage == "actual":
-            keep = [
-                i
-                for i in range(len(scored_samples))
-                if not baseline_runs[i]["stages"]["actual"].get("invalid_targets")
-                and not candidate_runs[i]["stages"]["actual"].get("invalid_targets")
-            ]
-            before = [before[i] for i in keep]
-            after = [after[i] for i in keep]
-        paired[stage] = {
-            "gained": sum((not a) and b for a, b in zip(before, after)),
-            "lost": sum(a and (not b) for a, b in zip(before, after)),
-            "same": sum(a == b for a, b in zip(before, after)),
-            "denominator": len(before),
-        }
+    paired = cal._paired_targets(
+        scored_samples, baseline_eval, candidate_eval, baseline_runs, candidate_runs
+    )
 
     return {
         "schema": cal.SCHEMA,
@@ -679,6 +663,8 @@ def _score_replay_payload(payload: dict) -> dict:
     """
 
     execution = payload["execution"]
+    if execution.get("script_version") != SCRIPT_VERSION:
+        raise ValueError("re-execute replay before scoring with policy-specific measurements")
     if "gold_cases" in payload and payload["gold_cases"] is not None:
         gold_cases = payload["gold_cases"]
     elif payload.get("gold_path") and payload.get("key_path"):
@@ -713,6 +699,17 @@ def _score_replay_payload(payload: dict) -> dict:
 
     baseline_runs = execution["baseline_runs"]
     candidate_runs = execution["candidate_runs"]
+    if len({s["id"] for s in scored_samples}) != len(scored_samples):
+        raise ValueError("duplicate replay ids")
+    for policy, runs in ((cal.BASELINE_POLICY, baseline_runs), (candidate, candidate_runs)):
+        for sample, run in zip(scored_samples, runs, strict=True):
+            if (run["id"] != sample["id"] or run["policy_fingerprint"] != policy.fingerprint
+                    or run["receipt_digest"] != cal.receipt_digest(sample)):
+                raise ValueError("unpaired calibration row")
+            # Check provenance without decoding the receipt again after the gold join.
+            expected = cal._actual_stage(sample, run["stages"]["validated"]["units"], policy)
+            if run["stages"]["actual"] != expected:
+                raise ValueError("actual measurement does not match the recorded policy")
     comparison = _build_comparison_from_runs(
         scored_samples, baseline_runs, candidate_runs, candidate
     )
@@ -909,6 +906,8 @@ def e2_score_compatible(
         for sample, run in zip(samples, runs):
             gold_case = gold_by_id[sample["id"]]
             if gold_case["status"] != "answered":
+                continue
+            if stage == "actual" and cal._stage_list(run, stage) is None:
                 continue
             den += 1
             if not aligned.get(sample["id"], False):
@@ -1170,7 +1169,7 @@ def make_summary(
             "baseline": e2_compat,
             "candidate": candidate_e2,
             "candidate_actual_measured": False,
-            "candidate_actual_note": "omitted: only recorded B-arm actual targets exist, shared by both policies",
+            "candidate_actual_note": "omitted: only the baseline B arm has recorded retrieval targets",
             "audit": audit_block,
             "plan_equivalence": plan_equivalence_counts,
         },
@@ -1178,14 +1177,14 @@ def make_summary(
             "development/post-hoc：错题开发子集由本地 A 失败筛选而来，不是留出",
             "不得以错题子集估计全量净收益（已通过题未重放，退步未知）",
             "规划输入构造严格不读取 gold_unit；缺失非金标运行字段的记录记为 not_replayable",
-            "没有候选的 strict_pass/wrong_citation/safety outcomes；actual_targets 为两策略共用的 B 臂输入",
+            "没有候选的 strict_pass/wrong_citation/safety outcomes；历史 B 臂实测目标仅计入基线",
             "候选阈值属事后选择，不能当作已验证策略",
             "解码 proposal 无法恢复 reference-none 的置信度",
         ],
         "commands": commands or [],
     }
     summary["candidate_actual_measured"] = False
-    summary["candidate_evaluate"]["actual_stage_is_shared_input"] = True
+    summary["candidate_evaluate"]["actual_stage_is_shared_input"] = False
     return summary
 
 
@@ -1223,7 +1222,7 @@ def render_report(summary: dict) -> str:
         f"post-hoc 候选：{cand['name']}（role={cand['thresholds']['role']:.2f}, "
         f"clarify={cand['thresholds']['clarify']:.2f}, antecedent={cand['thresholds']['antecedent']:.2f}, "
         f"per_unit_fallback={cand['per_unit_fallback']}）。",
-        f"paired validated={summary['paired']['validated']}；候选 actual 未实测（共享 B 臂输入）。",
+        f"paired validated={summary['paired']['validated']}；候选 actual 未实测，历史 B 臂目标只计入基线。",
         "",
         "## 分组可靠性（对齐子集）",
         "",
