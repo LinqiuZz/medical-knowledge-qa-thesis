@@ -92,6 +92,13 @@ def test_exact_forward_parents_in_offline_workflow(tmp_path, monkeypatch):
     assert after["ordered_pool"] == before["ordered_pool"]
     assert after["valid"] and after["status"] == "answered"
     assert after["units"][0]["direct"] == ["wing_parent.1"]
+    # The shortened positive request cannot authorize a complete parent list
+    # when a dismissed parent is part of that list (#7, #168).
+    for text in ("不问短翼型只问" + ASK, ASK + "，不用解释短翼型是什么"):
+        blocked = run(text)
+        unit, = blocked["units"]
+        assert unit["targets"] == [S] and "wing_parent.1" in unit["candidate"]
+        assert blocked["status"] == "insufficient" and not blocked["citations"]
     for text in ("紫翼型的直接上位表型是哪一个", "紫翼型的直接上位表型有哪些症状",
                  "根据不存在的图谱,紫翼型的直接上位表型包括哪些"):
         assert not run(text)["citations"]
