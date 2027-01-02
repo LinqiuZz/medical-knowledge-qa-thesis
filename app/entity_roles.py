@@ -237,7 +237,7 @@ def scope(text, catalogue):
         if cut <= a and b <= stop and not any(x <= a < y for x, y in excluded)
     ]
     intent = detect_intent(query, active_ids)
-    dimension, required = focus(query)
+    dimension, required = focus(query, catalogue=catalogue)
     if intent not in {"related", "comparison"} and dimension:
         intent = dimension
     for a, b, ident in spans:

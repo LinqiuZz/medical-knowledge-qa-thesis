@@ -263,7 +263,7 @@ def parse(q, catalogue, evidence, vocabulary):
     intent = detect_intent(q.question, ids)
     if roles.get("planner", {}).get("provider") == "jev" or roles.get("linked"):
         intent = roles["intent"]
-    dimension, required = focus(q.question)
+    dimension, required = focus(q.question, catalogue=catalogue)
     aspect = requested_aspect(q.question)
     # A literal definition of one alias takes precedence over an action word
     # inside its name. Extra attributes or procedural qualifiers cannot match.

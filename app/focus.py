@@ -2,7 +2,8 @@
 
 import re
 
-from .terms import active_text, norm
+from .question_syntax import SITE_KIND
+from .terms import active_text, norm, spans
 
 FUNCTION_EVIDENCE = r"参与.{1,12}(?:防御|调节|形成)|帮助.{1,10}抵御"
 REFERENCE_RANGE = (
@@ -13,7 +14,25 @@ ORIGIN_EVENT = r"提出|发现|发明|命名|出现"
 ORIGIN_DATE = r"\d{3,4}年|\d{1,2}世纪"
 
 
-def focus(question):
+def _reaction_is_mapping(question, catalogue):
+    """Keep the colloquial 反应/反映 substitution for ECG questions."""
+    if "反应" not in question:
+        return False
+    if not catalogue or re.search(r"心电|电活动|波形|波群|对应", question):
+        return True
+    hits = spans(question, catalogue)
+    if len(hits) != 1 or len(hits[0][2]) != 1:
+        return True  # No unique subject. Keep the original constraint.
+    start, end, (subject,) = hits[0]
+    if catalogue[subject].get("kind") == "波形":
+        return True
+    # A noun inside an alias is not a request to map a waveform. For a
+    # stimulus/response predicate leave both sides to the property matcher.
+    predicate = question[:start] + " " + question[end:]
+    return "反应" in predicate and not re.search(r"(?:对|产生|引起|发生|出现|诱发)[^，,。！？]*反应", predicate)
+
+
+def focus(question, *, catalogue=None):
     question = active_text(question)
     if re.search(r"几个观察角度|电极.{0,3}(?:多少|几个)", question):
         return "definition", r"[一二三四五六七八九十百\d]+个?(?:电极|观察角度)"
@@ -78,9 +97,9 @@ def focus(question):
     ):
         return "definition", r"信号|心率|心律"
     if re.search(
-        r"反映|反应|哪个部位|哪部分|心脏哪|说的是哪|哪一块|哪块|哪儿|对应(?:哪里|哪|心脏)|心房|心室",
-        question,
-    ):
+        r"反映|哪个部位|哪部分|心脏哪|说的是哪|哪一块|哪块|哪儿|对应(?:哪里|哪|心脏)|心房|心室",
+        SITE_KIND.sub("", question),
+    ) or _reaction_is_mapping(question, catalogue):
         return "definition", r"反映|心房|心室"
     return None, None
 
