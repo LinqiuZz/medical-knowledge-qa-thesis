@@ -134,6 +134,22 @@ def declaration_from_dict(data: Mapping) -> SourceDeclaration:
     return SourceDeclaration(**raw, locations=locations)
 
 
+def declarations_equivalent(
+    current: SourceDeclaration, candidate: SourceDeclaration
+) -> bool:
+    """Compare declarations ignoring review fields and location order."""
+    def normalized(value: SourceDeclaration) -> SourceDeclaration:
+        return replace(
+            value,
+            review_status="",
+            reviewer=None,
+            updated_at=None,
+            locations=tuple(sorted(value.locations, key=lambda loc: loc.passage)),
+        )
+
+    return normalized(current) == normalized(candidate)
+
+
 def make_declaration(
     article: Article,
     *,
@@ -228,12 +244,27 @@ def preflight(article: Article, declaration: SourceDeclaration) -> tuple[str, ..
     return tuple(reasons)
 
 
-def _check_active_contract(con: sqlite3.Connection, declaration: SourceDeclaration) -> None:
+def _check_active_contract(
+    con: sqlite3.Connection,
+    declaration: SourceDeclaration,
+    *,
+    registering: bool = False,
+) -> None:
     """Run in the caller's write transaction before either contract mutation."""
     active = _active(con, declaration.source)
     if active is None:
         return
     article = Article.model_validate_json(active["article"])
+    if registering and article_digest(article) == declaration.content_digest:
+        current = contract(con, declaration.source, declaration.content_digest)
+        if current is not None and current.review_status == "approved" and (
+            not declarations_equivalent(current, declaration)
+            or declaration.reviewer != current.reviewer
+            or declaration.updated_at != current.updated_at
+        ):
+            raise HTTPException(
+                409, "该版本已发布且审批通过，请先下架退回后重新登记来源契约"
+            )
     reasons = preflight(article, declaration)
     if not reasons or "version_conflict" in reasons:
         return
@@ -250,7 +281,7 @@ def register(
     con: sqlite3.Connection, declaration: SourceDeclaration
 ) -> SourceDeclaration:
     """Insert or replace the contract for (source, content digest)."""
-    _check_active_contract(con, declaration)
+    _check_active_contract(con, declaration, registering=True)
     con.execute(
         """INSERT INTO source_contract(
            source,digest,document,review_status,reviewer,updated)

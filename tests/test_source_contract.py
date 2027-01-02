@@ -690,3 +690,94 @@ def test_late_contract_can_be_completed_but_not_rejected_while_live(kb):
         assert source_contract.contract(db, item.source, pending.content_digest).review_status == "pending"
         source_contract.approve(db, item.source, pending.content_digest, "editor")
         assert source_contract.trace_citation(db, f"{rid}.1")["review_status"] == "approved"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda contract: replace(
+            contract, locations=(replace(contract.locations[0], page="p.99"),)
+        ),
+        lambda contract: replace(contract, reviewer="复核员"),
+        lambda contract: replace(contract, updated_at="2000-01-01T00:00:00+00:00"),
+    ],
+    ids=["page", "reviewer", "updated_at"],
+)
+def test_register_cannot_overwrite_live_approved_declaration_with_single_change(
+    kb, change
+):
+    item = article("c13_live_page", "livepage")
+    rid = publish_via_contract(item)
+    pid = f"{rid}.1"
+    digest = source_contract.article_digest(item)
+
+    with store.database() as db:
+        before_contract = source_contract.contract(db, item.source, digest)
+        before_trace = source_contract.trace_citation(db, pid)
+        before_relation = source_contract.trace_relation(db, pid, 0)
+        before_logs = [
+            tuple(row)
+            for row in db.execute(
+                "SELECT id,decision,reviewer,note FROM source_review_log "
+                "WHERE source=? AND digest=? ORDER BY id",
+                (item.source, digest),
+            ).fetchall()
+        ]
+        assert before_trace["locator"]["page"] == "p.11"
+        assert before_relation["locator"] == before_trace["locator"]
+
+    changed = change(before_contract)
+    assert changed != before_contract
+    with store.database(True) as db:
+        with pytest.raises(HTTPException) as conflict:
+            source_contract.register(db, changed)
+        assert conflict.value.status_code == 409
+
+    with store.database() as db:
+        after_trace = source_contract.trace_citation(db, pid)
+        assert after_trace["locator"] == before_trace["locator"]
+        assert after_trace["locator"]["page"] == "p.11"
+        assert after_trace["unit_key"] == before_trace["unit_key"]
+        assert source_contract.trace_relation(db, pid, 0)["locator"] == (
+            before_relation["locator"]
+        )
+        assert source_contract.contract(db, item.source, digest) == before_contract
+        assert [
+            tuple(row)
+            for row in db.execute(
+                "SELECT id,decision,reviewer,note FROM source_review_log "
+                "WHERE source=? AND digest=? ORDER BY id",
+                (item.source, digest),
+            ).fetchall()
+        ] == before_logs
+
+    with store.database(True) as db:
+        assert source_contract.register(db, before_contract) == before_contract
+
+    with store.database() as db:
+        assert source_contract.trace_citation(db, pid)["locator"] == (
+            before_trace["locator"]
+        )
+        assert source_contract.trace_relation(db, pid, 0)["locator"] == (
+            before_relation["locator"]
+        )
+        assert source_contract.contract(db, item.source, digest) == before_contract
+        assert [
+            tuple(row)
+            for row in db.execute(
+                "SELECT id,decision,reviewer,note FROM source_review_log "
+                "WHERE source=? AND digest=? ORDER BY id",
+                (item.source, digest),
+            ).fetchall()
+        ] == before_logs
+
+
+def test_declarations_equivalent_ignores_order_but_not_duplicate_positions(kb):
+    item = article("c13_equiv", "eq", passages=2)
+    base = declaration(item)
+    reordered = replace(base, locations=tuple(reversed(base.locations)))
+    assert source_contract.declarations_equivalent(base, reordered)
+    duplicated = replace(
+        base, locations=(base.locations[0], base.locations[0])
+    )
+    assert not source_contract.declarations_equivalent(base, duplicated)

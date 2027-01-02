@@ -86,15 +86,17 @@ def _review_log(db, source: str, digest: str):
 @router.post("/api/admin/source-contracts/preflight", tags=["维护"])
 def preflight_contract(body: ContractRequest, actor: str = Depends(auth.admin)):
     declaration = _contract_declaration(body.article, body.declaration)
-    # Reuse an already registered declaration for the same exact digest so an
-    # approved version reports ready; otherwise show the pending candidate.
+    # Reuse an already registered declaration for the same exact digest only
+    # when the submitted declaration is equivalent; otherwise report the real
+    # reasons for the candidate declaration.
     with store.database() as db:
-        declaration = (
-            source_contract.contract(
-                db, body.article.source, declaration.content_digest
-            )
-            or declaration
+        current = source_contract.contract(
+            db, body.article.source, declaration.content_digest
         )
+        if current is not None and source_contract.declarations_equivalent(
+            current, declaration
+        ):
+            declaration = current
     reasons = source_contract.preflight(body.article, declaration)
     return {
         "source": body.article.source,
@@ -122,14 +124,18 @@ def register_contract(body: ContractRequest, actor: str = Depends(auth.admin)):
             db, article.source, declaration.content_digest
         )
         if current is not None and current.review_status == "approved":
-            # Re-registering the exact already-approved content must not erase
-            # its reviewer or downgrade it to pending.
-            return {
-                "source": article.source,
-                "digest": declaration.content_digest,
-                "review_status": current.review_status,
-                "reviewer": current.reviewer,
-            }
+            # Re-registering an equivalent already-approved declaration must not
+            # erase its reviewer or downgrade it to pending.
+            if source_contract.declarations_equivalent(current, declaration):
+                return {
+                    "source": article.source,
+                    "digest": declaration.content_digest,
+                    "review_status": current.review_status,
+                    "reviewer": current.reviewer,
+                }
+            raise HTTPException(
+                409, "该版本已审批通过，请先下架退回并重新登记来源契约"
+            )
         source_contract.register(db, declaration)
         store.log(
             db,
