@@ -731,6 +731,73 @@ def test_incomplete_pairs_report_no_p_value(fixture):
     assert contrast["p_two_sided"] is None
 
 
+def test_missing_pair_values_do_not_count_as_failures():
+    rows = {"a": {"A": True, "B": None}, "b": {"A": None, "B": True},
+            "c": {"A": False, "B": True}}
+    result = ab.paired_contrast(rows)
+    assert result["missing"] == ["a", "b"]
+    assert (result["n_total"], result["n_pairs"]) == (3, 1)
+    assert (result["new_wins"], result["regressions"]) == (1, 0)
+    assert result["p_two_sided"] is None
+    empty = ab.paired_contrast({})
+    assert not empty["complete"] and empty["p_two_sided"] is None
+
+
+@pytest.mark.parametrize("bad", ["false", 0, 1, [], {}])
+def test_ablation_rejects_non_boolean_pass_flags(fixture, bad):
+    with pytest.raises(ab.AblationError, match="outcome"):
+        ab.paired_contrast({"a": {"A": False, "B": bad}})
+    scores = ab.score_fixture(fixture)
+    scores["SYN-001"]["A"]["ok"] = bad
+    with pytest.raises(ab.AblationError, match="outcome"):
+        ab.outcome_table(scores)
+
+
+def test_checkpoint_rejects_numeric_copy_of_boolean(fixture, tmp_path):
+    path = tmp_path / "scores.jsonl"
+    ab.run_checkpointed(fixture, path, limit=1)
+    row = json.loads(path.read_text("utf-8"))
+    arm = row["outcomes"]["A"]
+    arm["ok"] = int(arm["ok"])
+    path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    with pytest.raises(ab.AblationError, match="checkpoint_mismatch"):
+        ab.run_checkpointed(fixture, path)
+
+
+@pytest.mark.parametrize("key", ["expected_registration_digest", "expected_preregistration_digest"])
+def test_checkpoint_and_verification_keep_external_registration_pin(fixture, tmp_path, key):
+    holdout = _registered_holdout(fixture)
+    wrong = {key: "0" * 64}
+    right = {key: ab.preregistration_digest(holdout["holdout_registration"])}
+    path = tmp_path / "pinned.jsonl"
+    ab.run_checkpointed(holdout, path, limit=5, **wrong)
+    before = path.read_bytes()
+    for changed in ({}, right):
+        with pytest.raises(ab.AblationError, match="checkpoint_mismatch"):
+            ab.run_checkpointed(holdout, path, **changed)
+        assert path.read_bytes() == before
+    report = ab.run_checkpointed(holdout, path, **wrong)["report"]
+    assert report == ab.evaluate_fixture(holdout, **wrong)
+    assert report["evidence_class"] == "development"
+    assert ab.verify_report(report, holdout, **wrong)
+    accepted = ab.run_checkpointed(holdout, tmp_path / "other.jsonl", **right)["report"]
+    assert accepted["evidence_class"] == "holdout"
+    assert ab.verify_report(accepted, holdout, **right)
+    with pytest.raises(ab.AblationError, match="report_digest"):
+        ab.verify_report(accepted, holdout, **wrong)
+
+
+def test_stratum_counts_reconcile_all_five_contrasts(fixture):
+    grouped = ab.grouped_contrasts(fixture)
+    assert set(grouped) == set(ab.STRATA)
+    for label, overall in ab.evaluate_fixture(fixture)["paired"].items():
+        rows = [grouped[group][label] for group in grouped]
+        for key in ("n_pairs", "new_wins", "regressions", "concordant", "net"):
+            assert sum(row[key] for row in rows) == overall[key]
+        assert all("p_two_sided" not in row and "missing" not in row for row in rows)
+    assert grouped["missing_evidence"]["B-A"]["regressions"] == 1
+
+
 def test_delivery_summary_covers_6_through_13_and_rejects_public_leaks():
     deliveries = ab.load_deliveries()
     summary = ab.summarize_deliveries(deliveries)

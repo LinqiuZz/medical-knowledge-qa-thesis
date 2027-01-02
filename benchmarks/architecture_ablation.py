@@ -45,6 +45,7 @@ DELIVERIES_SCHEMA = "architecture-ablation-deliveries-v1"
 DELIVERY_SUMMARY_SCHEMA = "architecture-ablation-delivery-summary-v1"
 
 ARMS = ("A", "B", "C", "D")
+CONTRASTS = (("B", "A"), ("C", "A"), ("D", "A"), ("D", "B"), ("D", "C"))
 ARM_ROLES = {"A": "local", "B": "planning", "C": "evidence", "D": "combined"}
 STRATA = (
     "cross_source",
@@ -554,10 +555,14 @@ def score_fixture(fixture: Mapping[str, Any]) -> dict[str, dict[str, dict]]:
 
 def outcome_table(scores: Mapping[str, Mapping[str, Mapping[str, Any]]]) -> dict[str, dict[str, bool]]:
     """Project detailed scores to the boolean table used by paired contrasts."""
-    return {
-        rid: {arm: bool(scores[rid][arm]["ok"]) for arm in ARMS}
-        for rid in scores
-    }
+    table = {}
+    for rid, row in scores.items():
+        table[rid] = {}
+        for arm in ARMS:
+            result = row.get(arm)
+            _check(isinstance(result, Mapping) and type(result.get("ok")) is bool, "outcome", arm)
+            table[rid][arm] = result["ok"]
+    return table
 
 
 # ---------------------------------------------------------------------------
@@ -587,27 +592,28 @@ def exact_mcnemar(new_wins: int, regressions: int) -> float:
 
 
 def paired_contrast(
-    outcomes: Mapping[str, Mapping[str, bool]],
+    outcomes: Mapping[str, Mapping[str, bool | None]],
     treatment: str = "B",
     control: str = "A",
 ) -> dict:
-    """Return paired new/regressed counts and the exact two-sided p-value."""
+    """Count observed pairs. Only a nonempty, complete table supports a test."""
     _check(treatment in ARMS and control in ARMS and treatment != control, "contrast")
-    complete = True
     missing: list[str] = []
     new_wins = regressions = 0
     for rid, row in outcomes.items():
-        if treatment not in row or control not in row:
-            complete = False
+        _check(isinstance(row, Mapping), "outcome")
+        got, base = row.get(treatment), row.get(control)
+        _check(all(value is None or type(value) is bool for value in (got, base)), "outcome")
+        if got is None or base is None:
             missing.append(rid)
             continue
-        got, base = bool(row[treatment]), bool(row[control])
         if got and not base:
             new_wins += 1
         elif base and not got:
             regressions += 1
     n_total = len(outcomes)
     n_pairs = n_total - len(missing)
+    complete = n_pairs > 0 and not missing
     return {
         "contrast": f"{treatment}-{control}",
         "treatment": treatment,
@@ -624,6 +630,22 @@ def paired_contrast(
         "p_two_sided": two_sided_mcnemar_exact(new_wins, regressions) if complete else None,
         "method": "two-sided exact McNemar (binomial tail via math.comb)",
     }
+
+
+def grouped_contrasts(fixture: Mapping[str, Any]) -> dict:
+    """Descriptive counts only. Keep the archived v1 report format unchanged."""
+    outcomes = outcome_table(score_fixture(fixture))
+    counts = ("n_pairs", "new_wins", "regressions", "concordant", "net")
+    groups = {}
+    for group in STRATA:
+        subset = {r["id"]: outcomes[r["id"]] for r in fixture["records"] if r["group"] == group}
+        if not subset:
+            continue
+        groups[group] = {}
+        for treatment, control in CONTRASTS:
+            result = paired_contrast(subset, treatment, control)
+            groups[group][result["contrast"]] = {key: result[key] for key in counts}
+    return groups
 
 
 def holdout_binding_digest(fixture: Mapping[str, Any]) -> str:
@@ -1442,7 +1464,7 @@ def _build_report(
             "arms": {arm: sum(one[rid][arm] for rid in ids) for arm in ARMS},
         }
     paired = {}
-    for treatment, control in (("B", "A"), ("C", "A"), ("D", "A"), ("D", "B"), ("D", "C")):
+    for treatment, control in CONTRASTS:
         paired[f"{treatment}-{control}"] = paired_contrast(one, treatment, control)
     gate = external_gate(fixture, scores=scores)
     ledger = ledger if ledger is not None else TrafficLedger()
@@ -1527,11 +1549,21 @@ def evaluate_fixture(
     )
 
 
-def verify_report(report: Mapping[str, Any], fixture: Mapping[str, Any]) -> bool:
+def verify_report(
+    report: Mapping[str, Any],
+    fixture: Mapping[str, Any],
+    *,
+    expected_registration_digest: str | None = None,
+    expected_preregistration_digest: str | None = None,
+) -> bool:
     """Check the embedded digest and that a fresh offline run reproduces it."""
     body = {key: value for key, value in report.items() if key != "report_digest"}
     _check(report.get("report_digest") == digest(body), "report_digest")
-    fresh = evaluate_fixture(fixture)
+    fresh = evaluate_fixture(
+        fixture,
+        expected_registration_digest=expected_registration_digest,
+        expected_preregistration_digest=expected_preregistration_digest,
+    )
     _check(fresh["report_digest"] == report["report_digest"], "report_digest")
     return True
 
@@ -1540,17 +1572,33 @@ def verify_report(report: Mapping[str, Any], fixture: Mapping[str, Any]) -> bool
 # Append-only checkpoint / resume
 # ---------------------------------------------------------------------------
 
-def run_checkpointed(fixture: Mapping[str, Any], path: str | Path, limit: int | None = None) -> dict:
+def run_checkpointed(
+    fixture: Mapping[str, Any],
+    path: str | Path,
+    limit: int | None = None,
+    *,
+    expected_registration_digest: str | None = None,
+    expected_preregistration_digest: str | None = None,
+) -> dict:
     """Score records into an append-only JSONL checkpoint and resume safely.
 
     A return with complete=False means the caller asked to stop after ``limit``
     new rows (a simulated interruption).  Calling again with the same path and
     limit=None completes and returns the identical report.  Existing rows must
     carry the current fixture digest and the same score as a fresh computation.
+    Supply the same external registration pins on every invocation. A pinned
+    evaluation cannot resume unpinned rows or silently drop its prior checks.
     """
     validate_fixture(fixture)
     path = Path(path)
     fixture_digest = digest(fixture)
+    pins = {
+        "expected_registration_digest": expected_registration_digest,
+        "expected_preregistration_digest": expected_preregistration_digest,
+    }
+    identity = {"fixture_digest": fixture_digest}
+    if any(value is not None for value in pins.values()):
+        identity["registration_pins_digest"] = digest(pins)
     records = fixture["records"]
     record_ids = {record["id"] for record in records}
     scores = {
@@ -1566,11 +1614,16 @@ def run_checkpointed(fixture: Mapping[str, Any], path: str | Path, limit: int | 
                 row = json.loads(raw)
             except json.JSONDecodeError as exc:
                 raise AblationError("checkpoint_mismatch", f"bad json line {line_number}") from exc
+            _check(isinstance(row, dict), "checkpoint_mismatch", "row")
             _check(row.get("fixture_digest") == fixture_digest, "checkpoint_mismatch", "fixture")
+            _check(row.get("registration_pins_digest") == identity.get("registration_pins_digest"),
+                   "checkpoint_mismatch", "registration pins")
             rid = row.get("id")
-            _check(rid in record_ids, "checkpoint_mismatch", rid)
+            _check(isinstance(rid, str) and rid in record_ids, "checkpoint_mismatch", rid)
             _check(rid not in loaded, "checkpoint_mismatch", f"duplicate row {rid}")
-            _check(row.get("outcomes") == scores[rid], "checkpoint_mismatch", f"stale outcome {rid}")
+            # Python equality treats 0/1 as booleans. Compare typed JSON instead.
+            _check(digest(row.get("outcomes")) == digest(scores[rid]),
+                   "checkpoint_mismatch", f"stale outcome {rid}")
             loaded[rid] = row["outcomes"]
     processed = 0
     for record in records:
@@ -1582,7 +1635,8 @@ def run_checkpointed(fixture: Mapping[str, Any], path: str | Path, limit: int | 
         loaded[rid] = scores[rid]
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps({"fixture_digest": fixture_digest, "id": rid, "outcomes": scores[rid]}, ensure_ascii=False, sort_keys=True) + "\n")
+            row = {**identity, "id": rid, "outcomes": scores[rid]}
+            handle.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
         processed += 1
     if len(loaded) < len(records):
         return {"complete": False, "done": len(loaded), "total": len(records)}
@@ -1590,7 +1644,7 @@ def run_checkpointed(fixture: Mapping[str, Any], path: str | Path, limit: int | 
         "complete": True,
         "done": len(loaded),
         "total": len(records),
-        "report": _build_report(fixture, loaded),
+        "report": _build_report(fixture, loaded, **pins),
     }
 
 
