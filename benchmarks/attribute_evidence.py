@@ -1,7 +1,7 @@
 """Development-only bilingual evidence checks for a single published HPO definition."""
 import re
 
-from app import context_proof, properties, qualification_adapter, retrieval, store, terms
+from app import context_proof, hierarchy, properties, qualification_adapter, retrieval, store, terms
 
 
 # Consume the complete attribute request. A keyword alone is not a certificate.
@@ -85,7 +85,53 @@ def facet(request, body):
     return None
 
 
-def recover(native, q, query, pool, articles, catalogue, evidence, trace, *, trial, responses=True):
+def _topic_attribute(plan, text, subject, prop, vocab, catalogue, card, body):
+    """Accept a dismissed topic only for a self-contained, named assertion."""
+    original = plan.get("_parent_original")
+    if not original or not original.endswith(text) or len(plan["mentions"]) != 2:
+        return None
+    spans = terms.spans(original, vocab)
+    if len(spans) != 2 or any(len(ids) != 1 for _, _, ids in spans):
+        return None
+    (a, b, (topic,)), (start, end, (target,)) = spans
+    if topic == subject or target != subject or start != len(original) - len(text):
+        return None
+    if original[:a] != "除了" or not re.fullmatch(r"(?:以|之)?外[,，]", original[b:start]):
+        return None
+    if [(m["start"], m["end"], m["entity_id"], m["role"]) for m in plan["mentions"]] != [
+            (a, b, topic, "excluded"), (start, end, subject, "target")]:
+        return None
+    if (prop.left, prop.right) != ("表现为", "先天性异常"):
+        return None
+    if not re.fullmatch(r"通常表现为(?:什么|哪种)类型的先天性异常[?。]?", terms.norm(original[end:])):
+        return None
+    # The parent list is not a premise. The definition itself must name the
+    # requested entity and preserve both the frequency and the answer type.
+    assertion = re.fullmatch(
+        r"An? (?P<name>[a-z-]+(?: [a-z-]+){0,6}) "
+        r"(?:refers to an? [a-z-]+ and )?usually appears as an? "
+        r"(?P<value>isolated|syndromic) congenital anomaly[.]?", body.strip(), re.I)
+    if not assertion or _UNSAFE.search(body):
+        return None
+    name = assertion["name"].casefold()
+    if name not in {alias.casefold() for alias in catalogue[subject].get("aliases", ())}:
+        return None
+    matches = terms.spans(assertion["name"], vocab)
+    if matches != [(0, len(name), (subject,))]:
+        return None
+    parents = {r["object"] for r in card["relations"]
+               if r["subject"] == subject and r["predicate"] == hierarchy.UP}
+    if (card["entities"][0] != subject or topic not in parents
+            or set(card["entities"][1:]) != parents):
+        return None
+    if any(topic in ids for _, _, ids in terms.spans(body[assertion.end("name"):], vocab)):
+        return None
+    return dict(kind="usual_presentation", dismissed_topic=topic, target=subject,
+                support=card["id"], value=assertion["value"])
+
+
+def recover(native, q, query, pool, articles, catalogue, evidence, trace, *,
+            trial, responses=True, topic_attributes=False):
     result = native(q, query, pool, articles, catalogue, evidence, trace, trial=trial)
     if (trial is not None or not isinstance(result, retrieval.Retrieval) or result.ranked
             or result.intent != "context" or len(query.ids) != 1 or query.path or query.excluded
@@ -103,14 +149,19 @@ def recover(native, q, query, pool, articles, catalogue, evidence, trace, *, tri
     if (plan.get("query") != q.question or plan.get("targets") != [subject]
             or any(plan.get(k) for k in ("ambiguous", "excluded", "linked", "reference",
                                          "context_sources", "depends_on", "missing_context", "candidates"))
-            or len(plan.get("mentions", ())) != 1):
+            or not plan.get("mentions")):
         return result
-    mention, = plan["mentions"]
-    spans = terms.spans(q.question, store.request_snapshot()[3])
-    if (mention["role"] != "target" or mention["entity_id"] != subject or mention["start"] != 0
-            or len(spans) != 1 or tuple(spans[0][2]) != (subject,)
-            or tuple(spans[0][:2]) != (0, mention["end"])):
+    vocab = store.request_snapshot()[3]
+    topic = len(plan["mentions"]) != 1
+    if topic and not topic_attributes:
         return result
+    if not topic:
+        mention, = plan["mentions"]
+        spans = terms.spans(q.question, vocab)
+        if (mention["role"] != "target" or mention["entity_id"] != subject or mention["start"] != 0
+                or len(spans) != 1 or tuple(spans[0][2]) != (subject,)
+                or tuple(spans[0][:2]) != (0, mention["end"])):
+            return result
     card, body = context_proof.hpo(subject, catalogue, evidence)
     if (not body or pool.cards.count(card) != 1 or card["revision"] not in articles
             or card["revision"] not in store.request_active_ids()
@@ -120,16 +171,22 @@ def recover(native, q, query, pool, articles, catalogue, evidence, trace, *, tri
     if (trace["evidence_filter"].get(pid) != "PROPERTY_MISMATCH"
             or trace["property_checks"].get(pid) != "constraint"):
         return result
-    request = terms.norm(q.question[mention["end"]:]).rstrip("?。")
-    # Both predicate sides must be accounted for by the full matched frame.
-    normalized = properties._normalize(request)
-    if not prop.left or not prop.right or not normalized.endswith(prop.right) or (
-            prop.left not in normalized[:-len(prop.right)]):
-        return result
-    kind = facet(request, body)
-    if not kind or (not responses and kind in {"response", "supplement"}):
-        return result
-    trace["attribute_proof"] = dict(kind=kind, target=subject, support=pid)
+    if topic:
+        proof = _topic_attribute(plan, q.question, subject, prop, vocab, catalogue, card, body)
+        if not proof:
+            return result
+        trace["attribute_proof"] = proof
+    else:
+        request = terms.norm(q.question[mention["end"]:]).rstrip("?。")
+        # Both predicate sides must be accounted for by the full matched frame.
+        normalized = properties._normalize(request)
+        if not prop.left or not prop.right or not normalized.endswith(prop.right) or (
+                prop.left not in normalized[:-len(prop.right)]):
+            return result
+        kind = facet(request, body)
+        if not kind or (not responses and kind in {"response", "supplement"}):
+            return result
+        trace["attribute_proof"] = dict(kind=kind, target=subject, support=pid)
     trace["filter"] = retrieval._filter_trace(
         pool.cards, [card], wanted={subject}, required=None, aspect=None, excluded=set(), paths={})
     trace["candidates"]["eligible"] = 1
