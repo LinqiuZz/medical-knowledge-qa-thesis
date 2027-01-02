@@ -4,11 +4,13 @@ import re
 from itertools import pairwise
 
 from . import chain
-from .question_syntax import FIRST_ORDINALS, is_comparison, sentence_spans, surface
+from .question_syntax import (
+    FIRST_ORDINALS, clauses, exclusion_span, is_comparison, sentence_spans, surface,
+)
 from .terms import EXCLUDED_CLAUSE, mentions
 
 SEPARATOR = re.compile(
-    r"[，,]\s*(?=(?:其中|另外|同时|还想|再(?!沿|顺着)|并|而(?!是)|其次|然后|以及|还要|还请|第二))"
+    r"[，,]\s*(?=(?:其中|另外|同时|还想|再(?!沿|顺着)|并|而(?!是|不是|非)|其次|然后|以及|还要|还请|第二))"
     r"|(?:[，,]\s*)?(?:另外|此外|然后|以及|同时|再)(?=(?:请|想|说|讲|解释|问|说明|介绍|看|谈|查))"
 )
 JOIN = re.compile(r"\s*(?:和|与|以及|及|、|还有|，|,)\s*")
@@ -75,6 +77,9 @@ def unresolved_list(text, catalogue):
 def distribute(text, catalogue):
     if re.search(r"排除|不问|只(?:想|讲|看|说|解释)|都懂|不用", text):
         return [text]
+    visible = surface(text)
+    if any(exclusion_span(visible, a, b) for a, b in clauses(text)):
+        return [text]
     setting = SETTING.match(text)
     if setting and len(mentions(text[setting.end() :], catalogue)) >= 2:
         tail = text[setting.end() :]
@@ -128,6 +133,14 @@ def distribute(text, catalogue):
 def _clauses(sentence, catalogue):
     """A list separator only ends a clause after a complete question."""
     visible = surface(sentence)
+    # A question word inside “不用解释甲是什么” does not introduce a
+    # second request. Mask it for splitting only, never in emitted units.
+    asks = list(sentence)
+    for a, b in clauses(sentence):
+        if span := exclusion_span(visible, a, b):
+            start, end = span
+            asks[start:end] = " " * (end - start)
+    requests = "".join(asks)
     if re.search(
         r"[，,]\s*(?:它们|二者|两者)?(?:一个|前者).+?[、，,](?:另一个|一个|后者)",
         visible,
@@ -138,10 +151,14 @@ def _clauses(sentence, catalogue):
             return
     offset = 0
     for match in re.finditer(r"以及|还有|并且|和|与|、|[，,]", visible):
+        if requests[match.start()] == " ":
+            continue
         left = sentence[offset : match.start()]
-        if not QUESTION_WORD.search(left) or EXCLUDED_CLAUSE.match(
-            re.split(r"[，,]", visible[offset:match.start()])[-1]
+        if not QUESTION_WORD.search(requests[offset:match.start()]) or EXCLUDED_CLAUSE.match(
+            re.split(r"[，,]", requests[offset:match.start()])[-1]
         ):
+            continue
+        if match[0] in "，," and not re.split(r"[，,]", requests[match.end():], 1)[0].strip():
             continue
         if match[0] not in ("，", ","):
             # Don't split the list in “什么是 A 和 B” because a later clause

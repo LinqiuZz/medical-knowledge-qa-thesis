@@ -11,6 +11,7 @@ from .focus import focus
 from .question_syntax import (
     background_groups,
     clauses as clause_spans,
+    exclusion_span,
     groups,
     is_comparison,
     surface,
@@ -197,12 +198,14 @@ def scope(text, catalogue):
     excluded.extend(exclusion_groups)
     for start, end in clause_spans(text):
         value = outer[start:end]
-        if NEGATIVE.search(value):
-            excluded.append((start, end))
-            if any(a >= cut and b <= start for a, b, _ in spans):
-                stop = start
+        dismissed = exclusion_span(outer, start, end)
+        if dismissed or NEGATIVE.search(value):
+            left, right = dismissed or (start, end)
+            excluded.append((left, right))
+            if left > start or any(a >= cut and b <= start for a, b, _ in spans):
+                stop = min(stop, left)
             else:
-                cut = end
+                cut = right
         elif re.search(r"都懂|我懂|已(?:经)?明白|我了解了|都提到时|同时出现", value):
             cut = end
     limit = list(LIMIT.finditer(outer))
