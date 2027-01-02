@@ -3,6 +3,7 @@
 import re
 from itertools import pairwise
 
+from . import terms
 from . import chain
 from .question_syntax import FIRST_ORDINALS, is_comparison, sentence_spans, surface
 from .terms import EXCLUDED_CLAUSE, mentions
@@ -72,6 +73,27 @@ def unresolved_list(text, catalogue):
     )
 
 
+def collapsed_comparison(text, spans):
+    """Keep a request for two identical normalized subjects intact for clarification."""
+    if len(spans) != 2:
+        return False
+    (a, b, left), (c, d, right) = spans
+    if left != right or terms.norm(text[a:b]) != terms.norm(text[c:d]):
+        return False
+    if terms.strip_question_intro(terms.norm(text[:a])) not in {"", "比较", "对比"}:
+        return False
+    if not (JOIN.fullmatch(text[b:c]) or text[b:c].strip() == "跟"):
+        return False
+    # Qualifiers such as different recording times can distinguish the two
+    # mentions. Only a direct request for separate subjects needs a second ID.
+    tail = terms.norm(text[d:]).lstrip(",")
+    return bool(
+        DISTRIBUTE.match(tail)
+        or re.match(r"(?:是不是|是否(?:是)?|是|算不算|算|属于)?(?:两|2)[个项类种组段]不同", tail)
+        or re.match(r"(?:之间)?(?:有何|有什么|有啥|哪里|有哪[些种])(?:区别|不同|差异|差别|异同)", tail)
+    )
+
+
 def distribute(text, catalogue):
     if re.search(r"排除|不问|只(?:想|讲|看|说|解释)|都懂|不用", text):
         return [text]
@@ -117,7 +139,7 @@ def distribute(text, catalogue):
         after.strip() in {"", "吗", "么", "好吗", "可以吗", "行吗", "呢"}
         and DEFINITION_PREFIX.fullmatch(before)
     )
-    if not explicit and not shared_definition:
+    if collapsed_comparison(text, spans) or (not explicit and not shared_definition):
         return [text]
     names = {}
     for a, b, ident in spans:
@@ -230,6 +252,9 @@ def split_question(text, catalogue, *, ambiguous=None):
         elif (
             len(parts) == 1
             and len(names[0]) == 2
+            # A repeated subject cannot supply a pair for an ordinal or
+            # plural follow-up. Preserve the reference for evidence checks.
+            and names[0][0][2] != names[0][1][2]
             and (is_comparison(clause) or CHOICE.search(clause))
         ):
             pair = [
