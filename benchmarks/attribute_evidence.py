@@ -31,6 +31,40 @@ _UNSAFE = re.compile(r"\b(?:no|not|never|without|absent|absence|neither|nor|unli
                      r"may|might|possibly|uncertain|suspected|if|but|however|rather|versus)\b", re.I)
 
 
+# A matched phrase inside a second subject's description is not evidence
+# about the published heading. Limit the lead to an explicit definition form.
+_NOUN = r"(?:an? |the )?(?:(?:type|form) of )?[a-z-]+(?: [a-z-]+){0,4}"
+_LEADS = {
+    "sound": _NOUN,
+    "morphology": _NOUN + r"(?: is)?",
+    "shape_site": r"(?:a|an|the)?",
+    "regions": _NOUN + r"(?: that is completely enclosed in its own [a-z-]+ [a-z-]+,)?",
+    "skin_pattern": r"(?:(?!an? |the )(?:[a-z-]+ ){1,3}describes )?an?(?: [a-z-]+)?",
+    "deposition": _NOUN + r"(?: is)?",
+}
+_SHIFT = re.compile(
+    r"\b(?:and|or|whereas|while|another|other|compared|which|whose|with|that causes|"
+    r"detects?|accompan(?:y|ies)|shows?|says?|observes?|contains?|includes?|mentions?|"
+    r"report|paper|study|observer|author|witness|denies|lacks?|fails?|presents?|exhibits?|"
+    r"displays?|sees?|records?|describes?|associated|seen|found)\b", re.I)
+_CONDITION = re.compile(
+    r"\b(?:in (?:rare|some|certain|selected|exceptional) cases|under (?:certain|specific) conditions|"
+    r"provided that|depending on|restricted to|limited to|sometimes|occasionally|rarely)\b", re.I)
+
+
+def _direct_lead(kind, lead):
+    # The response and supplement patterns already anchor the entire sentence.
+    if kind not in _LEADS:
+        return not lead
+    if not re.fullmatch(_LEADS[kind], lead, re.I):
+        return False
+    if kind == "skin_pattern":
+        lead = re.split(r"\bdescribes\b", lead, flags=re.I)[0]
+    elif re.search(r"\s(?:a|an|the)\b", lead, re.I):
+        return False
+    return not _SHIFT.search(lead)
+
+
 def facet(request, body):
     # Only the leading assertion of the published definition can supply the answer.
     sentence = re.split(r"[.!?;\n]", body, 1)[0].strip()
@@ -41,12 +75,7 @@ def facet(request, body):
         if not match or _UNSAFE.search(sentence[:match.end()]):
             return None
         lead = sentence[:match.start()].strip()
-        if kind == "sound" and not re.fullmatch(r"(?:an? |the )?[a-z-]+(?: [a-z-]+){0,5}", lead, re.I):
-            return None
-        if kind != "regions" and "," in lead:
-            return None
-        if re.search(r"\b(?:whereas|while|another|other|compared|which|whose|that causes)\b",
-                     sentence[:match.start()], re.I):
+        if not _direct_lead(kind, lead) or _CONDITION.search(sentence):
             return None
         if _UNSAFE.search(sentence[match.end():]) and not (
                 kind == "regions" and re.fullmatch(
