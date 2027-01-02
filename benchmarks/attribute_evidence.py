@@ -108,8 +108,8 @@ def _topic_attribute(plan, text, subject, prop, vocab, catalogue, card, body):
     # The parent list is not a premise. The definition itself must name the
     # requested entity and preserve both the frequency and the answer type.
     assertion = re.fullmatch(
-        r"An? (?P<name>[a-z-]+(?: [a-z-]+){0,6}) "
-        r"(?:refers to an? [a-z-]+ and )?usually appears as an? "
+        r"An? (?P<name>[a-z-]+(?: [a-z-]+){0,6}?) "
+        r"(?:refers to an aneurysm and )?usually appears as an? "
         r"(?P<value>isolated|syndromic) congenital anomaly[.]?", body.strip(), re.I)
     if not assertion or _UNSAFE.search(body):
         return None

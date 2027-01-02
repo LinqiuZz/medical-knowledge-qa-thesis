@@ -11,12 +11,11 @@ from benchmarks import attribute_evidence as attr, context_replay as replay, par
 
 
 QUESTION = "除了彩翼型外，紫翼型通常表现为什么类型的先天性异常"
-BODY = "A purple wing usually appears as an isolated congenital anomaly."
+BODY = "A purple wing type usually appears as an isolated congenital anomaly."
 S, P = "HP_7700001", "HP_7700002"
 
 
-@pytest.fixture
-def sample(tmp_path, monkeypatch):
+def _load_topic(tmp_path, monkeypatch, alias, body):
     monkeypatch.setenv("ECG_DB", str(tmp_path / "sample.db"))
     monkeypatch.setenv("ECG_SEED_PROFILE", "core")
     monkeypatch.delenv("NEO4J_URI", raising=False)
@@ -24,16 +23,26 @@ def sample(tmp_path, monkeypatch):
     store.init()
     doc = Article.model_validate(dict(
         source="topic_probe", title="合成测试", publisher="测试", url="https://example.org/topic",
-        entities=[dict(id=S, name="紫翼型", aliases=["purple wing"], kind="HPO 表型"),
+        entities=[dict(id=S, name="紫翼型", aliases=[alias], kind="HPO 表型"),
                   dict(id=P, name="彩翼型", aliases=["wing"], kind="HPO 表型")],
         passages=[dict(section="测试", entities=[S, P], terms=["紫翼型", "彩翼型"],
-                       kind="definition", excerpt=BODY,
-                       summary=f"紫翼型（HP:7700001）的直接上位表型为彩翼型。HPO 英文定义为 “{BODY}”",
+                       kind="definition", excerpt=body,
+                       summary=f"紫翼型（HP:7700001）的直接上位表型为彩翼型。HPO 英文定义为 “{body}”",
                        relations=[dict(subject=S, predicate=hierarchy.UP, object=P)])]))
     with store.database(True) as db:
         rid = store.create(db, doc, None, "test")
         store.publish(db, rid, "test")
         return store.snapshot(db)
+
+
+@pytest.fixture
+def sample(tmp_path, monkeypatch):
+    return _load_topic(tmp_path, monkeypatch, "purple wing type", BODY)
+
+
+@pytest.fixture
+def topic_variant(tmp_path, monkeypatch):
+    return lambda alias, body: _load_topic(tmp_path, monkeypatch, alias, body)
 
 
 def test_bounded_replay_preserves_scope_and_publication(sample):
@@ -60,6 +69,7 @@ def test_bounded_replay_preserves_scope_and_publication(sample):
 @pytest.mark.parametrize("change", [
     "forbidden", "wrong_subject", "negative", "rare", "extra", "parent", "retired",
     "ambiguous", "stale", "missing_original", "role", "reverse",
+    "mild_qualifier", "restriction_qualifier",
 ])
 def test_reject_unsafe_scope_even_with_matching_property(sample, change):
     cards = sample[2]
@@ -81,11 +91,13 @@ def test_reject_unsafe_scope_even_with_matching_property(sample, change):
         card, body = attr.context_proof.hpo(S, catalogue, evidence)
         assert body == BODY
         body = {
-            "wrong_subject": BODY.replace("purple wing", "blue wing"),
+            "wrong_subject": BODY.replace("purple wing type", "blue wing type"),
             "negative": BODY.replace("usually", "never"),
             "rare": BODY.replace("usually", "rarely"),
             "extra": BODY + " Only during testing.",
             "parent": BODY.replace("usually", "refers to a wing and usually"),
+            "mild_qualifier": BODY.replace("usually", "refers to a mild and usually"),
+            "restriction_qualifier": BODY.replace("usually", "refers to a restriction and usually"),
         }.get(change, body)
         if change == "reverse":
             card = dict(card, relations=[dict(subject=P, predicate=hierarchy.UP, object=S)])
@@ -95,7 +107,7 @@ def test_reject_unsafe_scope_even_with_matching_property(sample, change):
         spans = attr.terms.spans
 
         def mentions(text, vocab):
-            if change == "ambiguous" and text == "purple wing":
+            if change == "ambiguous" and text == "purple wing type":
                 return [(0, len(text), (S, P))]
             return spans(text, vocab)
 
@@ -110,3 +122,24 @@ def test_reject_unsafe_scope_even_with_matching_property(sample, change):
         result = replay.observe(SimpleNamespace(question=QUESTION + "？"), cards, None)["arms"]["A"]
     assert called == [True]
     assert result["status"] == "insufficient" and not result["citations"]
+
+
+@pytest.mark.parametrize("alias", ["purple plume", "purple plume type"])
+@pytest.mark.parametrize("clause, allowed", [
+    ("", True),
+    ("refers to an aneurysm and ", True),
+    ("refers to a mild and ", False),
+    ("refers to a restriction and ", False),
+])
+def test_alias_length_and_definition_clause(topic_variant, alias, clause, allowed):
+    body = f"A {alias} {clause}usually appears as an isolated congenital anomaly."
+    cards = topic_variant(alias, body)[2]
+    rank = partial(attr.recover, retrieval._rank_evidence, topic_attributes=True)
+    bind = partial(parent_qualification.bind_original, replay.bind)
+    with patch.object(retrieval, "_rank_evidence", rank), patch.object(replay, "bind", bind):
+        result = replay.observe(SimpleNamespace(question=QUESTION + "？"), cards, None)["arms"]["A"]
+    if allowed:
+        assert result["status"] == "answered" and result["valid"]
+        assert result["citations"]
+    else:
+        assert result["status"] == "insufficient" and not result["citations"]
