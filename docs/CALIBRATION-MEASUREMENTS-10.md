@@ -9,6 +9,10 @@
 - E2 转换器沿用 v2 结构，执行脚本版本更新为 v2.1。隔离评分会核对题号、回执摘要、策略指纹和实测目标。旧的中间执行结果要从原始回执重新生成。历史报告不覆盖。
 - 上述合成例修复后，校验新增仍为 1/1，实测配对分母为 0。只有分别提供两侧目标才会进入实际比较。未使用私有回执，未调模型，默认阈值和生产策略不变。
 
+## 历史审计复核
+
+在干净的 `d132155` 上执行 `python -m benchmarks.eval_integrity --out benchmarks/results/eval-integrity-20270102-calibration --executor Codex`，生成[新审计](../benchmarks/results/eval-integrity-20270102-calibration/report.md)。相对 20261219-coverage，除运行来源信息和 E2 转换器源码摘要外，四个任务的审计字段均未改变，清单逐字节一致。旧报告只读保留。复算请指定新的空目录。
+
 ## 四组流程复核
 
 使用 [#14 公开合成夹具](../benchmarks/fixtures/architecture_ablation/public_fixture.json) 的原始配置，候选预算 3。A 本地、B 规划、C 证据、D 组合分别通过 7、10、9、12 题，共 12 题。B 相比 A 新增 4，退步 1，双侧精确 McNemar 检验 p = 0.375。唯一退步来自缺证组。40 个逻辑请求经模拟网关去重为 23 个模拟尝试。无网络开销。该夹具演示评分规则，不能代表实际模型效果，也不与 K4 开发实验合并。
