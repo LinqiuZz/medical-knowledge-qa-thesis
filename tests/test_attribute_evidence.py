@@ -22,6 +22,12 @@ def test_assertion_requires_exact_scope_and_same_sentence(request_text, body):
         assert not facet(request_text, prefix + body)
     assert facet(request_text, body + " No additional features.")
     assert not facet(request_text, "A separate condition.")
+    for prefix in ("A sensor detects ", "A marker accompanies ", "A display shows ",
+                   "A witness says ", "A device and ", "A report describes "):
+        assert facet(request_text, prefix + body.lower()) is None
+    for suffix in (" in rare cases", " under certain conditions", " unless stated otherwise",
+                   " provided that the sample is wet", " in some cases", " during testing only"):
+        assert facet(request_text, body[:-1] + suffix + ".") is None
 
 
 def pair(change=""):
@@ -116,3 +122,11 @@ def test_simulated_dimension_is_scoped_and_never_mutates_actual_plan():
                    dict(excluded=("b",)), dict(required="x"), dict(property_match=None)):
         other = replace(q, **fields)
         assert controlled_input(text, other) is other
+
+
+@pytest.mark.parametrize("lead", ["A report", "The study", "An observer", "This paper"])
+def test_indirect_description_is_not_a_skin_definition(lead):
+    request_text = "的皮肤斑驳在形态上有哪些特点"
+    body = "a mottling of the skin in a fine linear pattern."
+    assert facet(request_text, "Fictional syndrome describes " + body) == "skin_pattern"
+    assert facet(request_text, lead + " describes " + body) is None
