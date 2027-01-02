@@ -44,19 +44,55 @@ def covers(text, start, path):
     return bool(re.fullmatch(pattern, terms.norm(text)))
 
 
-def resolve(text, proposal, original_reason, confirm):
-    """Keep the old guard, changing only its uncovered-character branch."""
-    if original_reason == "accepted":
+# Some previously accepted paths start with a verb or ask for the next hop
+# after the pump. Keep these separate from the frozen #174 recovery grammar.
+_EXTENDED = {
+    ("记录器官", "主要体循环泵", "泵入动脉"): (
+        r"{start}(?:所)?记录电活动的(?:那个)?器官(?:里|中),?"
+        r"(?:负责)?把血(?:液)?送到全身的(?:心腔|腔室)(?:收缩时)?(?:先)?把血(?:液)?"
+        r"(?:打进|泵入)哪条(?:大)?动脉"
+    ),
+    ("用于检查", "记录器官", "主要体循环泵"): (
+        r"{start}常用的检查记录电活动的器官(?:里|中),?"
+        r"(?:负责)?向全身供血的是哪一?个(?:腔室|心腔)"
+    ),
+    ("瓣后心腔", "泵入动脉", "分出冠脉"): (
+        r"正常血流通过{start}后到达的(?:心腔|腔室)泵入的动脉,?"
+        r"(?:发出|分出)的供心血管叫什么"
+    ),
+    ("可通过测量", "成像方式"): (
+        r"测(?:量)?{start}时常用的(?:那种)?检查,?靠什么技术成像"
+    ),
+}
+
+
+def _extended(text, start, path):
+    pattern = _EXTENDED.get(tuple(path))
+    if not pattern or not start:
+        return False
+    full = pattern.format(start=re.escape(terms.norm(start))) + r"[?。]?"
+    return bool(re.fullmatch(full, terms.norm(text)))
+
+
+def resolve(text, proposal, original_reason, confirm, *, strict=False):
+    """Strict mode rechecks legacy approvals before retrieval."""
+    if original_reason == "accepted" and not strict:
         return 0, "legacy"
-    if original_reason != "uncovered_character" or proposal is None:
+    if original_reason not in ("accepted", "uncovered_character") or proposal is None:
         return None, original_reason
     if len(set(proposal.nodes)) != len(proposal.paths):
         return None, "same_nodes"
     start = proposal.selection["state"]["start"]
-    matches = [i for i, labels in enumerate(proposal.paths) if covers(text, start, labels)]
+    matches = [
+        i for i, labels in enumerate(proposal.paths)
+        if covers(text, start, labels)
+        or (original_reason == "accepted" and _extended(text, start, labels))
+    ]
     if len(matches) != 1:
         return None, "unresolved_scope"
     index, = matches
+    if original_reason == "accepted" and index != 0:
+        return None, "different_path"
     if confirm(index) != (proposal.anchor, proposal.paths[index]):
         return None, "unverified"
     return index, "ordered_scope"
