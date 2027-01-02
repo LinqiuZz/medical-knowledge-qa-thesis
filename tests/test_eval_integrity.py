@@ -485,15 +485,29 @@ def test_repo_audit_reproducibility_and_readonly_historical_guard():
     patch = gzip.decompress((receipt / "source.patch.gz").read_bytes())
     assert provenance["source_patch_sha256"] == hashlib.sha256(patch).hexdigest()
     assert provenance["manifest_link"] == "eval_manifests.json"
-    receipt = ROOT / "benchmarks/results/eval-integrity-20261219-coverage"
+    receipt = ROOT / "benchmarks/results/eval-integrity-20270102-calibration"
     committed_audit = json.loads((receipt / "audit.json").read_text("utf-8"))
-    assert committed_audit.pop("provenance")["worktree_clean"] is True
+    provenance = committed_audit.pop("provenance")
+    assert provenance["worktree_clean"] is True
+    assert provenance["commit"] == "d132155e602a4c5d5f4949300d91fa4c9a523c89"
     committed_manifest_path = receipt / "eval_manifests.json"
     assert recomputed_audit == committed_audit
 
     recomputed_manifests = ei.build_manifests(ROOT, recomputed_audit)
     committed_manifests = json.loads(committed_manifest_path.read_text("utf-8"))
     assert recomputed_manifests == committed_manifests
+
+    # The v2.1 execution guard changes exactly one tracked source digest. Keep
+    # checking the prior receipt and the entire manifest against the new audit.
+    previous = ROOT / "benchmarks/results/eval-integrity-20261219-coverage"
+    old_audit = json.loads((previous / "audit.json").read_text("utf-8"))
+    assert old_audit.pop("provenance")["worktree_clean"] is True
+    assert json.loads((previous / "eval_manifests.json").read_text("utf-8")) == committed_manifests
+    script = "benchmarks/jev_calibration_e2.py"
+    old_records = old_audit["tasks"]["jev_calibration"]["labeled_training_set"]["record_digests"]
+    assert old_records[script] == "27433d03dbe7c69ee79d055a33c9dbbe87955f284a9fbd3a64e9afe45f767a70"
+    old_records[script] = ei.sha256_file(ROOT / script, normalize_lf=True)
+    assert old_audit == committed_audit
 
     # Key factual audit assertions across all 4 tasks
     router = recomputed_audit["tasks"]["router"]
