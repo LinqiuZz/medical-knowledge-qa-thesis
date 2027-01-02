@@ -13,6 +13,7 @@ from .question_syntax import (
     clauses as clause_spans,
     groups,
     is_comparison,
+    listed_scope,
     surface,
 )
 from .terms import SPELLING_VARIANTS, alias_index, has_leading_locative
@@ -216,7 +217,16 @@ def scope(text, catalogue):
                 text[end:start],
             ):
                 cut = start
-    if scoped := _question_scope(text, spans):
+    condition = None
+    listing = listed_scope(text, spans)
+    if listing is not None:
+        index, kind = listing
+        bounds = list(clause_spans(text))
+        cut, stop = bounds[1 - index]
+        if kind == "condition":
+            a, b = bounds[index]
+            condition = text[a:b].strip()
+    elif scoped := _question_scope(text, spans):
         (cut, stop), rejected = scoped
         if rejected:
             excluded.append(rejected)
@@ -294,7 +304,8 @@ def scope(text, catalogue):
             ]
     term_suffix = bool(TERM_SUFFIX.search(query))
     return {
-        "query": query,
+        "query": text if condition else query,
+        **({"cooccurrence_condition": condition} if condition else {}),
         "named_term": term_suffix and len(targets) == 1,
         "mentions": roles,
         "targets": targets,

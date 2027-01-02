@@ -207,3 +207,53 @@ def is_comparison(text, targets=()):
     if any(join in verb for join in ("与", "和", "、", "跟", "以及")):
         return True
     return not objects or not verb.strip() or verb.endswith(("请", "再", "做", "来", "想"))
+
+
+def listed_scope(text, spans):
+    """Return the clause index and kind of a list framing a separate request.
+
+    Match the *whole* list and request so a condition, source restriction or
+    unresolved subject cannot be discarded just because it contains a cue.
+    """
+    if len(spans) < 3:
+        return None
+    bounds = list(clauses(text))
+    if len(bounds) != 2:
+        return None
+    for index, (start, end) in enumerate(bounds):
+        items = [(a, b, ident) for a, b, ident in spans if start <= a and b <= end]
+        if len(items) != len(spans) - 1:
+            continue
+        between = [text[left[1]:right[0]].strip() for left, right in zip(items, items[1:])]
+        if not all(join in {"和", "与", "跟", "及", "以及", "、"} for join in between):
+            continue
+        suffix = text[items[-1][1]:end].strip().rstrip("。！!")
+        prefix = text[start:items[0][0]].strip()
+        if not prefix and re.fullmatch(
+            r"(?:都|均|同时|一起)(?:(?:出现|提到|提及)(?:过|了)?|提过)", suffix
+        ):
+            kind = "background"
+        elif (
+            prefix in {"", "在", "当", "如果", "假如", "若", "一旦"}
+            and re.fullmatch(r"(?:都|均|同时|一起)出现(?:了)?(?:的时候|时|的情况下)?", suffix)
+            and (prefix not in {"", "在"} or suffix.endswith(("时", "情况下")))
+        ):
+            kind = "condition"
+        else:
+            continue
+        left, right = bounds[1 - index]
+        a, b, target = spans[0] if index else spans[-1]
+        if not left <= a < b <= right or target not in {item[2] for item in items}:
+            continue
+        intro = text[left:a].strip()
+        tail = text[b:right].strip().rstrip("？?。！!")
+        request = re.fullmatch(r"(?:我?想(?:了解|知道|问)|请(?:问|解释|说明|介绍))", intro)
+        if (request and not tail) or (
+            (not intro or request)
+            and re.fullmatch(
+                r"(?:是什么(?:意思)?|指什么|代表什么|的?(?:含义|定义|名称|测量范围)(?:是什么)?)呢?",
+                tail,
+            )
+        ):
+            return index, kind
+    return None

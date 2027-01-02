@@ -153,6 +153,9 @@ def _chain_plan(q, vocabulary) -> chain.Plan | Gap | None:
 
 def parse(q, catalogue, evidence, vocabulary):
     roles = q._plan
+    # Ordinary definition evidence cannot establish a joint condition.
+    if roles.get("cooccurrence_condition"):
+        return Gap("insufficient", "当前依据无法核对这些术语同时出现时的具体情况。")
     if q.context_entity in entity_roles.excluded_entities(roles):
         q = q.model_copy(update={"context_entity": None})
     plan = _chain_plan(q, vocabulary)

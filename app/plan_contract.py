@@ -27,6 +27,7 @@ from .question_syntax import (
     background_groups,
     clauses,
     is_comparison,
+    listed_scope,
     sentence_spans,
     without_quotes,
 )
@@ -284,6 +285,11 @@ def _build_subquestion(
         raise PlanContractError(f"subquestion {index} has no clause: {text!r}")
     kinds = [_clause_kind(without_quotes(clause.text)) for clause in clauses]
     hits = list(catalogue_spans(text, catalogue))
+    if len(clauses) == 2 and all(len(ids) == 1 for _, _, ids in hits):
+        listing = listed_scope(text, [(a, b, ids[0]) for a, b, ids in hits])
+        if listing is not None:
+            position, kind = listing
+            kinds[position] = kind
     raw_mentions: list[tuple[int, int, list[str], Clause, int, int]] = []
     for a, b, ids in hits:
         abs_start, abs_end = start + a, start + b
