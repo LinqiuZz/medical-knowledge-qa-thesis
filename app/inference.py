@@ -9,7 +9,7 @@ or nothing; they never invent a fact or choose between equally supported terms.
 import re
 from collections import Counter
 
-from .terms import mentions, norm
+from .terms import alias_index, mentions, norm
 
 GENERIC_TERMS = {
     "名称", "名字", "含义", "定义", "标签", "检查", "波形", "用途",
@@ -23,6 +23,44 @@ PHENOMENON = re.compile(
 
 def _entities_in_phrase(phrase, catalogue):
     return {ident for _a, _b, ident in mentions(phrase, catalogue)}
+
+
+def described_definitions(question, vocabulary, evidence):
+    """Resolve a naming request from a positive published 'X 是 Y 的 Z' heading.
+
+    The lookup proposes a primary subject. Its supporting passage must still
+    survive the normal bounded retrieval and eligibility checks.
+    """
+    text = norm(question).removeprefix("请问").rstrip("?。!")
+    match = re.fullmatch(
+        r"什么是([\u3400-\u9fff]{3,18})|"
+        r"([\u3400-\u9fff]{3,18}?)(?:是什么|是啥|是?指什么|叫(?:什么|啥)(?:名字?)?)", text
+    )
+    if not match:
+        return {}
+    phrase = match[1] or match[2]
+    owner, _, phrase = phrase.rpartition("的")
+    if len(phrase) < 3 or re.search(r"不|否|非|没|若|如果|假如|可能|据|哪些|或|及|和|与|的", owner + phrase):
+        return {}
+    found = {}
+    for pid, card in evidence.items():
+        if card["kind"] != "definition" or phrase not in card["summary"]:
+            continue
+        first = norm(card["summary"]).split("。", 1)[0]
+        heading = re.fullmatch(r"([\u3400-\u9fff]{2,24})是([\u3400-\u9fff]{2,10})的" + phrase, first)
+        if not heading or (owner and owner != heading[2]):
+            continue
+        if re.search(r"不|非|没|若|可能|仅|部分|并|或|和|与|的", heading[2]):
+            continue
+        if not any(len(t) >= 2 and phrase.endswith(t) for t in card["terms"]):
+            continue
+        subject = card["entities"][0]
+        owners = alias_index(vocabulary).lookup.get(heading[1], (None, ()))[1]
+        if subject in owners and len(owners) > 1:
+            return None  # Another unambiguous heading cannot resolve this one.
+        if owners == (subject,):
+            found.setdefault(subject, []).append(pid)
+    return found
 
 
 def _bigrams(text):
@@ -42,6 +80,35 @@ def _mask_entities(phrase, catalogue):
             if index < len(chars):
                 chars[index] = " "
     return "".join(chars)
+
+
+def paired_waves(chambers, exam, catalogue, evidence):
+    """Find complete ordered pairs within one revision and one examination."""
+    groups = {}
+    for pid, card in evidence.items():
+        wave = card["entities"][0]
+        if card["kind"] != "definition" or catalogue.get(wave, {}).get("kind") != "波形":
+            continue
+        # Merely mentioning a chamber (e.g. in a repolarization detail)
+        # cannot establish a correspondence for generic electrical activity.
+        clause = re.search(r"(?:^|[,。])反映(心房|心室)的?电活动[。]?$",
+                           norm(card["summary"]))
+        if not clause:
+            continue
+        for edge in card["relations"]:
+            parent = edge["subject"]
+            if (edge["predicate"] == "包含波形" and edge["object"] == wave
+                    and catalogue.get(parent, {}).get("kind") == "检查"
+                    and (not exam or exam == parent)):
+                group = groups.setdefault((card["revision"], parent), {})
+                group.setdefault(clause[1], []).append((wave, pid))
+    pairs = {}
+    for group in groups.values():
+        for first, a in group.get(chambers[0], []):
+            for second, b in group.get(chambers[1], []):
+                if first != second:
+                    pairs.setdefault((first, second), []).append((a, b))
+    return pairs
 
 
 def wave_targets(question, context, catalogue, evidence, required):

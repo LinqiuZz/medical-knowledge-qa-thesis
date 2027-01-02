@@ -10,7 +10,7 @@ from . import chain, entity_roles
 from .compound import REFERENCE, SETTING, unresolved_list
 from .decision import detect_intent
 from .focus import focus, requested_aspect
-from .inference import phenomenon_target, procedure_target, wave_targets
+from .inference import described_definitions, paired_waves, phenomenon_target, procedure_target, wave_targets
 from .properties import DirectProperty, PropertyMatch, direct_property, property_filter
 from .roles import analyze_with_catalogue
 from .terms import (
@@ -41,6 +41,8 @@ class QueryPlan:
     property_match: PropertyMatch | None = None
     direct: DirectProperty | None = None
     scope: str | None = None
+    # Each alternative is a complete ordered set of required definitions.
+    definition_support: tuple[tuple[str, ...], ...] = ()
 
 
 REFERENCE_KINDS = (
@@ -86,9 +88,31 @@ def _unresolved_reference(question, ids, context, catalogue):
 
 
 _QUOTED_SOURCE_SCOPE = re.compile(r"《([^《》,。;?!]{1,80})》[中里内上]")
+_TITLE = re.compile(r"《([^《》]+)》")
+_CITE = re.compile(r"(?:按照|根据|依据|参照|基于|按|据)$")
 _INFIX_SOURCE_SCOPE = re.compile(
     rf"在([^在,。;?!]{{0,40}}(?:{SOURCE_NOUN_PATTERN}))[中里内上]"
 )
+
+
+def quoted_scope(question):
+    """Read the source on the original unit, before narrowing to the ask."""
+    if "《" not in question:
+        return None
+    text = norm(question)
+    titles = set()
+    for title in _TITLE.finditer(text):
+        lead = text[:title.start()]
+        if not (_CITE.search(lead) or text[title.end():].startswith(("中", "里", "内", "上"))):
+            continue
+        if re.search(r"(?:不要|不必|无需|不|别|禁止)(?:再)?(?:按照|根据|依据|参照|基于|按|据|在)?$", lead):
+            return Gap("insufficient", "无法核对排除资料后的依据。")
+        titles.add(title[1])
+    if not titles:
+        return None
+    if len(titles) != 1 or len(_TITLE.findall(text)) != 1:
+        return Gap("clarify", "请明确本问需要依据的单一资料。")
+    return f"在《{titles.pop()}》中"
 
 
 def _explicit_scope(question, ids, catalogue):
@@ -151,6 +175,69 @@ def _chain_plan(q, vocabulary) -> chain.Plan | Gap | None:
     return None
 
 
+_CHAMBER_LOOKUP = re.compile(
+    r"(?:(?:在)?(心电图|所属的检查|该检查)[中里上],?)?"
+    r"(哪[两二2]种|哪一?[个种])波形(?:分别|各自)?(?:反映|代表|对应)"
+    r"(心房|心室)(?:和|与|及|、)(心房|心室)(?:的?电活动)?"
+)
+
+
+def _lookup_text(question):
+    """Drop only a leading citation whose source is enforced by retrieval."""
+    text = strip_question_intro(norm(question)).rstrip("?。!")
+    if isinstance(quoted_scope(text), str):
+        return re.sub(
+            r"^(?:(?:只|仅)?(?:按照|根据|依据|参照|基于|按|据)|在)?《[^《》]+》[中里内上]?,?",
+            "", text,
+        )
+    return text
+
+
+def _wave_pair_plan(q, catalogue, evidence):
+    match = _CHAMBER_LOOKUP.fullmatch(_lookup_text(q.question))
+    if not match:
+        return None
+    setting, count, first, second = match.groups()
+    if first == second or not re.search("[两二2]", count):
+        return Gap("clarify", "请明确是否要分别查询两种波形。")
+    exam = q.context_entity
+    if setting == "心电图":
+        exams, ambiguous = resolve(setting, catalogue)
+        if ambiguous or len(exams) != 1:
+            return Gap("clarify", "请明确要查询的检查。")
+        exam = exams[0]
+    elif setting and not exam:
+        return Gap("clarify", "请明确所指的检查。")
+    pairs = paired_waves((first, second), exam, catalogue, evidence)
+    if not pairs:
+        return Gap("insufficient", "缺少同一检查下分别支持两项的波形定义。")
+    if len(pairs) > 1:
+        return Gap("clarify", "有多组符合描述的波形，请补充限定条件。")
+    waves, support = next(iter(pairs.items()))
+    return QueryPlan(list(waves), "related", None, None, None, None,
+                     context=(exam,) if exam else (),
+                     definition_support=tuple(support))
+
+
+def _description_plan(q, ids, catalogue, evidence, vocabulary):
+    text = _lookup_text(q.question)
+    if ids and "的" not in text:
+        return None
+    plain = re.sub(r"^(?:如果|假如|若|不是|并非|非)", "", text)
+    found = described_definitions(plain, vocabulary, evidence)
+    if plain != text and found:
+        return Gap("clarify", "请补充要核对的具体条件。")
+    if found is None or len(found) > 1:
+        return Gap("clarify", "这个描述对应多个术语，请补充限定条件。")
+    if found:
+        subject, support = next(iter(found.items()))
+        if subject not in catalogue:
+            return Gap("insufficient", "当前缺少这个具体术语的已发布资料。")
+        return QueryPlan([subject], "definition", None, None, None, None,
+                         definition_support=tuple((pid,) for pid in support))
+    return None
+
+
 def parse(q, catalogue, evidence, vocabulary):
     roles = q._plan
     if q.context_entity in entity_roles.excluded_entities(roles):
@@ -173,6 +260,17 @@ def parse(q, catalogue, evidence, vocabulary):
         return Gap("clarify", "这个名称对应多个实体，请补充具体的检查或术语名称。")
     if any(i not in catalogue for i in ids):
         return Gap("insufficient", "当前缺少这个具体术语的已发布资料。")
+    local = not roles.get("_e2") and roles.get("planner", {}).get("provider") != "jev"
+    if local and not plan and "波形" in q.question:
+        pair = _wave_pair_plan(q, catalogue, evidence)
+        if pair:
+            return pair
+    if (local and not q.context_entity and not roles.get("reference")
+            and not entity_roles.excluded_entities(roles)
+            and (not ids or (len(ids) == 1 and "的" in q.question))):
+        description = _description_plan(q, ids, catalogue, evidence, vocabulary)
+        if description:
+            return description
     if not plan and roles:
         if any(i not in catalogue for i in roles["targets"]):
             return Gap("insufficient", "查询期间资料版本发生变化。")
