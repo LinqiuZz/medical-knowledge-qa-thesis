@@ -118,3 +118,23 @@ def test_unverified_semantic_and_chain_inputs_rejected():
     with pytest.raises(ValueError, match="rule-scored"):
         sag2.search(None, "a", ["a"], ["a"], "chain", graph(), {}, 4,
                     chain.Plan((chain.Step("edge"),), None), {}, scorer="trained", prescreen=True)
+
+
+@pytest.mark.parametrize("order,enabled,expected", [
+    (["x", "y", "z", "a"], True, ["x", "a"]),
+    (["x", "a", "z", "n"], True, ["x", "a"]),
+    (["x", "y", "z", "n", "a"], True, ["x", "y"]),
+    (["x", "y", "z", "a"], False, ["x", "y"]),
+])
+def test_plain_definition_only_reserves_a_seed_inside_k(monkeypatch, order, enabled, expected):
+    index = graph()
+    # Incidental mentions and other passage kinds do not count as definitions.
+    index["x"]["entities"].append("a")
+    index["z"].update(entities=["a"], kind="context")
+    monkeypatch.setattr(sag2, "activation", lambda *args, **kwargs: [])
+    monkeypatch.setattr(sag2, "expand", lambda *args, **kwargs: ([], []))
+    trace = {}
+    final = sag2.search(None, "a", order, ["a"], "definition", index, {}, 4, None, trace,
+                        plain_definition=enabled)
+    assert trace["expansion"]["initial"] == expected
+    assert set(final) == set(order[:4]) and len(final) == 4
