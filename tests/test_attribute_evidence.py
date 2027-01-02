@@ -68,3 +68,51 @@ def test_unsafe_list_stays_blocked(change):
 ])
 def test_no_secondary_subject_or_qualified_claim(frame, body):
     assert facet(frame, body) is None
+
+
+@pytest.mark.parametrize("request_text,body,kind", [
+    ("在补充哪种物质后症状能改善",
+     "A form of fictional syndrome that improves after administration of mineral supplements.",
+     "supplement"),
+    ("表现为气道对吸入性收缩激动剂产生何种反应变化",
+     "A decreased sensitivity of the airways to an inhaled constrictor agonist.",
+     "response"),
+])
+def test_explicit_response_requires_same_trigger_and_assertion(request_text, body, kind):
+    assert facet(request_text, body) == kind
+    for extra in ("并且持续多少天", "还是另一类", "（仅限成人）"):
+        assert not facet(request_text + extra, body)
+    for invalid in ("Not " + body, "An unrelated fact. " + body, "Another condition: " + body,
+                    body[:-1] + " only when resting.", body[:-1] + " but not in this case."):
+        assert not facet(request_text, invalid)
+    if kind == "response":
+        for changed in ("oral", "injected", "unknown"):
+            assert not facet(request_text, body.replace("inhaled", changed))
+        assert not facet(request_text, body.replace("airways", "vessels"))
+        assert not facet(request_text, body.replace("constrictor", "dilator"))
+        assert not facet(request_text.replace("吸入性", "口服"), body)
+    else:
+        for changed in ("worsens", "does not improve", "may improve"):
+            assert not facet(request_text, body.replace("improves", changed))
+        assert not facet(request_text, body.replace("after", "before"))
+        assert not facet(request_text.replace("改善", "恶化"), body)
+
+
+def test_simulated_dimension_is_scoped_and_never_mutates_actual_plan():
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from app.planning import QueryPlan
+    from benchmarks.response_replay import controlled_input
+
+    q = QueryPlan(["a"], "definition", "definition", "反映|心房|心室", None, None,
+                  property_match=SimpleNamespace(subject="a"))
+    text = "甲对刺激有何反应"
+    updated = controlled_input(text, q)
+    assert updated == replace(q, intent="context", dimension=None, required=None)
+    assert q.required and q.intent == "definition"
+    for marker in ("心房", "心室", "反映", "心电", "波形", "对应"):
+        assert controlled_input(text + marker, q) is q
+    for fields in (dict(ids=["b"]), dict(ids=["a", "b"]), dict(scope="x"),
+                   dict(excluded=("b",)), dict(required="x"), dict(property_match=None)):
+        other = replace(q, **fields)
+        assert controlled_input(text, other) is other

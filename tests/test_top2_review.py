@@ -82,3 +82,65 @@ def test_guard_attributes_first_refusal_without_gold(example):
     assert reason(args[0] + "颜色", tie, choice, set()) == "same_nodes"
     assert reason(args[0] + "颜色", p, choice, {"甲"}) == "uncovered_character"
     assert reason(args[0], p, choice, {"甲"}) == "accepted"
+
+
+def test_one_pool_even_on_local_fallback_and_error():
+    from unittest.mock import Mock
+    from benchmarks.top2_experiment import Gap, SinglePool
+
+    native = Mock(side_effect=ValueError("bad evidence"))
+    guard = SinglePool(native)
+    with pytest.raises(ValueError, match="bad evidence"):
+        guard()
+    assert isinstance(guard(), Gap)
+    assert guard.calls == guard.blocked == native.call_count == 1
+
+
+def test_changed_direction_rejects_both_receipts(example):
+    args, p = example
+    first = scripted(p.selection, "p0")
+    second = scripted(p.confirmations[0], "yes")
+    args[-1]["A"]["relations"][0].update(subject="B", object="A")
+    graph = store.Evidence(dict(args[-1]))
+    assert review.review(args[0], args[1], graph, first, second) is None
+
+
+def test_reordering_menu_invalidates_selection(example, monkeypatch):
+    args, p = example
+    anchor, menus = review.ranking.rank(*args)
+    first = scripted(p.selection, "p0")
+    second = scripted(p.confirmations[0], "yes")
+    monkeypatch.setattr(review.ranking, "rank", lambda *a: (anchor, [list(reversed(menus[-1][:2]))]))
+    assert review.review(*args, first, second) is None
+
+
+def test_missing_confirmation_step(example):
+    args, p = example
+    first = scripted(p.selection, "p0")
+    second = scripted(p.confirmations[0], "yes")
+    del second["response"]["answers"]["hop2"]
+    assert review.review(*args, first, second) is None
+
+
+def test_public_single_pool_and_source_swap():
+    from benchmarks import top2_experiment as experiment
+
+    report = experiment.run()
+    assert report["calls"] == 0
+    groups = report["groups"]
+    for group in groups.values():
+        for record in group["audit"].values():
+            for arm in record["arms"].values():
+                assert arm["pools"] <= 1 and arm["citations"] <= 4 and arm["used"] <= 1
+    for key in ("B05", "B46"):
+        record = groups["original"]["audit"][key]
+        left, right = record["paths"]
+        assert [h["object"] for h in left] == [h["object"] for h in right]
+        assert any(a["sources"] != b["sources"] for a, b in zip(left, right, strict=True))
+        assert record["arms"]["guard"]["selected"] is None
+        assert record["arms"]["forced"]["selected"] == "p0"
+        assert record["arms"]["alternate"]["selected"] == "p1"
+        row = groups["original"]["rows"][key]
+        assert row["nodes1"] and row["forced_wrong"] and row["alternate_exact"]
+    for name in ("negative", "transfer_negative"):
+        assert not groups[name]["totals"]["guard_leak"]
