@@ -78,23 +78,32 @@ def test_comparison_without_second_target_needs_clarification():
     assert isinstance(result, planning.Gap) and result.status == "clarify"
 
 
-def _reverse_chain(*, terminal=True, limit=2, trial=None, expansion=None):
+def _reverse_chain(*, terminal=True, limit=2, trial=None, expansion=None, scope=None):
     """The relation is published B -> A, but the question starts at A."""
     path = chain.Plan((chain.Step("R", reverse=True),), None)
-    query = planning.QueryPlan(["A"], "chain", None, None, None, path)
+    query = planning.QueryPlan(["A"], "chain", None, None, None, path, scope=scope)
     q = SimpleNamespace(candidate_limit=4, limit=limit, _plan={})
     edge = {
-        "id": "r.1", "source": "r", "kind": "context", "summary": "A",
+        "id": "r.1", "source": "r", "revision": "r", "kind": "context", "summary": "A",
         "entities": ["A", "B"],
         "relations": [{"subject": "B", "predicate": "R", "object": "A"}],
     }
     target = dict(edge, id="r.2", entities=["B"], summary="B", relations=[], kind="definition")
+    if scope:
+        target.update(id="s.2", source="s", revision="s")
     cards = [target, edge] if terminal else [edge]
     trace = {"expansion": expansion or {}}
     result = retrieval._chain_evidence(
-        q, query, cards, {}, {"B": {"name": "乙"}}, {}, trace, trial=trial
+        q, query, cards, {}, {"B": {"name": "乙"}}, {}, trace, trial=trial,
+        articles={key: SimpleNamespace(source=key, title=key, publisher="出版社") for key in "rs"},
     )
     return result, trace
+
+
+@pytest.mark.parametrize("title", ["r", "s"])
+def test_scoped_chain_requires_both_edge_and_definition_in_scope(title):
+    result, _ = _reverse_chain(scope=f"在《{title}》中")
+    assert result.status == "insufficient"
 
 
 def test_chain_proof_order_is_independent_of_candidate_order():

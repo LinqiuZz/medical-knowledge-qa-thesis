@@ -38,6 +38,10 @@ class Candidates:
 def _lexical_input(question, query, catalogue):
     """Expand aliases in source order and keep definition phrases intact."""
     ids, intent = query.ids, query.intent
+    if intent == "related" and query.definition_support:
+        # Reverse lookups should retrieve the stated properties. Expanding
+        # every alias of the proposed answers can crowd out the other half.
+        return question, ()
     search_text = question
     phrases = ()
     for ident in ids:

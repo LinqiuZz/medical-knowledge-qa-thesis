@@ -113,6 +113,10 @@ def distribute(text, catalogue):
     ):
         return [text]
     explicit = DISTRIBUTE.search(text)
+    # In “哪两种波形分别反映心房和心室”, the names after the
+    # predicate constrain one question. They are not parallel subjects.
+    if explicit and explicit.end() <= spans[0][0] and re.search(r"哪|什么", text[:explicit.start()]):
+        return [text]
     shared_definition = DEFINITION_SUFFIX.fullmatch(after) or (
         after.strip() in {"", "吗", "么", "好吗", "可以吗", "行吗", "呢"}
         and DEFINITION_PREFIX.fullmatch(before)

@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 
 from . import chain, context_proof, db_trace, entity_roles, hierarchy, qualification_adapter, retrieval_tools, store
 from .focus import FUNCTION_EVIDENCE
-from .planning import Gap, QueryPlan, parse
+from .planning import Gap, QueryPlan, parse, quoted_scope
 from .recall import collect
 from .terms import norm
 
@@ -76,6 +76,12 @@ def _card_matches_scope(card, scope, articles):
     ):
         return False
     summary = norm(card.get("summary", ""))
+    if scope.startswith("在《"):
+        # A book title can also be an ordinary word in the answer. Require
+        # active source metadata or explicit attribution, not word overlap.
+        return needle in {norm(article.source), norm(article.title), norm(article.publisher)} or bool(
+            re.match(rf"^在(?:《{re.escape(needle)}》|{re.escape(needle)})[中里内上][,。]", summary)
+        )
     if _mentions_positively(summary, needle):
         return True
     if not explicit:
@@ -159,6 +165,9 @@ def _comparison_evidence(ranked, ids, catalogue, *, dimension, aspect):
 
 def retrieve(q, recall, trace, *, shadow=None, contract=None):
     original = q
+    source = quoted_scope(original.question)
+    if isinstance(source, Gap):
+        return source
     if q._plan:
         update = {"question": q._plan["query"]}
         if q.context_entity in entity_roles.excluded_entities(q._plan):
@@ -192,6 +201,10 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
         query = QueryPlan([proof.target], "definition", None, None, None, None)
     if isinstance(query, Gap):
         return query
+    if source:
+        query = replace(query, scope=source)
+    if query.definition_support:
+        trace["target_reason"] = "published_definition"
     if contract is not None:
         contract["entities"] = [str(item) for item in query.ids]
         contract["intent"] = query.intent
@@ -213,6 +226,7 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
         # A matched graph edge is a proposal. Only the bounded pool may supply proof.
         picked = [c for c in candidates if c["id"] == proof.passage]
         if (len(candidates) > q.candidate_limit or len(picked) != 1
+                or (source and not _card_matches_scope(picked[0], source, articles))
                 or picked[0] != evidence[proof.passage]):
             return Gap("insufficient", "候选中缺少完整的直接依据。")
         card = picked[0]
@@ -268,7 +282,7 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
         if isinstance(shadow, dict):
             shadow["qualification"] = record
 
-    if (hierarchy.offline_comparison.get() and not trial and q.generator == "extract"
+    if (hierarchy.offline_comparison.get() and not source and not trial and q.generator == "extract"
             and q.reviewer == "none" and q.decision == "local" and not q.context_entity
             and hierarchy.match(original.question, q._plan, query, vocabulary)):
         if retired_error:
@@ -281,7 +295,8 @@ def retrieve(q, recall, trace, *, shadow=None, contract=None):
 
     if query.path:
         return _chain_evidence(
-            q, query, candidates, pool.paths, catalogue, evidence, trace, trial=trial
+            q, query, candidates, pool.paths, catalogue, evidence, trace,
+            trial=trial, articles=articles,
         )
     result = _rank_evidence(
         q, query, pool, articles, catalogue, evidence, trace, trial=trial
@@ -317,7 +332,7 @@ def _hierarchy_evidence(query, candidates, decision, trace, budget, catalogue, e
                      {pid: (1,)}, proof=(pid,))
 
 
-def _chain_evidence(q, query, candidates, paths, catalogue, evidence, trace, *, trial):
+def _chain_evidence(q, query, candidates, paths, catalogue, evidence, trace, *, trial, articles=None):
     """Resolve a single path using only the active candidates, including offline replay."""
     plan, ids = query.path, query.ids
     expansion = trace.get("expansion", {})
@@ -332,11 +347,14 @@ def _chain_evidence(q, query, candidates, paths, catalogue, evidence, trace, *, 
         return Gap(
             "clarify", "这一步关系有多个可能的目标，请补充要查询的具体术语。"
         )
-    proof, edges, missing = chain.follow(plan, ids[0], candidates)
+    allowed = candidates
+    if query.scope:
+        allowed = [c for c in candidates if _card_matches_scope(c, query.scope, articles or {})]
+    proof, edges, missing = chain.follow(plan, ids[0], allowed)
     prior = q._plan.get("context_sources")
     if prior and missing is None:
         alternative = chain.reuse_bridge(
-            plan, ids[0], candidates, edges, prior, catalogue
+            plan, ids[0], allowed, edges, prior, catalogue
         )
         if alternative:
             plan, proof, edges = alternative
@@ -430,7 +448,11 @@ def _rank_evidence(q, query, pool, articles, catalogue, evidence, trace, *, tria
             -ranking.get(c["id"], 999),
         )
 
+    support = {pid for proof in query.definition_support for pid in proof}
+
     def relevant(c):
+        if support:
+            return c["id"] in support and evidence.get(c["id"]) == c
         if not wanted:
             return matches_terms(c)
         return wanted.intersection(c["entities"]) or (
@@ -529,6 +551,11 @@ def _rank_evidence(q, query, pool, articles, catalogue, evidence, trace, *, tria
         ranked = [
             c for c in ranked if _card_matches_scope(c, active_scope, articles)
         ]
+    # A property modifier is an additional constraint, never a substitute
+    # for a named publication in the original question.
+    if query.scope and query.scope.startswith("在《") and active_scope != query.scope:
+        ranked = [c for c in ranked if _card_matches_scope(c, query.scope, articles)]
+        active_scope = query.scope
     scope_ids = {c["id"] for c in ranked}
     if query.direct:
         # Use only the retrieved card containing both the directed edge and
@@ -573,7 +600,12 @@ def _rank_evidence(q, query, pool, articles, catalogue, evidence, trace, *, tria
                 for p in paths.get(c["id"], [])
             )
         ]
-        if re.search(r"哪[两二2]种波形", question):
+        if query.definition_support:
+            # No substitution across revisions, no completion from outside K.
+            eligible = {c["id"]: c for c in ranked}
+            ranked = next(([eligible[pid] for pid in pair] for pair in query.definition_support
+                           if all(pid in eligible for pid in pair)), [])
+        elif re.search(r"哪[两二2]种波形", question):
             # Use the pair described together by one primary source.
             grouped = {}
             for c in ranked:
